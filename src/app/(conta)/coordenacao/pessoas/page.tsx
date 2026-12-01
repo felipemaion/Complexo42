@@ -4,10 +4,12 @@ import { notFound } from "next/navigation";
 import { instance } from "@config/instance";
 import { COORDINATION_PATH, readCoordinationMenu } from "@/modules/access";
 import { sessionHouseClient } from "@/modules/houses";
+import { readManagedTeams } from "@/modules/teams";
 import { listMunicipalities, listSearchSkills, listTeams, maxSearchSkills, parseSearchParams, searchPeople, searchQueryString, SkillSearchPicker } from "@/modules/skills";
 import { requireUserClient } from "@/server/auth/session";
 import { decryptField } from "@/server/crypto";
 import { buttonClass, cardClass, fieldClass, noticeClass, PageShell, textLinkClass } from "@/modules/ui";
+import { addMembersAction } from "../equipes/actions";
 
 export const metadata: Metadata = { title: instance.skills.search.title };
 
@@ -24,6 +26,7 @@ export default async function PeopleSearchPage({ searchParams }: Readonly<{ sear
   const client = await sessionHouseClient();
   if (!client) notFound();
   const text = instance.skills.search;
+  const teamsText = instance.teams;
   const filters = parseSearchParams(await searchParams);
   const [catalog, teams, municipalities] = await Promise.all([listSearchSkills(client), listTeams(client), filters.state ? listMunicipalities(client, filters.state) : Promise.resolve([])]);
   const skillName = new Map(catalog.map((skill) => [skill.id, skill.name]));
@@ -43,6 +46,8 @@ export default async function PeopleSearchPage({ searchParams }: Readonly<{ sear
           decryptField,
         )
       : null;
+  // Equipes onde o gestor pode pôr as pessoas marcadas (#28). Só conforto: `add_team_members` confere o escopo no banco.
+  const managed = result?.ok && result.people.length > 0 ? await readManagedTeams(client, user.id) : null;
   const { after, ...kept } = filters;
   void after;
   return (
@@ -109,9 +114,46 @@ export default async function PeopleSearchPage({ searchParams }: Readonly<{ sear
       {result?.ok && result.people.length === 0 && <p className="text-lg">{text.noResults}</p>}
       {result?.ok && result.people.length > 0 && (
         <>
+          <form action={addMembersAction} className="flex flex-col gap-4">
+            {managed && managed.teams.length > 0 ? (
+              <fieldset className={cardClass()}>
+                <legend className="text-lg font-semibold">{teamsText.select.legend}</legend>
+                <label htmlFor="pick-team" className="text-lg font-semibold">
+                  {teamsText.select.teamLabel}
+                </label>
+                <select id="pick-team" name="equipe" required defaultValue="" className={field}>
+                  <option value="" disabled>
+                    {teamsText.select.chooseTeam}
+                  </option>
+                  {managed.teams.map((t) => (
+                    <option key={t.id} value={t.id}>
+                      {t.parentName ? `${t.name} (${t.parentName})` : t.name}
+                    </option>
+                  ))}
+                </select>
+                <button type="submit" className={buttonClass("primary", "lg")}>
+                  {teamsText.select.addButton}
+                </button>
+              </fieldset>
+            ) : (
+              managed && (
+                <p className={noticeClass("info")}>
+                  {teamsText.select.noTeams}{" "}
+                  <Link href="/coordenacao/equipes" className={textLinkClass()}>
+                    {teamsText.select.createLink}
+                  </Link>
+                </p>
+              )
+            )}
           <ul className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
             {result.people.map((person) => (
               <li key={person.id} className={`${cardClass()} gap-2`} data-testid="person-result" data-person-id={person.id}>
+                {managed && managed.teams.length > 0 && (
+                  <label className="flex min-h-12 items-center gap-3 text-lg">
+                    <input type="checkbox" name="pessoa" value={person.id} aria-label={`${teamsText.select.pickLabel} ${person.name ?? text.unreadableName}`} className="size-6 accent-primary" />
+                    {teamsText.select.pickLabel}
+                  </label>
+                )}
                 <p className="text-xl font-semibold">
                   <Link href={`/pessoas/${person.id}`} className={textLinkClass()}>
                     {person.name ?? text.unreadableName}
@@ -132,6 +174,7 @@ export default async function PeopleSearchPage({ searchParams }: Readonly<{ sear
               </li>
             ))}
           </ul>
+          </form>
           {result.next && (
             <Link href={`/coordenacao/pessoas?${searchQueryString(kept, result.next)}`} className={button}>
               {text.more}

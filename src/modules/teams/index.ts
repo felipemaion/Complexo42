@@ -1,5 +1,5 @@
 // API pública do módulo de equipes da coordenação (#28, #29).
-export { maxProfilesPerRequest, parseProfileIds, parseTeamName } from "./domain/team-form";
+export { isUuid, maxProfilesPerRequest, parseProfileIds, parseTeamName } from "./domain/team-form";
 export {
   addTeamMembers,
   archiveTeam,

@@ -7,6 +7,10 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 // Mesmo conjunto de `create_team`: controle, soft hyphen, zero-width, marcas de direção e isolates.
 const HIDDEN = /[\p{Cc}­​-‏‪-‮⁠-⁤⁦-⁩﻿]/u;
 
+export function isUuid(raw: unknown): raw is string {
+  return typeof raw === "string" && UUID.test(raw);
+}
+
 /** O teto de pessoas por pedido de `add_team_members`. */
 export const maxProfilesPerRequest = 200;
 

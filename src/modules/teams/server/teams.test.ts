@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { HouseClient, HouseQuery } from "@/modules/houses";
+import type { HouseClient } from "@/modules/houses";
 import { addTeamMembers, archiveTeam, createTeam, readManagedTeams, readTeam, removeTeamMember, setTeamLead } from "./teams";
 
 const PARENT = "11111111-1111-4111-8111-111111111111";
@@ -10,6 +10,7 @@ const ME = "99999999-9999-4999-8999-999999999999";
 const TEAM_TYPE = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 const STATE_TYPE = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
 
+type HouseQuery = ReturnType<ReturnType<HouseClient["from"]>["select"]>;
 type Reply = { data?: unknown; error?: unknown };
 function fake(tables: Record<string, Reply> = {}, rpc: Reply = {}) {
   const rpcCalls: { fn: string; args: Record<string, unknown> }[] = [];
@@ -50,23 +51,23 @@ const errorCases = [
 describe("createTeam", () => {
   it("chama create_team e devolve o id", async () => {
     const f = fake({}, { data: TEAM });
-    expect(await createTeam(f.client, { parentId: PARENT, name: "Incubadora Norte" })).toEqual({ ok: true, id: TEAM });
-    expect(f.rpcCalls).toEqual([{ fn: "create_team", args: { p_parent: PARENT, p_name: "Incubadora Norte" } }]);
+    expect(await createTeam(f.client, { parentId: PARENT, name: "Equipe Norte" })).toEqual({ ok: true, id: TEAM });
+    expect(f.rpcCalls).toEqual([{ fn: "create_team", args: { p_parent: PARENT, p_name: "Equipe Norte" } }]);
   });
 
   it("entrada inválida nem chega ao banco", async () => {
     const f = fake();
-    expect(await createTeam(f.client, { parentId: "x", name: "Incubadora" })).toEqual({ ok: false, error: "invalid" });
+    expect(await createTeam(f.client, { parentId: "x", name: "Equipe Azul" })).toEqual({ ok: false, error: "invalid" });
     expect(f.rpcCalls).toEqual([]);
   });
 
   it.each(errorCases)("erro %s do banco vira %s, sem a mensagem", async (code, error) => {
     const f = fake({}, { error: { code, message: "segredo do banco" } });
-    expect(await createTeam(f.client, { parentId: PARENT, name: "Incubadora" })).toEqual({ ok: false, error });
+    expect(await createTeam(f.client, { parentId: PARENT, name: "Equipe Azul" })).toEqual({ ok: false, error });
   });
 
   it("resposta sem id é falha", async () => {
-    expect(await createTeam(fake({}, { data: "x" }).client, { parentId: PARENT, name: "Incubadora" })).toEqual({ ok: false, error: "failed" });
+    expect(await createTeam(fake({}, { data: "x" }).client, { parentId: PARENT, name: "Equipe Azul" })).toEqual({ ok: false, error: "failed" });
   });
 });
 
@@ -142,7 +143,7 @@ describe("readManagedTeams", () => {
   const units = {
     data: [
       { id: PARENT, name: "São Paulo", path: "br.sp", parent_id: null, type_id: STATE_TYPE },
-      { id: TEAM, name: "Incubadora Norte", path: "br.sp.incubadora_norte", parent_id: PARENT, type_id: TEAM_TYPE },
+      { id: TEAM, name: "Equipe Norte", path: "br.sp.equipe_norte", parent_id: PARENT, type_id: TEAM_TYPE },
       { id: P1, name: "Outro estado", path: "br.rj", parent_id: null, type_id: STATE_TYPE },
       { id: P2, name: "Equipe de fora", path: "br.rj.equipe", parent_id: P1, type_id: TEAM_TYPE },
     ],
@@ -152,7 +153,7 @@ describe("readManagedTeams", () => {
     const f = fake({ role_assignments: roles, unit_types: unitTypes, units });
     expect(await readManagedTeams(f.client, ME)).toEqual({
       parents: [{ id: PARENT, name: "São Paulo" }],
-      teams: [{ id: TEAM, name: "Incubadora Norte", parentName: "São Paulo" }],
+      teams: [{ id: TEAM, name: "Equipe Norte", parentName: "São Paulo" }],
     });
     expect(f.reads[0]).toMatchObject({ table: "role_assignments", filters: expect.arrayContaining([["eq", "profile_id", ME], ["is", "revoked_at", null]]) });
     expect(f.reads.find((r) => r.table === "units")?.filters).toEqual(expect.arrayContaining([["eq", "status", "active"]]));
@@ -167,7 +168,7 @@ describe("readManagedTeams", () => {
 describe("readTeam", () => {
   const decrypt = async (value: string) => (value === "v1.quebrado" ? Promise.reject(new Error("falhou")) : `nome:${value}`);
   const tables = {
-    units: { data: { id: TEAM, name: "Incubadora Norte", type_id: TEAM_TYPE, status: "active" } },
+    units: { data: { id: TEAM, name: "Equipe Norte", type_id: TEAM_TYPE, status: "active" } },
     unit_types: unitTypes,
     unit_members: { data: [{ profile_id: P1, member_role: "member" }, { profile_id: P2, member_role: "lead" }] },
     profiles: { data: [{ id: P1, display_name_enc: "v1.ana" }, { id: P2, display_name_enc: "v1.quebrado" }] },
@@ -176,7 +177,7 @@ describe("readTeam", () => {
   it("devolve a equipe com o líder primeiro e o nome decifrado (nulo se não decifra)", async () => {
     expect(await readTeam(fake(tables).client, TEAM, decrypt)).toEqual({
       id: TEAM,
-      name: "Incubadora Norte",
+      name: "Equipe Norte",
       members: [
         { profileId: P2, name: null, isLead: true },
         { profileId: P1, name: "nome:v1.ana", isLead: false },
