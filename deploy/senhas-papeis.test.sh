@@ -134,6 +134,7 @@ nova=$(sed -n 's/^AUTHENTICATOR_PASSWORD=//p' "$ENV_FILE")
 verifica "rotacionar: senha nova no arquivo e no banco, o resto do arquivo intacto" $?
 { ! grep -qF "$nova" "$BASE/argv" && ! grep -qF "$nova" "$BASE/saida"; }; verifica "rotacionar: a senha nova não aparece em argumento nem na saída" $?
 { grep -q 'force-recreate rest' "$BASE/recriados" && ! grep -q 'auth' "$BASE/recriados"; }; verifica "rotacionar: recria só o rest" $?
+grep -q 'AVISO: o db segue com a senha antiga' "$BASE/saida"; verifica "rotacionar: avisa que o db fica pendente de recriação" $?
 { [ "$(ls -A "$BASE/segredos")" = env ] && [ "$(stat -c %a "$ENV_FILE" 2> /dev/null || stat -f %Lp "$ENV_FILE")" = 600 ]; }
 verifica "rotacionar: sem temporário nem backup sobrando; arquivo segue 600" $?
 dono_ok=1; [ "$(dono "$ENV_FILE")" = "$(dono "$BASE/antes")" ] && dono_ok=0; verifica "rotacionar: o arquivo mantém dono e grupo" "$dono_ok"

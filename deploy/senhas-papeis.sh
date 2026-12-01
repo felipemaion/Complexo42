@@ -180,6 +180,9 @@ rotacionar() {
   trap - INT TERM HUP
   rm -f "$BACKUP"
   echo "ok: $chave rotacionada; $svc recriado e saudável; a senha antiga não entra mais"
+  # O db também recebe esta senha no ambiente (initdb) e não foi recriado: o próximo deploy que mexer no
+  # compose do Supabase barra até recriá-lo numa janela (docs/OPERACAO.md).
+  echo "AVISO: o db segue com a senha antiga no ambiente; recrie-o numa janela (up -d --no-deps db) antes do próximo deploy do Supabase, que vai barrar"
 }
 
 case "${1:-}" in

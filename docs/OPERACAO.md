@@ -46,12 +46,13 @@ outros scripts de operador). Nenhuma senha vai para argumento de processo nem pa
 export COMPOSE_FILE=<dir do deploy>/docker-compose.supabase.yml ENV_FILE=<dir do deploy>/secrets/env \
        SUPABASE_PROJETO=<projeto Compose do Supabase>
 sudo -E /opt/complexo42/senhas-papeis.sh --conferir     # só lê: "ok" ou "FALHA" por item, sai 1 se falhar
-sudo -E /opt/complexo42/senhas-papeis.sh --aplicar      # se o --conferir acusar: aplica, reinicia rest e auth, confere
+sudo -E /opt/complexo42/senhas-papeis.sh --aplicar      # se o --conferir acusar: aplica, recria rest e auth, confere
 ```
 
 O `--conferir` olha: as três senhas distintas no arquivo; `postgres` sem login e sem senha;
 `authenticator` e `supabase_auth_admin` entrando por TCP com a própria senha e **não** com a do
-superusuário; e o ambiente dos containers `rest` e `auth` sem a senha do superusuário.
+superusuário; e o ambiente dos containers `rest` e `auth` sem a senha do superusuário e **com** a
+senha do arquivo (um `restart` mantém o ambiente antigo; o `--aplicar` recria).
 
 **Rotação** (vazou, ou troca periódica):
 
@@ -63,7 +64,16 @@ sudo -E SAUDE_CMD="curl -fsS https://<domínio>/api/healthz" \
 Gera a senha nova, reescreve **só aquela linha** do `secrets/env` (backup ao lado, conferência do
 arquivo inteiro antes e depois), aplica no banco, recria **só** o serviço dela (`rest` ou `auth`) e
 espera o serviço, o login novo e o `SAUDE_CMD`. Se a saúde não voltar em 2 min, devolve o arquivo **e** a
-senha antiga no banco, recria de novo e sai 1. No fim, a senha antiga não entra mais e o backup é apagado.
+senha antiga no banco, recria de novo e sai 1. Ctrl-C ou queda do SSH no meio fazem o mesmo. No fim, a
+senha antiga não entra mais e o backup é apagado.
+
+> **Depois de rotacionar, o `db` fica pendente de recriação.** O `db` também recebe
+> `AUTHENTICATOR_PASSWORD` e `AUTH_ADMIN_PASSWORD` (o `02-roles.sh` as usa no initdb), e a rotação não o
+> recria. A senha que vale é a do banco, então nada quebra. Mas o próximo deploy que mexer no compose do
+> Supabase vê o `db` para recriar e **barra** (`supabase_recriaria_db`), e um `docker compose up -d` à mão
+> recriaria o Postgres. Por isso: rotacionar só com uma janela marcada para, logo depois, recriar o `db`
+> (`up -d --no-deps db`, fora do horário de uso), e conferir o `--conferir` e o `/api/healthz`. O script
+> lembra disso ao terminar.
 
 **A do superusuário (`POSTGRES_PASSWORD`) é manual**, com janela: ela está no ambiente do container
 `db` (healthcheck) e do `studio`/`meta`, e trocá-la recria o banco. Passos: `ALTER ROLE supabase_admin
