@@ -1,10 +1,10 @@
 name: Vigia externo
 
-# Quem vigia o vigia (#85): uma vez por dia, de FORA do servidor, confere o /api/healthz e a validade
+# Quem vigia o vigia (#85): a cada 15 min, de FORA do servidor, confere o /api/healthz e a validade
 # do certificado de cada ambiente. Se algo estiver errado, o job falha e o GitHub manda e-mail para
-# quem acompanha o repositório (os mantenedores). Grátis e sem conta nova. O uptime de 5 em 5 min é
-# do monitor externo (docs/OPERACAO.md, "Vigia"); este é o reforço diário, e pega também o caso de o
-# vigia.sh do servidor ter parado de rodar junto com o resto.
+# quem acompanha o repositório (os mantenedores). Grátis (repositório público) e sem conta nova. A cada
+# 15 min porque a #85 pede alerta em até ~10 min com o app fora: o vigia.sh do servidor para junto
+# quando o servidor cai. O agendamento do Actions pode atrasar alguns minutos, o que é aceitável aqui.
 #
 # Os endereços NÃO ficam no repositório (público): vêm do segredo VIGIA_URLS (origens separadas por
 # espaço, ex.: https://staging.exemplo https://exemplo). Cada host é mascarado no log, que também é
@@ -12,7 +12,7 @@ name: Vigia externo
 
 on:
   schedule:
-    - cron: "17 9 * * *" # 06:17 em Brasília, longe da hora cheia (fila do Actions)
+    - cron: "7,22,37,52 * * * *" # a cada 15 min, fora da hora cheia (fila do Actions)
   workflow_dispatch:
 
 permissions:
