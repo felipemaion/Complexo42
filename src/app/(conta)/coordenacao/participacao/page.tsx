@@ -4,7 +4,7 @@ import { instance } from "@config/instance";
 import { listAcademyPending } from "@/modules/academy";
 import { COORDINATION_PATH } from "@/modules/access";
 import { requireCoordinationScreen } from "@/modules/houses";
-import { decryptField, encryptField } from "@/server/crypto";
+import { academyYearBlindIndex, decryptField, encryptField } from "@/server/crypto";
 import { decideAcademyAction } from "./actions";
 import { buttonClass, cardClass, noticeClass, PageShell, textLinkClass } from "@/modules/ui";
 
@@ -23,7 +23,7 @@ export default async function AcademyQueuePage({ searchParams }: Readonly<{ sear
   const { client } = await requireCoordinationScreen("academy");
   const query = await searchParams;
   const text = instance.academy.queue;
-  const queue = await listAcademyPending(client, { encrypt: encryptField, decrypt: decryptField });
+  const queue = await listAcademyPending(client, { encrypt: encryptField, decrypt: decryptField, yearBlindIndex: academyYearBlindIndex });
   const error = errorKeys.find((key): key is ErrorKey => key === query.erro) ?? (queue.ok ? undefined : "failed");
   return (
     <PageShell width="form">

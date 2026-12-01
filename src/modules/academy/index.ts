@@ -1,17 +1,4 @@
-export {
-  academyFirstYear,
-  academyYears,
-  approvedCount,
-  decideEntry,
-  hasPending,
-  mergeDeclaration,
-  parseAcademyForm,
-  parseStoredEntries,
-  serializeEntries,
-  type AcademyEntry,
-  type AcademyFormResult,
-  type YearState,
-} from "./domain/years";
+export { academyFirstYear, academyYears, approvedCount, parseAcademyForm, type AcademyEntry, type AcademyFormResult, type YearState } from "./domain/years";
 export {
   decideAcademyYear,
   listAcademyPending,

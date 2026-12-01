@@ -6,7 +6,7 @@ import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { decideAcademyYear } from "@/modules/academy";
 import { requireCoordinationScreen } from "@/modules/houses";
-import { decryptField, encryptField } from "@/server/crypto";
+import { academyYearBlindIndex, decryptField, encryptField } from "@/server/crypto";
 import { log } from "@/server/log";
 
 const QUEUE_PATH = "/coordenacao/participacao";
@@ -21,7 +21,7 @@ export async function decideAcademyAction(formData: FormData): Promise<void> {
   const result = await decideAcademyYear(
     client,
     { profileId: formData.get("perfil"), year: Number(yearText), approve: decision === "aprovar" },
-    { encrypt: encryptField, decrypt: decryptField },
+    { encrypt: encryptField, decrypt: decryptField, yearBlindIndex: academyYearBlindIndex },
   );
   if (!result.ok) {
     log.warn("academy_decision_refused", { reason: result.error });

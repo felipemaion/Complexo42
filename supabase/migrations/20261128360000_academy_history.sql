@@ -1,36 +1,46 @@
 -- Participação anterior no programa (issue #397), decidida ANO A ANO.
 --
--- 1. `public.profile_background` ganha a declaração: UMA lista cifrada (`academy_years_enc`, AAD
---    `profile_background.academy_years_enc.<profile_id>`) com cada ano e a situação dele (pendente, aprovado ou recusado), e UM
---    resumo em claro (`academy_has_pending`), só para a fila filtrar. Quem revela os anos continua cifrado; o resumo diz apenas
---    "há algum ano esperando decisão". Lista e resumo nascem juntos e somem juntos (o "não" limpa).
--- 2. O banco não decifra, então quem monta a lista nova é o servidor (a pessoa ao declarar, a coordenação nacional ao decidir),
---    e o banco só grava se o valor anterior (`expected`) ainda é o gravado: alteração ou decisão no meio dá `P0002`
---    (no servidor: `not_pending` ou "tente de novo"). Ninguém escreve as colunas direto (o dono só tem privilégio nas colunas de
---    formação e atividade); quem escreve é `set_my_academy` (a própria pessoa) e `decide_academy` (só a coordenação nacional).
--- 3. `list_academy_pending()`: a fila nacional, de quem tem ano pendente (nome e lista ainda cifrados; o servidor decifra).
--- 4. Auditoria: `academy_approved` e `academy_refused`, uma por decisão, com quem decidiu e o perfil (`target_id`), SEM o ano
---    (o padrão do projeto é não copiar o dado pessoal para o rastro; o ano mora só na lista cifrada).
--- 5. `export_own_data()` leva a lista cifrada e o resumo. A exclusão da conta já apaga a linha (cascata).
+-- 1. `public.profile_academy_years`: UMA LINHA POR ANO declarado. O ano vai cifrado (`year_enc`, AAD
+--    `profile_academy_years.year_enc.<profile_id>`) e é identificado por um índice cego (`year_hmac`, HMAC do id da pessoa e do ano:
+--    o banco acha o ano sem saber qual é). A situação (`state`: pendente, aprovado, recusado) fica em claro, mas só diz "esta linha
+--    está esperando decisão" e não revela o ano. É uma tabela própria (1:N) porque cada ano tem a sua decisão, e a decisão da
+--    coordenação NÃO pode morar num valor que a própria pessoa escreve.
+-- 2. Quem escreve o quê: a pessoa só diz QUAIS anos declara (`set_my_academy`): o banco mantém as linhas que já existem (com a decisão
+--    delas), cria as novas como pendentes e apaga as retiradas; a situação ela nunca manda. A coordenação nacional decide ano a ano
+--    (`decide_academy`), e só um ano ainda pendente (corrida: ano já decidido, retirado ou inexistente dá `P0002`). Repetir uma lista
+--    antiga não restaura aprovação nem desfaz recusa, e ano retirado e marcado de novo volta pendente.
+-- 3. Leitura: o dono e a coordenação do escopo (`app.can_view_background`, a mesma regra de formação e atividade). Nenhuma escrita direta.
+-- 4. `list_academy_pending()`: a fila nacional, um item por ano pendente (nome e ano ainda cifrados; o servidor decifra).
+-- 5. Auditoria: `academy_approved` e `academy_refused`, uma por decisão, com quem decidiu e o perfil (`target_id`), SEM o ano (o padrão
+--    do projeto é não copiar o dado pessoal para o rastro). O rastro vale mesmo que depois a pessoa retire o ano e a linha suma.
+-- 6. `export_own_data()` leva os anos (ainda cifrados) com a situação de cada um. A exclusão da conta apaga as linhas (cascata).
 
-alter table public.profile_background
-  add column academy_years_enc text
-    constraint profile_background_academy_years_enc_format
-    check (academy_years_enc is null or app.is_encrypted_value(academy_years_enc, 4096)),
-  add column academy_has_pending boolean,
-  add column academy_declared_at timestamptz,
-  add constraint profile_background_academy_together
-    check ((academy_years_enc is null) = (academy_has_pending is null));
+create table public.profile_academy_years (
+  profile_id uuid not null references public.profiles (id) on delete cascade,
+  year_hmac text not null constraint profile_academy_years_hmac_format check (year_hmac ~ '^[0-9a-f]{64}$'),
+  year_enc text not null constraint profile_academy_years_enc_format check (app.is_encrypted_value(year_enc, 256)),
+  state text not null default 'pending' constraint profile_academy_years_state_check check (state in ('pending', 'approved', 'refused')),
+  declared_at timestamptz not null default now(),
+  -- Sem chave estrangeira, como `audit_log.actor_id`: quem decidiu já está no audit_log.
+  decided_by uuid,
+  decided_at timestamptz,
+  primary key (profile_id, year_hmac),
+  constraint profile_academy_years_decided_together check ((state = 'pending') = (decided_at is null))
+);
 
-comment on column public.profile_background.academy_years_enc is
-  'Lista cifrada dos anos de participação anterior, cada um com a situação (#397). Só `set_my_academy` e `decide_academy` gravam.';
-comment on column public.profile_background.academy_has_pending is
-  'Resumo em claro: há ano pendente? Só a fila usa; a lista cifrada é a que vale (#397).';
+comment on table public.profile_academy_years is
+  'Participação anterior no programa (#397): um ano por linha, cifrado e com índice cego, e a situação que só `decide_academy` muda.';
 
-create index profile_background_academy_pending_idx on public.profile_background (academy_declared_at, profile_id)
-  where academy_has_pending;
+alter table public.profile_academy_years enable row level security;
 
--- O dono não ganha privilégio nenhum nas colunas novas: os grants de `20261128093000_profile_background.sql` listam colunas.
+create index profile_academy_years_pending_idx on public.profile_academy_years (declared_at, profile_id) where state = 'pending';
+
+revoke all on public.profile_academy_years from public, anon, authenticated;
+grant select on public.profile_academy_years to authenticated;
+
+create policy profile_academy_years_select on public.profile_academy_years
+  for select to authenticated
+  using (app.can_view_background(profile_id));
 
 -- ---------------------------------------------------------------------------------------
 -- Auditoria
@@ -56,10 +66,11 @@ alter table public.audit_log add constraint audit_log_event_check check (event i
 ));
 
 -- ---------------------------------------------------------------------------------------
--- Declarar (a própria pessoa)
+-- Declarar (a própria pessoa): só os anos, nunca a situação
 -- ---------------------------------------------------------------------------------------
--- `p_years_enc` nulo = "não" (limpa). `p_expected_enc` é o valor que o servidor leu: se mudou no meio (alguém decidiu), recusa.
-create or replace function public.set_my_academy(p_years_enc text, p_has_pending boolean, p_expected_enc text default null)
+-- `p_years` é uma lista de `{hmac, enc}`; nulo ou vazia = "não" (apaga tudo). Quem já existe fica como está (decisão incluída),
+-- quem é novo entra pendente e quem saiu da lista é apagado.
+create or replace function public.set_my_academy(p_years jsonb)
 returns void
 language plpgsql
 security definer
@@ -67,46 +78,51 @@ set search_path = ''
 as $$
 declare
   caller uuid := (select auth.uid());
-  current_enc text;
 begin
   if caller is null or not app.can_edit_profile(caller) then
     raise exception 'sem permissão para alterar este perfil' using errcode = 'insufficient_privilege';
   end if;
-  if p_years_enc is not null and (p_has_pending is null or not app.is_encrypted_value(p_years_enc, 4096)) then
-    raise exception 'valor inválido' using errcode = 'invalid_parameter_value';
+  if p_years is not null then
+    if jsonb_typeof(p_years) <> 'array' or jsonb_array_length(p_years) > 40 then
+      raise exception 'lista inválida' using errcode = 'invalid_parameter_value';
+    end if;
+    if exists (
+         select 1 from jsonb_array_elements(p_years) as e
+         where jsonb_typeof(e) <> 'object'
+            or coalesce((e ->> 'hmac') !~ '^[0-9a-f]{64}$', true)
+            or not coalesce(app.is_encrypted_value(e ->> 'enc', 256), false)
+       )
+       or (select count(distinct e ->> 'hmac') from jsonb_array_elements(p_years) as e) <> jsonb_array_length(p_years) then
+      raise exception 'anos inválidos' using errcode = 'invalid_parameter_value';
+    end if;
   end if;
 
-  select b.academy_years_enc into current_enc from public.profile_background as b where b.profile_id = caller for update;
-  if current_enc is distinct from p_expected_enc then
-    raise exception 'a declaração mudou; leia de novo' using errcode = 'no_data_found';
-  end if;
+  -- Duas gravações da mesma pessoa não se cruzam.
+  perform pg_advisory_xact_lock(hashtextextended('academy:' || caller::text, 0));
 
-  if p_years_enc is null then
-    update public.profile_background
-    set academy_years_enc = null, academy_has_pending = null, academy_declared_at = null
-    where profile_id = caller;
-  else
-    insert into public.profile_background (profile_id, academy_years_enc, academy_has_pending, academy_declared_at)
-    values (caller, p_years_enc, p_has_pending, now())
-    on conflict (profile_id) do update
-      set academy_years_enc = excluded.academy_years_enc,
-          academy_has_pending = excluded.academy_has_pending,
-          academy_declared_at = case when excluded.academy_has_pending then now() else public.profile_background.academy_declared_at end;
+  delete from public.profile_academy_years as y
+  where y.profile_id = caller
+    and (p_years is null or y.year_hmac not in (select e ->> 'hmac' from jsonb_array_elements(p_years) as e));
+
+  if p_years is not null then
+    insert into public.profile_academy_years (profile_id, year_hmac, year_enc)
+    select caller, e ->> 'hmac', e ->> 'enc' from jsonb_array_elements(p_years) as e
+    on conflict (profile_id, year_hmac) do nothing;
   end if;
 end;
 $$;
 
-comment on function public.set_my_academy(text, boolean, text) is
-  'A própria pessoa grava (lista cifrada e resumo) ou limpa (nulo) a participação anterior; só se o valor anterior ainda é o gravado (#397).';
+comment on function public.set_my_academy(jsonb) is
+  'A própria pessoa declara os anos (índice cego e ano cifrado); o banco mantém as decisões dos que continuam, cria os novos pendentes e apaga os retirados (#397).';
 
-revoke execute on function public.set_my_academy(text, boolean, text) from public, anon;
-grant execute on function public.set_my_academy(text, boolean, text) to authenticated;
+revoke execute on function public.set_my_academy(jsonb) from public, anon;
+grant execute on function public.set_my_academy(jsonb) to authenticated;
 
 -- ---------------------------------------------------------------------------------------
 -- A fila e a decisão por ano (coordenação nacional)
 -- ---------------------------------------------------------------------------------------
 create or replace function public.list_academy_pending()
-returns table (profile_id uuid, display_name_enc text, years_enc text, declared_at timestamptz)
+returns table (profile_id uuid, display_name_enc text, year_hmac text, year_enc text, declared_at timestamptz)
 language plpgsql
 stable
 security definer
@@ -117,26 +133,24 @@ begin
     raise exception 'só a coordenação nacional vê a fila' using errcode = 'insufficient_privilege';
   end if;
   return query
-    select b.profile_id, p.display_name_enc, b.academy_years_enc, b.academy_declared_at
-    from public.profile_background as b
-    join public.profiles as p on p.id = b.profile_id
-    where b.academy_has_pending and p.access_status = 'active' and p.status = 'active'
-    order by b.academy_declared_at, b.profile_id
-    limit 100;
+    select y.profile_id, p.display_name_enc, y.year_hmac, y.year_enc, y.declared_at
+    from public.profile_academy_years as y
+    join public.profiles as p on p.id = y.profile_id
+    where y.state = 'pending' and p.access_status = 'active' and p.status = 'active'
+    order by y.declared_at, y.profile_id, y.year_hmac
+    limit 300;
 end;
 $$;
 
 comment on function public.list_academy_pending() is
-  'Fila da coordenação nacional: perfis ativos com ano pendente, os mais antigos primeiro; nome e lista ainda cifrados (#397).';
+  'Fila da coordenação nacional: um item por ano pendente de perfil ativo, os mais antigos primeiro; nome e ano ainda cifrados (#397).';
 
 revoke execute on function public.list_academy_pending() from public, anon;
 grant execute on function public.list_academy_pending() to authenticated;
 
--- Decide UM ano: o servidor lê a lista, muda a situação desse ano e manda a lista nova com o valor anterior. Se o valor anterior
--- já não é o gravado (a pessoa alterou, ou outra decisão entrou), nada muda (`P0002`). `p_approve` só nomeia o evento do audit.
-create or replace function public.decide_academy(
-  p_profile uuid, p_expected_enc text, p_new_enc text, p_has_pending boolean, p_approve boolean
-)
+-- Decide UM ano, e só se ele ainda está pendente. O audit guarda quem decidiu, o perfil e o resultado, sem o ano: se a pessoa retirar
+-- o ano depois, a linha some e o rastro continua dizendo que houve uma decisão sobre aquele perfil.
+create or replace function public.decide_academy(p_profile uuid, p_year_hmac text, p_approve boolean)
 returns void
 language plpgsql
 security definer
@@ -148,16 +162,15 @@ begin
   if caller is null or not app.manages_root() then
     raise exception 'só a coordenação nacional decide' using errcode = 'insufficient_privilege';
   end if;
-  if p_profile is null or p_expected_enc is null or p_has_pending is null or p_approve is null
-     or p_new_enc is null or not app.is_encrypted_value(p_new_enc, 4096) then
+  if p_profile is null or p_approve is null or coalesce(p_year_hmac !~ '^[0-9a-f]{64}$', true) then
     raise exception 'decisão inválida' using errcode = 'invalid_parameter_value';
   end if;
 
-  update public.profile_background
-  set academy_years_enc = p_new_enc, academy_has_pending = p_has_pending
-  where profile_id = p_profile and academy_years_enc = p_expected_enc and academy_has_pending;
+  update public.profile_academy_years
+  set state = case when p_approve then 'approved' else 'refused' end, decided_by = caller, decided_at = now()
+  where profile_id = p_profile and year_hmac = p_year_hmac and state = 'pending';
   if not found then
-    raise exception 'declaração não encontrada, alterada ou já decidida' using errcode = 'no_data_found';
+    raise exception 'ano não encontrado ou já decidido' using errcode = 'no_data_found';
   end if;
 
   insert into public.audit_log (actor_id, event, target_id)
@@ -165,14 +178,14 @@ begin
 end;
 $$;
 
-comment on function public.decide_academy(uuid, text, text, boolean, boolean) is
-  'A coordenação nacional decide um ano pendente (o servidor monta a lista nova); só se o valor anterior ainda é o gravado; audita quem, o perfil e o resultado, sem o ano (#397).';
+comment on function public.decide_academy(uuid, text, boolean) is
+  'A coordenação nacional aprova ou recusa um ano pendente; audita quem, o perfil e o resultado, sem o ano (#397).';
 
-revoke execute on function public.decide_academy(uuid, text, text, boolean, boolean) from public, anon;
-grant execute on function public.decide_academy(uuid, text, text, boolean, boolean) to authenticated;
+revoke execute on function public.decide_academy(uuid, text, boolean) from public, anon;
+grant execute on function public.decide_academy(uuid, text, boolean) to authenticated;
 
 -- ---------------------------------------------------------------------------------------
--- export_own_data: a lista (ainda cifrada) e o resumo vão junto
+-- export_own_data: os anos (ainda cifrados) com a situação de cada um
 -- ---------------------------------------------------------------------------------------
 create or replace function public.export_own_data()
 returns jsonb
@@ -245,13 +258,21 @@ begin
         'education_level_enc', b.education_level_enc,
         'education_detail_enc', b.education_detail_enc,
         'occupation_enc', b.occupation_enc,
-        'academy_years_enc', b.academy_years_enc,
-        'academy_has_pending', b.academy_has_pending,
         'updated_at', b.updated_at
       )
       from public.profile_background as b
       where b.profile_id = caller
     ),
+    'academy_years', coalesce((
+      select jsonb_agg(jsonb_build_object(
+        'year_enc', y.year_enc,
+        'state', y.state,
+        'declared_at', y.declared_at,
+        'decided_at', y.decided_at
+      ) order by y.declared_at, y.year_hmac)
+      from public.profile_academy_years as y
+      where y.profile_id = caller
+    ), '[]'::jsonb),
     'memberships', coalesce((
       select jsonb_agg(jsonb_build_object(
         'unit_name', u.name,

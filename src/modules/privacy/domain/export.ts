@@ -62,12 +62,13 @@ export const ownDataRowsSchema = z.object({
       education_level_enc: z.string().nullable(),
       education_detail_enc: z.string().nullable(),
       occupation_enc: z.string().nullable(),
-      /** Participação anterior no programa (#397): a lista cifrada (cada ano com a situação) e o resumo; ausentes em export antigo. */
-      academy_years_enc: z.string().nullable().default(null),
-      academy_has_pending: z.boolean().nullable().default(null),
       updated_at: timestamp,
     })
     .nullable(),
+  /** Participação anterior no programa (#397): um ano por linha, cifrado, com a situação; vazio se nunca declarou (ou export antigo). */
+  academy_years: z
+    .array(z.object({ year_enc: z.string(), state: z.enum(["pending", "approved", "refused"]), decided_at: timestamp.nullable().default(null) }))
+    .default([]),
   memberships: z.array(
     z.object({
       unit_name: z.string(),
@@ -349,28 +350,19 @@ export async function buildOwnDataExport(input: BuildExportInput): Promise<OwnDa
   const c = rows.contact;
   const b = rows.background;
   const ph = rows.profile_photo;
-  // A lista vai como JSON cifrado (cada ano com a situação); o que não decifra ou não tem a forma esperada vira nulo, e o aviso de
-  // que há declaração fica.
+  // Cada ano vem cifrado, com a situação que o banco guarda; o que não decifra faz a lista inteira virar nula (não se mostra uma
+  // contagem de "vezes" errada), mas o aviso de que há declaração fica.
   const situations = { pending: "pendente", approved: "aprovado", refused: "recusado" } as const;
-  type AcademyYear = { ano: number; situacao: (typeof situations)[keyof typeof situations]; decididoEm: string | null };
-  const parseAcademyYears = (raw: string): AcademyYear[] | null => {
-    try {
-      const value: unknown = JSON.parse(raw);
-      if (!Array.isArray(value)) return null;
-      const years: AcademyYear[] = [];
-      for (const item of value as { year?: unknown; state?: unknown; decidedAt?: unknown }[]) {
-        const state = item?.state;
-        if (typeof item?.year !== "number" || !Number.isInteger(item.year) || typeof state !== "string" || !(state in situations)) return null;
-        years.push({ ano: item.year, situacao: situations[state as keyof typeof situations], decididoEm: typeof item.decidedAt === "string" ? item.decidedAt : null });
-      }
-      return years;
-    } catch {
-      return null;
+  const academyDeclaration = async () => {
+    const years: { ano: number; situacao: (typeof situations)[keyof typeof situations]; decididoEm: string | null }[] = [];
+    let readable = true;
+    for (const row of rows.academy_years) {
+      const raw = await open(row.year_enc, "profile_academy_years", "year_enc");
+      const ano = raw === null ? Number.NaN : Number(raw);
+      if (!Number.isInteger(ano)) readable = false;
+      else years.push({ ano, situacao: situations[row.state], decididoEm: row.decided_at });
     }
-  };
-  const academyDeclaration = async (enc: string) => {
-    const raw = await open(enc, "profile_background", "academy_years_enc");
-    const anos = raw === null ? null : parseAcademyYears(raw);
+    const anos = readable ? years.sort((a, b) => a.ano - b.ano) : null;
     return { anos, vezesAprovadas: anos === null ? null : anos.filter((entry) => entry.situacao === "aprovado").length };
   };
   const houseName = (key: string | null) => (key === null ? null : (input.houseNames[key] ?? key));
@@ -423,7 +415,7 @@ export async function buildOwnDataExport(input: BuildExportInput): Promise<OwnDa
       atividadeProfissional: await open(b.occupation_enc, "profile_background", "occupation_enc"),
       atualizadoEm: b.updated_at,
     },
-    participacaoAnterior: typeof b?.academy_years_enc === "string" ? await academyDeclaration(b.academy_years_enc) : null,
+    participacaoAnterior: rows.academy_years && rows.academy_years.length > 0 ? await academyDeclaration() : null,
     vinculos: rows.memberships.map((m) => ({
       unidade: m.unit_name,
       tipo: m.unit_type,

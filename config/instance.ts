@@ -457,12 +457,12 @@ export const instance = parseInstanceConfig({
       approved: "confirmado",
       refused: "não confirmado",
     },
+    unreadable: "Alguns anos que você declarou não puderam ser lidos. Marque os anos de novo e salve para refazer a lista, ou escolha Não para apagá-la.",
     approvedCountLabel: "Vezes confirmadas",
     approvedCountHint: "Conta só os anos confirmados pela coordenação nacional.",
     errors: {
       invalid: "Confira a resposta: se participou, marque ao menos um ano da lista.",
       forbidden: "Sua conta não pode alterar esta resposta agora.",
-      changed: "A coordenação decidiu algum ano enquanto você salvava. Veja a situação atualizada e salve de novo.",
       failed: "Não deu certo agora. Tente de novo.",
     },
     backLink: "Voltar à página inicial",

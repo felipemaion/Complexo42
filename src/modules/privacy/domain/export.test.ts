@@ -366,6 +366,7 @@ describe("buildOwnDataExport", () => {
         contact: null,
         profile_photo: null,
         background: null,
+        academy_years: [],
         memberships: [],
         house_memberships: [],
         questionnaire_consents: [],

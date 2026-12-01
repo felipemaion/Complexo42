@@ -478,9 +478,10 @@ export const instanceConfigSchema = z.strictObject({
     saved: text,
     yearsStatusTitle: text,
     states: z.strictObject({ pending: text, approved: text, refused: text }),
+    unreadable: text,
     approvedCountLabel: text,
     approvedCountHint: text,
-    errors: z.strictObject({ invalid: text, forbidden: text, changed: text, failed: text }),
+    errors: z.strictObject({ invalid: text, forbidden: text, failed: text }),
     backLink: text,
     queue: z.strictObject({
       menuLink: text,

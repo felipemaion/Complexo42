@@ -5,13 +5,13 @@ import { academyYears, approvedCount, readOwnAcademy } from "@/modules/academy";
 import { sessionHouseClient } from "@/modules/houses";
 import { HOME_PATH } from "@/server/auth/routes";
 import { requireUser } from "@/server/auth/session";
-import { decryptField, encryptField } from "@/server/crypto";
+import { academyYearBlindIndex, decryptField, encryptField } from "@/server/crypto";
 import { saveAcademyAction } from "./actions";
 import { buttonClass, cardClass, noticeClass, PageShell, textLinkClass } from "@/modules/ui";
 
 export const metadata: Metadata = { title: instance.academy.title };
 
-const errorKeys = ["invalid", "forbidden", "changed", "failed"] as const;
+const errorKeys = ["invalid", "forbidden", "failed"] as const;
 type ErrorKey = (typeof errorKeys)[number];
 
 // Participação anterior no programa (#397): pergunta opcional, anos de 2020 até o ano anterior (um por ano) e a situação da
@@ -21,7 +21,9 @@ export default async function AcademyPage({ searchParams }: Readonly<{ searchPar
   const client = await sessionHouseClient();
   const query = await searchParams;
   const text = instance.academy;
-  const mine = client ? await readOwnAcademy(client, user.id, { encrypt: encryptField, decrypt: decryptField }) : { entries: [], raw: null };
+  const read = client ? await readOwnAcademy(client, user.id, { encrypt: encryptField, decrypt: decryptField, yearBlindIndex: academyYearBlindIndex }) : { error: "failed" as const };
+  const readFailed = "error" in read;
+  const mine = "error" in read ? { entries: [], hmacs: [], unreadable: 0 } : read;
   const stateOf = new Map(mine.entries.map((entry) => [entry.year, entry.state]));
   const error = errorKeys.find((key): key is ErrorKey => key === query.erro);
   const answeredYes = mine.entries.length > 0;
@@ -37,6 +39,16 @@ export default async function AcademyPage({ searchParams }: Readonly<{ searchPar
       {error && (
         <p role="alert" className={noticeClass("error")}>
           {text.errors[error]}
+        </p>
+      )}
+      {readFailed && (
+        <p role="alert" className={noticeClass("error")}>
+          {text.errors.failed}
+        </p>
+      )}
+      {mine.unreadable > 0 && (
+        <p role="alert" className={noticeClass("error")} data-testid="academy-unreadable">
+          {text.unreadable}
         </p>
       )}
       {answeredYes && (

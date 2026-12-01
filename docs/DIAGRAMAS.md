@@ -217,9 +217,15 @@ erDiagram
         text education_level_enc "cifrado"
         text education_detail_enc "cifrado"
         text occupation_enc "cifrado"
-        text academy_years_enc "cifrado: anos da participação anterior, cada um com a situação (#397)"
-        boolean academy_has_pending "resumo para a fila"
         timestamptz updated_at
+    }
+    profile_academy_years {
+        uuid profile_id PK, FK
+        text year_hmac PK "índice cego do ano"
+        text year_enc "cifrado"
+        text state "pendente, aprovado ou recusado"
+        timestamptz declared_at
+        timestamptz decided_at
     }
     profile_photos {
         uuid profile_id PK, FK
@@ -264,6 +270,7 @@ erDiagram
     profiles ||--o| profile_contacts : "contato"
     profiles ||--o| profile_photos : "foto"
     profiles ||--o| profile_background : "formação e atividade"
+    profiles ||--o{ profile_academy_years : "anos da participação anterior"
     profiles ||--o{ contact_visibility : "quem vê"
     profiles ||--o{ consent_acceptances : "aceitou o termo"
     profiles ||--o{ profile_skills : "tem"

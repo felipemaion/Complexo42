@@ -7,7 +7,7 @@ import { revalidatePath } from "next/cache";
 import { parseAcademyForm, saveOwnAcademy } from "@/modules/academy";
 import { sessionHouseClient } from "@/modules/houses";
 import { requireUserClient } from "@/server/auth/session";
-import { decryptField, encryptField } from "@/server/crypto";
+import { academyYearBlindIndex, decryptField, encryptField } from "@/server/crypto";
 import { log } from "@/server/log";
 
 const ACADEMY_PATH = "/perfil/participacao";
@@ -18,7 +18,7 @@ export async function saveAcademyAction(formData: FormData): Promise<void> {
   if (!client) redirect(`${ACADEMY_PATH}?erro=failed`);
   const parsed = parseAcademyForm({ participou: formData.get("participou"), anos: formData.getAll("anos") });
   if (!parsed.ok) redirect(`${ACADEMY_PATH}?erro=invalid`);
-  const result = await saveOwnAcademy(client, user.id, parsed.years, { encrypt: encryptField, decrypt: decryptField });
+  const result = await saveOwnAcademy(client, user.id, parsed.years, { encrypt: encryptField, decrypt: decryptField, yearBlindIndex: academyYearBlindIndex });
   if (!result.ok) {
     log.warn("academy_save_refused", { reason: result.error });
     redirect(`${ACADEMY_PATH}?erro=${result.error}`);
