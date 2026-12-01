@@ -229,6 +229,12 @@ const valid = {
     queue: {
       menuLink: "t", title: "t", intro: "t", empty: "t", yearsLabel: "t", unknownName: "t", approveButton: "t", refuseButton: "t",
       approved: "t", refused: "t", errors: { invalid: "t", forbidden: "t", not_pending: "t", failed: "t" }, backLink: "t",
+  news: {
+    title: "t", windowOpenTitle: "t", windowOpenBody: "t", windowOpenLink: "t", linkLabel: "t",
+    admin: {
+      menuLink: "t", title: "t", intro: "t", unitLabel: "t", titleLabel: "t", bodyLabel: "t", linkLabel: "t", expiresLabel: "t",
+      publishButton: "t", published: "t", listTitle: "t", empty: "t", unitsEmpty: "t", archiveButton: "t", archived: "t",
+      errors: { invalid: "t", forbidden: "t", failed: "t" }, backLink: "t",
     },
   },
   skills: {
