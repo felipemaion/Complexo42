@@ -52,7 +52,7 @@ function errorCodeOf(err: unknown): string {
  * recusa de permissão (42501, `insufficient_privilege`) vira `forbidden`, para a tela
  * explicar em vez de mostrar uma falha genérica.
  */
-async function callRpc(client: AccessClient, fn: string, args: Record<string, unknown>): Promise<unknown> {
+export async function callRpc(client: AccessClient, fn: string, args: Record<string, unknown>): Promise<unknown> {
   const { data, error } = await client.rpc(fn, args);
   if (error) {
     const code = typeof error === "object" && error !== null ? (error as { code?: unknown }).code : undefined;
@@ -187,7 +187,7 @@ export async function decideAccess(
 }
 
 const memberBlockReasonSchema = z.enum(["impersonation", "conduct", "other"]).nullable();
-const normalizedEmailSchema = z.string().refine((email) => normalizeAllowlistEmail(email) === email);
+export const normalizedEmailSchema = z.string().refine((email) => normalizeAllowlistEmail(email) === email);
 
 /**
  * Bloqueia quem está ativo (`block_member`) ou devolve à fila de espera quem está bloqueado
