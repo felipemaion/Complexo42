@@ -19,7 +19,9 @@ alter table public.profile_background
     constraint profile_background_academy_state_check
     check (academy_state is null or academy_state in ('pending', 'approved', 'refused')),
   add column academy_declared_at timestamptz,
-  add column academy_decided_by uuid references public.profiles (id) on delete set null,
+  -- Sem chave estrangeira, como `audit_log.actor_id`: uma segunda FK para `profiles` tornaria ambígua a leitura do perfil
+  -- com `profile_background(...)` no PostgREST (PGRST201), e quem decidiu já está no `audit_log`.
+  add column academy_decided_by uuid,
   add column academy_decided_at timestamptz,
   add constraint profile_background_academy_together
     check ((academy_years_enc is null) = (academy_state is null)),
@@ -31,7 +33,6 @@ comment on column public.profile_background.academy_years_enc is
 comment on column public.profile_background.academy_state is
   'pending, approved ou refused; nulo sem declaração. Só as funções `set_my_academy` e `decide_academy` gravam (#397).';
 
-create index profile_background_academy_decided_by_idx on public.profile_background (academy_decided_by);
 create index profile_background_academy_pending_idx on public.profile_background (academy_declared_at, profile_id)
   where academy_state = 'pending';
 

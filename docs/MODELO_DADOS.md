@@ -298,7 +298,7 @@ com a conta (cascata).
 | `academy_years_enc` | text null | 🔒 anos de participação anterior (#397): JSON como `[2021,2023]`, validado no servidor (Zod: inteiros de 2020 ao ano anterior, sem repetir); o banco só confere o formato cifrado |
 | `academy_state` | text null | `pending`, `approved` ou `refused`; nulo sem declaração. **Em claro** de propósito: a fila e a pessoa precisam filtrar e mostrar sem decifrar, e o estado sozinho não diz os anos |
 | `academy_declared_at`, `academy_decided_at` | timestamptz null | quando declarou e quando a coordenação nacional decidiu |
-| `academy_decided_by` | uuid null | quem decidiu (FK `profiles`, `on delete set null`) |
+| `academy_decided_by` | uuid null | quem decidiu (**sem FK**: uma segunda FK para `profiles` torna ambíguo o embed `profile_background(...)` do PostgREST; o `audit_log` também guarda o ator sem FK) |
 | `updated_at` | timestamptz | gravado pelo trigger |
 
 AAD de cada valor: `profile_background.<coluna>.<profile_id>`. Tudo opcional: vazio vira `null`. RLS: o dono
