@@ -89,8 +89,8 @@ test.describe("papéis com o Supabase local", () => {
 
   async function grant(page: Page, email: string, unit: string) {
     await page.getByLabel("E-mail de login da pessoa").fill(email);
-    await page.getByLabel("Papel", { exact: true }).selectOption("monitor");
-    await page.getByLabel("Unidade", { exact: true }).selectOption(unit);
+    await page.locator(`select[name="papel"]`).selectOption("monitor");
+    await page.locator(`select[name="unidade"]`).selectOption(unit);
     await page.getByRole("button", { name: "Dar o papel" }).click();
     await expect(page.getByTestId("role-grant-done")).toHaveText(DONE);
   }
@@ -107,7 +107,7 @@ test.describe("papéis com o Supabase local", () => {
     await expect(page).toHaveURL(`${baseURL}/coordenacao/papeis`);
 
     // Só unidades abaixo da dela: a de outro estado nem aparece.
-    const unitSelect = page.getByLabel("Unidade", { exact: true });
+    const unitSelect = page.locator(`select[name="unidade"]`);
     await expect(unitSelect.locator(`option[value="${abc}"]`)).toHaveCount(1);
     await expect(unitSelect.locator(`option[value="${otherState}"]`)).toHaveCount(0);
 
