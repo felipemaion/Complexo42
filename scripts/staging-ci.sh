@@ -82,6 +82,8 @@ mostra_logs() {
   echo "--- app (fim) ---"; docker logs --tail 60 "$APP" 2>&1 || true
   echo "--- banco (erros) ---"; docker logs "$DB" 2>&1 | grep -E 'ERROR|FATAL' | tail -30 || true
   echo "--- auth (fim) ---"; docker logs --tail 20 "$PROJ-auth-1" 2>&1 || true
+  echo "--- rest (fim) ---"; docker logs --tail 20 "$PROJ-rest-1" 2>&1 || true
+  echo "--- kong (fim) ---"; docker logs --tail 30 "$PROJ-kong-1" 2>&1 || true
 }
 
 monta_e_testa() {
@@ -166,6 +168,33 @@ monta_e_testa() {
   [ "$(curl -s -o /dev/null -w '%{http_code}' -X POST "$SITE/auth/v1/otp")" = 404 ] || { echo "o /auth/v1/otp responde de fora"; return 1; }
   etapa cabecalhos "scripts/check-headers.sh: CSP, cookies, sem CORS e varreduras (#86)"
   bash "$RAIZ/scripts/check-headers.sh" "$SITE" || return 1
+
+  # Senhas por papel num banco que já existe (#95): o volume novo passa no --conferir; um volume
+  # "antigo" (postgres com login) reprova; o --aplicar conserta; a rotação mantém o app saudável e a
+  # senha antiga deixa de entrar.
+  # Só na montagem normal: os revertidos têm de falhar na etapa deles, e um banco propositalmente
+  # quebrado (pgcrypto em public) não deixa o rest recriado subir, com qualquer senha.
+  if [ -z "$REVERTER" ]; then
+    etapa senhas "deploy/senhas-papeis.sh: conferir, aplicar e rotacionar"
+    local senhas=(env COMPOSE_FILE="$DIR/docker-compose.supabase.yml" ENV_FILE="$ENV_FILE" SUPABASE_PROJETO="$PROJ")
+    "${senhas[@]}" bash "$RAIZ/deploy/senhas-papeis.sh" --conferir || return 1
+    printf '%s\n' "alter role postgres with login password 'volume-antigo';" \
+      | sb exec -T db psql -X -q -v ON_ERROR_STOP=1 -U supabase_admin -d postgres
+    if "${senhas[@]}" bash "$RAIZ/deploy/senhas-papeis.sh" --conferir > /dev/null; then
+      echo "o --conferir não reprovou o postgres com login"; return 1
+    fi
+    "${senhas[@]}" bash "$RAIZ/deploy/senhas-papeis.sh" --aplicar || return 1
+    local antiga; antiga=$(sed -n 's/^AUTHENTICATOR_PASSWORD=//p' "$ENV_FILE")
+    "${senhas[@]}" SAUDE_CMD="curl -fsS $SITE/api/healthz" bash "$RAIZ/deploy/senhas-papeis.sh" --rotacionar AUTHENTICATOR_PASSWORD \
+      || { curl -sS "$SITE/api/healthz" || true; echo; mostra_logs; return 1; }
+    [ "$(sed -n 's/^AUTHENTICATOR_PASSWORD=//p' "$ENV_FILE")" != "$antiga" ] || { echo "a senha do arquivo não mudou"; return 1; }
+    curl -fsS "$SITE/api/healthz" > /dev/null || { echo "o app não ficou saudável depois da rotação"; return 1; }
+    # Comportamento documentado (OPERACAO.md): depois da rotação o db fica pendente de recriação, e é o
+    # ensaio do deploy que barra. Se um dia isto deixar de acontecer, o aviso e o documento mudam juntos.
+    local ensaio; ensaio=$(sb up -d --dry-run 2>&1 | grep -F -- "$DB" || true)
+    grep -Eq 'Recreat' <<< "$ensaio" \
+      || { echo "depois da rotação o ensaio não lista o db para recriar (o documento diz que lista):"; printf '%s\n' "$ensaio"; return 1; }
+  fi
 
   # Cadastro fechado no servidor (GOTRUE_DISABLE_SIGNUP): quem não tem conta não entra. O operador
   # cria as contas pelo deploy/criar-conta.sh (#332), como manda a receita do bootstrap; a chave de

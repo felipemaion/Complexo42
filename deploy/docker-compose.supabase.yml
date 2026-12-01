@@ -284,6 +284,10 @@ services:
       # aqui, e o CI confere os dois lados.
       KONG_PLUGINS: request-transformer,response-transformer,key-auth,request-termination
       KONG_LOG_LEVEL: notice
+      # O DNS do Docker responde com TTL de 600 s, e o Kong guardava o IP do container antigo: recriar
+      # so o rest (ou o auth) dava 502 "Connection refused" ate o cache vencer (medido no staging de
+      # mentira, rotacao de senha da #95). Com 10 s, o Kong volta a resolver o nome logo depois.
+      KONG_DNS_VALID_TTL: "10"
     volumes:
       - ./kong.yml:/etc/kong/kong.yml:ro
     healthcheck:
