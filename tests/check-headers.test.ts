@@ -120,4 +120,11 @@ describe("passo dos cabeçalhos no deploy.yml", () => {
     expect(passo).toMatch(/::add-mask::\$host/);
     expect(mascara).toBeLessThan(passo.indexOf("curl "));
   });
+
+  // Produção ainda sem domínio (#376): pula com aviso, sem quebrar o deploy; no staging, falta é erro.
+  it("sem SITE_URL, avisa e pula em production e falha nos outros ambientes", () => {
+    const falta = passo.slice(passo.indexOf('[ -n "$SITE_URL" ] ||'), passo.indexOf("::add-mask::"));
+    expect(falta).toMatch(/production[\s\S]*::warning::[\s\S]*exit 0/);
+    expect(falta).toMatch(/::error::falta o secret SITE_URL[\s\S]*exit 1/);
+  });
 });
