@@ -1,9 +1,9 @@
 import { expect, test, type Page } from "@playwright/test";
 import { giveHouse } from "./give-house";
 
-// Participação anterior no programa (#397) contra um Supabase local: a pessoa declara os anos (fica pendente), a coordenação
-// nacional aprova na fila, a pessoa vê "aprovada", alterar os anos volta a pendente, e quem não é da nacional recebe 404 na
-// fila. Para rodar localmente, com o banco de pé:
+// Participação anterior no programa (#397) contra um Supabase local: a pessoa declara os anos (cada um fica pendente), a coordenação
+// nacional decide ANO A ANO na fila (aprova um, recusa outro), a pessoa vê a situação de cada ano e a contagem só dos aprovados,
+// e quem não é da nacional recebe 404 na fila. Para rodar localmente, com o banco de pé:
 //   E2E_LIVE_SUPABASE_URL=<API_URL> E2E_LIVE_ANON_KEY=<ANON_KEY> \
 //   E2E_LIVE_SERVICE_ROLE_KEY=<SERVICE_ROLE_KEY> npm run test:e2e -- academy-live
 const API = process.env.E2E_LIVE_SUPABASE_URL;

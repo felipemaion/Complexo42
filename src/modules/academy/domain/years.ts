@@ -1,5 +1,6 @@
 // Participação anterior no programa (#397). Função pura: os anos que se pode marcar (de 2020 até o ano anterior ao atual, a
-// lista cresce sozinha), a conferência do formulário e o formato que vai cifrado. Cada ano conta uma vez.
+// lista cresce sozinha), a conferência do formulário e o formato que vai cifrado: cada ano com a sua situação (pendente,
+// aprovado ou recusado). Cada ano conta uma vez, e a coordenação nacional decide ano a ano.
 
 export const academyFirstYear = 2020;
 
@@ -36,13 +37,19 @@ export function parseAcademyForm(raw: { participou?: unknown; anos?: unknown[] }
   return { ok: true, years: years.sort((a, b) => a - b) };
 }
 
-/** O que vai cifrado: os anos em ordem, como JSON. */
-export function serializeYears(years: readonly number[]): string {
-  return JSON.stringify([...years].sort((a, b) => a - b));
+export type YearState = "pending" | "approved" | "refused";
+/** Um ano declarado com a sua situação; `decidedAt` (ISO) só nos decididos. */
+export type AcademyEntry = { year: number; state: YearState; decidedAt?: string };
+
+const states: readonly string[] = ["pending", "approved", "refused"];
+
+/** O que vai cifrado: a lista de anos com a situação de cada um, em ordem de ano, como JSON. */
+export function serializeEntries(entries: readonly AcademyEntry[]): string {
+  return JSON.stringify([...entries].sort((a, b) => a.year - b.year));
 }
 
 /** Lê o que foi decifrado; qualquer coisa fora da regra é `null`. Vale o ano anterior de HOJE como teto (o que se marcou antes continua válido). */
-export function parseStoredYears(text: string, now: Date = new Date()): number[] | null {
+export function parseStoredEntries(text: string, now: Date = new Date()): AcademyEntry[] | null {
   let value: unknown;
   try {
     value = JSON.parse(text);
@@ -51,10 +58,37 @@ export function parseStoredYears(text: string, now: Date = new Date()): number[]
   }
   if (!Array.isArray(value) || value.length === 0) return null;
   const last = currentYear(now) - 1;
-  const years: number[] = [];
-  for (const item of value) {
-    if (typeof item !== "number" || !Number.isInteger(item) || item < academyFirstYear || item > last || years.includes(item)) return null;
-    years.push(item);
+  const entries: AcademyEntry[] = [];
+  for (const item of value as unknown[]) {
+    if (typeof item !== "object" || item === null) return null;
+    const { year, state, decidedAt } = item as { year?: unknown; state?: unknown; decidedAt?: unknown };
+    if (typeof year !== "number" || !Number.isInteger(year) || year < academyFirstYear || year > last) return null;
+    if (typeof state !== "string" || !states.includes(state)) return null;
+    if (decidedAt !== undefined && typeof decidedAt !== "string") return null;
+    if (entries.some((entry) => entry.year === year)) return null;
+    entries.push(decidedAt === undefined ? { year, state: state as YearState } : { year, state: state as YearState, decidedAt });
   }
-  return years.sort((a, b) => a - b);
+  return entries.sort((a, b) => a.year - b.year);
+}
+
+/**
+ * Alterar a resposta: ano novo entra pendente, ano retirado sai, e ano já decidido que continua marcado mantém a decisão.
+ * (Retirar e marcar de novo conta como ano novo: pendente.)
+ */
+export function mergeDeclaration(current: readonly AcademyEntry[], wanted: readonly number[]): AcademyEntry[] {
+  return [...wanted]
+    .sort((a, b) => a - b)
+    .map((year) => current.find((entry) => entry.year === year) ?? { year, state: "pending" as const });
+}
+
+export const hasPending = (entries: readonly AcademyEntry[]): boolean => entries.some((entry) => entry.state === "pending");
+
+/** "Quantas vezes": só os anos aprovados contam. */
+export const approvedCount = (entries: readonly AcademyEntry[]): number => entries.filter((entry) => entry.state === "approved").length;
+
+/** Decide um ano pendente; `null` se o ano não está na lista ou já foi decidido (not_pending). */
+export function decideEntry(entries: readonly AcademyEntry[], year: number, approve: boolean, at: string): AcademyEntry[] | null {
+  const target = entries.find((entry) => entry.year === year);
+  if (!target || target.state !== "pending") return null;
+  return entries.map((entry) => (entry.year === year ? { year, state: approve ? ("approved" as const) : ("refused" as const), decidedAt: at } : entry));
 }

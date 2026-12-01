@@ -50,19 +50,28 @@ export default async function AcademyQueuePage({ searchParams }: Readonly<{ sear
           {queue.items.map((item) => (
             <li key={item.profileId} className={cardClass()} data-testid="academy-item" data-profile-id={item.profileId}>
               <p className="text-lg font-bold">{item.name ?? text.unknownName}</p>
-              <p className="text-base text-ink-muted">
-                {text.yearsLabel}: {item.years.join(", ")}
-                {item.declaredAt ? ` · ${day(item.declaredAt)}` : ""}
-              </p>
-              <form action={decideAcademyAction} className="flex flex-wrap gap-3">
-                <input type="hidden" name="perfil" value={item.profileId} />
-                <button type="submit" name="decisao" value="aprovar" className={buttonClass("primary", "md")}>
-                  {text.approveButton}
-                </button>
-                <button type="submit" name="decisao" value="recusar" className={buttonClass("secondary", "md")}>
-                  {text.refuseButton}
-                </button>
-              </form>
+              {item.declaredAt && <p className="text-base text-ink-muted">{day(item.declaredAt)}</p>}
+              <ul className="flex flex-col gap-3">
+                {item.entries
+                  .filter((entry) => entry.state === "pending")
+                  .map((entry) => (
+                    <li key={entry.year} className="flex flex-wrap items-center gap-3" data-testid="academy-queue-year" data-year={entry.year}>
+                      <span className="text-lg font-bold">
+                        {text.yearsLabel}: {entry.year}
+                      </span>
+                      <form action={decideAcademyAction} className="flex flex-wrap gap-3">
+                        <input type="hidden" name="perfil" value={item.profileId} />
+                        <input type="hidden" name="ano" value={entry.year} />
+                        <button type="submit" name="decisao" value="aprovar" className={buttonClass("primary", "md")} aria-label={`${text.approveButton} ${entry.year}`}>
+                          {text.approveButton}
+                        </button>
+                        <button type="submit" name="decisao" value="recusar" className={buttonClass("secondary", "md")} aria-label={`${text.refuseButton} ${entry.year}`}>
+                          {text.refuseButton}
+                        </button>
+                      </form>
+                    </li>
+                  ))}
+              </ul>
             </li>
           ))}
         </ul>

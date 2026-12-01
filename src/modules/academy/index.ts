@@ -1,6 +1,19 @@
-export { academyFirstYear, academyYears, parseAcademyForm, parseStoredYears, serializeYears, type AcademyFormResult } from "./domain/years";
 export {
-  decideAcademy,
+  academyFirstYear,
+  academyYears,
+  approvedCount,
+  decideEntry,
+  hasPending,
+  mergeDeclaration,
+  parseAcademyForm,
+  parseStoredEntries,
+  serializeEntries,
+  type AcademyEntry,
+  type AcademyFormResult,
+  type YearState,
+} from "./domain/years";
+export {
+  decideAcademyYear,
   listAcademyPending,
   readOwnAcademy,
   saveOwnAcademy,
@@ -8,6 +21,5 @@ export {
   type AcademyDecisionError,
   type AcademyDeps,
   type AcademyError,
-  type AcademyState,
   type PendingAcademy,
 } from "./server/academy";

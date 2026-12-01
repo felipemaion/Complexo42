@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { instance } from "@config/instance";
-import { academyYears, readOwnAcademy } from "@/modules/academy";
+import { academyYears, approvedCount, readOwnAcademy } from "@/modules/academy";
 import { sessionHouseClient } from "@/modules/houses";
 import { HOME_PATH } from "@/server/auth/routes";
 import { requireUser } from "@/server/auth/session";
@@ -11,7 +11,7 @@ import { buttonClass, cardClass, noticeClass, PageShell, textLinkClass } from "@
 
 export const metadata: Metadata = { title: instance.academy.title };
 
-const errorKeys = ["invalid", "forbidden", "failed"] as const;
+const errorKeys = ["invalid", "forbidden", "changed", "failed"] as const;
 type ErrorKey = (typeof errorKeys)[number];
 
 // Participação anterior no programa (#397): pergunta opcional, anos de 2020 até o ano anterior (um por ano) e a situação da
@@ -21,9 +21,10 @@ export default async function AcademyPage({ searchParams }: Readonly<{ searchPar
   const client = await sessionHouseClient();
   const query = await searchParams;
   const text = instance.academy;
-  const mine = client ? await readOwnAcademy(client, user.id, { encrypt: encryptField, decrypt: decryptField }) : { years: [], state: null };
+  const mine = client ? await readOwnAcademy(client, user.id, { encrypt: encryptField, decrypt: decryptField }) : { entries: [], raw: null };
+  const stateOf = new Map(mine.entries.map((entry) => [entry.year, entry.state]));
   const error = errorKeys.find((key): key is ErrorKey => key === query.erro);
-  const answeredYes = mine.years.length > 0;
+  const answeredYes = mine.entries.length > 0;
   return (
     <PageShell width="form">
       <h1 className="text-3xl font-bold sm:text-4xl">{text.title}</h1>
@@ -38,10 +39,23 @@ export default async function AcademyPage({ searchParams }: Readonly<{ searchPar
           {text.errors[error]}
         </p>
       )}
-      {mine.state && (
-        <p className={noticeClass(mine.state === "approved" ? "success" : mine.state === "refused" ? "error" : "info")} data-testid="academy-state" data-state={mine.state}>
-          <strong>{text.stateLabel}:</strong> {text.states[mine.state]}
-        </p>
+      {answeredYes && (
+        <section className={cardClass()} aria-labelledby="academy-years-status">
+          <h2 id="academy-years-status" className="text-xl font-bold">
+            {text.yearsStatusTitle}
+          </h2>
+          <ul className="flex flex-col gap-2">
+            {mine.entries.map((entry) => (
+              <li key={entry.year} className="text-lg" data-testid="academy-year" data-year={entry.year} data-state={entry.state}>
+                <strong>{entry.year}</strong>: {text.states[entry.state]}
+              </li>
+            ))}
+          </ul>
+          <p className="text-lg">
+            {text.approvedCountLabel}: <strong data-testid="academy-approved-count">{approvedCount(mine.entries)}</strong>
+          </p>
+          <p className="text-base text-ink-muted">{text.approvedCountHint}</p>
+        </section>
       )}
       <form action={saveAcademyAction} className={cardClass()}>
         <fieldset className="flex flex-col gap-3">
@@ -61,7 +75,7 @@ export default async function AcademyPage({ searchParams }: Readonly<{ searchPar
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
             {academyYears(new Date()).map((year) => (
               <label key={year} className="flex items-center gap-3 text-lg">
-                <input type="checkbox" name="anos" value={String(year)} defaultChecked={mine.years.includes(year)} className="size-6 accent-primary" />
+                <input type="checkbox" name="anos" value={String(year)} defaultChecked={stateOf.has(year)} className="size-6 accent-primary" />
                 {year}
               </label>
             ))}

@@ -224,7 +224,7 @@ const valid = {
   },
   academy: {
     homeLink: "t", title: "t", intro: "t", question: "t", yes: "t", no: "t", yearsLegend: "t", yearsHint: "t", saveButton: "t", saved: "t",
-    stateLabel: "t", states: { pending: "t", approved: "t", refused: "t" }, errors: { invalid: "t", forbidden: "t", failed: "t" }, backLink: "t",
+    yearsStatusTitle: "t", states: { pending: "t", approved: "t", refused: "t" }, approvedCountLabel: "t", approvedCountHint: "t", errors: { invalid: "t", forbidden: "t", changed: "t", failed: "t" }, backLink: "t",
     queue: {
       menuLink: "t", title: "t", intro: "t", empty: "t", yearsLabel: "t", unknownName: "t", approveButton: "t", refuseButton: "t",
       approved: "t", refused: "t", errors: { invalid: "t", forbidden: "t", not_pending: "t", failed: "t" }, backLink: "t",
