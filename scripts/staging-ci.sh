@@ -82,6 +82,8 @@ mostra_logs() {
   echo "--- app (fim) ---"; docker logs --tail 60 "$APP" 2>&1 || true
   echo "--- banco (erros) ---"; docker logs "$DB" 2>&1 | grep -E 'ERROR|FATAL' | tail -30 || true
   echo "--- auth (fim) ---"; docker logs --tail 20 "$PROJ-auth-1" 2>&1 || true
+  echo "--- rest (fim) ---"; docker logs --tail 20 "$PROJ-rest-1" 2>&1 || true
+  echo "--- kong (fim) ---"; docker logs --tail 30 "$PROJ-kong-1" 2>&1 || true
 }
 
 monta_e_testa() {
@@ -183,7 +185,8 @@ monta_e_testa() {
     fi
     "${senhas[@]}" bash "$RAIZ/deploy/senhas-papeis.sh" --aplicar || return 1
     local antiga; antiga=$(sed -n 's/^AUTHENTICATOR_PASSWORD=//p' "$ENV_FILE")
-    "${senhas[@]}" SAUDE_CMD="curl -fsS $SITE/api/healthz" bash "$RAIZ/deploy/senhas-papeis.sh" --rotacionar AUTHENTICATOR_PASSWORD || return 1
+    "${senhas[@]}" SAUDE_CMD="curl -fsS $SITE/api/healthz" bash "$RAIZ/deploy/senhas-papeis.sh" --rotacionar AUTHENTICATOR_PASSWORD \
+      || { curl -sS "$SITE/api/healthz" || true; echo; mostra_logs; return 1; }
     [ "$(sed -n 's/^AUTHENTICATOR_PASSWORD=//p' "$ENV_FILE")" != "$antiga" ] || { echo "a senha do arquivo não mudou"; return 1; }
     curl -fsS "$SITE/api/healthz" > /dev/null || { echo "o app não ficou saudável depois da rotação"; return 1; }
   fi

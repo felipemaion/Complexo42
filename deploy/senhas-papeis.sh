@@ -112,6 +112,11 @@ saudavel() { # saudavel <papel> <senha> <serviço>
     fi
     sleep "${ESPERA_PASSO:-3}"
   done
+  # Diagnóstico sem segredo: qual das três condições não chegou.
+  local login=não saude=sem-SAUDE_CMD
+  entra "$1" "$2" && login=sim
+  [ -n "$SAUDE_CMD" ] && { bash -c "$SAUDE_CMD" > /dev/null 2>&1 && saude=ok || saude=falha; }
+  echo "sem saúde em ${ESPERA_SAUDE}s: $3=${st:-ausente}; $1 entra=$login; SAUDE_CMD=$saude" >&2
   return 1
 }
 
