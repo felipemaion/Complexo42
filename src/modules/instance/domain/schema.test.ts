@@ -223,6 +223,14 @@ const valid = {
     },
   },
   news: { title: "t", windowOpenTitle: "t", windowOpenBody: "t", windowOpenLink: "t", linkLabel: "t" },
+  academy: {
+    homeLink: "t", title: "t", intro: "t", question: "t", yes: "t", no: "t", yearsLegend: "t", yearsHint: "t", saveButton: "t", saved: "t",
+    stateLabel: "t", states: { pending: "t", approved: "t", refused: "t" }, errors: { invalid: "t", forbidden: "t", failed: "t" }, backLink: "t",
+    queue: {
+      menuLink: "t", title: "t", intro: "t", empty: "t", yearsLabel: "t", unknownName: "t", approveButton: "t", refuseButton: "t",
+      approved: "t", refused: "t", errors: { invalid: "t", forbidden: "t", not_pending: "t", failed: "t" }, backLink: "t",
+    },
+  },
   skills: {
     homeLink: "t", title: "t", intro: "t", searchLabel: "t", counter: "t", limitReached: "t", empty: "t", saveButton: "t", saved: "t",
     suggestTitle: "t", suggestHint: "t", suggestLabel: "t", suggestButton: "t", suggested: "t", mySuggestionsTitle: "t",

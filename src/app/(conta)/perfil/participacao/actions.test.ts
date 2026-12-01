@@ -1,4 +1,4 @@
-// Participação anterior na Academia (#397), ação da pessoa: só composição. Sessão (JWT), formulário conferido, e o
+// Participação anterior no programa (#397), ação da pessoa: só composição. Sessão (JWT), formulário conferido, e o
 // servidor decide (o banco recusa conta suspensa). Entrada fora da regra nem chega ao banco.
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -33,21 +33,21 @@ beforeEach(() => saveOwnAcademy.mockClear());
 
 describe("saveAcademyAction", () => {
   it('"sim" com anos válidos grava com o cliente da sessão e volta com o aviso', async () => {
-    await expect(saveAcademyAction(form("sim", ["2021", "2023"]))).rejects.toThrow("REDIRECT:/perfil/academia?salvo=1");
+    await expect(saveAcademyAction(form("sim", ["2021", "2023"]))).rejects.toThrow("REDIRECT:/perfil/participacao?salvo=1");
     expect(saveOwnAcademy).toHaveBeenCalledWith(houseClient, "u1", [2021, 2023], expect.anything());
   });
   it('"não" limpa', async () => {
-    await expect(saveAcademyAction(form("nao"))).rejects.toThrow("REDIRECT:/perfil/academia?salvo=1");
+    await expect(saveAcademyAction(form("nao"))).rejects.toThrow("REDIRECT:/perfil/participacao?salvo=1");
     expect(saveOwnAcademy).toHaveBeenCalledWith(houseClient, "u1", null, expect.anything());
   });
   it("formulário fora da regra volta com erro, sem chamar o servidor", async () => {
-    await expect(saveAcademyAction(form("sim", []))).rejects.toThrow("REDIRECT:/perfil/academia?erro=invalid");
-    await expect(saveAcademyAction(form(null))).rejects.toThrow("REDIRECT:/perfil/academia?erro=invalid");
-    await expect(saveAcademyAction(form("sim", ["1999"]))).rejects.toThrow("REDIRECT:/perfil/academia?erro=invalid");
+    await expect(saveAcademyAction(form("sim", []))).rejects.toThrow("REDIRECT:/perfil/participacao?erro=invalid");
+    await expect(saveAcademyAction(form(null))).rejects.toThrow("REDIRECT:/perfil/participacao?erro=invalid");
+    await expect(saveAcademyAction(form("sim", ["1999"]))).rejects.toThrow("REDIRECT:/perfil/participacao?erro=invalid");
     expect(saveOwnAcademy).not.toHaveBeenCalled();
   });
   it("recusa do servidor volta com o motivo curto", async () => {
     saveOwnAcademy.mockResolvedValueOnce({ ok: false, error: "forbidden" });
-    await expect(saveAcademyAction(form("sim", ["2021"]))).rejects.toThrow("REDIRECT:/perfil/academia?erro=forbidden");
+    await expect(saveAcademyAction(form("sim", ["2021"]))).rejects.toThrow("REDIRECT:/perfil/participacao?erro=forbidden");
   });
 });

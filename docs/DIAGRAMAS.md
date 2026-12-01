@@ -217,6 +217,8 @@ erDiagram
         text education_level_enc "cifrado"
         text education_detail_enc "cifrado"
         text occupation_enc "cifrado"
+        text academy_years_enc "cifrado: anos da participação anterior (#397)"
+        text academy_state "pendente, aprovada ou recusada"
         timestamptz updated_at
     }
     profile_photos {

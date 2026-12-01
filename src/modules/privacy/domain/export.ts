@@ -62,6 +62,10 @@ export const ownDataRowsSchema = z.object({
       education_level_enc: z.string().nullable(),
       education_detail_enc: z.string().nullable(),
       occupation_enc: z.string().nullable(),
+      /** Participação anterior no programa (#397): anos cifrados, estado e data da decisão; ausentes em export antigo. */
+      academy_years_enc: z.string().nullable().default(null),
+      academy_state: z.enum(["pending", "approved", "refused"]).nullable().default(null),
+      academy_decided_at: timestamp.nullable().default(null),
       updated_at: timestamp,
     })
     .nullable(),
@@ -195,6 +199,8 @@ export type OwnDataExport = {
     atividadeProfissional: string | null;
     atualizadoEm: string;
   } | null;
+  /** Participação anterior no programa (#397): os anos declarados, a situação (pendente, aprovada ou recusada) e quando foi decidida; nulo sem declaração. */
+  participacaoAnterior: { anos: number[] | null; situacao: "pendente" | "aprovada" | "recusada"; decididaEm: string | null } | null;
   vinculos: { unidade: string; tipo: string; papelNoGrupo: string; entrouEm: string; saiuEm: string | null }[];
   /** Casas (ADR 0011): o nome vem da config; casa que saiu da config aparece pela chave. */
   casas: {
@@ -338,6 +344,17 @@ export async function buildOwnDataExport(input: BuildExportInput): Promise<OwnDa
   const c = rows.contact;
   const b = rows.background;
   const ph = rows.profile_photo;
+  // Os anos vão como JSON cifrado; o que não decifra ou não é uma lista de anos vira nulo (a situação continua).
+  const academyYears = async (enc: string | null): Promise<number[] | null> => {
+    const raw = enc === null ? null : await open(enc, "profile_background", "academy_years_enc");
+    if (raw === null) return null;
+    try {
+      const value: unknown = JSON.parse(raw);
+      return Array.isArray(value) && value.every((year) => Number.isInteger(year)) ? (value as number[]) : null;
+    } catch {
+      return null;
+    }
+  };
   const houseName = (key: string | null) => (key === null ? null : (input.houseNames[key] ?? key));
   let links: string[] | null = null;
   if (c?.social_links_enc) {
@@ -388,6 +405,14 @@ export async function buildOwnDataExport(input: BuildExportInput): Promise<OwnDa
       atividadeProfissional: await open(b.occupation_enc, "profile_background", "occupation_enc"),
       atualizadoEm: b.updated_at,
     },
+    participacaoAnterior:
+      b && b.academy_state
+        ? {
+            anos: await academyYears(b.academy_years_enc),
+            situacao: { pending: "pendente", approved: "aprovada", refused: "recusada" }[b.academy_state] as "pendente" | "aprovada" | "recusada",
+            decididaEm: b.academy_decided_at,
+          }
+        : null,
     vinculos: rows.memberships.map((m) => ({
       unidade: m.unit_name,
       tipo: m.unit_type,

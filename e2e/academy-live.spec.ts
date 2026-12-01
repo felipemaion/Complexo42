@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { giveHouse } from "./give-house";
 
-// Participação anterior na Academia (#397) contra um Supabase local: a pessoa declara os anos (fica pendente), a coordenação
+// Participação anterior no programa (#397) contra um Supabase local: a pessoa declara os anos (fica pendente), a coordenação
 // nacional aprova na fila, a pessoa vê "aprovada", alterar os anos volta a pendente, e quem não é da nacional recebe 404 na
 // fila. Para rodar localmente, com o banco de pé:
 //   E2E_LIVE_SUPABASE_URL=<API_URL> E2E_LIVE_ANON_KEY=<ANON_KEY> \
@@ -72,7 +72,7 @@ test("a pessoa declara, a nacional aprova, a pessoa vê aprovada e, ao alterar o
   const personContext = await browser.newContext();
   const personPage = await personContext.newPage();
   await signIn(personPage, person.email);
-  await personPage.goto("/perfil/academia");
+  await personPage.goto("/perfil/participacao");
   await personPage.getByLabel("Sim", { exact: true }).check();
   await personPage.getByLabel("2021", { exact: true }).check();
   await personPage.getByLabel("2023", { exact: true }).check();
@@ -82,7 +82,7 @@ test("a pessoa declara, a nacional aprova, a pessoa vê aprovada e, ao alterar o
   const nationalContext = await browser.newContext();
   const nationalPage = await nationalContext.newPage();
   await signIn(nationalPage, national.email);
-  await nationalPage.goto("/coordenacao/academia");
+  await nationalPage.goto("/coordenacao/participacao");
   const row = item(nationalPage, person.id);
   await expect(row).toHaveCount(1);
   await expect(row).toContainText("2021");
@@ -90,17 +90,17 @@ test("a pessoa declara, a nacional aprova, a pessoa vê aprovada e, ao alterar o
   await row.getByRole("button", { name: "Aprovar" }).click();
   await expect(item(nationalPage, person.id)).toHaveCount(0);
 
-  await personPage.goto("/perfil/academia");
+  await personPage.goto("/perfil/participacao");
   await expect(personPage.getByTestId("academy-state")).toHaveAttribute("data-state", "approved");
 
   // Alterar os anos depois de aprovada volta a pendente; salvar os mesmos anos não muda nada.
   await personPage.getByLabel("2024", { exact: true }).check();
   await personPage.getByRole("button", { name: "Salvar" }).click();
   await expect(personPage.getByTestId("academy-state")).toHaveAttribute("data-state", "pending");
-  await nationalPage.goto("/coordenacao/academia");
+  await nationalPage.goto("/coordenacao/participacao");
   await expect(item(nationalPage, person.id)).toHaveCount(1);
   await item(nationalPage, person.id).getByRole("button", { name: "Recusar" }).click();
-  await personPage.goto("/perfil/academia");
+  await personPage.goto("/perfil/participacao");
   await expect(personPage.getByTestId("academy-state")).toHaveAttribute("data-state", "refused");
 
   // "Não" limpa tudo.
@@ -117,6 +117,6 @@ test("quem não é da coordenação nacional recebe 404 na fila", async ({ brows
   const context = await browser.newContext();
   const page = await context.newPage();
   await signIn(page, plain.email);
-  expect((await page.goto("/coordenacao/academia"))?.status()).toBe(404);
+  expect((await page.goto("/coordenacao/participacao"))?.status()).toBe(404);
   await context.close();
 });

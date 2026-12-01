@@ -20,9 +20,9 @@ export type CoordinationScreen = { user: CurrentUser; client: HouseClient; acces
 
 /**
  * Entrada de uma tela. `results` (resultados e fila): a nacional ou um delegado. `delegations`, `window`
- * (janela de transferência de casa) e `skills` (sugestões de habilidade): só a nacional. Sem sessão, o `requireUser` leva ao login; sem permissão, 404.
+ * (janela de transferência de casa), `skills` (sugestões de habilidade) e `academy` (participação anterior no programa): só a nacional. Sem sessão, o `requireUser` leva ao login; sem permissão, 404.
  */
-export async function requireCoordinationScreen(screen: "results" | "delegations" | "window" | "skills"): Promise<CoordinationScreen> {
+export async function requireCoordinationScreen(screen: "results" | "delegations" | "window" | "skills" | "academy"): Promise<CoordinationScreen> {
   const user = await requireUser();
   const client = await sessionHouseClient();
   if (!client) notFound();

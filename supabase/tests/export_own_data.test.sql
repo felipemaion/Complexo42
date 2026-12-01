@@ -4,7 +4,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(33);
+select plan(34);
 
 create function pg_temp.enc(p_tag text) returns text language sql as $$
   select 'v1.AAAAAAAAAAAAAAAA.' || rpad(p_tag, 22, 'x')
@@ -35,8 +35,8 @@ insert into public.profile_contacts (profile_id, whatsapp_enc, whatsapp_hmac) va
 insert into public.profile_photos (profile_id, photo_enc)
 values ('00000000-0000-0000-0000-0000000000a1', pg_temp.enc('FotoA'));
 -- Formação e atividade (#304): só A tem.
-insert into public.profile_background (profile_id, education_level_enc, education_detail_enc, occupation_enc)
-values ('00000000-0000-0000-0000-0000000000a1', pg_temp.enc('NivelA'), pg_temp.enc('QualA'), pg_temp.enc('AtividadeA'));
+insert into public.profile_background (profile_id, education_level_enc, education_detail_enc, occupation_enc, academy_years_enc, academy_state, academy_declared_at, academy_decided_at)
+values ('00000000-0000-0000-0000-0000000000a1', pg_temp.enc('NivelA'), pg_temp.enc('QualA'), pg_temp.enc('AtividadeA'), pg_temp.enc('AnosA'), 'approved', now(), now());
 
 -- O vínculo de A com o estado foi encerrado: a RLS já não mostra a unidade a A, mas o
 -- histórico é dado dela e entra na exportação.
@@ -115,6 +115,11 @@ select is(
           || (d->'background'->>'occupation_enc') from out_a),
   pg_temp.enc('NivelA') || '/' || pg_temp.enc('QualA') || '/' || pg_temp.enc('AtividadeA'),
   'formação e atividade (ainda cifradas) de A'
+);
+select is(
+  (select d->'background'->>'academy_years_enc' || '/' || (d->'background'->>'academy_state') from out_a),
+  pg_temp.enc('AnosA') || '/approved',
+  'participação anterior (anos ainda cifrados e estado) de A'
 );
 select is(
   (select d->'profile_photo'->>'photo_enc' from out_a), pg_temp.enc('FotoA'),

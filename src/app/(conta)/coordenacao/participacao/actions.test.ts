@@ -1,4 +1,4 @@
-// Fila da Academia (#397), ação da coordenação nacional: o guard da tela vale também na ação (R15, a ação é um endpoint).
+// Fila da participação anterior (#397), ação da coordenação nacional: o guard da tela vale também na ação (R15, a ação é um endpoint).
 // Quem não é da nacional é recusado (404) sem chamar o banco; a decisão volta com o motivo curto.
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -44,17 +44,17 @@ describe("decideAcademyAction", () => {
     expect(decideAcademy).not.toHaveBeenCalled();
   });
   it("a nacional aprova e recusa com o cliente da sessão", async () => {
-    await expect(decideAcademyAction(form(UNIT, "aprovar"))).rejects.toThrow("REDIRECT:/coordenacao/academia?ok=aprovada");
+    await expect(decideAcademyAction(form(UNIT, "aprovar"))).rejects.toThrow("REDIRECT:/coordenacao/participacao?ok=aprovada");
     expect(decideAcademy).toHaveBeenLastCalledWith(client, { profileId: UNIT, approve: true });
-    await expect(decideAcademyAction(form(UNIT, "recusar"))).rejects.toThrow("REDIRECT:/coordenacao/academia?ok=recusada");
+    await expect(decideAcademyAction(form(UNIT, "recusar"))).rejects.toThrow("REDIRECT:/coordenacao/participacao?ok=recusada");
     expect(decideAcademy).toHaveBeenLastCalledWith(client, { profileId: UNIT, approve: false });
   });
   it("decisão desconhecida volta com erro, sem chamar o banco", async () => {
-    await expect(decideAcademyAction(form(UNIT, "talvez"))).rejects.toThrow("REDIRECT:/coordenacao/academia?erro=invalid");
+    await expect(decideAcademyAction(form(UNIT, "talvez"))).rejects.toThrow("REDIRECT:/coordenacao/participacao?erro=invalid");
     expect(decideAcademy).not.toHaveBeenCalled();
   });
   it("recusa do banco volta com o motivo curto", async () => {
     decideAcademy.mockResolvedValueOnce({ ok: false, error: "not_pending" });
-    await expect(decideAcademyAction(form(UNIT, "aprovar"))).rejects.toThrow("REDIRECT:/coordenacao/academia?erro=not_pending");
+    await expect(decideAcademyAction(form(UNIT, "aprovar"))).rejects.toThrow("REDIRECT:/coordenacao/participacao?erro=not_pending");
   });
 });

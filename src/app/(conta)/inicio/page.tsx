@@ -103,6 +103,10 @@ export default async function SignedInHome({ searchParams }: Props) {
           <Link href="/perfil/medalhas" className={action}>
             {instance.publicProfile.prefs.homeLink}
           </Link>
+          {/* Participação anterior no programa (#397): opcional, a coordenação nacional confirma. */}
+          <Link href="/perfil/participacao" className={action}>
+            {instance.academy.homeLink}
+          </Link>
           {/* Senha opcional para entrar sem e-mail (ADR 0018). */}
           <Link href={PASSWORD_PATH} className={action}>
             {instance.password.homeLink}
