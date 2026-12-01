@@ -7,6 +7,7 @@ import {
   batchRanges,
   buildBatchSql,
   buildVolumePerson,
+  catalogSql,
   cleanSql,
   copyField,
   isFictionalEmail,
@@ -82,6 +83,14 @@ describe("assertLocalTarget (nunca em servidor)", () => {
       expect(() => assertLocalTarget({ ...ok, dbUrl })).toThrow(/porta/);
     },
   );
+  it.each([
+    "postgresql://u:p@127.0.0.1:54322/postgres?host=staging.exemplo&port=5432",
+    "postgresql://u:p@127.0.0.1:54322/postgres?port=5432",
+    "postgresql://u:p@127.0.0.1:54322/postgres#x",
+    "postgresql://u:p@127.0.0.1:54322/postgres?",
+  ])("recusa URL com parâmetros, que no libpq trocam o destino: %s", (dbUrl) => {
+    expect(() => assertLocalTarget({ ...ok, dbUrl })).toThrow(/parâmetros/);
+  });
   it("recusa URL ilegível", () => {
     expect(() => assertLocalTarget({ ...ok, dbUrl: "isto não é url" })).toThrow();
   });
@@ -117,12 +126,14 @@ describe("dados 100% fictícios", () => {
     expect([ids.size, emails.size, phones.size]).toEqual([n, n, n]);
     expect(volumeId(1)).toMatch(/^5eed0000-0000-4000-8000-[0-9a-f]{12}$/);
     expect(volumeEmail(7)).toBe("vol-7@exemplo.invalid");
-    expect(volumePhone(1)).toMatch(/^\+55119\d{8}$/);
-    expect(volumePhone(500000)).toMatch(/^\+55119\d{8}$/);
+    // A faixa reservada do projeto: +5511900 + 6 dígitos (a partir de 100000), a mesma família do seed pequeno.
+    expect(volumePhone(1)).toBe("+5511900100001");
+    expect(volumePhone(500000)).toBe("+5511900600000");
+    for (let i = 1; i <= 500000; i += 499) expect(volumePhone(i)).toMatch(/^\+5511900[1-6]\d{5}$/);
     expect(volumeName(3)).toMatch(/^\p{L}+ (Exemplo|Teste|Modelo|Demo|Fictício) 3$/u);
   });
   it("o telefone não colide com os 50 do seed pequeno (+55119000000xx)", () => {
-    for (let i = 1; i <= 500000; i += 997) expect(volumePhone(i)).not.toMatch(/^\+55119000000\d{2}$/);
+    for (let i = 1; i <= 500000; i += 997) expect(volumePhone(i)).not.toMatch(/^\+55119000/);
   });
 });
 
@@ -155,6 +166,16 @@ describe("buildVolumePerson", () => {
     expect(people.every((p) => catalog.teamUnitIds.includes(p.teamUnitId as string))).toBe(true);
     const none = buildVolumePerson(1, { ...catalog, houseKeys: [], teamUnitIds: [] }, 1);
     expect([none.houseKey, none.teamUnitId]).toEqual([null, null]);
+  });
+  it("o distrito vem da lista do município (só onde há mais de um); sem lista, nulo", () => {
+    const withDistricts = { ...catalog, districts: { 3550308: [355030801, 355030802, 355030803], 3548708: [354870801] } };
+    const some = Array.from({ length: 500 }, (_, i) => buildVolumePerson(i + 1, withDistricts, 1));
+    const capital = some.filter((p) => p.municipalityCode === 3550308);
+    expect(capital.length).toBeGreaterThan(50);
+    expect(capital.every((p) => [355030801, 355030802, 355030803].includes(p.districtCode as number))).toBe(true);
+    expect(new Set(capital.map((p) => p.districtCode)).size).toBe(3);
+    expect(some.filter((p) => p.municipalityCode === 3548708).every((p) => p.districtCode === null)).toBe(true);
+    expect(people.every((p) => p.districtCode === null)).toBe(true);
   });
   it("recusa catálogo sem município ou com menos de 8 habilidades", () => {
     expect(() => buildVolumePerson(1, { ...catalog, municipalities: [] }, 1)).toThrow(RangeError);
@@ -227,6 +248,19 @@ describe("buildBatchSql", () => {
     }
   });
 
+  it("fecha o vínculo que a ativação abriu (estado) antes de abrir o da equipe, senão o conflito pula todo mundo", async () => {
+    const sql = await buildBatchSql(batch, { crypto, consentVersion: "v1" });
+    expect(sql).toMatch(/update public\.unit_members set left_at = now\(\)[^;]*v_teams[^;]*left_at is null;[\s\S]*insert into public\.unit_members/);
+  });
+
+  it("leva o distrito para o perfil", async () => {
+    const withDistricts = { ...catalog, districts: { 3550308: [355030801, 355030802] } };
+    const p = buildVolumePerson(1, withDistricts, 1);
+    const sql = await buildBatchSql([p], { crypto, consentVersion: "v1" });
+    expect(sql).toContain("district int");
+    expect(sql).toContain("district_code");
+  });
+
   it("não escreve nome nem telefone em claro: só o valor cifrado e o índice cego", async () => {
     const sql = await buildBatchSql(batch, { crypto, consentVersion: "v1" });
     for (const p of batch) {
@@ -250,7 +284,19 @@ describe("nonFictionalAccountsSql (recusa banco com conta real)", () => {
     expect(sql).toContain("exemplo\\.invalid");
     expect(sql).toContain("perfil-ficticio-");
     expect(sql).toContain("example\\.com");
+    expect(sql).toContain("email is null or");
     expect(sql).not.toMatch(/delete|update|insert|truncate/i);
+  });
+});
+
+describe("catalogSql (o que o seed lê do banco)", () => {
+  it("só equipes sob São Paulo, para o município da RMSP combinar com a equipe", () => {
+    expect(catalogSql.teams).toContain("br.sp");
+    expect(catalogSql.teams).toContain("'team'");
+    expect(catalogSql.municipalities).toContain("rmsp");
+  });
+  it("só lê (select)", () => {
+    for (const sql of Object.values(catalogSql)) expect(sql).toMatch(/^select /);
   });
 });
 

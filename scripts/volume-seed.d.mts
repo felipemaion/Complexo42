@@ -4,6 +4,8 @@ export type VolumeCatalog = {
   skillIds: string[];
   houseKeys: string[];
   teamUnitIds: string[];
+  /** Distritos por município (só onde há mais de um); sem a chave, o distrito fica nulo. */
+  districts?: Record<number, number[]>;
 };
 export type VolumePerson = {
   index: number;
@@ -13,6 +15,7 @@ export type VolumePerson = {
   whatsapp: string;
   municipalityCode: number;
   skillIds: string[];
+  districtCode: number | null;
   houseKey: string | null;
   teamUnitId: string | null;
 };
@@ -37,3 +40,4 @@ export function copyField(value: string | number | null): string;
 export function buildBatchSql(people: readonly VolumePerson[], options: { crypto: VolumeCrypto; consentVersion: string }): Promise<string>;
 export function cleanSql(): string;
 export function nonFictionalAccountsSql(): string;
+export const catalogSql: { municipalities: string; skills: string; houses: string; teams: string; districts: string };
