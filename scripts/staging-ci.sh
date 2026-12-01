@@ -191,8 +191,9 @@ monta_e_testa() {
     curl -fsS "$SITE/api/healthz" > /dev/null || { echo "o app não ficou saudável depois da rotação"; return 1; }
     # Comportamento documentado (OPERACAO.md): depois da rotação o db fica pendente de recriação, e é o
     # ensaio do deploy que barra. Se um dia isto deixar de acontecer, o aviso e o documento mudam juntos.
-    sb up -d --dry-run 2>&1 | grep -Eq "$DB +Recreat" \
-      || { echo "depois da rotação o ensaio não lista o db para recriar (o documento diz que lista)"; return 1; }
+    local ensaio; ensaio=$(sb up -d --dry-run 2>&1 | grep -F -- "$DB" || true)
+    grep -Eq 'Recreat' <<< "$ensaio" \
+      || { echo "depois da rotação o ensaio não lista o db para recriar (o documento diz que lista):"; printf '%s\n' "$ensaio"; return 1; }
   fi
 
   # Cadastro fechado no servidor (GOTRUE_DISABLE_SIGNUP): quem não tem conta não entra. O operador
