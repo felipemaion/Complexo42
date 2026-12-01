@@ -805,3 +805,4 @@ Toda política RLS usa as funções `app.can_*`, e toda mudança atualiza
   funções `coordination_chosen_houses`, `coordination_other_house_results` e `log_questionnaire_view` incluem quem
   chama apenas se for da coordenação (`app.manages_root()` ou `app.holds_questionnaire_grant()`); quem não é
   não recebe a própria linha nem grava auditoria sobre si.
+- **Novidades da página inicial (#307):** `public.news` (unidade, título até 80, texto até 280, link https opcional, validade e arquivamento). Só `publish_news` e `archive_news` escrevem, e só gestor com escopo sobre a unidade. O membro ativo lê a da própria unidade e as de cima (RLS `app.sees_news_unit`); sem HTML, o texto é puro. O audit (`news_published`, `news_archived`) guarda quem e quando, nunca o texto. O cartão "troca de casa aberta" não é linha desta tabela: vem do estado de `house_transfer_window`.
