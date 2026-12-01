@@ -46,7 +46,7 @@ outros scripts de operador). Nenhuma senha vai para argumento de processo nem pa
 export COMPOSE_FILE=<dir do deploy>/docker-compose.supabase.yml ENV_FILE=<dir do deploy>/secrets/env \
        SUPABASE_PROJETO=<projeto Compose do Supabase>
 sudo -E /opt/complexo42/senhas-papeis.sh --conferir     # só lê: "ok" ou "FALHA" por item, sai 1 se falhar
-sudo -E /opt/complexo42/senhas-papeis.sh --aplicar      # se o --conferir acusar: aplica, recria rest e auth, confere
+sudo -E /opt/complexo42/senhas-papeis.sh --aplicar      # se o --conferir acusar: aplica, recria rest e auth, espera os dois pelo Kong, confere
 ```
 
 O `--conferir` olha: as três senhas distintas no arquivo; `postgres` sem login e sem senha;
@@ -63,7 +63,8 @@ sudo -E SAUDE_CMD="curl -fsS https://<domínio>/api/healthz" \
 
 Gera a senha nova, reescreve **só aquela linha** do `secrets/env` (backup ao lado, conferência do
 arquivo inteiro antes e depois), aplica no banco, recria **só** o serviço dela (`rest` ou `auth`) e
-espera o serviço, o login novo e o `SAUDE_CMD`. Se a saúde não voltar em 2 min, devolve o arquivo **e** a
+espera o serviço (o `auth` em "healthy"), o login novo, a resposta **pelo Kong** (o caminho do app) e o
+`SAUDE_CMD`. Se a saúde não voltar em 2 min, devolve o arquivo **e** a
 senha antiga no banco, recria de novo e sai 1. Ctrl-C ou queda do SSH no meio fazem o mesmo. No fim, a
 senha antiga não entra mais e o backup é apagado.
 
