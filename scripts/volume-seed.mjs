@@ -3,8 +3,8 @@
 // trava de "só local" é função testada. Quem fala com o banco é `seed-volume.mjs`.
 //
 // Tudo é fictício: nome com sobrenome de teste, e-mail em `@exemplo.invalid` (domínio reservado, RFC 2606) e telefone
-// `+55119` + 8 dígitos a partir de 10.000.000 (não colide com os +55119000000xx do seed pequeno, #8; é fictício só por
-// convenção, nunca use em dado real).
+// `+5511900` + 6 dígitos a partir de 100000 (a mesma família reservada do seed pequeno, +55119000000NN, #8, sem colidir
+// com ele; é fictício só por convenção, nunca use em dado real).
 
 export const volumeSizes = [2000, 50000, 500000];
 export const volumeEmailDomain = "exemplo.invalid";
@@ -78,6 +78,8 @@ export function assertLocalTarget({ dbUrl, localPort, simLocal, nodeEnv }) {
   if (nodeEnv === "production") throw new Error("recusado: produção (NODE_ENV=production); este seed é só para o banco local.");
   if (!simLocal) throw new Error("recusado: confirme que é o banco local com --sim-local.");
   const url = new URL(dbUrl);
+  // No libpq, `?host=` e `?port=` na URL trocam o destino que está na autoridade: só se aceita a URL pelada.
+  if (/[?#]/.test(dbUrl)) throw new Error("recusado: a URL do banco não pode ter parâmetros (?host= e ?port= trocam o destino).");
   if (!localHosts.has(url.hostname)) throw new Error("recusado: o endereço do banco não é local (só 127.0.0.1 ou localhost).");
   if (url.port !== String(localPort)) throw new Error(`recusado: a porta não é a do Supabase local (${localPort}).`);
 }
@@ -90,15 +92,29 @@ export function isFictionalEmail(email) {
 /** Conta as contas que NÃO são fictícias: se for diferente de zero, o seed recusa rodar (banco com gente de verdade). */
 export function nonFictionalAccountsSql() {
   return (
-    "select count(*) from auth.users where email is not null " +
-    "and email !~ '^[a-z0-9-]+@exemplo\\.invalid$' and email !~ '^perfil-ficticio-[0-9]+@example\\.com$'"
+    "select count(*) from auth.users where email is null or " +
+    "(email !~ '^[a-z0-9-]+@exemplo\\.invalid$' and email !~ '^perfil-ficticio-[0-9]+@example\\.com$')"
   );
 }
+
+/** O que o seed lê do banco (só `select`): a RMSP, as habilidades, as casas, as equipes de SP e os distritos da RMSP. */
+export const catalogSql = {
+  municipalities: "select code from public.municipalities where metro_region = 'rmsp' order by code",
+  skills: "select id from public.skills order by name",
+  houses: "select key from public.houses where active order by key",
+  // Só equipes sob São Paulo: o município da RMSP combina com a equipe do mesmo estado.
+  teams:
+    "select u.id from public.units as u join public.unit_types as t on t.id = u.type_id " +
+    "where t.key = 'team' and u.status = 'active' and u.path operator(extensions.<@) 'br.sp'::extensions.ltree order by u.path",
+  districts:
+    "select municipality_code, code from public.districts " +
+    "where municipality_code in (select code from public.municipalities where metro_region = 'rmsp') order by code",
+};
 
 const hex12 = (index) => index.toString(16).padStart(12, "0");
 export const volumeId = (index) => `5eed0000-0000-4000-8000-${hex12(index)}`;
 export const volumeEmail = (index) => `vol-${index}@${volumeEmailDomain}`;
-export const volumePhone = (index) => `+55119${10_000_000 + index}`;
+export const volumePhone = (index) => `+5511900${100_000 + index}`;
 export const volumeName = (index) =>
   `${givenNames[index % givenNames.length]} ${fictionalSurnames[Math.floor(index / givenNames.length) % fictionalSurnames.length]} ${index}`;
 
@@ -167,6 +183,9 @@ export function buildVolumePerson(index, catalog, seed = 1) {
   while (chosen.size < wanted) chosen.add(pick(t.skills, next()));
   const houseKey = catalog.houseKeys.length > 0 ? catalog.houseKeys[Math.floor(next() * catalog.houseKeys.length)] : null;
   const teamUnitId = catalog.teamUnitIds.length > 0 ? catalog.teamUnitIds[Math.floor(next() * catalog.teamUnitIds.length)] : null;
+  // Distrito só onde o município tem mais de um (o seed pequeno também deixa nulo nos de um só, #175).
+  const districts = catalog.districts?.[municipalityCode];
+  const districtCode = districts && districts.length > 1 ? districts[Math.floor(next() * districts.length)] : null;
   return {
     index,
     id: volumeId(index),
@@ -174,6 +193,7 @@ export function buildVolumePerson(index, catalog, seed = 1) {
     name: volumeName(index),
     whatsapp: volumePhone(index),
     municipalityCode,
+    districtCode,
     skillIds: [...chosen].map((i) => catalog.skillIds[i]),
     houseKey,
     teamUnitId,
@@ -207,24 +227,36 @@ export async function buildBatchSql(people, { crypto, consentVersion }) {
   if (!/^[A-Za-z0-9._-]{1,32}$/.test(consentVersion)) throw new RangeError("consentVersion inválida");
   const peopleRows = [];
   const contactRows = [];
-  for (const person of people) {
-    const nameEnc = await crypto.encrypt(person.name, { table: "profiles", column: "display_name_enc", rowId: person.id });
-    const whatsappEnc = await crypto.encrypt(person.whatsapp, { table: "profile_contacts", column: "whatsapp_enc", rowId: person.id });
-    peopleRows.push([person.id, person.email, nameEnc, person.municipalityCode]);
-    contactRows.push([person.id, whatsappEnc, await crypto.blindIndex(person.whatsapp)]);
+  // A cifra é o custo dominante (3 chamadas por pessoa): em pedaços, em paralelo, sempre na ordem das pessoas.
+  for (let start = 0; start < people.length; start += 250) {
+    const chunk = people.slice(start, start + 250);
+    const done = await Promise.all(
+      chunk.map(async (person) => {
+        const [nameEnc, whatsappEnc, hmac] = await Promise.all([
+          crypto.encrypt(person.name, { table: "profiles", column: "display_name_enc", rowId: person.id }),
+          crypto.encrypt(person.whatsapp, { table: "profile_contacts", column: "whatsapp_enc", rowId: person.id }),
+          crypto.blindIndex(person.whatsapp),
+        ]);
+        return { person, nameEnc, whatsappEnc, hmac };
+      }),
+    );
+    for (const { person, nameEnc, whatsappEnc, hmac } of done) {
+      peopleRows.push([person.id, person.email, nameEnc, person.municipalityCode, person.districtCode]);
+      contactRows.push([person.id, whatsappEnc, hmac]);
+    }
   }
   const skillRows = people.flatMap((p) => p.skillIds.map((skillId) => [p.id, skillId]));
   const houseRows = people.filter((p) => p.houseKey !== null).map((p) => [p.id, p.houseKey]);
   const teamRows = people.filter((p) => p.teamUnitId !== null).map((p) => [p.id, p.teamUnitId]);
   const parts = ["begin;\n"];
-  parts.push(copyBlock("v_people", "id uuid, email text, name_enc text, municipality int", peopleRows));
+  parts.push(copyBlock("v_people", "id uuid, email text, name_enc text, municipality int, district int", peopleRows));
   parts.push(copyBlock("v_contacts", "id uuid, whatsapp_enc text, whatsapp_hmac text", contactRows));
   parts.push(copyBlock("v_skills", "profile_id uuid, skill_id uuid", skillRows));
   if (houseRows.length > 0) parts.push(copyBlock("v_houses", "profile_id uuid, house_key text", houseRows));
   if (teamRows.length > 0) parts.push(copyBlock("v_teams", "profile_id uuid, unit_id uuid", teamRows));
   parts.push(
     "insert into auth.users (id, email) select id, email from v_people on conflict do nothing;\n",
-    `insert into public.profiles (id, display_name_enc, municipality_code, consent_version, access_status, status)\n  select id, name_enc, municipality, '${consentVersion}', 'active', 'active' from v_people on conflict do nothing;\n`,
+    `insert into public.profiles (id, display_name_enc, municipality_code, district_code, consent_version, access_status, status)\n  select id, name_enc, municipality, district, '${consentVersion}', 'active', 'active' from v_people on conflict do nothing;\n`,
     `insert into public.consent_acceptances (user_id, version) select id, '${consentVersion}' from v_people on conflict do nothing;\n`,
     "insert into public.profile_contacts (profile_id, whatsapp_enc, whatsapp_hmac) select id, whatsapp_enc, whatsapp_hmac from v_contacts on conflict do nothing;\n",
     "insert into public.profile_skills (profile_id, skill_id) select profile_id, skill_id from v_skills on conflict do nothing;\n",
@@ -235,7 +267,11 @@ export async function buildBatchSql(people, { crypto, consentVersion }) {
     );
   }
   if (teamRows.length > 0) {
-    // A ativação pode já ter aberto um vínculo (a unidade do estado): o conflito só pula quem já tem vínculo aberto.
+    // A ativação já abriu o vínculo com a unidade do estado, e só pode haver um aberto por perfil: fecha esse (menos o que já
+    // é da equipe, para rodar de novo não reabrir nada) e abre o da equipe.
+    parts.push(
+      "update public.unit_members set left_at = now() from v_teams where unit_members.profile_id = v_teams.profile_id and unit_members.unit_id <> v_teams.unit_id and unit_members.left_at is null;\n",
+    );
     parts.push("insert into public.unit_members (profile_id, unit_id) select profile_id, unit_id from v_teams on conflict do nothing;\n");
   }
   parts.push("commit;\n");

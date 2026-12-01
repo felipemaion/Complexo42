@@ -18,6 +18,7 @@ import {
   batchRanges,
   buildBatchSql,
   buildVolumePerson,
+  catalogSql,
   cleanSql,
   nonFictionalAccountsSql,
   parseVolumeArgs,
@@ -36,17 +37,16 @@ function psql(db, { sql, input }) {
 const rows = (db, sql) => psql(db, { sql }).map((line) => line.split("\t"));
 
 function readCatalog(db) {
-  // Os fictícios ficam na Região Metropolitana de São Paulo (a base tem o Brasil inteiro).
-  const municipalities = rows(db, "select code from public.municipalities where metro_region = 'rmsp' order by code").map(([code]) => ({ code: Number(code) }));
-  const skillIds = rows(db, "select id from public.skills order by name").map(([id]) => id);
-  const houseKeys = rows(db, "select key from public.houses where active order by key").map(([key]) => key);
-  const teamUnitIds = rows(
-    db,
-    "select u.id from public.units as u join public.unit_types as t on t.id = u.type_id where t.key = 'team' and u.status = 'active' order by u.path",
-  ).map(([id]) => id);
+  // Os fictícios ficam na Região Metropolitana de São Paulo (a base tem o Brasil inteiro); a equipe é de SP.
+  const municipalities = rows(db, catalogSql.municipalities).map(([code]) => ({ code: Number(code) }));
+  const skillIds = rows(db, catalogSql.skills).map(([id]) => id);
+  const houseKeys = rows(db, catalogSql.houses).map(([key]) => key);
+  const teamUnitIds = rows(db, catalogSql.teams).map(([id]) => id);
+  const districts = {};
+  for (const [municipality, code] of rows(db, catalogSql.districts)) (districts[Number(municipality)] ??= []).push(Number(code));
   if (municipalities.length === 0) throw new Error("não há municípios da RMSP no banco; rode `npm run db:reset`.");
   if (skillIds.length < 8) throw new Error("o catálogo de habilidades está vazio ou pequeno; rode `npm run db:reset`.");
-  return { municipalities, skillIds, houseKeys, teamUnitIds };
+  return { municipalities, skillIds, houseKeys, teamUnitIds, districts };
 }
 
 async function main() {

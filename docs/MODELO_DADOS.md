@@ -623,6 +623,11 @@ Supabase local, 50 contas `perfil-ficticio-NN@example.com` com nome e WhatsApp
 (`+55119000000NN`, convenção deste projeto para teste) cifrados pelo código do app, município (da Região Metropolitana de São Paulo), distrito (onde há mais de um) e 2 a 6
 habilidades. Roda de novo sem duplicar; recusa produção e qualquer endereço não local.
 
+**Perfis fictícios em volume (#74):** `npm run db:seed-volume -- --count 2000|50000|500000 --sim-local` (só banco local; ver
+`docs/TESTES.md`) carrega contas `vol-N@exemplo.invalid` com nome e WhatsApp cifrados pelo código do app e telefone na faixa
+reservada **`+5511900` + 6 dígitos a partir de 100000** (`+5511900100001` a `+5511900600000`), a mesma família do seed pequeno
+(`+55119000000NN`) e sem colidir com ele. `--clean` apaga só essas contas.
+
 ### Missões, entregas e pontos (ADR 0006)
 `missions`: `id`, `title`, `description`, `category`, `scope_unit_id`, `status`
 (`proposed`, `published`, `archived`), `origin` (`national`, `regional`, por trigger),
