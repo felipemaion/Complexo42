@@ -2,8 +2,20 @@ import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { expect, test } from "@playwright/test";
-import { readConsentVersion } from "../scripts/seed-fake-profiles.mjs";
-import { batchRanges, buildBatchSql, buildVolumePerson, catalogSql, cleanSql, type VolumeCatalog } from "../scripts/volume-seed.mjs";
+
+// Os scripts não vão para a imagem do app (`.dockerignore`), e o build da imagem confere os tipos desta pasta: por isso o
+// import é dinâmico (caminho em variável) e os tipos abaixo são só os que o spec usa.
+type Catalog = { municipalities: { code: number }[]; skillIds: string[]; houseKeys: string[]; teamUnitIds: string[]; districts: Record<number, number[]> };
+type Crypto = { encrypt(plain: string, context: unknown): Promise<string>; blindIndex(whatsapp: string): Promise<string> };
+type VolumeLib = {
+  batchRanges(count: number, size?: number): [number, number][];
+  buildBatchSql(people: unknown[], options: { crypto: Crypto; consentVersion: string }): Promise<string>;
+  buildVolumePerson(index: number, catalog: Catalog, seed: number): unknown;
+  catalogSql: Record<"municipalities" | "skills" | "houses" | "teams" | "districts", string>;
+  cleanSql(): string;
+};
+const volumeScript = "../scripts/volume-seed.mjs";
+const loadVolume = () => import(volumeScript) as Promise<VolumeLib>;
 
 // Seeds em volume (#74) contra um Supabase local de verdade: o SQL do lote (COPY, triggers, checks e o vínculo de equipe)
 // roda no banco, e se confere o resultado por SQL. O gerador e a trava têm teste em tests/seed-volume.test.ts; aqui se prova
@@ -31,7 +43,8 @@ const crypto = {
   blindIndex: async (whatsapp: string) => createHash("sha256").update(`wa:${whatsapp}`).digest("hex"),
 };
 
-function readCatalog(): VolumeCatalog {
+async function readCatalog(): Promise<Catalog> {
+  const { catalogSql } = await loadVolume();
   const districts: Record<number, number[]> = {};
   for (const [municipality, code] of rows(catalogSql.districts)) (districts[Number(municipality)] ??= []).push(Number(code));
   return {
@@ -43,8 +56,10 @@ function readCatalog(): VolumeCatalog {
   };
 }
 
-async function load(catalog: VolumeCatalog) {
-  const consentVersion = readConsentVersion(readFileSync(new URL("../config/consent.ts", import.meta.url), "utf8"));
+async function load(catalog: Catalog) {
+  const { batchRanges, buildBatchSql, buildVolumePerson } = await loadVolume();
+  const consentVersion = /\bversion:\s*"([A-Za-z0-9._-]{1,32})"/.exec(readFileSync(new URL("../config/consent.ts", import.meta.url), "utf8"))?.[1];
+  if (!consentVersion) throw new Error("não achei a versão do termo em config/consent.ts");
   for (const [from, to] of batchRanges(COUNT, 1000)) {
     const people = Array.from({ length: to - from + 1 }, (_, k) => buildVolumePerson(from + k, catalog, 1));
     psql([], await buildBatchSql(people, { crypto, consentVersion }));
@@ -65,12 +80,12 @@ function snapshot() {
 }
 
 test.describe.configure({ mode: "serial" });
-test.beforeAll(() => void psql(["-c", cleanSql()]));
-test.afterAll(() => void psql(["-c", cleanSql()]));
+test.beforeAll(async () => void psql(["-c", (await loadVolume()).cleanSql()]));
+test.afterAll(async () => void psql(["-c", (await loadVolume()).cleanSql()]));
 
 test("carrega 2.000 perfis completos, cada um com 1 a 8 habilidades, casa aceita e uma equipe aberta", async () => {
   test.setTimeout(240_000);
-  await load(readCatalog());
+  await load(await readCatalog());
 
   const counts = snapshot();
   expect(counts).toMatchObject({ accounts: String(COUNT), profiles: String(COUNT), contacts: String(COUNT), consents: String(COUNT), houses: String(COUNT) });
@@ -83,8 +98,8 @@ test("carrega 2.000 perfis completos, cada um com 1 a 8 habilidades, casa aceita
   expect(Number(perProfile![1])).toBeGreaterThanOrEqual(1);
   expect(Number(perProfile![2])).toBeLessThanOrEqual(8);
 
-  // Uma casa aceita, vigente e com a trava que o gatilho preenche.
-  expect(query(`select count(*) from public.house_members where profile_id in ${volumeIds} and accepted_at is not null and left_at is null and locked_until is not null`)).toBe(String(COUNT));
+  // Uma casa aceita e vigente (a trava de troca, `house_members_lock`, deixou de existir com a janela de transferência).
+  expect(query(`select count(*) from public.house_members where profile_id in ${volumeIds} and accepted_at is not null and left_at is null`)).toBe(String(COUNT));
 
   // O vínculo de estado que a ativação abre foi fechado e o de equipe ficou: um só vínculo aberto por perfil, e é de equipe.
   expect(
@@ -101,11 +116,11 @@ test("carrega 2.000 perfis completos, cada um com 1 a 8 habilidades, casa aceita
 test("rodar de novo não duplica nada", async () => {
   test.setTimeout(240_000);
   const before = snapshot();
-  await load(readCatalog());
+  await load(await readCatalog());
   expect(snapshot()).toEqual(before);
 });
 
 test("--clean apaga só o volume e deixa zero", async () => {
-  psql(["-c", cleanSql()]);
+  psql(["-c", (await loadVolume()).cleanSql()]);
   expect(snapshot()).toEqual({ accounts: "0", profiles: "0", contacts: "0", consents: "0", skills: "0", houses: "0", members: "0" });
 });
