@@ -1,4 +1,5 @@
 import { execFile } from "node:child_process";
+import { readFileSync } from "node:fs";
 import { createServer, type OutgoingHttpHeaders, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { afterEach, describe, expect, it } from "vitest";
@@ -10,6 +11,7 @@ type Site = {
   cookie?: string | null;
   cors?: string;
   scanStatus?: number;
+  authStatus?: number;
 };
 
 let nonceCount = 0;
@@ -39,7 +41,7 @@ async function serve(site: Site): Promise<string> {
       const cookie = site.cookie === undefined ? "sb-pkce=abc; Path=/; HttpOnly; SameSite=Lax" : site.cookie;
       res.writeHead(302, { location: "/auth/v1/authorize", ...(cookie ? { "set-cookie": cookie } : {}) });
     } else if (path === "/auth/v1/settings") {
-      res.writeHead(502, site.cors ? { "access-control-allow-origin": site.cors } : {});
+      res.writeHead(site.authStatus ?? 502, site.cors ? { "access-control-allow-origin": site.cors } : {});
     } else {
       res.writeHead(site.scanStatus ?? 404);
     }
@@ -78,9 +80,44 @@ describe("scripts/check-headers.sh", () => {
     ["Google sem cookie", () => ({ cookie: null }), /não pôs cookie/],
     ["CORS aberto no Auth", () => ({ cors: "*" }), /Access-Control-Allow-Origin: \*/],
     ["varredura achando arquivo", () => ({ scanStatus: 200 }), /\/\.env -> 200/],
+    ["rate limit no Auth (CORS não conferido)", () => ({ authStatus: 429 }), /\/auth\/v1 respondeu 429/],
   ])("reprova: %s", async (_name, site, message) => {
     const { code, out } = await check(await serve(site()));
     expect(out).toMatch(message);
     expect(code).toBe(1);
+  });
+
+  // O log do Actions é público (#376): o host do ambiente não pode sair em nenhuma linha, nem na do curl.
+  it("não imprime o host, passando ou reprovando", async () => {
+    for (const site of [{}, { cors: "*" }, { scanStatus: 200 }, { cookie: null }]) {
+      const { out } = await check(await serve(site));
+      expect(out).not.toContain("127.0.0.1");
+      server?.close();
+    }
+  });
+
+  it("site fora do ar reprova alto e sem o host", async () => {
+    const { code, out } = await check("http://127.0.0.1:1");
+    expect(out).toMatch(/ERRO: \/entrar não respondeu/);
+    expect(out).not.toContain("127.0.0.1");
+    expect(code).toBe(1);
+  });
+});
+
+describe("passo dos cabeçalhos no deploy.yml", () => {
+  const passo = readFileSync(".github/workflows/deploy.yml", "utf8").split("- name: Conferir os cabeçalhos")[1] ?? "";
+
+  it("lê o SITE_URL de um secret (mascarado), nunca de vars", () => {
+    expect(passo).toContain("SITE_URL: ${{ secrets.SITE_URL }}");
+    expect(passo).not.toContain("vars.SITE_URL");
+  });
+
+  it("falha alto sem o SITE_URL e mascara origem e host antes de qualquer curl", () => {
+    const falta = passo.indexOf('[ -n "$SITE_URL" ] ||');
+    const mascara = passo.indexOf("::add-mask::");
+    expect(falta).toBeGreaterThan(-1);
+    expect(mascara).toBeGreaterThan(falta);
+    expect(passo).toMatch(/::add-mask::\$host/);
+    expect(mascara).toBeLessThan(passo.indexOf("curl "));
   });
 });
