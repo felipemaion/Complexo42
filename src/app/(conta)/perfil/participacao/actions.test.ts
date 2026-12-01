@@ -11,7 +11,7 @@ vi.mock("@/modules/academy", async () => {
 });
 vi.mock("@/modules/houses", () => ({ sessionHouseClient: async () => houseClient }));
 vi.mock("@/server/auth/session", () => ({ requireUserClient: async () => ({ user: { id: "u1" }, client: {} }) }));
-vi.mock("@/server/crypto", () => ({ encryptField: async (v: string) => v, decryptField: async (v: string) => v }));
+vi.mock("@/server/crypto", () => ({ encryptField: async (v: string) => v, decryptField: async (v: string) => v, academyYearBlindIndex: async () => "h" }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
 vi.mock("next/navigation", () => ({
   redirect: (url: string) => {

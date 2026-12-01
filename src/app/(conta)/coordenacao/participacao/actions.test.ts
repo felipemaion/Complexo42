@@ -12,7 +12,7 @@ const guard = vi.fn(async (screen: string) => {
 });
 
 vi.mock("@/modules/academy", () => ({ decideAcademyYear }));
-vi.mock("@/server/crypto", () => ({ encryptField: async (v: string) => v, decryptField: async (v: string) => v }));
+vi.mock("@/server/crypto", () => ({ encryptField: async (v: string) => v, decryptField: async (v: string) => v, academyYearBlindIndex: async () => "h" }));
 vi.mock("@/modules/houses", () => ({ requireCoordinationScreen: guard }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
 vi.mock("next/navigation", () => ({
