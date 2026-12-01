@@ -4,7 +4,7 @@
 #
 #   deploy/senhas-papeis.sh --conferir                 só lê: ok ou FALHA por item, nenhuma senha impressa
 #   deploy/senhas-papeis.sh --aplicar                  senhas do arquivo de segredos nos papéis e postgres
-#                                                      sem login; reinicia rest e auth; confere no fim
+#                                                      sem login; recria rest e auth; confere no fim
 #   deploy/senhas-papeis.sh --rotacionar AUTHENTICATOR_PASSWORD | AUTH_ADMIN_PASSWORD
 #                                                      senha nova no arquivo e no banco, recria só o serviço
 #                                                      dela e espera a saúde; falhou, volta arquivo E banco
@@ -62,7 +62,7 @@ ok() { echo "ok: $1"; }
 falha() { echo "FALHA: $1"; falhou=1; }
 
 conferir() {
-  local P A G estado esperado svc cid envs
+  local P A G estado esperado svc cid envs sua
   P=$(valor POSTGRES_PASSWORD); A=$(valor AUTHENTICATOR_PASSWORD); G=$(valor AUTH_ADMIN_PASSWORD)
   if [ "$P" != "$A" ] && [ "$P" != "$G" ] && [ "$A" != "$G" ]; then ok "três senhas distintas no arquivo"; else falha "senhas repetidas no arquivo de segredos"; fi
   estado=$(printf '%s\n' "select rolname || '|' || (case when rolcanlogin then 't' else 'f' end) || '|' || (case when rolpassword is null then 'f' else 't' end) from pg_authid where rolname in ('postgres', 'authenticator', 'supabase_auth_admin') order by 1;" | sql)
@@ -75,15 +75,21 @@ conferir() {
   if entra authenticator "$A"; then ok "authenticator entra com a própria senha"; else falha "authenticator não entra com a própria senha"; fi
   if entra supabase_auth_admin "$G"; then ok "supabase_auth_admin entra com a própria senha"; else falha "supabase_auth_admin não entra com a própria senha"; fi
   if entra authenticator "$P" || entra supabase_auth_admin "$P"; then falha "a senha do superusuário entra num papel de serviço"; else ok "a senha do superusuário não entra nos papéis de serviço"; fi
+  # Comparações no próprio bash ([[ ]]), nunca por grep: argumento de processo aparece no ps de qualquer
+  # usuário da máquina.
   for svc in rest auth; do
+    if [ "$svc" = rest ]; then sua=$A; else sua=$G; fi
     cid=$(dc ps -q "$svc" 2> /dev/null | head -n1)
     if [ -z "$cid" ]; then falha "$svc não está rodando"; continue; fi
-    envs=$(docker inspect -f '{{range .Config.Env}}{{println .}}{{end}}' "$cid")
-    if grep -q '^POSTGRES_PASSWORD=' <<< "$envs" || grep -qF -- "$P" <<< "$envs"; then
+    envs=$'\n'$(docker inspect -f '{{range .Config.Env}}{{println .}}{{end}}' "$cid")
+    if [[ $envs == *$'\n'POSTGRES_PASSWORD=* || $envs == *"$P"* ]]; then
       falha "o container $svc recebe a senha do superusuário"
     else
       ok "o container $svc não recebe a senha do superusuário"
     fi
+    # O restart mantém o ambiente de quando o container nasceu: só vale o que ele tem de fato.
+    if [[ $envs == *"$sua"* ]]; then ok "o container $svc tem a senha do arquivo"
+    else falha "o container $svc não tem a senha do arquivo (recriar: up -d --no-deps --force-recreate $svc)"; fi
   done
   return "$falhou"
 }
@@ -95,8 +101,9 @@ aplicar() {
   define_senha supabase_auth_admin "$G"
   printf '%s\n' "alter role postgres with nologin password null;" | sql > /dev/null
   echo "aplicado: authenticator e supabase_auth_admin com a senha do arquivo; postgres sem login"
-  # A conexão antiga segue valendo até o processo reconectar: reiniciar agora, não descobrir horas depois.
-  dc restart rest auth > /dev/null
+  # A conexão antiga segue valendo até o processo reconectar: recriar agora, não descobrir horas depois.
+  # Recriar, não restart: o restart mantém o ambiente com que o container nasceu.
+  dc up -d --no-deps --force-recreate rest auth > /dev/null
   conferir
 }
 
@@ -128,10 +135,13 @@ rotacionar() {
     *) echo "ERRO: só AUTHENTICATOR_PASSWORD ou AUTH_ADMIN_PASSWORD (a do superusuário é passo manual)" >&2; exit 2 ;;
   esac
   antiga=$(valor "$chave")
-  nova=$(LC_ALL=C tr -dc 'A-Za-z0-9' < /dev/urandom | head -c 40 || true)
+  nova=$(LC_ALL=C tr -dc 'A-Za-z0-9' < /dev/urandom 2> /dev/null | head -c 40 || true)
   [ "${#nova}" = 40 ] || { echo "ERRO: não gerei a senha nova" >&2; exit 1; }
+  [ -z "$(tail -c1 "$ENV_FILE")" ] || { echo "ERRO: $ENV_FILE não termina em quebra de linha; acrescente uma e rode de novo" >&2; exit 1; }
   dir=$(dirname "$ENV_FILE"); linhas=$(wc -l < "$ENV_FILE")
-  BACKUP="$ENV_FILE.antes-da-rotacao"
+  BACKUP="$ENV_FILE.antes-da-rotacao"; tmp=""
+  # Até o mv, o arquivo de verdade está intacto: qualquer saída só limpa o backup e o temporário.
+  trap 'rm -f "$tmp" "$BACKUP"' EXIT
   cp -p "$ENV_FILE" "$BACKUP"
   cmp -s "$ENV_FILE" "$BACKUP" || { echo "ERRO: o backup não confere" >&2; rm -f "$BACKUP"; exit 1; }
 
@@ -143,10 +153,12 @@ rotacionar() {
      || [ "$(sed -n "s/^$chave=//p" "$tmp")" != "$nova" ]; then
     rm -f "$tmp" "$BACKUP"; echo "ERRO: o arquivo reescrito não confere; nada mudou" >&2; exit 1
   fi
+  # Modo, dono e grupo do original (com sudo -E, o mktemp criaria como root:root).
   chmod "$(stat -c %a "$ENV_FILE" 2> /dev/null || stat -f %Lp "$ENV_FILE")" "$tmp"
-  mv "$tmp" "$ENV_FILE"
+  chown "$(stat -c %u:%g "$ENV_FILE" 2> /dev/null || stat -f %u:%g "$ENV_FILE")" "$tmp"
 
   desfaz() {
+    trap - INT TERM HUP
     echo "falhou: devolvendo o arquivo e a senha antiga no banco" >&2
     cp -p "$BACKUP" "$ENV_FILE"
     cmp -s "$ENV_FILE" "$BACKUP" || { echo "ALERTA: o arquivo não voltou; o backup está em $BACKUP" >&2; exit 1; }
@@ -157,10 +169,15 @@ rotacionar() {
     rm -f "$BACKUP"
     exit 1
   }
+  mv "$tmp" "$ENV_FILE"; tmp=""
+  # Depois do mv, interrupção (Ctrl-C, queda do SSH) desfaz; o backup só sai quando o estado é conhecido.
+  trap - EXIT
+  trap desfaz INT TERM HUP
   define_senha "$papel" "$nova" || desfaz
   dc up -d --no-deps --force-recreate "$svc" > /dev/null || desfaz
   saudavel "$papel" "$nova" "$svc" || desfaz
   if entra "$papel" "$antiga"; then echo "ERRO: a senha antiga ainda entra" >&2; desfaz; fi
+  trap - INT TERM HUP
   rm -f "$BACKUP"
   echo "ok: $chave rotacionada; $svc recriado e saudável; a senha antiga não entra mais"
 }

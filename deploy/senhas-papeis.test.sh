@@ -136,7 +136,7 @@ verifica "rotacionar: senha nova no arquivo e no banco, o resto do arquivo intac
 { grep -q 'force-recreate rest' "$BASE/recriados" && ! grep -q 'auth' "$BASE/recriados"; }; verifica "rotacionar: recria só o rest" $?
 { [ "$(ls -A "$BASE/segredos")" = env ] && [ "$(stat -c %a "$ENV_FILE" 2> /dev/null || stat -f %Lp "$ENV_FILE")" = 600 ]; }
 verifica "rotacionar: sem temporário nem backup sobrando; arquivo segue 600" $?
-[ "$(dono "$ENV_FILE")" = "$(dono "$BASE/antes")" ]; verifica "rotacionar: o arquivo mantém dono e grupo" $?
+dono_ok=1; [ "$(dono "$ENV_FILE")" = "$(dono "$BASE/antes")" ] && dono_ok=0; verifica "rotacionar: o arquivo mantém dono e grupo" "$dono_ok"
 
 # --- rotação em que a saúde não volta: arquivo E banco voltam --------------------------------
 inicio; cp "$ENV_FILE" "$BASE/antes"; printf '%s' "$AUT" > "$BASE/original"
