@@ -534,6 +534,9 @@ vale na unidade **e em todas abaixo dela**. Um papel ativo por pessoa, papel, un
   Busca a conta em `auth.users` (como o bloqueio); resposta neutra (e-mail sem conta, fora do escopo ou papel não permitido
   dão o mesmo resultado); no máximo 30 tentativas por hora por quem chama, contadas em `app.role_grant_attempts` (só
   `actor_id` e `attempted_at`, apagadas depois de uma hora).
+- **Tela `/coordenacao/papeis` (#22):** o gestor dá o papel por essa função, vê os papéis de território que pode revogar
+  (abaixo da sua unidade ou concedidos por ele, lidos pela RLS) e revoga pelo `UPDATE` de `revoked_at`, que a política
+  `role_assignments_revoke` (`app.can_revoke_role`) filtra.
 
 - **`house_coordinator` (ADR 0011):** vê as pessoas **ativas** da casa `house_key`, com vínculo
   de casa aberto e aceito, cujo vínculo de território está em `unit_id` ou abaixo; conta como

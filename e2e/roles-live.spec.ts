@@ -1,0 +1,149 @@
+import { expect, test, type Browser, type Page } from "@playwright/test";
+import { giveHouse } from "./give-house";
+
+// Papéis por escopo (#22, ADR 0002), contra o Supabase local: a gestora estadual dá um papel pelo
+// e-mail numa unidade abaixo da dela, a resposta é a mesma para e-mail sem conta e para unidade fora
+// do escopo (o banco recusa em silêncio), cada concessão e revogação deixam uma linha no audit_log,
+// e quem não coordena não abre a tela. Sem Supabase (o CI sem banco): só a proteção da rota. Para
+// rodar com o banco, ver o topo de e2e/coordination-live.spec.ts.
+const API = process.env.E2E_LIVE_SUPABASE_URL;
+const SERVICE_KEY = process.env.E2E_LIVE_SERVICE_KEY ?? process.env.E2E_LIVE_SERVICE_ROLE_KEY;
+const LIVE = Boolean(API && process.env.E2E_LIVE_ANON_KEY && SERVICE_KEY);
+
+test("sem sessão, a tela de papéis manda para o login", async ({ page }) => {
+  await page.goto("/coordenacao/papeis");
+  await expect(page).toHaveURL(new RegExp(`/entrar\\?next=${encodeURIComponent("/coordenacao/papeis")}$`));
+});
+
+test.describe("papéis com o Supabase local", () => {
+  test.skip(!LIVE, "precisa do Supabase local e das chaves locais (ver e2e/coordination-live.spec.ts)");
+  test.describe.configure({ mode: "serial" });
+
+  const run = Date.now();
+  const SAO_PAULO = 3550308;
+  const DONE = "Pedido concluído. Se o e-mail é de alguém ativo na sua área e o papel pode ser dado nessa unidade, a pessoa já tem o papel.";
+
+  const admin = (path: string, init: RequestInit = {}) =>
+    fetch(`${API}${path}`, {
+      ...init,
+      headers: { apikey: SERVICE_KEY!, Authorization: `Bearer ${SERVICE_KEY}`, "Content-Type": "application/json", ...init.headers },
+    });
+
+  async function unitId(path: string): Promise<string> {
+    const [unit] = await (await admin(`/rest/v1/units?path=eq.${path}&select=id`)).json();
+    return unit.id;
+  }
+
+  async function openSession(browser: Browser, email: string): Promise<Page> {
+    const link = await (await admin("/auth/v1/admin/generate_link", { method: "POST", body: JSON.stringify({ type: "magiclink", email }) })).json();
+    const page = await (await browser.newContext()).newPage();
+    await page.goto(`/auth/confirmar?token_hash=${link.hashed_token}&type=${link.verification_type}`);
+    await page.getByRole("button", { name: "Entrar" }).click();
+    await page.waitForURL((url) => !url.pathname.startsWith("/auth/"));
+    return page;
+  }
+
+  /** Pessoa ativa em São Paulo (entra na unidade do estado), já com o aceite do termo v1. */
+  async function activeMember(tag: string, managerOf?: string): Promise<{ email: string; id: string }> {
+    const email = `papeis.${tag}.${run}@exemplo.org`;
+    const user = await (await admin("/auth/v1/admin/users", { method: "POST", body: JSON.stringify({ email, email_confirm: true }) })).json();
+    const profile = await admin("/rest/v1/profiles", {
+      method: "POST",
+      headers: { Prefer: "return=minimal" },
+      body: JSON.stringify({
+        id: user.id,
+        display_name_enc: "v1.AAAAAAAAAAAAAAAA.BBBBBBBBBBBBBBBBBBBBBB",
+        municipality_code: SAO_PAULO,
+        consent_version: "v1",
+        access_status: "active",
+        status: "active",
+      }),
+    });
+    expect(profile.status).toBe(201);
+    await giveHouse(admin, user.id);
+    const consent = await admin("/rest/v1/consent_acceptances", {
+      method: "POST",
+      headers: { Prefer: "return=minimal" },
+      body: JSON.stringify({ user_id: user.id, version: "v1" }),
+    });
+    expect(consent.status).toBe(201);
+    if (managerOf) {
+      const role = await admin("/rest/v1/role_assignments", {
+        method: "POST",
+        headers: { Prefer: "return=minimal" },
+        body: JSON.stringify({ profile_id: user.id, role: "manager", unit_id: await unitId(managerOf) }),
+      });
+      expect(role.status).toBe(201);
+    }
+    return { email, id: user.id };
+  }
+
+  async function roles(profileId: string): Promise<{ id: string; unit_id: string; granted_by: string; revoked_at: string | null; revoked_by: string | null }[]> {
+    return (await admin(`/rest/v1/role_assignments?profile_id=eq.${profileId}&select=id,unit_id,granted_by,revoked_at,revoked_by`)).json();
+  }
+
+  async function auditCount(event: string, actor: string, target: string): Promise<number> {
+    const rows = await (await admin(`/rest/v1/audit_log?event=eq.${event}&actor_id=eq.${actor}&target_id=eq.${target}&select=event`)).json();
+    return rows.length;
+  }
+
+  async function grant(page: Page, email: string, unit: string) {
+    await page.getByLabel("E-mail de login da pessoa").fill(email);
+    await page.getByLabel("Papel", { exact: true }).selectOption("monitor");
+    await page.getByLabel("Unidade", { exact: true }).selectOption(unit);
+    await page.getByRole("button", { name: "Dar o papel" }).click();
+    await expect(page.getByTestId("role-grant-done")).toHaveText(DONE);
+  }
+
+  test("gestora estadual dá, lista e retira um papel abaixo da unidade dela, com rastro", async ({ browser, baseURL }) => {
+    const manager = await activeMember("gestora", "br.sp");
+    const person = await activeMember("alvo");
+    const abc = await unitId("br.sp.abc");
+    const otherState = await unitId("br.mg.central");
+
+    const page = await openSession(browser, manager.email);
+    await page.goto("/coordenacao");
+    await page.getByRole("link", { name: "Papéis da coordenação" }).click();
+    await expect(page).toHaveURL(`${baseURL}/coordenacao/papeis`);
+
+    // Só unidades abaixo da dela: a de outro estado nem aparece.
+    const unitSelect = page.getByLabel("Unidade", { exact: true });
+    await expect(unitSelect.locator(`option[value="${abc}"]`)).toHaveCount(1);
+    await expect(unitSelect.locator(`option[value="${otherState}"]`)).toHaveCount(0);
+
+    await grant(page, person.email.toUpperCase(), abc);
+    const [granted] = await roles(person.id);
+    expect(granted).toEqual({ id: expect.any(String), unit_id: abc, granted_by: manager.id, revoked_at: null, revoked_by: null });
+    expect(await auditCount("role_granted", manager.id, person.id)).toBe(1);
+
+    // Resposta neutra: e-mail sem conta, e unidade fora do escopo forçada no formulário (o banco recusa em silêncio).
+    await grant(page, `ninguem.${run}@exemplo.org`, abc);
+    await unitSelect.evaluate((select, value) => {
+      const option = (select as HTMLSelectElement).options[1];
+      if (option) option.value = value;
+    }, otherState);
+    await grant(page, person.email, otherState);
+    expect((await roles(person.id)).map((row) => row.unit_id)).toEqual([abc]);
+    expect(await auditCount("role_granted", manager.id, person.id)).toBe(1);
+
+    // Lista e retira (o banco local é compartilhado: a linha é achada pelo id da atribuição).
+    await page.goto("/coordenacao/papeis");
+    const row = page.getByTestId("role-row").filter({ has: page.locator(`input[value="${granted?.id}"]`) });
+    await expect(row).toContainText("Incubadora ABC");
+    await expect(row).toContainText("Monitor");
+    await row.getByRole("button", { name: "Retirar" }).click();
+    await expect(page.getByRole("status")).toHaveText("Papel retirado.");
+    const [revoked] = await roles(person.id);
+    expect(revoked?.revoked_at).not.toBeNull();
+    expect(revoked?.revoked_by).toBe(manager.id);
+    expect(await auditCount("role_revoked", manager.id, person.id)).toBe(1);
+    await expect(row).toHaveCount(0);
+  });
+
+  test("quem não coordena não abre a tela de papéis", async ({ browser, baseURL }) => {
+    const member = await activeMember("membro");
+    const page = await openSession(browser, member.email);
+    await page.goto("/coordenacao/papeis");
+    await expect(page).toHaveURL(`${baseURL}/inicio`);
+  });
+});
