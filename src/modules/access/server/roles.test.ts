@@ -69,9 +69,10 @@ describe("revokeRoleAssignment", () => {
   it("atualiza só a atribuição ainda ativa e confirma pela linha devolvida", async () => {
     const { client, calls } = fakeClient(() => ({ data: [{ id: UNIT }], error: null }));
     expect(await revokeRoleAssignment(client, UNIT)).toEqual({ ok: true });
-    expect(calls[0].table).toBe("role_assignments");
-    expect(calls[0].steps[0][0]).toBe("update");
-    expect(calls[0].steps.slice(1)).toEqual([
+    const [call] = calls;
+    expect(call?.table).toBe("role_assignments");
+    expect(call?.steps[0]?.[0]).toBe("update");
+    expect(call?.steps.slice(1)).toEqual([
       ["eq", "id", UNIT],
       ["is", "revoked_at", null],
       ["select", "id"],
@@ -125,7 +126,7 @@ describe("readRoleGrantsScreen", () => {
     expect(screen.units).toEqual([{ id: "u-abc", label: "São Paulo › ABC" }]);
     expect(screen.roles).toEqual([{ id: "a1", name: "Pessoa Fictícia", role: "monitor", unitLabel: "São Paulo › ABC", grantedAt: "2026-11-30T12:00:00Z" }]);
     expect(decrypt).toHaveBeenCalledWith("v1.cifrado", { table: "profiles", column: "display_name_enc", rowId: OTHER });
-    const list = calls.find((call) => String(call.steps[0][1]).startsWith("id,profile_id"));
+    const list = calls.find((call) => String(call.steps[0]?.[1]).startsWith("id,profile_id"));
     expect(list?.steps).toContainEqual(["is", "house_key", null]);
     expect(list?.steps).toContainEqual(["is", "revoked_at", null]);
   });
@@ -135,7 +136,7 @@ describe("readRoleGrantsScreen", () => {
     const screen = await readRoleGrantsScreen(client, ME, async () => {
       throw new Error("chave");
     });
-    expect(screen.roles[0].name).toBeNull();
+    expect(screen.roles[0]?.name).toBeNull();
   });
 
   it("falha ao ler os papéis → erro visível, não lista vazia", async () => {

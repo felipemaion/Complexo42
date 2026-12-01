@@ -122,7 +122,7 @@ export async function readRoleGrantsScreen(client: CoordinationClient, userId: s
   const managerPaths = mine.map((row) => row.unit.path);
   const known: ScopeUnit[] = units.map(({ id, name, path }) => ({ id, name, path }));
   // Só as ativas recebem papel novo; as arquivadas ainda servem para nomear um papel antigo.
-  const active = known.filter((_, index) => units[index].status === "active");
+  const active = known.filter((unit) => units.some((row) => row.id === unit.id && row.status === "active"));
   const listed = rolesInScope(
     assignments.map((row) => ({
       id: row.id,
