@@ -1,11 +1,12 @@
 -- Participação anterior na Academia (issue #397): colunas novas de `public.profile_background`, `set_my_academy`,
--- `decide_academy` e `list_academy_pending`. A pessoa declara (anos cifrados, estado em claro), a declaração fica pendente até a
--- coordenação nacional aprovar ou recusar, e alterar os anos depois volta a pendente. Ninguém escreve o estado direto.
+-- `decide_academy` e `list_academy_pending`. A pessoa declara os anos (a lista, com a situação de cada ano, vai cifrada; em claro
+-- só `academy_has_pending`, para filtrar a fila), a coordenação nacional decide ANO A ANO, e o banco protege contra corrida
+-- comparando o valor anterior (`expected`). Ninguém escreve as colunas direto.
 -- Pessoas fictícias, só dentro desta transação.
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(34);
+select plan(38);
 
 create temp table people (name text primary key, id uuid not null unique, email text not null);
 insert into people values
@@ -54,76 +55,78 @@ insert into public.role_assignments (profile_id, role, unit_id) values
 -- ---------------------------------------------------------------------------------------
 -- Forma e privilégios
 -- ---------------------------------------------------------------------------------------
-select has_column('public', 'profile_background', 'academy_years_enc', 'os anos moram em profile_background');
-select has_column('public', 'profile_background', 'academy_state', 'o estado também');
-select ok(not has_function_privilege('anon', 'public.set_my_academy(text)', 'execute'), 'anon não declara');
-select ok(not has_function_privilege('anon', 'public.decide_academy(uuid,boolean)', 'execute'), 'anon não decide');
+select has_column('public', 'profile_background', 'academy_years_enc', 'a lista de anos (cifrada) mora em profile_background');
+select has_column('public', 'profile_background', 'academy_has_pending', 'e o resumo para a fila, em claro');
+select ok(not has_function_privilege('anon', 'public.set_my_academy(text,boolean,text)', 'execute'), 'anon não declara');
+select ok(not has_function_privilege('anon', 'public.decide_academy(uuid,text,text,boolean,boolean)', 'execute'), 'anon não decide');
 select ok(not has_function_privilege('anon', 'public.list_academy_pending()', 'execute'), 'anon não lista a fila');
-select ok(not has_column_privilege('authenticated', 'public.profile_background', 'academy_state', 'insert')
-  and not has_column_privilege('authenticated', 'public.profile_background', 'academy_state', 'update')
+select ok(not has_column_privilege('authenticated', 'public.profile_background', 'academy_has_pending', 'insert')
+  and not has_column_privilege('authenticated', 'public.profile_background', 'academy_has_pending', 'update')
   and not has_column_privilege('authenticated', 'public.profile_background', 'academy_years_enc', 'update'),
-  'ninguém escreve estado nem anos direto: só pelas funções');
+  'ninguém escreve a lista nem o resumo direto: só pelas funções');
 
 -- ---------------------------------------------------------------------------------------
 -- Declarar
 -- ---------------------------------------------------------------------------------------
 set local role authenticated;
 select pg_temp.login('ana');
-select lives_ok($$ select public.set_my_academy(pg_temp.enc('anos1')) $$, 'a pessoa declara os anos (cifrados)');
-select is((select academy_state from public.profile_background where profile_id = pg_temp.person('ana')), 'pending', 'a declaração fica pendente');
-select is((select academy_years_enc from public.profile_background where profile_id = pg_temp.person('ana')), pg_temp.enc('anos1'), 'os anos ficam como vieram (cifrados)');
-select throws_ok($$ select public.set_my_academy('2021,2022') $$, '22023', null, 'valor que não é cifrado é recusado');
-select throws_ok($$ update public.profile_background set academy_state = 'approved' where profile_id = pg_temp.person('ana') $$, '42501', null, 'a pessoa NÃO aprova a si mesma');
+select lives_ok($$ select public.set_my_academy(pg_temp.enc('a1'), true, null) $$, 'a pessoa declara (lista cifrada, com pendente)');
+select is((select academy_has_pending from public.profile_background where profile_id = pg_temp.person('ana')), true, 'o resumo diz que há ano pendente');
+select is((select academy_years_enc from public.profile_background where profile_id = pg_temp.person('ana')), pg_temp.enc('a1'), 'a lista fica como veio (cifrada)');
+select throws_ok($$ select public.set_my_academy('2021,2022', true, null) $$, '22023', null, 'valor que não é cifrado é recusado');
+select throws_ok($$ select public.set_my_academy(pg_temp.enc('x'), null, null) $$, '22023', null, 'sem o resumo é recusado');
+select throws_ok($$ select public.set_my_academy(pg_temp.enc('a9'), true, null) $$, 'P0002', null, 'valor anterior que não bate (alguém mudou no meio) é recusado');
+select throws_ok($$ update public.profile_background set academy_has_pending = false where profile_id = pg_temp.person('ana') $$, '42501', null, 'a pessoa NÃO mexe no resumo direto');
 select pg_temp.login('susp');
-select throws_ok($$ select public.set_my_academy(pg_temp.enc('susp')) $$, '42501', null, 'conta suspensa não declara');
+select throws_ok($$ select public.set_my_academy(pg_temp.enc('susp'), true, null) $$, '42501', null, 'conta suspensa não declara');
 
 -- ---------------------------------------------------------------------------------------
 -- Quem lê
 -- ---------------------------------------------------------------------------------------
 select pg_temp.login('ana');
-select is((select count(*)::int from public.profile_background where academy_state is not null), 1, 'a pessoa lê a própria declaração');
+select is((select count(*)::int from public.profile_background where academy_years_enc is not null), 1, 'a pessoa lê a própria declaração');
 select pg_temp.login('reg');
 select is((select count(*)::int from public.profile_background where profile_id = pg_temp.person('ana')), 1, 'a coordenação do escopo lê');
 select pg_temp.login('beto');
 select is((select count(*)::int from public.profile_background where profile_id = pg_temp.person('ana')), 0, 'quem não tem escopo não lê');
 
 -- ---------------------------------------------------------------------------------------
--- A fila e a decisão: só a coordenação nacional
+-- A fila e a decisão por ano: só a coordenação nacional
 -- ---------------------------------------------------------------------------------------
 select pg_temp.login('reg');
 select throws_ok($$ select * from public.list_academy_pending() $$, '42501', null, 'gestor de unidade NÃO vê a fila nacional');
-select throws_ok($$ select public.decide_academy(pg_temp.person('ana'), true) $$, '42501', null, 'gestor de unidade NÃO decide');
+select throws_ok($$ select public.decide_academy(pg_temp.person('ana'), pg_temp.enc('a1'), pg_temp.enc('a2'), true, true) $$, '42501', null, 'gestor de unidade NÃO decide');
 select pg_temp.login('ana');
-select throws_ok($$ select public.decide_academy(pg_temp.person('ana'), true) $$, '42501', null, 'a pessoa NÃO decide a própria');
+select throws_ok($$ select public.decide_academy(pg_temp.person('ana'), pg_temp.enc('a1'), pg_temp.enc('a2'), true, true) $$, '42501', null, 'a pessoa NÃO decide a própria');
 select pg_temp.login('nat');
-select is((select count(*)::int from public.list_academy_pending() where profile_id = pg_temp.person('ana')), 1, 'a nacional vê a pendente na fila');
-select is((select years_enc from public.list_academy_pending() where profile_id = pg_temp.person('ana')), pg_temp.enc('anos1'), 'a fila traz os anos cifrados e o nome cifrado');
-select lives_ok($$ select public.decide_academy(pg_temp.person('ana'), true) $$, 'a nacional aprova');
-select is((select academy_state from public.profile_background where profile_id = pg_temp.person('ana')), 'approved', 'a declaração fica aprovada');
-select is((select count(*)::int from public.list_academy_pending()), 0, 'decidida sai da fila');
-select throws_ok($$ select public.decide_academy(pg_temp.person('ana'), false) $$, 'P0002', null, 'decidir de novo (não está mais pendente) é recusado');
-select throws_ok($$ select public.decide_academy(pg_temp.person('ana'), null) $$, '22023', null, 'decisão sem sim/não é recusada');
+select is((select count(*)::int from public.list_academy_pending() where profile_id = pg_temp.person('ana')), 1, 'a nacional vê na fila quem tem ano pendente');
+select is((select years_enc from public.list_academy_pending() where profile_id = pg_temp.person('ana')), pg_temp.enc('a1'), 'a fila traz a lista e o nome ainda cifrados');
+select lives_ok($$ select public.decide_academy(pg_temp.person('ana'), pg_temp.enc('a1'), pg_temp.enc('a2'), true, true) $$, 'a nacional aprova um ano (sobra outro pendente)');
+select is((select academy_years_enc from public.profile_background where profile_id = pg_temp.person('ana')), pg_temp.enc('a2'), 'a lista nova foi gravada');
+select is((select count(*)::int from public.list_academy_pending() where profile_id = pg_temp.person('ana')), 1, 'com outro ano pendente, continua na fila');
+select throws_ok($$ select public.decide_academy(pg_temp.person('ana'), pg_temp.enc('a1'), pg_temp.enc('a3'), false, false) $$, 'P0002', null, 'decidir sobre a lista antiga (corrida: já mudou) é recusado');
+select throws_ok($$ select public.decide_academy(pg_temp.person('ana'), pg_temp.enc('a2'), pg_temp.enc('a3'), null, true) $$, '22023', null, 'decisão sem resumo é recusada');
+select throws_ok($$ select public.decide_academy(pg_temp.person('ana'), pg_temp.enc('a2'), '2021', false, true) $$, '22023', null, 'lista nova que não é cifrada é recusada');
+select lives_ok($$ select public.decide_academy(pg_temp.person('ana'), pg_temp.enc('a2'), pg_temp.enc('a3'), false, false) $$, 'a nacional recusa o outro ano');
+select is((select academy_has_pending from public.profile_background where profile_id = pg_temp.person('ana')), false, 'sem ano pendente, o resumo vira falso');
+select is((select count(*)::int from public.list_academy_pending() where profile_id = pg_temp.person('ana')), 0, 'e a pessoa sai da fila');
 
 -- ---------------------------------------------------------------------------------------
--- Alterar os anos depois de aprovada volta a pendente; recusar; "não" limpa
+-- A pessoa altera depois de decidido; "não" limpa
 -- ---------------------------------------------------------------------------------------
 select pg_temp.login('ana');
-select lives_ok($$ select public.set_my_academy(pg_temp.enc('anos2')) $$, 'a pessoa altera os anos');
-select is((select academy_state from public.profile_background where profile_id = pg_temp.person('ana')), 'pending', 'alterar depois de aprovada volta a pendente');
-select is((select academy_decided_at is null and academy_decided_by is null from public.profile_background where profile_id = pg_temp.person('ana')), true, 'a decisão anterior é esquecida');
-select pg_temp.login('nat');
-select lives_ok($$ select public.decide_academy(pg_temp.person('ana'), false) $$, 'a nacional recusa');
-select is((select academy_state from public.profile_background where profile_id = pg_temp.person('ana')), 'refused', 'a declaração fica recusada');
-select pg_temp.login('ana');
-select lives_ok($$ select public.set_my_academy(null) $$, '"não" (nulo) limpa');
-select is((select academy_years_enc is null and academy_state is null from public.profile_background where profile_id = pg_temp.person('ana')), true, 'sem anos e sem estado');
+select lives_ok($$ select public.set_my_academy(pg_temp.enc('a4'), true, pg_temp.enc('a3')) $$, 'a pessoa altera a lista (com o valor anterior certo)');
+select is((select academy_has_pending from public.profile_background where profile_id = pg_temp.person('ana')), true, 'ano novo pendente: volta à fila');
+select lives_ok($$ select public.set_my_academy(null, null, pg_temp.enc('a4')) $$, '"não" (nulo) limpa');
+select is((select academy_years_enc is null and academy_has_pending is null from public.profile_background where profile_id = pg_temp.person('ana')), true, 'sem lista e sem resumo');
 
 -- ---------------------------------------------------------------------------------------
--- Auditoria: quem decidiu e sobre qual perfil, sem os anos
+-- Auditoria: quem decidiu, o perfil e o resultado, sem o ano
 -- ---------------------------------------------------------------------------------------
 reset role;
-select is((select count(*)::int from public.audit_log where event = 'academy_approved' and actor_id = pg_temp.person('nat') and target_id = pg_temp.person('ana')), 1, 'aprovar grava academy_approved com quem e qual perfil');
-select is((select count(*)::int from public.audit_log where event = 'academy_refused' and actor_id = pg_temp.person('nat') and target_id = pg_temp.person('ana')), 1, 'recusar grava academy_refused com quem e qual perfil');
+select is((select count(*)::int from public.audit_log where event = 'academy_approved' and actor_id = pg_temp.person('nat') and target_id = pg_temp.person('ana')), 1, 'aprovar um ano grava academy_approved com quem e qual perfil');
+select is((select count(*)::int from public.audit_log where event = 'academy_refused' and actor_id = pg_temp.person('nat') and target_id = pg_temp.person('ana')), 1, 'recusar um ano grava academy_refused com quem e qual perfil');
+select is((select count(*)::int from public.audit_log where event in ('academy_approved', 'academy_refused') and actor_id = pg_temp.person('nat')), 2, 'só as decisões válidas foram auditadas (as recusadas pelo banco não)');
 
 select * from finish();
 rollback;

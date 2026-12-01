@@ -62,8 +62,10 @@ async function signIn(page: Page, email: string): Promise<void> {
 }
 
 const item = (page: Page, id: string) => page.locator(`[data-testid="academy-item"][data-profile-id="${id}"]`);
+const itemYear = (page: Page, id: string, year: number) => item(page, id).locator(`[data-testid="academy-queue-year"][data-year="${year}"]`);
+const year = (page: Page, value: number) => page.locator(`[data-testid="academy-year"][data-year="${value}"]`);
 
-test("a pessoa declara, a nacional aprova, a pessoa vê aprovada e, ao alterar os anos, volta a pendente", async ({ browser }) => {
+test("a nacional decide ano a ano: aprova 2021 e recusa 2023; a pessoa vê cada ano; ano novo entra pendente e o decidido mantém a decisão", async ({ browser }) => {
   test.setTimeout(180_000);
   const person = await createPerson("pessoa");
   const national = await createPerson("nacional");
@@ -77,37 +79,45 @@ test("a pessoa declara, a nacional aprova, a pessoa vê aprovada e, ao alterar o
   await personPage.getByLabel("2021", { exact: true }).check();
   await personPage.getByLabel("2023", { exact: true }).check();
   await personPage.getByRole("button", { name: "Salvar" }).click();
-  await expect(personPage.getByTestId("academy-state")).toHaveAttribute("data-state", "pending");
+  await expect(year(personPage, 2021)).toHaveAttribute("data-state", "pending");
+  await expect(year(personPage, 2023)).toHaveAttribute("data-state", "pending");
+  await expect(personPage.getByTestId("academy-approved-count")).toHaveText("0");
 
   const nationalContext = await browser.newContext();
   const nationalPage = await nationalContext.newPage();
   await signIn(nationalPage, national.email);
   await nationalPage.goto("/coordenacao/participacao");
-  const row = item(nationalPage, person.id);
-  await expect(row).toHaveCount(1);
-  await expect(row).toContainText("2021");
-  await expect(row).toContainText("2023");
-  await row.getByRole("button", { name: "Aprovar" }).click();
+  await expect(item(nationalPage, person.id)).toHaveCount(1);
+  await itemYear(nationalPage, person.id, 2021).getByRole("button", { name: "Aprovar" }).click();
+  await expect(itemYear(nationalPage, person.id, 2021)).toHaveCount(0);
+  // Decidiu um ano; o outro continua pendente e a pessoa continua na fila.
+  await expect(itemYear(nationalPage, person.id, 2023)).toHaveCount(1);
+  await itemYear(nationalPage, person.id, 2023).getByRole("button", { name: "Recusar" }).click();
   await expect(item(nationalPage, person.id)).toHaveCount(0);
 
   await personPage.goto("/perfil/participacao");
-  await expect(personPage.getByTestId("academy-state")).toHaveAttribute("data-state", "approved");
+  await expect(year(personPage, 2021)).toHaveAttribute("data-state", "approved");
+  await expect(year(personPage, 2023)).toHaveAttribute("data-state", "refused");
+  // "Quantas vezes" conta só os anos aprovados.
+  await expect(personPage.getByTestId("academy-approved-count")).toHaveText("1");
 
-  // Alterar os anos depois de aprovada volta a pendente; salvar os mesmos anos não muda nada.
+  // Ano novo entra pendente; os anos já decididos que continuam marcados mantêm a decisão.
   await personPage.getByLabel("2024", { exact: true }).check();
   await personPage.getByRole("button", { name: "Salvar" }).click();
-  await expect(personPage.getByTestId("academy-state")).toHaveAttribute("data-state", "pending");
+  await expect(year(personPage, 2024)).toHaveAttribute("data-state", "pending");
+  await expect(year(personPage, 2021)).toHaveAttribute("data-state", "approved");
+  await expect(year(personPage, 2023)).toHaveAttribute("data-state", "refused");
   await nationalPage.goto("/coordenacao/participacao");
-  await expect(item(nationalPage, person.id)).toHaveCount(1);
-  await item(nationalPage, person.id).getByRole("button", { name: "Recusar" }).click();
-  await expect(item(nationalPage, person.id)).toHaveCount(0);
-  await personPage.goto("/perfil/participacao");
-  await expect(personPage.getByTestId("academy-state")).toHaveAttribute("data-state", "refused");
+  await expect(itemYear(nationalPage, person.id, 2024)).toHaveCount(1);
+  await expect(itemYear(nationalPage, person.id, 2021)).toHaveCount(0);
 
-  // "Não" limpa tudo.
+  // Ano retirado sai; "Não" limpa tudo.
+  await personPage.getByLabel("2024", { exact: true }).uncheck();
+  await personPage.getByRole("button", { name: "Salvar" }).click();
+  await expect(year(personPage, 2024)).toHaveCount(0);
   await personPage.getByLabel("Não", { exact: true }).check();
   await personPage.getByRole("button", { name: "Salvar" }).click();
-  await expect(personPage.getByTestId("academy-state")).toHaveCount(0);
+  await expect(personPage.locator('[data-testid="academy-year"]')).toHaveCount(0);
 
   await personContext.close();
   await nationalContext.close();

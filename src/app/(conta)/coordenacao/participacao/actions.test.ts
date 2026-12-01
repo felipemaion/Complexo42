@@ -4,14 +4,15 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const UNIT = "11111111-1111-4111-8111-111111111111";
 const client = { rpc: async () => ({ data: null, error: null }) };
-const decideAcademy = vi.fn(async (): Promise<{ ok: true } | { ok: false; error: string }> => ({ ok: true }));
+const decideAcademyYear = vi.fn(async (): Promise<{ ok: true } | { ok: false; error: string }> => ({ ok: true }));
 let national = true;
 const guard = vi.fn(async (screen: string) => {
   if (!national) throw new Error("NEXT_NOT_FOUND");
   return { client, screen };
 });
 
-vi.mock("@/modules/academy", () => ({ decideAcademy }));
+vi.mock("@/modules/academy", () => ({ decideAcademyYear }));
+vi.mock("@/server/crypto", () => ({ encryptField: async (v: string) => v, decryptField: async (v: string) => v }));
 vi.mock("@/modules/houses", () => ({ requireCoordinationScreen: guard }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
 vi.mock("next/navigation", () => ({
@@ -23,9 +24,10 @@ vi.mock("@/server/log", () => ({ log: { info: () => {}, warn: () => {}, error: (
 
 const { decideAcademyAction } = await import("./actions");
 
-function form(perfil: string, decisao: string): FormData {
+function form(perfil: string, decisao: string, ano = "2021"): FormData {
   const data = new FormData();
   data.set("perfil", perfil);
+  data.set("ano", ano);
   data.set("decisao", decisao);
   return data;
 }
@@ -33,7 +35,7 @@ function form(perfil: string, decisao: string): FormData {
 beforeEach(() => {
   national = true;
   guard.mockClear();
-  decideAcademy.mockClear();
+  decideAcademyYear.mockClear();
 });
 
 describe("decideAcademyAction", () => {
@@ -41,20 +43,25 @@ describe("decideAcademyAction", () => {
     national = false;
     await expect(decideAcademyAction(form(UNIT, "aprovar"))).rejects.toThrow("NEXT_NOT_FOUND");
     expect(guard).toHaveBeenCalledWith("academy");
-    expect(decideAcademy).not.toHaveBeenCalled();
+    expect(decideAcademyYear).not.toHaveBeenCalled();
   });
   it("a nacional aprova e recusa com o cliente da sessão", async () => {
     await expect(decideAcademyAction(form(UNIT, "aprovar"))).rejects.toThrow("REDIRECT:/coordenacao/participacao?ok=aprovada");
-    expect(decideAcademy).toHaveBeenLastCalledWith(client, { profileId: UNIT, approve: true });
+    expect(decideAcademyYear).toHaveBeenLastCalledWith(client, { profileId: UNIT, year: 2021, approve: true }, expect.anything());
     await expect(decideAcademyAction(form(UNIT, "recusar"))).rejects.toThrow("REDIRECT:/coordenacao/participacao?ok=recusada");
-    expect(decideAcademy).toHaveBeenLastCalledWith(client, { profileId: UNIT, approve: false });
+    expect(decideAcademyYear).toHaveBeenLastCalledWith(client, { profileId: UNIT, year: 2021, approve: false }, expect.anything());
   });
-  it("decisão desconhecida volta com erro, sem chamar o banco", async () => {
+  it("a decisão é por ano: o ano do formulário vai junto", async () => {
+    await expect(decideAcademyAction(form(UNIT, "aprovar", "2023"))).rejects.toThrow("REDIRECT:/coordenacao/participacao?ok=aprovada");
+    expect(decideAcademyYear).toHaveBeenLastCalledWith(client, { profileId: UNIT, year: 2023, approve: true }, expect.anything());
+  });
+  it("decisão desconhecida ou ano que não é número volta com erro, sem chamar o banco", async () => {
+    await expect(decideAcademyAction(form(UNIT, "aprovar", "abc"))).rejects.toThrow("REDIRECT:/coordenacao/participacao?erro=invalid");
     await expect(decideAcademyAction(form(UNIT, "talvez"))).rejects.toThrow("REDIRECT:/coordenacao/participacao?erro=invalid");
-    expect(decideAcademy).not.toHaveBeenCalled();
+    expect(decideAcademyYear).not.toHaveBeenCalled();
   });
   it("recusa do banco volta com o motivo curto", async () => {
-    decideAcademy.mockResolvedValueOnce({ ok: false, error: "not_pending" });
+    decideAcademyYear.mockResolvedValueOnce({ ok: false, error: "not_pending" });
     await expect(decideAcademyAction(form(UNIT, "aprovar"))).rejects.toThrow("REDIRECT:/coordenacao/participacao?erro=not_pending");
   });
 });

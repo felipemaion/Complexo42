@@ -45,8 +45,7 @@ const rows: OwnDataRows = {
     education_detail_enc: "enc:qual",
     occupation_enc: "enc:atividade",
     academy_years_enc: "enc:anos",
-    academy_state: "approved",
-    academy_decided_at: "2026-11-25T10:00:00+00:00",
+    academy_has_pending: false,
     updated_at: "2026-11-19T12:30:00+00:00",
   },
   memberships: [
@@ -116,7 +115,7 @@ const plain: Record<string, string> = {
   "enc:nivel": "college_complete",
   "enc:qual": "Engenharia Civil",
   "enc:atividade": "Professora de matemática",
-  "enc:anos": "[2021,2023]",
+  "enc:anos": '[{"year":2021,"state":"approved","decidedAt":"2026-11-25T10:00:00.000Z"},{"year":2023,"state":"refused","decidedAt":"2026-11-26T10:00:00.000Z"},{"year":2024,"state":"pending"}]',
   "enc:foto": "UklGRgAAAABXRUJQ",
   "enc:respostasguardadas": JSON.stringify({ q01: -5, q02: 3, q03: 1 }),
 };
@@ -169,7 +168,14 @@ describe("buildOwnDataExport", () => {
         atividadeProfissional: "Professora de matemática",
         atualizadoEm: "2026-11-19T12:30:00+00:00",
       },
-      participacaoAnterior: { anos: [2021, 2023], situacao: "aprovada", decididaEm: "2026-11-25T10:00:00+00:00" },
+      participacaoAnterior: {
+        anos: [
+          { ano: 2021, situacao: "aprovado", decididoEm: "2026-11-25T10:00:00.000Z" },
+          { ano: 2023, situacao: "recusado", decididoEm: "2026-11-26T10:00:00.000Z" },
+          { ano: 2024, situacao: "pendente", decididoEm: null },
+        ],
+        vezesAprovadas: 1,
+      },
       vinculos: [{ unidade: "São Paulo", tipo: "Estado", papelNoGrupo: "member", entrouEm: "2026-11-19T11:00:00+00:00", saiuEm: null }],
       casas: [
         {
@@ -305,22 +311,21 @@ describe("buildOwnDataExport", () => {
     expect(out.perfil?.termoDeConsentimento).toEqual({ versao: null, aceitoEm: null });
   });
 
-  it("participação no programa: pendente não tem data de decisão; recusada traz a situação", async () => {
-    const pending = await build({ rows: { ...rows, background: { ...rows.background!, academy_state: "pending", academy_decided_at: null } } });
-    expect(pending.participacaoAnterior).toEqual({ anos: [2021, 2023], situacao: "pendente", decididaEm: null });
-    const refused = await build({ rows: { ...rows, background: { ...rows.background!, academy_state: "refused" } } });
-    expect(refused.participacaoAnterior?.situacao).toBe("recusada");
+  it("participação anterior: situação de cada ano, e 'quantas vezes' conta só os aprovados", async () => {
+    const out = await build();
+    expect(out.participacaoAnterior?.vezesAprovadas).toBe(1);
+    expect(out.participacaoAnterior?.anos?.map((a) => a.situacao)).toEqual(["aprovado", "recusado", "pendente"]);
   });
 
-  it("sem declaração (ou sem linha de formação) a participação é nula; anos que não decifram viram null e a situação fica", async () => {
-    expect((await build({ rows: { ...rows, background: { ...rows.background!, academy_years_enc: null, academy_state: null, academy_decided_at: null } } })).participacaoAnterior).toBeNull();
+  it("sem declaração (ou sem linha de formação) a participação é nula; lista que não decifra mantém o aviso de que há declaração", async () => {
+    expect((await build({ rows: { ...rows, background: { ...rows.background!, academy_years_enc: null, academy_has_pending: null } } })).participacaoAnterior).toBeNull();
     expect((await build({ rows: { ...rows, background: null } })).participacaoAnterior).toBeNull();
     const seen: string[] = [];
     const broken = await build({
       rows: { ...rows, background: { ...rows.background!, academy_years_enc: "enc:estragado" } },
       onDecryptError: (column) => seen.push(column),
     });
-    expect(broken.participacaoAnterior).toEqual({ anos: null, situacao: "aprovada", decididaEm: "2026-11-25T10:00:00+00:00" });
+    expect(broken.participacaoAnterior).toEqual({ anos: null, vezesAprovadas: null });
     expect(seen).toContain("academy_years_enc");
   });
 
