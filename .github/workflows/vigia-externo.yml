@@ -1,14 +1,20 @@
 name: Vigia externo
 
 # Quem vigia o vigia (#85): a cada 15 min, de FORA do servidor, confere o /api/healthz e a validade
-# do certificado de cada ambiente. Se algo estiver errado, o job falha e o GitHub manda e-mail para
-# quem acompanha o repositório (os mantenedores). Grátis (repositório público) e sem conta nova. A cada
-# 15 min porque a #85 pede alerta em até ~10 min com o app fora: o vigia.sh do servidor para junto
-# quando o servidor cai. O agendamento do Actions pode atrasar alguns minutos, o que é aceitável aqui.
+# do certificado de cada ambiente. O vigia.sh do servidor para junto quando o servidor cai; este não.
+# Grátis (repositório público) e sem conta nova.
 #
-# Os endereços NÃO ficam no repositório (público): vêm do segredo VIGIA_URLS (origens separadas por
-# espaço, ex.: https://staging.exemplo https://exemplo). Cada host é mascarado no log, que também é
-# público. Sem o segredo, o job avisa e termina sem falhar.
+# Se algo estiver errado, o job falha e o GitHub manda e-mail SÓ para quem mexeu por último na linha
+# do cron (em workflow agendado é assim), não para todos os mantenedores. Hoje é quem mesclar este PR.
+# Uma queda gera um e-mail por execução (4 por hora): com o staging parado de propósito, desative o
+# workflow (gh workflow disable vigia-externo) ou tire o staging do segredo.
+#
+# O horário do schedule é melhor esforço: sob carga, o Actions atrasa ou pula execuções.
+#
+# Os endereços NÃO ficam no repositório (público): vêm do segredo VIGIA_URLS (origens https sem
+# caminho, separadas por espaço, ex.: https://staging.exemplo https://exemplo). Cada host é mascarado
+# no log, que também é público. Sem o segredo, ou sem nenhum ambiente válido, o job FALHA: um vigia
+# verde que não conferiu nada é pior que nenhum.
 
 on:
   schedule:
@@ -21,6 +27,7 @@ permissions:
 jobs:
   vigia:
     name: Healthz e certificado, de fora
+    if: github.repository == 'felipemaion/Complexo42' # em fork, não roda (lá não há o segredo)
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -30,28 +37,37 @@ jobs:
           CERT_DIAS: "15"
         run: |
           set -uo pipefail
-          if [ -z "$VIGIA_URLS" ]; then
-            echo "::notice::VIGIA_URLS não está configurado (passo do Felipe em docs/OPERACAO.md); nada a conferir."
-            exit 0
-          fi
           falhou=0; n=0
           for origem in $VIGIA_URLS; do
+            origem=${origem%/}
+            echo "::add-mask::$origem"
+            if ! [[ "$origem" =~ ^https://[^/:]+$ ]]; then
+              echo "::error::um item de VIGIA_URLS não é uma origem https sem caminho nem porta"; falhou=1; continue
+            fi
             n=$((n + 1))
-            host=${origem#https://}; host=${host%%/*}
-            echo "::add-mask::$origem"; echo "::add-mask::$host"
-            # healthz: 200 e "status":"ok", com tempo máximo, de fora (o caminho que o usuário faz)
-            corpo=$(curl -sS --max-time 15 -w '\n%{http_code}' "$origem/api/healthz" 2>&1) || corpo=$'\n000'
+            host=${origem#https://}
+            echo "::add-mask::$host"
+            # healthz: 200 e "status":"ok", de fora (o caminho que o usuário faz); só alerta falha que
+            # persiste por cerca de 30 s, não uma oscilação de rede do runner
+            corpo=$(curl -sS --max-time 15 --retry 2 --retry-all-errors --retry-delay 10 \
+                      -w '\n%{http_code}' "$origem/api/healthz" 2>&1) || corpo=$'\n000'
             codigo=${corpo##*$'\n'}
             if [ "$codigo" = 200 ] && printf '%s' "$corpo" | grep -q '"status":"ok"'; then
               echo "ambiente $n: healthz ok"
             else
               echo "::error::ambiente $n: healthz respondeu $codigo"; falhou=1
             fi
-            if openssl s_client -connect "$host:443" -servername "$host" < /dev/null 2> /dev/null \
-                 | openssl x509 -noout -checkend $((CERT_DIAS * 86400)) > /dev/null 2>&1; then
+            # certificado servido no domínio (atrás de proxy, é o da borda, não o da origem)
+            # o s_client pode sair com código != 0 mesmo tendo lido o certificado: lê primeiro, confere depois
+            cert=$(timeout 20 openssl s_client -connect "$host:443" -servername "$host" < /dev/null 2> /dev/null || true)
+            if printf '%s' "$cert" | openssl x509 -noout -checkend $((CERT_DIAS * 86400)) > /dev/null 2>&1; then
               echo "ambiente $n: certificado vale por mais de $CERT_DIAS dias"
             else
               echo "::error::ambiente $n: certificado vence em menos de $CERT_DIAS dias (ou não foi lido)"; falhou=1
             fi
           done
+          if [ "$n" -eq 0 ]; then
+            echo "::error::nenhum ambiente conferido: VIGIA_URLS ausente, vazio ou inválido (passo do Felipe em docs/OPERACAO.md)"
+            exit 1
+          fi
           exit "$falhou"
