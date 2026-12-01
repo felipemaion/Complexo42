@@ -104,7 +104,7 @@ select pg_temp.login('ana');
 select throws_ok($$ select public.decide_academy(pg_temp.person('ana'), pg_temp.hm('y1'), true) $$, '42501', null, 'a pessoa NÃO decide o próprio ano');
 select pg_temp.login('nat');
 select is((select count(*)::int from public.list_academy_pending() where profile_id = pg_temp.person('ana')), 2, 'a nacional vê um item por ano pendente');
-select is((select year_enc from public.list_academy_pending() where year_hmac = pg_temp.hm('y1')), pg_temp.enc('y1'), 'a fila traz o ano e o nome ainda cifrados');
+select is((select year_enc from public.list_academy_pending() where year_ref = pg_temp.hm('y1')), pg_temp.enc('y1'), 'a fila traz o ano e o nome ainda cifrados');
 select lives_ok($$ select public.decide_academy(pg_temp.person('ana'), pg_temp.hm('y1'), true) $$, 'a nacional aprova um ano');
 select is((select state from public.profile_academy_years where year_hmac = pg_temp.hm('y1')), 'approved', 'só esse ano fica aprovado');
 select is((select state from public.profile_academy_years where year_hmac = pg_temp.hm('y2')), 'pending', 'o outro continua pendente');

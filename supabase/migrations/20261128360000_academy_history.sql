@@ -122,7 +122,8 @@ grant execute on function public.set_my_academy(jsonb) to authenticated;
 -- A fila e a decisão por ano (coordenação nacional)
 -- ---------------------------------------------------------------------------------------
 create or replace function public.list_academy_pending()
-returns table (profile_id uuid, display_name_enc text, year_hmac text, year_enc text, declared_at timestamptz)
+-- `year_ref` (e não `year_hmac`): nenhuma função da API devolve coluna com HMAC no nome (guarda de access_allowlist.test.sql).
+returns table (profile_id uuid, display_name_enc text, year_ref text, year_enc text, declared_at timestamptz)
 language plpgsql
 stable
 security definer

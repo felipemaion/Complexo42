@@ -135,7 +135,7 @@ describe("listAcademyPending (a fila da coordenação nacional)", () => {
   const queueRow = (id: string, year: number, name: string, declaredAt = "2026-11-30T10:00:00Z") => ({
     profile_id: id,
     display_name_enc: `enc[profiles.display_name_enc.${id}](${name})`,
-    year_hmac: hm(id, year),
+    year_ref: hm(id, year),
     year_enc: sealed(id, year),
     declared_at: declaredAt,
   });

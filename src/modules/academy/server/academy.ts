@@ -103,7 +103,7 @@ export async function saveOwnAcademy(
 }
 
 const queueRows = z.array(
-  z.object({ profile_id: z.string(), display_name_enc: z.string(), year_hmac: z.string(), year_enc: z.string(), declared_at: z.string().nullable() }),
+  z.object({ profile_id: z.string(), display_name_enc: z.string(), year_ref: z.string(), year_enc: z.string(), declared_at: z.string().nullable() }),
 );
 
 export type PendingAcademy = { profileId: string; name: string | null; entries: AcademyEntry[]; declaredAt: string | null };
