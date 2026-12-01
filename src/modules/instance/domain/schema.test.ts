@@ -222,6 +222,14 @@ const valid = {
       backLink: "t",
     },
   },
+  academy: {
+    homeLink: "t", title: "t", intro: "t", question: "t", yes: "t", no: "t", yearsLegend: "t", yearsHint: "t", saveButton: "t", saved: "t",
+    yearsStatusTitle: "t", states: { pending: "t", approved: "t", refused: "t" }, unreadable: "t", approvedCountLabel: "t", approvedCountHint: "t", errors: { invalid: "t", forbidden: "t", failed: "t" }, backLink: "t",
+    queue: {
+      menuLink: "t", title: "t", intro: "t", empty: "t", yearsLabel: "t", unknownName: "t", approveButton: "t", refuseButton: "t",
+      approved: "t", refused: "t", errors: { invalid: "t", forbidden: "t", not_pending: "t", failed: "t" }, backLink: "t",
+    },
+  },
   news: {
     title: "t", windowOpenTitle: "t", windowOpenBody: "t", windowOpenLink: "t", linkLabel: "t",
     admin: {

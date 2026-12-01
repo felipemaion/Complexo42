@@ -2,6 +2,7 @@
 import { describe, expect, it } from "vitest";
 import { FieldCryptoError, type FieldCryptoErrorCode } from "./errors";
 import {
+  academyYearBlindIndexWith,
   blindIndexWith,
   decryptWith,
   emailBlindIndexWith,
@@ -189,6 +190,21 @@ describe("índice cego (HMAC-SHA256)", () => {
     }
     expect(await whatsappBlindIndexWith(k, SECRET)).toBe(await blindIndexWith(k, "wa", SECRET));
     expect(await emailBlindIndexWith(k, "pessoa@exemplo.org")).toBe(await blindIndexWith(k, "em", "pessoa@exemplo.org"));
+  });
+
+  it("índice do ano de participação (#397): estável, único por pessoa e por ano, e separado dos outros domínios", async () => {
+    const k = await keyring({ 1: randomKey() }, 1);
+    const A = "11111111-1111-4111-8111-111111111111";
+    const B = "22222222-2222-4222-8222-222222222222";
+    const same = await academyYearBlindIndexWith(k, A, 2021);
+    expect(same).toMatch(/^[0-9a-f]{64}$/);
+    expect(await academyYearBlindIndexWith(k, A, 2021)).toBe(same);
+    expect(await academyYearBlindIndexWith(k, A, 2022)).not.toBe(same);
+    expect(await academyYearBlindIndexWith(k, B, 2021)).not.toBe(same);
+    expect(same).toBe(await blindIndexWith(k, "ay", `${A}:2021`));
+    expect(same).not.toBe(await blindIndexWith(k, "wa", `${A}:2021`));
+    await expect(academyYearBlindIndexWith(k, "x", 2021)).rejects.toBeInstanceOf(FieldCryptoError);
+    await expect(academyYearBlindIndexWith(k, A, 20.5)).rejects.toBeInstanceOf(FieldCryptoError);
   });
 
   it("normaliza o e-mail (minúsculas e sem espaços nas pontas)", async () => {

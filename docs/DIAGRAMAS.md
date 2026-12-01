@@ -219,6 +219,14 @@ erDiagram
         text occupation_enc "cifrado"
         timestamptz updated_at
     }
+    profile_academy_years {
+        uuid profile_id PK, FK
+        text year_hmac PK "índice cego do ano"
+        text year_enc "cifrado"
+        text state "pendente, aprovado ou recusado"
+        timestamptz declared_at
+        timestamptz decided_at
+    }
     profile_photos {
         uuid profile_id PK, FK
         text photo_enc "cifrado"
@@ -262,6 +270,7 @@ erDiagram
     profiles ||--o| profile_contacts : "contato"
     profiles ||--o| profile_photos : "foto"
     profiles ||--o| profile_background : "formação e atividade"
+    profiles ||--o{ profile_academy_years : "anos da participação anterior"
     profiles ||--o{ contact_visibility : "quem vê"
     profiles ||--o{ consent_acceptances : "aceitou o termo"
     profiles ||--o{ profile_skills : "tem"
