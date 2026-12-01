@@ -28,6 +28,7 @@ insert into declared values
   ('house_transfer_window', '', 's'),
   ('houses', '', 'S'),
   ('municipalities', '', 'S'),
+  ('news', '', 's'),
   ('profile_background', '', 'Siu'),
   ('profile_badge_prefs', '', 'S'),
   ('profile_contacts', '', 'S'),
@@ -40,7 +41,7 @@ insert into declared values
   ('role_assignments', '', 'Siu'),
   ('skill_suggestions', '', 'S'),
   ('skills', '', 'S'),
-  ('unit_members', '', 'Su'),
+  ('unit_members', '', 'S'),
   ('unit_types', '', 'S'),
   ('units', '', 'Su');
 
