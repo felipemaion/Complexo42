@@ -219,6 +219,14 @@ erDiagram
         text occupation_enc "cifrado"
         timestamptz updated_at
     }
+    profile_academy_years {
+        uuid profile_id PK, FK
+        text year_hmac PK "índice cego do ano"
+        text year_enc "cifrado"
+        text state "pendente, aprovado ou recusado"
+        timestamptz declared_at
+        timestamptz decided_at
+    }
     profile_photos {
         uuid profile_id PK, FK
         text photo_enc "cifrado"
@@ -250,15 +258,24 @@ erDiagram
         timestamptz decided_at
         timestamptz created_at
     }
+    profile_badge_prefs {
+        uuid profile_id PK, FK
+        text badge_kind PK "house ou totem"
+        smallint position "ordem no perfil público"
+        boolean shown
+        timestamptz updated_at
+    }
     profiles ||--o| access_waitlist_hmac : "espera"
     profiles |o--o{ access_allowlist : "adicionou"
     profiles ||--o| profile_contacts : "contato"
     profiles ||--o| profile_photos : "foto"
     profiles ||--o| profile_background : "formação e atividade"
+    profiles ||--o{ profile_academy_years : "anos da participação anterior"
     profiles ||--o{ contact_visibility : "quem vê"
     profiles ||--o{ consent_acceptances : "aceitou o termo"
     profiles ||--o{ profile_skills : "tem"
     profiles ||--o{ skill_suggestions : "sugere"
+    profiles ||--o{ profile_badge_prefs : "escolhe medalhas"
     skills ||--o{ profile_skills : "usada em"
 ```
 
@@ -303,6 +320,7 @@ erDiagram
         uuid granted_by FK
         timestamptz granted_at
         timestamptz revoked_at
+        uuid revoked_by FK "quem revogou (#22)"
     }
     profiles {
         uuid id PK
@@ -339,6 +357,18 @@ erDiagram
         timestamptz left_at
         uuid ended_by FK
         boolean moved "encerrado por troca"
+    }
+    news {
+        uuid id PK
+        uuid unit_id FK "unidade da novidade; vale dela para baixo"
+        text title "até 80, texto puro"
+        text body "até 280, texto puro"
+        text link "https opcional"
+        uuid published_by FK
+        timestamptz published_at
+        timestamptz expires_at
+        timestamptz archived_at
+        uuid archived_by FK
     }
     house_transfer_window {
         boolean singleton PK "uma linha só"
@@ -411,6 +441,7 @@ erDiagram
     questionnaire_term_versions ||--o{ house_analysis_requests : "versão"
     profiles ||--o{ questionnaire_data_grants : "delegado"
     units ||--o{ questionnaire_data_grants : "escopo"
+    units ||--o{ news : "publicadas em"
     role_assignments ||--o{ questionnaire_data_grants : "papel que sustenta"
 ```
 
@@ -456,6 +487,10 @@ erDiagram
     }
     member_block_attempts {
         uuid actor_id "schema app: limite de tentativas"
+        timestamptz attempted_at
+    }
+    role_grant_attempts {
+        uuid actor_id "schema app: limite de 30 concessões por e-mail por hora (#22)"
         timestamptz attempted_at
     }
     profile_save_attempts {

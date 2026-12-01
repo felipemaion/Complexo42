@@ -209,6 +209,35 @@ const valid = {
       failed: "t",
     },
   },
+  contactView: {
+    title: "t", note: "t", buttons: { whatsapp: "t", social: "t", email: "t" }, openWhatsapp: "t", socialLabel: "t",
+    empty: "t", forbidden: "t", rateLimited: "t", failed: "t",
+  },
+  publicProfile: {
+    title: "t", badgesTitle: "t", noBadges: "t", photoAlt: "t", unreadableName: "t", backLink: "t",
+    badgeKinds: { house: "t", totem: "t" },
+    prefs: {
+      homeLink: "t", title: "t", intro: "t", showLabel: "t", orderLabel: "t", saveButton: "t", saved: "t",
+      errors: { invalid: "t", forbidden: "t", failed: "t" },
+      backLink: "t",
+    },
+  },
+  academy: {
+    homeLink: "t", title: "t", intro: "t", question: "t", yes: "t", no: "t", yearsLegend: "t", yearsHint: "t", saveButton: "t", saved: "t",
+    yearsStatusTitle: "t", states: { pending: "t", approved: "t", refused: "t" }, unreadable: "t", approvedCountLabel: "t", approvedCountHint: "t", errors: { invalid: "t", forbidden: "t", failed: "t" }, backLink: "t",
+    queue: {
+      menuLink: "t", title: "t", intro: "t", empty: "t", yearsLabel: "t", unknownName: "t", approveButton: "t", refuseButton: "t",
+      approved: "t", refused: "t", errors: { invalid: "t", forbidden: "t", not_pending: "t", failed: "t" }, backLink: "t",
+    },
+  },
+  news: {
+    title: "t", windowOpenTitle: "t", windowOpenBody: "t", windowOpenLink: "t", linkLabel: "t",
+    admin: {
+      menuLink: "t", title: "t", intro: "t", unitLabel: "t", titleLabel: "t", bodyLabel: "t", linkLabel: "t", expiresLabel: "t",
+      publishButton: "t", published: "t", listTitle: "t", empty: "t", unitsEmpty: "t", archiveButton: "t", archived: "t",
+      errors: { invalid: "t", forbidden: "t", failed: "t" }, backLink: "t",
+    },
+  },
   skills: {
     homeLink: "t", title: "t", intro: "t", searchLabel: "t", counter: "t", limitReached: "t", empty: "t", saveButton: "t", saved: "t",
     suggestTitle: "t", suggestHint: "t", suggestLabel: "t", suggestButton: "t", suggested: "t", mySuggestionsTitle: "t",

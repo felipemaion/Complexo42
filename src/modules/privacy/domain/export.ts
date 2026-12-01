@@ -54,6 +54,8 @@ export const ownDataRowsSchema = z.object({
     .nullable(),
   /** Miniatura da foto (#308), cifrada (base64 do WebP); nulo se nunca enviou. */
   profile_photo: z.object({ photo_enc: z.string(), updated_at: timestamp }).nullable(),
+  /** Medalhas do perfil público (#305): tipo, posição e se aparece. Vazio se a pessoa nunca escolheu (vale o padrão). */
+  badge_prefs: z.array(z.object({ badge_kind: z.string(), position: z.number().int(), shown: z.boolean() })).default([]),
   /** Formação e atividade profissional (#304), cifradas; nulo se nunca informou. */
   background: z
     .object({
@@ -63,6 +65,10 @@ export const ownDataRowsSchema = z.object({
       updated_at: timestamp,
     })
     .nullable(),
+  /** Participação anterior no programa (#397): um ano por linha, cifrado, com a situação; vazio se nunca declarou (ou export antigo). */
+  academy_years: z
+    .array(z.object({ year_enc: z.string(), state: z.enum(["pending", "approved", "refused"]), decided_at: timestamp.nullable().default(null) }))
+    .default([]),
   memberships: z.array(
     z.object({
       unit_name: z.string(),
@@ -193,6 +199,14 @@ export type OwnDataExport = {
     atividadeProfissional: string | null;
     atualizadoEm: string;
   } | null;
+  /**
+   * Participação anterior no programa (#397): cada ano declarado com a situação dele (pendente, aprovado ou recusado) e quando foi
+   * decidido, e "quantas vezes" (só os aprovados); nulo sem declaração. `anos` é nulo se a lista não pôde ser aberta.
+   */
+  participacaoAnterior: {
+    anos: { ano: number; situacao: "pendente" | "aprovado" | "recusado"; decididoEm: string | null }[] | null;
+    vezesAprovadas: number | null;
+  } | null;
   vinculos: { unidade: string; tipo: string; papelNoGrupo: string; entrouEm: string; saiuEm: string | null }[];
   /** Casas (ADR 0011): o nome vem da config; casa que saiu da config aparece pela chave. */
   casas: {
@@ -206,6 +220,7 @@ export type OwnDataExport = {
   /** Aceites do termo do questionário das casas. */
   termosDeConsentimento: { versao: string; aceitoEm: string }[];
   termosDoQuestionario: { versao: string; aceitoEm: string }[];
+  medalhasDoPerfil: { tipo: string; posicao: number; aparece: boolean }[];
   habilidades: { nome: string; grupo: string }[];
   sugestoesDeHabilidade: { nome: string; estado: string; sugeridaEm: string; decididaEm: string | null }[];
   /** Casa sugerida e totem (ADR 0014). O totem é interno: só aparece neste arquivo. */
@@ -335,6 +350,21 @@ export async function buildOwnDataExport(input: BuildExportInput): Promise<OwnDa
   const c = rows.contact;
   const b = rows.background;
   const ph = rows.profile_photo;
+  // Cada ano vem cifrado, com a situação que o banco guarda; o que não decifra faz a lista inteira virar nula (não se mostra uma
+  // contagem de "vezes" errada), mas o aviso de que há declaração fica.
+  const situations = { pending: "pendente", approved: "aprovado", refused: "recusado" } as const;
+  const academyDeclaration = async () => {
+    const years: { ano: number; situacao: (typeof situations)[keyof typeof situations]; decididoEm: string | null }[] = [];
+    let readable = true;
+    for (const row of rows.academy_years) {
+      const raw = await open(row.year_enc, "profile_academy_years", "year_enc");
+      const ano = raw === null ? Number.NaN : Number(raw);
+      if (!Number.isInteger(ano)) readable = false;
+      else years.push({ ano, situacao: situations[row.state], decididoEm: row.decided_at });
+    }
+    const anos = readable ? years.sort((a, b) => a.ano - b.ano) : null;
+    return { anos, vezesAprovadas: anos === null ? null : anos.filter((entry) => entry.situacao === "aprovado").length };
+  };
   const houseName = (key: string | null) => (key === null ? null : (input.houseNames[key] ?? key));
   let links: string[] | null = null;
   if (c?.social_links_enc) {
@@ -385,6 +415,7 @@ export async function buildOwnDataExport(input: BuildExportInput): Promise<OwnDa
       atividadeProfissional: await open(b.occupation_enc, "profile_background", "occupation_enc"),
       atualizadoEm: b.updated_at,
     },
+    participacaoAnterior: rows.academy_years && rows.academy_years.length > 0 ? await academyDeclaration() : null,
     vinculos: rows.memberships.map((m) => ({
       unidade: m.unit_name,
       tipo: m.unit_type,
@@ -429,6 +460,7 @@ export async function buildOwnDataExport(input: BuildExportInput): Promise<OwnDa
     ),
     termosDeConsentimento: rows.consent_acceptances.map((c) => ({ versao: c.version, aceitoEm: c.accepted_at })),
     termosDoQuestionario: rows.questionnaire_consents.map((q) => ({ versao: q.term_version, aceitoEm: q.consented_at })),
+    medalhasDoPerfil: rows.badge_prefs.map((b) => ({ tipo: b.badge_kind, posicao: b.position, aparece: b.shown })),
     habilidades: rows.skills.map((s) => ({ nome: s.name, grupo: s.category })),
     sugestoesDeHabilidade: rows.skill_suggestions.map((q) => ({ nome: q.name, estado: q.status, sugeridaEm: q.created_at, decididaEm: q.decided_at })),
     papeis: rows.roles.map((r) => ({

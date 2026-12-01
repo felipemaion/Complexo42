@@ -101,8 +101,8 @@ select columns_are('public', 'access_allowlist',
   'access_allowlist tem exatamente as colunas do modelo de dados (sem e-mail nem nome)');
 select columns_are('public', 'audit_log',
   array['id', 'actor_id', 'event', 'target_id', 'item_count', 'reason', 'term_version', 'house_key',
-        'unit_id', 'grant_id', 'created_at'],
-  'audit_log tem só ids, evento, quantidade, motivo, versão do termo, casa, unidade e concessão (estas só na delegação) e data');
+        'unit_id', 'grant_id', 'created_at', 'from_unit_id', 'to_unit_id'],
+  'audit_log tem só ids, evento, quantidade, motivo, versão do termo, casa, unidade e concessão (estas só na delegação), as duas unidades de uma mudança de equipe (só em member_moved) e data');
 select columns_are('public', 'access_waitlist_hmac',
   array['profile_id', 'email_hmac', 'created_at'],
   'access_waitlist_hmac tem só o perfil, o HMAC e a data');
@@ -521,7 +521,9 @@ insert into people values
   ('pend_susp',   '00000000-0000-0000-0000-0000000000d7');  -- pendente, conta suspensa
 insert into auth.users (id) select id from people where name in
   ('root_wait', 'root_blk', 'root_susp', 'sp_mgr_susp', 'wait_nounit', 'blk', 'pend_susp');
--- RJ não tem unidade de estado: essas pessoas ficam sem vínculo.
+-- RJ não tem unidade de estado: essas pessoas ficam sem vínculo. (Os 27 estados vêm da migration, #365; aqui o RJ sai para
+-- o teste continuar cobrindo quem se cadastra num estado sem unidade.)
+delete from public.units where state_code = 'RJ';
 insert into public.profiles (id, display_name_enc, municipality_code, consent_version)
 select id, pg_temp.enc(name), case when name = 'sp_mgr_susp' then 3550308 else 3304557 end, 'v1'
 from people where name in ('root_wait', 'root_blk', 'root_susp', 'sp_mgr_susp', 'wait_nounit', 'blk', 'pend_susp');

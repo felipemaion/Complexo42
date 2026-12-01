@@ -16,6 +16,7 @@
 | Foto do rosto (**opcional**, #308; ADR 0006, revisão de 2026-11-28). **Finalidade:** a coordenação e os colegas reconhecerem a pessoa pessoalmente. Só a miniatura (192 x 256 px, WebP, ~20 KB, sem EXIF nem GPS; original descartado). **Desligada por padrão** (`profile.photoEnabled`, `config/instance.ts`) até o termo v2 (#311) | `profile_photos.photo_enc` | AES-256-GCM | A própria pessoa e todo membro ativo logado, só por `/foto/<id>` (nunca URL pública); some com a conta e entra em "Baixar meus dados" |
 | Formação acadêmica (#304): nível mais alto, em **lista fechada** (fundamental, médio, superior incompleto, superior completo, pós-graduação), e "qual?" opcional em texto livre (só em superior e pós). **Opcional.** **Finalidade:** encaixar a pessoa num eixo da casa e achar quem pode ajudar | `profile_background.education_level_enc`, `education_detail_enc` | AES-256-GCM | O dono; a coordenação do escopo (monitor/gestor, `app.can_view_background`). Fora do perfil público: o dono escolher mostrar é a #305 |
 | Atividade profissional (#304): texto livre de 2 a 80 caracteres, separado da formação. **Opcional.** **Finalidade:** idem | `profile_background.occupation_enc` | AES-256-GCM | Idem |
+| Participação anterior no programa (#397): "já participou antes?" e, se sim, os **anos** (de 2020 até o ano anterior, um por ano), cada um com a **situação** (pendente, aprovado ou recusado). **Opcional.** **Finalidade:** reconhecer a experiência anterior e ajudar a coordenação a montar equipes | `profile_academy_years.year_enc` (o ano, cifrado) e `year_hmac` (índice cego); `state` em claro | AES-256-GCM no ano | O dono; a coordenação do escopo (`app.can_view_background`); a fila e a decisão, ano a ano, são só da coordenação nacional. Fora do perfil público |
 | WhatsApp | `profile_contacts.whatsapp_enc` + `whatsapp_hmac` | AES-256-GCM + HMAC | Coordenação do escopo, ao clicar em "ver contato" (auditado); equipe e casa só se a pessoa autorizar (ADR 0010) |
 | Redes sociais (máx. 5 URLs https) | `profile_contacts.social_links_enc` | AES-256-GCM | Coordenação do escopo (auditado); equipe e casa só se a pessoa autorizar (ADR 0010) |
 | Portfólio (máx. 3 links https) | `portfolio_items.url_enc` | AES-256-GCM | Escopo, porta-voz da equipe (ADR 0007 §5) |
@@ -126,6 +127,8 @@ O primeiro login compara o HMAC do e-mail e define `profiles.access_status`
     `blocked`) cujo HMAC guardado está entre os importados: `access_status` e `status` viram
     `active`, a linha sai de `access_waitlist_hmac` e cada pessoa gera um `access_granted`
     com `reason = import`. Devolve `{received, promoted}`.
+    A inclusão de um e-mail à mão (motivo `manual`) tem teto de 30 a cada 10 minutos por
+    gestor, contado no `audit_log`; passou, `program_limit_exceeded` (#86).
   - `list_waitlist(limit, cursor)` (paginada, mais antigos primeiro, até 200 por página) e
     `decide_access(profile, 'active' | 'blocked')`: o gestor com escopo
     sobre o vínculo aberto de quem espera (sem vínculo, o gestor da raiz) aprova ou bloqueia;
@@ -300,6 +303,33 @@ lê e grava a própria linha (`app.can_edit_profile`); monitor e gestor do escop
 Sem busca nem filtro por formação ou atividade: se a busca de membros (#23) precisar filtrar por nível, será
 preciso rever a cifra de `education_level` (lista fechada, onde um índice cego bastaria). Vai no arquivo de
 exportação (`formacaoEAtividade`) e some com a conta (cascata).
+
+### `profile_academy_years` (#397)
+Participação anterior no programa: **uma linha por ano declarado**, em tabela própria (1:N) porque cada ano tem a sua decisão, e a
+decisão da coordenação não pode morar num valor que a própria pessoa escreve.
+
+| Coluna | Tipo | Observação |
+|---|---|---|
+| `profile_id` | uuid | FK `profiles`, `on delete cascade` (some com a conta) |
+| `year_hmac` | text | índice cego do ano (HMAC do id da pessoa e do ano, 64 hex): o banco acha o ano sem saber qual é, e o mesmo ano em duas contas dá índices diferentes. Chave primária junto com `profile_id` |
+| `year_enc` | text | 🔒 o ano, cifrado (AAD `profile_academy_years.year_enc.<profile_id>`); validado no servidor (Zod: de 2020 ao ano anterior, sem repetir) |
+| `state` | text | `pending`, `approved` ou `refused`, **em claro** de propósito: diz só "esta linha espera decisão" e não revela o ano |
+| `declared_at`, `decided_at`, `decided_by` | | quando foi declarado e decidido, e por quem (`decided_by` sem FK, como `audit_log.actor_id`) |
+
+**Quem escreve o quê.** Ninguém escreve a tabela direto. A pessoa chama `set_my_academy(anos)` e só diz **quais** anos declara
+(índice cego e ano cifrado de cada um): o banco mantém as linhas que já existem **com a decisão delas**, cria as novas como pendentes
+e apaga as retiradas; a situação ela nunca manda. A coordenação nacional (`app.manages_root()`) decide **cada ano separadamente** com
+`decide_academy(perfil, índice do ano, aprova)`, e só um ano ainda **pendente** (já decidido, retirado ou inexistente dá `P0002`, no servidor
+`not_pending`; é a proteção contra corrida). `list_academy_pending()` é a fila, um item por ano pendente. Consequências: **repetir uma lista
+antiga não restaura aprovação nem desfaz recusa**; retirar um ano e marcá-lo de novo o faz voltar pendente; "quantas vezes" é a contagem dos
+anos **aprovados**; apagar tudo ("não") e substituir uma lista que não abre (chave trocada) funcionam, porque o índice novo troca as linhas
+antigas. **Por que o ano é cifrado e só `state` é claro:** o ano diz que a pessoa participou e quando, o mesmo tipo de dado que a formação e a
+atividade; `state` sozinho não diz qual ano, e o índice cego só identifica. O custo é o servidor decifrar na fila, como já faz com o nome.
+**Auditoria:** cada decisão grava `academy_approved` ou `academy_refused` com quem decidiu e o perfil (`target_id`), **sem o ano** (padrão do
+projeto: não copiar o dado pessoal para o rastro); o rastro vale mesmo que a pessoa retire o ano depois e a linha suma. RLS: o dono e a
+coordenação do escopo leem (`app.can_view_background`); anon e quem está fora do escopo não leem. **Termo de consentimento:** o texto atual
+cobre "habilidades e formação" e "acompanhar sua participação", mas não cita a participação anterior; fica registrado aqui em vez de mudar o
+termo. Vai na exportação (`participacaoAnterior`: cada ano com a situação e a data da decisão, e `vezesAprovadas`) e some com a conta.
 
 ### `profile_photos` (#308)
 1:1 com `profiles` (`profile_id` PK, FK `on delete cascade`). O servidor de produção **não roda o serviço `storage`** (ADR 0009), então a miniatura mora cifrada no banco, e não num bucket.
@@ -521,8 +551,17 @@ mantém **esse mesmo papel** de gestor ali; nunca sobre si mesmo; inclui resolve
 ### `role_assignments` (ADR 0002 + 0005)
 `id`, `profile_id`, `role` (`monitor`, `manager`, `spokesperson`, `tech_admin`,
 `house_coordinator`), `unit_id`, `house_key` (só em `house_coordinator`, obrigatória), `granted_by`,
-`granted_at`, `revoked_at`. O papel vale na unidade **e em todas abaixo dela**. Um papel ativo
-por pessoa, papel, unidade e casa.
+`granted_at`, `revoked_at`, `revoked_by` (#22: quem revogou, gravado pelo banco; a API não escreve a coluna). O papel
+vale na unidade **e em todas abaixo dela**. Um papel ativo por pessoa, papel, unidade e casa.
+
+- **Rastro (#22):** toda concessão grava `role_granted` e toda revogação grava `role_revoked` no `audit_log` (ator e alvo,
+  nada mais), por gatilho, em qualquer caminho com sessão (API direta ou função). Sem sessão (operador por SQL, bootstrap),
+  o gatilho não grava: quem mexe à mão grava o evento à mão.
+- **Concessão por e-mail (`public.grant_role_by_email`, #22):** papéis de território (`monitor`, `manager`, `spokesperson`)
+  para uma pessoa **ativa e no escopo** de quem concede (`app.manages_member`), além das regras de `app.can_grant_role`.
+  Busca a conta em `auth.users` (como o bloqueio); resposta neutra (e-mail sem conta, fora do escopo ou papel não permitido
+  dão o mesmo resultado); no máximo 30 tentativas por hora por quem chama, contadas em `app.role_grant_attempts` (só
+  `actor_id` e `attempted_at`, apagadas depois de uma hora).
 
 - **`house_coordinator` (ADR 0011):** vê as pessoas **ativas** da casa `house_key`, com vínculo
   de casa aberto e aceito, cujo vínculo de território está em `unit_id` ou abaixo; conta como
@@ -537,6 +576,18 @@ por pessoa, papel, unidade e casa.
 apontam para `profiles(id)` (o mesmo id de `auth.users`): ninguém tem vínculo ou papel sem perfil.
 As regras de cada papel (ver, ver contato, gerenciar, conceder) estão no cabeçalho de
 `supabase/migrations/20261119130100_access_functions.sql`.
+
+### `profile_badge_prefs` e `public_profile` (#305)
+Perfil público: todo membro ativo vê **foto, nome e medalhas** de outro membro ativo; o dono escolhe quais
+medalhas aparecem e em que ordem. `profile_badge_prefs`: `profile_id` (cascade com o perfil), `badge_kind`
+(`house` ou `totem`, CHECK fechado; crescer é trocar o CHECK numa migration), `position` (1 a 20, único por
+pessoa, deferível para reordenar), `shown`, `updated_at`; chave (`profile_id`, `badge_kind`). **Sem linhas vale o
+padrão (casa, totem).** Só o dono lê (RLS) e grava, pelo conjunto inteiro, `set_my_badge_prefs(tipos, visíveis)`
+(`22023` para tipo repetido, fora da lista ou listas de tamanhos diferentes); nenhum INSERT, UPDATE ou DELETE
+direto. `public_profile(id)` (security definer) é a única leitura do perfil de outra pessoa: devolve o nome
+**cifrado** (o servidor decifra) e a lista de medalhas na ordem do dono. **Zero linhas, igual, para "não existe",
+"inativo" e "sem permissão"**, sem como enumerar perfis. Contato (ADR 0010), formação, atividade e respostas
+não passam por ela.
 
 ### `skills`, `profile_skills` e `skill_suggestions` (#8, #15)
 `skills`: `id`, `name` (único), `category`, `aliases` (text[], sinônimos para a busca), `active`.
@@ -560,7 +611,7 @@ coordenação nacional o leem. Sem caractere de controle nem invisível (`\p{Cc}
 Fica no lugar da opção "outra". A pessoa sugere por `suggest_skill(nome)`: no máximo **3 abertas** e **5 em
 24 horas** (de qualquer estado, para rejeitar não liberar sugestão sem fim) e nunca um nome que já exista
 (`C7702`, `C7703`, `C7704`). **Só a coordenação nacional decide**, por `decide_skill_suggestion(id, aprovar,
-grupo)`: aprovar cria a habilidade (ou usa a de mesmo nome), a marca para quem sugeriu se ainda couber no
+grupo)`: aprovar usa a habilidade **ativa** de mesmo nome ou com o nome como sinônimo (a que recebeu uma mesclagem ou renomeação), senão cria, e a marca para quem sugeriu se ainda couber no
 limite e grava `skill_suggestion_decided` no `audit_log` (ator e alvo, sem o texto); se casar com uma habilidade desativada, a reativa (`skill_reactivated` no `audit_log`). Há um índice único no nome normalizado de `skills`. A fila mostra nome e data,
 sem quem sugeriu.
 
@@ -599,6 +650,11 @@ se mede por `scripts/skill-search-benchmark.sql`, fora do CI (o pgTAP só confer
 Supabase local, 50 contas `perfil-ficticio-NN@example.com` com nome e WhatsApp
 (`+55119000000NN`, convenção deste projeto para teste) cifrados pelo código do app, município (da Região Metropolitana de São Paulo), distrito (onde há mais de um) e 2 a 6
 habilidades. Roda de novo sem duplicar; recusa produção e qualquer endereço não local.
+
+**Perfis fictícios em volume (#74):** `npm run db:seed-volume -- --count 2000|50000|500000 --sim-local` (só banco local; ver
+`docs/TESTES.md`) carrega contas `vol-N@exemplo.invalid` com nome e WhatsApp cifrados pelo código do app e telefone na faixa
+reservada **`+5511900` + 6 dígitos a partir de 100000** (`+5511900100001` a `+5511900600000`), a mesma família do seed pequeno
+(`+55119000000NN`) e sem colidir com ele. `--clean` apaga só essas contas.
 
 ### Missões, entregas e pontos (ADR 0006)
 `missions`: `id`, `title`, `description`, `category`, `scope_unit_id`, `status`
@@ -767,3 +823,19 @@ Toda tabela que cita uma pessoa precisa sobreviver à exclusão da conta sem gua
 A matriz completa está em [`adr/0002-permissoes-hierarquicas.md`](adr/0002-permissoes-hierarquicas.md).
 Toda política RLS usa as funções `app.can_*`, e toda mudança atualiza
 `supabase/tests/permissions_matrix.test.sql`.
+
+- **Totem para os membros (#303):** `public.member_totems(pessoas)` (security definer, até 200) devolve a quem é membro
+  ativo só `(profile_id, totem_enc)` de pessoas ativas com totem definido; nunca notas, respostas nem assinatura. Quem
+  decifra é o servidor do app (AAD `questionnaire_results.totem_enc.<id>`), e o navegador recebe só o código. A RLS da
+  tabela não muda. Ver ADR 0014 (revisão de 28/11).
+- **Casa para os membros (#303):** `public.member_houses(pessoas)` (security definer, até 200) devolve a quem é membro
+  ativo só `(profile_id, house_key)` da casa **aceita e vigente** de pessoas ativas; nunca vínculo, datas, forma de entrada,
+  resultado nem totem. A RLS de `house_members` não muda (só a própria pessoa e a coordenação leem a tabela). O servidor
+  valida a chave contra as casas da config. É a medalha da casa do perfil público (#305).
+
+  **A própria linha (#318):** a RLS (`app.can_read_questionnaire_data`) deixa a pessoa ler o próprio resultado só
+  enquanto ela está em onboarding (`app.is_onboarding_member()`: liberada pela lista), não "qualquer membro". As
+  funções `coordination_chosen_houses`, `coordination_other_house_results` e `log_questionnaire_view` incluem quem
+  chama apenas se for da coordenação (`app.manages_root()` ou `app.holds_questionnaire_grant()`); quem não é
+  não recebe a própria linha nem grava auditoria sobre si.
+- **Novidades da página inicial (#307):** `public.news` (unidade, título até 80, texto até 280, link https opcional, validade e arquivamento). Só `publish_news` e `archive_news` escrevem, e só gestor com escopo sobre a unidade. O membro ativo lê a da própria unidade e as de cima (RLS `app.sees_news_unit`); sem HTML, o texto é puro. O audit (`news_published`, `news_archived`) guarda quem, quando e **qual novidade** (o id em `target_id`, sem chave estrangeira), nunca o texto. A tela de gestão lista pelo escopo de gestor (`list_managed_news()`), não pela pertença à unidade. O cartão "troca de casa aberta" não é linha desta tabela: vem do estado de `house_transfer_window`.

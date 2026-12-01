@@ -17,6 +17,7 @@ const AT = new Date("2026-11-20T01:30:00Z"); // 22h30 de 19/11 em Brasília
 const VIEWER = "7d1c0a2b-9e8f-4a6b-8c5d-3e2f1a0b9c8d";
 
 const rows: OwnDataRows = {
+  badge_prefs: [{ badge_kind: "totem", position: 1, shown: true }],
   profile: {
     display_name_enc: "enc:nome",
     municipality_code: 3550308,
@@ -43,8 +44,14 @@ const rows: OwnDataRows = {
     education_level_enc: "enc:nivel",
     education_detail_enc: "enc:qual",
     occupation_enc: "enc:atividade",
+
     updated_at: "2026-11-19T12:30:00+00:00",
   },
+  academy_years: [
+    { year_enc: "enc:ano2021", state: "approved", decided_at: "2026-11-25T10:00:00+00:00" },
+    { year_enc: "enc:ano2023", state: "refused", decided_at: "2026-11-26T10:00:00+00:00" },
+    { year_enc: "enc:ano2024", state: "pending", decided_at: null },
+  ],
   memberships: [
     { unit_name: "São Paulo", unit_type: "Estado", member_role: "member", joined_at: "2026-11-19T11:00:00+00:00", left_at: null },
   ],
@@ -112,6 +119,9 @@ const plain: Record<string, string> = {
   "enc:nivel": "college_complete",
   "enc:qual": "Engenharia Civil",
   "enc:atividade": "Professora de matemática",
+  "enc:ano2021": "2021",
+  "enc:ano2023": "2023",
+  "enc:ano2024": "2024",
   "enc:foto": "UklGRgAAAABXRUJQ",
   "enc:respostasguardadas": JSON.stringify({ q01: -5, q02: 3, q03: 1 }),
 };
@@ -164,6 +174,14 @@ describe("buildOwnDataExport", () => {
         atividadeProfissional: "Professora de matemática",
         atualizadoEm: "2026-11-19T12:30:00+00:00",
       },
+      participacaoAnterior: {
+        anos: [
+          { ano: 2021, situacao: "aprovado", decididoEm: "2026-11-25T10:00:00+00:00" },
+          { ano: 2023, situacao: "recusado", decididoEm: "2026-11-26T10:00:00+00:00" },
+          { ano: 2024, situacao: "pendente", decididoEm: null },
+        ],
+        vezesAprovadas: 1,
+      },
       vinculos: [{ unidade: "São Paulo", tipo: "Estado", papelNoGrupo: "member", entrouEm: "2026-11-19T11:00:00+00:00", saiuEm: null }],
       casas: [
         {
@@ -199,6 +217,7 @@ describe("buildOwnDataExport", () => {
       ],
       termosDeConsentimento: [{ versao: "v1", aceitoEm: "2026-11-19T11:00:00+00:00" }],
       termosDoQuestionario: [{ versao: "termo-1", aceitoEm: "2026-11-19T11:20:00+00:00" }],
+      medalhasDoPerfil: [{ tipo: "totem", posicao: 1, aparece: true }],
       habilidades: [{ nome: "Teatro", grupo: "Artes" }],
       sugestoesDeHabilidade: [{ nome: "Cestaria", estado: "open", sugeridaEm: "2026-11-28T10:00:00+00:00", decididaEm: null }],
       papeis: [
@@ -231,6 +250,8 @@ describe("buildOwnDataExport", () => {
         { table: "profile_background", column: "education_level_enc", rowId: USER },
         { table: "profile_background", column: "education_detail_enc", rowId: USER },
         { table: "profile_background", column: "occupation_enc", rowId: USER },
+        // Participação anterior no programa (#397): os anos, cifrados na linha da própria pessoa.
+        { table: "profile_academy_years", column: "year_enc", rowId: USER },
         // A miniatura da foto (#308), em base64, cifrada na linha da própria pessoa.
         { table: "profile_photos", column: "photo_enc", rowId: USER },
         // O nome de quem viu o contato é da linha dela (#119).
@@ -242,7 +263,7 @@ describe("buildOwnDataExport", () => {
         { table: "questionnaire_results", column: "scores_enc", rowId: USER },
       ]),
     );
-    expect(seen).toHaveLength(13);
+    expect(seen).toHaveLength(16);
   });
 
   it("não leva HMAC, valor cifrado nem o id interno, mesmo se o banco mandar a mais", async () => {
@@ -296,6 +317,28 @@ describe("buildOwnDataExport", () => {
     expect(out.perfil?.termoDeConsentimento).toEqual({ versao: null, aceitoEm: null });
   });
 
+  it("participação anterior: situação de cada ano, e 'quantas vezes' conta só os aprovados", async () => {
+    const out = await build();
+    expect(out.participacaoAnterior?.vezesAprovadas).toBe(1);
+    expect(out.participacaoAnterior?.anos?.map((a) => a.situacao)).toEqual(["aprovado", "recusado", "pendente"]);
+  });
+
+  it("sem declaração a participação é nula; ano que não decifra mantém a situação e some o ano", async () => {
+    expect((await build({ rows: { ...rows, academy_years: [] } })).participacaoAnterior).toBeNull();
+    const seen: string[] = [];
+    const broken = await build({
+      rows: { ...rows, academy_years: [{ year_enc: "enc:estragado", state: "approved", decided_at: "2026-11-25T10:00:00+00:00" }, rows.academy_years[2]!] },
+      onDecryptError: (column) => seen.push(column),
+    });
+    expect(broken.participacaoAnterior).toEqual({ anos: null, vezesAprovadas: null });
+    expect(seen).toContain("year_enc");
+  });
+
+  it("export antigo, sem a lista de anos, ainda é aceito", async () => {
+    const old = Object.fromEntries(Object.entries(rows).filter(([key]) => key !== "academy_years"));
+    expect((await build({ rows: old as typeof rows })).participacaoAnterior).toBeNull();
+  });
+
   it("formação e atividade que não decifram viram null, sem derrubar o resto", async () => {
     const seen: string[] = [];
     const out = await build({
@@ -318,10 +361,12 @@ describe("buildOwnDataExport", () => {
   it("quem ainda não tem perfil recebe perfil e contato nulos e listas vazias", async () => {
     const out = await build({
       rows: {
+        badge_prefs: [],
         profile: null,
         contact: null,
         profile_photo: null,
         background: null,
+        academy_years: [],
         memberships: [],
         house_memberships: [],
         questionnaire_consents: [],
@@ -343,10 +388,12 @@ describe("buildOwnDataExport", () => {
       contato: null,
       foto: null,
       formacaoEAtividade: null,
+      participacaoAnterior: null,
       vinculos: [],
       casas: [],
       termosDeConsentimento: [],
       termosDoQuestionario: [],
+      medalhasDoPerfil: [],
       habilidades: [],
       sugestoesDeHabilidade: [],
       resultadoDoQuestionario: null,
