@@ -523,8 +523,17 @@ mantém **esse mesmo papel** de gestor ali; nunca sobre si mesmo; inclui resolve
 ### `role_assignments` (ADR 0002 + 0005)
 `id`, `profile_id`, `role` (`monitor`, `manager`, `spokesperson`, `tech_admin`,
 `house_coordinator`), `unit_id`, `house_key` (só em `house_coordinator`, obrigatória), `granted_by`,
-`granted_at`, `revoked_at`. O papel vale na unidade **e em todas abaixo dela**. Um papel ativo
-por pessoa, papel, unidade e casa.
+`granted_at`, `revoked_at`, `revoked_by` (#22: quem revogou, gravado pelo banco; a API não escreve a coluna). O papel
+vale na unidade **e em todas abaixo dela**. Um papel ativo por pessoa, papel, unidade e casa.
+
+- **Rastro (#22):** toda concessão grava `role_granted` e toda revogação grava `role_revoked` no `audit_log` (ator e alvo,
+  nada mais), por gatilho, em qualquer caminho com sessão (API direta ou função). Sem sessão (operador por SQL, bootstrap),
+  o gatilho não grava: quem mexe à mão grava o evento à mão.
+- **Concessão por e-mail (`public.grant_role_by_email`, #22):** papéis de território (`monitor`, `manager`, `spokesperson`)
+  para uma pessoa **ativa e no escopo** de quem concede (`app.manages_member`), além das regras de `app.can_grant_role`.
+  Busca a conta em `auth.users` (como o bloqueio); resposta neutra (e-mail sem conta, fora do escopo ou papel não permitido
+  dão o mesmo resultado); no máximo 30 tentativas por hora por quem chama, contadas em `app.role_grant_attempts` (só
+  `actor_id` e `attempted_at`, apagadas depois de uma hora).
 
 - **`house_coordinator` (ADR 0011):** vê as pessoas **ativas** da casa `house_key`, com vínculo
   de casa aberto e aceito, cujo vínculo de território está em `unit_id` ou abaixo; conta como
@@ -790,3 +799,9 @@ Toda política RLS usa as funções `app.can_*`, e toda mudança atualiza
   ativo só `(profile_id, house_key)` da casa **aceita e vigente** de pessoas ativas; nunca vínculo, datas, forma de entrada,
   resultado nem totem. A RLS de `house_members` não muda (só a própria pessoa e a coordenação leem a tabela). O servidor
   valida a chave contra as casas da config. É a medalha da casa do perfil público (#305).
+
+  **A própria linha (#318):** a RLS (`app.can_read_questionnaire_data`) deixa a pessoa ler o próprio resultado só
+  enquanto ela está em onboarding (`app.is_onboarding_member()`: liberada pela lista), não "qualquer membro". As
+  funções `coordination_chosen_houses`, `coordination_other_house_results` e `log_questionnaire_view` incluem quem
+  chama apenas se for da coordenação (`app.manages_root()` ou `app.holds_questionnaire_grant()`); quem não é
+  não recebe a própria linha nem grava auditoria sobre si.
