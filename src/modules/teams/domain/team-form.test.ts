@@ -1,0 +1,39 @@
+import { describe, expect, it } from "vitest";
+import { maxProfilesPerRequest, parseProfileIds, parseTeamName } from "./team-form";
+
+const A = "11111111-1111-4111-8111-111111111111";
+const B = "22222222-2222-4222-8222-222222222222";
+
+describe("parseTeamName (#28)", () => {
+  it("aceita o nome e apara os espaços", () => {
+    expect(parseTeamName("  Incubadora Norte  ")).toEqual({ ok: true, name: "Incubadora Norte" });
+  });
+
+  it.each([["vazio", ""], ["só espaços", "   "], ["uma letra", "A"], ["81 letras", "a".repeat(81)], ["caractere de controle", "Equipe\u0007"], ["texto invisível", "Equipe​"]])(
+    "recusa %s",
+    (_label, raw) => {
+      expect(parseTeamName(raw)).toEqual({ ok: false, error: "invalid" });
+    },
+  );
+
+  it("recusa o que não é texto", () => {
+    expect(parseTeamName(null)).toEqual({ ok: false, error: "invalid" });
+    expect(parseTeamName(42)).toEqual({ ok: false, error: "invalid" });
+  });
+});
+
+describe("parseProfileIds (#28)", () => {
+  it("aceita ids válidos, sem repetir, em minúsculas", () => {
+    expect(parseProfileIds([A, B.toUpperCase(), A])).toEqual({ ok: true, ids: [A, B] });
+  });
+
+  it.each([["lista vazia", []], ["id que não é uuid", [A, "x"]], ["valor que não é texto", [A, new File([""], "a")]]])("recusa %s", (_label, raw) => {
+    expect(parseProfileIds(raw)).toEqual({ ok: false, error: "invalid" });
+  });
+
+  it("recusa mais pessoas do que o banco aceita por vez", () => {
+    const many = Array.from({ length: maxProfilesPerRequest + 1 }, (_, i) => `00000000-0000-4000-8000-${String(i).padStart(12, "0")}`);
+    expect(parseProfileIds(many)).toEqual({ ok: false, error: "invalid" });
+    expect(parseProfileIds(many.slice(0, maxProfilesPerRequest)).ok).toBe(true);
+  });
+});
