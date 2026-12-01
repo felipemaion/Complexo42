@@ -44,6 +44,9 @@ const rows: OwnDataRows = {
     education_level_enc: "enc:nivel",
     education_detail_enc: "enc:qual",
     occupation_enc: "enc:atividade",
+    academy_years_enc: "enc:anos",
+    academy_state: "approved",
+    academy_decided_at: "2026-11-25T10:00:00+00:00",
     updated_at: "2026-11-19T12:30:00+00:00",
   },
   memberships: [
@@ -113,6 +116,7 @@ const plain: Record<string, string> = {
   "enc:nivel": "college_complete",
   "enc:qual": "Engenharia Civil",
   "enc:atividade": "Professora de matemática",
+  "enc:anos": "[2021,2023]",
   "enc:foto": "UklGRgAAAABXRUJQ",
   "enc:respostasguardadas": JSON.stringify({ q01: -5, q02: 3, q03: 1 }),
 };
@@ -165,6 +169,7 @@ describe("buildOwnDataExport", () => {
         atividadeProfissional: "Professora de matemática",
         atualizadoEm: "2026-11-19T12:30:00+00:00",
       },
+      participacaoNaAcademia: { anos: [2021, 2023], situacao: "aprovada", decididaEm: "2026-11-25T10:00:00+00:00" },
       vinculos: [{ unidade: "São Paulo", tipo: "Estado", papelNoGrupo: "member", entrouEm: "2026-11-19T11:00:00+00:00", saiuEm: null }],
       casas: [
         {
@@ -233,6 +238,8 @@ describe("buildOwnDataExport", () => {
         { table: "profile_background", column: "education_level_enc", rowId: USER },
         { table: "profile_background", column: "education_detail_enc", rowId: USER },
         { table: "profile_background", column: "occupation_enc", rowId: USER },
+        // Participação anterior na Academia (#397): os anos, cifrados na linha da própria pessoa.
+        { table: "profile_background", column: "academy_years_enc", rowId: USER },
         // A miniatura da foto (#308), em base64, cifrada na linha da própria pessoa.
         { table: "profile_photos", column: "photo_enc", rowId: USER },
         // O nome de quem viu o contato é da linha dela (#119).
@@ -298,6 +305,30 @@ describe("buildOwnDataExport", () => {
     expect(out.perfil?.termoDeConsentimento).toEqual({ versao: null, aceitoEm: null });
   });
 
+  it("participação na Academia: pendente não tem data de decisão; recusada traz a situação", async () => {
+    const pending = await build({ rows: { ...rows, background: { ...rows.background!, academy_state: "pending", academy_decided_at: null } } });
+    expect(pending.participacaoNaAcademia).toEqual({ anos: [2021, 2023], situacao: "pendente", decididaEm: null });
+    const refused = await build({ rows: { ...rows, background: { ...rows.background!, academy_state: "refused" } } });
+    expect(refused.participacaoNaAcademia?.situacao).toBe("recusada");
+  });
+
+  it("sem declaração (ou sem linha de formação) a participação é nula; anos que não decifram viram null e a situação fica", async () => {
+    expect((await build({ rows: { ...rows, background: { ...rows.background!, academy_years_enc: null, academy_state: null, academy_decided_at: null } } })).participacaoNaAcademia).toBeNull();
+    expect((await build({ rows: { ...rows, background: null } })).participacaoNaAcademia).toBeNull();
+    const seen: string[] = [];
+    const broken = await build({
+      rows: { ...rows, background: { ...rows.background!, academy_years_enc: "enc:estragado" } },
+      onDecryptError: (column) => seen.push(column),
+    });
+    expect(broken.participacaoNaAcademia).toEqual({ anos: null, situacao: "aprovada", decididaEm: "2026-11-25T10:00:00+00:00" });
+    expect(seen).toContain("academy_years_enc");
+  });
+
+  it("export antigo, sem as colunas novas, ainda é aceito", async () => {
+    const { academy_years_enc: _a, academy_state: _s, academy_decided_at: _d, ...old } = rows.background!;
+    expect((await build({ rows: { ...rows, background: old as typeof rows.background } })).participacaoNaAcademia).toBeNull();
+  });
+
   it("formação e atividade que não decifram viram null, sem derrubar o resto", async () => {
     const seen: string[] = [];
     const out = await build({
@@ -346,6 +377,7 @@ describe("buildOwnDataExport", () => {
       contato: null,
       foto: null,
       formacaoEAtividade: null,
+      participacaoNaAcademia: null,
       vinculos: [],
       casas: [],
       termosDeConsentimento: [],
