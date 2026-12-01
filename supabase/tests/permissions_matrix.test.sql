@@ -7,7 +7,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 
-truncate public.questionnaire_data_grants, public.role_assignments, public.unit_members, public.house_members, public.units;
+truncate public.news, public.questionnaire_data_grants, public.role_assignments, public.unit_members, public.house_members, public.units;
 
 -- ---------------------------------------------------------------------------------------
 -- Árvore
@@ -254,6 +254,11 @@ from people where name in ('stu_a', 'stu_b', 'stu_wait', 'stu_susp', 'team_a_mon
 insert into public.profile_background (profile_id, education_level_enc, occupation_enc)
 select id, 'v1.AAAAAAAAAAAAAAAA.CCCCCCCCCCCCCCCCCCCCCC', 'v1.AAAAAAAAAAAAAAAA.DDDDDDDDDDDDDDDDDDDDDD'
 from people where name in ('stu_a', 'stu_b', 'stu_wait', 'stu_ah', 'stu_bh', 'stu_ah2');
+
+-- Foto do perfil (#308): stu_a, stu_ah e stu_bh (ativos) e stu_wait (na espera) têm miniatura.
+insert into public.profile_photos (profile_id, photo_enc)
+select id, 'v1.AAAAAAAAAAAAAAAA.EEEEEEEEEEEEEEEEEEEEEE'
+from people where name in ('stu_a', 'stu_ah', 'stu_bh', 'stu_wait');
 
 -- Quem vê o contato (#119, ADR 0010): a escolha de cada pessoa, contato por contato. Sem linha
 -- é `none` (stu_a e os demais).
@@ -916,7 +921,7 @@ grant select on fixture_houses to authenticated;
 insert into public.house_members (profile_id, house_key, join_method, accepted_at)
 select id, 'casa-t1', 'self', now() from people where name = 'team_a_mon' and not exists (select 1 from public.house_members h where h.profile_id = people.id and h.left_at is null);
 
-select plan((select count(*)::int from matrix) + 165);
+select plan((select count(*)::int from matrix) + 169);
 
 -- Nenhum id usado nos testes é nulo (#113): toda unidade e toda pessoa citada na matriz
 -- existe nas tabelas lidas como dono, e as 10 unidades da árvore foram capturadas.
@@ -1000,15 +1005,17 @@ select set_eq(
   $$ select id from people where name in ('team_a_mon', 'spokes_a') $$,
   'coordenador da equipe A vê os papéis da sua equipe e os seus'
 );
-select lives_ok(
+select throws_ok(
   $$ update public.unit_members set member_role = 'lead'
      where profile_id = pg_temp.person('stu_a') $$,
-  'coordenador da equipe A edita vínculo da equipe A'
+  '42501', null,
+  'vínculo não é editado por UPDATE direto: o papel no grupo vai por set_team_lead'
 );
-select lives_ok(
+select throws_ok(
   $$ update public.unit_members set member_role = 'lead'
      where profile_id = pg_temp.person('stu_b') $$,
-  'tentativa na equipe B não dá erro, mas não alcança linha nenhuma'
+  '42501', null,
+  'o UPDATE direto na equipe B também é negado (sem grant)'
 );
 select lives_ok(
   $$ update public.units set name = 'Equipe A renomeada' where slug in ('team_a', 'team_b') $$,
@@ -1032,10 +1039,11 @@ select throws_ok(
   '42501', 'permission denied for table unit_members',
   'vínculo não é criado por INSERT direto (sem grant, não só pela RLS)'
 );
-select lives_ok(
+select throws_ok(
   $$ update public.unit_members set left_at = null
      where profile_id = pg_temp.person('stu_gone') $$,
-  'tentativa de reabrir vínculo encerrado não alcança linha nenhuma'
+  '42501', null,
+  'reabrir vínculo encerrado por UPDATE direto é negado'
 );
 select lives_ok(
   $$ update public.role_assignments set revoked_at = now()
@@ -1147,8 +1155,8 @@ select results_eq(
   $$ select profile_id, member_role from public.unit_members
      where profile_id in (pg_temp.person('stu_a'), pg_temp.person('stu_b'))
      order by profile_id $$,
-  $$ values (pg_temp.person('stu_a'), 'lead'), (pg_temp.person('stu_b'), 'member') $$,
-  'só o vínculo da equipe A foi editado'
+  $$ values (pg_temp.person('stu_a'), 'member'), (pg_temp.person('stu_b'), 'member') $$,
+  'nenhum vínculo foi editado pela API'
 );
 select set_eq(
   $$ select slug from public.units where name = 'Equipe A renomeada' $$,
@@ -1431,10 +1439,10 @@ select is_empty(
                           pg_temp.person('stu_pend'), pg_temp.person('stu_susp')) $$,
   'coordenador NÃO vê vínculo de quem está na espera, bloqueado, pendente ou suspenso'
 );
--- Sem WHERE, só a política de UPDATE filtra (a de SELECT não entra).
-select lives_ok(
+select throws_ok(
   $$ update public.unit_members set member_role = 'lead' $$,
-  'coordenador altera vínculos em massa: os de quem não está ativo não são alcançados'
+  '42501', null,
+  'coordenador não altera vínculos em massa: sem grant de UPDATE'
 );
 
 reset role;
@@ -1490,6 +1498,26 @@ select set_eq(
   $$ select profile_id from public.profile_background $$,
   array[pg_temp.person('stu_ah2')],
   'coordenador da casa 2 lê só a formação dos membros da casa 2'
+);
+-- Foto do perfil (#308, `app.can_view_photo`): a própria, ou a de perfil ativo para quem é membro de verdade
+-- (casa aceita). Quem está na espera lê só a própria (e quem ainda não tem casa: profile_photo.test.sql).
+select pg_temp.login('stu_ah');
+select set_eq(
+  $$ select profile_id from public.profile_photos $$,
+  array[pg_temp.person('stu_a'), pg_temp.person('stu_ah'), pg_temp.person('stu_bh')],
+  'membro ativo (casa aceita) lê a foto de perfis ativos e a própria; NÃO a de quem está na espera'
+);
+select pg_temp.login('stu_a');
+select set_eq(
+  $$ select profile_id from public.profile_photos $$,
+  array[pg_temp.person('stu_a'), pg_temp.person('stu_ah'), pg_temp.person('stu_bh')],
+  'outro membro ativo também lê a foto de perfis ativos (e não a de quem está na espera)'
+);
+select pg_temp.login('stu_wait');
+select set_eq(
+  $$ select profile_id from public.profile_photos $$,
+  array[pg_temp.person('stu_wait')],
+  'quem está na espera lê só a própria foto'
 );
 select pg_temp.login('house_mon');
 select is_empty(
@@ -1881,6 +1909,11 @@ select throws_ok(
   $$ select 1 from public.profile_background $$,
   '42501', null,
   'visitante anônimo não lê formação e atividade'
+);
+select throws_ok(
+  $$ select 1 from public.profile_photos $$,
+  '42501', null,
+  'visitante anônimo não lê fotos'
 );
 
 select throws_ok(

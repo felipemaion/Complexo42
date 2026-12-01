@@ -29,6 +29,7 @@ O monitor precisa **ler** o WhatsApp, portanto só hash não basta: guardamos **
 | Redes sociais | `social_links_enc` (AES-256-GCM, JSON) | Identificam a pessoa |
 | Bairro (opcional, texto livre) | `profiles.neighborhood_enc` (AES-256-GCM) | Texto livre pode virar endereço (#179) |
 | Formação e atividade profissional (opcionais) | `profile_background.education_level_enc`, `education_detail_enc`, `occupation_enc` (AES-256-GCM) | Dizem quem a pessoa é e onde trabalha (#304) |
+| Foto do rosto (opcional; miniatura WebP em base64) | `profile_photos.photo_enc` (AES-256-GCM) | É a imagem do rosto; sem Storage no servidor (ADR 0009), fica cifrada no banco (#308) |
 | Totem e respostas do questionário (ADR 0014) | `questionnaire_results.totem_enc`, `house_analysis_requests.answers_enc` (AES-256-GCM; AAD `tabela.coluna.<profile_id>`) | Perfil da pessoa; só o servidor decifra |
 | Município, UF, habilidades, tarefas, badges | Texto puro | Precisam de filtro e agregação. **Sem nome ou contato, não identificam ninguém** |
 | Senha | **Não existe** | Login por Google ou link mágico: não há senha para vazar |
@@ -93,6 +94,7 @@ v1.<iv base64url, 12 bytes aleatórios>.<ciphertext+tag base64url>
 |---|---|
 | Invasor que controla o **servidor** em execução | Tem chave e sessão: consegue decifrar. Mitigação: secrets só no provedor, MFA, poucas pessoas com acesso, dependências revisadas |
 | E-mail em `auth.users` | Fica em texto puro (gerenciado pelo Supabase). Mitigação: só é exibido pela função auditada do ADR 0010 e não é exportado em massa |
+| Perfil do Google em `auth.*` (exceção conhecida, #155) | No login com o Google, o GoTrue guarda o perfil que o Google manda em **texto puro**: `name`, `full_name`, `picture` e `email`, em `auth.users.raw_user_meta_data` e em `auth.identities.identity_data`. Fica no esquema `auth`, que só o GoTrue lê (a API do app não o expõe), e some junto com a conta (`delete_own_account` apaga `auth.users` e a cascata leva as identidades). No cadastro por link de e-mail o GoTrue só recebe o e-mail: o nome nunca vai para lá. Limpar `name`, `full_name` e `picture` depois do login é decisão pendente (issue própria, `precisa-decisao`). A varredura do "Staging de mentira" prova que o nome e o WhatsApp digitados não aparecem em coluna nenhuma, `auth.*` inclusive, no caminho sem Google |
 | Monitor mal-intencionado copiando contatos | Ele vê só o seu escopo, e cada visualização fica auditada |
 | Busca por habilidade | Sem impacto: habilidades, região e turma ficam em texto puro e indexadas; o filtro roda no banco e só a página exibida é decifrada |
 | Busca por nome | Não dá para buscar texto cifrado no banco: o servidor decifra o conjunto do escopo e filtra em memória. Funciona até dezenas de milhares de registros; reavaliar na expansão |

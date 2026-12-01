@@ -3,7 +3,9 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { instance } from "@config/instance";
 import { COORDINATION_PATH, readCoordinationMenu } from "@/modules/access";
-import { coordinationViewDeps, OwnHouse, readOwnHouseCard, sessionHouseClient } from "@/modules/houses";
+import { coordinationViewDeps, NewsSection, OwnHouse, readMemberTotems, readNewsFeed, readOwnHouseCard, sessionHouseClient } from "@/modules/houses";
+import { totemName } from "@/modules/questionnaire";
+import { log } from "@/server/log";
 import { DELETE_ACCOUNT_PATH, MY_DATA_PATH, MY_DATA_STATUS_PARAM, parseMyDataStatus } from "@/modules/privacy";
 import { CONTACT_VISIBILITY_PATH, firstName, loadOwnProfile, needsFullNameNotice, SocialLinkList } from "@/modules/profiles";
 import { PASSWORD_PATH, PROFILE_PATH } from "@/server/auth/routes";
@@ -27,7 +29,19 @@ export default async function SignedInHome({ searchParams }: Props) {
   const text = instance.auth;
   const deps = coordinationViewDeps();
   const houseClient = await sessionHouseClient();
+  // Novidades (#307): as publicadas para o nível da pessoa e o cartão da janela de troca, quando aberta.
+  const newsFeed = houseClient ? await readNewsFeed(houseClient) : [];
   const houseCard = houseClient && await readOwnHouseCard(houseClient, user.id, { crypto: deps.crypto, questionnaire: deps.questionnaire, houseIds: instance.houses.map((house) => house.id) });
+  // O totem da própria pessoa (#303): lido pela função do banco e decifrado aqui, no servidor. Se falhar, a página abre sem a medalha.
+  const totemCode = houseCard && houseCard.kind === "house" && houseClient
+    ? await readMemberTotems(houseClient, [user.id], { crypto: deps.crypto, questionnaire: deps.questionnaire, onUnreadable: (count) => log.warn("member_totems_unreadable", { count }) })
+        .then((codes) => codes.get(user.id) ?? null)
+        .catch((error: unknown) => {
+          // Só o motivo curto (`member_totems_failed:<código>`): nunca id, valor cifrado nem mensagem do banco.
+          log.warn("member_totems_failed", { reason: error instanceof Error ? error.message.slice(0, 40) : "unknown" });
+          return null;
+        })
+    : null;
   const action = buttonClass("secondary", "lg");
   // Saudação com o primeiro nome (#324); sem nome legível, o título genérico. A área de novidades (#307) vem aqui depois.
   const name = firstName(own.displayName);
@@ -47,6 +61,7 @@ export default async function SignedInHome({ searchParams }: Props) {
           {instance.profile.completeNameNotice}
         </p>
       )}
+      <NewsSection entries={newsFeed} text={instance.news} />
       {/* No computador, a casa à esquerda e as ações à direita (#324); no celular, uma coluna. */}
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_22rem] lg:items-start">
         <div className={cardClass()}>
@@ -54,7 +69,14 @@ export default async function SignedInHome({ searchParams }: Props) {
             {text.connectedAs} <strong className="text-ink">{user.maskedEmail}</strong>
           </p>
           {/* A casa e o gráfico da pessoa, só os eixos da casa (#203). */}
-          {houseCard && <OwnHouse card={houseCard} houses={instance.houses} text={instance.houseSelection} />}
+          {houseCard && (
+            <OwnHouse
+              card={houseCard}
+              houses={instance.houses}
+              text={instance.houseSelection}
+              totem={totemCode ? { code: totemCode, name: totemName(deps.questionnaire, totemCode) } : null}
+            />
+          )}
           {/* Os próprios links de rede (#17), sempre pela lista segura do módulo de perfis. */}
           {own.socialLinks.length > 0 && (
             <section aria-labelledby="minhas-redes" className="flex flex-col gap-3">
@@ -76,6 +98,10 @@ export default async function SignedInHome({ searchParams }: Props) {
           {/* Habilidades (#15): o que a pessoa faz no dia a dia, sem nível, até 10. */}
           <Link href="/perfil/habilidades" className={action}>
             {instance.skills.homeLink}
+          </Link>
+          {/* Medalhas do perfil público (#305): quais aparecem e em que ordem. */}
+          <Link href="/perfil/medalhas" className={action}>
+            {instance.publicProfile.prefs.homeLink}
           </Link>
           {/* Senha opcional para entrar sem e-mail (ADR 0018). */}
           <Link href={PASSWORD_PATH} className={action}>
