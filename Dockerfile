@@ -26,6 +26,9 @@ ENV GIT_SHA=${GIT_SHA}
 RUN npm run build
 
 FROM ${ALPINE_IMAGE} AS runtime
+# CVE-2026-124709 (HIGH): o alpine:3.24.4 traz libssl3/libcrypto3 3.5.9-r0 e ainda não há digest novo
+# com a 3.5.9-r2. Tirar esta linha quando o ALPINE_IMAGE subir para um digest que já a traga.
+RUN apk upgrade --no-cache libssl3 libcrypto3
 COPY --from=deps /usr/local/bin/node /usr/local/bin/node
 COPY --from=deps /usr/lib/libstdc++.so.6* /usr/lib/libgcc_s.so.1 /usr/lib/
 RUN addgroup -g 1000 node && adduser -u 1000 -G node -s /sbin/nologin -D -H node
