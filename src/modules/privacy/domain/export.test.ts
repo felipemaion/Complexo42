@@ -17,6 +17,7 @@ const AT = new Date("2026-11-20T01:30:00Z"); // 22h30 de 19/11 em Brasília
 const VIEWER = "7d1c0a2b-9e8f-4a6b-8c5d-3e2f1a0b9c8d";
 
 const rows: OwnDataRows = {
+  badge_prefs: [{ badge_kind: "totem", position: 1, shown: true }],
   profile: {
     display_name_enc: "enc:nome",
     municipality_code: 3550308,
@@ -38,12 +39,19 @@ const rows: OwnDataRows = {
     social_links_enc: "enc:redes",
     updated_at: "2026-11-19T12:00:00+00:00",
   },
+  profile_photo: { photo_enc: "enc:foto", updated_at: "2026-11-19T12:40:00+00:00" },
   background: {
     education_level_enc: "enc:nivel",
     education_detail_enc: "enc:qual",
     occupation_enc: "enc:atividade",
+
     updated_at: "2026-11-19T12:30:00+00:00",
   },
+  academy_years: [
+    { year_enc: "enc:ano2021", state: "approved", decided_at: "2026-11-25T10:00:00+00:00" },
+    { year_enc: "enc:ano2023", state: "refused", decided_at: "2026-11-26T10:00:00+00:00" },
+    { year_enc: "enc:ano2024", state: "pending", decided_at: null },
+  ],
   memberships: [
     { unit_name: "São Paulo", unit_type: "Estado", member_role: "member", joined_at: "2026-11-19T11:00:00+00:00", left_at: null },
   ],
@@ -111,6 +119,10 @@ const plain: Record<string, string> = {
   "enc:nivel": "college_complete",
   "enc:qual": "Engenharia Civil",
   "enc:atividade": "Professora de matemática",
+  "enc:ano2021": "2021",
+  "enc:ano2023": "2023",
+  "enc:ano2024": "2024",
+  "enc:foto": "UklGRgAAAABXRUJQ",
   "enc:respostasguardadas": JSON.stringify({ q01: -5, q02: 3, q03: 1 }),
 };
 
@@ -140,7 +152,7 @@ const build = (over: Partial<Parameters<typeof buildOwnDataExport>[0]> = {}) =>
 describe("buildOwnDataExport", () => {
   it("traz todos os campos, decifrados, com as chaves em português", async () => {
     expect(await build()).toEqual({
-      sobre: { formato: 11, geradoEm: "2026-11-20T01:30:00.000Z", descricao: "Cópia dos seus dados." },
+      sobre: { formato: 12, geradoEm: "2026-11-20T01:30:00.000Z", descricao: "Cópia dos seus dados." },
       conta: { emailDeLogin: "maria@exemplo.org" },
       perfil: {
         nome: "Maria Aparecida",
@@ -155,11 +167,20 @@ describe("buildOwnDataExport", () => {
         atualizadoEm: "2026-11-19T12:00:00+00:00",
       },
       contato: { whatsapp: "+5511987654321", redesSociais: ["https://exemplo.org/maria"], atualizadoEm: "2026-11-19T12:00:00+00:00" },
+      foto: { formato: "image/webp", dadosBase64: "UklGRgAAAABXRUJQ", atualizadoEm: "2026-11-19T12:40:00+00:00" },
       formacaoEAtividade: {
         nivelDeFormacao: "college_complete",
         qual: "Engenharia Civil",
         atividadeProfissional: "Professora de matemática",
         atualizadoEm: "2026-11-19T12:30:00+00:00",
+      },
+      participacaoAnterior: {
+        anos: [
+          { ano: 2021, situacao: "aprovado", decididoEm: "2026-11-25T10:00:00+00:00" },
+          { ano: 2023, situacao: "recusado", decididoEm: "2026-11-26T10:00:00+00:00" },
+          { ano: 2024, situacao: "pendente", decididoEm: null },
+        ],
+        vezesAprovadas: 1,
       },
       vinculos: [{ unidade: "São Paulo", tipo: "Estado", papelNoGrupo: "member", entrouEm: "2026-11-19T11:00:00+00:00", saiuEm: null }],
       casas: [
@@ -196,6 +217,7 @@ describe("buildOwnDataExport", () => {
       ],
       termosDeConsentimento: [{ versao: "v1", aceitoEm: "2026-11-19T11:00:00+00:00" }],
       termosDoQuestionario: [{ versao: "termo-1", aceitoEm: "2026-11-19T11:20:00+00:00" }],
+      medalhasDoPerfil: [{ tipo: "totem", posicao: 1, aparece: true }],
       habilidades: [{ nome: "Teatro", grupo: "Artes" }],
       sugestoesDeHabilidade: [{ nome: "Cestaria", estado: "open", sugeridaEm: "2026-11-28T10:00:00+00:00", decididaEm: null }],
       papeis: [
@@ -228,6 +250,10 @@ describe("buildOwnDataExport", () => {
         { table: "profile_background", column: "education_level_enc", rowId: USER },
         { table: "profile_background", column: "education_detail_enc", rowId: USER },
         { table: "profile_background", column: "occupation_enc", rowId: USER },
+        // Participação anterior no programa (#397): os anos, cifrados na linha da própria pessoa.
+        { table: "profile_academy_years", column: "year_enc", rowId: USER },
+        // A miniatura da foto (#308), em base64, cifrada na linha da própria pessoa.
+        { table: "profile_photos", column: "photo_enc", rowId: USER },
         // O nome de quem viu o contato é da linha dela (#119).
         { table: "profiles", column: "display_name_enc", rowId: VIEWER },
         // Totem e respostas do questionário (ADR 0014): cifrados na linha da própria pessoa.
@@ -237,7 +263,7 @@ describe("buildOwnDataExport", () => {
         { table: "questionnaire_results", column: "scores_enc", rowId: USER },
       ]),
     );
-    expect(seen).toHaveLength(12);
+    expect(seen).toHaveLength(16);
   });
 
   it("não leva HMAC, valor cifrado nem o id interno, mesmo se o banco mandar a mais", async () => {
@@ -291,6 +317,28 @@ describe("buildOwnDataExport", () => {
     expect(out.perfil?.termoDeConsentimento).toEqual({ versao: null, aceitoEm: null });
   });
 
+  it("participação anterior: situação de cada ano, e 'quantas vezes' conta só os aprovados", async () => {
+    const out = await build();
+    expect(out.participacaoAnterior?.vezesAprovadas).toBe(1);
+    expect(out.participacaoAnterior?.anos?.map((a) => a.situacao)).toEqual(["aprovado", "recusado", "pendente"]);
+  });
+
+  it("sem declaração a participação é nula; ano que não decifra mantém a situação e some o ano", async () => {
+    expect((await build({ rows: { ...rows, academy_years: [] } })).participacaoAnterior).toBeNull();
+    const seen: string[] = [];
+    const broken = await build({
+      rows: { ...rows, academy_years: [{ year_enc: "enc:estragado", state: "approved", decided_at: "2026-11-25T10:00:00+00:00" }, rows.academy_years[2]!] },
+      onDecryptError: (column) => seen.push(column),
+    });
+    expect(broken.participacaoAnterior).toEqual({ anos: null, vezesAprovadas: null });
+    expect(seen).toContain("year_enc");
+  });
+
+  it("export antigo, sem a lista de anos, ainda é aceito", async () => {
+    const old = Object.fromEntries(Object.entries(rows).filter(([key]) => key !== "academy_years"));
+    expect((await build({ rows: old as typeof rows })).participacaoAnterior).toBeNull();
+  });
+
   it("formação e atividade que não decifram viram null, sem derrubar o resto", async () => {
     const seen: string[] = [];
     const out = await build({
@@ -302,12 +350,23 @@ describe("buildOwnDataExport", () => {
     expect(out.perfil?.nome).toBe("Maria Aparecida");
   });
 
+  it("foto que não decifra vira null, sem derrubar o resto, e o servidor registra só a coluna (#308)", async () => {
+    const seen: string[] = [];
+    const out = await build({ rows: { ...rows, profile_photo: { photo_enc: "enc:estragado", updated_at: "2026-11-19T12:40:00+00:00" } }, onDecryptError: (column) => seen.push(column) });
+    expect(out.foto).toEqual({ formato: "image/webp", dadosBase64: null, atualizadoEm: "2026-11-19T12:40:00+00:00" });
+    expect(seen).toContain("photo_enc");
+    expect(out.perfil?.nome).toBe("Maria Aparecida");
+  });
+
   it("quem ainda não tem perfil recebe perfil e contato nulos e listas vazias", async () => {
     const out = await build({
       rows: {
+        badge_prefs: [],
         profile: null,
         contact: null,
+        profile_photo: null,
         background: null,
+        academy_years: [],
         memberships: [],
         house_memberships: [],
         questionnaire_consents: [],
@@ -327,11 +386,14 @@ describe("buildOwnDataExport", () => {
       conta: { emailDeLogin: null },
       perfil: null,
       contato: null,
+      foto: null,
       formacaoEAtividade: null,
+      participacaoAnterior: null,
       vinculos: [],
       casas: [],
       termosDeConsentimento: [],
       termosDoQuestionario: [],
+      medalhasDoPerfil: [],
       habilidades: [],
       sugestoesDeHabilidade: [],
       resultadoDoQuestionario: null,
@@ -419,6 +481,7 @@ describe("ownDataRowsSchema", () => {
       ...rows,
       profile: { ...rows.profile!, display_name_enc: null, municipality_code: null, municipality_name: null, state_code: null, district_code: null, district_name: null, neighborhood_enc: null, consent_version: null, consent_at: null, profile_completed_at: null },
       contact: null,
+      profile_photo: null,
       background: null,
     };
     const out = await build({ rows: incomplete });

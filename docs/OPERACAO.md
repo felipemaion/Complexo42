@@ -34,35 +34,60 @@ com senha compartilhada vazar o ambiente de um deles entregava o superusuário
 do banco. O papel `postgres` existe (as migrations do GoTrue fazem `grant … to
 postgres`), mas **deve ser NOLOGIN**: ninguém se conecta com ele.
 
-> **Atenção:** o `02-roles.sh` só roda no **primeiro start de um volume vazio**. Um volume
-> criado antes da #95 continua com o `postgres` com login e senha, e é preciso corrigir à mão
-> (abaixo). Confira sempre no banco real, e não neste documento:
->
-> ```sql
-> select rolname, rolcanlogin, rolpassword is not null as tem_senha
->   from pg_authid where rolname = 'postgres';   -- esperado: f, f
-> ```
+> **Atenção:** o `02-roles.sh` só roda no **primeiro start de um volume vazio**. Um volume criado
+> antes da #95 continua com o `postgres` com login e senha. Confira sempre no banco real, com o
+> `--conferir` abaixo, e não neste documento.
 
-O `02-roles.sh` aplica as senhas **na criação do volume**. Em volume que já
-existe, a troca é por `ALTER ROLE`, de dentro do container do banco:
+O `02-roles.sh` aplica as senhas **na criação do volume**. Num volume que já existe, quem confere,
+aplica e rotaciona é o `deploy/senhas-papeis.sh` (fora da imagem; copiar para `/opt/complexo42/` como os
+outros scripts de operador). Nenhuma senha vai para argumento de processo nem para a tela.
 
 ```bash
-# le a senha do arquivo de segredos, sem ecoar no terminal nem no histórico
-docker compose -f docker-compose.supabase.yml --env-file <segredos> \
-  exec -T db psql -v ON_ERROR_STOP=1 -U supabase_admin -d postgres \
-  -v senha="$(grep -m1 '^AUTHENTICATOR_PASSWORD=' <segredos> | cut -d= -f2-)" \
-  -c "ALTER ROLE authenticator WITH LOGIN PASSWORD :'senha'"
-# idem para supabase_auth_admin, com AUTH_ADMIN_PASSWORD
-
-# postgres sem login e sem senha (as migrations do GoTrue só precisam que o papel exista)
-docker compose -f docker-compose.supabase.yml --env-file <segredos> \
-  exec -T db psql -v ON_ERROR_STOP=1 -U supabase_admin -d postgres \
-  -c "ALTER ROLE postgres WITH NOLOGIN PASSWORD NULL"
+export COMPOSE_FILE=<dir do deploy>/docker-compose.supabase.yml ENV_FILE=<dir do deploy>/secrets/env \
+       SUPABASE_PROJETO=<projeto Compose do Supabase>
+sudo -E /opt/complexo42/senhas-papeis.sh --conferir     # só lê: "ok" ou "FALHA" por item, sai 1 se falhar
+sudo -E /opt/complexo42/senhas-papeis.sh --aplicar      # se o --conferir acusar: aplica, recria rest e auth, espera os dois pelo Kong, confere
 ```
 
-Depois do `ALTER ROLE`, reinicie quem usa aquela senha (`restart rest` ou
-`restart auth`): a conexão antiga continua válida até o processo reconectar, e
-sem o restart o erro só aparece horas depois.
+O `--conferir` olha: as três senhas distintas no arquivo; `postgres` sem login e sem senha;
+`authenticator` e `supabase_auth_admin` entrando por TCP com a própria senha e **não** com a do
+superusuário; e o ambiente dos containers `rest` e `auth` sem a senha do superusuário e **com** a
+senha do arquivo (um `restart` mantém o ambiente antigo; o `--aplicar` recria).
+
+**Rotação** (vazou, ou troca periódica):
+
+```bash
+sudo -E SAUDE_CMD="curl -fsS https://<domínio>/api/healthz" \
+  /opt/complexo42/senhas-papeis.sh --rotacionar AUTHENTICATOR_PASSWORD   # ou AUTH_ADMIN_PASSWORD
+```
+
+Gera a senha nova, reescreve **só aquela linha** do `secrets/env` (backup ao lado, conferência do
+arquivo inteiro antes e depois), aplica no banco, recria **só** o serviço dela (`rest` ou `auth`) e
+espera o serviço (o `auth` em "healthy"), o login novo, a resposta **pelo Kong** (o caminho do app) e o
+`SAUDE_CMD`. Se a saúde não voltar em 2 min, devolve o arquivo **e** a
+senha antiga no banco, recria de novo e sai 1. Ctrl-C ou queda do SSH no meio fazem o mesmo. No fim, a
+senha antiga não entra mais e o backup é apagado.
+
+> **Depois de rotacionar, o `db` fica pendente de recriação.** O `db` também recebe
+> `AUTHENTICATOR_PASSWORD` e `AUTH_ADMIN_PASSWORD` (o `02-roles.sh` as usa no initdb), e a rotação não o
+> recria. A senha que vale é a do banco, então nada quebra. Mas o próximo deploy que mexer no compose do
+> Supabase vê o `db` para recriar e **barra** (`supabase_recriaria_db`), e um `docker compose up -d` à mão
+> recriaria o Postgres. Por isso: rotacionar só com uma janela marcada para, logo depois, recriar o `db`
+> (`up -d --no-deps db`, fora do horário de uso), e conferir o `--conferir` e o `/api/healthz`. O script
+> lembra disso ao terminar.
+
+**A do superusuário (`POSTGRES_PASSWORD`) é manual**, com janela: ela está no ambiente do container
+`db` (healthcheck) e do `studio`/`meta`, e trocá-la recria o banco. Passos: `ALTER ROLE supabase_admin
+WITH PASSWORD` por `psql` com a senha no stdin (`\set`), trocar a linha no `secrets/env`, `up -d db`
+fora do horário de uso e conferir o `--conferir` e o `/api/healthz`.
+
+### Passos do Oracle (#95, nada aplicado ainda)
+
+1. Staging: instalar o script e rodar o `--conferir`. Se acusar `postgres` com login (volume de antes
+   da #95), rodar o `--aplicar` e o `--conferir` de novo.
+2. Produção, antes de abrir: o mesmo `--conferir`, que tem de passar sem o `--aplicar` (o volume de
+   produção nasce com o `02-roles.sh` atual).
+3. A demo não entra nisto.
 
 ## Estrutura da instância e casas (ADR 0011)
 
@@ -76,9 +101,14 @@ instalado (`..._estrutura_instancia.sql`, idempotente, sem sobrescrever o que o 
   config. Casa nova na config = migration nova;
 - o catálogo **provisório** de habilidades (47, até o stakeholder aprovar; trocar = migration nova).
 
+- os **27 estados** (UF, slug em minúsculas e nome fixos, filhos da raiz; #365), com o vínculo de quem já estava ativo
+  sem estado (`app.attach_active_members_to_state()`, que grava a contagem em `audit_log`). **Sem a unidade do estado
+  ninguém ganha vínculo e a coordenação não lê o nome de outra pessoa** (`can_view_profile` exige um vínculo aberto
+  no escopo de quem lê): a lista de resultados mostrava "sem nome" para todos, menos para a própria coordenação.
+
 Sem isso o banco fica sem raiz e o bootstrap da primeira coordenação recusa ("a instância não tem
-unidade raiz"). A árvore **abaixo** da raiz (estados, regiões, equipes) depende da instalação: no
-ambiente local vem do seed; no servidor, o operador a cria (`insert` em `public.units`; o trigger calcula o `path`).
+unidade raiz"). A árvore **abaixo dos estados** (regiões e equipes) depende da instalação: no ambiente local vem do
+seed; no servidor, o operador a cria (`insert` em `public.units`; o trigger calcula o `path`).
 
 Trocar a **chave** de uma casa (como em 2026-11, de `casa-exemplo-N` para os ids reais) é por
 migration (`app.rename_house_key`): ela leva junto vínculos, papéis, resultados e o log de auditoria
@@ -126,6 +156,10 @@ sudo APP_CONTAINER=<container-do-app> DB_CONTAINER=<container-do-banco> \
   ativo. Para acrescentar outro: `--adicionar-outro` (acrescenta, nunca substitui).
 - O papel nasce com `granted_by` nulo e só **vale** depois de termo, perfil completo e casa aceita
   (`app.is_active_member`): a pessoa segue pelo termo, questionário e casa no próximo acesso.
+- **Papel dado ou tirado à mão por SQL** (sem sessão): o gatilho de `role_assignments` só grava `role_granted` e
+  `role_revoked` quando há sessão (#22). Quem concede ou revoga por SQL direto grava o evento à mão, como o bootstrap:
+  `insert into public.audit_log (actor_id, event, target_id) values (null, 'role_granted', '<id da pessoa>')`
+  (ou `'role_revoked'`); numa revogação à mão, informe também `revoked_by` se souber quem decidiu.
 - **Conferência** (no container do banco; nada de e-mail aparece):
   `select role, revoked_at, granted_by from public.role_assignments where role = 'manager'`
   deve trazer uma linha com `revoked_at` e `granted_by` nulos, e `select event, reason from public.audit_log
@@ -384,6 +418,80 @@ acrescenta e a chamada interna do app não tem (ADR 0018 §3).
 > continua valendo **de dentro**, pela rede interna ou por `docker exec`, e
 > passa a dar 404 pela URL pública.
 
+**Sem CORS (#86).** O navegador só *navega* até `/auth/v1` (Google e link do
+e-mail), nunca o chama por `fetch`. O `kong.yml` não tem o plugin `cors` e tira,
+com o `response-transformer`, o `Access-Control-Allow-*` que o GoTrue e o
+PostgREST põem sozinhos (os dois liberam qualquer origem). Mudou o `kong.yml` ou o
+`KONG_PLUGINS`: recriar o Kong (`up -d --force-recreate kong`).
+
+## Borda: Cloudflare e proxy (#86)
+
+O que o repositório confere sozinho (`scripts/check-headers.sh <url>`, no staging
+de mentira e depois do deploy): CSP com nonce, `Permissions-Policy`, HSTS, os
+cookies (`HttpOnly`, `SameSite=Lax`, `Secure`), nenhum CORS em `/auth/v1` e
+nenhum 200 em `/.env`, `/.git`, `/wp-*` e `/phpmyadmin`. No app, os limites das
+ações sensíveis estão no banco: ver contato (pessoas por hora), exportar (5 por
+hora) e autorizar e-mail à mão (30 a cada 10 minutos por gestor), todos contados
+no `audit_log`. O resto é configuração fora do repositório, **ainda não aplicada**:
+
+### Passos do Felipe (painel da Cloudflare, por zona)
+
+1. **Bloqueio de varreduras.** *Security → WAF → Custom rules*, ação **Block**:
+   ```
+   (starts_with(http.request.uri.path, "/.env")) or (starts_with(http.request.uri.path, "/.git"))
+   or (starts_with(http.request.uri.path, "/wp-")) or (starts_with(lower(http.request.uri.path), "/phpmyadmin"))
+   ```
+2. **Rate limit (a única regra do plano gratuito).** *Security → WAF → Rate
+   limiting rules*: contar **por IP**, **10 requisições em 10 segundos**, bloquear
+   por 10 segundos:
+   ```
+   (http.host in {"<domínio de produção>" "<domínio de staging>"})
+   and ((starts_with(http.request.uri.path, "/auth/v1/")) or (http.request.uri.path eq "/entrar" and http.request.method eq "POST"))
+   ```
+   Uma pessoa faz 1 ou 2 requisições por login (o envio em `/entrar`, o
+   `/verify` ou o `/authorize` e o `/callback`). 10 em 10 s deixa folga para
+   quem divide IP (rede de faculdade, operadora com CGNAT) e barra a rajada
+   que esgota a cota de e-mail (o Turnstile e o limite do GoTrue seguem atrás).
+3. **Bot Fight Mode.** *Security → Bots* → ligar. O vigia externo (a cada 15 min, #85)
+   faz `GET /api/healthz`: se começar a receber desafio, o alerta chega em até 15 min;
+   aí desligar e anotar aqui.
+4. **Cache do navegador.** *Caching → Cache Rules*, para os dois hostnames:
+   *Browser Cache TTL* = **Respect origin**. Sem isso, a zona sobrepõe 4 h ao
+   `Cache-Control` do app e um deploy parece não ter mudado nada.
+5. **Nota do Mozilla Observatory** (`https://developer.mozilla.org/observatory`)
+   de cada hostname, anotada no #86. Esperado: A ou mais.
+
+### Passos do Oracle (proxy do servidor)
+
+A origem só pode aceitar a Cloudflare. Sem isso, quem alcança o IP do servidor
+manda um `CF-Connecting-IP` falso: contorna o limite por IP do GoTrue e bloqueia
+o login de um IP alheio. No Caddyfile do site (as faixas são as de
+`https://www.cloudflare.com/ips-v4` e `/ips-v6`; conferir antes de aplicar):
+```
+{
+	servers {
+		trusted_proxies static 173.245.48.0/20 103.21.244.0/22 103.22.200.0/22 103.31.4.0/22 141.101.64.0/18 108.162.192.0/18 190.93.240.0/20 188.114.96.0/20 197.234.240.0/22 198.41.128.0/17 162.158.0.0/15 104.16.0.0/13 104.24.0.0/14 172.64.0.0/13 131.0.72.0/22 2400:cb00::/29 2606:4700::/32 2803:f800::/32 2405:b500::/32 2405:8100::/32 2a06:98c0::/29 2c0f:f248::/32
+		client_ip_headers CF-Connecting-IP
+	}
+}
+
+<domínio> {
+	@fora_da_cloudflare not remote_ip 127.0.0.1/8 ::1 173.245.48.0/20 103.21.244.0/22 103.22.200.0/22 103.31.4.0/22 141.101.64.0/18 108.162.192.0/18 190.93.240.0/20 188.114.96.0/20 197.234.240.0/22 198.41.128.0/17 162.158.0.0/15 104.16.0.0/13 104.24.0.0/14 172.64.0.0/13 131.0.72.0/22 2400:cb00::/29 2606:4700::/32 2803:f800::/32 2405:b500::/32 2405:8100::/32 2a06:98c0::/29 2c0f:f248::/32
+	abort @fora_da_cloudflare
+	# ... o que o site já tem (/auth/v1/* ao kong, o resto ao app)
+}
+```
+`remote_ip` olha a conexão de verdade, não o cabeçalho: de fora da Cloudflare a
+conexão cai antes de qualquer `CF-Connecting-IP` chegar ao Kong ou ao app.
+Depois, e só depois: `TRUST_CF_CONNECTING_IP=true` no `secrets/env` do app e
+recriar o app. **Teste de fora** (de uma máquina que não seja o servidor):
+```bash
+curl -sv --resolve <domínio>:443:<IP do servidor> https://<domínio>/api/healthz -H 'CF-Connecting-IP: 203.0.113.9'
+```
+tem de cair sem resposta (o `curl` sai com erro 52 ou 56); pelo domínio normal,
+`/api/healthz` continua 200. Voltar atrás: tirar o `abort` e pôr
+`TRUST_CF_CONNECTING_IP=false`.
+
 ## Armadilhas
 
 Erros encontrados ao montar isto, todos corrigidos aqui. Valem para qualquer
@@ -449,7 +557,7 @@ processo com o **nome** da variável no log, nunca o valor.
 | `BLIND_INDEX_KEY` | **obrigatória em produção**; índice cego do e-mail. Sem ela **ninguém entra**: o app recusa subir. Exigência reposta junto com a anterior |
 | `QUESTIONNAIRE_PATH` | **obrigatória em produção** (#313); caminho, dentro do container, do JSON real do questionário (ex.: `/app/questionario/questionnaire.json`, da pasta `./questionario` montada só leitura). Sem ela o app **recusa subir**: antes servia em silêncio o exemplo fictício, com a chave de exemplo |
 | `FIELD_ENCRYPTION_KEY_VERSION`, `FIELD_ENCRYPTION_PREVIOUS_KEYS` | rotação de chave (ADR 0003 §5); vazio é o normal |
-| `QUESTIONNAIRE_SIGNING_KEY` | assina o resultado do questionário (ADR 0014). **Presente no staging desde 2026-11-28** (no `secrets/env` e em `app.server_secrets`; o compose a repassa). **Ainda opcional na subida** (`env.ts`, fora de `REQUIRED_IN_PRODUCTION`): entra na lista quando a produção a tiver (#290) |
+| `QUESTIONNAIRE_SIGNING_KEY` | **obrigatória em produção** (#290); assina o resultado do questionário (ADR 0014). Sem ela o resultado não grava, e o app **recusa subir**. No staging desde 2026-11-28 (`secrets/env` e `app.server_secrets`, as duas pontas); o `gen-secrets.sh` a gera para todo ambiente novo |
 
 > **As duas primeiras ficaram 9 dias no `secrets/env` sem chegar ao container.**
 > O `gen-secrets.sh` as gerava, o `env.example` as documentava, e o
@@ -494,11 +602,11 @@ processo com o **nome** da variável no log, nunca o valor.
 >
 > **O `QUESTIONNAIRE_SIGNING_KEY` foi gerado e instalado no `secrets/env` do
 > staging em 2026-11-28**, junto com a mesma chave em `app.server_secrets`
-> (ADR 0014 exige as duas pontas). Ele segue repassado pelo compose e tolerado
-> vazio, de propósito: sem ele o questionário falha ao gravar o resultado, mas
-> o resto do app funciona, e exigi-lo na subida trocaria uma tela quebrada
-> pelo ambiente inteiro fora — produção é outro ambiente, com o seu próprio
-> `secrets/env`.
+> (ADR 0014 exige as duas pontas), e **entrou nas obrigatórias** (#290) quando a
+> produção ainda não existia: o `gen-secrets.sh` a gera para todo ambiente novo,
+> então não há ambiente que a exigência derrube. O app recusa subir sem ela, e a
+> guarda do deploy (`obrigatorias-em-producao.txt`) confere que o compose do
+> servidor a repassa.
 
 `GET /api/healthz` responde `{status, version, db, schema, terms}` com
 `Cache-Control: no-store`, e dá **200 só quando as três sondas passam**:
@@ -676,6 +784,10 @@ só aparece se o próprio layout raiz quebrar. Sem nonce, ela abre sem os script
 o texto aparece, mas o botão de tentar de novo não responde; recarregar resolve.
 
 ## Backup cifrado e restauração (#84)
+
+> **O staging não tem backup, por decisão (01/12/2026):** nele não há dado real, então não se gera, não se envia e não se
+> restaura nada (`BACKUP_DIR` vazio no `vigia`, que então não confere backup). Tudo abaixo vale para a **produção**; o ensaio
+> de backup e restauração do pipeline roda no CI ("Staging de mentira"), não no servidor de staging.
 
 **O par de chaves nasce fora do servidor.** Quem mantém gera na própria máquina:
 
@@ -904,8 +1016,8 @@ systemctl list-timers complexo42-backup.timer   # confere o próximo disparo
 journalctl -u complexo42-backup.service -n 50   # confere a última execução
 ```
 
-Falha gera alerta pela #85; para isso cada script sai com código ≠ 0 em
-qualquer erro.
+Falha gera alerta pelo vigia (abaixo): ele avisa quando o `.age` mais novo passa de 26 h. Cada script
+sai com código ≠ 0 em qualquer erro, para o `journalctl` mostrar a causa.
 
 #### 6. Testar a restauração a partir do Drive
 
@@ -918,6 +1030,135 @@ bom; só o `--do-remoto` prova que a cópia fora da VPS existe, chegou inteira e
 pode ser recuperada — ele baixa o `.age` mais novo do Drive, restaura num
 Postgres descartável e apaga o que baixou no fim.
 
+
+## Vigia e alertas (#85)
+
+Dois olhos, porque o servidor não consegue avisar que caiu:
+
+- **De fora**, o workflow `.github/workflows/vigia-externo.yml` (#367) roda **a cada 15 min** e confere o
+  `/api/healthz` e o certificado de cada ambiente, sem conta nem serviço externo. Pega também o vigia do servidor ter
+  parado. Se algo estiver errado, o job falha e o GitHub manda e-mail **só para quem mexeu por último na linha do `cron`**,
+  não para todos os mantenedores: quem mexer nessa linha passa a receber os alertas. O horário é de melhor esforço (sob
+  carga o Actions atrasa ou pula execuções), e uma queda gera um e-mail por execução.
+- **De dentro**, o `deploy/vigia.sh` roda a cada 5 min e mede: disco ≥ 80% (`/`, onde também ficam os
+  `data/logs`, e a raiz de dados do Docker), memória de cada container ≥ 90% do `mem_limit`, container `unhealthy` ou
+  reiniciando, backup mais novo com mais de 26 h e certificado a menos de 15 dias. Não conseguir medir
+  (Docker fora) também alerta.
+
+**Sem alerta falso:** só na 2ª medição ruim seguida; um e-mail na transição (ALERTA, RESOLVIDO) e um
+LEMBRETE a cada 6 h se o problema continuar. Nunca um e-mail a cada 5 minutos. Tudo vai também para o
+registro (`/var/log/complexo42-vigia/<ambiente>.log`) e para o `journalctl`.
+
+O e-mail sai pelo **mesmo relay SMTP do GoTrue** (as `SMTP_*` do ambiente), por `curl`, com a senha em
+arquivo temporário em `/run` (nunca em argumento). **Com `ALERTA_PARA` vazio, nada é enviado**: o vigia só
+registra. Dá para instalar antes de o remetente existir.
+
+Roda com **usuário próprio**, não como root: o `complexo42-vigia`, no grupo `docker` (para o `docker ps`
+e o `docker stats`), lendo um arquivo **só com as `SMTP_*`**, nunca o `secrets/env` inteiro. O estado, o
+log e o arquivo temporário da senha ficam nos diretórios que o systemd cria para ele; o da senha em
+`/run` (memória), que funciona mesmo com o disco cheio, que é justamente o caso a pegar.
+
+```bash
+# pacotes que o vigia e a rotação usam (o Ubuntu do servidor não traz acl nem logrotate)
+sudo apt install acl logrotate curl openssl
+# uma vez, e a cada mudança do script: cópia à mão, como root
+sudo install -m 0755 deploy/vigia.sh /opt/complexo42/vigia.sh
+sudo useradd --system --no-create-home --shell /usr/sbin/nologin --groups docker complexo42-vigia
+# só as SMTP_* do ambiente, legíveis só pelo vigia
+sudo sh -c 'umask 077; grep "^SMTP_" <dir do deploy>/secrets/env > /etc/complexo42/vigia-<ambiente>.smtp'
+sudo chown complexo42-vigia: /etc/complexo42/vigia-<ambiente>.smtp
+# a pasta dos backups é 700 do root: o vigia só precisa LISTAR (data dos .age), não ler
+sudo setfacl -m u:complexo42-vigia:rx <dir dos backups> <dir dos backups>/diario
+```
+
+```ini
+# /etc/complexo42/vigia-<ambiente>.conf  (root:root, 644: não tem segredo)
+AMBIENTE=<ambiente>
+ESTADO_DIR=/var/lib/complexo42-vigia/<ambiente>
+REGISTRO=/var/log/complexo42-vigia/<ambiente>.log
+ENV_FILE=/etc/complexo42/vigia-<ambiente>.smtp
+DISCOS=/ /var/lib/docker
+PROJETOS=<projeto do Supabase> <projeto do app>
+# vazio: não confere (staging sem backup)
+BACKUP_DIR=<dir dos backups>
+CERT_HOST=<domínio do ambiente>
+# o remetente verificado no relay (passo do Felipe)
+ALERTA_DE=
+# vazio: só registra; vários separados por vírgula
+ALERTA_PARA=
+```
+
+> **Comentário só em linha própria.** O `EnvironmentFile` do systemd não corta comentário no fim da
+> linha: `ALERTA_PARA=  # vazio` vira o valor `# vazio`. O `vigia.sh` recusa valor com `#` (e valor de
+> um item só com espaço) e sai 2; o timer aparece em falha no `systemctl status`.
+
+`DISCOS` não leva `<dir do deploy>/data/logs`: ele fica no mesmo disco de `/`, e o diretório do deploy é
+750 do usuário do deploy, que o vigia não atravessa. Se um dia `data/` for para outro disco, pôr o
+caminho em `DISCOS` e dar a travessia: `sudo setfacl -m u:complexo42-vigia:x <dir do deploy> <dir do deploy>/data`
+e `sudo setfacl -m u:complexo42-vigia:rx <dir do deploy>/data/logs`.
+
+```ini
+# /etc/systemd/system/complexo42-vigia@.service
+[Unit]
+Description=Vigia do Complexo42 (%i)
+[Service]
+Type=oneshot
+User=complexo42-vigia
+Group=complexo42-vigia
+SupplementaryGroups=docker
+EnvironmentFile=/etc/complexo42/vigia-%i.conf
+StateDirectory=complexo42-vigia/%i
+LogsDirectory=complexo42-vigia
+RuntimeDirectory=complexo42-vigia-%i
+ExecStart=/opt/complexo42/vigia.sh
+
+# /etc/systemd/system/complexo42-vigia@.timer
+[Unit]
+Description=Vigia do Complexo42 a cada 5 min (%i)
+[Timer]
+OnBootSec=2min
+OnUnitActiveSec=5min
+[Install]
+WantedBy=timers.target
+```
+
+```bash
+sudo systemctl enable --now complexo42-vigia@<ambiente>.timer
+journalctl -u complexo42-vigia@<ambiente> -n 20    # o que ele viu (também com o disco cheio)
+```
+
+Com o disco cheio, o vigia **não fica mudo**: sem estado gravável, alerta já na 1ª medição ruim; o log
+e o estado falham sem abortar (o estado é gravado por arquivo novo + `mv`, nunca truncado no lugar), e
+tudo sai também no `journalctl`. A troca da senha do relay pede regravar o `.smtp`.
+
+**Rotação dos logs** (pedido da revisão do #103): o `app.log` e o `backup.log` crescem sem limite. No host:
+
+```
+# /etc/logrotate.d/complexo42-<ambiente>
+<dir do deploy>/data/logs/*.log /var/log/complexo42-vigia/*.log {
+  weekly
+  rotate 8
+  compress
+  missingok
+  notifempty
+  copytruncate
+}
+```
+
+### Passos do Felipe (nada disso está feito)
+
+1. **Remetente:** verificar no relay SMTP um endereço de alerta do domínio (ex.: `alertas@…`) e pôr em
+   `ALERTA_DE`; os destinatários vão em `ALERTA_PARA`.
+2. **Vigia externo:** cadastrar o segredo `VIGIA_URLS` no repositório (origens separadas por espaço).
+   Sem ele, o workflow **falha** (um vigia verde que não conferiu nada é pior que nenhum). Com o staging parado de
+   propósito, desative o workflow (`gh workflow disable vigia-externo`) ou tire o staging do segredo.
+
+### Teste (Oracle, no staging)
+
+Derrubar o app (`docker compose … stop app`) e cronometrar: o vigia externo (`gh workflow run vigia-externo` para não esperar
+o agendamento) tem de falhar e mandar o e-mail **na execução seguinte**, em até 15 min. Subir de novo e conferir que a próxima volta a verde. Para o vigia do host,
+encher um disco de teste não é preciso: o `deploy/vigia.test.sh` prova a lógica no CI. No servidor, basta
+conferir no `journalctl -u complexo42-vigia@<ambiente>` que ele registra as medições e que, com `ALERTA_PARA` preenchido, o e-mail chega.
 
 ## Deploy do app (#81)
 
@@ -1044,6 +1285,7 @@ deploy de reescrever o que ele mesmo executa.
 | `/opt/complexo42/bootstrap-coordenacao.sh` e `email-hmac.mjs` | `deploy/` (mesmos nomes) | **cópia à mão, como root** (só no bootstrap, #295) |
 | `/opt/complexo42/questionario-banco.sh` | `deploy/questionario-banco.sh` | **cópia à mão, como root** (#319) |
 | `/opt/complexo42/criar-conta.sh` | `deploy/criar-conta.sh` | **cópia à mão, como root** (#332) |
+| `/opt/complexo42/vigia.sh` | `deploy/vigia.sh` | **cópia à mão, como root** (#85) |
 
 E estes **só existem no servidor** — não têm origem no repositório, então para
 eles a pergunta "está igual à `main`?" não faz sentido:
@@ -1059,12 +1301,12 @@ eles a pergunta "está igual à `main`?" não faz sentido:
 em silêncio: no dia em que um PR tocar um desses scripts, o número aqui passa
 a estar errado — e número errado numa conferência é pior que nenhum. O comando
 abaixo calcula o esperado a partir da `main` e diz **qual** dos dois lados está
-atrasado. **Cobre os seis** scripts de operador: um que ficasse fora da lista
+atrasado. **Cobre os sete** scripts de operador: um que ficasse fora da lista
 seria conferido por ninguém, que é exatamente como a cópia velha do `migra.sh`
 sobreviveu a três PRs.
 
 ```sh
-for f in deploy.sh migra.sh bootstrap-coordenacao.sh email-hmac.mjs questionario-banco.sh criar-conta.sh; do
+for f in deploy.sh migra.sh bootstrap-coordenacao.sh email-hmac.mjs questionario-banco.sh criar-conta.sh vigia.sh; do
   inst=$(sudo md5sum "/opt/complexo42/$f" | cut -c1-12)
   main=$(curl -fsSL "https://raw.githubusercontent.com/felipemaion/Complexo42/main/deploy/$f" | md5sum | cut -c1-12)
   [ "$inst" = "$main" ] && e=ok || e="DESATUALIZADO"
@@ -1076,10 +1318,10 @@ done
 > vazia em vez de dizer o que houve. Num servidor que nunca precisou do
 > bootstrap, `bootstrap-coordenacao.sh` e `email-hmac.mjs` **não existem** — e
 > isso é legítimo. Ler "sem resposta" como "ok" é o erro a evitar: confira se as
-> seis linhas saíram.
+> sete linhas saíram.
 
 O modo não é o mesmo para todos: `deploy.sh`, `migra.sh`,
-`bootstrap-coordenacao.sh`, `questionario-banco.sh` e `criar-conta.sh` são `0755` (executados); `email-hmac.mjs` é `0644`
+`bootstrap-coordenacao.sh`, `questionario-banco.sh`, `criar-conta.sh` e `vigia.sh` são `0755` (executados); `email-hmac.mjs` é `0644`
 (lido pelo `node -e` dentro do container do app, nunca executado no host).
 
 **Isto já custou caro.** O PR que fez o `migra.sh` avisar o PostgREST para

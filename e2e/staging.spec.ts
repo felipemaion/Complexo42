@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
 import type { QuestionnaireConfig } from "../src/modules/questionnaire/domain/schema";
 import { acceptTermIfAsked } from "./accept-term";
@@ -66,7 +66,7 @@ async function signInByEmail(page: Page, request: APIRequestContext, email: stri
 }
 
 /** Login → termo → questionário → casa → perfil, pela interface. */
-async function joinThroughQuestionnaire(page: Page, request: APIRequestContext, email: string, name: string, baseURL: string): Promise<void> {
+async function joinThroughQuestionnaire(page: Page, request: APIRequestContext, email: string, name: string, baseURL: string): Promise<string> {
   await signInByEmail(page, request, email);
   await acceptTermIfAsked(page);
   await expect(page).toHaveURL(`${baseURL}/casa`);
@@ -84,18 +84,63 @@ async function joinThroughQuestionnaire(page: Page, request: APIRequestContext, 
   await page.getByTestId("continue-link").click();
   await expect(page).toHaveURL(`${baseURL}/perfil`);
   await page.getByLabel("Seu nome").fill(name);
-  await page.getByLabel("Seu WhatsApp, com DDD").fill(`11 9${String(Date.now()).slice(-8)}`);
+  // Devolve o trecho do WhatsApp digitado (9 + 8 dígitos): a varredura de dados em claro o procura no banco (#155).
+  const whatsapp = `9${String(Date.now()).slice(-8)}`;
+  await page.getByLabel("Seu WhatsApp, com DDD").fill(`11 ${whatsapp}`);
   await chooseCity(page, "São Paulo");
   await page.getByRole("button", { name: "Salvar meus dados" }).click();
   await expect(page).toHaveURL(`${baseURL}/inicio?salvo=1`);
+  return whatsapp;
 }
+
+// #156: o nome da segunda pessoa é um payload de XSS (o nome aceita qualquer texto de 2 a 80 caracteres). Nas telas
+// da coordenação ele tem de aparecer como TEXTO: nenhum diálogo, nenhum script e nenhum elemento do payload.
+const XSS_NAME = 'Pessoa <img src=x onerror="window.__xss=1">';
+
+/** Registra os diálogos que abrirem na página, para o teste conferir que nenhum abriu. */
+function watchDialogs(page: Page): string[] {
+  const opened: string[] = [];
+  page.on("dialog", (dialog) => {
+    opened.push(dialog.message());
+    void dialog.dismiss();
+  });
+  return opened;
+}
+
+async function expectInert(page: Page, dialogs: string[]) {
+  expect(dialogs, "nenhum diálogo pode abrir").toEqual([]);
+  expect(await page.evaluate(() => (window as unknown as { __xss?: number }).__xss), "o script do payload não pode rodar").toBeUndefined();
+  await expect(page.locator("img[src='x']"), "o <img> do payload não pode entrar na página").toHaveCount(0);
+}
+
+// #86: o kong.yml não tem mais CORS. O Google é navegação (GET + 302), não fetch: /entrar → /auth/google →
+// <site>/auth/v1/authorize (proxy → kong → GoTrue) → accounts.google.com, sem sair para o Google. O link por e-mail
+// (/auth/v1/verify) passa pelo mesmo caminho no teste do fluxo inteiro, abaixo.
+test("Google pela borda: /auth/google → /auth/v1/authorize → accounts.google.com com o callback do site", async ({ page, request }) => {
+  await page.goto("/entrar");
+  await expect(page.getByRole("button", { name: "Entrar com Google" })).toBeVisible();
+  // A cadeia de redirecionamentos que o navegador segue, passo a passo (o Playwright não intercepta o salto para
+  // outro domínio). Nenhum passo pode dar 404 (kong.yml) e o último tem de ir ao Google, sem sair daqui.
+  let url = `${SITE}/auth/google`;
+  for (let i = 0; i < 5 && new URL(url).hostname !== "accounts.google.com"; i++) {
+    const res = await request.get(url, { maxRedirects: 0 });
+    expect(res.status(), `${url} redireciona`).toBeGreaterThanOrEqual(300);
+    expect(res.status(), `${url} redireciona`).toBeLessThan(400);
+    url = new URL(res.headers()["location"] ?? "", url).toString();
+  }
+  const google = new URL(url);
+  expect(google.hostname).toBe("accounts.google.com");
+  expect(google.searchParams.get("client_id")).toBe("ci-de-mentira.apps.googleusercontent.com");
+  expect(google.searchParams.get("redirect_uri")).toBe(`${SITE}/auth/v1/callback`);
+});
 
 test("banco novo: bootstrap → login → termo → questionário → casa → a coordenação autoriza e vê o resultado", async ({ browser, request, baseURL }) => {
   test.setTimeout(300_000);
   // Banco novo, ninguém pode autorizar ninguém: o operador põe o e-mail da coordenação na lista.
   expect(bootstrapCoordination()).toContain("ainda precisa entrar");
   const coordinator = await (await browser.newContext()).newPage();
-  await joinThroughQuestionnaire(coordinator, request, coordinatorEmail, "Coordenação Staging", baseURL!);
+  const coordinatorDialogs = watchDialogs(coordinator);
+  const coordinatorWhatsapp = await joinThroughQuestionnaire(coordinator, request, coordinatorEmail, "Coordenação Staging", baseURL!);
   // Com perfil e casa, o mesmo comando do operador dá o papel de gestora da raiz.
   expect(bootstrapCoordination()).toContain("concedido");
 
@@ -106,12 +151,75 @@ test("banco novo: bootstrap → login → termo → questionário → casa → a
   await expect(coordinator.getByTestId("allowlist-add-done")).toHaveText("Adicionado");
 
   const member = await (await browser.newContext()).newPage();
-  await joinThroughQuestionnaire(member, request, memberEmail, "Pessoa Staging", baseURL!);
+  const memberDialogs = watchDialogs(member);
+  const memberWhatsapp = await joinThroughQuestionnaire(member, request, memberEmail, XSS_NAME, baseURL!);
+  await expectInert(member, memberDialogs);
+
+  // Os trechos que digitamos, para o scripts/staging-ci/varredura.sh procurar em claro no banco (#155). Só dado fictício, em
+  // arquivo do diretório temporário do job; sem a variável (fora do script do job) não grava nada.
+  if (process.env.E2E_STAGING_TRECHOS_FILE) {
+    writeFileSync(
+      process.env.E2E_STAGING_TRECHOS_FILE,
+      [`claro:${XSS_NAME}`, "claro:Coordenação Staging", `claro:${memberWhatsapp}`, `claro:${coordinatorWhatsapp}`, `email:${coordinatorEmail}`, `email:${memberEmail}`].join("\n") + "\n",
+      { mode: 0o600 },
+    );
+  }
 
   // A coordenação nacional vê os resultados do banco novo: o dela (#318) e o da pessoa.
   await coordinator.goto("/coordenacao/casas/resultados");
   const results = coordinator.locator('a[href^="/coordenacao/casas/resultados/"]');
   await expect(results).toHaveCount(2);
+  // O nome da 2ª pessoa (o payload) aparece na lista como TEXTO, sem executar nada. Sem os estados por migration (#365) a
+  // coordenação não lia o nome de ninguém além do dela, e a linha mostrava "sem nome".
+  await expect(coordinator.getByTestId("result-row").filter({ hasText: XSS_NAME })).toHaveCount(1);
+  await expectInert(coordinator, coordinatorDialogs);
   await results.first().click();
   await expect(coordinator.getByTestId("result-totem")).toHaveText(/^.+ \([A-Z]{2}\)$/);
+  await expectInert(coordinator, coordinatorDialogs);
+  // E nas outras telas da coordenação que listam pessoas.
+  for (const path of ["/coordenacao/pessoas", "/coordenacao/espera"]) {
+    await coordinator.goto(path);
+    await expectInert(coordinator, coordinatorDialogs);
+  }
+
+  // #155: exportar, excluir e varrer de novo. Antes de excluir, o banco inteiro sem o texto em claro das duas pessoas; o
+  // script devolve só `esquema.tabela.coluna` (nunca o valor), e o teste falha com esse resultado.
+  const trechosFile = process.env.E2E_STAGING_TRECHOS_FILE;
+  const scan = () => {
+    if (trechosFile) execFileSync("bash", ["scripts/staging-ci/varredura.sh", trechosFile], { env: { ...process.env, DB: DB_CONTAINER }, encoding: "utf8" });
+  };
+  scan();
+
+  // "Baixar meus dados": o arquivo da 2ª pessoa traz o nome dela (decifrado só na resposta), e nada da coordenação.
+  await member.goto("/inicio");
+  const [file] = await Promise.all([member.waitForEvent("download"), member.getByRole("button", { name: "Baixar meus dados" }).click()]);
+  const chunks: Buffer[] = [];
+  for await (const chunk of await file.createReadStream()) chunks.push(chunk as Buffer);
+  const exported = Buffer.concat(chunks).toString("utf8");
+  const data = JSON.parse(exported);
+  expect(data.perfil.nome).toBe(XSS_NAME);
+  expect(data.conta.emailDeLogin).toBe(memberEmail);
+  expect(data.contato.whatsapp).toContain(memberWhatsapp);
+  for (const other of [coordinatorEmail, "Coordenação Staging", coordinatorWhatsapp]) expect(exported).not.toContain(other);
+
+  // "Excluir minha conta": a 2ª pessoa se exclui pela interface (login de menos de 10 minutos, a palavra EXCLUIR).
+  await member.goto("/excluir-conta");
+  await member.getByLabel(/escreva EXCLUIR/).fill("EXCLUIR");
+  await member.getByRole("button", { name: "Excluir minha conta para sempre" }).click();
+  await expect(member).toHaveURL(`${baseURL}/conta-excluida`);
+  await expectInert(member, memberDialogs);
+
+  // A coordenação passa a ver só o resultado dela, e nada da pessoa excluída sobra no banco: nem em `auth.*` (o e-mail agora
+  // também não pode estar lá). A varredura do job (scripts/staging-ci.sh) roda de novo, com este arquivo.
+  await coordinator.goto("/coordenacao/casas/resultados");
+  await expect(coordinator.locator('a[href^="/coordenacao/casas/resultados/"]')).toHaveCount(1);
+  await expect(coordinator.getByTestId("result-row").filter({ hasText: XSS_NAME })).toHaveCount(0);
+  if (trechosFile) {
+    writeFileSync(
+      trechosFile,
+      [`claro:${XSS_NAME}`, `claro:${memberWhatsapp}`, `claro:${memberEmail}`, "claro:Coordenação Staging", `claro:${coordinatorWhatsapp}`, `email:${coordinatorEmail}`].join("\n") + "\n",
+      { mode: 0o600 },
+    );
+  }
+  scan();
 });

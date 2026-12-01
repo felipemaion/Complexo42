@@ -82,6 +82,8 @@ mostra_logs() {
   echo "--- app (fim) ---"; docker logs --tail 60 "$APP" 2>&1 || true
   echo "--- banco (erros) ---"; docker logs "$DB" 2>&1 | grep -E 'ERROR|FATAL' | tail -30 || true
   echo "--- auth (fim) ---"; docker logs --tail 20 "$PROJ-auth-1" 2>&1 || true
+  echo "--- rest (fim) ---"; docker logs --tail 20 "$PROJ-rest-1" 2>&1 || true
+  echo "--- kong (fim) ---"; docker logs --tail 30 "$PROJ-kong-1" 2>&1 || true
 }
 
 monta_e_testa() {
@@ -119,6 +121,11 @@ monta_e_testa() {
   define APP_ALIAS "$PROJ-app"
   define SUPABASE_NETWORK "${PROJ}_interna"
   define QUESTIONNAIRE_PATH /app/questionario/questionnaire.json
+  # Google com credencial de mentira (#86): o teste só segue a navegação até o accounts.google.com,
+  # passando pelo proxy e pelo kong.yml (sem CORS); nada sai para o Google de verdade.
+  define GOOGLE_ENABLED true
+  define GOOGLE_CLIENT_ID ci-de-mentira.apps.googleusercontent.com
+  define GOOGLE_CLIENT_SECRET segredo-de-mentira-do-ci
 
   etapa supabase "compose do Supabase com o deploy/initdb (banco vazio)"
   sb up -d --wait --wait-timeout 300 db auth rest kong
@@ -159,6 +166,35 @@ monta_e_testa() {
   # Vindas de fora (com X-Forwarded-For), as rotas sensíveis do Auth dão 404 pelo kong.yml (ADR 0018 §3).
   # O que o proxy publica é do runbook do servidor; aqui só se mede o kong.yml, que é do repositório.
   [ "$(curl -s -o /dev/null -w '%{http_code}' -X POST "$SITE/auth/v1/otp")" = 404 ] || { echo "o /auth/v1/otp responde de fora"; return 1; }
+  etapa cabecalhos "scripts/check-headers.sh: CSP, cookies, sem CORS e varreduras (#86)"
+  bash "$RAIZ/scripts/check-headers.sh" "$SITE" || return 1
+
+  # Senhas por papel num banco que já existe (#95): o volume novo passa no --conferir; um volume
+  # "antigo" (postgres com login) reprova; o --aplicar conserta; a rotação mantém o app saudável e a
+  # senha antiga deixa de entrar.
+  # Só na montagem normal: os revertidos têm de falhar na etapa deles, e um banco propositalmente
+  # quebrado (pgcrypto em public) não deixa o rest recriado subir, com qualquer senha.
+  if [ -z "$REVERTER" ]; then
+    etapa senhas "deploy/senhas-papeis.sh: conferir, aplicar e rotacionar"
+    local senhas=(env COMPOSE_FILE="$DIR/docker-compose.supabase.yml" ENV_FILE="$ENV_FILE" SUPABASE_PROJETO="$PROJ")
+    "${senhas[@]}" bash "$RAIZ/deploy/senhas-papeis.sh" --conferir || return 1
+    printf '%s\n' "alter role postgres with login password 'volume-antigo';" \
+      | sb exec -T db psql -X -q -v ON_ERROR_STOP=1 -U supabase_admin -d postgres
+    if "${senhas[@]}" bash "$RAIZ/deploy/senhas-papeis.sh" --conferir > /dev/null; then
+      echo "o --conferir não reprovou o postgres com login"; return 1
+    fi
+    "${senhas[@]}" bash "$RAIZ/deploy/senhas-papeis.sh" --aplicar || return 1
+    local antiga; antiga=$(sed -n 's/^AUTHENTICATOR_PASSWORD=//p' "$ENV_FILE")
+    "${senhas[@]}" SAUDE_CMD="curl -fsS $SITE/api/healthz" bash "$RAIZ/deploy/senhas-papeis.sh" --rotacionar AUTHENTICATOR_PASSWORD \
+      || { curl -sS "$SITE/api/healthz" || true; echo; mostra_logs; return 1; }
+    [ "$(sed -n 's/^AUTHENTICATOR_PASSWORD=//p' "$ENV_FILE")" != "$antiga" ] || { echo "a senha do arquivo não mudou"; return 1; }
+    curl -fsS "$SITE/api/healthz" > /dev/null || { echo "o app não ficou saudável depois da rotação"; return 1; }
+    # Comportamento documentado (OPERACAO.md): depois da rotação o db fica pendente de recriação, e é o
+    # ensaio do deploy que barra. Se um dia isto deixar de acontecer, o aviso e o documento mudam juntos.
+    local ensaio; ensaio=$(sb up -d --dry-run 2>&1 | grep -F -- "$DB" || true)
+    grep -Eq 'Recreat' <<< "$ensaio" \
+      || { echo "depois da rotação o ensaio não lista o db para recriar (o documento diz que lista):"; printf '%s\n' "$ensaio"; return 1; }
+  fi
 
   # Cadastro fechado no servidor (GOTRUE_DISABLE_SIGNUP): quem não tem conta não entra. O operador
   # cria as contas pelo deploy/criar-conta.sh (#332), como manda a receita do bootstrap; a chave de
@@ -173,6 +209,7 @@ monta_e_testa() {
   etapa e2e "caminho inteiro no navegador (e2e/staging.spec.ts)"
   if ! (cd "$RAIZ" && E2E_STAGING_URL=$SITE E2E_STAGING_MAILPIT_URL=http://127.0.0.1:$PORTA_MAILPIT \
         E2E_STAGING_APP_CONTAINER=$APP E2E_STAGING_DB_CONTAINER=$DB E2E_STAGING_EMAIL=$email E2E_STAGING_MEMBER_EMAIL=$email_pessoa \
+        E2E_STAGING_TRECHOS_FILE=$DIR/trechos \
         npx playwright test -c playwright.staging.config.ts); then
     mostra_logs; return 1
   fi
@@ -181,6 +218,20 @@ monta_e_testa() {
   # O par age é DESCARTÁVEL: nasce no diretório temporário do job (apagado na limpeza), a chave
   # privada só é lida pelo age, por caminho, e nada dela vai para log, saída ou artefato.
   [ -n "$REVERTER" ] && return 0
+
+  # Dado pessoal em claro (#155): o que o E2E digitou (nome, WhatsApp, e-mail) não pode estar em nenhuma coluna do banco, e toda
+  # coluna *_enc tem a forma cifrada. O `$DIR/trechos` nasce no diretório temporário do job (apagado na limpeza); a saída traz só
+  # esquema.tabela.coluna, nunca o valor, e nenhum dump é feito.
+  etapa varredura "dado pessoal em claro no banco (scripts/staging-ci/varredura.sh)"
+  DB=$DB bash "$RAIZ/scripts/staging-ci/varredura.sh" "$DIR/trechos"
+  # A varredura morde: um texto em claro plantado numa coluna comum TEM de ser achado (e a tabela de prova some).
+  psql_db -q -c "create table public.varredura_prova (t text); insert into public.varredura_prova values ('Prova De Texto Em Claro 7391')" > /dev/null
+  printf 'claro:Prova De Texto Em Claro 7391\n' > "$DIR/trechos-prova"
+  if DB=$DB bash "$RAIZ/scripts/staging-ci/varredura.sh" "$DIR/trechos-prova" > "$DIR/prova.saida" 2>&1; then
+    echo "ERRO: a varredura não achou um texto em claro plantado"; return 1
+  fi
+  grep -q 'public.varredura_prova.t' "$DIR/prova.saida" || { echo "ERRO: a varredura não apontou a coluna plantada"; return 1; }
+  psql_db -q -c "drop table public.varredura_prova" > /dev/null
   etapa backup "deploy/backup.sh e deploy/restore-test.sh (par age descartável)"
   command -v age-keygen > /dev/null || { echo "sem age-keygen no runner"; return 1; }
   local chave="$DIR/chave-age-descartavel" publica arq
@@ -189,8 +240,8 @@ monta_e_testa() {
   COMPOSE_FILE="$DIR/docker-compose.supabase.yml" ENV_FILE="$ENV_FILE" PROJECT_DIR="$DIR" \
     BACKUP_DIR="$DIR/backups" AGE_RECIPIENT="$publica" bash "$RAIZ/deploy/backup.sh"
   arq=$(ls -1t "$DIR"/backups/diario/*.age | head -n1)
-  # O que o E2E deixou: 2 perfis, 2 casas aceitas, 1 papel (a coordenação), a raiz e os municípios.
-  MINIMOS="perfis=2 casas=2 papeis=1 unidades=1 municipios=5000" REGISTRO="$DIR/backup.log" \
+  # O que o E2E deixou: 1 perfil e 1 casa aceita (a 2ª pessoa se excluiu, #155), 1 papel (a coordenação), a raiz e os municípios.
+  MINIMOS="perfis=1 casas=1 papeis=1 unidades=1 municipios=5000" REGISTRO="$DIR/backup.log" \
     INITDB_DIR="$DIR/initdb" bash "$RAIZ/deploy/restore-test.sh" "$arq" "$chave"
   # A conferência morde: um mínimo impossível TEM de reprovar.
   if MINIMOS="perfis=999999" INITDB_DIR="$DIR/initdb" bash "$RAIZ/deploy/restore-test.sh" "$arq" "$chave" > /dev/null 2>&1; then

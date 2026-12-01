@@ -1,7 +1,7 @@
 // Única porta para cifrar, decifrar e indexar dado pessoal (ADR 0003, AGENTS R13).
 // `server-only`: o build do Next falha se um Client Component importar este módulo.
 import "server-only";
-import { decryptWith, emailBlindIndexWith, encryptWith, reencryptWith, whatsappBlindIndexWith, type FieldContext } from "./field";
+import { academyYearBlindIndexWith, decryptWith, emailBlindIndexWith, encryptWith, reencryptWith, whatsappBlindIndexWith, type FieldContext } from "./field";
 import { getEnv } from "../env";
 import { FieldCryptoError } from "./errors";
 import { getKeyring } from "./keys";
@@ -28,6 +28,11 @@ export async function reencryptField(value: string, context: FieldContext): Prom
 /** `whatsapp_hmac`: HMAC-SHA256 em hex de "wa:" + WhatsApp em E.164. */
 export async function whatsappBlindIndex(whatsappE164: string): Promise<string> {
   return whatsappBlindIndexWith(await getKeyring(), whatsappE164);
+}
+
+/** `profile_academy_years.year_hmac`: HMAC-SHA256 em hex de "ay:" + id da pessoa + ":" + ano (#397). */
+export async function academyYearBlindIndex(profileId: string, year: number): Promise<string> {
+  return academyYearBlindIndexWith(await getKeyring(), profileId, year);
 }
 
 /** `access_allowlist.email_hmac`: HMAC-SHA256 em hex de "em:" + e-mail em minúsculas e sem espaços. */
