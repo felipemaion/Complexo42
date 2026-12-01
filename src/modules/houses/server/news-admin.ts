@@ -51,7 +51,8 @@ export async function readNewsUnits(client: HouseClient, userId: string): Promis
     .is("revoked_at", null);
   const mine = roles.error ? null : roleRows.safeParse(roles.data);
   if (!mine?.success || mine.data.length === 0) return [];
-  const all = await client.from("units").select("id,name,path").order("path", { ascending: true });
+  // Só as ativas: `publish_news` recusa a arquivada, e a mensagem de "sem permissão" enganaria.
+  const all = await client.from("units").select("id,name,path").eq("status", "active").order("path", { ascending: true });
   const rows = all.error ? null : unitRows.safeParse(all.data);
   if (!rows?.success) return [];
   const roots = mine.data.map((row) => row.unit.path);
@@ -60,18 +61,26 @@ export async function readNewsUnits(client: HouseClient, userId: string): Promis
     .map(({ id, name }) => ({ id, name }));
 }
 
-const newsRows = z.array(z.object({ id: z.string(), unit_id: z.string(), title: z.string(), published_at: z.string(), expires_at: z.string().nullable() }));
+const newsRows = z.array(
+  z.object({ id: z.string(), unit_id: z.string(), unit_name: z.string(), title: z.string(), published_at: z.string(), expires_at: z.string().nullable() }),
+);
 
-export type ManagedNews = { id: string; unitId: string; title: string; publishedAt: string; expiresAt: string | null };
+export type ManagedNews = { id: string; unitId: string; unitName: string; title: string; publishedAt: string; expiresAt: string | null };
 
-/** As novidades que a RLS deixa a pessoa ver (as ativas do nível dela e de cima), as mais novas primeiro. */
+/**
+ * As novidades no ar da unidade do gestor e das de baixo, pelo ESCOPO DE GESTOR (função `list_managed_news` do banco): é o que
+ * ele pode arquivar. Não é a leitura dos membros, que não mostra o que ele publicou numa equipe onde não é membro.
+ */
 export async function readManagedNews(client: HouseClient): Promise<ManagedNews[]> {
-  const { data, error } = await client
-    .from("news")
-    .select("id,unit_id,title,published_at,expires_at")
-    .order("published_at", { ascending: false })
-    .limit(50);
+  const { data, error } = await client.rpc("list_managed_news", {});
   const rows = error ? null : newsRows.safeParse(data);
   if (!rows?.success) return [];
-  return rows.data.map((row) => ({ id: row.id, unitId: row.unit_id, title: row.title, publishedAt: row.published_at, expiresAt: row.expires_at }));
+  return rows.data.map((row) => ({
+    id: row.id,
+    unitId: row.unit_id,
+    unitName: row.unit_name,
+    title: row.title,
+    publishedAt: row.published_at,
+    expiresAt: row.expires_at,
+  }));
 }

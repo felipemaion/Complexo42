@@ -18,7 +18,7 @@ function day(iso: string): string {
 }
 
 // Publicar e arquivar novidades da página inicial (#307). Quem tem papel de gestor vê a tela; quem não tem recebe 404.
-// Conforto, não segurança (R15): `publish_news` e `archive_news` conferem o escopo no banco.
+// Conforto, não segurança (R15): `publish_news` e `archive_news` conferem o escopo no banco. A lista é a do escopo de gestor.
 export default async function NewsAdminPage({ searchParams }: Readonly<{ searchParams: Promise<{ erro?: string; ok?: string }> }>) {
   const { user, client } = await requireUserClient();
   const menu = await readCoordinationMenu(client, user.id);
@@ -27,7 +27,6 @@ export default async function NewsAdminPage({ searchParams }: Readonly<{ searchP
   const query = await searchParams;
   const [units, news] = await Promise.all([readNewsUnits(houseClient, user.id), readManagedNews(houseClient)]);
   const text = instance.news.admin;
-  const unitName = new Map(units.map((unit) => [unit.id, unit.name]));
   const error = errorKeys.find((key): key is ErrorKey => key === query.erro);
   return (
     <PageShell width="form">
@@ -105,7 +104,7 @@ export default async function NewsAdminPage({ searchParams }: Readonly<{ searchP
               <li key={item.id} className={cardClass()} data-testid="news-admin-item">
                 <p className="text-lg font-bold">{item.title}</p>
                 <p className="text-base text-ink-muted">
-                  {[unitName.get(item.unitId), day(item.publishedAt), item.expiresAt ? `até ${day(item.expiresAt)}` : null].filter(Boolean).join(" · ")}
+                  {[item.unitName, day(item.publishedAt), item.expiresAt ? `até ${day(item.expiresAt)}` : null].filter(Boolean).join(" · ")}
                 </p>
                 <form action={archiveNewsAction}>
                   <input type="hidden" name="id" value={item.id} />
