@@ -98,6 +98,13 @@ describe("readNewsUnits (as unidades onde a pessoa pode publicar)", () => {
     expect(f.reads[0]?.filters).toEqual(expect.arrayContaining([["eq", "profile_id", ME], ["eq", "role", "manager"], ["is", "revoked_at", null]]));
   });
 
+  it("só pede unidades ativas (o banco recusa publicar em arquivada)", async () => {
+    const f = fake({ role_assignments: roles, units });
+    await readNewsUnits(f.client, ME);
+    expect(f.reads[1]).toMatchObject({ table: "units" });
+    expect(f.reads[1]?.filters).toEqual(expect.arrayContaining([["eq", "status", "active"]]));
+  });
+
   it("sem papel de gestor, lista vazia (e nem lê as unidades)", async () => {
     const f = fake({ role_assignments: { data: [] }, units });
     expect(await readNewsUnits(f.client, ME)).toEqual([]);
@@ -110,15 +117,20 @@ describe("readNewsUnits (as unidades onde a pessoa pode publicar)", () => {
   });
 });
 
-describe("readManagedNews", () => {
-  it("lê as novidades visíveis, as mais novas primeiro, com o nome da unidade", async () => {
-    const f = fake({
-      news: { data: [{ id: U1, unit_id: U2, title: "T", published_at: "2026-11-28T10:00:00Z", expires_at: null }] },
-    });
-    expect(await readManagedNews(f.client)).toEqual([{ id: U1, unitId: U2, title: "T", publishedAt: "2026-11-28T10:00:00Z", expiresAt: null }]);
-    expect(f.reads[0]?.filters).toEqual(expect.arrayContaining([["order", "published_at", { ascending: false }], ["limit", 50]]));
+describe("readManagedNews (a lista de gestão vem do escopo de gestor, pela função do banco)", () => {
+  const row = { id: U1, unit_id: U2, unit_name: "Equipe 2", title: "T", published_at: "2026-11-28T10:00:00Z", expires_at: null };
+
+  it("chama list_managed_news e devolve a unidade com o nome", async () => {
+    const f = fake({}, { data: [row] });
+    expect(await readManagedNews(f.client)).toEqual([
+      { id: U1, unitId: U2, unitName: "Equipe 2", title: "T", publishedAt: "2026-11-28T10:00:00Z", expiresAt: null },
+    ]);
+    expect(f.rpcCalls).toEqual([{ fn: "list_managed_news", args: {} }]);
+    expect(f.reads).toEqual([]);
   });
-  it("erro de leitura: lista vazia", async () => {
-    expect(await readManagedNews(fake({ news: { error: { code: "XX" } } }).client)).toEqual([]);
+  it("erro ou forma inesperada: lista vazia", async () => {
+    expect(await readManagedNews(fake({}, { error: { code: "XX" } }).client)).toEqual([]);
+    expect(await readManagedNews(fake({}, { data: [{ id: 1 }] }).client)).toEqual([]);
+    expect(await readManagedNews(fake({}, { data: null }).client)).toEqual([]);
   });
 });
