@@ -438,7 +438,7 @@ Depois do deploy, o passo lê a origem do **secret `SITE_URL` de cada environmen
 (`staging`, `production`; `https://<domínio>`, sem barra). É secret, e não variável,
 porque o log do Actions é público: o passo mascara a origem e o host antes do
 primeiro `curl`, e o script não imprime nenhum dos dois. Sem o secret, o deploy
-fica vermelho. O script respeita a Cloudflare: o 403 do WAF conta como bloqueio, e
+de staging fica vermelho; o de produção (ainda sem domínio) só avisa e pula. O script respeita a Cloudflare: o 403 do WAF conta como bloqueio, e
 ele faz uma única requisição em `/auth/v1` e nenhum POST em `/entrar`. Se o
 `/auth/v1` responder 429, o CORS não foi conferido e o passo reprova.
 

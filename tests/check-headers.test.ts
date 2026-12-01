@@ -113,7 +113,7 @@ describe("passo dos cabeçalhos no deploy.yml", () => {
   });
 
   it("falha alto sem o SITE_URL e mascara origem e host antes de qualquer curl", () => {
-    const falta = passo.indexOf('[ -n "$SITE_URL" ] ||');
+    const falta = passo.indexOf('[ -z "$SITE_URL" ]');
     const mascara = passo.indexOf("::add-mask::");
     expect(falta).toBeGreaterThan(-1);
     expect(mascara).toBeGreaterThan(falta);
@@ -123,7 +123,7 @@ describe("passo dos cabeçalhos no deploy.yml", () => {
 
   // Produção ainda sem domínio (#376): pula com aviso, sem quebrar o deploy; no staging, falta é erro.
   it("sem SITE_URL, avisa e pula em production e falha nos outros ambientes", () => {
-    const falta = passo.slice(passo.indexOf('[ -n "$SITE_URL" ] ||'), passo.indexOf("::add-mask::"));
+    const falta = passo.slice(passo.indexOf('[ -z "$SITE_URL" ]'), passo.indexOf("::add-mask::"));
     expect(falta).toMatch(/production[\s\S]*::warning::[\s\S]*exit 0/);
     expect(falta).toMatch(/::error::falta o secret SITE_URL[\s\S]*exit 1/);
   });
