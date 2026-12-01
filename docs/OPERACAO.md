@@ -432,7 +432,17 @@ cookies (`HttpOnly`, `SameSite=Lax`, `Secure`), nenhum CORS em `/auth/v1` e
 nenhum 200 em `/.env`, `/.git`, `/wp-*` e `/phpmyadmin`. No app, os limites das
 ações sensíveis estão no banco: ver contato (pessoas por hora), exportar (5 por
 hora) e autorizar e-mail à mão (30 a cada 10 minutos por gestor), todos contados
-no `audit_log`. O resto é configuração fora do repositório, **ainda não aplicada**:
+no `audit_log`.
+
+Depois do deploy, o passo lê a origem do **secret `SITE_URL` de cada environment**
+(`staging`, `production`; `https://<domínio>`, sem barra). É secret, e não variável,
+porque o log do Actions é público: o passo mascara a origem e o host antes do
+primeiro `curl`, e o script não imprime nenhum dos dois. Sem o secret, o deploy
+fica vermelho. O script respeita a Cloudflare: o 403 do WAF conta como bloqueio, e
+ele faz uma única requisição em `/auth/v1` e nenhum POST em `/entrar`. Se o
+`/auth/v1` responder 429, o CORS não foi conferido e o passo reprova.
+
+O resto é configuração fora do repositório. Os passos 1 e 2 foram aplicados em 01/12/2026:
 
 ### Passos do Felipe (painel da Cloudflare, por zona)
 

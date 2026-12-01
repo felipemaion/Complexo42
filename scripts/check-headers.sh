@@ -4,6 +4,8 @@
 # Roda no "staging de mentira" (scripts/staging-ci.sh) e, depois do deploy, contra o staging de verdade.
 # Fora da imagem (scripts/ está no .dockerignore): mudar este arquivo não exige reinstalar o deploy.sh.
 # Sai com 1 se algum item falhar; cada linha diz o que foi conferido.
+# Nenhuma linha leva o host (#376): o log do Actions é público. Por isso o curl roda sem -S e as
+# mensagens citam só o caminho.
 set -u
 site=${1:?uso: check-headers.sh <url do site>}
 site=${site%/}
@@ -13,14 +15,14 @@ erro() { echo "ERRO: $1"; falhou=1; }
 
 # Cabeçalhos de uma resposta, um por linha, nome em minúsculas, sem \r.
 cabecalhos() {
-  curl -sS -o /dev/null -D - --max-time 15 "$@" | tr -d '\r' \
+  curl -s -o /dev/null -D - --max-time 15 "$@" | tr -d '\r' \
     | awk 'BEGIN { FS = OFS = ":" } NF > 1 { $1 = tolower($1) } { print }'
 }
 valor() { grep "^$1:" | head -n1 | sed -E 's/^[^:]+:[[:space:]]*//'; }
 nonce() { printf '%s' "$1" | grep -oE "'nonce-[^']+'" | head -n1; }
 
 pagina=$(cabecalhos "$site/entrar")
-[ -n "$pagina" ] || { echo "ERRO: $site/entrar não respondeu"; exit 1; }
+[ -n "$pagina" ] || { echo "ERRO: /entrar não respondeu"; exit 1; }
 
 csp=$(printf '%s\n' "$pagina" | valor content-security-policy)
 if [ -z "$csp" ]; then
@@ -80,15 +82,20 @@ else
 fi
 
 # Sem CORS no Auth (kong.yml, #86): um site qualquer não recebe Access-Control-Allow-Origin.
-acao=$(cabecalhos -X OPTIONS -H 'Origin: https://site-qualquer.example' -H 'Access-Control-Request-Method: POST' \
-  "$site/auth/v1/settings" | valor access-control-allow-origin)
-if [ -z "$acao" ]; then ok "sem CORS em /auth/v1"; else erro "/auth/v1 devolve Access-Control-Allow-Origin: $acao"; fi
+# Um 429 (rate limit da Cloudflare em /auth/v1) viria sem o cabeçalho e passaria sem conferir nada.
+preflight=$(cabecalhos -X OPTIONS -H 'Origin: https://site-qualquer.example' -H 'Access-Control-Request-Method: POST' \
+  "$site/auth/v1/settings")
+status=$(printf '%s\n' "$preflight" | head -n1 | awk '{print $2}')
+acao=$(printf '%s\n' "$preflight" | valor access-control-allow-origin)
+if [ -z "$status" ] || [ "$status" = 429 ]; then
+  erro "/auth/v1 respondeu ${status:-nada}: o CORS não foi conferido"
+elif [ -z "$acao" ]; then ok "sem CORS em /auth/v1"; else erro "/auth/v1 devolve Access-Control-Allow-Origin: $acao"; fi
 
 # Varreduras comuns não podem achar nada (no servidor, a Cloudflare bloqueia antes; aqui basta não dar 200).
 for caminho in /.env /.git/config /wp-login.php /phpmyadmin/; do
-  codigo=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 15 "$site$caminho" || true)
+  codigo=$(curl -s -o /dev/null -w '%{http_code}' --max-time 15 "$site$caminho" || true)
   if [ "$codigo" != 200 ] && [ "$codigo" != 000 ] && [ -n "$codigo" ]; then ok "$caminho -> $codigo"; else erro "$caminho -> $codigo"; fi
 done
 
-[ "$falhou" = 0 ] && echo "cabeçalhos de $site conferidos"
+[ "$falhou" = 0 ] && echo "cabeçalhos conferidos"
 exit "$falhou"

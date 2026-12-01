@@ -127,13 +127,18 @@ jobs:
       # Cabeçalhos de segurança de fora, como o navegador vê (#86): CSP com nonce, Permissions-Policy, HSTS,
       # cookies, nenhum CORS em /auth/v1 e nenhum 200 nas varreduras comuns. O script vem do repositório
       # (público) no mesmo commit, sem checkout e sem token. Falhou: o deploy já está no ar, mas o job fica
-      # vermelho para alguém olhar. O endereço é a variável SITE_URL do environment.
+      # vermelho para alguém olhar. O endereço é o secret SITE_URL do environment (https://<domínio>, sem
+      # barra): secret, e não vars, porque o log do Actions é público e só secret sai mascarado (#376). O
+      # host sozinho não é o valor do secret, então também vai para a máscara, antes de qualquer curl.
       - name: Conferir os cabeçalhos de segurança
         env:
-          SITE_URL: ${{ vars.SITE_URL }}
+          SITE_URL: ${{ secrets.SITE_URL }}
           SCRIPT_URL: https://raw.githubusercontent.com/${{ github.repository }}/${{ github.sha }}/scripts/check-headers.sh
         run: |
           set -euo pipefail
-          [ -n "$SITE_URL" ] || { echo "ERRO: falta a variável SITE_URL no environment"; exit 1; }
+          [ -n "$SITE_URL" ] || { echo "::error::falta o secret SITE_URL no environment ${{ inputs.ambiente }}"; exit 1; }
+          host=${SITE_URL#*://}; host=${host%%/*}; host=${host%%:*}
+          echo "::add-mask::$SITE_URL"; echo "::add-mask::$host"
+          case "$SITE_URL" in https://?*) ;; *) echo "::error::o secret SITE_URL tem de começar com https://"; exit 1 ;; esac
           curl -fsSL --max-time 30 "$SCRIPT_URL" -o "$RUNNER_TEMP/check-headers.sh"
           bash "$RUNNER_TEMP/check-headers.sh" "$SITE_URL"
