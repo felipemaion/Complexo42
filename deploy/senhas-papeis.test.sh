@@ -20,7 +20,7 @@ if [ "$1" = inspect ]; then
   fmt=$3; cid=$4
   case "$fmt" in
     *Config.Env*) cat "$STUB/env-${cid#cid-}" 2> /dev/null ;;
-    *State.Status*) echo running ;;
+    *State.Status*) case "$cid" in cid-auth) echo running/healthy ;; *) echo running ;; esac ;;
   esac
   exit 0
 fi
@@ -31,12 +31,22 @@ case "$1" in
   up|restart) echo "$*" >> "$STUB/recriados"
     # Como no Docker: só o up (recriação) relê o arquivo; o restart mantém o ambiente de quando nasceu.
     if [ "$1" = up ]; then
+      for a in "$@"; do case "$a" in rest|auth) cat "$STUB/atraso" 2> /dev/null > "$STUB/kong-falta-$a" || true ;; esac; done
       for a in "$@"; do case "$a" in
         rest) printf 'PGRST_DB_URI=postgres://authenticator:%s@db:5432/postgres\n' "$(sed -n 's/^AUTHENTICATOR_PASSWORD=//p' "$ENV_FILE")" > "$STUB/env-rest" ;;
         auth) printf 'GOTRUE_DB_DATABASE_URL=postgres://supabase_auth_admin:%s@db:5432/postgres\n' "$(sed -n 's/^AUTH_ADMIN_PASSWORD=//p' "$ENV_FILE")" > "$STUB/env-auth" ;;
       esac; done
     fi ;;
   exec)
+    # Caminho real pelo Kong (wget de dentro do auth): um serviço recém-recriado só responde depois de
+    # $STUB/atraso consultas, como o Kong com o IP antigo no cache ou o GoTrue ainda subindo.
+    if [ "$4" = wget ]; then
+      url=${!#}; svc=rest; case "$url" in */auth/v1/*) svc=auth ;; esac
+      echo "$svc" >> "$STUB/kong-consultas"
+      falta=$(cat "$STUB/kong-falta-$svc" 2> /dev/null || echo 0)
+      [ "$falta" -gt 0 ] && { echo $((falta - 1)) > "$STUB/kong-falta-$svc"; exit 1; }
+      echo ok; exit 0
+    fi
     if [ "$4" = psql ]; then
       entrada=$(cat)
       if grep -q 'from pg_authid' <<< "$entrada"; then
@@ -82,7 +92,7 @@ inicio() { # banco e arquivo no estado certo
   : > "$BASE/pw-postgres"; echo f > "$BASE/login-postgres"
   printf 'PGRST_DB_URI=postgres://authenticator:%s@db:5432/postgres\n' "$AUT" > "$BASE/env-rest"
   printf 'GOTRUE_DB_DATABASE_URL=postgres://supabase_auth_admin:%s@db:5432/postgres\n' "$ADM" > "$BASE/env-auth"
-  rm -f "$BASE/argv" "$BASE/recriados" "$BASE/escritas" "$BASE/matou"
+  rm -f "$BASE/argv" "$BASE/recriados" "$BASE/escritas" "$BASE/matou" "$BASE/atraso" "$BASE"/kong-*
 }
 troca_no_arquivo() { # troca_no_arquivo <chave> <valor>, sem deixar arquivo de backup do sed
   awk -v k="$1" -v v="$2" 'index($0, k "=") == 1 { print k "=" v; next } { print }' "$ENV_FILE" > "$BASE/novo" && cat "$BASE/novo" > "$ENV_FILE"
@@ -125,6 +135,15 @@ verifica "aplicar: senhas do arquivo no banco, postgres sem login, rest e auth r
 
 inicio; printf 'POSTGRES_PASSWORD=%s\nPGRST_DB_URI=postgres://authenticator:velha@db:5432/postgres\n' "$SUPER" > "$BASE/env-rest"; roda --aplicar
 { [ "$RC" = 0 ] && ! grep -q FALHA "$BASE/saida"; }; verifica "aplicar num container de antes da #95: recria e o conferir do fim passa" $?
+
+# --- prontidão pelo caminho real (Kong) depois de recriar: corrida que derrubava o [contas] ---------
+inicio; echo t > "$BASE/login-postgres"; echo 2 > "$BASE/atraso"; roda --aplicar
+{ [ "$RC" = 0 ] && [ "$(grep -c auth "$BASE/kong-consultas")" -ge 3 ] && [ "$(grep -c rest "$BASE/kong-consultas")" -ge 3 ]; }
+verifica "aplicar: espera rest e auth responderem pelo Kong antes de dar ok" $?
+inicio; echo t > "$BASE/login-postgres"; echo 999 > "$BASE/atraso"; roda --aplicar
+{ [ "$RC" != 0 ] && grep -q 'não ficou pronto' "$BASE/saida"; }; verifica "aplicar: auth que não responde pelo Kong reprova (sai 1), sem esconder" $?
+inicio; echo 2 > "$BASE/atraso"; roda --rotacionar AUTH_ADMIN_PASSWORD
+{ [ "$RC" = 0 ] && [ "$(grep -c auth "$BASE/kong-consultas")" -ge 3 ]; }; verifica "rotacionar o auth: espera ele responder pelo Kong" $?
 
 # --- rotação que dá certo ---------------------------------------------------------------------
 inicio; cp "$ENV_FILE" "$BASE/antes"; roda --rotacionar AUTHENTICATOR_PASSWORD

@@ -4,7 +4,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(33);
+select plan(34);
 
 create function pg_temp.enc(p_tag text) returns text language sql as $$
   select 'v1.AAAAAAAAAAAAAAAA.' || rpad(p_tag, 22, 'x')
@@ -37,6 +37,10 @@ values ('00000000-0000-0000-0000-0000000000a1', pg_temp.enc('FotoA'));
 -- Formação e atividade (#304): só A tem.
 insert into public.profile_background (profile_id, education_level_enc, education_detail_enc, occupation_enc)
 values ('00000000-0000-0000-0000-0000000000a1', pg_temp.enc('NivelA'), pg_temp.enc('QualA'), pg_temp.enc('AtividadeA'));
+-- Participação anterior (#397): um ano aprovado e um pendente, só de A.
+insert into public.profile_academy_years (profile_id, year_hmac, year_enc, state, decided_at) values
+  ('00000000-0000-0000-0000-0000000000a1', repeat('a', 64), pg_temp.enc('AnoA1'), 'approved', now()),
+  ('00000000-0000-0000-0000-0000000000a1', repeat('b', 64), pg_temp.enc('AnoA2'), 'pending', null);
 
 -- O vínculo de A com o estado foi encerrado: a RLS já não mostra a unidade a A, mas o
 -- histórico é dado dela e entra na exportação.
@@ -115,6 +119,11 @@ select is(
           || (d->'background'->>'occupation_enc') from out_a),
   pg_temp.enc('NivelA') || '/' || pg_temp.enc('QualA') || '/' || pg_temp.enc('AtividadeA'),
   'formação e atividade (ainda cifradas) de A'
+);
+select is(
+  (select string_agg(y->>'year_enc' || '/' || (y->>'state'), ',' order by y->>'state') from out_a, jsonb_array_elements(d->'academy_years') as y),
+  pg_temp.enc('AnoA1') || '/approved,' || pg_temp.enc('AnoA2') || '/pending',
+  'participação anterior (anos ainda cifrados e a situação de cada um) de A'
 );
 select is(
   (select d->'profile_photo'->>'photo_enc' from out_a), pg_temp.enc('FotoA'),

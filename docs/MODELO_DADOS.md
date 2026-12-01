@@ -16,6 +16,7 @@
 | Foto do rosto (**opcional**, #308; ADR 0006, revisão de 2026-11-28). **Finalidade:** a coordenação e os colegas reconhecerem a pessoa pessoalmente. Só a miniatura (192 x 256 px, WebP, ~20 KB, sem EXIF nem GPS; original descartado). **Desligada por padrão** (`profile.photoEnabled`, `config/instance.ts`) até o termo v2 (#311) | `profile_photos.photo_enc` | AES-256-GCM | A própria pessoa e todo membro ativo logado, só por `/foto/<id>` (nunca URL pública); some com a conta e entra em "Baixar meus dados" |
 | Formação acadêmica (#304): nível mais alto, em **lista fechada** (fundamental, médio, superior incompleto, superior completo, pós-graduação), e "qual?" opcional em texto livre (só em superior e pós). **Opcional.** **Finalidade:** encaixar a pessoa num eixo da casa e achar quem pode ajudar | `profile_background.education_level_enc`, `education_detail_enc` | AES-256-GCM | O dono; a coordenação do escopo (monitor/gestor, `app.can_view_background`). Fora do perfil público: o dono escolher mostrar é a #305 |
 | Atividade profissional (#304): texto livre de 2 a 80 caracteres, separado da formação. **Opcional.** **Finalidade:** idem | `profile_background.occupation_enc` | AES-256-GCM | Idem |
+| Participação anterior no programa (#397): "já participou antes?" e, se sim, os **anos** (de 2020 até o ano anterior, um por ano), cada um com a **situação** (pendente, aprovado ou recusado). **Opcional.** **Finalidade:** reconhecer a experiência anterior e ajudar a coordenação a montar equipes | `profile_academy_years.year_enc` (o ano, cifrado) e `year_hmac` (índice cego); `state` em claro | AES-256-GCM no ano | O dono; a coordenação do escopo (`app.can_view_background`); a fila e a decisão, ano a ano, são só da coordenação nacional. Fora do perfil público |
 | WhatsApp | `profile_contacts.whatsapp_enc` + `whatsapp_hmac` | AES-256-GCM + HMAC | Coordenação do escopo, ao clicar em "ver contato" (auditado); equipe e casa só se a pessoa autorizar (ADR 0010) |
 | Redes sociais (máx. 5 URLs https) | `profile_contacts.social_links_enc` | AES-256-GCM | Coordenação do escopo (auditado); equipe e casa só se a pessoa autorizar (ADR 0010) |
 | Portfólio (máx. 3 links https) | `portfolio_items.url_enc` | AES-256-GCM | Escopo, porta-voz da equipe (ADR 0007 §5) |
@@ -302,6 +303,33 @@ lê e grava a própria linha (`app.can_edit_profile`); monitor e gestor do escop
 Sem busca nem filtro por formação ou atividade: se a busca de membros (#23) precisar filtrar por nível, será
 preciso rever a cifra de `education_level` (lista fechada, onde um índice cego bastaria). Vai no arquivo de
 exportação (`formacaoEAtividade`) e some com a conta (cascata).
+
+### `profile_academy_years` (#397)
+Participação anterior no programa: **uma linha por ano declarado**, em tabela própria (1:N) porque cada ano tem a sua decisão, e a
+decisão da coordenação não pode morar num valor que a própria pessoa escreve.
+
+| Coluna | Tipo | Observação |
+|---|---|---|
+| `profile_id` | uuid | FK `profiles`, `on delete cascade` (some com a conta) |
+| `year_hmac` | text | índice cego do ano (HMAC do id da pessoa e do ano, 64 hex): o banco acha o ano sem saber qual é, e o mesmo ano em duas contas dá índices diferentes. Chave primária junto com `profile_id` |
+| `year_enc` | text | 🔒 o ano, cifrado (AAD `profile_academy_years.year_enc.<profile_id>`); validado no servidor (Zod: de 2020 ao ano anterior, sem repetir) |
+| `state` | text | `pending`, `approved` ou `refused`, **em claro** de propósito: diz só "esta linha espera decisão" e não revela o ano |
+| `declared_at`, `decided_at`, `decided_by` | | quando foi declarado e decidido, e por quem (`decided_by` sem FK, como `audit_log.actor_id`) |
+
+**Quem escreve o quê.** Ninguém escreve a tabela direto. A pessoa chama `set_my_academy(anos)` e só diz **quais** anos declara
+(índice cego e ano cifrado de cada um): o banco mantém as linhas que já existem **com a decisão delas**, cria as novas como pendentes
+e apaga as retiradas; a situação ela nunca manda. A coordenação nacional (`app.manages_root()`) decide **cada ano separadamente** com
+`decide_academy(perfil, índice do ano, aprova)`, e só um ano ainda **pendente** (já decidido, retirado ou inexistente dá `P0002`, no servidor
+`not_pending`; é a proteção contra corrida). `list_academy_pending()` é a fila, um item por ano pendente. Consequências: **repetir uma lista
+antiga não restaura aprovação nem desfaz recusa**; retirar um ano e marcá-lo de novo o faz voltar pendente; "quantas vezes" é a contagem dos
+anos **aprovados**; apagar tudo ("não") e substituir uma lista que não abre (chave trocada) funcionam, porque o índice novo troca as linhas
+antigas. **Por que o ano é cifrado e só `state` é claro:** o ano diz que a pessoa participou e quando, o mesmo tipo de dado que a formação e a
+atividade; `state` sozinho não diz qual ano, e o índice cego só identifica. O custo é o servidor decifrar na fila, como já faz com o nome.
+**Auditoria:** cada decisão grava `academy_approved` ou `academy_refused` com quem decidiu e o perfil (`target_id`), **sem o ano** (padrão do
+projeto: não copiar o dado pessoal para o rastro); o rastro vale mesmo que a pessoa retire o ano depois e a linha suma. RLS: o dono e a
+coordenação do escopo leem (`app.can_view_background`); anon e quem está fora do escopo não leem. **Termo de consentimento:** o texto atual
+cobre "habilidades e formação" e "acompanhar sua participação", mas não cita a participação anterior; fica registrado aqui em vez de mudar o
+termo. Vai na exportação (`participacaoAnterior`: cada ano com a situação e a data da decisão, e `vezesAprovadas`) e some com a conta.
 
 ### `profile_photos` (#308)
 1:1 com `profiles` (`profile_id` PK, FK `on delete cascade`). O servidor de produção **não roda o serviço `storage`** (ADR 0009), então a miniatura mora cifrada no banco, e não num bucket.

@@ -102,7 +102,7 @@ export function normalizeE164(whatsapp: string): string {
  * Separação de domínio: cada tipo de índice prefixa o valor ("wa:", "em:") antes do HMAC, então
  * o mesmo texto nunca gera o mesmo índice em dois domínios, mesmo com a mesma BLIND_INDEX_KEY.
  */
-export type BlindIndexDomain = "wa" | "em";
+export type BlindIndexDomain = "wa" | "em" | "ay";
 
 /** HMAC-SHA256(BLIND_INDEX_KEY, "<domínio>:" + valor já normalizado) em hex. */
 export async function blindIndexWith(keyring: Keyring, domain: BlindIndexDomain, normalized: string): Promise<string> {
@@ -113,6 +113,16 @@ export async function blindIndexWith(keyring: Keyring, domain: BlindIndexDomain,
 /** HMAC-SHA256(BLIND_INDEX_KEY, "wa:" + whatsapp E.164) em hex: unicidade e busca exata (ADR 0003 §3). */
 export async function whatsappBlindIndexWith(keyring: Keyring, whatsappE164: string): Promise<string> {
   return blindIndexWith(keyring, "wa", normalizeE164(whatsappE164));
+}
+
+/**
+ * HMAC-SHA256(BLIND_INDEX_KEY, "ay:" + id da pessoa + ":" + ano) em hex (#397): identifica um ano de participação anterior
+ * dentro da conta da pessoa sem revelar o ano. Inclui o id: o mesmo ano em duas contas dá índices diferentes (sem ligação entre elas).
+ */
+export async function academyYearBlindIndexWith(keyring: Keyring, profileId: string, year: number): Promise<string> {
+  if (typeof profileId !== "string" || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(profileId)) throw new FieldCryptoError("invalid_input");
+  if (!Number.isInteger(year) || year < 1900 || year > 2200) throw new FieldCryptoError("invalid_input");
+  return blindIndexWith(keyring, "ay", `${profileId.toLowerCase()}:${year}`);
 }
 
 /** HMAC-SHA256(BLIND_INDEX_KEY, "em:" + e-mail normalizado) em hex: lista de autorizados (ADR 0008 §1). */
