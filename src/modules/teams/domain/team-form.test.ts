@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isUuid, maxProfilesPerRequest, parseProfileIds, parseTeamName } from "./team-form";
+import { isUuid, maxProfilesPerRequest, parseProfileIds, parseTeamName, teamMaxMembers, teamVacancies } from "./team-form";
 
 const A = "11111111-1111-4111-8111-111111111111";
 const B = "22222222-2222-4222-8222-222222222222";
@@ -43,5 +43,18 @@ describe("isUuid", () => {
     expect(isUuid(A)).toBe(true);
     expect(isUuid("x")).toBe(false);
     expect(isUuid(null)).toBe(false);
+  });
+});
+
+describe("teto de membros por equipe (#28)", () => {
+  it("o teto provisório é de 100", () => {
+    expect(teamMaxMembers).toBe(100);
+  });
+
+  it("vagas = teto menos membros, sem passar de 0", () => {
+    expect(teamVacancies(0)).toBe(100);
+    expect(teamVacancies(37)).toBe(63);
+    expect(teamVacancies(100)).toBe(0);
+    expect(teamVacancies(130)).toBe(0);
   });
 });

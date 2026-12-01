@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { HouseClient } from "@/modules/houses";
+import { teamMaxMembers } from "../domain/team-form";
 import { addTeamMembers, archiveTeam, createTeam, readManagedTeams, readTeam, removeTeamMember, setTeamLead } from "./teams";
 
 const PARENT = "11111111-1111-4111-8111-111111111111";
@@ -75,7 +76,14 @@ describe("addTeamMembers", () => {
   it("separa quem entrou de quem o banco recusou", async () => {
     const f = fake({}, { data: [{ profile_id: P1, added: true }, { profile_id: P2, added: false }] });
     expect(await addTeamMembers(f.client, { teamId: TEAM, profileIds: [P1, P2] })).toEqual({ ok: true, added: [P1], refused: [P2] });
-    expect(f.rpcCalls).toEqual([{ fn: "add_team_members", args: { p_team: TEAM, p_profiles: [P1, P2] } }]);
+    expect(f.rpcCalls).toEqual([{ fn: "add_team_members", args: { p_team: TEAM, p_profiles: [P1, P2], p_max: 100 } }]);
+  });
+
+  it("passa o teto de membros ao banco; quem ficou de fora por ele volta como recusado (resposta parcial)", async () => {
+    const f = fake({}, { data: [{ profile_id: P1, added: true }, { profile_id: P2, added: false }] });
+    const result = await addTeamMembers(f.client, { teamId: TEAM, profileIds: [P1, P2] });
+    expect(f.rpcCalls[0]?.args).toMatchObject({ p_max: teamMaxMembers });
+    expect(result).toEqual({ ok: true, added: [P1], refused: [P2] });
   });
 
   it("id que o banco não respondeu conta como recusado (falha fechada)", async () => {
