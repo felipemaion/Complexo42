@@ -452,9 +452,9 @@ no `audit_log`. O resto é configuração fora do repositório, **ainda não apl
    `/verify` ou o `/authorize` e o `/callback`). 10 em 10 s deixa folga para
    quem divide IP (rede de faculdade, operadora com CGNAT) e barra a rajada
    que esgota a cota de e-mail (o Turnstile e o limite do GoTrue seguem atrás).
-3. **Bot Fight Mode.** *Security → Bots* → ligar. O vigia externo diário (#85)
-   faz `GET /api/healthz`: se começar a receber desafio, o alerta aparece no dia
-   seguinte; aí desligar e anotar aqui.
+3. **Bot Fight Mode.** *Security → Bots* → ligar. O vigia externo (a cada 15 min, #85)
+   faz `GET /api/healthz`: se começar a receber desafio, o alerta chega em até 15 min;
+   aí desligar e anotar aqui.
 4. **Cache do navegador.** *Caching → Cache Rules*, para os dois hostnames:
    *Browser Cache TTL* = **Respect origin**. Sem isso, a zona sobrepõe 4 h ao
    `Cache-Control` do app e um deploy parece não ter mudado nada.
@@ -785,6 +785,10 @@ o texto aparece, mas o botão de tentar de novo não responde; recarregar resolv
 
 ## Backup cifrado e restauração (#84)
 
+> **O staging não tem backup, por decisão (01/12/2026):** nele não há dado real, então não se gera, não se envia e não se
+> restaura nada (`BACKUP_DIR` vazio no `vigia`, que então não confere backup). Tudo abaixo vale para a **produção**; o ensaio
+> de backup e restauração do pipeline roda no CI ("Staging de mentira"), não no servidor de staging.
+
 **O par de chaves nasce fora do servidor.** Quem mantém gera na própria máquina:
 
 ```bash
@@ -1031,9 +1035,11 @@ Postgres descartável e apaga o que baixou no fim.
 
 Dois olhos, porque o servidor não consegue avisar que caiu:
 
-- **De fora**, o monitor de uptime (passo do Felipe, abaixo) consulta o `/api/healthz` de cada ambiente
-  a cada 5 min. Um workflow diário do GitHub (`.github/workflows/vigia-externo.yml`, PR de workflow #367, merge do
-  Felipe) confere de novo o healthz e o certificado: é o reforço, e pega também o vigia do servidor ter parado.
+- **De fora**, o workflow `.github/workflows/vigia-externo.yml` (#367) roda **a cada 15 min** e confere o
+  `/api/healthz` e o certificado de cada ambiente, sem conta nem serviço externo. Pega também o vigia do servidor ter
+  parado. Se algo estiver errado, o job falha e o GitHub manda e-mail **só para quem mexeu por último na linha do `cron`**,
+  não para todos os mantenedores: quem mexer nessa linha passa a receber os alertas. O horário é de melhor esforço (sob
+  carga o Actions atrasa ou pula execuções), e uma queda gera um e-mail por execução.
 - **De dentro**, o `deploy/vigia.sh` roda a cada 5 min e mede: disco ≥ 80% (`/`, onde também ficam os
   `data/logs`, e a raiz de dados do Docker), memória de cada container ≥ 90% do `mem_limit`, container `unhealthy` ou
   reiniciando, backup mais novo com mais de 26 h e certificado a menos de 15 dias. Não conseguir medir
@@ -1141,19 +1147,16 @@ tudo sai também no `journalctl`. A troca da senha do relay pede regravar o `.sm
 
 ### Passos do Felipe (nada disso está feito)
 
-1. **Monitor de uptime:** criar a conta grátis no UptimeRobot (sem cartão) e dois monitores HTTP, um
-   por ambiente, em `https://<ambiente>/api/healthz`, a cada 5 min, alertando os mantenedores por
-   e-mail. Anotar o link da página de status **no runbook privado**: ele leva ao endereço do servidor,
-   que não entra neste repositório.
-2. **Remetente:** verificar no relay SMTP um endereço de alerta do domínio (ex.: `alertas@…`) e pôr em
+1. **Remetente:** verificar no relay SMTP um endereço de alerta do domínio (ex.: `alertas@…`) e pôr em
    `ALERTA_DE`; os destinatários vão em `ALERTA_PARA`.
-3. **Vigia externo:** cadastrar o segredo `VIGIA_URLS` no repositório (origens separadas por espaço).
-   Sem ele, o workflow diário só avisa que não há nada a conferir.
+2. **Vigia externo:** cadastrar o segredo `VIGIA_URLS` no repositório (origens separadas por espaço).
+   Sem ele, o workflow **falha** (um vigia verde que não conferiu nada é pior que nenhum). Com o staging parado de
+   propósito, desative o workflow (`gh workflow disable vigia-externo`) ou tire o staging do segredo.
 
 ### Teste (Oracle, no staging)
 
-Derrubar o app (`docker compose … stop app`) e cronometrar: o monitor externo tem de alertar **em até
-10 min** (2 falhas seguidas de 5 min). Subir de novo e conferir o aviso de volta. Para o vigia do host,
+Derrubar o app (`docker compose … stop app`) e cronometrar: o vigia externo (`gh workflow run vigia-externo` para não esperar
+o agendamento) tem de falhar e mandar o e-mail **na execução seguinte**, em até 15 min. Subir de novo e conferir que a próxima volta a verde. Para o vigia do host,
 encher um disco de teste não é preciso: o `deploy/vigia.test.sh` prova a lógica no CI. No servidor, basta
 conferir no `journalctl -u complexo42-vigia@<ambiente>` que ele registra as medições e que, com `ALERTA_PARA` preenchido, o e-mail chega.
 

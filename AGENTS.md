@@ -49,6 +49,8 @@ apenas aponta para cá. **Em caso de conflito, este arquivo vence.**
 - **Commit:** [Conventional Commits](https://www.conventionalcommits.org/)
   (`feat:`, `fix:`, `test:`, `docs:`, `refactor:`, `chore:`), citando a issue (`refs #12`).
 - **PR:** use o template e coloque `Closes #NN` na descrição.
+- **Telas:** toda tela nova segue o padrão visual da #324 (`PageShell`, componentes de `src/modules/ui` e tokens de
+  `src/app/globals.css`, sem estilo avulso); a referência é a seção "Telas" do [CONTRIBUTING.md](CONTRIBUTING.md).
 - **TypeScript estrito.** Proibido `any` sem comentário explicando o motivo.
 - **Validação de entrada** com schema (Zod) **no servidor**, sempre. Validação no cliente é
   só conforto para o usuário.

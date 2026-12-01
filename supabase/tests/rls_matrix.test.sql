@@ -29,6 +29,7 @@ insert into declared values
   ('houses', '', 'S'),
   ('municipalities', '', 'S'),
   ('news', '', 's'),
+  ('profile_academy_years', '', 'S'),
   ('profile_background', '', 'Siu'),
   ('profile_badge_prefs', '', 'S'),
   ('profile_contacts', '', 'S'),

@@ -5,7 +5,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(31);
+select plan(41);
 
 create temp table people (name text primary key, id uuid not null unique, email text not null);
 insert into people values
@@ -126,6 +126,25 @@ select is((select count(*)::int from public.news where title = 'Aviso nacional')
 reset role;
 select is((select count(*)::int from public.audit_log where event = 'news_published'), 3, 'cada publicação grava news_published');
 select is((select count(*)::int from public.audit_log where event = 'news_archived'), 1, 'arquivar grava news_archived');
+
+-- A auditoria diz QUAL novidade (o texto continua fora)
+select is((select count(*)::int from public.audit_log as a join bnews as b on b.id = a.target_id where a.event = 'news_published'), 1, 'news_published guarda o id da novidade no alvo');
+select is((select count(*)::int from public.audit_log where event in ('news_published', 'news_archived') and target_id is null), 0, 'nenhum evento de novidade fica sem alvo');
+select is((select count(*)::int from public.audit_log where event = 'news_archived' and target_id = (select id from public.news where title = 'Encontro da A')), 1, 'news_archived guarda o id da novidade arquivada');
+
+-- A lista de gestão vem do escopo de gestor, não da pertença à unidade
+select ok(not has_function_privilege('anon', 'public.list_managed_news()', 'execute'), 'anon não lista as novidades de gestão');
+set local role authenticated;
+select pg_temp.login('nat');
+select is((select count(*)::int from public.list_managed_news() where title = 'Só da B'), 1, 'gestor da raiz vê na lista o que está abaixo, sem ser membro de lá');
+select is((select count(*)::int from public.list_managed_news() where title = 'Encontro da A'), 0, 'a arquivada não está na lista');
+select is((select count(*)::int from public.list_managed_news() where title = 'Aviso nacional'), 0, 'a vencida não está na lista');
+select pg_temp.login('reg');
+select lives_ok($$ select public.publish_news(pg_temp.ua(), 'Segunda da A', 'Texto.', null, null) $$, 'gestor da A publica de novo na A');
+select is((select count(*)::int from public.list_managed_news()), 1, 'gestor da A vê só a da A: não vê a da B (irmã) nem a de cima');
+select pg_temp.login('ma');
+select is((select count(*)::int from public.list_managed_news()), 0, 'membro comum não recebe lista de gestão');
+reset role;
 
 select * from finish();
 rollback;
