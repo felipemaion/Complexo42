@@ -5,6 +5,7 @@
 import "server-only";
 import { z } from "zod";
 import type { HouseClient } from "@/modules/houses";
+import { teamMaxMembers } from "../domain/team-form";
 
 export type TeamError = "invalid" | "forbidden" | "not_member" | "failed";
 type Result<T extends object = object> = ({ ok: true } & T) | { ok: false; error: TeamError };
@@ -30,12 +31,12 @@ export async function createTeam(client: HouseClient, input: unknown): Promise<R
 
 const addedRows = z.array(z.object({ profile_id: z.string(), added: z.boolean() }));
 
-/** O banco responde uma linha por pessoa, sem o motivo da recusa. Quem não voltou na resposta conta como recusado. */
+/** O banco responde uma linha por pessoa, sem o motivo da recusa. Quem não voltou na resposta, ou ficou de fora pelo teto de membros (`p_max`), conta como recusado. */
 export async function addTeamMembers(client: HouseClient, input: unknown): Promise<Result<{ added: string[]; refused: string[] }>> {
   const parsed = z.strictObject({ teamId: z.guid(), profileIds: ids }).safeParse(input);
   if (!parsed.success) return invalid;
   const { teamId, profileIds } = parsed.data;
-  const { data, error } = await client.rpc("add_team_members", { p_team: teamId, p_profiles: profileIds });
+  const { data, error } = await client.rpc("add_team_members", { p_team: teamId, p_profiles: profileIds, p_max: teamMaxMembers });
   if (error) return { ok: false, error: errorOf(error) };
   const rows = addedRows.safeParse(data ?? []);
   if (!rows.success) return { ok: false, error: "failed" };

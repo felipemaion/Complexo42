@@ -3,7 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { instance } from "@config/instance";
 import { sessionHouseClient } from "@/modules/houses";
-import { readTeam } from "@/modules/teams";
+import { readTeam, teamMaxMembers, teamVacancies } from "@/modules/teams";
 import { requireUserClient } from "@/server/auth/session";
 import { decryptField } from "@/server/crypto";
 import { buttonClass, cardClass, noticeClass, PageShell, textLinkClass } from "@/modules/ui";
@@ -37,6 +37,7 @@ export default async function TeamPage({
   const doneKey = Object.entries(doneKeys).find(([param]) => param === query.ok)?.[1];
   const added = query.ok === "adicionadas" ? count(query.n) : 0;
   const refused = query.ok === "adicionadas" ? count(query.r) : 0;
+  const vacancies = teamVacancies(team.members.length);
   return (
     <PageShell width="form">
       <h1 className="text-3xl font-bold sm:text-4xl">{team.name}</h1>
@@ -91,6 +92,10 @@ export default async function TeamPage({
             })}
           </ul>
         )}
+        <p className="text-base text-ink-muted" data-testid="team-vacancies">
+          {text.detail.vacancies.replace("{open}", String(vacancies)).replace("{max}", String(teamMaxMembers))}
+        </p>
+        {vacancies === 0 && <p className={noticeClass("info")}>{text.detail.full}</p>}
         <p className="text-base text-ink-muted">{text.detail.addHint}</p>
         <Link href="/coordenacao/pessoas" className={buttonClass("secondary", "md")}>
           {text.detail.addLink}

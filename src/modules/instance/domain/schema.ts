@@ -679,6 +679,8 @@ export const instanceConfigSchema = z.strictObject({
       archiveTitle: text,
       archiveHint: text,
       archiveButton: text,
+      vacancies: text,
+      full: text,
       addHint: text,
       addLink: text,
       backLink: text,

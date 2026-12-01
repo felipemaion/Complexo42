@@ -11,6 +11,14 @@ export function isUuid(raw: unknown): raw is string {
   return typeof raw === "string" && UUID.test(raw);
 }
 
+/** O teto provisório de membros por equipe (#28). Único lugar: vai como `p_max` ao `add_team_members` e vira "vagas" na tela. */
+export const teamMaxMembers = 100;
+
+/** Vagas que restam na equipe com `memberCount` membros vigentes; nunca negativo. */
+export function teamVacancies(memberCount: number): number {
+  return Math.max(0, teamMaxMembers - memberCount);
+}
+
 /** O teto de pessoas por pedido de `add_team_members`. */
 export const maxProfilesPerRequest = 200;
 

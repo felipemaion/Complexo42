@@ -274,7 +274,7 @@ const valid = {
   },
   teams: {
     menuLink: "t", title: "t", intro: "t", createTitle: "t", parentLabel: "t", nameLabel: "t", createButton: "t", listTitle: "t", empty: "t", parentsEmpty: "t", openLink: "t", inUnit: "t",
-    detail: { membersTitle: "t", membersEmpty: "t", leadLabel: "t", makeLead: "t", removeLead: "t", removeButton: "t", unnamed: "t", archiveTitle: "t", archiveHint: "t", archiveButton: "t", addHint: "t", addLink: "t", backLink: "t" },
+    detail: { membersTitle: "t", membersEmpty: "t", leadLabel: "t", makeLead: "t", removeLead: "t", removeButton: "t", unnamed: "t", archiveTitle: "t", archiveHint: "t", archiveButton: "t", vacancies: "t", full: "t", addHint: "t", addLink: "t", backLink: "t" },
     select: { legend: "t", teamLabel: "t", chooseTeam: "t", addButton: "t", pickLabel: "t", noTeams: "t", createLink: "t" },
     done: { created: "t", leadSet: "t", leadRemoved: "t", removed: "t", notInTeam: "t", archived: "t", added: "t", refused: "t" },
     errors: { invalid: "t", forbidden: "t", not_member: "t", failed: "t" },

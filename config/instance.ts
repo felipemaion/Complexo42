@@ -718,6 +718,8 @@ export const instance = parseInstanceConfig({
       archiveTitle: "Arquivar a equipe",
       archiveHint: "Só dá para arquivar a equipe sem membros. Tire todos antes.",
       archiveButton: "Arquivar equipe",
+      vacancies: "Vagas: {open} de {max}.",
+      full: "A equipe está cheia: não cabem mais pessoas. Tire alguém para abrir vaga.",
       addHint: "Para adicionar pessoas, marque-as na busca de pessoas e escolha esta equipe.",
       addLink: "Buscar pessoas",
       backLink: "Voltar às equipes",
@@ -739,7 +741,7 @@ export const instance = parseInstanceConfig({
       notInTeam: "Essa pessoa já não estava na equipe.",
       archived: "Equipe arquivada.",
       added: "Pessoas adicionadas: {count}.",
-      refused: "Pessoas que não puderam ser adicionadas: {count}. Elas podem estar fora do seu alcance ou em outra unidade que você não coordena.",
+      refused: "Pessoas que não puderam ser adicionadas: {count}. Elas podem estar fora do seu alcance ou em outra unidade que você não coordena. Se a equipe encheu, as que passavam do limite também ficam de fora.",
     },
     errors: {
       invalid: "Confira os dados: o nome tem de 2 a 80 letras, e só equipe sem membros pode ser arquivada.",
