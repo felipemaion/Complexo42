@@ -104,7 +104,20 @@ aplicar() {
   # A conexão antiga segue valendo até o processo reconectar: recriar agora, não descobrir horas depois.
   # Recriar, não restart: o restart mantém o ambiente com que o container nasceu.
   dc up -d --no-deps --force-recreate rest auth > /dev/null
+  # Esperar os dois de verdade antes de dar ok: quem vem depois (o deploy, o criar-conta) bate no Auth
+  # pelo Kong, e 6 s depois de recriado ele ainda dava 502 (staging de mentira, 2026-12-01).
+  saudavel authenticator "$A" rest || { echo "ERRO: o rest não ficou pronto em ${ESPERA_SAUDE}s depois de recriado" >&2; exit 1; }
+  saudavel supabase_auth_admin "$G" auth || { echo "ERRO: o auth não ficou pronto em ${ESPERA_SAUDE}s depois de recriado" >&2; exit 1; }
   conferir
+}
+
+# Pronto de verdade é responder pelo caminho que o app usa: o Kong, que guarda o IP do container por
+# até KONG_DNS_VALID_TTL depois de recriado. Pedido de dentro da rede interna, pelo wget do auth (o mesmo
+# do healthcheck dele); o Kong não exige chave nestas duas rotas.
+pelo_kong() { # pelo_kong <serviço>
+  local rota=/rest/v1/
+  [ "$1" = auth ] && rota=/auth/v1/health
+  dc exec -T auth wget -qO- -T 5 "http://kong:8000$rota" > /dev/null 2>&1
 }
 
 saudavel() { # saudavel <papel> <senha> <serviço>
@@ -113,17 +126,19 @@ saudavel() { # saudavel <papel> <senha> <serviço>
     cid=$(dc ps -q "$3" 2> /dev/null | head -n1)
     st=""
     [ -n "$cid" ] && st=$(docker inspect -f '{{.State.Status}}{{if .State.Health}}/{{.State.Health.Status}}{{end}}' "$cid" 2> /dev/null || true)
-    if { [ "$st" = running ] || [ "$st" = running/healthy ]; } && entra "$1" "$2" \
+    # O auth tem healthcheck e só vale "healthy"; o rest não tem (a imagem não tem shell).
+    if { [ "$st" = running/healthy ] || { [ "$3" = rest ] && [ "$st" = running ]; }; } && entra "$1" "$2" && pelo_kong "$3" \
        && { [ -z "$SAUDE_CMD" ] || bash -c "$SAUDE_CMD" > /dev/null 2>&1; }; then
       return 0
     fi
     sleep "${ESPERA_PASSO:-3}"
   done
   # Diagnóstico sem segredo: qual das três condições não chegou.
-  local login=não saude=sem-SAUDE_CMD
+  local login=não kong=não saude=sem-SAUDE_CMD
   entra "$1" "$2" && login=sim
+  pelo_kong "$3" && kong=sim
   [ -n "$SAUDE_CMD" ] && { bash -c "$SAUDE_CMD" > /dev/null 2>&1 && saude=ok || saude=falha; }
-  echo "sem saúde em ${ESPERA_SAUDE}s: $3=${st:-ausente}; $1 entra=$login; SAUDE_CMD=$saude" >&2
+  echo "sem saúde em ${ESPERA_SAUDE}s: $3=${st:-ausente}; $1 entra=$login; pelo kong=$kong; SAUDE_CMD=$saude" >&2
   return 1
 }
 
