@@ -100,6 +100,7 @@ test("a pessoa declara, a nacional aprova, a pessoa vê aprovada e, ao alterar o
   await nationalPage.goto("/coordenacao/participacao");
   await expect(item(nationalPage, person.id)).toHaveCount(1);
   await item(nationalPage, person.id).getByRole("button", { name: "Recusar" }).click();
+  await expect(item(nationalPage, person.id)).toHaveCount(0);
   await personPage.goto("/perfil/participacao");
   await expect(personPage.getByTestId("academy-state")).toHaveAttribute("data-state", "refused");
 
