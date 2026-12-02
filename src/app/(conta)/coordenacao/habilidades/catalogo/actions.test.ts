@@ -20,7 +20,15 @@ const guard = vi.fn(async (screen: string) => {
 });
 
 vi.mock("@/modules/houses", () => ({ requireCoordinationScreen: guard }));
-vi.mock("@/modules/skills", () => fns);
+const catalog = [
+  { id: "9a1c2a4e-0b5d-4c3a-9e7f-1a2b3c4d5e70", name: "Eletrônica e circuitos", category: "Exatas", active: true },
+  { id: "7b1c2a4e-0b5d-4c3a-9e7f-1a2b3c4d5e71", name: "Solda antiga", category: "Ofícios", active: false },
+];
+vi.mock("@/modules/skills", async () => ({
+  ...fns,
+  listAdminCatalog: async () => catalog,
+  normalizeSkillText: (await vi.importActual<typeof import("@/modules/skills/domain/skill-name")>("@/modules/skills/domain/skill-name")).normalizeSkillText,
+}));
 vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
 vi.mock("next/navigation", () => ({
   redirect: (url: string) => {
@@ -67,8 +75,41 @@ describe("catalogAction", () => {
     expect(fns.setSkillActive).toHaveBeenLastCalledWith(client, { id: ID, active: false });
     await expect(catalogAction(form({ acao: "reativar", habilidade: ID }))).rejects.toThrow(DONE);
     expect(fns.setSkillActive).toHaveBeenLastCalledWith(client, { id: ID, active: true });
-    await expect(catalogAction(form({ acao: "mesclar", habilidade: ID, destino: ID2 }))).rejects.toThrow(DONE);
+    await expect(catalogAction(form({ acao: "mesclar", habilidade: ID, destino: "Eletrônica e circuitos" }))).rejects.toThrow(DONE);
     expect(fns.mergeSkills).toHaveBeenLastCalledWith(client, { from: ID, to: ID2 });
+  });
+
+  it("o destino da mesclagem vem pelo nome, sem caixa nem acento", async () => {
+    await expect(catalogAction(form({ acao: "mesclar", habilidade: ID, destino: "  eletronica E CIRCUITOS " }))).rejects.toThrow(DONE);
+    expect(fns.mergeSkills).toHaveBeenLastCalledWith(client, { from: ID, to: ID2 });
+  });
+
+  const REFUSED = `REDIRECT:/coordenacao/habilidades/catalogo?erro=merge_invalid&habilidade=${ID}`;
+
+  it.each([
+    ["inexistente", "Eletrônica"],
+    ["inativo", "Solda antiga"],
+    ["vazio", "   "],
+  ])("destino %s é recusado com erro, apontando a linha, sem mesclar", async (_caso, destino) => {
+    await expect(catalogAction(form({ acao: "mesclar", habilidade: ID, destino }))).rejects.toThrow(REFUSED);
+    expect(fns.mergeSkills).not.toHaveBeenCalled();
+  });
+
+  it("destino igual à origem é recusado com erro, sem chamar o banco", async () => {
+    const real = await vi.importActual<typeof import("@/modules/skills/server/skills")>("@/modules/skills/server/skills");
+    const rpc = vi.spyOn(client, "rpc");
+    fns.mergeSkills.mockImplementationOnce((c, i) => real.mergeSkills(c as never, i as never));
+    const own = `REDIRECT:/coordenacao/habilidades/catalogo?erro=merge_invalid&habilidade=${ID2}`;
+    await expect(catalogAction(form({ acao: "mesclar", habilidade: ID2, destino: "eletrônica e circuitos" }))).rejects.toThrow(own);
+    expect(rpc).not.toHaveBeenCalled();
+    rpc.mockRestore();
+  });
+
+  it("se a chave do nome servir a mais de uma habilidade ativa, não escolhe nenhuma", async () => {
+    catalog.push({ id: ID, name: "ELETRONICA E CIRCUITOS", category: "Exatas", active: true });
+    await expect(catalogAction(form({ acao: "mesclar", habilidade: ID, destino: "Eletrônica e circuitos" }))).rejects.toThrow(REFUSED);
+    expect(fns.mergeSkills).not.toHaveBeenCalled();
+    catalog.pop();
   });
 
   it("ação desconhecida volta com erro, sem chamar o banco", async () => {
@@ -78,6 +119,6 @@ describe("catalogAction", () => {
 
   it("recusa do banco volta com o código do erro", async () => {
     fns.mergeSkills.mockResolvedValueOnce({ ok: false, error: "merge_invalid" });
-    await expect(catalogAction(form({ acao: "mesclar", habilidade: ID, destino: ID }))).rejects.toThrow("REDIRECT:/coordenacao/habilidades/catalogo?erro=merge_invalid");
+    await expect(catalogAction(form({ acao: "mesclar", habilidade: ID, destino: "Eletrônica e circuitos" }))).rejects.toThrow("REDIRECT:/coordenacao/habilidades/catalogo?erro=merge_invalid");
   });
 });
