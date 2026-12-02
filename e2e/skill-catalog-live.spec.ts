@@ -64,10 +64,11 @@ test("a coordenação nacional cria, renomeia e mescla; quem não é nacional re
   const person = await createPerson("comum-cat");
   await makeRootManager(root.id);
   const stamp = Date.now();
-  // Nomes só deste spec: o de sugestões (skills-live) cria "Cestaria <ms>" em paralelo, e o mesmo milissegundo colidia.
-  const first = `Cestaria do catálogo ${stamp}`;
-  const second = `Cesteiro do catálogo ${stamp}`;
-  const renamed = `Cestaria de palha do catálogo ${stamp}`;
+  // Nomes só deste spec (o de sugestões cria "Cestaria <ms>" em paralelo e o mesmo milissegundo colidia), sem acento:
+  // o nome repetido em maiúsculas abaixo precisa dar "já existe" também no banco do CI.
+  const first = `Cestaria cat ${stamp}`;
+  const second = `Cesteiro cat ${stamp}`;
+  const renamed = `Cestaria de palha cat ${stamp}`;
 
   const personContext = await browser.newContext();
   const personPage = await personContext.newPage();
