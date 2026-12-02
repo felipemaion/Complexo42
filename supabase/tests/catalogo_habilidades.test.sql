@@ -10,7 +10,7 @@ create temp table lista (category text, name text, aliases text[]) on commit dro
 insert into lista (category, name, aliases) values
   ('Comunicação e oratória', 'Falar em público', array['oratória', 'discurso', 'palestra']),
   ('Comunicação e oratória', 'Debate', array['argumentação', 'contraponto']),
-  ('Comunicação e oratória', 'Gravar vídeos falando para a câmera', array['vídeo selfie', 'porta-voz', 'apresentador']),
+  ('Comunicação e oratória', 'Gravar vídeos falando para a câmera', array['vídeo curto', 'porta-voz', 'apresentador']),
   ('Comunicação e oratória', 'Entrevistas e podcasts', array['podcast', 'entrevistador', 'live']),
   ('Comunicação e oratória', 'Mediação de conversa ou evento', array['moderador', 'mestre de cerimônias']),
   ('Comunicação e oratória', 'Comunicação em outro idioma', array['inglês', 'espanhol', 'libras']),
@@ -105,8 +105,7 @@ insert into lista (category, name, aliases) values
   ('Ciências exatas e engenharias', 'Desenho técnico e modelagem 3D', array['CAD', 'AutoCAD', 'SolidWorks', 'desenho técnico', 'impressão 3D']),
   ('Ciências exatas e engenharias', 'Projeto mecânico e manutenção industrial', array['engenharia mecânica', 'máquinas', 'metalurgia', 'manutenção industrial', 'aeronáutica', 'naval']),
   ('Ciências exatas e engenharias', 'Processos e qualidade', array['engenharia de produção', 'lean', 'qualidade', 'melhoria contínua', 'ISO']),
-  ('Ciências exatas e engenharias', 'Segurança do trabalho', array['NR', 'CIPA', 'EPI', 'prevenção de acidentes'])
-;
+  ('Ciências exatas e engenharias', 'Segurança do trabalho', array['NR', 'CIPA', 'EPI', 'prevenção de acidentes']);
 -- Os sinônimos do banco ficam sem caixa e sem acento (`app.norm_text`), ordenados.
 update lista set aliases = array(select distinct app.norm_text(btrim(a)) from unnest(aliases) as a order by 1);
 

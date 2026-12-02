@@ -10,12 +10,7 @@ update public.skills
 set name = 'Direção e transporte', aliases = array['motorista', 'carro', 'carona', 'transporte', 'CNH']
 where name = 'Motorista e transporte' and not exists (select 1 from public.skills where name = 'Direção e transporte');
 
--- 2. Sinônimo revisado.
-update public.skills
-set aliases = array['vídeo selfie', 'porta-voz', 'apresentador']
-where name = 'Gravar vídeos falando para a câmera';
-
--- 3. Os 9 grupos de 27/11 (34 habilidades). A chave é o nome; o que já existe não é tocado.
+-- 2. Os 9 grupos de 27/11 (34 habilidades). A chave é o nome; o que já existe não é tocado.
 insert into public.skills (category, name, aliases) values
   ('Esporte e atividade física', 'Prática esportiva', array['esporte', 'atleta', 'futebol', 'vôlei', 'corrida', 'luta', 'e-games', 'jogos eletrônicos', 'e-sports']),
   ('Esporte e atividade física', 'Treinamento físico', array['personal', 'educação física', 'preparador']),
