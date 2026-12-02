@@ -4,6 +4,7 @@ import { instance } from "@config/instance";
 import { sessionHouseClient } from "@/modules/houses";
 import { ContactButtons, photoUrl, readContactAccess } from "@/modules/profiles";
 import { readPublicProfile } from "@/modules/public-profile";
+import { readPersonSkills, SkillChips } from "@/modules/skills";
 import { requireUserClient } from "@/server/auth/session";
 import { decryptField } from "@/server/crypto";
 import { cardClass, PageShell } from "@/modules/ui";
@@ -24,7 +25,9 @@ export default async function PublicProfilePage({ params }: Readonly<{ params: P
   const person = await readPublicProfile(client, id, decryptField, { withPhoto });
   if (!person) notFound();
   const text = instance.publicProfile;
-  const shown = await resolveBadges(client, person.id, person.badges);
+  // Habilidades (#406): só o que a RLS de `profile_skills` libera (a própria pessoa e a coordenação do escopo).
+  // Para os demais volta vazio, e a seção nem aparece: não dá para distinguir "sem habilidade" de "sem permissão".
+  const [shown, skills] = await Promise.all([resolveBadges(client, person.id, person.badges), readPersonSkills(client, person.id)]);
   // Só mostra "ver contato" de OUTRA pessoa e só dos contatos que a regra libera (sem auditar nem ler o valor).
   const access = person.id === user.id ? null : await readContactAccess(authClient, person.id);
   return (
@@ -55,6 +58,14 @@ export default async function PublicProfilePage({ params }: Readonly<{ params: P
           </ul>
         )}
       </section>
+      {skills.length > 0 && (
+        <section className={cardClass()} aria-labelledby="perfil-publico-habilidades">
+          <h2 id="perfil-publico-habilidades" className="text-2xl font-semibold">
+            {instance.skills.viewTitle}
+          </h2>
+          <SkillChips skills={skills} />
+        </section>
+      )}
       {access && (access.whatsapp || access.social || access.email) && (
         <div className={cardClass()}>
           <ContactButtons targetId={person.id} access={access} action={viewContactAction} text={instance.contactView} />

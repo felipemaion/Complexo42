@@ -1,14 +1,17 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { instance } from "@config/instance";
 import { states } from "@config/states";
 import { formatBrazilianWhatsapp, listDistricts, listMunicipalitiesByState, hasOwnPhoto, loadOwnProfile, needsFullNameNotice, parsePhotoStatus, PHOTO_STATUS_PARAM, PhotoSection, ProfileForm } from "@/modules/profiles";
+import { sessionHouseClient } from "@/modules/houses";
+import { readPersonSkills, SkillChips } from "@/modules/skills";
 import { usesGoogleSignIn } from "@/server/auth/password-flows";
 import { requireUserClient } from "@/server/auth/session";
 import { setPasswordAction } from "../senha/actions";
 import { PasswordForm } from "../senha/password-form";
 import { saveProfileAction } from "./actions";
 import { loadDistrictsAction, loadMunicipalitiesAction } from "./localities-actions";
-import { cardClass, noticeClass, PageShell } from "@/modules/ui";
+import { buttonClass, cardClass, noticeClass, PageShell } from "@/modules/ui";
 
 export const metadata: Metadata = { title: instance.profile.title };
 
@@ -30,6 +33,9 @@ export default async function ProfilePage({ searchParams }: Props) {
   // Senha opcional (ADR 0018): só para quem não entra pelo Google; a troca e a remoção ficam em /senha.
   const { data: authUser } = await client.auth.getUser();
   const offerPassword = !usesGoogleSignIn(authUser.user);
+  // Habilidades (#406): só para quem já tem casa (o mesmo cliente da tela de escolha).
+  const houseClient = own ? await sessionHouseClient() : null;
+  const skills = houseClient ? await readPersonSkills(houseClient, user.id) : null;
   return (
     <PageShell width="form">
       <h1 className="text-3xl font-bold sm:text-4xl">{text.title}</h1>
@@ -64,6 +70,17 @@ export default async function ProfilePage({ searchParams }: Props) {
         text={text}
       />
       </div>
+      {skills && (
+        <section aria-labelledby="minhas-habilidades" className={cardClass()} data-testid="profile-skills">
+          <h2 id="minhas-habilidades" className="text-2xl font-bold">
+            {instance.skills.viewTitle} ({skills.length})
+          </h2>
+          {skills.length === 0 ? <p className="text-lg text-ink-muted">{instance.skills.viewEmpty}</p> : <SkillChips skills={skills} />}
+          <Link href="/perfil/habilidades" className={buttonClass("secondary")}>
+            {instance.skills.editLink}
+          </Link>
+        </section>
+      )}
       {own && <PhotoSection enabled={text.photoEnabled} profileId={user.id} hasPhoto={hasPhoto} status={photoStatus} text={text} />}
       {offerPassword && (
         <section aria-labelledby="criar-senha" className={cardClass()}>
