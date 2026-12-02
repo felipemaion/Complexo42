@@ -36,3 +36,14 @@ describe("limite", () => {
     expect(maxSkillsPerPerson).toBe(10);
   });
 });
+
+// Os mesmos casos de supabase/tests/norm_text.test.sql: a tela e o banco precisam dar a mesma chave.
+describe("normalizeSkillText e os espaços (#412)", () => {
+  it.each([
+    ["  Solda   Fina ", "solda fina"],
+    ["Eletrônica  e   CIRCUITOS", "eletronica e circuitos"],
+    ["Excel", "excel"],
+  ])("%j vira %j", (raw, key) => {
+    expect(normalizeSkillText(raw)).toBe(key);
+  });
+});
