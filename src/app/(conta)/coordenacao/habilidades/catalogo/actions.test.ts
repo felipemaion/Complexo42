@@ -84,14 +84,14 @@ describe("catalogAction", () => {
     expect(fns.mergeSkills).toHaveBeenLastCalledWith(client, { from: ID, to: ID2 });
   });
 
-  const REFUSED = `REDIRECT:/coordenacao/habilidades/catalogo?erro=merge_invalid&habilidade=${ID}`;
+  const UNKNOWN = `REDIRECT:/coordenacao/habilidades/catalogo?erro=merge_unknown&habilidade=${ID}`;
 
   it.each([
     ["inexistente", "Eletrônica"],
     ["inativo", "Solda antiga"],
     ["vazio", "   "],
   ])("destino %s é recusado com erro, apontando a linha, sem mesclar", async (_caso, destino) => {
-    await expect(catalogAction(form({ acao: "mesclar", habilidade: ID, destino }))).rejects.toThrow(REFUSED);
+    await expect(catalogAction(form({ acao: "mesclar", habilidade: ID, destino }))).rejects.toThrow(UNKNOWN);
     expect(fns.mergeSkills).not.toHaveBeenCalled();
   });
 
@@ -106,10 +106,13 @@ describe("catalogAction", () => {
   });
 
   it("se a chave do nome servir a mais de uma habilidade ativa, não escolhe nenhuma", async () => {
-    catalog.push({ id: ID, name: "ELETRONICA E CIRCUITOS", category: "Exatas", active: true });
-    await expect(catalogAction(form({ acao: "mesclar", habilidade: ID, destino: "Eletrônica e circuitos" }))).rejects.toThrow(REFUSED);
-    expect(fns.mergeSkills).not.toHaveBeenCalled();
-    catalog.pop();
+    catalog.push({ id: "6c1c2a4e-0b5d-4c3a-9e7f-1a2b3c4d5e72", name: "ELETRONICA E CIRCUITOS", category: "Exatas", active: true });
+    try {
+      await expect(catalogAction(form({ acao: "mesclar", habilidade: ID, destino: "Eletrônica e circuitos" }))).rejects.toThrow(UNKNOWN);
+      expect(fns.mergeSkills).not.toHaveBeenCalled();
+    } finally {
+      catalog.pop();
+    }
   });
 
   it("ação desconhecida volta com erro, sem chamar o banco", async () => {

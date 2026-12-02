@@ -61,7 +61,7 @@ grant execute on function pg_temp.sk(int), pg_temp.sks(int, int) to authenticate
 -- ---------------------------------------------------------------------------------------
 select hasnt_column('public', 'profile_skills', 'level', 'sem nível: a pessoa só marca "tenho"');
 select has_table('public', 'skill_suggestions', 'existe a tabela de sugestões');
-select is(app.norm_text('ORATÓRIA  de Rua'), 'oratoria  de rua', 'norm_text tira acento e caixa');
+select is(app.norm_text('ORATÓRIA  de Rua'), 'oratoria de rua', 'norm_text tira acento, caixa e espaço repetido');
 select is(
   (select aliases from public.skills where id = pg_temp.sk(1)),
   array['falar em publico', 'oratoria'],
