@@ -8,7 +8,7 @@ import { buildFakePeople, fakePeopleCount } from "../scripts/fake-people.mjs";
 import { readConsentVersion, readLocalStack } from "../scripts/seed-fake-profiles.mjs";
 import { resolveTarget } from "../scripts/ts-resolve-hook.mjs";
 
-const catalog = { municipalityCount: 39, skillCount: 54 };
+const catalog = { municipalityCount: 39, skillCount: 57 };
 const people = buildFakePeople(fakePeopleCount, catalog);
 
 describe("buildFakePeople", () => {
