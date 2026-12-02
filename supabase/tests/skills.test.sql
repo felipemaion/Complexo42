@@ -14,10 +14,10 @@ create function pg_temp.login(p_id uuid) returns void language sql as $$
 $$;
 
 -- ---------------------------------------------------------------------------------------
--- Catálogo (migrations ..._estrutura_instancia.sql e ..._skills_engenharias.sql): 64 habilidades em 9 grupos
+-- Catálogo (migrations da estrutura, das engenharias e do catálogo completo): 98 habilidades em 17 grupos
 -- ---------------------------------------------------------------------------------------
-select is((select count(*)::int from public.skills), 64, 'as migrations trazem as 64 habilidades do catálogo');
-select is((select count(distinct category)::int from public.skills), 9, 'em 9 grupos');
+select is((select count(*)::int from public.skills), 98, 'as migrations trazem as 98 habilidades do catálogo');
+select is((select count(distinct category)::int from public.skills), 17, 'em 17 grupos');
 select results_eq(
   $$ select name from public.skills where category = 'Ciências exatas e engenharias' and active order by name $$,
   $$ select * from (values
@@ -215,7 +215,7 @@ select results_eq(
 select is((select count(*)::int from public.skills), 0, 'quem está em espera não lê o catálogo');
 
 select pg_temp.login('00000000-0000-0000-0000-0000000000c1');
-select is((select count(*)::int from public.skills), 64, 'perfil ativo lê o catálogo');
+select is((select count(*)::int from public.skills), 98, 'perfil ativo lê o catálogo');
 
 -- Escrita: nada pela API.
 select throws_ok(
