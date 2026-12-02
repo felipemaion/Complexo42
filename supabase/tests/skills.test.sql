@@ -3,7 +3,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(25);
+select plan(34);
 
 create function pg_temp.enc(p_tag text) returns text language sql as $$
   select 'v1.AAAAAAAAAAAAAAAA.' || rpad(p_tag, 22, 'x')
@@ -50,6 +50,28 @@ select ok(
    from public.skills where name = 'Programação'),
   'Programação ganhou os sinônimos de engenharia e manteve os antigos (sem caixa nem acento)'
 );
+
+-- `app.seed_skills` (usada pela migration): idempotente pela MESMA normalização do índice skills_name_norm_key, e olha os sinônimos.
+create function pg_temp.seed(p_name text) returns integer language sql as $$
+  select app.seed_skills(jsonb_build_array(jsonb_build_object(
+    'category', 'Ciências exatas e engenharias', 'name', p_name, 'aliases', jsonb_build_array('Sinônimo Novo'))))
+$$;
+select is(pg_temp.seed('Eletrônica e circuitos'), 0, 'o mesmo nome não insere nada');
+select is(pg_temp.seed('ELETRÔNICA E CIRCUITOS'), 0, 'variante de caixa não insere nada nem derruba (skills_name_norm_key)');
+select is(pg_temp.seed('Eletronica e Circuitos'), 0, 'variante de acento não insere nada nem derruba');
+select is(pg_temp.seed('Solda'), 0, 'nome que já é sinônimo de outra habilidade não insere duplicata');
+update public.skills set active = false where name = 'Física aplicada';
+select is(pg_temp.seed('FISICA APLICADA'), 0, 'variante de uma habilidade desativada também não insere (nem reativa)');
+select is((select active from public.skills where name = 'Física aplicada'), false, 'e a desativada continua desativada');
+select is(pg_temp.seed('Habilidade Inédita Teste'), 1, 'um nome realmente novo entra');
+select is(pg_temp.seed('habilidade inedita teste'), 0, 'e rodar de novo não duplica');
+select is(
+  (select aliases from public.skills where name = 'Habilidade Inédita Teste'),
+  array['sinonimo novo'],
+  'com os sinônimos sem caixa e sem acento'
+);
+delete from public.skills where name = 'Habilidade Inédita Teste';
+update public.skills set active = true where name = 'Física aplicada';
 select is(
   (select count(*)::int from public.skills where cardinality(aliases) = 0),
   0,
