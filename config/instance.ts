@@ -526,6 +526,7 @@ export const instance = parseInstanceConfig({
       daily_limit: "Você já enviou muitas sugestões hoje. Tente amanhã.",
       exists: "Essa habilidade já existe (talvez desativada) ou já foi sugerida por você.",
       merge_invalid: "Mesclagem inválida: escolha outra habilidade, que esteja ativa.",
+      merge_unknown: "Mesclagem inválida: não há habilidade ativa com esse nome. Escolha um nome da lista.",
       failed: "Não foi possível agora. Tente de novo.",
     },
     queue: {

@@ -243,7 +243,7 @@ const valid = {
     removeSkill: "t", showMore: "t", showLess: "t", groupCount: "t", groupCountOne: "t", foundBy: "t", suggestFromSearch: "t", unsaved: "t", viewTitle: "t", viewEmpty: "t", editLink: "t",
     suggestTitle: "t", suggestHint: "t", suggestLabel: "t", suggestButton: "t", suggested: "t", mySuggestionsTitle: "t",
     statusOpen: "t", statusApproved: "t", statusRejected: "t", backLink: "t",
-    errors: { forbidden: "t", invalid: "t", limit: "t", not_found: "t", too_many_open: "t", daily_limit: "t", exists: "t", merge_invalid: "t", failed: "t" },
+    errors: { forbidden: "t", invalid: "t", limit: "t", not_found: "t", too_many_open: "t", daily_limit: "t", exists: "t", merge_invalid: "t", merge_unknown: "t", failed: "t" },
     queue: { menuLink: "t", title: "t", intro: "t", empty: "t", categoryLabel: "t", approveButton: "t", rejectButton: "t", decided: "t", backLink: "t" },
     catalog: { menuLink: "t", title: "t", intro: "t", done: "t", createTitle: "t", nameLabel: "t", groupLabel: "t", groupHint: "t", createButton: "t", renameGroupLabel: "t", renameGroupButton: "t", renameButton: "t", moveButton: "t", mergeLabel: "t", mergeChoose: "t", mergeButton: "t", deactivateButton: "t", reactivateButton: "t", inactive: "t", filterLabel: "t", queueLink: "t" },
     search: {

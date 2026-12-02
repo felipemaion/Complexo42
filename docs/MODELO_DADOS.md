@@ -594,8 +594,9 @@ não passam por ela.
 
 ### `skills`, `profile_skills` e `skill_suggestions` (#8, #15)
 `skills`: `id`, `name` (único), `category`, `aliases` (text[], sinônimos para a busca), `active`.
-Índice GIN em `aliases`. Os **sinônimos ficam sem caixa e sem acento** (gatilho, `app.norm_text`, que usa
-`extensions.unaccent`); a busca normaliza o termo do mesmo jeito. A **busca por habilidade roda no banco**
+Índice GIN em `aliases`. A chave de nome (`app.norm_text`, que usa `extensions.unaccent`) ignora **caixa,
+acento e espaço repetido ou nas pontas**; vale para a unicidade do nome e para os **sinônimos**, gravados já
+nessa forma (gatilho). A busca normaliza o termo do mesmo jeito. A **busca por habilidade roda no banco**
 (texto puro, indexado); só os nomes da página exibida são decifrados no servidor (ADR 0003 §6). Leitura só
 de perfil ativo (`app.is_active_member`); ninguém grava pela API (o catálogo entra por seed, migration ou
 pela aprovação de uma sugestão).

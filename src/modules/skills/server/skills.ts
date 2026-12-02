@@ -7,7 +7,7 @@ import { z } from "zod";
 import type { HouseClient } from "@/modules/houses";
 import { maxSkillsPerPerson, parseSkillName, skillNameLimits } from "../domain/skill-name";
 
-export type SkillError = "forbidden" | "invalid" | "limit" | "not_found" | "too_many_open" | "daily_limit" | "exists" | "merge_invalid" | "failed";
+export type SkillError = "forbidden" | "invalid" | "limit" | "not_found" | "too_many_open" | "daily_limit" | "exists" | "merge_invalid" | "merge_unknown" | "failed";
 export type SkillResult = { ok: true } | { ok: false; error: SkillError };
 
 const errorByCode: Record<string, SkillError> = {

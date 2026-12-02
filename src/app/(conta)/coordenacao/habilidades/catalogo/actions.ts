@@ -21,7 +21,7 @@ async function mergeInto(client: HouseClient, from: string, name: string): Promi
   const key = normalizeSkillText(name);
   const matches = (await listAdminCatalog(client)).filter((skill) => skill.active && normalizeSkillText(skill.name) === key);
   const target = matches.length === 1 ? matches[0] : undefined;
-  return target ? mergeSkills(client, { from, to: target.id }) : { ok: false, error: "merge_invalid" };
+  return target ? mergeSkills(client, { from, to: target.id }) : { ok: false, error: "merge_unknown" };
 }
 
 export async function catalogAction(formData: FormData): Promise<void> {

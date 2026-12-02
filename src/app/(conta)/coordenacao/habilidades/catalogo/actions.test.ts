@@ -84,8 +84,6 @@ describe("catalogAction", () => {
     expect(fns.mergeSkills).toHaveBeenLastCalledWith(client, { from: ID, to: ID2 });
   });
 
-  const REFUSED = `REDIRECT:/coordenacao/habilidades/catalogo?erro=merge_invalid&habilidade=${ID}`;
-
   const UNKNOWN = `REDIRECT:/coordenacao/habilidades/catalogo?erro=merge_unknown&habilidade=${ID}`;
 
   it.each([

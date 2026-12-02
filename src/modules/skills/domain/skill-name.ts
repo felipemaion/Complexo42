@@ -18,7 +18,7 @@ export function parseSkillName(raw: unknown): string | null {
   return length >= skillNameLimits.min && length <= skillNameLimits.max ? name : null;
 }
 
-/** Texto de busca na tela: minúsculo e sem acento, como `app.norm_text` no banco. */
+/** Texto de busca na tela: minúsculo, sem acento e sem espaço repetido, como `app.norm_text` no banco. */
 export function normalizeSkillText(value: string): string {
-  return value.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().trim();
+  return value.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().replace(/ {2,}/g, " ").trim();
 }
