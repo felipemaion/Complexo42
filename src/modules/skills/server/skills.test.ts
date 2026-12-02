@@ -10,6 +10,7 @@ import {
   mergeSkills,
   moveSkill,
   readMySkillIds,
+  readPersonSkills,
   renameSkill,
   renameSkillGroup,
   setMySkills,
@@ -113,12 +114,35 @@ describe("leituras", () => {
   it("o catálogo vem só com as ativas, por grupo e nome", async () => {
     const { client, filters } = fake({
       data: [
-        { id: ID, name: "Teatro", category: "Artes", active: true },
-        { id: ID2, name: "Antiga", category: "Artes", active: false },
+        { id: ID, name: "Teatro", category: "Artes", active: true, aliases: ["palco"] },
+        { id: ID2, name: "Antiga", category: "Artes", active: false, aliases: [] },
       ],
     });
-    expect(await listCatalog(client)).toEqual([{ id: ID, name: "Teatro", category: "Artes" }]);
-    expect(filters).toContainEqual(["from", "skills", "id,name,category,active"]);
+    expect(await listCatalog(client)).toEqual([{ id: ID, name: "Teatro", category: "Artes", aliases: ["palco"] }]);
+    expect(filters).toContainEqual(["from", "skills", "id,name,category,active,aliases"]);
+  });
+
+  it("as habilidades de uma pessoa: o que a RLS libera, por grupo e nome, inclusive as desativadas que ela mantém", async () => {
+    const { client, filters } = fake({
+      data: [
+        { skill: { id: ID2, name: "Violão", category: "Música" } },
+        { skill: { id: ID, name: "Teatro", category: "Artes" } },
+      ],
+    });
+    expect(await readPersonSkills(client, ID)).toEqual([
+      { id: ID, name: "Teatro", category: "Artes" },
+      { id: ID2, name: "Violão", category: "Música" },
+    ]);
+    expect(filters).toContainEqual(["from", "profile_skills", "skill:skills!inner(id,name,category)"]);
+    expect(filters).toContainEqual(["eq", "profile_id", ID]);
+  });
+
+  it("habilidades de uma pessoa: id malformado não consulta; nada liberado é lista vazia", async () => {
+    const none = fake({ data: [] });
+    expect(await readPersonSkills(none.client, ID)).toEqual([]);
+    const bad = fake({ data: [] });
+    await expect(readPersonSkills(bad.client, "x")).rejects.toThrow();
+    expect(bad.filters).toEqual([]);
   });
 
   it("as habilidades da pessoa: só os ids, do perfil dela", async () => {
