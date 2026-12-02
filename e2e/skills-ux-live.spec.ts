@@ -1,3 +1,4 @@
+import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Browser, type Page } from "@playwright/test";
 import { giveHouse } from "./give-house";
 
@@ -21,6 +22,11 @@ const admin = (path: string, init: RequestInit = {}) =>
     ...init,
     headers: { apikey: SERVICE!, Authorization: `Bearer ${SERVICE}`, "Content-Type": "application/json", ...init.headers },
   });
+
+const WCAG_TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
+
+const savedSkills = async (profileId: string): Promise<string[]> =>
+  ((await (await admin(`/rest/v1/profile_skills?profile_id=eq.${profileId}&select=skill_id`)).json()) as { skill_id: string }[]).map((r) => r.skill_id);
 
 const norm = (value: string) => value.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 
@@ -143,12 +149,21 @@ test("acha por sinônimo, destaca o termo, tira com um toque e avisa o que não 
   await expect(page.getByTestId("chosen-skill").filter({ visible: true })).toHaveCount(6);
   await page.getByRole("button", { name: "Salvar habilidades" }).click();
   await expect(page.getByText("Habilidades salvas.")).toBeVisible();
+  await expect.poll(() => savedSkills(person.id)).toHaveLength(6);
+
+  // Tirar pelo chip e salvar: a remoção persiste (o aviso "salvas" já estava na tela: espera o banco).
+  await page.getByRole("button", { name: `Tirar ${six[0]!.name}` }).click();
+  await expect(page.getByTestId("skills-unsaved")).toBeVisible();
+  await page.getByRole("button", { name: "Salvar habilidades" }).click();
+  await expect.poll(() => savedSkills(person.id)).toHaveLength(5);
+  expect(await savedSkills(person.id)).not.toContain(six[0]!.id);
+  await expect(page.getByTestId("skills-unsaved")).toHaveCount(0);
 
   // O perfil mostra os chips por grupo.
   await page.goto("/perfil");
   const card = page.getByTestId("profile-skills");
-  await expect(card.getByTestId("skill-chip")).toHaveCount(6);
-  for (const skill of six) await expect(card).toContainText(skill.category);
+  await expect(card.getByTestId("skill-chip")).toHaveCount(5);
+  for (const skill of six.slice(1)) await expect(card).toContainText(skill.name);
   await noHorizontalScroll(page);
   await card.scrollIntoViewIfNeeded();
   await capture(page, "perfil-habilidades-390");
@@ -156,12 +171,34 @@ test("acha por sinônimo, destaca o termo, tira com um toque e avisa o que não 
   // No computador, todas as escolhidas aparecem, sem "+N".
   const desktop = await signIn(browser, person.email, DESKTOP);
   await desktop.goto("/perfil/habilidades");
-  await expect(desktop.getByTestId("chosen-skill").filter({ visible: true })).toHaveCount(6);
-  await expect(desktop.getByRole("button", { name: "+3" })).toBeHidden();
+  await expect(desktop.getByTestId("chosen-skill").filter({ visible: true })).toHaveCount(5);
+  await expect(desktop.getByRole("button", { name: /^\+\d/ })).toBeHidden();
   await desktop.getByLabel("Buscar habilidade").fill(alias);
+  // Acessibilidade com a busca preenchida: inclui o contraste do <mark> e dos chips.
+  await expect(desktop.locator("mark").first()).toBeVisible();
+  const { violations } = await new AxeBuilder({ page: desktop }).withTags(WCAG_TAGS).analyze();
+  expect(violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`)).toEqual([]);
   await capture(desktop, "habilidades-escolha-1280");
   await desktop.goto("/perfil");
   await capture(desktop, "perfil-habilidades-1280");
+
+  // Salvamento que falha: a mudança continua pendente e sair da página volta a pedir confirmação.
+  const again = await signIn(browser, person.email);
+  await again.goto("/perfil/habilidades");
+  await again.getByRole("button", { name: `Tirar ${six[1]!.name}` }).click();
+  await again.getByTestId("skills-counter").evaluate((counter) => {
+    const invalid = Object.assign(document.createElement("input"), { type: "hidden", name: "habilidade", value: "nao-e-um-id" });
+    counter.closest("form")?.append(invalid);
+  });
+  await again.getByRole("button", { name: "Salvar habilidades" }).click();
+  await expect(again.getByRole("alert").filter({ hasText: "Confira" })).toBeVisible();
+  await expect(again.getByTestId("skills-unsaved")).toBeVisible();
+  expect(await savedSkills(person.id)).toHaveLength(5);
+  const leaving = again.waitForEvent("dialog");
+  await again.close({ runBeforeUnload: true });
+  const dialog = await leaving;
+  expect(dialog.type()).toBe("beforeunload");
+  await dialog.accept();
 });
 
 test("na página da pessoa, os chips aparecem para a coordenação e não para outro membro", async ({ browser }) => {

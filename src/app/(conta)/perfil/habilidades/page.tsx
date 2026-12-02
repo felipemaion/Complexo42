@@ -47,7 +47,7 @@ export default async function SkillsPage({
         </p>
       )}
       <form action={saveSkillsAction} className={cardClass()}>
-        <SkillPicker skills={catalog} selected={mine} max={maxSkillsPerPerson} text={text} suggestInputId={SUGGEST_INPUT_ID} />
+        <SkillPicker skills={catalog} selected={mine} max={maxSkillsPerPerson} text={text} suggestInputId={SUGGEST_INPUT_ID} restoreDraft={errorText !== null && query.sugerida !== "1"} />
       </form>
       <section className={cardClass()} aria-labelledby="suggest-title">
         <h2 id="suggest-title" className="text-2xl font-bold">

@@ -7,7 +7,8 @@
 // - no celular, "Salvar" fica fixo no rodapé, com aviso de alteração não salva (e ao sair da página).
 // Sem nível: só marcar. No máximo, as outras ficam desabilitadas (o banco confere de qualquer jeito). As escolhidas
 // saem no formulário como `habilidade`; as que a busca esconde continuam no formulário.
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { useFormStatus } from "react-dom";
 import { groupSkills, matchSkill, splitChosen, type BrowsableSkill } from "../domain/skill-browse";
 import { buttonClass, fieldClass } from "@/modules/ui";
 import { HighlightedText } from "./highlighted-text";
@@ -35,14 +36,30 @@ type Props = {
   text: SkillPickerText;
   /** O campo de sugestão da página, que "Sugerir" preenche com o termo buscado. */
   suggestInputId: string;
+  /** A página voltou com erro do salvamento: restaura a seleção que a pessoa tentou salvar. */
+  restoreDraft?: boolean;
 };
+
+/** A seleção que a pessoa tentou salvar, só nesta aba: o salvamento que falha recarrega a página. */
+const DRAFT_KEY = "habilidades-rascunho";
+
+function takeDraft(): string[] | null {
+  try {
+    const raw = window.sessionStorage.getItem(DRAFT_KEY);
+    window.sessionStorage.removeItem(DRAFT_KEY);
+    const parsed: unknown = raw ? JSON.parse(raw) : null;
+    return Array.isArray(parsed) && parsed.every((id) => typeof id === "string") ? parsed : null;
+  } catch {
+    return null;
+  }
+}
 
 /** Quantas escolhidas cabem na barra do celular antes do "+N" (duas linhas de chips, para sobrar tela para a lista). */
 const chipsOnPhone = 3;
 
 const same = (a: readonly string[], b: readonly string[]) => a.length === b.length && a.every((id) => b.includes(id));
 
-export function SkillPicker({ skills, selected, max, text, suggestInputId }: Readonly<Props>) {
+export function SkillPicker({ skills, selected, max, text, suggestInputId, restoreDraft = false }: Readonly<Props>) {
   const byId = useMemo(() => new Map(skills.map((skill) => [skill.id, skill])), [skills]);
   const initial = useMemo(() => skills.filter((skill) => selected.includes(skill.id)).map((skill) => skill.id), [skills, selected]);
   const groups = useMemo(() => groupSkills(skills), [skills]);
@@ -51,7 +68,8 @@ export function SkillPicker({ skills, selected, max, text, suggestInputId }: Rea
   const [open, setOpen] = useState<ReadonlySet<string>>(() => new Set(initial.map((id) => byId.get(id)?.category ?? "")));
   const [beforeSearch, setBeforeSearch] = useState<ReadonlySet<string> | null>(null);
   const [expanded, setExpanded] = useState(false);
-  const submitting = useRef(false);
+  // Fica dentro do <form>: `pending` é o envio em curso. Volta a false sozinho, inclusive quando o salvamento falha.
+  const { pending } = useFormStatus();
   const full = chosen.length >= max;
   const dirty = !same(chosen, initial);
   const matches = useMemo(() => new Map(skills.map((skill) => [skill.id, matchSkill(skill, query)])), [skills, query]);
@@ -59,15 +77,32 @@ export function SkillPicker({ skills, selected, max, text, suggestInputId }: Rea
   const { hidden } = splitChosen(chosen, chipsOnPhone);
 
   // Sair com mudança pendente pede confirmação ao navegador (o texto da janela é do próprio navegador).
+  // Depois de um salvamento que falhou, a seleção tentada volta (e com ela o aviso de não salvo). Só depois da
+  // hidratação: o servidor não tem a sessionStorage.
   useEffect(() => {
-    if (!dirty) return;
-    const warn = (event: BeforeUnloadEvent) => {
-      if (submitting.current) return;
-      event.preventDefault();
-    };
+    const draft = takeDraft();
+    if (!restoreDraft || draft === null) return;
+    const known = draft.filter((id) => byId.has(id)).slice(0, max);
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- restaura o rascunho uma vez, depois da hidratação
+    setChosen(known);
+    setOpen(new Set(known.map((id) => byId.get(id)?.category ?? "")));
+  }, [restoreDraft, byId, max]);
+
+  function keepDraft() {
+    try {
+      window.sessionStorage.setItem(DRAFT_KEY, JSON.stringify(chosen));
+    } catch {
+      // Sem armazenamento: se falhar, a página volta com o que está salvo.
+    }
+  }
+
+  // Durante o envio não avisa; se o salvamento falhar, a mudança continua pendente e o aviso volta a valer.
+  useEffect(() => {
+    if (!dirty || pending) return;
+    const warn = (event: BeforeUnloadEvent) => event.preventDefault();
     window.addEventListener("beforeunload", warn);
     return () => window.removeEventListener("beforeunload", warn);
-  }, [dirty]);
+  }, [dirty, pending]);
 
   function search(value: string) {
     setQuery(value);
@@ -105,7 +140,7 @@ export function SkillPicker({ skills, selected, max, text, suggestInputId }: Rea
   const counter = text.counter.replace("{count}", String(chosen.length)).replace("{max}", String(max));
 
   return (
-    <div className="flex flex-col gap-4" onSubmitCapture={() => (submitting.current = true)}>
+    <div className="flex flex-col gap-4">
       <div className="sticky top-0 z-10 -mx-4 flex flex-col gap-3 border-b border-line bg-surface px-4 py-3 sm:-mx-8 sm:px-8" data-testid="skills-chosen-bar">
         <p className="text-lg font-semibold" data-testid="skills-counter" aria-live="polite">
           {counter}
@@ -221,7 +256,7 @@ export function SkillPicker({ skills, selected, max, text, suggestInputId }: Rea
             {text.unsaved}
           </p>
         )}
-        <button type="submit" className={buttonClass("primary", "lg")}>
+        <button type="submit" disabled={pending} onClick={keepDraft} className={buttonClass("primary", "lg")}>
           {text.saveButton}
         </button>
       </div>
