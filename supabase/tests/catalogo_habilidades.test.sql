@@ -4,7 +4,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(12);
+select plan(15);
 
 create temp table lista (category text, name text, aliases text[]) on commit drop;
 insert into lista (category, name, aliases) values
@@ -138,6 +138,27 @@ select is(
   'mantendo o id (quem marcou continua marcado)'
 );
 select is(app.rename_seed_skill('Outra Antiga', 'Outra Nova', '{}'), false, 'rodar de novo não faz nada');
+
+-- A renomeação UNE os sinônimos (guarda os de mesclagens) e a marcação de quem já escolheu a habilidade sobrevive.
+insert into public.skills (category, name, aliases) values ('Teste', 'Marcada Antiga', array['veio de mesclagem']);
+create temp table marcada as select id from public.skills where name = 'Marcada Antiga';
+insert into auth.users (id) values ('00000000-0000-0000-0000-0000000000e1');
+insert into public.municipalities (code, name, state_code) values (3304564, 'Rio de Janeiro', 'RJ') on conflict (code) do nothing;
+insert into public.profiles (id, display_name_enc, municipality_code, consent_version)
+values ('00000000-0000-0000-0000-0000000000e1', 'v1.AAAAAAAAAAAAAAAA.' || rpad('n', 22, 'x'), 3304564, 'termo-teste');
+insert into public.profile_skills (profile_id, skill_id) select '00000000-0000-0000-0000-0000000000e1', id from marcada;
+select is(app.rename_seed_skill('Marcada Antiga', 'Marcada Nova', array['Sinônimo do Material']), true, 'renomeia a habilidade que alguém marcou');
+select is(
+  (select aliases from public.skills where id = (select id from marcada)),
+  array['sinonimo do material', 'veio de mesclagem'],
+  'unindo os sinônimos novos aos que já existiam (sem caixa e sem acento)'
+);
+select is(
+  (select count(*)::int from public.profile_skills as ps join public.skills as s on s.id = ps.skill_id
+   where ps.profile_id = '00000000-0000-0000-0000-0000000000e1' and s.name = 'Marcada Nova'),
+  1,
+  'e a marcação em profile_skills sobrevive à renomeação (mesmo id)'
+);
 
 select * from finish();
 rollback;
