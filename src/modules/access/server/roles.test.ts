@@ -1,0 +1,146 @@
+// Tela de papéis no servidor (#22): concessão neutra pelo banco, revogação que só conta como feita
+// quando a RLS deixou atualizar a linha, e a leitura da tela (falha visível, nunca lista vazia).
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { AccessError, type AccessClient, type CoordinationClient } from "../types";
+
+vi.mock("server-only", () => ({}));
+vi.mock("@/server/log", () => ({ log: { info: () => {}, warn: () => {}, error: () => {} } }));
+
+const { grantRoleByEmail, readRoleGrantsScreen, revokeRoleAssignment } = await import("./roles");
+
+const ME = "0b6f2d4e-3c1a-4f8e-9d2b-7a5c6e1f0a93";
+const OTHER = "1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d";
+const UNIT = "5f0c8a1e-2b3d-4c5e-8f9a-0b1c2d3e4f5a";
+
+type Call = { table: string; steps: [string, ...unknown[]][] };
+type Answer = { data: unknown; error: unknown };
+
+/** Cliente falso: cada `from()` grava os passos da consulta e responde com `answer(call)`. */
+function fakeClient(answer: (call: Call) => Answer) {
+  const calls: Call[] = [];
+  const client = {
+    from(table: string) {
+      const call: Call = { table, steps: [] };
+      calls.push(call);
+      const chain: Record<string, unknown> = {
+        then: (resolve: (value: Answer) => unknown) => resolve(answer(call)),
+      };
+      for (const step of ["select", "update", "eq", "is", "in", "order"]) {
+        chain[step] = (...args: unknown[]) => (call.steps.push([step, ...args]), chain);
+      }
+      return chain;
+    },
+  };
+  return { client: client as unknown as CoordinationClient, calls };
+}
+
+describe("grantRoleByEmail", () => {
+  let rpcCalls: { fn: string; args: Record<string, unknown> }[];
+  let reply: Answer;
+  const client = {
+    rpc: async (fn: string, args: Record<string, unknown>) => (rpcCalls.push({ fn, args }), reply),
+  } as unknown as AccessClient;
+
+  beforeEach(() => {
+    rpcCalls = [];
+    reply = { data: null, error: null };
+  });
+
+  it("chama grant_role_by_email com e-mail, papel e unidade", async () => {
+    await grantRoleByEmail(client, { email: "pessoa@exemplo.org", role: "monitor", unitId: UNIT });
+    expect(rpcCalls).toEqual([{ fn: "grant_role_by_email", args: { p_email: "pessoa@exemplo.org", p_role: "monitor", p_unit: UNIT } }]);
+  });
+
+  it("limite de tentativas (54000) → rate_limited; sessão negada (42501) → forbidden", async () => {
+    reply = { data: null, error: { code: "54000", message: "too_many_attempts" } };
+    await expect(grantRoleByEmail(client, { email: "a@exemplo.org", role: "manager", unitId: UNIT })).rejects.toEqual(new AccessError("rate_limited"));
+    reply = { data: null, error: { code: "42501", message: "x" } };
+    await expect(grantRoleByEmail(client, { email: "a@exemplo.org", role: "manager", unitId: UNIT })).rejects.toEqual(new AccessError("forbidden"));
+  });
+
+  it("papel fora da tela não chega ao banco", async () => {
+    // @ts-expect-error: papel que a tela não concede
+    await expect(grantRoleByEmail(client, { email: "a@exemplo.org", role: "tech_admin", unitId: UNIT })).rejects.toThrow();
+    expect(rpcCalls).toEqual([]);
+  });
+});
+
+describe("revokeRoleAssignment", () => {
+  it("atualiza só a atribuição ainda ativa e confirma pela linha devolvida", async () => {
+    const { client, calls } = fakeClient(() => ({ data: [{ id: UNIT }], error: null }));
+    expect(await revokeRoleAssignment(client, UNIT)).toEqual({ ok: true });
+    const [call] = calls;
+    expect(call?.table).toBe("role_assignments");
+    expect(call?.steps[0]?.[0]).toBe("update");
+    expect(call?.steps.slice(1)).toEqual([
+      ["eq", "id", UNIT],
+      ["is", "revoked_at", null],
+      ["select", "id"],
+    ]);
+  });
+
+  it("a RLS não deixou atualizar nada → forbidden (nunca sucesso silencioso)", async () => {
+    const { client } = fakeClient(() => ({ data: [], error: null }));
+    expect(await revokeRoleAssignment(client, UNIT)).toEqual({ ok: false, error: "forbidden" });
+  });
+
+  it("erro do banco → failed", async () => {
+    const { client } = fakeClient(() => ({ data: null, error: { code: "XX000" } }));
+    expect(await revokeRoleAssignment(client, UNIT)).toEqual({ ok: false, error: "failed" });
+  });
+});
+
+describe("readRoleGrantsScreen", () => {
+  const units = [
+    { id: "u-root", name: "Brasil", path: "br", status: "active" },
+    { id: "u-sp", name: "São Paulo", path: "br.sp", status: "active" },
+    { id: "u-abc", name: "ABC", path: "br.sp.abc", status: "active" },
+    { id: "u-old", name: "Antiga", path: "br.sp.old", status: "archived" },
+  ];
+  const assignment = (over: Record<string, unknown>) => ({
+    id: "a1",
+    profile_id: OTHER,
+    role: "monitor",
+    granted_by: ME,
+    granted_at: "2026-11-30T12:00:00Z",
+    unit_id: "u-abc",
+    unit: { path: "br.sp.abc" },
+    ...over,
+  });
+
+  function screenClient(assignments: unknown[], failOn?: string) {
+    return fakeClient((call) => {
+      const columns = String(call.steps.find(([step]) => step === "select")?.[1] ?? "");
+      if (failOn && columns.includes(failOn)) return { data: null, error: { code: "XX000" } };
+      if (call.table === "units") return { data: units, error: null };
+      if (call.table === "profiles") return { data: [{ id: OTHER, display_name_enc: "v1.cifrado" }], error: null };
+      if (columns.startsWith("unit:")) return { data: [{ unit: { path: "br.sp" } }], error: null };
+      return { data: assignments, error: null };
+    });
+  }
+
+  it("unidades ativas abaixo da do gestor e papéis no escopo, com o nome decifrado", async () => {
+    const { client, calls } = screenClient([assignment({}), assignment({ id: "a2", profile_id: ME, unit: { path: "br.sp.abc" } })]);
+    const decrypt = vi.fn(async () => "Pessoa Fictícia");
+    const screen = await readRoleGrantsScreen(client, ME, decrypt);
+    expect(screen.units).toEqual([{ id: "u-abc", label: "São Paulo › ABC" }]);
+    expect(screen.roles).toEqual([{ id: "a1", name: "Pessoa Fictícia", role: "monitor", unitLabel: "São Paulo › ABC", grantedAt: "2026-11-30T12:00:00Z" }]);
+    expect(decrypt).toHaveBeenCalledWith("v1.cifrado", { table: "profiles", column: "display_name_enc", rowId: OTHER });
+    const list = calls.find((call) => String(call.steps[0]?.[1]).startsWith("id,profile_id"));
+    expect(list?.steps).toContainEqual(["is", "house_key", null]);
+    expect(list?.steps).toContainEqual(["is", "revoked_at", null]);
+  });
+
+  it("nome que não decifra → nulo, a linha continua", async () => {
+    const { client } = screenClient([assignment({})]);
+    const screen = await readRoleGrantsScreen(client, ME, async () => {
+      throw new Error("chave");
+    });
+    expect(screen.roles[0]?.name).toBeNull();
+  });
+
+  it("falha ao ler os papéis → erro visível, não lista vazia", async () => {
+    const { client } = screenClient([], "id,profile_id");
+    await expect(readRoleGrantsScreen(client, ME)).rejects.toThrow("role_grants_read_failed:assignments");
+  });
+});

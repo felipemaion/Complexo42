@@ -813,6 +813,37 @@ export const instance = parseInstanceConfig({
         failed: "Não foi possível concluir agora. Nada foi alterado: tente de novo em alguns minutos.",
       },
     },
+    // Papéis por escopo (#22, ADR 0002): só para baixo e dentro da própria área.
+    roles: {
+      menuLink: "Papéis da coordenação",
+      title: "Papéis da coordenação",
+      intro:
+        "Dê um papel a alguém da sua área numa unidade abaixo da sua, ou retire um papel que você pode revogar. Por segurança, a resposta é a mesma exista ou não uma conta com o e-mail, e há um limite de tentativas por hora.",
+      grantTitle: "Dar um papel",
+      emailLabel: "E-mail de login da pessoa",
+      roleLabel: "Papel",
+      unitLabel: "Unidade",
+      grantButton: "Dar o papel",
+      noUnits: "Não há unidades abaixo da sua para dar papéis.",
+      done: "Pedido concluído. Se o e-mail é de alguém ativo na sua área e o papel pode ser dado nessa unidade, a pessoa já tem o papel.",
+      activeTitle: "Papéis que você pode retirar",
+      empty: "Nenhum papel para mostrar.",
+      columnPerson: "Pessoa",
+      columnRole: "Papel",
+      columnUnit: "Unidade",
+      columnDate: "Desde",
+      noName: "Sem nome",
+      revokeButton: "Retirar",
+      revokedNotice: "Papel retirado.",
+      errors: {
+        invalid_email: "Digite um e-mail válido.",
+        invalid_role: "Escolha um papel da lista.",
+        invalid_unit: "Escolha uma unidade da lista.",
+        forbidden: "Você não pode fazer essa mudança.",
+        rate_limited: "Muitas tentativas em pouco tempo. Tente de novo mais tarde.",
+        failed: "Não foi possível concluir agora. Nada foi alterado: tente de novo em alguns minutos.",
+      },
+    },
   },
   // Casas de formação (ADR 0008 §2), nacionais (ADR 0011). O `id` é a chave da casa no banco
   // (`houses.key`); nome e textos ficam só aqui. O seed tem uma linha para cada casa
