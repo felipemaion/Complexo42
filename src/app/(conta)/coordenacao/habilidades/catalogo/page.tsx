@@ -108,6 +108,7 @@ export default async function SkillCatalogPage({
             className={cardClass()}
             data-testid="catalog-group"
             data-catalog-group=""
+            open={(errorText && items.some((skill) => skill.id === query.habilidade)) || undefined}
             data-search={normalizeSkillText(group)}
           >
             <summary className="flex min-h-target cursor-pointer items-center justify-between gap-3 text-xl font-semibold">
