@@ -236,3 +236,24 @@ test("na página da pessoa, os chips aparecem para a coordenação e não para o
   await noHorizontalScroll(ownerPage);
   await capture(ownerPage, "pessoa-habilidades-390");
 });
+
+// Com dez escolhidas de nome longo, a barra fixa chegava a ocupar a janela toda e cobria as caixas de marcar.
+test("com dez escolhidas de nome longo, a barra fixa deixa a lista alcançável", async ({ browser }) => {
+  const longest = (await catalog()).sort((a, b) => b.name.length - a.name.length).slice(0, 10);
+  const person = await createPerson("barra");
+  await setSkills(person.email, longest.map((s) => s.id));
+  for (const viewport of [{ width: 1280, height: 720 }, PHONE]) {
+    const page = await signIn(browser, person.email, viewport);
+    await page.goto("/perfil/habilidades");
+    await expect(page.getByTestId("skills-counter")).toContainText("Suas 10 de 10");
+    if (viewport === PHONE) await page.getByRole("button", { name: "+7" }).click();
+    const bar = await page.getByTestId("skills-chosen-bar").boundingBox();
+    expect(bar!.height, `barra a ${viewport.width}px`).toBeLessThanOrEqual(viewport.height * 0.6);
+    const box = page.getByRole("checkbox", { checked: true }).last();
+    await box.uncheck({ timeout: 5000 });
+    await expect(page.getByTestId("skills-counter")).toContainText("Suas 9 de 10");
+    const { violations } = await new AxeBuilder({ page }).withTags(WCAG_TAGS).analyze();
+    expect(violations.map((v) => `${v.id}: ${v.nodes.slice(0, 5).map((n) => n.target.join(" ")).join(", ")}`)).toEqual([]);
+    await page.context().close();
+  }
+});
