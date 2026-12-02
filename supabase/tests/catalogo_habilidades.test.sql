@@ -4,7 +4,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(6);
+select plan(12);
 
 create temp table lista (category text, name text, aliases text[]) on commit drop;
 insert into lista (category, name, aliases) values
@@ -123,6 +123,21 @@ select is(
   0,
   'o catálogo do banco é igual à lista versionada (grupo, nome e sinônimos)'
 );
+
+-- Renomear mantém o id e não derruba o deploy com variantes (`app.rename_seed_skill`).
+insert into public.skills (category, name) values ('Teste', 'Aula Antiga'), ('Teste', 'AULA NOVA'), ('Teste', 'Outra Antiga'), ('Teste', 'Terceira Antiga');
+update public.skills set aliases = array['conta velha'] where name = 'AULA NOVA';
+create temp table ids on commit drop as select id, name from public.skills where category = 'Teste';
+select is(app.rename_seed_skill('Aula Antiga', 'Aula Nova', '{}'), false, 'não renomeia se o novo nome existe como variante de caixa (skills_name_norm_key)');
+select is((select count(*)::int from public.skills where name = 'Aula Antiga'), 1, 'e a original fica como estava');
+select is(app.rename_seed_skill('Terceira Antiga', 'Conta Velha', '{}'), false, 'nem se o novo nome já é sinônimo de outra habilidade');
+select is(app.rename_seed_skill('outra antiga', 'Outra Nova', array['Marcador']), true, 'renomeia a original, achada por caixa e acento');
+select is(
+  (select s.name from public.skills as s join ids using (id) where ids.name = 'Outra Antiga'),
+  'Outra Nova',
+  'mantendo o id (quem marcou continua marcado)'
+);
+select is(app.rename_seed_skill('Outra Antiga', 'Outra Nova', '{}'), false, 'rodar de novo não faz nada');
 
 select * from finish();
 rollback;
