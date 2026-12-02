@@ -14,35 +14,26 @@ create function pg_temp.login(p_id uuid) returns void language sql as $$
 $$;
 
 -- ---------------------------------------------------------------------------------------
--- Catálogo (migrations ..._estrutura_instancia.sql e ..._skills_engenharias.sql): 63 habilidades em 11 grupos
+-- Catálogo (migrations ..._estrutura_instancia.sql e ..._skills_engenharias.sql): 54 habilidades em 9 grupos
 -- ---------------------------------------------------------------------------------------
-select is((select count(*)::int from public.skills), 63, 'as migrations trazem as 63 habilidades do catálogo');
-select is((select count(distinct category)::int from public.skills), 11, 'em 11 grupos');
+select is((select count(*)::int from public.skills), 54, 'as migrations trazem as 54 habilidades do catálogo');
+select is((select count(distinct category)::int from public.skills), 9, 'em 9 grupos');
 select results_eq(
-  $$ select category, name from public.skills where category like 'Engenharias: %' and active order by category, name $$,
-  $$ values
-  ('Engenharias: obras, território e meio ambiente', 'Engenharia civil'),
-  ('Engenharias: obras, território e meio ambiente', 'Engenharia ambiental e sanitária'),
-  ('Engenharias: obras, território e meio ambiente', 'Agrimensura e cartografia'),
-  ('Engenharias: obras, território e meio ambiente', 'Geologia e mineração'),
-  ('Engenharias: obras, território e meio ambiente', 'Engenharia agronômica e florestal'),
-  ('Engenharias: eletricidade e eletrônica', 'Engenharia elétrica'),
-  ('Engenharias: eletricidade e eletrônica', 'Eletrônica'),
-  ('Engenharias: eletricidade e eletrônica', 'Hardware'),
-  ('Engenharias: eletricidade e eletrônica', 'Telecomunicações'),
-  ('Engenharias: eletricidade e eletrônica', 'Automação e robótica'),
-  ('Engenharias: indústria e processos', 'Engenharia mecânica'),
-  ('Engenharias: indústria e processos', 'Engenharia de produção'),
-  ('Engenharias: indústria e processos', 'Engenharia química e de materiais'),
-  ('Engenharias: indústria e processos', 'Segurança do trabalho'),
-  ('Engenharias: indústria e processos', 'Aeronáutica e naval'),
-  ('Engenharias: indústria e processos', 'Engenharia biomédica') order by 1, 2 $$,
-  'os 3 grupos de Engenharias têm as 16 habilidades, todas ativas (e só elas)'
+  $$ select name from public.skills where category = 'Engenharias' and active order by name $$,
+  $$ select * from (values
+  ('Engenharia civil'),
+  ('Engenharia ambiental e agronômica'),
+  ('Engenharia elétrica'),
+  ('Eletrônica e automação'),
+  ('Hardware'),
+  ('Engenharia mecânica e de produção'),
+  ('Engenharia química e de materiais')) as v(name) order by name $$,
+  'o grupo Engenharias tem as 7 habilidades, todas ativas (e só elas)'
 );
 select is(
-  (select count(distinct category)::int from public.skills where category like 'Engenharias: %'),
-  3,
-  'são exatamente 3 grupos de Engenharias'
+  (select count(*)::int from public.skills where category like 'Engenharias%'),
+  7,
+  'e não existe outro grupo de Engenharias'
 );
 select ok(
   (select aliases @> array['desenvolvedor', 'programador', 'codigo', 'engenharia de software', 'engenharia de computacao']
@@ -192,7 +183,7 @@ select results_eq(
 select is((select count(*)::int from public.skills), 0, 'quem está em espera não lê o catálogo');
 
 select pg_temp.login('00000000-0000-0000-0000-0000000000c1');
-select is((select count(*)::int from public.skills), 63, 'perfil ativo lê o catálogo');
+select is((select count(*)::int from public.skills), 54, 'perfil ativo lê o catálogo');
 
 -- Escrita: nada pela API.
 select throws_ok(
