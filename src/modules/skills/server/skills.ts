@@ -29,20 +29,40 @@ function errorOf(error: unknown): SkillError {
 const readError = (what: string, error: unknown) => new Error(`${what}_read_failed:${errorOf(error)}`);
 
 export type SkillView = { id: string; name: string; category: string };
+export type CatalogSkillView = SkillView & { aliases: string[] };
 export type MySuggestionView = { id: string; name: string; status: "open" | "approved" | "rejected"; createdAt: string };
 export type QueueSuggestionView = { id: string; name: string; createdAt: string };
 
 const catalogRow = z.object({ id: z.string(), name: z.string(), category: z.string(), active: z.boolean() });
 
-/** O catálogo ativo, por grupo e nome. */
-export async function listCatalog(client: HouseClient): Promise<SkillView[]> {
-  const { data, error } = await client.from("skills").select("id,name,category,active").order("category", { ascending: true }).order("name", { ascending: true });
+/** O catálogo ativo, por grupo e nome, com os sinônimos (a busca da tela também acha por eles). */
+export async function listCatalog(client: HouseClient): Promise<CatalogSkillView[]> {
+  const { data, error } = await client.from("skills").select("id,name,category,active,aliases").order("category", { ascending: true }).order("name", { ascending: true });
   if (error) throw readError("skills", error);
   return z
-    .array(catalogRow)
+    .array(catalogRow.extend({ aliases: z.array(z.string()) }))
     .parse(data ?? [])
     .filter((row) => row.active)
-    .map(({ id, name, category }) => ({ id, name, category }));
+    .map(({ id, name, category, aliases }) => ({ id, name, category, aliases }));
+}
+
+const personSkillRow = z.object({ skill: z.object({ id: z.string(), name: z.string(), category: z.string() }) });
+const byGroupAndName = (a: SkillView, b: SkillView) => a.category.localeCompare(b.category, "pt-BR") || a.name.localeCompare(b.name, "pt-BR");
+
+/**
+ * As habilidades de uma pessoa, para ver em chips. Só o que a RLS de `profile_skills` libera
+ * (`app.can_view_profile`: a própria pessoa e a coordenação do escopo); para os demais volta vazio.
+ * Inclui as desativadas que a pessoa mantém.
+ */
+export async function readPersonSkills(client: HouseClient, profileId: string): Promise<SkillView[]> {
+  const id = z.guid().parse(profileId);
+  const { data, error } = await client.from("profile_skills").select("skill:skills!inner(id,name,category)").eq("profile_id", id);
+  if (error) throw readError("skills", error);
+  return z
+    .array(personSkillRow)
+    .parse(data ?? [])
+    .map((row) => row.skill)
+    .sort(byGroupAndName);
 }
 
 /** Os ids das habilidades da própria pessoa. */

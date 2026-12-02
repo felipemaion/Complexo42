@@ -64,9 +64,11 @@ test("a coordenação nacional cria, renomeia e mescla; quem não é nacional re
   const person = await createPerson("comum-cat");
   await makeRootManager(root.id);
   const stamp = Date.now();
-  const first = `Cestaria ${stamp}`;
-  const second = `Cesteiro ${stamp}`;
-  const renamed = `Cestaria de palha ${stamp}`;
+  // Nomes só deste spec (o de sugestões cria "Cestaria <ms>" em paralelo e o mesmo milissegundo colidia), sem acento:
+  // o nome repetido em maiúsculas abaixo precisa dar "já existe" também no banco do CI.
+  const first = `Cestaria cat ${stamp}`;
+  const second = `Cesteiro cat ${stamp}`;
+  const renamed = `Cestaria de palha cat ${stamp}`;
 
   const personContext = await browser.newContext();
   const personPage = await personContext.newPage();
@@ -84,22 +86,28 @@ test("a coordenação nacional cria, renomeia e mescla; quem não é nacional re
     await form.getByLabel("Grupo").fill("Ofícios do teste");
     await form.getByRole("button", { name: "Criar habilidade" }).click();
     await expect(page.getByText("Mudança registrada.")).toBeVisible();
+    // O aviso da criação anterior ainda está na tela: a linha nova é que mostra que esta terminou.
+    await expect(page.locator(`[data-testid="catalog-skill"][data-name="${name}"]`)).toHaveCount(1);
   }
   // Nome repetido (sem caixa) é recusado.
   const create = page.locator("section", { has: page.getByRole("heading", { name: "Nova habilidade" }) });
   await create.getByLabel("Nome").fill(first.toUpperCase());
   await create.getByLabel("Grupo").fill("Ofícios do teste");
   await create.getByRole("button", { name: "Criar habilidade" }).click();
-  // Pelo texto: o anúncio de rota do Next também é um "alert", e sem esperar a recusa o passo seguinte corre com ela.
+  // O texto do erro, não só o papel "alert" (o anúncio de rota do Next também é um alert e já está na tela).
   await expect(page.getByRole("alert").filter({ hasText: "já existe" })).toBeVisible();
+
+  // Os grupos vêm recolhidos (#406): o filtro pelo grupo abre o do teste, e volta preenchido depois de cada ação.
+  await page.getByLabel("Filtrar por nome ou grupo").fill("ofícios do teste");
 
   // Renomear.
   let row = page.locator(`[data-testid="catalog-skill"][data-name="${first}"]`);
   await row.getByLabel("Nome", { exact: true }).fill(renamed);
   await row.getByRole("button", { name: "Renomear", exact: true }).click();
-  await expect(page.getByText("Mudança registrada.")).toBeVisible();
-  const [kept] = await skillsByName(renamed);
-  expect(kept).toBeDefined();
+  // O aviso "Mudança registrada." já estava na tela antes da ação: espera o banco, não o aviso.
+  await expect.poll(async () => (await skillsByName(renamed)).length).toBe(1);
+  // E a tela: só quando a linha volta com o nome novo a ação terminou; antes disso, o próximo envio corre com ela.
+  await expect(page.locator(`[data-testid="catalog-skill"][data-name="${renamed}"]`)).toBeVisible();
 
   // Mesclar a segunda na renomeada: a segunda fica desativada.
   row = page.locator(`[data-testid="catalog-skill"][data-name="${second}"]`);
@@ -112,8 +120,7 @@ test("a coordenação nacional cria, renomeia e mescla; quem não é nacional re
   expect(violations.map((v) => `${v.id}: ${v.nodes.slice(0, 5).map((n) => n.target.join(" ")).join(", ")}`)).toEqual([]);
   await row.getByLabel(/Mesclar nesta habilidade/).fill(renamed);
   await row.getByRole("button", { name: "Mesclar" }).click();
-  await expect(page.getByText("Mudança registrada.")).toBeVisible();
-  expect((await skillsByName(second))[0]).toMatchObject({ active: false });
+  await expect.poll(async () => (await skillsByName(second))[0]?.active).toBe(false);
   expect((await skillsByName(renamed))[0]).toMatchObject({ active: true });
   await context.close();
 });

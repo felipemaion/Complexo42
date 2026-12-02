@@ -1,9 +1,11 @@
 "use client";
-// Autocomplete de habilidades da busca (#23): digita e escolhe de uma lista que também acha sinônimos (sem caixa e
+// Autocomplete de habilidades da busca (#23, #406): digita e escolhe de uma lista que também acha sinônimos e grupos, com o termo destacado (sem caixa e
 // sem acento, como no banco). As escolhidas viram `h` no formulário GET (a busca fica na URL). Teclado: setas
 // movem, Enter escolhe, Esc fecha; no celular, itens grandes. No máximo `max` escolhidas.
 import { useId, useMemo, useState } from "react";
+import { matchSkill } from "../domain/skill-browse";
 import { normalizeSkillText } from "../domain/skill-name";
+import { HighlightedText } from "./highlighted-text";
 import { fieldClass } from "@/modules/ui";
 
 type Skill = { id: string; name: string; category: string; aliases: readonly string[] };
@@ -28,7 +30,8 @@ export function SkillSearchPicker({ skills, selected, max, text }: Readonly<Prop
   const options = useMemo(() => {
     if (term === "") return [];
     return skills
-      .filter((s) => !chosen.includes(s.id) && (normalizeSkillText(s.name).includes(term) || s.aliases.some((alias) => alias.includes(term))))
+      .map((s) => ({ ...s, alias: matchSkill(s, term).alias, found: matchSkill(s, term).found }))
+      .filter((s) => !chosen.includes(s.id) && s.found)
       .slice(0, maxOptions);
   }, [skills, chosen, term]);
   const full = chosen.length >= max;
@@ -102,7 +105,18 @@ export function SkillSearchPicker({ skills, selected, max, text }: Readonly<Prop
                   pick(skill.id);
                 }}
               >
-                {skill.name} <span className="text-base text-ink-muted">· {skill.category}</span>
+                <span className="block break-words">
+                  <HighlightedText text={skill.name} query={query} />
+                </span>
+                <span className="block text-base text-ink-muted break-words">
+                  {skill.category}
+                  {skill.alias && (
+                    <>
+                      {" · "}
+                      <HighlightedText text={skill.alias} query={query} />
+                    </>
+                  )}
+                </span>
               </li>
             ))}
           </ul>

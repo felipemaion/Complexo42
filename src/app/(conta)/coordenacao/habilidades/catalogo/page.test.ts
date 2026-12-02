@@ -12,7 +12,13 @@ const skills = Array.from({ length: 100 }, (_, i) => ({
 
 vi.mock("server-only", () => ({}));
 vi.mock("@/modules/houses", () => ({ requireCoordinationScreen: async () => ({ client: {} }) }));
-vi.mock("@/modules/skills", () => ({ listAdminCatalog: async () => skills, skillErrorText: (_: unknown, key?: string) => (key ? "Mesclagem inválida" : null), skillNameLimits: { min: 2, max: 80 } }));
+vi.mock("@/modules/skills", () => ({
+  listAdminCatalog: async () => skills,
+  skillErrorText: (_: unknown, key?: string) => (key ? "Mesclagem inválida" : null),
+  skillNameLimits: { min: 2, max: 80 },
+  normalizeSkillText: (value: string) => value.toLowerCase(),
+  CatalogFilter: ({ children }: { children: unknown }) => children,
+}));
 vi.mock("./actions", () => ({ catalogAction: async () => {} }));
 
 const { default: SkillCatalogPage } = await import("./page");
@@ -40,5 +46,14 @@ describe("tela do catálogo", () => {
     const row = refused.slice(refused.indexOf('data-name="Habilidade 5"'), refused.indexOf('data-name="Habilidade 10"'));
     expect(row).toContain(`aria-describedby="${errorId}"`);
     expect(row).toContain('aria-invalid="true"');
+  });
+
+  it("na recusa, o grupo da linha vem aberto (os outros, recolhidos), para o campo e a mensagem ficarem à vista", async () => {
+    const clean = renderToStaticMarkup(await SkillCatalogPage({ searchParams: Promise.resolve({}) }));
+    expect(clean).not.toMatch(/<details[^>]* open=""/);
+    const refused = renderToStaticMarkup(await SkillCatalogPage({ searchParams: Promise.resolve({ erro: "merge_invalid", habilidade: skills[6]!.id }) }));
+    const opened = refused.match(/<details[^>]* open=""[^>]*data-search="[^"]*"|<details[^>]*data-search="[^"]*"[^>]* open=""/g);
+    expect(opened).toHaveLength(1);
+    expect(opened![0]).toContain('data-search="grupo 1"');
   });
 });

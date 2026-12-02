@@ -5,7 +5,7 @@ import { instance } from "@config/instance";
 import { COORDINATION_PATH, readCoordinationMenu } from "@/modules/access";
 import { sessionHouseClient } from "@/modules/houses";
 import { readManagedTeams } from "@/modules/teams";
-import { listMunicipalities, listSearchSkills, listTeams, maxSearchSkills, parseSearchParams, searchPeople, searchQueryString, SkillSearchPicker } from "@/modules/skills";
+import { listMunicipalities, listSearchSkills, listTeams, maxSearchSkills, parseSearchParams, searchPeople, searchQueryString, SkillChips, SkillSearchPicker } from "@/modules/skills";
 import { requireUserClient } from "@/server/auth/session";
 import { decryptField } from "@/server/crypto";
 import { buttonClass, cardClass, fieldClass, noticeClass, PageShell, textLinkClass } from "@/modules/ui";
@@ -29,7 +29,7 @@ export default async function PeopleSearchPage({ searchParams }: Readonly<{ sear
   const teamsText = instance.teams;
   const filters = parseSearchParams(await searchParams);
   const [catalog, teams, municipalities] = await Promise.all([listSearchSkills(client), listTeams(client), filters.state ? listMunicipalities(client, filters.state) : Promise.resolve([])]);
-  const skillName = new Map(catalog.map((skill) => [skill.id, skill.name]));
+  const skillById = new Map(catalog.map((skill) => [skill.id, skill]));
   const result =
     filters.skillIds.length > 0
       ? await searchPeople(
@@ -162,14 +162,7 @@ export default async function PeopleSearchPage({ searchParams }: Readonly<{ sear
                 <p className="text-lg">
                   {[person.municipality, person.state].filter(Boolean).join(" / ")} · {text.teamLabel}: {person.team ?? text.noTeam}
                 </p>
-                <p className="text-lg">
-                  {person.skillIds.map((id, index) => (
-                    <span key={id}>
-                      {index > 0 && ", "}
-                      {filters.skillIds.includes(id) ? <strong>{skillName.get(id) ?? id}</strong> : (skillName.get(id) ?? id)}
-                    </span>
-                  ))}
-                </p>
+                <SkillChips skills={person.skillIds.flatMap((id) => skillById.get(id) ?? [])} highlight={filters.skillIds} compact />
                 <p className="text-base text-ink-muted">{text.inCommon.replace("{count}", String(person.commonCount))}</p>
               </li>
             ))}

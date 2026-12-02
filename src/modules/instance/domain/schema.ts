@@ -507,6 +507,18 @@ export const instanceConfigSchema = z.strictObject({
     counter: text,
     limitReached: text,
     empty: text,
+    /** Seleção e visualização (#406). `{count}` e `{term}` são trocados na tela. */
+    removeSkill: text,
+    showMore: text,
+    showLess: text,
+    groupCount: text,
+    groupCountOne: text,
+    foundBy: text,
+    suggestFromSearch: text,
+    unsaved: text,
+    viewTitle: text,
+    viewEmpty: text,
+    editLink: text,
     saveButton: text,
     saved: text,
     suggestTitle: text,
@@ -522,7 +534,7 @@ export const instanceConfigSchema = z.strictObject({
     errors: z.strictObject({ forbidden: text, invalid: text, limit: text, not_found: text, too_many_open: text, daily_limit: text, exists: text, merge_invalid: text, failed: text }),
     queue: z.strictObject({ menuLink: text, title: text, intro: text, empty: text, categoryLabel: text, approveButton: text, rejectButton: text, decided: text, backLink: text }),
     /** Gestão do catálogo pela coordenação nacional (#25). */
-    catalog: z.strictObject({ menuLink: text, title: text, intro: text, done: text, createTitle: text, nameLabel: text, groupLabel: text, groupHint: text, createButton: text, renameGroupLabel: text, renameGroupButton: text, renameButton: text, moveButton: text, mergeLabel: text, mergeChoose: text, mergeButton: text, deactivateButton: text, reactivateButton: text, inactive: text, queueLink: text }),
+    catalog: z.strictObject({ menuLink: text, title: text, intro: text, done: text, createTitle: text, nameLabel: text, groupLabel: text, groupHint: text, createButton: text, renameGroupLabel: text, renameGroupButton: text, renameButton: text, moveButton: text, mergeLabel: text, mergeChoose: text, mergeButton: text, deactivateButton: text, reactivateButton: text, inactive: text, filterLabel: text, queueLink: text }),
     /** Busca de pessoas por habilidade (#23). `{count}` é trocado na tela. */
     search: z.strictObject({
       menuLink: text,

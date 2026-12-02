@@ -116,7 +116,18 @@ test("a nacional busca por habilidade (E e OU), o gestor de estado só vê o esc
   await expect(found(rootPage, inMg.id)).toHaveCount(0);
   // A lista não traz contato.
   // (o resto da página, como o cabeçalho, pode ter outros textos: o que importa é o conteúdo de cada cartão)
-  const cards = (await rootPage.locator('[data-testid="person-result"]').allInnerTexts()).join(" ").toLowerCase();
+  // Sem os chips de habilidade: há habilidade com "contato" no nome (ex.: "Contato com associações e entidades").
+  const cards = (
+    await rootPage.locator('[data-testid="person-result"]').evaluateAll((items) =>
+      items.map((item) => {
+        const copy = item.cloneNode(true) as HTMLElement;
+        copy.querySelectorAll('[data-testid="skill-chips"]').forEach((chips) => chips.remove());
+        return copy.textContent ?? "";
+      }),
+    )
+  )
+    .join(" ")
+    .toLowerCase();
   expect(cards).not.toMatch(/whatsapp|wa\.me|\+55|contato/);
   await rootContext.close();
 

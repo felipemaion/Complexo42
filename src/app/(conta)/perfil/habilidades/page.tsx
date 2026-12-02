@@ -11,8 +11,9 @@ import { buttonClass, cardClass, fieldClass, noticeClass, PageShell, textLinkCla
 export const metadata: Metadata = { title: instance.skills.title };
 
 const big = buttonClass("secondary", "lg");
+const SUGGEST_INPUT_ID = "sugerir-habilidade";
 
-// Habilidades da pessoa (#15): o que ela faz no dia a dia, sem nível, até 10, em cartões por grupo com busca.
+// Habilidades da pessoa (#15, #406): o que ela faz no dia a dia, sem nível, até 10, em grupos recolhíveis com busca.
 // Quem não acha a sua sugere uma; a coordenação nacional aprova antes de entrar no catálogo.
 export default async function SkillsPage({
   searchParams,
@@ -46,15 +47,7 @@ export default async function SkillsPage({
         </p>
       )}
       <form action={saveSkillsAction} className={cardClass()}>
-        <SkillPicker
-          skills={catalog}
-          selected={mine}
-          max={maxSkillsPerPerson}
-          text={{ searchLabel: text.searchLabel, counter: text.counter, limitReached: text.limitReached, empty: text.empty }}
-        />
-        <button type="submit" className={buttonClass("primary", "lg")}>
-          {text.saveButton}
-        </button>
+        <SkillPicker skills={catalog} selected={mine} max={maxSkillsPerPerson} text={text} suggestInputId={SUGGEST_INPUT_ID} restoreDraft={errorText !== null && query.sugerida !== "1"} />
       </form>
       <section className={cardClass()} aria-labelledby="suggest-title">
         <h2 id="suggest-title" className="text-2xl font-bold">
@@ -65,6 +58,7 @@ export default async function SkillsPage({
           <label className="flex flex-col gap-1 text-lg font-semibold">
             {text.suggestLabel}
             <input
+              id={SUGGEST_INPUT_ID}
               name="nome"
               type="text"
               required

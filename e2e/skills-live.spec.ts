@@ -67,6 +67,8 @@ test("a pessoa marca habilidades (sem nível), o contador para em 10 e a busca i
   await expect(page.getByTestId("skills-counter")).toContainText("0 de 10");
   // Nenhum campo de nível: só marcar.
   await expect(page.getByRole("combobox")).toHaveCount(0);
+  // Os grupos vêm recolhidos (#406): abre todos para marcar em sequência.
+  for (const summary of await page.locator('[data-testid="skill-group"] > summary').all()) await summary.click();
   const boxes = page.getByRole("checkbox");
   expect(await boxes.count()).toBeGreaterThanOrEqual(11);
   for (let i = 0; i < 10; i += 1) await boxes.nth(i).check();
@@ -83,7 +85,7 @@ test("a pessoa marca habilidades (sem nível), o contador para em 10 e a busca i
   await expect.poll(() => savedSkills(person.id)).toHaveLength(9);
   // A busca ignora caixa e acento.
   await page.getByLabel("Buscar habilidade").fill("ORATORIA");
-  await expect(page.getByRole("checkbox").first()).toBeVisible();
+  await expect(page.getByRole("checkbox").filter({ visible: true }).first()).toBeVisible();
 });
 
 test("sugerir uma habilidade nova; a coordenação nacional aprova e ela entra no catálogo e na pessoa", async ({ browser }) => {
