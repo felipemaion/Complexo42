@@ -11,12 +11,14 @@ export const metadata: Metadata = { title: instance.skills.catalog.title };
 const field = fieldClass();
 const button = buttonClass("secondary");
 const LIST_ID = "grupos-existentes";
+const MERGE_LIST_ID = "destinos-da-mesclagem";
+const ERROR_ID = "erro-do-catalogo";
 
 // Gestão do catálogo (#25): só a coordenação nacional (os outros recebem 404). Criar, renomear, mover de grupo,
 // desativar e mesclar; renomear um grupo é uma operação à parte. Cada mudança fica registrada no banco.
 export default async function SkillCatalogPage({
   searchParams,
-}: Readonly<{ searchParams: Promise<{ erro?: string; feito?: string }> }>) {
+}: Readonly<{ searchParams: Promise<{ erro?: string; feito?: string; habilidade?: string }> }>) {
   const { client } = await requireCoordinationScreen("skills");
   const query = await searchParams;
   const skills = await listAdminCatalog(client);
@@ -36,13 +38,19 @@ export default async function SkillCatalogPage({
         </p>
       )}
       {errorText && (
-        <p role="alert" className={noticeClass("error")}>
+        <p id={ERROR_ID} role="alert" className={noticeClass("error")}>
           {errorText}
         </p>
       )}
       <datalist id={LIST_ID}>
         {[...groups.keys()].map((group) => (
           <option key={group} value={group} />
+        ))}
+      </datalist>
+      {/* Uma lista de destinos para todas as linhas: repeti-la em cada uma cresce com o quadrado do catálogo. */}
+      <datalist id={MERGE_LIST_ID}>
+        {active.map((skill) => (
+          <option key={skill.id} value={skill.name} />
         ))}
       </datalist>
       <section className={cardClass()}>
@@ -108,18 +116,18 @@ export default async function SkillCatalogPage({
                   <input type="hidden" name="habilidade" value={skill.id} />
                   <label className="flex flex-1 flex-col gap-1">
                     {c.mergeLabel}
-                    <select name="destino" required defaultValue="" className={field}>
-                      <option value="" disabled>
-                        {c.mergeChoose}
-                      </option>
-                      {active
-                        .filter((other) => other.id !== skill.id)
-                        .map((other) => (
-                          <option key={other.id} value={other.id}>
-                            {other.name}
-                          </option>
-                        ))}
-                    </select>
+                    <input
+                      name="destino"
+                      type="text"
+                      required
+                      list={MERGE_LIST_ID}
+                      placeholder={c.mergeChoose}
+                      maxLength={skillNameLimits.max}
+                      autoComplete="off"
+                      className={field}
+                      aria-invalid={errorText && query.habilidade === skill.id ? true : undefined}
+                      aria-describedby={errorText && query.habilidade === skill.id ? ERROR_ID : undefined}
+                    />
                   </label>
                   <button type="submit" name="acao" value="mesclar" className={button}>
                     {c.mergeButton}

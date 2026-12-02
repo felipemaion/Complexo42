@@ -1,3 +1,4 @@
+import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 import { giveHouse } from "./give-house";
 
@@ -89,7 +90,8 @@ test("a coordenação nacional cria, renomeia e mescla; quem não é nacional re
   await create.getByLabel("Nome").fill(first.toUpperCase());
   await create.getByLabel("Grupo").fill("Ofícios do teste");
   await create.getByRole("button", { name: "Criar habilidade" }).click();
-  await expect(page.getByRole("alert")).toBeVisible();
+  // Pelo texto: o anúncio de rota do Next também é um "alert", e sem esperar a recusa o passo seguinte corre com ela.
+  await expect(page.getByRole("alert").filter({ hasText: "já existe" })).toBeVisible();
 
   // Renomear.
   let row = page.locator(`[data-testid="catalog-skill"][data-name="${first}"]`);
@@ -101,7 +103,14 @@ test("a coordenação nacional cria, renomeia e mescla; quem não é nacional re
 
   // Mesclar a segunda na renomeada: a segunda fica desativada.
   row = page.locator(`[data-testid="catalog-skill"][data-name="${second}"]`);
-  await row.getByLabel(/Mesclar nesta habilidade/).selectOption({ label: renamed });
+  // Destino que não existe: erro ligado ao campo daquela linha, e a tela sem violações de acessibilidade.
+  await row.getByLabel(/Mesclar nesta habilidade/).fill(`${renamed} que não existe`);
+  await row.getByRole("button", { name: "Mesclar" }).click();
+  await expect(page.getByRole("alert").filter({ hasText: "Mesclagem inválida" })).toBeVisible();
+  await expect(row.getByLabel(/Mesclar nesta habilidade/)).toHaveAccessibleDescription(/Mesclagem inválida/);
+  const { violations } = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]).analyze();
+  expect(violations.map((v) => `${v.id}: ${v.nodes.slice(0, 5).map((n) => n.target.join(" ")).join(", ")}`)).toEqual([]);
+  await row.getByLabel(/Mesclar nesta habilidade/).fill(renamed);
   await row.getByRole("button", { name: "Mesclar" }).click();
   await expect(page.getByText("Mudança registrada.")).toBeVisible();
   expect((await skillsByName(second))[0]).toMatchObject({ active: false });
