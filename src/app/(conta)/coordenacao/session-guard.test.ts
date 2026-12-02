@@ -84,6 +84,18 @@ describe("actions da coordenação sem sessão", () => {
   });
 });
 
+describe("actions de equipes (#28, #29) sem sessão", () => {
+  it("redirecionam para o login sem criar cliente", async () => {
+    const { addMembersAction, archiveTeamAction, createTeamAction, removeMemberAction, setLeadAction } = await import("./equipes/actions");
+    const data = new FormData();
+    data.set("equipe", "6a1d7c2e-5b4f-4e3a-9c8d-1f2e3a4b5c6d");
+    for (const action of [createTeamAction, addMembersAction, removeMemberAction, setLeadAction, archiveTeamAction]) {
+      await expect(action(data)).rejects.toThrow("redirect:/entrar");
+    }
+    expect(created).toEqual([]);
+  });
+});
+
 describe("nenhum cliente admin ou service_role", () => {
   const sources = [
     "src/app/(conta)/coordenacao/autorizados/actions.ts",
@@ -102,6 +114,10 @@ describe("nenhum cliente admin ou service_role", () => {
     "src/app/(conta)/coordenacao/casas/delegacoes/page.tsx",
     "src/app/(conta)/coordenacao/casas/resultados/page.tsx",
     "src/app/(conta)/coordenacao/casas/resultados/[id]/page.tsx",
+    "src/app/(conta)/coordenacao/equipes/actions.ts",
+    "src/app/(conta)/coordenacao/equipes/page.tsx",
+    "src/app/(conta)/coordenacao/equipes/[id]/page.tsx",
+    "src/modules/teams/server/teams.ts",
     "src/modules/houses/server/coordination-views.ts",
     "src/modules/houses/server/coordination-session.ts",
   ];

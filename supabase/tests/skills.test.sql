@@ -3,7 +3,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(22);
+select plan(34);
 
 create function pg_temp.enc(p_tag text) returns text language sql as $$
   select 'v1.AAAAAAAAAAAAAAAA.' || rpad(p_tag, 22, 'x')
@@ -14,10 +14,64 @@ create function pg_temp.login(p_id uuid) returns void language sql as $$
 $$;
 
 -- ---------------------------------------------------------------------------------------
--- Catálogo (migration ..._estrutura_instancia.sql): 47 habilidades em 8 grupos
+-- Catálogo (migrations da estrutura, das engenharias e do catálogo completo): 98 habilidades em 17 grupos
 -- ---------------------------------------------------------------------------------------
-select is((select count(*)::int from public.skills), 47, 'a migration traz as 47 habilidades do catálogo');
-select is((select count(distinct category)::int from public.skills), 8, 'em 8 grupos');
+select is((select count(*)::int from public.skills), 98, 'as migrations trazem as 98 habilidades do catálogo');
+select is((select count(distinct category)::int from public.skills), 17, 'em 17 grupos');
+select results_eq(
+  $$ select name from public.skills where category = 'Ciências exatas e engenharias' and active order by name $$,
+  $$ select * from (values
+  ('Matemática e cálculo'),
+  ('Física aplicada'),
+  ('Análises químicas e laboratório'),
+  ('Projeto e acompanhamento de obras'),
+  ('Cálculo estrutural'),
+  ('Topografia e georreferenciamento'),
+  ('Saneamento e meio ambiente'),
+  ('Instalações e projetos elétricos'),
+  ('Energia solar'),
+  ('Eletrônica e circuitos'),
+  ('Automação e robótica'),
+  ('Montagem e manutenção de hardware'),
+  ('Redes e telecomunicações'),
+  ('Desenho técnico e modelagem 3D'),
+  ('Projeto mecânico e manutenção industrial'),
+  ('Processos e qualidade'),
+  ('Segurança do trabalho')) as v(name) order by name $$,
+  'o grupo Ciências exatas e engenharias tem as 17 habilidades, todas ativas (e só elas)'
+);
+select is(
+  (select count(*)::int from public.skills where name in ('Hardware', 'Eletrônica') or category <> 'Ciências exatas e engenharias' and category ilike '%engenharia%'),
+  0,
+  'não há Hardware ou Eletrônica soltos nem outro grupo de engenharias'
+);
+select ok(
+  (select aliases @> array['desenvolvedor', 'programador', 'codigo', 'engenharia de software', 'engenharia de computacao']
+   from public.skills where name = 'Programação'),
+  'Programação ganhou os sinônimos de engenharia e manteve os antigos (sem caixa nem acento)'
+);
+
+-- `app.seed_skills` (usada pela migration): idempotente pela MESMA normalização do índice skills_name_norm_key, e olha os sinônimos.
+create function pg_temp.seed(p_name text) returns integer language sql as $$
+  select app.seed_skills(jsonb_build_array(jsonb_build_object(
+    'category', 'Ciências exatas e engenharias', 'name', p_name, 'aliases', jsonb_build_array('Sinônimo Novo'))))
+$$;
+select is(pg_temp.seed('Eletrônica e circuitos'), 0, 'o mesmo nome não insere nada');
+select is(pg_temp.seed('ELETRÔNICA E CIRCUITOS'), 0, 'variante de caixa não insere nada nem derruba (skills_name_norm_key)');
+select is(pg_temp.seed('Eletronica e Circuitos'), 0, 'variante de acento não insere nada nem derruba');
+select is(pg_temp.seed('Solda'), 0, 'nome que já é sinônimo de outra habilidade não insere duplicata');
+update public.skills set active = false where name = 'Física aplicada';
+select is(pg_temp.seed('FISICA APLICADA'), 0, 'variante de uma habilidade desativada também não insere (nem reativa)');
+select is((select active from public.skills where name = 'Física aplicada'), false, 'e a desativada continua desativada');
+select is(pg_temp.seed('Habilidade Inédita Teste'), 1, 'um nome realmente novo entra');
+select is(pg_temp.seed('habilidade inedita teste'), 0, 'e rodar de novo não duplica');
+select is(
+  (select aliases from public.skills where name = 'Habilidade Inédita Teste'),
+  array['sinonimo novo'],
+  'com os sinônimos sem caixa e sem acento'
+);
+delete from public.skills where name = 'Habilidade Inédita Teste';
+update public.skills set active = true where name = 'Física aplicada';
 select is(
   (select count(*)::int from public.skills where cardinality(aliases) = 0),
   0,
@@ -71,10 +125,10 @@ insert into auth.users (id) values
   ('00000000-0000-0000-0000-0000000000c3'), ('00000000-0000-0000-0000-0000000000d1'),
   ('00000000-0000-0000-0000-0000000000d2'), ('00000000-0000-0000-0000-0000000000f1'),
   ('00000000-0000-0000-0000-0000000000f2');
-insert into public.municipalities (code, name, state_code) values (3304557, 'Rio de Janeiro', 'RJ')
+insert into public.municipalities (code, name, state_code) values (3304564, 'Rio de Janeiro', 'RJ')
 on conflict (code) do nothing;
 insert into public.profiles (id, display_name_enc, municipality_code, consent_version)
-select id, pg_temp.enc('n'), 3304557, 'termo-teste' from auth.users;
+select id, pg_temp.enc('n'), 3304564, 'termo-teste' from auth.users;
 -- Membro de verdade exige o termo vigente aceito (is_active_member, revisão do #227): quem tem perfil aceitou o termo.
 insert into public.consent_acceptances (user_id, version) select id, 'v1' from public.profiles on conflict do nothing;
 update public.profiles set access_status = 'active', status = 'active';
@@ -161,7 +215,7 @@ select results_eq(
 select is((select count(*)::int from public.skills), 0, 'quem está em espera não lê o catálogo');
 
 select pg_temp.login('00000000-0000-0000-0000-0000000000c1');
-select is((select count(*)::int from public.skills), 47, 'perfil ativo lê o catálogo');
+select is((select count(*)::int from public.skills), 98, 'perfil ativo lê o catálogo');
 
 -- Escrita: nada pela API.
 select throws_ok(

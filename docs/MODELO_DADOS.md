@@ -646,8 +646,10 @@ habilidades vão para o log). Duas buscas ao mesmo tempo da mesma pessoa não pa
 `/coordenacao/pessoas` (filtros na URL; quem não é gestor recebe 404). O desempenho (meta: menos de 500 ms com 50 mil perfis)
 se mede por `scripts/skill-search-benchmark.sql`, fora do CI (o pgTAP só confere que os índices existem).
 
-**Catálogo PROVISÓRIO** (47 habilidades em 8 grupos, até o stakeholder aprovar): vai por migration
-(`..._estrutura_instancia.sql`), no local e no servidor. Para trocar, crie uma migration nova (upsert pelo nome).
+**Catálogo PROVISÓRIO** (98 habilidades em 17 grupos, até o stakeholder aprovar): vai por migration (`..._estrutura_instancia.sql`,
+`..._skills_engenharias.sql` e `..._skills_catalogo_completo.sql`), no local e no servidor. Para trocar, crie uma migration nova
+(upsert pelo nome; renomear mantém o id). `supabase/tests/catalogo_habilidades.test.sql` compara o banco com a lista versionada
+(grupo, nome e sinônimos), gerada do material por `scripts/catalogo-habilidades.mjs`: se o material mudar, regere a lista e crie a migration.
 
 **Perfis fictícios (~50):** `npm run db:seed-profiles` (depois do `db:reset`) cria, só no
 Supabase local, 50 contas `perfil-ficticio-NN@example.com` com nome e WhatsApp
@@ -842,3 +844,4 @@ Toda política RLS usa as funções `app.can_*`, e toda mudança atualiza
   chama apenas se for da coordenação (`app.manages_root()` ou `app.holds_questionnaire_grant()`); quem não é
   não recebe a própria linha nem grava auditoria sobre si.
 - **Novidades da página inicial (#307):** `public.news` (unidade, título até 80, texto até 280, link https opcional, validade e arquivamento). Só `publish_news` e `archive_news` escrevem, e só gestor com escopo sobre a unidade. O membro ativo lê a da própria unidade e as de cima (RLS `app.sees_news_unit`); sem HTML, o texto é puro. O audit (`news_published`, `news_archived`) guarda quem, quando e **qual novidade** (o id em `target_id`, sem chave estrangeira), nunca o texto. A tela de gestão lista pelo escopo de gestor (`list_managed_news()`), não pela pertença à unidade. O cartão "troca de casa aberta" não é linha desta tabela: vem do estado de `house_transfer_window`.
+- **Equipes (#28, #29):** a equipe é uma `unit` do tipo `team`, sem tabela nova. Só `create_team`, `add_team_members`, `remove_team_member`, `set_team_lead` e `archive_team` escrevem em `units` e `unit_members` (sem INSERT ou UPDATE direto), e só monitor ou gestor com escopo sobre a equipe (`app.can_manage_unit`). Cada entrada e saída grava `member_moved` com ator, alvo e as duas unidades (ids, sem nome). Quem sai da equipe volta para a unidade do estado; só equipe sem membros se arquiva; o líder é um só. O teto provisório é de 100 membros por equipe (`teamMaxMembers`, um só lugar no código): o teto é do banco (`app.team_max_members()`): o `add_team_members` recusa quem passaria dele (resposta parcial, sem o motivo) e `p_max` só pode apertá-lo, nunca afrouxá-lo; o app repete o número só para mostrar as vagas, e um teste confere que os dois são iguais. As telas ficam em `/coordenacao/equipes` (criar, abrir, líder, tirar, arquivar) e na busca de pessoas (`/coordenacao/pessoas`), onde se marcam as pessoas e se escolhe a equipe. A tela lê pelo escopo de papel (RLS), sem função de listagem própria, e hoje o atalho da coordenação e a busca de pessoas exigem papel de gestor (`manager`); o monitor abre `/coordenacao/equipes` pelo endereço, mas ainda não marca pessoas na busca.
