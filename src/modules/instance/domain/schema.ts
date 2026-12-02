@@ -756,6 +756,37 @@ export const instanceConfigSchema = z.strictObject({
         failed: text,
       }),
     }),
+    /** Papéis por escopo (#22): dar por e-mail (resposta neutra), listar e retirar. */
+    roles: z.strictObject({
+      menuLink: text,
+      title: text,
+      intro: text,
+      grantTitle: text,
+      emailLabel: text,
+      roleLabel: text,
+      unitLabel: text,
+      grantButton: text,
+      noUnits: text,
+      /** Resposta neutra: igual exista ou não a conta. */
+      done: text,
+      activeTitle: text,
+      empty: text,
+      columnPerson: text,
+      columnRole: text,
+      columnUnit: text,
+      columnDate: text,
+      noName: text,
+      revokeButton: text,
+      revokedNotice: text,
+      errors: z.strictObject({
+        invalid_email: text,
+        invalid_role: text,
+        invalid_unit: text,
+        forbidden: text,
+        rate_limited: text,
+        failed: text,
+      }),
+    }),
   }),
   houses: z
     .array(houseSchema)
