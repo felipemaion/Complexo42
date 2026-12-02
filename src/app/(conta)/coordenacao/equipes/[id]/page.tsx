@@ -40,7 +40,7 @@ export default async function TeamPage({
   const vacancies = teamVacancies(team.members.length);
   return (
     <PageShell width="form">
-      <h1 className="text-3xl font-bold sm:text-4xl">{team.name}</h1>
+      <h1 className="text-3xl font-bold break-words sm:text-4xl">{team.name}</h1>
       {error && (
         <p role="alert" className={noticeClass("error")}>
           {text.errors[error]}
@@ -64,14 +64,14 @@ export default async function TeamPage({
             {team.members.map((member) => {
               const name = member.name ?? text.detail.unnamed;
               return (
-                <li key={member.profileId} className={cardClass()} data-testid="team-member" data-person-id={member.profileId}>
-                  <p className="text-lg font-bold">
+                <li key={member.profileId} className={`${cardClass()} min-w-0`} data-testid="team-member" data-person-id={member.profileId}>
+                  <p className="text-lg font-bold break-words">
                     <Link href={`/pessoas/${member.profileId}`} className={textLinkClass()}>
                       {name}
                     </Link>
                     {member.isLead && <span className="ml-2 text-base font-semibold text-ink-muted">({text.detail.leadLabel})</span>}
                   </p>
-                  <div className="flex flex-wrap gap-3">
+                  <div className="flex min-w-0 flex-wrap gap-3">
                     <form action={setLeadAction}>
                       <input type="hidden" name="equipe" value={team.id} />
                       <input type="hidden" name="pessoa" value={member.isLead ? "" : member.profileId} />

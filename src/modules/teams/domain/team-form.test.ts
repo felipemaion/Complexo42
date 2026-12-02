@@ -58,3 +58,12 @@ describe("teto de membros por equipe (#28)", () => {
     expect(teamVacancies(130)).toBe(0);
   });
 });
+
+describe("teto do app = teto do banco (#28)", () => {
+  it("app.team_max_members() devolve o mesmo número que teamMaxMembers", async () => {
+    const { readFileSync } = await import("node:fs");
+    const sql = readFileSync("supabase/migrations/20261128375000_teams_teto_no_banco.sql", "utf8");
+    const match = /function app\.team_max_members\(\)[\s\S]*?\$\$ select (\d+) \$\$/.exec(sql);
+    expect(Number(match?.[1])).toBe(teamMaxMembers);
+  });
+});
