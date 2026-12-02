@@ -512,6 +512,7 @@ export const instanceConfigSchema = z.strictObject({
     showMore: text,
     showLess: text,
     groupCount: text,
+    groupCountOne: text,
     foundBy: text,
     suggestFromSearch: text,
     unsaved: text,

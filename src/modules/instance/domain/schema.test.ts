@@ -240,7 +240,7 @@ const valid = {
   },
   skills: {
     homeLink: "t", title: "t", intro: "t", searchLabel: "t", counter: "t", limitReached: "t", empty: "t", saveButton: "t", saved: "t",
-    removeSkill: "t", showMore: "t", showLess: "t", groupCount: "t", foundBy: "t", suggestFromSearch: "t", unsaved: "t", viewTitle: "t", viewEmpty: "t", editLink: "t",
+    removeSkill: "t", showMore: "t", showLess: "t", groupCount: "t", groupCountOne: "t", foundBy: "t", suggestFromSearch: "t", unsaved: "t", viewTitle: "t", viewEmpty: "t", editLink: "t",
     suggestTitle: "t", suggestHint: "t", suggestLabel: "t", suggestButton: "t", suggested: "t", mySuggestionsTitle: "t",
     statusOpen: "t", statusApproved: "t", statusRejected: "t", backLink: "t",
     errors: { forbidden: "t", invalid: "t", limit: "t", not_found: "t", too_many_open: "t", daily_limit: "t", exists: "t", merge_invalid: "t", failed: "t" },

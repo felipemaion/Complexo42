@@ -1,7 +1,7 @@
 "use client";
 // Seleção de habilidades (#15, #406). São quase 100 itens em 17 grupos, então:
 // - no topo, uma barra fixa com "Suas N de 10" e as escolhidas em chips, cada uma removível com um toque
-//   (no celular, as 4 primeiras e um "+N");
+//   (no celular, as 3 primeiras, em uma linha cada, e um "+N");
 // - os grupos são <details>, que recolhem e abrem até sem JavaScript;
 // - a busca acha por nome, grupo ou sinônimo, destaca o termo e abre só os grupos com resultado;
 // - no celular, "Salvar" fica fixo no rodapé, com aviso de alteração não salva (e ao sair da página).
@@ -21,6 +21,7 @@ export type SkillPickerText = {
   showMore: string;
   showLess: string;
   groupCount: string;
+  groupCountOne: string;
   foundBy: string;
   suggestFromSearch: string;
   unsaved: string;
@@ -36,8 +37,8 @@ type Props = {
   suggestInputId: string;
 };
 
-/** Quantas escolhidas cabem na barra do celular antes do "+N". */
-const chipsOnPhone = 4;
+/** Quantas escolhidas cabem na barra do celular antes do "+N" (duas linhas de chips, para sobrar tela para a lista). */
+const chipsOnPhone = 3;
 
 const same = (a: readonly string[], b: readonly string[]) => a.length === b.length && a.every((id) => b.includes(id));
 
@@ -121,9 +122,10 @@ export function SkillPicker({ skills, selected, max, text, suggestInputId }: Rea
                     type="button"
                     onClick={() => toggle(id, false)}
                     aria-label={`${text.removeSkill} ${name}`}
-                    className="inline-flex min-h-target max-w-full items-center gap-2 rounded-full border-2 border-primary-ink bg-soft py-1 pr-2 pl-3 text-left text-base font-semibold break-words hover:bg-surface"
+                    className="inline-flex min-h-target max-w-[8.5rem] items-center gap-2 rounded-full border-2 border-primary-ink bg-soft py-1 pr-2 pl-3 text-left text-base font-semibold hover:bg-surface sm:max-w-full"
                   >
-                    <span className="min-w-0">{name}</span>
+                    {/* No celular, uma linha com reticências (o nome inteiro está no rótulo do botão); no computador, inteiro. */}
+                    <span className="min-w-0 truncate sm:whitespace-normal sm:break-words">{name}</span>
                     <span aria-hidden="true" className="text-xl leading-none">
                       ×
                     </span>
@@ -172,7 +174,7 @@ export function SkillPicker({ skills, selected, max, text, suggestInputId }: Rea
                 <span className="min-w-0 break-words">
                   <HighlightedText text={group.category} query={query} />
                 </span>
-                {marked > 0 && <span className="shrink-0 rounded-full bg-soft px-2 text-base font-semibold">{text.groupCount.replace("{count}", String(marked))}</span>}
+                {marked > 0 && <span className="shrink-0 rounded-full bg-soft px-2 text-base font-semibold">{marked === 1 ? text.groupCountOne : text.groupCount.replace("{count}", String(marked))}</span>}
               </summary>
               <fieldset className="flex flex-col gap-2 px-3 pb-3">
                 <legend className="sr-only">{group.category}</legend>
