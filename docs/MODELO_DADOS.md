@@ -646,8 +646,10 @@ habilidades vão para o log). Duas buscas ao mesmo tempo da mesma pessoa não pa
 `/coordenacao/pessoas` (filtros na URL; quem não é gestor recebe 404). O desempenho (meta: menos de 500 ms com 50 mil perfis)
 se mede por `scripts/skill-search-benchmark.sql`, fora do CI (o pgTAP só confere que os índices existem).
 
-**Catálogo PROVISÓRIO** (64 habilidades em 9 grupos, até o stakeholder aprovar; o grupo Ciências exatas e engenharias (17) veio na `..._skills_engenharias.sql`): vai por migration
-(`..._estrutura_instancia.sql`), no local e no servidor. Para trocar, crie uma migration nova (upsert pelo nome).
+**Catálogo PROVISÓRIO** (98 habilidades em 17 grupos, até o stakeholder aprovar): vai por migration (`..._estrutura_instancia.sql`,
+`..._skills_engenharias.sql` e `..._skills_catalogo_completo.sql`), no local e no servidor. Para trocar, crie uma migration nova
+(upsert pelo nome; renomear mantém o id). `supabase/tests/catalogo_habilidades.test.sql` compara o banco com a lista versionada
+(grupo, nome e sinônimos), gerada do material por `scripts/catalogo-habilidades.mjs`: se o material mudar, regere a lista e crie a migration.
 
 **Perfis fictícios (~50):** `npm run db:seed-profiles` (depois do `db:reset`) cria, só no
 Supabase local, 50 contas `perfil-ficticio-NN@example.com` com nome e WhatsApp
