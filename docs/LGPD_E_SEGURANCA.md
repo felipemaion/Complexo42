@@ -75,6 +75,8 @@ Na prática, isso vira quatro camadas:
 
 - MFA obrigatório na organização ou conta do GitHub, no Supabase e na hospedagem.
 - Chaves de produção: só os mantenedores, como *secrets* da hospedagem.
-- Backups: o plano gratuito do Supabase **não tem backup diário automático confiável**.
-  Fazer `pg_dump` semanal criptografado, guardado só pelos mantenedores [?].
+- Backups da produção: dump diário cifrado com `age` (a chave privada fica fora do servidor),
+  7 diários e 4 semanais (o mais antigo com menos de 4 semanas), cópia no Google Drive e restauração testada todo mês.
+  O staging não tem backup, por decisão: não guarda dado real. Ver OPERACAO.md, "Backup cifrado
+  e restauração (#84)".
 - Revisão de acessos mensal: quem é admin ou coordenador.
