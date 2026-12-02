@@ -14,29 +14,36 @@ create function pg_temp.login(p_id uuid) returns void language sql as $$
 $$;
 
 -- ---------------------------------------------------------------------------------------
--- Catálogo (migrations ..._estrutura_instancia.sql e ..._skills_engenharias.sql): 57 habilidades em 9 grupos
+-- Catálogo (migrations ..._estrutura_instancia.sql e ..._skills_engenharias.sql): 64 habilidades em 9 grupos
 -- ---------------------------------------------------------------------------------------
-select is((select count(*)::int from public.skills), 57, 'as migrations trazem as 57 habilidades do catálogo');
+select is((select count(*)::int from public.skills), 64, 'as migrations trazem as 64 habilidades do catálogo');
 select is((select count(distinct category)::int from public.skills), 9, 'em 9 grupos');
 select results_eq(
   $$ select name from public.skills where category = 'Ciências exatas e engenharias' and active order by name $$,
   $$ select * from (values
-  ('Matemática'),
-  ('Física'),
-  ('Química'),
-  ('Engenharia civil'),
-  ('Engenharia ambiental e agronômica'),
-  ('Engenharia elétrica'),
-  ('Eletrônica e automação'),
-  ('Hardware'),
-  ('Engenharia mecânica e de produção'),
-  ('Engenharia química e de materiais')) as v(name) order by name $$,
-  'o grupo Ciências exatas e engenharias tem as 10 habilidades, todas ativas (e só elas)'
+  ('Matemática e cálculo'),
+  ('Física aplicada'),
+  ('Análises químicas e laboratório'),
+  ('Projeto e acompanhamento de obras'),
+  ('Cálculo estrutural'),
+  ('Topografia e georreferenciamento'),
+  ('Saneamento e meio ambiente'),
+  ('Instalações e projetos elétricos'),
+  ('Energia solar'),
+  ('Eletrônica e circuitos'),
+  ('Automação e robótica'),
+  ('Montagem e manutenção de hardware'),
+  ('Redes e telecomunicações'),
+  ('Desenho técnico e modelagem 3D'),
+  ('Projeto mecânico e manutenção industrial'),
+  ('Processos e qualidade'),
+  ('Segurança do trabalho')) as v(name) order by name $$,
+  'o grupo Ciências exatas e engenharias tem as 17 habilidades, todas ativas (e só elas)'
 );
 select is(
-  (select count(*)::int from public.skills where category like '%ngenharias%' or category like 'Ciências exatas%'),
-  10,
-  'e não existe outro grupo de ciências exatas ou engenharias'
+  (select count(*)::int from public.skills where name in ('Hardware', 'Eletrônica') or category <> 'Ciências exatas e engenharias' and category ilike '%engenharia%'),
+  0,
+  'não há Hardware ou Eletrônica soltos nem outro grupo de engenharias'
 );
 select ok(
   (select aliases @> array['desenvolvedor', 'programador', 'codigo', 'engenharia de software', 'engenharia de computacao']
@@ -96,10 +103,10 @@ insert into auth.users (id) values
   ('00000000-0000-0000-0000-0000000000c3'), ('00000000-0000-0000-0000-0000000000d1'),
   ('00000000-0000-0000-0000-0000000000d2'), ('00000000-0000-0000-0000-0000000000f1'),
   ('00000000-0000-0000-0000-0000000000f2');
-insert into public.municipalities (code, name, state_code) values (3304557, 'Rio de Janeiro', 'RJ')
+insert into public.municipalities (code, name, state_code) values (3304564, 'Rio de Janeiro', 'RJ')
 on conflict (code) do nothing;
 insert into public.profiles (id, display_name_enc, municipality_code, consent_version)
-select id, pg_temp.enc('n'), 3304557, 'termo-teste' from auth.users;
+select id, pg_temp.enc('n'), 3304564, 'termo-teste' from auth.users;
 -- Membro de verdade exige o termo vigente aceito (is_active_member, revisão do #227): quem tem perfil aceitou o termo.
 insert into public.consent_acceptances (user_id, version) select id, 'v1' from public.profiles on conflict do nothing;
 update public.profiles set access_status = 'active', status = 'active';
@@ -186,7 +193,7 @@ select results_eq(
 select is((select count(*)::int from public.skills), 0, 'quem está em espera não lê o catálogo');
 
 select pg_temp.login('00000000-0000-0000-0000-0000000000c1');
-select is((select count(*)::int from public.skills), 57, 'perfil ativo lê o catálogo');
+select is((select count(*)::int from public.skills), 64, 'perfil ativo lê o catálogo');
 
 -- Escrita: nada pela API.
 select throws_ok(
