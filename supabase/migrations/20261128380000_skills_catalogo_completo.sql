@@ -3,7 +3,8 @@
 --
 -- 1. `app.rename_seed_skill` renomeia mantendo o id (quem já marcou continua marcado) e só se a original existe e o novo nome
 --    ainda não existe (nem como variante de caixa/acento, nem como sinônimo de outra): senão não faz nada, e o deploy não cai.
---    Os sinônimos passam a ser os do material; o nome antigo NÃO fica como sinônimo (o material é a fonte).
+--    Os sinônimos do material são UNIDOS aos que já existem (inclusive os que vieram de mesclagens no servidor; o trigger tira os
+--    repetidos). O nome antigo NÃO vira sinônimo.
 create function app.rename_seed_skill(p_old text, p_new text, p_aliases text[])
 returns boolean
 language plpgsql
@@ -13,7 +14,7 @@ declare
   n integer;
 begin
   update public.skills as s
-  set name = p_new, aliases = p_aliases
+  set name = p_new, aliases = s.aliases || p_aliases
   where app.norm_text(s.name) = app.norm_text(p_old)
     and not exists (
       select 1 from public.skills as o
