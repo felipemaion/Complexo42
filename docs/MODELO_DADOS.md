@@ -643,7 +643,7 @@ habilidades vão para o log). Duas buscas ao mesmo tempo da mesma pessoa não pa
 `/coordenacao/pessoas` (filtros na URL; quem não é gestor recebe 404). O desempenho (meta: menos de 500 ms com 50 mil perfis)
 se mede por `scripts/skill-search-benchmark.sql`, fora do CI (o pgTAP só confere que os índices existem).
 
-**Catálogo PROVISÓRIO** (47 habilidades em 8 grupos, até o stakeholder aprovar): vai por migration
+**Catálogo PROVISÓRIO** (49 habilidades em 9 grupos, até o stakeholder aprovar; o grupo Engenharias veio na `..._skills_engenharias.sql`): vai por migration
 (`..._estrutura_instancia.sql`), no local e no servidor. Para trocar, crie uma migration nova (upsert pelo nome).
 
 **Perfis fictícios (~50):** `npm run db:seed-profiles` (depois do `db:reset`) cria, só no
