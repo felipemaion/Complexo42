@@ -11,7 +11,7 @@ Plano da #68; as lacunas viraram issues, listadas no §2.
 | **Em todo PR** (CI) | Guardrails: gitleaks, campos pessoais proibidos (R4), testes bash de `deploy/` | job `guardrails` |
 | | Lint, tipos, Vitest (unidade e contratos de configuração) e build | job `app` (`npm run check`) |
 | | pgTAP: RLS em toda tabela, matriz de permissões, guardas de privilégio, regras por tabela | job `database` (`supabase test db`) |
-| | Playwright sem banco e com Supabase local (login, perfil, casa, contato, navegação, exclusão, fluxo completo) | jobs `e2e` e `e2e-live` |
+| | Playwright sem banco e com Supabase local (login, perfil, casa, contato, navegação, exclusão, fluxo completo, equipes da coordenação) | jobs `e2e` e `e2e-live` |
 | | Imagem Docker: sem `.env`, não-root, `/api/healthz`; Trivy (alto/crítico com correção reprova) | job `image` |
 | | `npm audit --omit=dev` (alto/crítico com correção reprova; o resto, relatório) | job `dependencies` |
 | | Semgrep `p/typescript` + `p/nextjs` (achado `ERROR` reprova; o resto, relatório) | job `semgrep` |

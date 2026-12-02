@@ -4,7 +4,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(51);
+select plan(57);
 
 truncate public.questionnaire_data_grants, public.role_assignments, public.unit_members, public.house_members, public.news, public.units;
 
@@ -236,6 +236,41 @@ select throws_ok($$ select public.create_team(pg_temp.unit('abc'), 'Sem sessão'
 reset role;
 set local role anon;
 select throws_ok($$ select public.create_team('00000000-0000-0000-0000-000000000001'::uuid, 'Anônima') $$, '42501', null, 'o papel anon não executa create_team');
+
+-- Teto de membros no banco (#28): vale mesmo com p_max nulo ou alto; p_max só aperta.
+reset role;
+insert into auth.users (id, email)
+select ('00000000-0000-0000-0000-00000000' || lpad(to_hex(4096 + g), 4, '0'))::uuid, 'teto' || g || '@exemplo.org' from generate_series(1, 101) as g;
+insert into public.profiles (id, display_name_enc, municipality_code, state_code, consent_version, access_status, status)
+select id, 'v1.AAAAAAAAAAAAAAAA.BBBBBBBBBBBBBBBBBBBBBB', 3550308, 'SP', 'v1', 'active', 'active'
+from auth.users where email like 'teto%@exemplo.org';
+insert into public.consent_acceptances (user_id, version) select id, 'v1' from auth.users where email like 'teto%@exemplo.org';
+insert into public.houses (key, active) select 'g-' || id::text, true from auth.users where email like 'teto%@exemplo.org' on conflict do nothing;
+insert into public.house_members (profile_id, house_key, join_method, joined_at, accepted_at)
+select id, 'g-' || id::text, 'self', now() - interval '2 days', now() - interval '1 day' from auth.users where email like 'teto%@exemplo.org';
+create temp table cap_people as select id, row_number() over (order by email) as n from auth.users where email like 'teto%@exemplo.org';
+grant select on cap_people to authenticated;
+select is(app.team_max_members(), 100, 'o teto do banco é 100');
+set local role authenticated;
+select pg_temp.login('nat');
+insert into made select 4, public.create_team(pg_temp.unit('abc'), 'Equipe cheia');
+select is(
+  (select count(*)::int from public.add_team_members((select id from made where n = 4), (select array_agg(id) from cap_people where n <= 100), null) where added),
+  100, 'sem p_max, cabem 100 pessoas'
+);
+select is(
+  (select count(*)::int from public.add_team_members((select id from made where n = 4), (select array_agg(id) from cap_people where n = 101), null) where added),
+  0, 'a 101ª pessoa é recusada com p_max nulo'
+);
+select is(
+  (select count(*)::int from public.add_team_members((select id from made where n = 4), (select array_agg(id) from cap_people where n = 101), 100000) where added),
+  0, 'a 101ª pessoa é recusada com p_max alto: o parâmetro não afrouxa o teto'
+);
+select is(
+  (select count(*)::int from public.add_team_members((select id from made where n = 4), (select array_agg(id) from cap_people where n = 1), 100000) where added),
+  1, 'quem já está na equipe cheia continua contando como adicionada'
+);
+select is((select count(*)::int from public.unit_members where unit_id = (select id from made where n = 4) and left_at is null), 100, 'a equipe ficou com 100 membros');
 
 -- Auditoria: ator, alvo e as duas unidades, sem nome
 reset role;

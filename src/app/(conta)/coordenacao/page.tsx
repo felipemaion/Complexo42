@@ -51,6 +51,10 @@ export default async function CoordinationHome() {
       <Link href="/coordenacao/pessoas" className={big}>
         {instance.skills.search.menuLink}
       </Link>
+      {/* Equipes (#28, #29): quem é monitor ou gestor cria e forma equipes; o banco confere o escopo. */}
+      <Link href="/coordenacao/equipes" className={big}>
+        {instance.teams.menuLink}
+      </Link>
       {(questionnaire.national || questionnaire.delegate) && (
         <>
           <Link href="/coordenacao/casas/resultados" className={big}>
