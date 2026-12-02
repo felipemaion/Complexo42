@@ -14,13 +14,16 @@ create function pg_temp.login(p_id uuid) returns void language sql as $$
 $$;
 
 -- ---------------------------------------------------------------------------------------
--- Catálogo (migrations ..._estrutura_instancia.sql e ..._skills_engenharias.sql): 54 habilidades em 9 grupos
+-- Catálogo (migrations ..._estrutura_instancia.sql e ..._skills_engenharias.sql): 57 habilidades em 9 grupos
 -- ---------------------------------------------------------------------------------------
-select is((select count(*)::int from public.skills), 54, 'as migrations trazem as 54 habilidades do catálogo');
+select is((select count(*)::int from public.skills), 57, 'as migrations trazem as 57 habilidades do catálogo');
 select is((select count(distinct category)::int from public.skills), 9, 'em 9 grupos');
 select results_eq(
-  $$ select name from public.skills where category = 'Engenharias' and active order by name $$,
+  $$ select name from public.skills where category = 'Ciências exatas e engenharias' and active order by name $$,
   $$ select * from (values
+  ('Matemática'),
+  ('Física'),
+  ('Química'),
   ('Engenharia civil'),
   ('Engenharia ambiental e agronômica'),
   ('Engenharia elétrica'),
@@ -28,12 +31,12 @@ select results_eq(
   ('Hardware'),
   ('Engenharia mecânica e de produção'),
   ('Engenharia química e de materiais')) as v(name) order by name $$,
-  'o grupo Engenharias tem as 7 habilidades, todas ativas (e só elas)'
+  'o grupo Ciências exatas e engenharias tem as 10 habilidades, todas ativas (e só elas)'
 );
 select is(
-  (select count(*)::int from public.skills where category like 'Engenharias%'),
-  7,
-  'e não existe outro grupo de Engenharias'
+  (select count(*)::int from public.skills where category like '%ngenharias%' or category like 'Ciências exatas%'),
+  10,
+  'e não existe outro grupo de ciências exatas ou engenharias'
 );
 select ok(
   (select aliases @> array['desenvolvedor', 'programador', 'codigo', 'engenharia de software', 'engenharia de computacao']
@@ -183,7 +186,7 @@ select results_eq(
 select is((select count(*)::int from public.skills), 0, 'quem está em espera não lê o catálogo');
 
 select pg_temp.login('00000000-0000-0000-0000-0000000000c1');
-select is((select count(*)::int from public.skills), 54, 'perfil ativo lê o catálogo');
+select is((select count(*)::int from public.skills), 57, 'perfil ativo lê o catálogo');
 
 -- Escrita: nada pela API.
 select throws_ok(
