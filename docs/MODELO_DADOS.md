@@ -562,6 +562,9 @@ vale na unidade **e em todas abaixo dela**. Um papel ativo por pessoa, papel, un
   Busca a conta em `auth.users` (como o bloqueio); resposta neutra (e-mail sem conta, fora do escopo ou papel não permitido
   dão o mesmo resultado); no máximo 30 tentativas por hora por quem chama, contadas em `app.role_grant_attempts` (só
   `actor_id` e `attempted_at`, apagadas depois de uma hora).
+- **Tela `/coordenacao/papeis` (#22):** o gestor dá o papel por essa função, vê os papéis de território que pode revogar
+  (abaixo da sua unidade ou concedidos por ele, lidos pela RLS) e revoga pelo `UPDATE` de `revoked_at`, que a política
+  `role_assignments_revoke` (`app.can_revoke_role`) filtra.
 
 - **`house_coordinator` (ADR 0011):** vê as pessoas **ativas** da casa `house_key`, com vínculo
   de casa aberto e aceito, cujo vínculo de território está em `unit_id` ou abaixo; conta como
@@ -643,7 +646,7 @@ habilidades vão para o log). Duas buscas ao mesmo tempo da mesma pessoa não pa
 `/coordenacao/pessoas` (filtros na URL; quem não é gestor recebe 404). O desempenho (meta: menos de 500 ms com 50 mil perfis)
 se mede por `scripts/skill-search-benchmark.sql`, fora do CI (o pgTAP só confere que os índices existem).
 
-**Catálogo PROVISÓRIO** (47 habilidades em 8 grupos, até o stakeholder aprovar): vai por migration
+**Catálogo PROVISÓRIO** (64 habilidades em 9 grupos, até o stakeholder aprovar; o grupo Ciências exatas e engenharias (17) veio na `..._skills_engenharias.sql`): vai por migration
 (`..._estrutura_instancia.sql`), no local e no servidor. Para trocar, crie uma migration nova (upsert pelo nome).
 
 **Perfis fictícios (~50):** `npm run db:seed-profiles` (depois do `db:reset`) cria, só no

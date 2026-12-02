@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { instance } from "@config/instance";
-import { ALLOWLIST_UPLOAD_PATH, MEMBER_BLOCK_PATH, WAITLIST_QUEUE_PATH, readCoordinationMenu } from "@/modules/access";
+import { ALLOWLIST_UPLOAD_PATH, MEMBER_BLOCK_PATH, ROLE_GRANTS_PATH, WAITLIST_QUEUE_PATH, readCoordinationMenu } from "@/modules/access";
 import { readCoordinationLinks } from "@/modules/houses";
 import { HOME_PATH } from "@/server/auth/routes";
 import { requireUserClient } from "@/server/auth/session";
@@ -33,6 +33,10 @@ export default async function CoordinationHome() {
       </Link>
       <Link href={MEMBER_BLOCK_PATH} className={big}>
         {text.memberBlock.menuLink}
+      </Link>
+      {/* Papéis por escopo (#22): o banco decide quem pode dar e retirar; a tela é só atalho. */}
+      <Link href={ROLE_GRANTS_PATH} className={big}>
+        {text.roles.menuLink}
       </Link>
       {menu.allowlist && (
         <Link href={ALLOWLIST_UPLOAD_PATH} className={big}>
