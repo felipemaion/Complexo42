@@ -1,0 +1,21 @@
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { describe, expect, it } from "vitest";
+
+// O Supabase é auto-hospedado (ADR 0009, docs/OPERACAO.md): nada de plano gratuito, teto de 500 MB ou "pg_dump
+// semanal" nos docs vivos. As ADRs ficam de fora: registram a decisão e as alternativas da época.
+const vivos = readdirSync("docs")
+  .filter((f) => f.endsWith(".md"))
+  .map((f) => join("docs", f));
+const obsoleto = /plano gratuito do Supabase|staging gratuito|mesmo plano gratuito|uso do plano gratuito|plano gratuito suficiente|500 MB|pg_dump` semanal/i;
+
+describe("docs falam do Supabase auto-hospedado", () => {
+  it.each(vivos)("%s não cita o plano gratuito do Supabase", (path) => {
+    const linhas = readFileSync(path, "utf8").split("\n").filter((l) => obsoleto.test(l));
+    expect(linhas).toEqual([]);
+  });
+
+  it("LGPD aponta o backup para o OPERACAO.md", () => {
+    expect(readFileSync("docs/LGPD_E_SEGURANCA.md", "utf8")).toContain("Backup cifrado\n  e restauração (#84)");
+  });
+});
