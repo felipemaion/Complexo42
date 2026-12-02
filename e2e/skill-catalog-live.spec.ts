@@ -86,6 +86,8 @@ test("a coordenação nacional cria, renomeia e mescla; quem não é nacional re
     await form.getByLabel("Grupo").fill("Ofícios do teste");
     await form.getByRole("button", { name: "Criar habilidade" }).click();
     await expect(page.getByText("Mudança registrada.")).toBeVisible();
+    // O aviso da criação anterior ainda está na tela: a linha nova é que mostra que esta terminou.
+    await expect(page.locator(`[data-testid="catalog-skill"][data-name="${name}"]`)).toHaveCount(1);
   }
   // Nome repetido (sem caixa) é recusado.
   const create = page.locator("section", { has: page.getByRole("heading", { name: "Nova habilidade" }) });
@@ -104,6 +106,8 @@ test("a coordenação nacional cria, renomeia e mescla; quem não é nacional re
   await row.getByRole("button", { name: "Renomear", exact: true }).click();
   // O aviso "Mudança registrada." já estava na tela antes da ação: espera o banco, não o aviso.
   await expect.poll(async () => (await skillsByName(renamed)).length).toBe(1);
+  // E a tela: só quando a linha volta com o nome novo a ação terminou; antes disso, o próximo envio corre com ela.
+  await expect(page.locator(`[data-testid="catalog-skill"][data-name="${renamed}"]`)).toBeVisible();
 
   // Mesclar a segunda na renomeada: a segunda fica desativada.
   row = page.locator(`[data-testid="catalog-skill"][data-name="${second}"]`);
