@@ -125,7 +125,7 @@
 
 ## M7 · Expansão SP/Brasil
 
-- #43 Expandir municípios (SP e Brasil) e reavaliar limites gratuitos — `backend, infra`. Os municípios do IBGE já entraram pela #175; resta a estimativa de uso do plano gratuito e a proposta de custo
+- #43 Expandir municípios (SP e Brasil) e reavaliar limites gratuitos — `backend, infra`. Os municípios do IBGE já entraram pela #175; resta a estimativa de uso do servidor (disco, memória e CPU, ADR 0009) e a proposta de custo
 
 ## M8 · Núcleos
 

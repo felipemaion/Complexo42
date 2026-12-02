@@ -94,7 +94,8 @@ manual, guiado por esta tabela.
 ## 5. Desempenho e capacidade
 
 Só o plano. A execução fica em #74 (seeds em volume) e #75 (carga); o limite de e-mails do
-login, em #73. **Teste de carga nunca roda em produção**: usa o staging, no mesmo plano gratuito.
+login, em #73. **Teste de carga nunca roda em produção**: usa o staging, o Supabase auto-hospedado no servidor
+próprio (ADR 0009), que divide CPU, memória e disco com outros projetos.
 
 | Cenário | Descrição | Meta (SLO) |
 |---|---|---|
@@ -124,7 +125,7 @@ que não seja fictícia (a demo, por exemplo). O gerador e as travas têm teste 
 (`e2e/seed-volume-live.spec.ts`, no job "E2E com banco": perfis completos, 1 a 8 habilidades, casa aceita, equipe aberta, rodar de
 novo não duplica, `--clean` deixa zero); os 50 mil e 500 mil ficam fora do CI. *Tempo e espaço:* ainda não medidos (sem Docker na máquina
 de quem escreveu); preencha aqui o tempo e o `pg_database_size` depois da primeira carga de 50 mil e de 500 mil, e lembre
-que o staging gratuito tem teto de 500 MB: use só o local. Para medir: carregue, rode
+que o staging divide o disco do servidor com outros projetos: carga em volume, só no local. Para medir: carregue, rode
 `psql "<banco local>" -f scripts/skill-search-benchmark.sql` (ele reaproveita o volume carregado) e cole o `explain analyze`
 no PR; o critério de 200 ms da listagem por escopo (`app.can_*`) também se mede assim.
 
