@@ -799,8 +799,8 @@ A pessoa exclui a própria conta pelo link da página inicial (ou da tela de esp
   pedido vai à organização, que a reimporta sem ela. `access_allowlist.added_by` é uuid solto.
 - **Contagem anônima de ações:** ainda não existe tabela de ações (missões, entregas, pontos);
   nada a preservar hoje. A regra abaixo diz como as futuras tratam a exclusão.
-- **Backups:** saem do ar em até 35 dias (7 diários + 4 semanais, `docs/OPERACAO.md`), como
-  diz o termo.
+- **Backups:** saem do ar com menos de 4 semanas (7 diários + 4 semanais, `docs/OPERACAO.md`),
+  dentro dos 35 dias que o termo promete.
 
 #### Regra para tabelas novas (`on delete`)
 Toda tabela que cita uma pessoa precisa sobreviver à exclusão da conta sem guardar nada dela:
