@@ -3,7 +3,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(22);
+select plan(24);
 
 create function pg_temp.enc(p_tag text) returns text language sql as $$
   select 'v1.AAAAAAAAAAAAAAAA.' || rpad(p_tag, 22, 'x')
@@ -14,10 +14,20 @@ create function pg_temp.login(p_id uuid) returns void language sql as $$
 $$;
 
 -- ---------------------------------------------------------------------------------------
--- Catálogo (migration ..._estrutura_instancia.sql): 47 habilidades em 8 grupos
+-- Catálogo (migrations ..._estrutura_instancia.sql e ..._skills_engenharias.sql): 49 habilidades em 9 grupos
 -- ---------------------------------------------------------------------------------------
-select is((select count(*)::int from public.skills), 47, 'a migration traz as 47 habilidades do catálogo');
-select is((select count(distinct category)::int from public.skills), 8, 'em 8 grupos');
+select is((select count(*)::int from public.skills), 49, 'as migrations trazem as 49 habilidades do catálogo');
+select is((select count(distinct category)::int from public.skills), 9, 'em 9 grupos');
+select results_eq(
+  $$ select name from public.skills where category = 'Engenharias' and active order by name $$,
+  $$ values ('Eletrônica'), ('Hardware') $$,
+  'o grupo Engenharias existe, com Hardware e Eletrônica ativas (e só elas)'
+);
+select is(
+  (select count(*)::int from public.skills where name in ('Hardware', 'Eletrônica')),
+  2,
+  'e as duas não aparecem duplicadas em outro grupo'
+);
 select is(
   (select count(*)::int from public.skills where cardinality(aliases) = 0),
   0,
@@ -161,7 +171,7 @@ select results_eq(
 select is((select count(*)::int from public.skills), 0, 'quem está em espera não lê o catálogo');
 
 select pg_temp.login('00000000-0000-0000-0000-0000000000c1');
-select is((select count(*)::int from public.skills), 47, 'perfil ativo lê o catálogo');
+select is((select count(*)::int from public.skills), 49, 'perfil ativo lê o catálogo');
 
 -- Escrita: nada pela API.
 select throws_ok(
