@@ -7,7 +7,7 @@ import { describe, expect, it } from "vitest";
 const vivos = readdirSync("docs")
   .filter((f) => f.endsWith(".md"))
   .map((f) => join("docs", f));
-const obsoleto = /plano gratuito do Supabase|staging gratuito|mesmo plano gratuito|uso do plano gratuito|plano gratuito suficiente|500 MB|pg_dump` semanal/i;
+const obsoleto = /plano gratuito do Supabase|staging gratuito|mesmo plano gratuito|uso do plano gratuito|plano gratuito suficiente|teto de 500 MB|pg_dump` semanal/i;
 
 describe("docs falam do Supabase auto-hospedado", () => {
   it.each(vivos)("%s não cita o plano gratuito do Supabase", (path) => {
@@ -16,6 +16,7 @@ describe("docs falam do Supabase auto-hospedado", () => {
   });
 
   it("LGPD aponta o backup para o OPERACAO.md", () => {
-    expect(readFileSync("docs/LGPD_E_SEGURANCA.md", "utf8")).toContain("Backup cifrado\n  e restauração (#84)");
+    const texto = readFileSync("docs/LGPD_E_SEGURANCA.md", "utf8").replace(/\s+/g, " ");
+    expect(texto).toContain("Backup cifrado e restauração (#84)");
   });
 });

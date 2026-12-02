@@ -202,8 +202,8 @@ Supabase auto-hospedado mínimo (rede interna; só /auth/v1 é público)
 ```
 
 **Por que essa stack para voluntários com IA:** é a combinação que as IAs mais conhecem, roda
-auto-hospedada sem custo de licença (ADR 0009), e o Supabase permite rodar tudo localmente (`supabase start`) com
-testes de banco. O maior risco dela, que é tabela sem RLS, é coberto por teste automático no CI.
+auto-hospedada sem custo de licença (ADR 0009), e o Supabase permite rodar tudo localmente
+(`supabase start`) com testes de banco. O maior risco dela, que é tabela sem RLS, é coberto por teste automático no CI.
 
 ## 8. Riscos
 
