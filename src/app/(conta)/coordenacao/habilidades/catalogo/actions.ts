@@ -4,7 +4,8 @@
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { requireCoordinationScreen } from "@/modules/houses";
-import { createSkill, mergeSkills, moveSkill, renameSkill, renameSkillGroup, setSkillActive, type SkillResult } from "@/modules/skills";
+import { createSkill, listAdminCatalog, mergeSkills, moveSkill, normalizeSkillText, renameSkill, renameSkillGroup, setSkillActive, type SkillResult } from "@/modules/skills";
+import type { HouseClient } from "@/modules/houses";
 import { log } from "@/server/log";
 
 const CATALOG_PATH = "/coordenacao/habilidades/catalogo";
@@ -13,6 +14,15 @@ const text = (data: FormData, key: string): string => {
   const value = data.get(key);
   return typeof value === "string" ? value : "";
 };
+
+// O destino chega pelo nome digitado e vale a chave do catálogo (a de `app.norm_text`: sem caixa nem acento), só entre
+// as ativas. Nenhuma, ou mais de uma com a mesma chave: não escolhe. A mesma habilidade da origem quem recusa é mergeSkills.
+async function mergeInto(client: HouseClient, from: string, name: string): Promise<SkillResult> {
+  const key = normalizeSkillText(name);
+  const matches = (await listAdminCatalog(client)).filter((skill) => skill.active && normalizeSkillText(skill.name) === key);
+  const target = matches.length === 1 ? matches[0] : undefined;
+  return target ? mergeSkills(client, { from, to: target.id }) : { ok: false, error: "merge_invalid" };
+}
 
 export async function catalogAction(formData: FormData): Promise<void> {
   const { client } = await requireCoordinationScreen("skills");
@@ -36,14 +46,16 @@ export async function catalogAction(formData: FormData): Promise<void> {
       result = await setSkillActive(client, { id: text(formData, "habilidade"), active: action === "reativar" });
       break;
     case "mesclar":
-      result = await mergeSkills(client, { from: text(formData, "habilidade"), to: text(formData, "destino") });
+      result = await mergeInto(client, text(formData, "habilidade"), text(formData, "destino"));
       break;
     default:
       redirect(`${CATALOG_PATH}?erro=invalid`);
   }
   if (!result.ok) {
     log.warn("skill_catalog_change_refused", { action, reason: result.error });
-    redirect(`${CATALOG_PATH}?erro=${result.error}`);
+    // Na mesclagem, a linha vai junto: a tela liga a mensagem ao campo que a causou.
+    const row = action === "mesclar" ? `&habilidade=${encodeURIComponent(text(formData, "habilidade"))}` : "";
+    redirect(`${CATALOG_PATH}?erro=${result.error}${row}`);
   }
   revalidatePath(CATALOG_PATH);
   redirect(`${CATALOG_PATH}?feito=1`);

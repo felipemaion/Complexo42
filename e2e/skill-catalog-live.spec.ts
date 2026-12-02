@@ -90,7 +90,8 @@ test("a coordenação nacional cria, renomeia e mescla; quem não é nacional re
   await create.getByLabel("Nome").fill(first.toUpperCase());
   await create.getByLabel("Grupo").fill("Ofícios do teste");
   await create.getByRole("button", { name: "Criar habilidade" }).click();
-  await expect(page.getByRole("alert")).toBeVisible();
+  // Pelo texto: o anúncio de rota do Next também é um "alert", e sem esperar a recusa o passo seguinte corre com ela.
+  await expect(page.getByRole("alert").filter({ hasText: "já existe" })).toBeVisible();
 
   // Renomear.
   let row = page.locator(`[data-testid="catalog-skill"][data-name="${first}"]`);
