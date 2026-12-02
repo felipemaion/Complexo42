@@ -248,7 +248,8 @@ test("com dez escolhidas de nome longo, a barra fixa deixa a lista alcançável"
     await expect(page.getByTestId("skills-counter")).toContainText("Suas 10 de 10");
     if (viewport === PHONE) await page.getByRole("button", { name: "+7" }).click();
     const bar = await page.getByTestId("skills-chosen-bar").boundingBox();
-    expect(bar!.height, `barra a ${viewport.width}px`).toBeLessThanOrEqual(viewport.height * 0.6);
+    // Até meia janela: o meio, onde a rolagem deixa o item, fica livre.
+    expect(bar!.height, `barra a ${viewport.width}px`).toBeLessThanOrEqual(viewport.height * 0.5);
     const box = page.getByRole("checkbox", { checked: true }).last();
     await box.uncheck({ timeout: 5000 });
     await expect(page.getByTestId("skills-counter")).toContainText("Suas 9 de 10");

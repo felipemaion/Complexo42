@@ -1,7 +1,7 @@
 "use client";
 // Seleção de habilidades (#15, #406). São quase 100 itens em 17 grupos, então:
 // - no topo, uma barra fixa com "Suas N de 10" e as escolhidas em chips, cada uma removível com um toque
-//   (no celular, as 3 primeiras, em uma linha cada, e um "+N");
+//   (no celular, as 3 primeiras, em uma linha cada, e um "+N"; os chips rolam além de um quinto da tela);
 // - os grupos são <details>, que recolhem e abrem até sem JavaScript;
 // - a busca acha por nome, grupo ou sinônimo, destaca o termo e abre só os grupos com resultado;
 // - no celular, "Salvar" fica fixo no rodapé, com aviso de alteração não salva (e ao sair da página).
@@ -146,8 +146,9 @@ export function SkillPicker({ skills, selected, max, text, suggestInputId, resto
           {counter}
           {full && <span className="block text-base font-normal text-ink-muted">{text.limitReached}</span>}
         </p>
+        {/* Teto de altura: com dez nomes longos, os chips tomavam a janela e a barra fixa cobria a lista. */}
         {chosen.length > 0 && (
-          <ul className="flex flex-wrap gap-2" aria-label={counter}>
+          <ul className="flex max-h-[20vh] flex-wrap gap-2 overflow-y-auto p-1" aria-label={counter}>
             {chosen.map((id) => {
               const name = byId.get(id)?.name ?? id;
               const isExtra = hidden.includes(id);
