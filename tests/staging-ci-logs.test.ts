@@ -72,6 +72,11 @@ describe("filtra-log.sh pega as variações", () => {
     ["corpo de formulário", `email=x&${"refresh_token"}=${v("form")}&grant_type=refresh_token`, v("form")],
     ["code com cara de credencial", `GET /auth/callback?${"code"}=${uuid}`, uuid],
     ["apikey com aspas simples", `'${"apikey"}=${v("aspas")}'`, v("aspas")],
+    ["JSON escapado dentro de string", `"body":"{\\"${"token_hash"}\\":\\"${v("escap")}\\"}"`, v("escap")],
+    ["JSON com aspas simples", `{'${"token"}': '${v("simples")}'}`, v("simples")],
+    ["Authorization Basic", `Authorization: ${"Basic"} ${v("basic")}=`, v("basic")],
+    ["dupla codificação", `next=%252Fentrar%253F${"token"}%253D${v("dupla")}%2526x%253D1`, v("dupla")],
+    ["e-mail com %2540", "to=pessoa.dupla%2540exemplo.invalid", "pessoa.dupla"],
   ])("tira: %s", (_nome, linha, segredo) => {
     const limpo = filtra(linha);
     expect(limpo).not.toContain(segredo);
