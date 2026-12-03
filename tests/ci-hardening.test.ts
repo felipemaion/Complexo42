@@ -58,4 +58,22 @@ describe("dependabot", () => {
     const config = readFileSync(".github/dependabot.yml", "utf8");
     expect(config).toMatch(/package-ecosystem:\s*github-actions/);
   });
+
+  // #293: majors que não servem ainda ficam de fora, cada um com o motivo e quando rever. O de @types/node
+  // acompanha o Node do .nvmrc: subir o runtime sem mexer aqui reprova este teste.
+  const config = readFileSync(".github/dependabot.yml", "utf8");
+  const ignora = (dep: string) =>
+    new RegExp(`#[^\\n]*\\n(?:\\s*#[^\\n]*\\n)*\\s*- dependency-name: "?${dep.replace("/", "\\/")}"?\\n\\s*versions: \\["(>=[0-9]+)"\\]`).exec(config)?.[1];
+
+  it("ignora os majors de @types/node acima do Node em uso", () => {
+    const node = Number(readFileSync(".nvmrc", "utf8").trim().split(".")[0]);
+    expect(ignora("@types/node")).toBe(`>=${node + 1}`);
+  });
+
+  it.each([
+    ["typescript", ">=7"],
+    ["eslint", ">=10"],
+  ])("ignora %s %s, com comentário de quando rever", (dep, faixa) => {
+    expect(ignora(dep)).toBe(faixa);
+  });
 });
