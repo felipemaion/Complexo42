@@ -42,6 +42,9 @@ insert into declared values
   ('role_assignments', '', 'Siu'),
   ('skill_suggestions', '', 'S'),
   ('skills', '', 'S'),
+  ('team_missions', '', 'S'),
+  ('team_task_events', '', 'S'),
+  ('team_tasks', '', 'S'),
   ('unit_members', '', 'S'),
   ('unit_types', '', 'S'),
   ('units', '', 'Su');

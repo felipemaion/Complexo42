@@ -4,7 +4,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(55);
+select plan(56);
 
 create function pg_temp.enc(p_tag text) returns text language sql as $$
   select 'v1.AAAAAAAAAAAAAAAA.' || rpad(p_tag, 22, 'x')
@@ -49,7 +49,7 @@ begin
     where c.table_schema in ('public', 'app', 'auth')
       and t.table_type = 'BASE TABLE'
       and c.data_type = 'uuid'
-      and not (c.table_schema = 'public' and c.table_name = 'audit_log')
+      and not (c.table_schema = 'public' and c.table_name in ('audit_log', 'team_task_events'))
   loop
     execute format('select count(*) from %I.%I where %I = $1',
                    col.table_schema, col.table_name, col.column_name)
@@ -156,6 +156,23 @@ update public.house_members set left_at = now() where profile_id = '00000000-000
 insert into public.audit_log (actor_id, event, target_id, reason) values
   ('00000000-0000-0000-0000-0000000000a2', 'access_granted', '00000000-0000-0000-0000-0000000000a1', 'manual'),
   ('00000000-0000-0000-0000-0000000000a1', 'access_blocked', '00000000-0000-0000-0000-0000000000a2', 'manual');
+
+-- Missões de equipe (#430): A aparece em todas as colunas, inclusive várias na MESMA linha; o trabalho fica, sem dono.
+insert into public.units (id, type_id, parent_id, slug, name, path)
+select '00000000-0000-0000-0000-0000000000e1', t.id, (select u.id from public.units as u where u.state_code = 'SP'),
+       'equipe_exclusao', 'Equipe', 'x'::extensions.ltree
+from public.unit_types as t where t.key = 'team';
+insert into public.team_missions (id, unit_id, title, owner_id, due_on, created_by) values
+  ('00000000-0000-0000-0000-0000000000e2', '00000000-0000-0000-0000-0000000000e1', 'Missão',
+   '00000000-0000-0000-0000-0000000000a1', current_date, '00000000-0000-0000-0000-0000000000a1');
+insert into public.team_tasks (mission_id, unit_id, title, assignee_id, assigned_by, created_by, due_on, status, approved_by, approved_at)
+select '00000000-0000-0000-0000-0000000000e2', '00000000-0000-0000-0000-0000000000e1', v.title, v.assignee::uuid, v.assigned::uuid,
+       v.created::uuid, current_date, v.status, v.approver::uuid, case when v.status = 'approved' then now() end
+from (values
+  ('Aprovada de A', '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-0000000000a1', 'approved', '00000000-0000-0000-0000-0000000000a2'),
+  ('Fazendo de A', '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-0000000000a1', 'doing', null),
+  ('De B, aprovada por A', '00000000-0000-0000-0000-0000000000a2', '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-0000000000a1', 'approved', '00000000-0000-0000-0000-0000000000a1')
+) as v(title, assignee, assigned, created, status, approver);
 
 -- ---------------------------------------------------------------------------------------
 -- Estrutura e preparo
@@ -270,6 +287,12 @@ select is_empty($$ select pg_temp.leftovers('00000000-0000-0000-0000-0000000000a
   'nenhum registro com o id de A permanece fora do audit_log (perfil, contato, vínculos, papéis, tentativas, aceites, sessões, identidades, rastro do GoTrue)');
 select is((select count(*)::int from auth.users where id = '00000000-0000-0000-0000-0000000000a1'), 0,
   'auth.users de A apagado');
+select results_eq(
+  $$ select title, status, assignee_id from public.team_tasks where unit_id = '00000000-0000-0000-0000-0000000000e1' order by title $$,
+  $$ values ('Aprovada de A', 'approved', null::uuid),
+            ('De B, aprovada por A', 'approved', '00000000-0000-0000-0000-0000000000a2'::uuid),
+            ('Fazendo de A', 'todo', null::uuid) $$,
+  'as tarefas ficam sem A: a aprovada continua aprovada, a em andamento volta para redistribuir, a de B fica com B');
 select is((select array_agg(profile_id) from public.profile_skills
            where profile_id in ('00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-0000000000a2')),
   array['00000000-0000-0000-0000-0000000000a2'::uuid],

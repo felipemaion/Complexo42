@@ -7,7 +7,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 
-truncate public.news, public.questionnaire_data_grants, public.role_assignments, public.unit_members, public.house_members, public.units;
+truncate public.news, public.questionnaire_data_grants, public.role_assignments, public.unit_members, public.house_members, public.team_tasks, public.team_missions, public.units;
 
 -- ---------------------------------------------------------------------------------------
 -- Árvore
@@ -283,6 +283,7 @@ from (values
 --   import  → app.can_import_allowlist   decide → app.can_decide_access (fila de espera)
 --   block / unblock → app.can_block_member / app.can_unblock_member (quem já entrou)
 --   quest_data → app.can_read_questionnaire_data (totem e pedidos de análise, ADR 0014)
+--   team_see / team_run → app.can_see_team_work / app.can_run_team (missões de equipe, ADR 0019)
 --   audit_import / audit_decision → app.can_read_audit (importação / decisão sobre o alvo)
 --   grant_<papel>     → app.can_grant_role('<papel>', unidade, outsider)
 --   selfgrant_<papel> → app.can_grant_role('<papel>', unidade, o próprio ator)
@@ -843,6 +844,37 @@ insert into matrix (actor, action, target, expected) values
   ('sp_mgr', 'unblock', 'stu_a', false),
   ('sp_mgr', 'unblock', 'stu_wait', false);
 
+-- Missões e tarefas de equipe (#430, ADR 0019).
+insert into matrix (actor, action, target, expected) values
+  ('sp_mgr', 'team_see', 'team_a', true),
+  ('sp_mgr', 'team_run', 'team_a', true),
+  ('nat_mgr', 'team_run', 'team_m', true),
+  ('team_a_mon', 'team_see', 'team_a', true),
+  ('team_a_mon', 'team_run', 'team_a', true),
+  ('team_a_mon', 'team_see', 'team_b', false),
+  ('team_a_mon', 'team_run', 'team_b', false),
+  ('mg_mgr', 'team_see', 'team_a', false),
+  ('mg_mgr', 'team_run', 'team_a', false),
+  ('revoked_mgr', 'team_see', 'team_m', false),
+  ('stu_a', 'team_see', 'team_a', true),
+  ('stu_a', 'team_run', 'team_a', false),
+  ('stu_a', 'team_see', 'team_b', false),
+  ('stu_moved', 'team_see', 'team_a', false),
+  ('stu_moved', 'team_see', 'team_m', true),
+  ('stu_gone', 'team_see', 'team_a', false),
+  ('stu_wait', 'team_see', 'team_a', false),
+  ('stu_blocked', 'team_see', 'team_a', false),
+  ('stu_susp', 'team_see', 'team_a', false),
+  ('mon_wait', 'team_run', 'team_a', false),
+  ('mon_susp', 'team_run', 'team_b', false),
+  ('spokes_a', 'team_see', 'team_a', false),
+  ('spokes_a', 'team_run', 'team_a', false),
+  ('house_mon', 'team_see', 'team_a', false),
+  ('tech', 'team_see', 'team_a', false),
+  ('tech', 'team_run', 'team_a', false),
+  ('outsider', 'team_see', 'team_a', false),
+  ('team_a_mon', 'team_see', 'abc', false);
+
 create function pg_temp.check_access(p_actor text, p_action text, p_target text)
 returns boolean language plpgsql as $$
 begin
@@ -859,6 +891,8 @@ begin
     when p_action = 'contact_social' then app.can_view_contact(pg_temp.person(p_target), 'social')
     when p_action = 'contact_email' then app.can_view_contact(pg_temp.person(p_target), 'email')
     when p_action = 'manage' then app.can_manage_unit(pg_temp.unit(p_target))
+    when p_action = 'team_see' then app.can_see_team_work(pg_temp.unit(p_target))
+    when p_action = 'team_run' then app.can_run_team(pg_temp.unit(p_target))
     when p_action = 'unit' then app.can_view_unit(pg_temp.unit(p_target))
     when p_action = 'edit' then app.can_edit_profile(pg_temp.person(p_target))
     when p_action = 'import' then app.can_import_allowlist()
@@ -921,7 +955,7 @@ grant select on fixture_houses to authenticated;
 insert into public.house_members (profile_id, house_key, join_method, accepted_at)
 select id, 'casa-t1', 'self', now() from people where name = 'team_a_mon' and not exists (select 1 from public.house_members h where h.profile_id = people.id and h.left_at is null);
 
-select plan((select count(*)::int from matrix) + 169);
+select plan((select count(*)::int from matrix) + 172);
 
 -- Nenhum id usado nos testes é nulo (#113): toda unidade e toda pessoa citada na matriz
 -- existe nas tabelas lidas como dono, e as 10 unidades da árvore foram capturadas.
@@ -1928,5 +1962,17 @@ select throws_ok(
 );
 
 reset role;
+-- O líder (marca no vínculo, ADR 0019) conduz só a própria equipe, sem virar papel.
+update public.unit_members set member_role = 'lead' where profile_id = pg_temp.person('stu_a') and left_at is null;
+-- Casa aceita de novo (ADR 0017): as seções acima encerraram a dele.
+insert into public.house_members (profile_id, house_key, join_method, accepted_at)
+values (pg_temp.person('stu_a'), 'casa-t1', 'self', now());
+set local role authenticated;
+select pg_temp.login('stu_a');
+select ok(app.can_run_team(pg_temp.unit('team_a')), 'o líder conduz as missões da própria equipe');
+select ok(not app.can_run_team(pg_temp.unit('team_b')), 'o líder NÃO conduz outra equipe');
+select ok(not app.can_manage_unit(pg_temp.unit('team_a')), 'ser líder NÃO dá gestão da equipe');
+reset role;
+
 select * from finish();
 rollback;

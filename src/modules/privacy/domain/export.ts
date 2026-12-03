@@ -20,7 +20,7 @@ export function parseMyDataStatus(raw: unknown): MyDataStatus | null {
 }
 
 /** Versão do formato do arquivo. Mudou um campo? Suba a versão. */
-export const exportFormatVersion = 12;
+export const exportFormatVersion = 13;
 
 const timestamp = z.string().min(1);
 
@@ -68,6 +68,51 @@ export const ownDataRowsSchema = z.object({
   /** Participação anterior no programa (#397): um ano por linha, cifrado, com a situação; vazio se nunca declarou (ou export antigo). */
   academy_years: z
     .array(z.object({ year_enc: z.string(), state: z.enum(["pending", "approved", "refused"]), decided_at: timestamp.nullable().default(null) }))
+    .default([]),
+  /** Missões de equipe (#430): as tarefas em que a pessoa é responsável. Vazio em export antigo. */
+  team_tasks: z
+    .array(
+      z.object({
+        team: z.string(),
+        mission: z.string(),
+        title: z.string(),
+        description: z.string().nullable(),
+        due_on: z.string(),
+        status: z.string(),
+        created_at: timestamp,
+        delivered_at: timestamp.nullable(),
+        approved_at: timestamp.nullable(),
+      }),
+    )
+    .default([]),
+  /** Missões sob responsabilidade da pessoa (#430). */
+  team_missions: z
+    .array(
+      z.object({
+        team: z.string(),
+        title: z.string(),
+        description: z.string().nullable(),
+        due_on: z.string(),
+        status: z.string(),
+        created_at: timestamp,
+        closed_at: timestamp.nullable(),
+      }),
+    )
+    .default([]),
+  /** Trilha das missões (#430): o que a pessoa fez ou foi sobre ela, sem ids; o motivo da recusa só na recusa dela. */
+  team_events: z
+    .array(
+      z.object({
+        team: z.string().nullable(),
+        event: z.string(),
+        by_you: z.boolean(),
+        about_you: z.boolean(),
+        old_due_on: z.string().nullable(),
+        new_due_on: z.string().nullable(),
+        refusal_reason: z.string().nullable(),
+        created_at: timestamp,
+      }),
+    )
     .default([]),
   memberships: z.array(
     z.object({
@@ -249,6 +294,36 @@ export type OwnDataExport = {
     respostas: Record<string, number> | null;
     criadoEm: string;
     resolvidoEm: string | null;
+  }[];
+  tarefasDeEquipe: {
+    equipe: string;
+    missao: string;
+    titulo: string;
+    descricao: string | null;
+    prazo: string;
+    situacao: string;
+    criadaEm: string;
+    entregueEm: string | null;
+    aprovadaEm: string | null;
+  }[];
+  missoesSobSuaResponsabilidade: {
+    equipe: string;
+    titulo: string;
+    descricao: string | null;
+    prazo: string;
+    situacao: string;
+    criadaEm: string;
+    encerradaEm: string | null;
+  }[];
+  registrosDeMissoes: {
+    equipe: string | null;
+    evento: string;
+    feitoPorVoce: boolean;
+    sobreVoce: boolean;
+    prazoAnterior: string | null;
+    prazoNovo: string | null;
+    motivoDaRecusa: string | null;
+    em: string;
   }[];
   papeis: {
     papel: string;
@@ -463,6 +538,36 @@ export async function buildOwnDataExport(input: BuildExportInput): Promise<OwnDa
     medalhasDoPerfil: rows.badge_prefs.map((b) => ({ tipo: b.badge_kind, posicao: b.position, aparece: b.shown })),
     habilidades: rows.skills.map((s) => ({ nome: s.name, grupo: s.category })),
     sugestoesDeHabilidade: rows.skill_suggestions.map((q) => ({ nome: q.name, estado: q.status, sugeridaEm: q.created_at, decididaEm: q.decided_at })),
+    tarefasDeEquipe: rows.team_tasks.map((k) => ({
+      equipe: k.team,
+      missao: k.mission,
+      titulo: k.title,
+      descricao: k.description,
+      prazo: k.due_on,
+      situacao: k.status,
+      criadaEm: k.created_at,
+      entregueEm: k.delivered_at,
+      aprovadaEm: k.approved_at,
+    })),
+    missoesSobSuaResponsabilidade: rows.team_missions.map((t) => ({
+      equipe: t.team,
+      titulo: t.title,
+      descricao: t.description,
+      prazo: t.due_on,
+      situacao: t.status,
+      criadaEm: t.created_at,
+      encerradaEm: t.closed_at,
+    })),
+    registrosDeMissoes: rows.team_events.map((e) => ({
+      equipe: e.team,
+      evento: e.event,
+      feitoPorVoce: e.by_you,
+      sobreVoce: e.about_you,
+      prazoAnterior: e.old_due_on,
+      prazoNovo: e.new_due_on,
+      motivoDaRecusa: e.refusal_reason,
+      em: e.created_at,
+    })),
     papeis: rows.roles.map((r) => ({
       papel: r.role,
       unidade: r.unit_name,

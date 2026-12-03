@@ -5,7 +5,7 @@
 - **Data:** 2026-12-03
 - **Estende:** ADR 0006 (missões e pontos) e ADR 0007 (equipes e medalhas). Reverte, só para o
   trabalho interno da equipe, a troca do Kanban por missões do ADR 0006.
-- **Sem código ainda:** nenhuma tabela deste ADR existe nas migrations.
+- **Código:** tabelas, funções e RLS (#430). Telas, `team_roster`, `team_timeline` e medalha: #431 a #434.
 
 ## Contexto
 
@@ -125,7 +125,8 @@ prazo pode passar o da missão; a tela avisa.
 Quando o vínculo se encerra (mudança, remoção ou exclusão da conta), as tarefas da pessoa em A
 fazer ou Fazendo ficam sem responsável (`task_unassigned`), na lista "Para redistribuir". As
 Entregues continuam aguardando aprovação. Missão cuja responsável saiu fica "sem responsável" até
-a coordenação ou o líder escolher outro.
+a coordenação ou o líder escolher outro. O mesmo vale para a responsável que não é membro e deixa
+de coordenar a equipe (papel de monitor ou gestor revogado).
 
 ### 6. Dados
 
@@ -133,7 +134,7 @@ a coordenação ou o líder escolher outro.
 team_missions(id, unit_id, title (3 a 120), description null (≤ 1000),
               owner_id null, due_on date, status ('open','completed','cancelled'),
               created_by null, created_at, closed_at null)
-team_tasks(id, mission_id, title (3 a 120), description null (≤ 500),
+team_tasks(id, mission_id, unit_id (a equipe da missão), title (3 a 120), description null (≤ 500),
            assignee_id null, assigned_by null, created_by null, due_on date,
            status ('todo','doing','delivered','approved','cancelled'),
            delivered_at null, approved_by null, approved_at null, created_at)
