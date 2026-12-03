@@ -8,11 +8,18 @@
 --   psql ... -v planos=1 -f scripts/perf-baseline.sql    # também imprime os planos, inclusive os de dentro das funções
 --   psql ... -v rodadas=7 -f scripts/perf-baseline.sql   # rodadas por medição (padrão 5; vale a mediana)
 -- Recusa banco sem o volume e banco com conta que não seja fictícia (a mesma regra do seed), como a demo.
+-- `rodadas` vai de 1 a 28: a busca por habilidade tem limite de 60 por hora por pessoa, e cada papel faz
+-- 2 × (rodadas + 1) buscas, mais 2 com `planos=1`; acima disso a medição vira "erro: limite de buscas por hora".
 --
 -- Saída: (1) tabela consulta × papel com a mediana e o pior tempo de execução, as linhas devolvidas e as tabelas lidas
 -- inteiras (Seq Scan); (2) com `planos=1`, os planos como gestora estadual de `br.sp` (auto_explain, com BUFFERS); (3) as
 -- consultas mais caras no pg_stat_statements; (4) seq scans por tabela, chaves estrangeiras sem índice e índices não
 -- usados. Copie a tabela para docs/TESTES.md §5.
+-- A coluna seq_scans só enxerga o plano de fora: nas RPCs, as varreduras de dentro das funções não aparecem (coluna
+-- vazia não quer dizer "sem Seq Scan"); para vê-las, use `planos=1`.
+-- O `set local role` não aplica o `statement_timeout` do papel `authenticated`, que só vale no login (PostgREST).
+-- No staging nenhum papel tem limite (03/12), então os tempos daqui são também os do app; com um limite (o Supabase
+-- hospedado põe 8 s no `authenticated`), o que passar dele vira erro 57014 no app.
 \set ON_ERROR_STOP on
 \pset pager off
 \if :{?planos}
@@ -22,6 +29,12 @@
 \if :{?rodadas}
 \else
 \set rodadas 5
+\endif
+select :rodadas::integer between 1 and 28 as rodadas_ok \gset
+\if :rodadas_ok
+\else
+\echo 'perf-baseline: rodadas vai de 1 a 28 (limite de 60 buscas por habilidade por hora).'
+\quit
 \endif
 \if :{?banco_de_teste}
 \else
@@ -225,6 +238,8 @@ set client_min_messages = notice;
 -- Desfaz tudo o que a medição criou. Os contadores de estatística ficam (são gravados mesmo no rollback).
 rollback;
 select pg_stat_force_next_flush();
+-- O rollback desfaz o pg_statistic, mas não o reltuples/relpages que o ANALYZE grava no pg_class: refaz com os dados reais.
+analyze public.profiles, public.questionnaire_results, public.house_analysis_requests, public.role_assignments;
 
 \echo ''
 \echo '=== pg_stat_statements: as 15 mais caras na medição (inclui as de dentro das funções) ==='

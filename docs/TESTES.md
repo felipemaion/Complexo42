@@ -161,6 +161,9 @@ fora do CI e roda numa transação desfeita no fim.
   - as chaves estrangeiras sem índice;
   - os índices não usados.
 - `-v planos=1` imprime também os planos de dentro das funções (auto_explain).
+- A coluna de Seq Scan só enxerga o plano de fora; nas RPCs, as varreduras de dentro aparecem só com `planos=1`.
+- `-v rodadas` vai de 1 a 28: a busca por habilidade tem limite de 60 por hora por pessoa.
+- No fim, depois do rollback, o script refaz o `analyze`: o rollback não desfaz o `reltuples` que o ANALYZE grava.
 - Rodar com 50 mil leva ~10 min; com 500 mil, ~55 min (os gargalos dominam).
 
 Tempo de execução em ms; "membro / estadual br.sp / regional br.sp.abc / nacional".
@@ -189,7 +192,11 @@ linha refaz as buscas de quem chama: `is_active_member` (4 buscas), `my_scopes` 
 `pg_stat_statements` contou 3,5 milhões de chamadas a `can_view_profile` e 15 milhões a `is_onboarding_member`.
 
 O membro sem papel paga o custo inteiro sem ver nada, e qualquer pessoa logada pode disparar essas leituras direto no
-PostgREST, com o próprio JWT. O gargalo vira, portanto, risco de indisponibilidade, e não só de lentidão.
+PostgREST, com o próprio JWT. O gargalo vira, portanto, risco de indisponibilidade, e não só de lentidão. No staging
+nenhum papel tem `statement_timeout` (conferido em 03/12): cada requisição dessas roda até o fim, ocupando uma conexão e
+um núcleo, e poucas ao mesmo tempo bastam para travar o banco. Um limite no `authenticated` (o Supabase hospedado usa
+8 s) contém o custo por requisição, mas a tela passa a dar erro 57014 em vez de demorar. O script não reproduz esse limite:
+o `set local role` não aplica as configurações do papel.
 
 Chaves estrangeiras sem índice, funções sem `(select ...)` nas políticas e índices que não foram usados na medição estão em
 #419. As metas da #74 (200 ms) e da #23 (500 ms) **não são cumpridas** hoje fora da gestão nacional. Depois de cada correção,
