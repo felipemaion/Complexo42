@@ -288,6 +288,16 @@ services:
       # so o rest (ou o auth) dava 502 "Connection refused" ate o cache vencer (medido no staging de
       # mentira, rotacao de senha da #95). Com 10 s, o Kong volta a resolver o nome logo depois.
       KONG_DNS_VALID_TTL: "10"
+      # Log de acesso SEM segredo de link de e-mail (#451): o formato padrao do Kong grava a
+      # linha da requisicao inteira, query junto, e o Referer. O link dos e-mails do GoTrue e
+      # GET /auth/v1/verify?token=..., entao o primeiro clique deixava o token no log do Docker.
+      # O formato `c42_mascarado` (configs, no fim do arquivo) troca os valores sensiveis por ***
+      # e mantem o resto da linha igual. Teste: deploy/kong-log-mascara.test.sh, com o Kong de verdade.
+      KONG_NGINX_HTTP_INCLUDE: /etc/kong/log-mascara.conf
+      KONG_PROXY_ACCESS_LOG: logs/access.log c42_mascarado
+    configs:
+      - source: kong-log-mascara
+        target: /etc/kong/log-mascara.conf
     volumes:
       - ./kong.yml:/etc/kong/kong.yml:ro
     healthcheck:
@@ -352,6 +362,31 @@ services:
 
 volumes:
   db-dados:
+
+# Config do nginx do Kong escrita AQUI, e nao num arquivo novo em deploy/: arquivo novo que
+# viaja na imagem e recusado pelo deploy.sh instalado ate reinstala-lo (lista de infra). Exige
+# Compose >= 2.23.1 (`content`); o servidor roda 5.x.
+#
+# `$$` e o `$` literal (o Compose interpola este texto). Dois maps encadeados: cada um mascara
+# UMA ocorrencia (a ultima que ainda nao foi mascarada), entao a linha aguenta dois parametros
+# sensiveis. `[?&]` antes do nome: `state_code=` e `municipality_code=` NAO sao mascarados.
+# Do Referer fica so o caminho: a query inteira vira ***.
+configs:
+  kong-log-mascara:
+    content: |
+      map $$request $$c42_req1 {
+        "~^(?<c42_a>.*[?&](?:token_hash|token|code)=)[^&* ][^& ]*(?<c42_b>.*)$$" "$${c42_a}***$${c42_b}";
+        default $$request;
+      }
+      map $$c42_req1 $$c42_req {
+        "~^(?<c42_c>.*[?&](?:token_hash|token|code)=)[^&* ][^& ]*(?<c42_d>.*)$$" "$${c42_c}***$${c42_d}";
+        default $$c42_req1;
+      }
+      map $$http_referer $$c42_ref {
+        "~^(?<c42_r>[^?]*)[?]" "$${c42_r}?***";
+        default $$http_referer;
+      }
+      log_format c42_mascarado '$$remote_addr - $$remote_user [$$time_local] "$$c42_req" $$status $$body_bytes_sent "$$c42_ref" "$$http_user_agent" kong_request_id: "$$kong_request_id"';
 
 networks:
   interna:
