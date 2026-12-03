@@ -70,5 +70,20 @@ bash "$GUARDA" base-que-nao-existe > "$TMPD/saida" 2>&1; rc=$?
 [ "$rc" != 0 ]; verifica "base inexistente: reprova (não passa calado)" $?
 cd "$AQUI" || exit 2
 
+# Branch desatualizada: a main andou (ganhou 20261205...) depois que a branch saiu dela. A migration nova da branch
+# (20261203...) vem depois da última do merge-base, mas ANTES da última da main de agora: o staging recusaria.
+repo; git checkout -q main && echo "create table d (id int);" > supabase/migrations/20261205000000_d.sql && git add -A && git commit -qm main-andou && git checkout -q pr
+echo "create table c (id int);" > supabase/migrations/20261203000000_c.sql
+caso "branch desatualizada: a nova vem antes da última da main ATUAL, reprova citando ela" reprova "20261205000000_d.sql"
+
+# Arquivo fora do padrão na base (ex.: um README) não conta como a "última migration".
+repo; git checkout -q main && echo "notas" > supabase/migrations/zz_leia-me.txt && git add -A && git commit -qm leia-me && git checkout -q pr
+echo "create table c (id int);" > supabase/migrations/20261203000000_c.sql
+caso "arquivo fora do padrão na base não vira a última: a nova depois da última de verdade passa" passa
+
+# Nome com espaço não quebra o laço (nem vira dois nomes).
+repo; echo "create table c (id int);" > "supabase/migrations/20261203000000_c d.sql"
+caso "nome com espaço: reprova como nome inválido, inteiro" reprova "20261203000000_c d.sql"
+
 printf '\n%s acertos, %s falhas\n' "$acertos" "$falhas"
 [ "$falhas" = 0 ]
