@@ -7,6 +7,7 @@ import { log } from "@/server/log";
 import { buildNewsFeed, newsFeedLimit, type NewsEntry, type NewsItem } from "../domain/news-feed";
 import type { HouseClient } from "../types";
 import { readTransferWindow } from "./houses";
+import { withDbDigest } from "@/server/db-error";
 
 /** O teto pedido ao banco. */
 export const newsLimit = newsFeedLimit;
@@ -47,7 +48,7 @@ export async function readNews(client: HouseClient): Promise<NewsItem[]> {
     .select("id, title, body, link, published_at")
     .order("published_at", { ascending: false })
     .limit(newsLimit);
-  if (error) throw new Error(`news_read_failed:${errorCode(error)}`);
+  if (error) throw withDbDigest(new Error(`news_read_failed:${errorCode(error)}`), error);
   const parsed = rows.safeParse(data ?? []);
   if (!parsed.success) throw new Error("news_read_failed:shape");
   return parsed.data.map((row) => ({ id: row.id, title: row.title, body: row.body, link: row.link, publishedAt: row.published_at }));

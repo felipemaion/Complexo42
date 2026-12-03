@@ -6,6 +6,7 @@ import "server-only";
 import { z } from "zod";
 import type { HouseClient } from "@/modules/houses";
 import { maxSearchSkills } from "../domain/search-params";
+import { withDbDigest } from "@/server/db-error";
 
 export type SearchError = "forbidden" | "invalid" | "rate_limited" | "timeout" | "failed";
 
@@ -71,7 +72,7 @@ const searchSkillRow = z.object({ id: z.string(), name: z.string(), category: z.
 /** O catálogo ativo com os sinônimos (já sem caixa e sem acento), para o autocomplete da busca. */
 export async function listSearchSkills(client: HouseClient): Promise<SearchSkill[]> {
   const { data, error } = await client.from("skills").select("id,name,category,active,aliases").order("category", { ascending: true }).order("name", { ascending: true });
-  if (error) throw new Error(`skills_read_failed:${errorOf(error)}`);
+  if (error) throw withDbDigest(new Error(`skills_read_failed:${errorOf(error)}`), error);
   return z
     .array(searchSkillRow)
     .parse(data ?? [])

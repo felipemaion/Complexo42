@@ -23,6 +23,7 @@ import {
   type CoordinationCrypto,
   type QuestionnaireResultView,
 } from "./coordination";
+import { withDbDigest } from "@/server/db-error";
 
 export type ViewDeps = { crypto: CoordinationCrypto; questionnaire: QuestionnaireConfig };
 
@@ -69,7 +70,7 @@ export async function readNames(client: HouseClient, ids: readonly string[], cry
   const found = await Promise.all(
     blocks.map(async (block) => {
       const { data, error } = await client.rpc("profile_names", { p_ids: block });
-      if (error) throw new Error(`names_read_failed:${dbErrorCode(error)}`);
+      if (error) throw withDbDigest(new Error(`names_read_failed:${dbErrorCode(error)}`), error);
       const rows = nameRows.safeParse(data ?? []);
       if (!rows.success) throw new Error("names_read_failed:shape");
       return rows.data;
@@ -133,7 +134,7 @@ async function readChosenHouses(client: HouseClient, ids: readonly string[]): Pr
   const choices = new Map<string, HouseChoice>();
   if (ids.length === 0) return choices;
   const { data, error } = await client.rpc("coordination_chosen_houses", { p_profiles: [...ids] });
-  if (error) throw new Error(`results_read_failed:${dbErrorCode(error)}`);
+  if (error) throw withDbDigest(new Error(`results_read_failed:${dbErrorCode(error)}`), error);
   const parsed = z.array(chosenRow).safeParse(data ?? []);
   if (!parsed.success) throw new Error("results_read_failed:shape");
   for (const row of parsed.data) {
@@ -168,7 +169,7 @@ export async function listResults(
     if (houseId !== undefined) query = query.eq("house_key", houseId);
     ({ data, error } = await query.order("created_at", { ascending: false }).limit(maxResultRows + 1));
   }
-  if (error) throw new Error(`results_read_failed:${dbErrorCode(error)}`);
+  if (error) throw withDbDigest(new Error(`results_read_failed:${dbErrorCode(error)}`), error);
   const parsed = z.array(resultListRow).safeParse(data ?? []);
   if (!parsed.success) throw new Error("results_read_failed:shape");
   const page = parsed.data.slice(0, maxResultRows);
@@ -338,7 +339,7 @@ export async function listDelegations(client: HouseClient, deps: ViewDeps): Prom
     .select("id,grantee_id,unit_id,granted_at,unit:units!inner(name)")
     .is("revoked_at", null)
     .order("granted_at", { ascending: false });
-  if (error) throw new Error(`delegations_read_failed:${dbErrorCode(error)}`);
+  if (error) throw withDbDigest(new Error(`delegations_read_failed:${dbErrorCode(error)}`), error);
   const rows = z.array(grantRow).parse(data ?? []);
   const names = await readNames(client, rows.map((row) => row.grantee_id), deps.crypto);
   return rows.map((row) => ({
@@ -359,7 +360,7 @@ export async function listDelegationCandidates(client: HouseClient, deps: ViewDe
     .eq("role", "manager")
     .is("revoked_at", null)
     .not("unit.parent_id", "is", null);
-  if (error) throw new Error(`delegations_read_failed:${dbErrorCode(error)}`);
+  if (error) throw withDbDigest(new Error(`delegations_read_failed:${dbErrorCode(error)}`), error);
   const rows = z.array(candidateRow).parse(data ?? []);
   const names = await readNames(client, rows.map((row) => row.profile_id), deps.crypto);
   return rows.map((row) => ({ granteeId: row.profile_id, granteeName: names.get(row.profile_id) ?? null, unitId: row.unit_id, unitName: row.unit.name }));
