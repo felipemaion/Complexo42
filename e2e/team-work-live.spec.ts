@@ -189,6 +189,10 @@ test("a líder distribui, o membro entrega, a líder aprova; a recusa volta para
   await refuse.getByRole("button", { name: /^Recusar tarefa/ }).click();
   await expect(other.getByText("Tarefa devolvida para quem distribuiu.")).toBeVisible();
   await expect(mine(other, "Avisar a vizinhança")).toHaveCount(0);
+  // O membro comum não vê a lista "Para redistribuir" (ADR 0019 §4).
+  await member.goto(teamUrl);
+  await expect(task(member, "Avisar a vizinhança")).toContainText("Sem responsável");
+  await expect(member.getByTestId("unassigned")).toHaveCount(0);
   await lead.goto(teamUrl);
   await expect(lead.getByTestId("unassigned")).toContainText("Avisar a vizinhança");
   const adjust = task(lead, "Avisar a vizinhança").getByTestId("adjust-task");

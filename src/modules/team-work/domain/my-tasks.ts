@@ -11,13 +11,14 @@ export function myActions(task: TaskView, me: string): MyAction[] {
   return task.assignedBy === me ? [next] : [next, "refuse"];
 }
 
-/** As minhas e as sem responsável (para redistribuir), por prazo; canceladas ficam de fora. */
-export function groupTasks<T extends TaskView>(tasks: readonly T[], me: string): { mine: T[]; unassigned: T[] } {
-  const open = tasks.filter((t) => t.status !== "cancelled").toSorted((a, b) => a.dueOn.localeCompare(b.dueOn));
-  return {
-    mine: open.filter((t) => t.assigneeId === me),
-    unassigned: open.filter((t) => t.assigneeId === null && t.status === "todo"),
-  };
+/**
+ * A lista "Para redistribuir" (ADR 0019 §4): as sem responsável, por prazo, só para quem conduz a equipe ou para quem
+ * distribuiu a tarefa. Para os demais a recusa não ganha destaque.
+ */
+export function toRedistribute<T extends TaskView>(tasks: readonly T[], me: string, canRun: boolean): T[] {
+  return tasks
+    .filter((t) => t.assigneeId === null && t.status === "todo" && (canRun || t.assignedBy === me))
+    .toSorted((a, b) => a.dueOn.localeCompare(b.dueOn));
 }
 
 /** Datas `AAAA-MM-DD`. */

@@ -284,7 +284,6 @@ const valid = {
     tasksEmpty: "Nenhuma tarefa nesta missão.",
     unassignedTitle: "Para redistribuir",
     unassignedHint: "Abra \"Ajustar tarefa\" na missão e escolha quem assume.",
-    unassignedWait: "A liderança ou a coordenação vai escolher quem assume.",
     newMission: "Criar missão",
     createMission: "Salvar missão",
     editMission: "Editar ou encerrar a missão",

@@ -3,7 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { instance } from "@config/instance";
 import { sessionHouseClient } from "@/modules/houses";
-import { dueAfterMission, groupTasks, myActions, readTeamWork, teamActions, type Mission, type Person, type TeamTask, type TeamWork } from "@/modules/team-work";
+import { dueAfterMission, myActions, readTeamWork, teamActions, toRedistribute, type Mission, type Person, type TeamTask, type TeamWork } from "@/modules/team-work";
 import { readManagedTeams } from "@/modules/teams";
 import { TASKS_PATH } from "@/server/auth/routes";
 import { requireUserClient } from "@/server/auth/session";
@@ -161,7 +161,7 @@ export default async function TeamWorkPage({ params, searchParams }: Readonly<{ 
   const managed = await readManagedTeams(client, user.id);
   const team = await readTeamWork(client, id, user.id, managed.teams.some((t) => t.id === id), decryptField);
   if (!team) notFound();
-  const { unassigned } = groupTasks(team.missions.filter((m) => m.status === "open").flatMap((m) => m.tasks), user.id);
+  const unassigned = toRedistribute(team.missions.filter((m) => m.status === "open").flatMap((m) => m.tasks), user.id, team.canRun);
   const owners = team.people.filter((p) => p.isMember || p.id === user.id);
   return (
     <PageShell width="form">
@@ -179,7 +179,7 @@ export default async function TeamWorkPage({ params, searchParams }: Readonly<{ 
               </li>
             ))}
           </ul>
-          <p className="text-base text-ink-muted">{team.canRun ? text.unassignedHint : text.unassignedWait}</p>
+          {team.canRun && <p className="text-base text-ink-muted">{text.unassignedHint}</p>}
         </section>
       )}
       <section aria-labelledby="missions" className="flex flex-col gap-3">

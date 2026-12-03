@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { dueAfterMission, groupTasks, myActions } from "./my-tasks";
+import { dueAfterMission, myActions, toRedistribute } from "./my-tasks";
 
 const task = (over: Partial<Parameters<typeof myActions>[0]> = {}) => ({
   id: "t", status: "todo" as const, assigneeId: "eu", assignedBy: "lider", dueOn: "2026-12-10", ...over,
@@ -16,15 +16,14 @@ describe("myActions (só conforto: o banco decide)", () => {
   });
 });
 
-describe("groupTasks", () => {
-  it("separa as minhas (por prazo) das que voltaram para redistribuir", () => {
-    const mine = task({ id: "b", dueOn: "2026-12-20" });
-    const sooner = task({ id: "a", dueOn: "2026-12-05" });
-    const free = task({ id: "c", assigneeId: null });
-    const out = groupTasks([mine, free, sooner, task({ id: "d", assigneeId: "outra" }), task({ id: "e", status: "cancelled" })], "eu");
-    expect(out.mine.map((t) => t.id)).toEqual(["a", "b"]);
-    expect(out.unassigned.map((t) => t.id)).toEqual(["c"]);
-  });
+describe("toRedistribute", () => {
+  const free = task({ id: "b", assigneeId: null, dueOn: "2026-12-20" });
+  const sooner = task({ id: "a", assigneeId: null, dueOn: "2026-12-05", assignedBy: "outra" });
+  const all = [free, sooner, task({ id: "c" }), task({ id: "d", assigneeId: null, status: "cancelled" })];
+
+  it("quem conduz a equipe vê todas as sem responsável, por prazo", () => expect(toRedistribute(all, "coord", true).map((t) => t.id)).toEqual(["a", "b"]));
+  it("quem distribuiu vê só as que distribuiu, mesmo sem conduzir", () => expect(toRedistribute(all, "lider", false).map((t) => t.id)).toEqual(["b"]));
+  it("o membro comum não vê lista nenhuma", () => expect(toRedistribute(all, "eu", false)).toEqual([]));
 });
 
 describe("dueAfterMission", () => {
