@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseSearchForm } from "./search-form";
+import { maxCarriedIds, parseSearchForm } from "./search-form";
 
 const A = "8f1c2a4e-0b5d-4c3a-9e7f-1a2b3c4d5e6f";
 const B = "9a1c2a4e-0b5d-4c3a-9e7f-1a2b3c4d5e70";
@@ -23,6 +23,13 @@ describe("parseSearchForm (#420): a busca chega por POST", () => {
   it("a página seguinte traz os ids que faltam e o total; lista adulterada é ignorada", () => {
     expect(parseSearchForm(form([["resto", `${A},${B}`], ["total", "45"]]))).toMatchObject({ rest: [A, B], total: 45 });
     expect(parseSearchForm(form([["resto", `${A},x`], ["total", "-1"]]))).toMatchObject({ rest: [], total: 0 });
+  });
+
+  it("o formulário carrega no máximo 500 ids (cerca de 18 KB por página); acima disso a lista é descartada", () => {
+    const list = (n: number) => form([["resto", Array.from({ length: n }, () => A).join(",")]]);
+    expect(maxCarriedIds).toBe(500);
+    expect(parseSearchForm(list(500)).rest).toHaveLength(500);
+    expect(parseSearchForm(list(501)).rest).toEqual([]);
   });
 
   it("termo longo demais não é cortado: segue para ser recusado", () => {
