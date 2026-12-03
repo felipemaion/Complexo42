@@ -1,5 +1,5 @@
 -- Guardas de índice e de política (#419), para toda migration futura, como as de privilégio:
---   1. toda chave estrangeira em `public`/`app` tem um índice (não parcial) que começa pela coluna dela (sem ele, apagar a linha
+--   1. toda chave estrangeira em `public`/`app` tem um índice que começa pela coluna dela, completo ou só `where coluna is not null` (sem ele, apagar a linha
 --      referenciada, um perfil ou uma versão de termo, varre a tabela inteira);
 --   2. nenhuma política chama solta uma função de quem lê (`app.*()` sem argumento e não imutável, ou `auth.uid()`): ela não depende da linha, então
 --      vai embrulhada em `(select app.f())`, que o Postgres avalia uma vez por consulta (initPlan) em vez de uma por linha.
@@ -21,8 +21,13 @@ join pg_catalog.pg_class as t on t.oid = c.conrelid
 join pg_catalog.pg_attribute as a on a.attrelid = c.conrelid and a.attnum = c.conkey[1]
 where c.contype = 'f'
   and t.relnamespace in ('public'::regnamespace, 'app'::regnamespace)
-  -- Índice parcial não serve: a checagem da chave estrangeira olha a tabela inteira, não só as linhas do predicado.
-  and not exists (select 1 from pg_catalog.pg_index as i where i.indrelid = c.conrelid and i.indkey[0] = c.conkey[1] and i.indpred is null);
+  -- Índice parcial não serve: a checagem da chave estrangeira olha a tabela inteira, não só as linhas do predicado. A
+  -- exceção é o predicado ser só `(coluna IS NOT NULL)`: a checagem não procura nulos, então ele cobre tudo o que ela lê.
+  and not exists (
+    select 1 from pg_catalog.pg_index as i
+    where i.indrelid = c.conrelid and i.indkey[0] = c.conkey[1]
+      and (i.indpred is null
+           or pg_catalog.pg_get_expr(i.indpred, i.indrelid) = '(' || pg_catalog.quote_ident(a.attname) || ' IS NOT NULL)'));
 
 create temp table guard_chamada_solta as
 select coalesce(string_agg(distinct x.culpado, ', '), '') as culpados
@@ -49,7 +54,7 @@ from (
 
 select pg_catalog.set_config('search_path', (select path from guard_saved_path), true);
 
-select is((select culpados from guard_fk_sem_indice), '', 'toda chave estrangeira tem índice (não parcial) que começa pela coluna dela');
+select is((select culpados from guard_fk_sem_indice), '', 'toda chave estrangeira tem índice que começa pela coluna dela (completo, ou parcial só em coluna is not null)');
 select is((select culpados from guard_chamada_solta), '',
   'nenhuma política chama solta uma função de quem lê (app.*() sem argumento, auth.uid()): vai em (select ...), uma vez por consulta');
 

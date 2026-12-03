@@ -10,11 +10,11 @@ create index questionnaire_consents_term_version_idx on public.questionnaire_con
 create index house_members_consent_version_idx on public.house_members (consent_version);
 create index team_missions_created_by_idx on public.team_missions (created_by);
 -- Estas tinham só índice PARCIAL (do vínculo aberto, da concessão viva...), que não serve à checagem da chave
--- estrangeira: ela olha a tabela inteira.
+-- estrangeira: ela olha a tabela inteira. (O parcial `where coluna is not null` serve, porque a checagem não procura
+-- nulos: por isso `role_assignments.house_key` não ganha outro.)
 create index unit_members_profile_id_fk_idx on public.unit_members (profile_id);
 create index unit_members_unit_id_fk_idx on public.unit_members (unit_id);
 create index role_assignments_profile_id_fk_idx on public.role_assignments (profile_id);
-create index role_assignments_house_key_fk_idx on public.role_assignments (house_key);
 create index house_members_house_key_fk_idx on public.house_members (house_key);
 create index questionnaire_data_grants_grantee_id_fk_idx on public.questionnaire_data_grants (grantee_id);
 
