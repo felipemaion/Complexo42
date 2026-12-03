@@ -7,7 +7,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(253);
+select plan(287);
 
 create temp table unit_ids (slug text primary key, id uuid not null);
 insert into unit_ids select slug, id from public.units where path::text in ('br', 'br.sp');
@@ -139,6 +139,24 @@ create function pg_temp.open_request_of(p_name text) returns uuid language sql s
   select id from public.house_analysis_requests where profile_id = pg_temp.person(p_name) and status = 'open'
 $$;
 grant execute on function pg_temp.results_seen(), pg_temp.requests_seen() to authenticated;
+
+-- Em conjunto (#416): o que a regra antiga daria (calculado sem RLS), para comparar com a política e a RPC novas.
+create function pg_temp.expected_results() returns setof uuid language sql stable security definer set search_path = '' as $$
+  select r.profile_id from public.questionnaire_results as r where app.can_read_questionnaire_data(r.profile_id)
+$$;
+create function pg_temp.expected_other_house() returns setof uuid language sql stable security definer set search_path = '' as $$
+  select r.profile_id
+  from public.questionnaire_results as r
+  join public.house_members as h on h.profile_id = r.profile_id and h.left_at is null and h.accepted_at is not null
+  where h.house_key <> r.house_key
+    and (r.profile_id <> (select auth.uid()) or (app.manages_root() or app.holds_questionnaire_grant()))
+    and app.can_read_questionnaire_data(r.profile_id)
+$$;
+create function pg_temp.set_diff(p_a uuid[], p_b uuid[]) returns int language sql immutable as $$
+  select ((select count(*) from (select unnest(p_a) except select unnest(p_b)) as x)
+        + (select count(*) from (select unnest(p_b) except select unnest(p_a)) as y))::int
+$$;
+grant execute on function pg_temp.expected_results(), pg_temp.expected_other_house() to authenticated;
 
 -- ---------------------------------------------------------------------------------------
 -- record_questionnaire_result
@@ -877,8 +895,27 @@ set local role authenticated;
 select pg_temp.login('sp_mgr');
 select throws_ok($$ select pg_temp.resolve((select id from deleg_req where who = 'p1b'), 'casa-t1', 'AB') $$, '42501', null,
   'com o papel de gestor revogado, a concessão viva NÃO deixa resolver');
+-- Aqui os gestores ainda têm resultado próprio (o bloco seguinte os apaga): é a única linha que sobra para o sp_mgr.
+select is(array(select pg_temp.expected_results()), array[pg_temp.person('sp_mgr')], 'em conjunto, papel revogado: a regra dá só o próprio resultado');
+select is_empty($$ select app.questionnaire_delegated_ids() $$, 'em conjunto, papel revogado: a concessão viva não delega ninguém');
+select ok(pg_temp.person('p1') not in (select profile_id from public.questionnaire_results), 'em conjunto, papel revogado: p1, com resultado em SP, some da RLS');
+select is_empty($$ select pg_temp.expected_other_house() $$, 'em conjunto, papel revogado: RPC vazia é o certo, pela regra');
+select is(pg_temp.set_diff(array(select profile_id from public.questionnaire_results), array(select pg_temp.expected_results())), 0, 'em conjunto, papel revogado com a concessão viva: mesmo conjunto na RLS');
+select is(pg_temp.set_diff(array(select profile_id from public.coordination_other_house_results(null, 201)), array(select pg_temp.expected_other_house())), 0, 'em conjunto, papel revogado com a concessão viva: mesma resposta na RPC');
 reset role;
 update public.role_assignments set revoked_at = null where id = (select id from sp_role);
+-- Vínculo de unidade do alvo encerrado (p1 sai de SP): a delegação de SP deixa de alcançá-lo, igual à regra antiga.
+create temp table p1_link (id uuid not null);
+insert into p1_link select id from public.unit_members where profile_id = pg_temp.person('p1') and left_at is null;
+update public.unit_members set left_at = now() where id in (select id from p1_link);
+set local role authenticated;
+select pg_temp.login('sp_mgr');
+select ok(cardinality(array(select pg_temp.expected_results())) > 0 and cardinality(array(select pg_temp.expected_other_house())) > 0, 'em conjunto, vínculo do alvo encerrado: a regra e a da RPC dão linhas');
+select is(pg_temp.set_diff(array(select profile_id from public.questionnaire_results), array(select pg_temp.expected_results())), 0, 'em conjunto, vínculo do alvo encerrado: mesmo conjunto na RLS');
+select ok(pg_temp.person('p1') not in (select profile_id from public.questionnaire_results), 'em conjunto, vínculo do alvo encerrado: a delegação não o alcança mais');
+select is(pg_temp.set_diff(array(select profile_id from public.coordination_other_house_results(null, 201)), array(select pg_temp.expected_other_house())), 0, 'em conjunto, vínculo do alvo encerrado: mesma resposta na RPC');
+reset role;
+update public.unit_members set left_at = null where id in (select id from p1_link);
 -- Limpa o que este bloco criou para os próprios gestores (eles leem o próprio resultado e pedido,
 -- o que bagunçaria as contagens do bloco da revogação, que olham só o escopo de cada um).
 delete from public.house_analysis_requests where status = 'open' or profile_id in (select id from people where name in ('sp_mgr', 'sp_mgr2', 'abc_mgr', 'root_mgr'));
@@ -1052,6 +1089,49 @@ select lives_ok($$ select pg_temp.record('termo-1', 'casa-t1', 'AB') $$,
   'mas um resultado conclusivo logo depois (dentro de 1 hora) é gravado: o limite é só do pedido de análise');
 select is((select count(*)::int from public.house_analysis_requests where profile_id = pg_temp.person('p4') and status = 'open'), 0,
   '... e fecha o pedido aberto');
+
+-- Em conjunto (#416): a política e a RPC deixaram de chamar `can_read_questionnaire_data` linha a linha. A regra é a
+-- mesma: para cada pessoa que lê, o que a RLS devolve é o conjunto da função, e a RPC devolve o que a regra antiga daria.
+reset role;
+-- Para a RPC de outra casa ter linha: p3 (incubadora ABC, no escopo das delegações) com resultado de uma casa e
+-- participação aceita em OUTRA.
+update public.house_members set left_at = now() where profile_id = pg_temp.person('p3') and left_at is null;
+insert into public.house_members (profile_id, house_key, join_method, accepted_at)
+select pg_temp.person('p3'), h.key, 'self', now() from public.houses as h
+where h.active and h.key <> (select house_key from public.questionnaire_results where profile_id = pg_temp.person('p3'))
+order by h.key limit 1;
+set local role authenticated;
+select pg_temp.login('root_mgr');
+select ok(cardinality(array(select pg_temp.expected_results())) > 0, 'em conjunto, nacional: a regra dá linhas (a comparação não é entre dois vazios)');
+select ok(cardinality(array(select pg_temp.expected_other_house())) > 0, 'em conjunto, nacional: a regra da RPC dá linhas');
+select is(pg_temp.set_diff(array(select profile_id from public.questionnaire_results), array(select pg_temp.expected_results())), 0, 'em conjunto, nacional: a RLS devolve o conjunto de can_read_questionnaire_data');
+select is(pg_temp.set_diff(array(select profile_id from public.coordination_other_house_results(null, 201)), array(select pg_temp.expected_other_house())), 0, 'em conjunto, nacional: a RPC de outra casa devolve o mesmo que a regra antiga');
+select pg_temp.login('sp_mgr');
+select is_empty($$ select pg_temp.expected_results() $$, 'em conjunto, SP com a concessão revogada: vazio é o certo, pela regra');
+select is_empty($$ select pg_temp.expected_other_house() $$, 'em conjunto, SP com a concessão revogada: RPC vazia é o certo, pela regra');
+select is(pg_temp.set_diff(array(select profile_id from public.questionnaire_results), array(select pg_temp.expected_results())), 0, 'em conjunto, delegado de SP: mesmo conjunto na RLS');
+select is(pg_temp.set_diff(array(select profile_id from public.coordination_other_house_results(null, 201)), array(select pg_temp.expected_other_house())), 0, 'em conjunto, delegado de SP: mesma resposta na RPC');
+select pg_temp.login('sp_mgr2');
+select ok(cardinality(array(select pg_temp.expected_results())) > 0, 'em conjunto, outro gestor de SP: a regra dá linhas (a comparação não é entre dois vazios)');
+select ok(cardinality(array(select pg_temp.expected_other_house())) > 0, 'em conjunto, outro gestor de SP: a regra da RPC dá linhas');
+select is(pg_temp.set_diff(array(select profile_id from public.questionnaire_results), array(select pg_temp.expected_results())), 0, 'em conjunto, outro gestor de SP: mesmo conjunto na RLS');
+select is(pg_temp.set_diff(array(select profile_id from public.coordination_other_house_results(null, 201)), array(select pg_temp.expected_other_house())), 0, 'em conjunto, outro gestor de SP: mesma resposta na RPC');
+select pg_temp.login('abc_mgr');
+select ok(cardinality(array(select pg_temp.expected_results())) > 0, 'em conjunto, delegado da incubadora: a regra dá linhas (a comparação não é entre dois vazios)');
+select ok(cardinality(array(select pg_temp.expected_other_house())) > 0, 'em conjunto, delegado da incubadora: a regra da RPC dá linhas');
+select is(pg_temp.set_diff(array(select profile_id from public.questionnaire_results), array(select pg_temp.expected_results())), 0, 'em conjunto, delegado da incubadora: mesmo conjunto na RLS');
+select is(pg_temp.set_diff(array(select profile_id from public.coordination_other_house_results(null, 201)), array(select pg_temp.expected_other_house())), 0, 'em conjunto, delegado da incubadora: mesma resposta na RPC');
+select pg_temp.login('p1');
+select ok(cardinality(array(select pg_temp.expected_results())) > 0, 'em conjunto, pessoa comum: a regra dá linhas (a comparação não é entre dois vazios)');
+select is_empty($$ select pg_temp.expected_other_house() $$, 'em conjunto, pessoa comum: RPC vazia é o certo, pela regra');
+select is(pg_temp.set_diff(array(select profile_id from public.questionnaire_results), array(select pg_temp.expected_results())), 0, 'em conjunto, pessoa comum: mesmo conjunto na RLS (só o próprio)');
+select is(pg_temp.set_diff(array(select profile_id from public.coordination_other_house_results(null, 201)), array(select pg_temp.expected_other_house())), 0, 'em conjunto, pessoa comum: mesma resposta na RPC');
+select pg_temp.login('p4');
+select ok(cardinality(array(select pg_temp.expected_results())) > 0, 'em conjunto, p4: a regra dá linhas (a comparação não é entre dois vazios)');
+select is_empty($$ select pg_temp.expected_other_house() $$, 'em conjunto, p4: RPC vazia é o certo, pela regra');
+select is(pg_temp.set_diff(array(select profile_id from public.questionnaire_results), array(select pg_temp.expected_results())), 0, 'em conjunto, p4: mesmo conjunto na RLS');
+select is(pg_temp.set_diff(array(select profile_id from public.coordination_other_house_results(null, 201)), array(select pg_temp.expected_other_house())), 0, 'em conjunto, p4: mesma resposta na RPC');
+reset role;
 
 select * from finish();
 rollback;

@@ -170,10 +170,10 @@ Tempo de execução em ms; "membro / estadual br.sp / regional br.sp.abc / nacio
 
 | Consulta | 50 mil | 500 mil | Plano | Issue |
 |---|---|---|---|---|
-| Pessoas: listagem por escopo (50) e contagem | 27.484 / 19.287 / 22.589 / 19.838 | 296.375 / 209.459 / 232.863 / 202.811 | **Antes da #414**: `can_view_profile` por linha. Hoje, com 50 mil: 10 / 59 / 39 / 54 (listagem) e 10 / 56 / 37 / 50 (contagem) | #414, resolvida |
+| Pessoas: listagem por escopo (50) e contagem | 27.484 / 19.287 / 22.589 / 19.838 | 296.375 / 209.459 / 232.863 / 202.811 | **Antes da #414**: `can_view_profile` por linha. Hoje, com 50 mil: 10 / 59 / 39 / 54 (listagem) e 10 / 56 / 37 / 50 (contagem); com 500 mil: 28 / 1.245 / 773 / 1.246 e 28 / 1.231 / 770 / 1.178 | #414, resolvida |
 | Busca 1 habilidade (meta 500 ms) | 29.227 / 19.210 / 22.625 / 149 | 110.382 / 88.737 / 93.448 / 1.783 | **Antes do #424**: `can_view_profile` por candidato. Hoje: ≤ 29 ms com 50 mil e ≤ 484 ms com 500 mil (tabela da busca, acima) | #415, resolvida no #424 |
 | Busca 2 habilidades (E) em SP | 3.011 / 2.153 / 2.463 / 50 | 29.957 / 24.360 / 26.426 / 604 | **Antes do #424**. Hoje: ≤ 29 ms com 50 mil e ≤ 475 ms com 500 mil | #415, resolvida no #424 |
-| Casas: resultados recentes (51) e RPC de outra casa | 12.197 / 12.052 / 12.490 / 7.889 | 124.311 / 129.606 / 127.690 / 83.283 | Seq Scan + `can_read_questionnaire_data` por linha; sem índice em `created_at` | #416 |
+| Casas: resultados recentes (51) e RPC de outra casa | 12.197 / 12.052 / 12.490 / 7.889 | 124.311 / 129.606 / 127.690 / 83.283 | **Antes da #416**: Seq Scan + `can_read_questionnaire_data` por linha. Hoje: ≤ 16 ms com 50 mil e ≤ 215 ms com 500 mil (índice em `created_at` e a regra em conjunto) | #416, resolvida |
 | Casas: casos abertos (51) | 403 / 416 / 415 / 265 | 4.108 / 4.276 / 4.424 / 2.726 | idem, em `house_analysis_requests` | #418 |
 | Coordenação: fila de espera (50) | 1.084 / 1.119 / 1.118 / 1.120 | 11.374 / 11.509 / 11.629 / 11.725 | `can_decide_access` em cada pessoa da fila | #417 |
 | Equipes: membros de uma equipe | 4.667 / 14 / 15 / 15 | 47.282 / 15 / 46.753 / 14 | `can_manage_unit` por vínculo para quem não gere a equipe (a medida em 500 mil fica fora de `br.sp.abc`) | #418 |
@@ -186,7 +186,9 @@ regional pagavam quase o mesmo que o membro. A #421 (busca por nome) e o #424 (b
 filtro pelo escopo em conjunto (`app.visible_people`). Os números de hoje estão na tabela da busca, acima. A #414 fez o
 mesmo nas políticas de `profiles` e `profile_skills`: a linha é conferida contra `app.visible_profile_ids()`, montado uma vez
 por consulta (SubPlan com hash), e o próprio perfil passa direto. Ler o perfil de OUTRA pessoa pela tabela custa montar o
-conjunto (até ~60 ms com 50 mil); as telas leem os dos outros por RPC. As demais linhas ainda filtram linha a linha.
+conjunto (até ~60 ms com 50 mil e ~1,2 s com 500 mil); as telas leem os dos outros por RPC: `public_profile` (0,2 ms) e,
+nas listas da coordenação, `profile_names`, que aplica a mesma regra só aos ids pedidos (200 nomes em 85 ms com 500 mil,
+contra ~6 s dos quatro lotes de 50 pela tabela). As demais linhas ainda filtram linha a linha.
 
 *Leitura.* O que é lido pelo id fica abaixo de 3 ms com 500 mil. O resto cresce na mesma proporção do volume. A causa é uma
 só: as políticas e as RPCs chamam funções `app.can_*` em SQL `security definer`, que o Postgres não embute no plano. Cada
