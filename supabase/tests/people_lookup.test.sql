@@ -4,7 +4,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(28);
+select plan(31);
 
 create temp table unit_ids (slug text primary key, id uuid not null);
 insert into unit_ids select path::text, id from public.units where path::text in ('br', 'br.sp', 'br.mg');
@@ -68,6 +68,23 @@ select ok(pg_temp.person('mg1') not in (select pg_temp.candidates(null, 'MG')), 
 select pg_temp.login('root_mgr');
 select is((select array_agg(x) from pg_temp.candidates((select array_agg(id) from sk)) as x), array[pg_temp.person('mg1')], 'combina com habilidade');
 select ok(pg_temp.person('mg1') not in (select pg_temp.candidates(null, 'SP')), 'combina com UF');
+
+-- O escopo em conjunto (rápido) é o MESMO de `can_view_profile`, ramo do coordenador de casa inclusive.
+reset role;
+create function pg_temp.differences() returns integer language sql as $$
+  with a as (select id from public.profiles as p where app.is_active_profile(p.id) and app.can_view_profile(p.id)),
+       b as (select p.id from public.profiles as p where app.is_active_profile(p.id) and p.id in (select app.visible_people()))
+  select ((select count(*) from (select * from a except select * from b) as x) + (select count(*) from (select * from b except select * from a) as y))::integer
+$$;
+select pg_temp.login('sp_mgr');
+select is(pg_temp.differences(), 0, 'gestor de SP: mesmo conjunto');
+insert into public.role_assignments (profile_id, role, unit_id, house_key)
+values (pg_temp.person('sp_mgr'), 'house_coordinator', pg_temp.unit('br.mg'), 'g-' || pg_temp.person('mg1')::text);
+select ok(pg_temp.differences() = 0 and pg_temp.person('mg1') in (select app.visible_people()), 'coordenador de casa em MG: mesmo conjunto, com a pessoa da casa');
+delete from public.role_assignments where role = 'house_coordinator' and profile_id = pg_temp.person('sp_mgr');
+select pg_temp.login('sp_mon');
+select is(pg_temp.differences(), 0, 'monitor: mesmo conjunto');
+set local role authenticated;
 
 -- Cartões: só do escopo, no máximo 50
 select pg_temp.login('sp_mgr');

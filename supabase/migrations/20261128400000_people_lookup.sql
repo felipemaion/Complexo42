@@ -65,6 +65,38 @@ $$;
 
 revoke execute on function app.is_manager(), app.register_people_search(text) from public, anon, authenticated;
 
+-- Quem a pessoa que chama pode ver, EM CONJUNTO: a mesma regra de `app.can_view_profile` (a própria; quem tem vínculo
+-- aberto numa unidade do escopo; a casa que coordena dentro do território), sem chamar uma função por perfil — linha a
+-- linha, o gestor de um estado grande levava mais de 20 s. Um pgTAP compara os dois conjuntos: mudou lá, mude aqui.
+create function app.visible_people()
+returns setof uuid
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select (select auth.uid())
+  union
+  select m.profile_id
+  from app.my_scopes() as s
+  join public.units as u on u.path operator(extensions.<@) s.unit_path
+  join public.unit_members as m on m.unit_id = u.id and m.left_at is null
+  where app.is_active_member()
+  union
+  select h.profile_id
+  from public.role_assignments as r
+  join public.units as ru on ru.id = r.unit_id
+  join public.house_members as h on h.house_key = r.house_key and h.left_at is null and h.accepted_at is not null
+  join public.unit_members as m on m.profile_id = h.profile_id and m.left_at is null
+  join public.units as mu on mu.id = m.unit_id and mu.path operator(extensions.<@) ru.path
+  where r.profile_id = (select auth.uid())
+    and r.role = 'house_coordinator'
+    and r.revoked_at is null
+    and app.is_active_member()
+$$;
+
+revoke execute on function app.visible_people() from public, anon, authenticated;
+
 create function public.search_people_name_candidates(
   p_skill_ids uuid[] default null,
   p_mode text default 'all',
@@ -110,7 +142,7 @@ begin
         join public.unit_types as t on t.id = u.type_id
         where m.profile_id = p.id and m.left_at is null and t.is_team
       ))
-      and (national or app.can_view_profile(p.id))
+      and (national or p.id in (select app.visible_people()))
   );
 end;
 $$;

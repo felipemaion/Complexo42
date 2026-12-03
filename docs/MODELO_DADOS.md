@@ -647,6 +647,16 @@ habilidades vão para o log). Duas buscas ao mesmo tempo da mesma pessoa não pa
 `/coordenacao/pessoas` (filtros na URL; quem não é gestor recebe 404). O desempenho (meta: menos de 500 ms com 50 mil perfis)
 se mede por `scripts/skill-search-benchmark.sql`, fora do CI (o pgTAP só confere que os índices existem).
 
+**Busca de pessoas por nome e por e-mail (#420, ADR 0003).** Na mesma tela, um campo só (com `@`, e-mail; sem, nome), só
+para gestor (`manager`). Nome: `search_people_name_candidates` devolve (id, nome cifrado) do escopo, já filtrado por
+habilidade, UF, município e equipe; o servidor decifra, filtra por parte do nome (sem acento e sem caixa), ordena e pagina;
+`people_cards` completa só a página (até 50). O termo não chega ao banco. E-mail: `find_person_by_email` só por
+igualdade com o endereço inteiro; fora do escopo e inexistente dão o mesmo vazio. O escopo é o de `can_view_profile`,
+calculado em conjunto por `app.visible_people()` (um pgTAP compara os dois). Cada busca grava
+`people_searched_by_name` ou `people_searched_by_email` (só o ator, sem termo nem alvo); 60 por hora somando as duas. O
+termo fica na URL da página e não vai para log do app. Medido com 50 mil perfis no escopo
+(`scripts/people-search-benchmark.mjs`): nome, cerca de 0,6 s (nacional e estadual); e-mail, menos de 25 ms.
+
 **Catálogo PROVISÓRIO** (98 habilidades em 17 grupos, até o stakeholder aprovar): vai por migration (`..._estrutura_instancia.sql`,
 `..._skills_engenharias.sql` e `..._skills_catalogo_completo.sql`), no local e no servidor. Para trocar, crie uma migration nova
 (upsert pelo nome; renomear mantém o id). `supabase/tests/catalogo_habilidades.test.sql` compara o banco com a lista versionada
