@@ -9,6 +9,11 @@ const guardrails = ci.slice(ci.indexOf("  guardrails:"), ci.indexOf("\n  app:"))
 const passo = guardrails.slice(guardrails.indexOf("- name: Varredura de segredos (gitleaks)"));
 
 describe("varredura de segredos no Guardrails", () => {
+  it("o SECURITY.md manda girar o segredo na hora quando o gitleaks acusa um PR", () => {
+    const texto = readFileSync("SECURITY.md", "utf8").replace(/\s+/g, " ");
+    expect(texto).toMatch(/Gitleaks vermelho num PR com segredo real .*na hora.*force-push não basta.*pelo SHA/);
+  });
+
   it("roda o gitleaks com histórico completo", () => {
     expect(guardrails).toMatch(/fetch-depth: 0/);
     expect(passo).toMatch(/\.\/gitleaks git \. --redact --verbose --log-opts="\$intervalo"/);
