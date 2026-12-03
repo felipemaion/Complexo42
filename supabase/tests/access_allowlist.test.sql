@@ -5,7 +5,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(149);
+select plan(153);
 
 -- HMAC fictício (64 hex): o banco não calcula o HMAC de verdade, só guarda e compara.
 create function pg_temp.h(p_tag text) returns text language sql as $$
@@ -574,6 +574,40 @@ select is(
   0,
   'a pessoa na espera do RJ não tem vínculo nenhum'
 );
+-- Fila em conjunto (#417, revisão): quem não tem vínculo aparece para a gestão da raiz, e a volta paginada pelo cursor
+-- (created_at, id) reconstrói a mesma lista, na mesma ordem, que a regra antiga.
+create function pg_temp.walk_waitlist(p_page integer) returns uuid[] language plpgsql as $$
+declare
+  seen uuid[] := '{}';
+  last_at timestamptz;
+  last_id uuid;
+  page_rows integer;
+  r record;
+begin
+  loop
+    page_rows := 0;
+    for r in select * from public.list_waitlist(p_page, last_at, last_id) loop
+      seen := seen || r.profile_id;
+      last_at := r.created_at;
+      last_id := r.profile_id;
+      page_rows := page_rows + 1;
+    end loop;
+    exit when page_rows < p_page;
+  end loop;
+  return seen;
+end;
+$$;
+set local role authenticated;
+select pg_temp.login('root_mgr');
+select ok(pg_temp.person('root_wait') = any (array(select profile_id from public.list_waitlist(200)))
+          and pg_temp.person('wait_nounit') = any (array(select profile_id from public.list_waitlist(200))),
+  'fila em conjunto: quem está na espera sem vínculo (root_wait, wait_nounit) aparece para o gestor da raiz');
+select is(array(select profile_id from public.list_waitlist(200)), array(select pg_temp.expected_waitlist()),
+  'fila em conjunto, gestor da raiz com pessoas sem vínculo: a mesma lista, na mesma ordem, que a regra antiga');
+select is(pg_temp.walk_waitlist(2), array(select pg_temp.expected_waitlist()),
+  'fila em conjunto: a volta paginada (de 2 em 2, pelo cursor) dá a mesma lista, na mesma ordem, que a regra antiga');
+select ok(cardinality(pg_temp.walk_waitlist(2)) > 2, 'fila em conjunto: a volta paginada passa por mais de uma página');
+reset role;
 
 -- Gestor da raiz fora de active/active não importa
 set local role authenticated;
