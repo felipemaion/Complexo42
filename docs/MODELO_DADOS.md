@@ -650,7 +650,7 @@ se mede por `scripts/skill-search-benchmark.sql`, fora do CI (o pgTAP só confer
 **Busca de pessoas por nome e por e-mail (#420, ADR 0003).** Na mesma tela, um campo só (com `@`, e-mail; sem, nome), só
 para gestor (`manager`). Nome: `search_people_name_candidates` devolve (id, nome cifrado) do escopo, já filtrado por
 habilidade, UF, município e equipe; o servidor decifra, filtra por parte do nome (sem acento e sem caixa), ordena e pagina;
-`people_cards` completa só a página (até 50). O termo não chega ao banco. E-mail: `find_person_by_email` só por
+`people_cards` completa só a página (até 50). O "ver mais" leva no próprio formulário os ids seguintes (até 1.000) e só pede os cartões: não é outra busca, não conta no limite e não decifra o escopo de novo; passados os 1.000, a busca se refaz (e conta). O termo não chega ao banco. E-mail: `find_person_by_email` só por
 igualdade com o endereço inteiro; fora do escopo e inexistente dão o mesmo vazio. O escopo é o de `can_view_profile`,
 calculado em conjunto por `app.visible_people()` (um pgTAP compara os dois). Cada busca grava
 `people_searched_by_name` ou `people_searched_by_email` (só o ator, sem termo nem alvo); 60 por hora somando as duas. O

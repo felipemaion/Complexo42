@@ -9,7 +9,11 @@ import { maxSearchSkills } from "../domain/search-params";
 import { nameTermLimits, normalizedNameHas, normalizePersonName, parsePeopleQuery } from "../domain/people-query";
 import { defaultSearchPageSize, errorOf, maxSearchPageSize, toPeople, type Decrypt, type PersonResult, type SearchError } from "./search";
 
-export type LookupResult = { ok: true; people: PersonResult[]; total: number; nextPage: number | null } | { ok: false; error: SearchError };
+/** `rest`: os ids das páginas seguintes, em ordem (até `maxCarriedIds`), para o "ver mais" não buscar tudo de novo. */
+export type LookupResult = { ok: true; people: PersonResult[]; total: number; nextPage: number | null; rest: string[] } | { ok: false; error: SearchError };
+export type MoreResult = { ok: true; people: PersonResult[]; rest: string[] } | { ok: false; error: SearchError };
+
+export const maxCarriedIds = 1000;
 
 const input = z.strictObject({
   term: z.string().min(nameTermLimits.min).max(nameTermLimits.max),
@@ -79,14 +83,32 @@ export async function searchPeopleByName(client: HouseClient, raw: unknown, decr
   const found = await matching(list.data, filters.term, decrypt);
   const ids = found.slice((page - 1) * limit, page * limit).map((f) => f.id);
   const nextPage = found.length > page * limit ? page + 1 : null;
-  if (ids.length === 0) return { ok: true, people: [], total: found.length, nextPage };
-  const answer = await client.rpc("people_cards", { p_ids: ids });
-  if (answer.error) return { ok: false, error: errorOf(answer.error) };
-  const rows = cards.safeParse(answer.data ?? []);
+  const rest = found.slice(page * limit, page * limit + maxCarriedIds).map((f) => f.id);
+  if (ids.length === 0) return { ok: true, people: [], total: found.length, nextPage, rest };
+  const people = await readCards(client, ids, filters.skillIds, decrypt);
+  return people.ok ? { ok: true, people: people.people, total: found.length, nextPage, rest } : people;
+}
+
+/** Os cartões destes ids, nesta ordem; o banco confere de novo o papel e o escopo, e quem saiu dele não volta. */
+async function readCards(client: HouseClient, ids: string[], chosen: readonly string[], decrypt: Decrypt): Promise<{ ok: true; people: PersonResult[] } | { ok: false; error: SearchError }> {
+  const { data, error } = await client.rpc("people_cards", { p_ids: ids });
+  if (error) return { ok: false, error: errorOf(error) };
+  const rows = cards.safeParse(data ?? []);
   if (!rows.success) return { ok: false, error: "failed" };
   const byId = new Map(rows.data.map((r) => [r.profile_id, r]));
   const ordered = ids.flatMap((id) => byId.get(id) ?? []);
-  return { ok: true, people: await toPeople(client, ordered.map((r) => withCommon(r, filters.skillIds)), decrypt), total: found.length, nextPage };
+  return { ok: true, people: await toPeople(client, ordered.map((r) => withCommon(r, chosen)), decrypt) };
+}
+
+const moreInput = z.strictObject({ ids: z.array(z.guid()).min(1).max(maxCarriedIds), skillIds: z.array(z.guid()).max(maxSearchSkills), limit: z.number().int().min(1).max(maxSearchPageSize).optional() });
+
+/** A página seguinte de uma busca por nome já feita: sem nova busca (não conta no limite) e decifrando só a página. */
+export async function morePeopleByName(client: HouseClient, raw: unknown, decrypt: Decrypt): Promise<MoreResult> {
+  const parsed = moreInput.safeParse(raw);
+  if (!parsed.success) return invalid;
+  const { ids, skillIds, limit = defaultSearchPageSize } = parsed.data;
+  const people = await readCards(client, ids.slice(0, limit), skillIds, decrypt);
+  return people.ok ? { ok: true, people: people.people, rest: ids.slice(limit) } : people;
 }
 
 const withCommon = (r: z.infer<typeof card>, chosen: readonly string[]) => ({ ...r, common_count: r.skill_ids.filter((id) => chosen.includes(id)).length });
@@ -100,5 +122,5 @@ export async function findPersonByEmail(client: HouseClient, email: string, decr
   const rows = cards.safeParse(data ?? []);
   if (!rows.success) return { ok: false, error: "failed" };
   const people = await toPeople(client, rows.data.map((r) => withCommon(r, [])), decrypt);
-  return { ok: true, people, total: people.length, nextPage: null };
+  return { ok: true, people, total: people.length, nextPage: null, rest: [] };
 }

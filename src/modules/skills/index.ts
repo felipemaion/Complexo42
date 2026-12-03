@@ -32,6 +32,6 @@ export { HighlightedText } from "./components/highlighted-text";
 export { SkillSearchPicker } from "./components/skill-search-picker";
 export { parseSearchForm, type SearchForm } from "./domain/search-form";
 export { nameTermLimits, parsePeopleQuery, type PeopleQuery } from "./domain/people-query";
-export { findPersonByEmail, searchPeopleByName, type LookupResult } from "./server/people-lookup";
+export { findPersonByEmail, morePeopleByName, searchPeopleByName, type LookupResult } from "./server/people-lookup";
 export { maxSearchSkills, parseSearchParams, searchQueryString, type ParsedSearch, type SearchCursor, type SearchFilters, type SearchMode } from "./domain/search-params";
-export { listMunicipalities, listSearchSkills, listTeams, searchPeople, type MunicipalityOption, type PersonResult, type SearchError, type SearchResult, type SearchSkill, type TeamOption } from "./server/search";
+export { defaultSearchPageSize, listMunicipalities, listSearchSkills, listTeams, searchPeople, type MunicipalityOption, type PersonResult, type SearchError, type SearchResult, type SearchSkill, type TeamOption } from "./server/search";

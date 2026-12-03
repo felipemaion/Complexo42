@@ -3,7 +3,7 @@
 // como estado: o nome ou e-mail buscado não entra na URL. Sem JavaScript, o Next trata o mesmo formulário no servidor e
 // desenha a página já com o resultado. A lista mostra nome, equipe, município e as habilidades; nunca contato (#48).
 import Link from "next/link";
-import { useActionState } from "react";
+import { useActionState, useEffect, useRef } from "react";
 import type { InstanceConfig } from "@/modules/instance";
 import { SkillChips } from "@/modules/skills/components/skill-chips";
 import { SkillSearchPicker } from "@/modules/skills/components/skill-search-picker";
@@ -23,8 +23,17 @@ export function PeopleSearch({ initial, text, teamsText }: Readonly<Props>) {
   const data = posted ?? initial;
   const { catalog, teams, municipalities, filters, q, current, result, managed } = data;
   const skillById = new Map(catalog.map((skill) => [skill.id, skill]));
+  // A contagem fica sempre montada, para o leitor de tela anunciar a resposta; se o botão usado sumiu (a última
+  // página), o foco vai para ela em vez de se perder no começo do documento.
+  const status = useRef<HTMLParagraphElement>(null);
+  useEffect(() => {
+    if (posted && document.activeElement === document.body) status.current?.focus();
+  }, [posted]);
+  let message = "";
+  if (result?.ok && result.people.length === 0) message = text.noResults;
+  else if (result?.ok && result.total !== undefined) message = text.found.replace("{count}", String(result.total));
   return (
-    <div key={data.key} className="contents">
+    <div className="contents">
       <form action={action} className={cardClass()}>
         <input type="hidden" name="atual" value={current} />
         <div className="flex flex-col gap-1">
@@ -55,7 +64,7 @@ export function PeopleSearch({ initial, text, teamsText }: Readonly<Props>) {
         {filters.state ? (
           <label className="flex flex-col gap-1 text-lg font-semibold">
             {text.municipalityLabel}
-            <select name="mun" defaultValue={filters.municipality === undefined ? "" : String(filters.municipality)} className={field}>
+            <select key={filters.municipality ?? ""} name="mun" defaultValue={filters.municipality === undefined ? "" : String(filters.municipality)} className={field}>
               <option value="">{text.municipalityAny}</option>
               {municipalities.map((m) => (
                 <option key={m.code} value={m.code}>
@@ -69,7 +78,7 @@ export function PeopleSearch({ initial, text, teamsText }: Readonly<Props>) {
         )}
         <label className="flex flex-col gap-1 text-lg font-semibold">
           {text.teamFilterLabel}
-          <select name="equipe" defaultValue={filters.unit ?? ""} className={field}>
+          <select key={filters.unit ?? ""} name="equipe" defaultValue={filters.unit ?? ""} className={field}>
             <option value="">{text.teamAny}</option>
             {teams.map((t) => (
               <option key={t.id} value={t.id}>
@@ -92,10 +101,11 @@ export function PeopleSearch({ initial, text, teamsText }: Readonly<Props>) {
           {text.errors[result.error]}
         </p>
       )}
-      {result?.ok && result.people.length === 0 && <p className="text-lg">{text.noResults}</p>}
+      <p ref={status} role="status" tabIndex={-1} className={message ? "text-lg" : "sr-only"}>
+        {message}
+      </p>
       {result?.ok && result.people.length > 0 && (
         <>
-          {result.total !== undefined && <p className="text-lg">{text.found.replace("{count}", String(result.total))}</p>}
           <form action={addMembersAction} className="flex flex-col gap-4">
             {managed && managed.teams.length > 0 ? (
               <fieldset className={cardClass()}>
@@ -162,6 +172,8 @@ export function PeopleSearch({ initial, text, teamsText }: Readonly<Props>) {
               ))}
               <input type="hidden" name="q" value={q} />
               <input type="hidden" name="pag" value={result.nextPage} />
+              <input type="hidden" name="resto" value={result.rest?.join(",") ?? ""} />
+              <input type="hidden" name="total" value={result.total ?? 0} />
               <input type="hidden" name="atual" value={current} />
               <button type="submit" className={button}>
                 {text.more}

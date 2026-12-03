@@ -212,8 +212,8 @@ begin
   perform app.register_people_search('people_searched_by_email');
   return query
     select * from app.people_cards(array(
-      -- Igualdade, nunca padrão: o GoTrue guarda o e-mail em minúsculas.
-      select u.id from auth.users as u where u.email = lower(btrim(p_email))
+      -- Igualdade, nunca padrão: o GoTrue guarda o e-mail em minúsculas. `is_sso_user` usa o índice parcial dele.
+      select u.id from auth.users as u where u.email = lower(btrim(p_email)) and u.is_sso_user = false
     ));
 end;
 $$;

@@ -15,12 +15,12 @@ export async function searchPeopleAction(_previous: SearchData | null, formData:
   if (!menu.waitlist) notFound();
   const client = await sessionHouseClient();
   if (!client) notFound();
-  const { filters, q, page, current } = parseSearchForm(formData);
+  const { filters, q, page, current, rest, total } = parseSearchForm(formData);
   if (!q) {
     const query = searchQueryString(filters);
     // Mesma URL de antes: o `v` força a tela a recomeçar e tirar o resultado de uma busca por texto anterior.
     const target = query === current ? [query, "v=1"].filter(Boolean).join("&") : query;
     redirect(`/coordenacao/pessoas?${target}`);
   }
-  return loadSearch({ client, userId: user.id, filters, q, page, current });
+  return loadSearch({ client, userId: user.id, filters, q, page, current, rest, total });
 }

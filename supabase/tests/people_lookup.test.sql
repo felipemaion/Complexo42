@@ -134,7 +134,7 @@ set local role authenticated;
 -- Cartões: só do escopo, no máximo 50
 select pg_temp.login('sp_mgr');
 select is((select array_agg(profile_id) from public.people_cards(array[pg_temp.person('sp1'), pg_temp.person('mg1'), pg_temp.person('sp_susp')])), array[pg_temp.person('sp1')], 'cartões só de quem está no escopo e ativo');
-select throws_ok($$ select * from public.people_cards(array(select gen_random_uuid() from generate_series(1, 50))) $$, '22023', null, 'no máximo 50 cartões');
+select throws_ok($$ select * from public.people_cards(array(select gen_random_uuid() from generate_series(1, 51))) $$, '22023', null, 'no máximo 50 cartões');
 
 -- E-mail exato, no escopo
 select is((select profile_id from public.find_person_by_email('  SP1@Exemplo.org ')), pg_temp.person('sp1'), 'e-mail exato, sem caixa, no escopo');
