@@ -6,10 +6,13 @@ export type SearchForm = { filters: SearchFilters; q?: string; page: number; cur
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
+/** Quantos ids o formulário do "ver mais" carrega: 500 cobrem 25 páginas em cerca de 18 KB, leve no celular. */
+export const maxCarriedIds = 500;
+
 /** Os ids das páginas seguintes (`resto`, separados por vírgula): qualquer coisa estranha descarta a lista inteira. */
 function carried(raw: string | undefined): string[] {
   const ids = raw ? raw.split(",") : [];
-  return ids.length <= 1000 && ids.every((id) => UUID.test(id)) ? ids : [];
+  return ids.length <= maxCarriedIds && ids.every((id) => UUID.test(id)) ? ids : [];
 }
 
 const count = (raw: string | undefined): number => (raw !== undefined && /^\d{1,7}$/.test(raw) ? Number(raw) : 0);

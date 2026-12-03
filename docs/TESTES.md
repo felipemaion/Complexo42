@@ -110,6 +110,22 @@ desfaz tudo) e imprime o `EXPLAIN (ANALYZE, BUFFERS)` do miolo da busca (uma hab
 "Execution Time" e que o plano usa o índice de habilidade, não Seq Scan. O pgTAP só confere que os índices existem: com poucas
 linhas o planejador escolhe Seq Scan e um teste de `EXPLAIN` ficaria instável.
 
+Medido em 03/12/2026 (#415), como `authenticated`, com o volume do `db:seed-volume`, no Supabase local de um Mac
+(tempo de execução; "antes" é a medição da #411):
+
+| Busca | Papel | 50 mil | 500 mil | antes, 50 mil | antes, 500 mil |
+|---|---|---|---|---|---|
+| 1 habilidade (OU) | membro sem papel | 1 ms | 1 ms | 12,2 s | 112 s |
+| 1 habilidade (OU) | gestor `br.sp` | 29 ms | 484 ms | 8,3 s | 83 s |
+| 1 habilidade (OU) | gestor `br.sp.abc` | 23 ms | 387 ms | | |
+| 1 habilidade (OU) | gestor nacional | 10 ms | 154 ms | 0,14 s | 2,3 s |
+| 2 habilidades (E) em SP | gestor `br.sp` | 29 ms | 475 ms | 2,3 s | 22,6 s |
+| 2 habilidades (E) em SP | gestor nacional | 7 ms | 110 ms | 0,05 s | 0,62 s |
+| 1 habilidade (OU) | coordenador da maior casa em SP | 45 ms | 912 ms | | |
+
+As seis primeiras linhas são a mediana de 5 rodadas; a do coordenador de casa é uma
+rodada do `skill-search-benchmark.sql`. No volume, quase todo o estado de SP está no escopo do gestor `br.sp`.
+
 **Perfis em volume (#74).** `npm run db:seed-volume -- --count 2000 --sim-local` (ou `50000`, `500000`) carrega perfis 100%
 fictícios no **banco local** do Supabase, para medir desempenho (a busca por habilidade usa esse volume quando ele existe).
 Nome e WhatsApp saem cifrados pelo mesmo código do app (`src/server/crypto`) com a **chave de teste** do `.env.local`; conta

@@ -189,7 +189,8 @@ test("com JavaScript: o termo não vai para a URL, a próxima página vai por PO
   test.setTimeout(180_000);
   const mark = `Pg${Date.now().toString().replace(/\d/g, (d) => "abcdefghij"[Number(d)]!)}`;
   const root = await createPerson("paginas", "Gestora Paginas");
-  await makeManager(root.id, "br");
+  await makeManager(root.id, "br.sp");
+  const outsider = await createPerson("fora", `Forasteira ${mark}`, "br.mg");
   for (let n = 10; n < 31; n++) await createPerson(`p${n}`, `Pessoa ${n} ${mark}`);
   const urls: string[] = [];
   page.on("request", (request) => urls.push(request.url()));
@@ -199,8 +200,14 @@ test("com JavaScript: o termo não vai para a URL, a próxima página vai por PO
   await expect(page.getByRole("button", { name: "Buscar pessoas" })).toBeFocused();
   await expect(page.getByRole("status").filter({ hasText: "Pessoas encontradas: 21." })).toBeVisible();
   const searches = async () => ((await (await admin(`/rest/v1/audit_log?actor_id=eq.${root.id}&event=eq.people_searched_by_name&select=id`)).json()) as unknown[]).length;
+  // Id de fora do escopo plantado no formulário do "Ver mais": o banco não entrega o cartão, e o nome não chega à tela.
+  await page.locator('input[name="resto"]').evaluate((input: HTMLInputElement, id) => (input.value = `${id},${input.value}`), outsider.id);
+  const posted = page.waitForRequest((request) => request.method() === "POST");
   await page.getByRole("button", { name: "Ver mais pessoas" }).click();
+  expect((await posted).postData()).toContain(outsider.id);
   await expect(page.getByTestId("person-result")).toHaveCount(1);
+  await expect(found(page, outsider.id)).toHaveCount(0);
+  expect(await page.content()).not.toContain("Forasteira");
   // A página seguinte não é uma busca nova; o botão sumiu e o foco foi para a contagem.
   expect(await searches()).toBe(1);
   await expect(page.getByRole("status").filter({ hasText: "Pessoas encontradas: 21." })).toBeFocused();

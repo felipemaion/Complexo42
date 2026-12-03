@@ -114,7 +114,7 @@ describe("morePeopleByName (#420): a página seguinte sem buscar de novo", () =>
     const f = fake({ search_people_name_candidates: { data: candidates } });
     const result = await searchPeopleByName(f.client, { term: "joa", mode: "all", skillIds: [], limit: 1 }, decrypt);
     expect(result.ok && result.rest).toEqual([id(2), id(4)]);
-    expect(maxCarriedIds).toBe(1000);
+    expect(maxCarriedIds).toBe(500);
   });
 
   it("só pede os cartões da página: não conta busca nem decifra o escopo de novo", async () => {
