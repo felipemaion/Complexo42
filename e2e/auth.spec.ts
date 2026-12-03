@@ -267,7 +267,7 @@ test("templates de e-mail respondem 200 sem sessão, em português, com as vari�
     expect(response.status(), kind).toBe(200);
     expect(response.headers()["content-type"], kind).toContain("text/html");
     const body = await response.text();
-    expect(body, kind).toContain("{{ .ConfirmationURL }}");
+    expect(body, kind).toContain("/auth/confirmar?token_hash={{ .TokenHash }}");
     expect(body, kind).toContain('lang="pt-BR"');
   }
   expect((await request.get("/emails/nao-existe", { maxRedirects: 0 })).status()).toBe(404);

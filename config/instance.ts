@@ -63,6 +63,8 @@ export const instance = parseInstanceConfig({
     confirmTitle: "Entrar",
     confirmMessage: "Toque no botão abaixo para concluir a entrada.",
     confirmButton: "Entrar",
+    // Troca de e-mail (#450): há um link em cada endereço, e a troca só vale depois dos dois.
+    emailChangePending: "Link confirmado. Falta confirmar o link enviado ao outro e-mail: abra aquela mensagem e toque no botão.",
     errors: {
       invalid_email: "Confira o e-mail digitado e tente de novo.",
       rate_limited: "Muitas tentativas em pouco tempo. Espere alguns minutos ou entre com Google.",

@@ -86,6 +86,14 @@ content_path = "./supabase/templates/recovery.html"
 subject = "Seu link para entrar"
 content_path = "./supabase/templates/magic_link.html"
 
+[auth.email.template.invite]
+subject = "Você foi convidado(a)"
+content_path = "./supabase/templates/invite.html"
+
+[auth.email.template.email_change]
+subject = "Confirme o novo e-mail"
+content_path = "./supabase/templates/email_change.html"
+
 # Login com Google (#9, ADR 0009 §5). Desligado no local: precisa de um cliente OAuth próprio.
 # Para testar, crie as variáveis no ambiente antes do `supabase start` e troque `enabled` para
 # true SÓ na sua cópia (não faça commit). Redirecionamento autorizado no Google:

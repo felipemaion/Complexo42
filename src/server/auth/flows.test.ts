@@ -140,6 +140,20 @@ describe("exchangeCode (#9): retorno do Google", () => {
 });
 
 describe("confirmMagicLink (#9): POST do botão Entrar", () => {
+  it("convite entra pelo caminho de sempre; troca de e-mail completa também (#450)", async () => {
+    for (const type of ["invite", "email_change"] as const) {
+      const auth = fakeAuth();
+      expect(await confirmMagicLink(auth, { token_hash: HASH, type })).toEqual({ ok: true, next: "/inicio", userId: user.id });
+      expect(auth.verifyOtp).toHaveBeenCalledWith({ token_hash: HASH, type });
+    }
+  });
+
+  it("primeiro link da troca de e-mail: aceito sem pessoa, leva ao aviso; nos outros tipos, sem pessoa é falha (#450)", async () => {
+    const half = () => fakeAuth({ verifyOtp: vi.fn(async () => ({ data: { user: { msg: "accepted" } as unknown as { id: string } }, error: null })) });
+    expect(await confirmMagicLink(half(), { token_hash: HASH, type: "email_change" })).toEqual({ ok: true, next: "/auth/confirmar?aviso=falta-o-outro", userId: null });
+    for (const type of ["email", "invite", "recovery"]) expect(await confirmMagicLink(half(), { token_hash: HASH, type })).toEqual({ ok: false, error: "failed" });
+  });
+
   it.each([["email"], ["magiclink"], ["signup"]])("confere o token_hash do tipo %s", async (type) => {
     const auth = fakeAuth();
     expect(await confirmMagicLink(auth, { token_hash: HASH, type })).toEqual({ ok: true, next: "/inicio", userId: user.id });
@@ -153,7 +167,7 @@ describe("confirmMagicLink (#9): POST do botão Entrar", () => {
   });
 
   it.each([
-    [{ token_hash: HASH, type: "invite" }],
+    [{ token_hash: HASH, type: "sms" }],
     [{ token_hash: "curto", type: "email" }],
     [{ token_hash: "x".repeat(300), type: "email" }],
     [{ token_hash: "<script>abc", type: "email" }],
