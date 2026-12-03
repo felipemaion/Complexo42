@@ -11,7 +11,7 @@ export type SearchError = "forbidden" | "invalid" | "rate_limited" | "failed";
 
 const errorByCode: Record<string, SearchError> = { "42501": "forbidden", "22023": "invalid", "54000": "rate_limited" };
 
-function errorOf(error: unknown): SearchError {
+export function errorOf(error: unknown): SearchError {
   const code = typeof error === "object" && error !== null ? (error as { code?: unknown }).code : undefined;
   return (typeof code === "string" && errorByCode[code]) || "failed";
 }
@@ -53,7 +53,7 @@ const row = z.object({
   skill_ids: z.array(z.string()),
 });
 
-type Decrypt = (value: string, context: { table: string; column: string; rowId: string }) => Promise<string>;
+export type Decrypt = (value: string, context: { table: string; column: string; rowId: string }) => Promise<string>;
 
 /** O nome do município de cada código da página (tabela pública, texto puro). */
 async function municipalityNames(client: HouseClient, codes: number[]): Promise<Map<number, string>> {
@@ -104,6 +104,32 @@ export async function listTeams(client: HouseClient): Promise<TeamOption[]> {
   return parsed.success ? parsed.data : [];
 }
 
+/** Linhas do banco viram a lista da tela: decifra o nome (só destas) e resolve o município. */
+export async function toPeople(client: HouseClient, rows: readonly z.infer<typeof row>[], decrypt: Decrypt): Promise<PersonResult[]> {
+  const names = await municipalityNames(client, [...new Set(rows.flatMap((r) => (r.municipality_code === null ? [] : [r.municipality_code])))]);
+  return Promise.all(
+    rows.map(async (r): Promise<PersonResult> => {
+      let name: string | null = null;
+      if (r.display_name_enc) {
+        try {
+          name = await decrypt(r.display_name_enc, { table: "profiles", column: "display_name_enc", rowId: r.profile_id });
+        } catch {
+          name = null;
+        }
+      }
+      return {
+        id: r.profile_id,
+        name,
+        state: r.state_code,
+        municipality: r.municipality_code === null ? null : (names.get(r.municipality_code) ?? null),
+        team: r.team_name,
+        commonCount: r.common_count,
+        skillIds: r.skill_ids,
+      };
+    }),
+  );
+}
+
 export async function searchPeople(client: HouseClient, raw: unknown, decrypt: Decrypt): Promise<SearchResult> {
   const parsed = input.safeParse(raw);
   if (!parsed.success) return { ok: false, error: "invalid" };
@@ -128,27 +154,5 @@ export async function searchPeople(client: HouseClient, raw: unknown, decrypt: D
   const page = rows.data.slice(0, limit);
   const last = page.at(-1);
   const next = rows.data.length > limit && last ? { common: last.common_count, id: last.profile_id } : null;
-  const names = await municipalityNames(client, [...new Set(page.flatMap((r) => (r.municipality_code === null ? [] : [r.municipality_code])))]);
-  const people = await Promise.all(
-    page.map(async (r): Promise<PersonResult> => {
-      let name: string | null = null;
-      if (r.display_name_enc) {
-        try {
-          name = await decrypt(r.display_name_enc, { table: "profiles", column: "display_name_enc", rowId: r.profile_id });
-        } catch {
-          name = null;
-        }
-      }
-      return {
-        id: r.profile_id,
-        name,
-        state: r.state_code,
-        municipality: r.municipality_code === null ? null : (names.get(r.municipality_code) ?? null),
-        team: r.team_name,
-        commonCount: r.common_count,
-        skillIds: r.skill_ids,
-      };
-    }),
-  );
-  return { ok: true, people, next };
+  return { ok: true, people: await toPeople(client, page, decrypt), next };
 }

@@ -5,7 +5,8 @@ import { instance } from "@config/instance";
 import { COORDINATION_PATH, readCoordinationMenu } from "@/modules/access";
 import { sessionHouseClient } from "@/modules/houses";
 import { readManagedTeams } from "@/modules/teams";
-import { listMunicipalities, listSearchSkills, listTeams, maxSearchSkills, parseSearchParams, searchPeople, searchQueryString, SkillChips, SkillSearchPicker } from "@/modules/skills";
+import { findPersonByEmail, listMunicipalities, listSearchSkills, listTeams, maxSearchSkills, parsePeopleQuery, parseSearchParams, searchPeople, searchPeopleByName, searchQueryString, SkillChips, SkillSearchPicker, type ParsedSearch, type PersonResult, type SearchError } from "@/modules/skills";
+import type { HouseClient } from "@/modules/houses";
 import { requireUserClient } from "@/server/auth/session";
 import { decryptField } from "@/server/crypto";
 import { buttonClass, cardClass, fieldClass, noticeClass, PageShell, textLinkClass } from "@/modules/ui";
@@ -16,8 +17,29 @@ export const metadata: Metadata = { title: instance.skills.search.title };
 const field = fieldClass();
 const button = buttonClass("secondary", "lg");
 
-// Busca de pessoas por habilidade (#23): o gestor, principalmente o nacional, acha quem tem as habilidades (todas ou
-// qualquer uma), por UF e equipe, só dentro do escopo dele (o banco decide). Filtros na URL. A lista mostra nome, equipe,
+type Found = { ok: true; people: PersonResult[]; total?: number; nextQuery: string | null } | { ok: false; error: SearchError };
+
+/** Um campo só (#420): com `@`, e-mail exato; sem, nome (combina com os filtros); vazio, a busca por habilidade. Nulo: nada a buscar. */
+async function search(client: HouseClient, parsed: ParsedSearch): Promise<Found | null> {
+  const { after, page, q, ...filters } = parsed;
+  const query = parsePeopleQuery(q);
+  if (query.kind === "invalid") return { ok: false, error: "invalid" };
+  if (query.kind === "email") {
+    const found = await findPersonByEmail(client, query.email, decryptField);
+    return found.ok ? { ok: true, people: found.people, nextQuery: null } : found;
+  }
+  if (query.kind === "name") {
+    const found = await searchPeopleByName(client, { ...filters, term: query.term, ...(page && { page }) }, decryptField);
+    if (!found.ok) return found;
+    return { ok: true, people: found.people, total: found.total, nextQuery: found.nextPage ? searchQueryString({ ...filters, q }, undefined, found.nextPage) : null };
+  }
+  if (filters.skillIds.length === 0) return null;
+  const found = await searchPeople(client, { ...filters, ...(after && { after }) }, decryptField);
+  return found.ok ? { ok: true, people: found.people, nextQuery: found.next ? searchQueryString(filters, found.next) : null } : found;
+}
+
+// Busca de pessoas (#23, #420): o gestor, principalmente o nacional, acha quem tem as habilidades (todas ou
+// qualquer uma), por nome ou e-mail, por UF e equipe, só dentro do escopo dele (o banco decide). Filtros na URL. A lista mostra nome, equipe,
 // município e as habilidades (as buscadas em destaque); nunca contato (#48). Quem não é gestor recebe 404.
 export default async function PeopleSearchPage({ searchParams }: Readonly<{ searchParams: Promise<Record<string, string | string[] | undefined>> }>) {
   const { user, client: authClient } = await requireUserClient();
@@ -30,31 +52,23 @@ export default async function PeopleSearchPage({ searchParams }: Readonly<{ sear
   const filters = parseSearchParams(await searchParams);
   const [catalog, teams, municipalities] = await Promise.all([listSearchSkills(client), listTeams(client), filters.state ? listMunicipalities(client, filters.state) : Promise.resolve([])]);
   const skillById = new Map(catalog.map((skill) => [skill.id, skill]));
-  const result =
-    filters.skillIds.length > 0
-      ? await searchPeople(
-          client,
-          {
-            skillIds: filters.skillIds,
-            mode: filters.mode,
-            ...(filters.state && { state: filters.state }),
-            ...(filters.municipality !== undefined && { municipality: filters.municipality }),
-            ...(filters.unit && { unit: filters.unit }),
-            ...(filters.noTeam && { noTeam: true }),
-            ...(filters.after && { after: filters.after }),
-          },
-          decryptField,
-        )
-      : null;
+  const result = await search(client, filters);
   // Equipes onde o gestor pode pôr as pessoas marcadas (#28). Só conforto: `add_team_members` confere o escopo no banco.
   const managed = result?.ok && result.people.length > 0 ? await readManagedTeams(client, user.id) : null;
-  const { after, ...kept } = filters;
-  void after;
   return (
     <PageShell width="wide">
       <h1 className="text-3xl font-bold sm:text-4xl">{text.title}</h1>
       <p className="max-w-prose text-lg text-ink-muted">{text.intro}</p>
       <form method="get" className={cardClass()}>
+        <div className="flex flex-col gap-1">
+          <label htmlFor="people-query" className="text-lg font-semibold">
+            {text.queryLabel}
+          </label>
+          <input id="people-query" name="q" type="text" maxLength={254} defaultValue={filters.q ?? ""} autoComplete="off" aria-describedby="people-query-help" className={field} />
+          <p id="people-query-help" className="text-base text-ink-muted">
+            {text.queryHelp}
+          </p>
+        </div>
         <SkillSearchPicker skills={catalog} selected={filters.skillIds} max={maxSearchSkills} text={{ skillLabel: text.skillLabel, removeSkill: text.removeSkill }} />
         <fieldset className="flex flex-col gap-2">
           <legend className="text-lg font-semibold">{text.modeLabel}</legend>
@@ -114,6 +128,7 @@ export default async function PeopleSearchPage({ searchParams }: Readonly<{ sear
       {result?.ok && result.people.length === 0 && <p className="text-lg">{text.noResults}</p>}
       {result?.ok && result.people.length > 0 && (
         <>
+          {result.total !== undefined && <p className="text-lg">{text.found.replace("{count}", String(result.total))}</p>}
           <form action={addMembersAction} className="flex flex-col gap-4">
             {managed && managed.teams.length > 0 ? (
               <fieldset className={cardClass()}>
@@ -163,13 +178,13 @@ export default async function PeopleSearchPage({ searchParams }: Readonly<{ sear
                   {[person.municipality, person.state].filter(Boolean).join(" / ")} · {text.teamLabel}: {person.team ?? text.noTeam}
                 </p>
                 <SkillChips skills={person.skillIds.flatMap((id) => skillById.get(id) ?? [])} highlight={filters.skillIds} compact />
-                <p className="text-base text-ink-muted">{text.inCommon.replace("{count}", String(person.commonCount))}</p>
+                {filters.skillIds.length > 0 && <p className="text-base text-ink-muted">{text.inCommon.replace("{count}", String(person.commonCount))}</p>}
               </li>
             ))}
           </ul>
           </form>
-          {result.next && (
-            <Link href={`/coordenacao/pessoas?${searchQueryString(kept, result.next)}`} className={button}>
+          {result.nextQuery && (
+            <Link href={`/coordenacao/pessoas?${result.nextQuery}`} className={button}>
               {text.more}
             </Link>
           )}

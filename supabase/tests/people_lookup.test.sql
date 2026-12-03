@@ -99,10 +99,10 @@ select ok(
   not exists (select 1 from public.audit_log as a where a.event in ('people_searched_by_name', 'people_searched_by_email') and (a.target_id is not null or to_jsonb(a)::text ilike '%exemplo%')),
   'o evento não guarda alvo nem termo'
 );
-select is((select count(*)::int from public.audit_log where actor_id = pg_temp.person('sp_mgr') and event = 'people_searched_by_email'), 5, 'busca por e-mail sem resultado também é auditada');
+select is((select count(*)::int from public.audit_log where actor_id = pg_temp.person('sp_mgr') and event = 'people_searched_by_email'), 6, 'busca por e-mail sem resultado também é auditada');
 
 -- Limite: 60 por hora, contando nome e e-mail juntos
-insert into public.audit_log (actor_id, event) select pg_temp.person('sp_mgr'), 'people_searched_by_name' from generate_series(1, 52);
+insert into public.audit_log (actor_id, event) select pg_temp.person('sp_mgr'), 'people_searched_by_name' from generate_series(1, 51);
 set local role authenticated;
 select pg_temp.login('sp_mgr');
 select throws_ok($$ select * from public.find_person_by_email('sp1@exemplo.org') $$, '54000', null, 'a 61ª busca por e-mail na hora é recusada');

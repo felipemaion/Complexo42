@@ -30,5 +30,7 @@ export { CatalogFilter } from "./components/catalog-filter";
 export { SkillChips } from "./components/skill-chips";
 export { HighlightedText } from "./components/highlighted-text";
 export { SkillSearchPicker } from "./components/skill-search-picker";
+export { nameTermLimits, parsePeopleQuery, type PeopleQuery } from "./domain/people-query";
+export { findPersonByEmail, searchPeopleByName, type LookupResult } from "./server/people-lookup";
 export { maxSearchSkills, parseSearchParams, searchQueryString, type ParsedSearch, type SearchCursor, type SearchFilters, type SearchMode } from "./domain/search-params";
 export { listMunicipalities, listSearchSkills, listTeams, searchPeople, type MunicipalityOption, type PersonResult, type SearchError, type SearchResult, type SearchSkill, type TeamOption } from "./server/search";
