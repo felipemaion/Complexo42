@@ -4,6 +4,8 @@
   stakeholder no mesmo dia). Itens marcados com [?] ainda dependem dele.
 - **Data:** 2026-11-09
 - **Substitui:** o modelo de "tarefas/ações" (Kanban) do `MODELO_DADOS.md`.
+- **Estendido pelo [ADR 0019](0019-missoes-e-tarefas-de-equipe.md) (proposto):** o trabalho interno
+  da equipe tem missões próprias, com tarefas e quadro. Este ADR vale para as missões do catálogo.
 
 ## Contexto
 

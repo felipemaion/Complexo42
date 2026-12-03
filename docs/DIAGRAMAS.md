@@ -3,8 +3,9 @@
 Visão geral para quem chega. A fonte da verdade continua sendo os ADRs
 ([0002](adr/0002-permissoes-hierarquicas.md), [0005](adr/0005-framework-e-hierarquia-generica.md),
 [0007](adr/0007-equipes-rotativas-medalhas-avaliacao.md), [0008](adr/0008-acesso-casas-avaliacao-dupla.md),
-[0010](adr/0010-visibilidade-do-contato.md), [0011](adr/0011-casa-nacional-coordenador-por-territorio.md)
-e, proposto, [0013](adr/0013-nucleos-fora-do-territorio.md))
+[0010](adr/0010-visibilidade-do-contato.md), [0011](adr/0011-casa-nacional-coordenador-por-territorio.md),
+[0013](adr/0013-nucleos-fora-do-territorio.md) e, proposto,
+[0019](adr/0019-missoes-e-tarefas-de-equipe.md))
 e as funções `app.can_*` das migrations. Os diagramas mostram o que está decidido; o que ainda é
 intenção do stakeholder vem marcado.
 
@@ -136,8 +137,8 @@ Pessoas que não estão ativas não veem nem são vistas.
 
 ## 4. Fluxo do pedido: porta-voz → coordenador da equipe → membros
 
-> **Intenção do stakeholder (reunião de kickoff), ainda sem tabela nem função no banco.** Missões
-> e pedidos entram em março. Serve para alinhar a ordem de quem decide, não para implementar.
+> **Ainda sem tabela nem função no banco.** O pedido do porta-voz é intenção da reunião de kickoff;
+> as missões e tarefas de equipe seguem o ADR 0019 (proposto).
 
 ```mermaid
 sequenceDiagram
@@ -148,8 +149,8 @@ sequenceDiagram
   participant CC as Coordenador de casa
   PV->>CE: Pede o trabalho (conteúdo, edição, evento)
   Note over CE: Diretrizes vêm da coordenação.<br/>Decide como executar.
-  CE->>ME: Distribui as missões
-  ME-->>CE: Entregam
+  CE->>ME: Ele ou o líder cria a missão e distribui as tarefas
+  ME-->>CE: Entregam (ele ou o líder aprova)
   CE-->>PV: Entrega o resultado
   Note over PV,CE: Fim do ciclo: o porta-voz concede a medalha "trabalhou com"
   PV->>ME: Avaliação reservada
@@ -162,6 +163,28 @@ sequenceDiagram
   seu papel; não vê contato.
 - As avaliações ficam desligadas até o parecer jurídico. Cada uma só é lida por quem avaliou; a
   hierarquia lê por pedido auditado (ADR 0007 §4).
+
+### Estados da tarefa de equipe (ADR 0019, proposto)
+
+```mermaid
+stateDiagram-v2
+  direction LR
+  state "A fazer" as todo
+  state "Fazendo" as doing
+  state "Entregue" as delivered
+  state "Aprovada" as approved
+  [*] --> todo: criada e atribuída
+  todo --> doing: responsável inicia
+  doing --> delivered: responsável entrega
+  delivered --> approved: coordenação ou líder (nunca o responsável)
+  delivered --> doing: devolvida
+  doing --> todo: recusada ou reatribuída
+  todo --> todo: recusada ou reatribuída
+  approved --> [*]
+```
+
+Recusada, a tarefa fica sem responsável e volta para quem distribuiu. Uma tarefa não aprovada pode
+ser cancelada (sai do quadro).
 
 ## 5. Modelo de dados
 
@@ -509,6 +532,7 @@ erDiagram
 
 ## O que ainda não existe
 
+- Missões, tarefas e quadro de equipe: só o ADR 0019 (proposto); entram no §5 com a migration.
 - Colegas verem o perfil uns dos outros: hoje não veem; decisão de produto na pergunta 80 de
   [`PERGUNTAS_STAKEHOLDER.md`](PERGUNTAS_STAKEHOLDER.md).
 - Núcleos, cargos internos, reuniões e presença: só o ADR 0013 (aceito), nas issues #168 a
