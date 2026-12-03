@@ -7,6 +7,8 @@ export const PROFILE_PATH = "/perfil";
 /** "Minhas tarefas" (#431). */
 export const TASKS_PATH = "/tarefas";
 export const teamWorkPath = (teamId: string): string => `${TASKS_PATH}/equipes/${teamId}`;
+/** A linha do tempo da equipe (#433); com `?missao=`, só a de uma missão. */
+export const teamTimelinePath = (teamId: string, missionId?: string): string => `${teamWorkPath(teamId)}/linha-do-tempo${missionId ? `?missao=${missionId}` : ""}`;
 /** O quadro de uma missão (#432). */
 export const missionBoardPath = (teamId: string, missionId: string): string => `${teamWorkPath(teamId)}/missoes/${missionId}`;
 export const CALLBACK_PATH = "/auth/callback";

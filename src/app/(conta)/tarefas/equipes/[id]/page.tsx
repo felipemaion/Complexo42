@@ -5,7 +5,7 @@ import { instance } from "@config/instance";
 import { sessionHouseClient } from "@/modules/houses";
 import { dueAfterMission, myActions, readTeamWork, teamActions, toRedistribute, type Mission, type Person, type TeamTask, type TeamWork } from "@/modules/team-work";
 import { readManagedTeams } from "@/modules/teams";
-import { missionBoardPath, TASKS_PATH } from "@/server/auth/routes";
+import { missionBoardPath, TASKS_PATH, teamTimelinePath } from "@/server/auth/routes";
 import { requireUserClient } from "@/server/auth/session";
 import { decryptField } from "@/server/crypto";
 import { buttonClass, cardClass, noticeClass, PageShell, textLinkClass } from "@/modules/ui";
@@ -170,6 +170,9 @@ export default async function TeamWorkPage({ params, searchParams }: Readonly<{ 
     <PageShell width="form">
       <h1 className="text-3xl font-bold break-words sm:text-4xl">{team.name}</h1>
       <Outcome ok={query.ok} error={query.erro} />
+      <Link href={teamTimelinePath(team.id)} className={`${textLinkClass()} self-start`}>
+        {text.timelineLink}
+      </Link>
       {unassigned.length > 0 && (
         <section aria-labelledby="unassigned" className={cardClass()} data-testid="unassigned">
           <h2 id="unassigned" className="text-xl font-bold">

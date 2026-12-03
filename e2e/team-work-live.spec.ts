@@ -1,3 +1,4 @@
+import { createCipheriv, randomBytes } from "node:crypto";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Browser, type Page } from "@playwright/test";
 import { giveHouse } from "./give-house";
@@ -15,6 +16,15 @@ const SAO_PAULO = 3550308;
 const PARENT_PATH = "br.sp.abc";
 const WCAG_TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
 
+/** O formato do ADR 0003 §3, com a mesma chave de teste do app (playwright.config.ts). */
+function encryptName(name: string, rowId: string): string {
+  const iv = randomBytes(12);
+  const cipher = createCipheriv("aes-256-gcm", Buffer.from(process.env.E2E_FIELD_ENCRYPTION_KEY!, "base64"), iv);
+  cipher.setAAD(Buffer.from(`profiles.display_name_enc.${rowId}`));
+  const body = Buffer.concat([cipher.update(name, "utf8"), cipher.final(), cipher.getAuthTag()]);
+  return `v1.${iv.toString("base64url")}.${body.toString("base64url")}`;
+}
+
 const admin = (path: string, init: RequestInit = {}) =>
   fetch(`${API}${path}`, {
     ...init,
@@ -26,7 +36,7 @@ async function unitId(path: string): Promise<string> {
   return unit.id;
 }
 
-async function createPerson(tag: string, inUnit?: string): Promise<{ id: string; email: string; password: string }> {
+async function createPerson(tag: string, inUnit?: string, name?: string): Promise<{ id: string; email: string; password: string }> {
   const email = uniqueEmail(`tarefas.${tag}`);
   const password = `Tarefas-${tag}-${Date.now()}-teste-longa`;
   const user = await (await admin("/auth/v1/admin/users", { method: "POST", body: JSON.stringify({ email, password, email_confirm: true }) })).json();
@@ -35,7 +45,8 @@ async function createPerson(tag: string, inUnit?: string): Promise<{ id: string;
     headers: { Prefer: "return=minimal" },
     body: JSON.stringify({
       id: user.id,
-      display_name_enc: "v1.AAAAAAAAAAAAAAAA.BBBBBBBBBBBBBBBBBBBBBB",
+      // Sem `name`, um valor que não decifra (a tela mostra "Nome indisponível").
+      display_name_enc: name ? encryptName(name, user.id) : "v1.AAAAAAAAAAAAAAAA.BBBBBBBBBBBBBBBBBBBBBB",
       municipality_code: SAO_PAULO,
       consent_version: "v1",
       access_status: "active",
@@ -278,8 +289,69 @@ test("o quadro: cada um move só o que pode, pelo teclado; \"só as minhas\"; fo
   await card(lead, "delivered", "Montar as bancas").getByRole("button", { name: /^Aprovar/ }).click();
   await expect(card(lead, "approved", "Montar as bancas")).toHaveCount(1);
 
+  // O filtro também passa no axe; a coordenação, sem ser membro, vê o quadro e conduz.
+  await member.goto(`${boardUrl}?minhas=1`);
+  await expectAccessible(member, "quadro só com as minhas");
+  const manager = await session(browser, root);
+  await manager.goto(boardUrl);
+  await expect(card(manager, "todo", "Falar com a prefeitura")).toHaveCount(1);
+  await expect(card(manager, "todo", "Falar com a prefeitura").getByRole("button")).toHaveCount(0);
+  await make("Pendurar a faixa", beto.id);
+  expect((await rpcAs(beto, "start_team_task", { p_task: await taskId(missionUuid, "Pendurar a faixa") })).ok).toBe(true);
+  expect((await rpcAs(beto, "deliver_team_task", { p_task: await taskId(missionUuid, "Pendurar a faixa") })).ok).toBe(true);
+  await manager.reload();
+  await card(manager, "delivered", "Pendurar a faixa").getByRole("button", { name: /^Aprovar/ }).click();
+  await expect(card(manager, "approved", "Pendurar a faixa")).toHaveCount(1);
+
   const outsider = await session(browser, fora);
   expect((await outsider.goto(boardUrl))?.status()).toBe(404);
+});
+
+async function taskId(mission: string, title: string): Promise<string> {
+  const [row] = await (await admin(`/rest/v1/team_tasks?mission_id=eq.${mission}&title=eq.${encodeURIComponent(title)}&select=id`)).json();
+  return row.id;
+}
+
+const entry = (page: Page, label: string) => page.getByTestId("timeline-item").filter({ hasText: label });
+
+test("a linha do tempo: a líder vê a recusa e o motivo; o membro só vê que voltou para redistribuir", async ({ browser }) => {
+  test.setTimeout(240_000);
+  const root = await createPerson("tempo.raiz");
+  await makeManager(root.id, "br");
+  const ana = await createPerson("tempo.ana", PARENT_PATH);
+  const beto = await createPerson("tempo.beto", PARENT_PATH);
+  const recusador = "Caio Recusador Ficticio";
+  const caio = await createPerson("tempo.caio", PARENT_PATH, recusador);
+  const fora = await createPerson("tempo.fora", PARENT_PATH);
+  const teamId = (await (await rpcAs(root, "create_team", { p_parent: await unitId(PARENT_PATH), p_name: `Equipe do tempo ${Date.now()}` })).json()) as string;
+  expect((await rpcAs(root, "add_team_members", { p_team: teamId, p_profiles: [ana.id, beto.id, caio.id] })).ok).toBe(true);
+  expect((await rpcAs(root, "set_team_lead", { p_team: teamId, p_profile: ana.id })).ok).toBe(true);
+  const missionUuid = (await (await rpcAs(ana, "create_team_mission", { p_team: teamId, p_title: "Sarau", p_description: null, p_owner: ana.id, p_due: "2027-03-10" })).json()) as string;
+  const task = (await (await rpcAs(ana, "create_team_task", { p_mission: missionUuid, p_title: "Chamar músicos", p_description: null, p_assignee: caio.id, p_due: "2027-03-01" })).json()) as string;
+  expect((await rpcAs(ana, "set_team_task_due", { p_task: task, p_due: "2027-03-05" })).ok).toBe(true);
+  expect((await rpcAs(caio, "refuse_team_task", { p_task: task, p_reason: "no_time" })).ok).toBe(true);
+  const url = `/tarefas/equipes/${teamId}/linha-do-tempo`;
+
+  const lead = await session(browser, ana);
+  await lead.goto(`/tarefas/equipes/${teamId}`);
+  await lead.getByRole("link", { name: "Linha do tempo" }).click();
+  await expect(entry(lead, "Tarefa recusada")).toContainText("Motivo: Sem tempo no prazo");
+  // Controle: o nome decifra e aparece para quem pode ver; sem isto a ausência abaixo não provaria nada.
+  await expect(entry(lead, "Tarefa recusada")).toContainText(recusador);
+  await expect(entry(lead, "Prazo da tarefa mudou")).toContainText("de 01/03/2027 para 05/03/2027");
+
+  const member = await session(browser, beto);
+  await member.goto(`${url}?missao=${missionUuid}`);
+  await expect(entry(member, "Voltou para redistribuir")).toHaveCount(1);
+  await expect(entry(member, "Voltou para redistribuir")).not.toContainText(/Por |Sobre |Motivo/);
+  await expect(member.getByText("Tarefa recusada")).toHaveCount(0);
+  await expect(member.getByText("Sem tempo no prazo")).toHaveCount(0);
+  // O nome de quem recusou não chega ao HTML do membro, nem fora do que se vê.
+  expect(await member.content()).not.toContain(recusador);
+  await expectAccessible(member, "linha do tempo, membro");
+
+  const outsider = await session(browser, fora);
+  expect((await outsider.goto(url))?.status()).toBe(404);
 });
 
 async function missionId(teamId: string): Promise<string> {
