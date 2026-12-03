@@ -2,6 +2,9 @@
 # Formato: <pluginid ou alertRef><TAB><padrão><TAB><justificativa>. O pluginid cobre todos os sub-alertas da
 # regra; o alertRef (ex.: 10055-6), só aquele. O padrão é uma regex que tem de casar com a evidência ou a URL de
 # cada instância ("*" = qualquer uma): restrinja sempre que der, para uma instância nova da regra reprovar.
+# Padrão que case com vazio ou com qualquer texto (.*, x?, a|, .+) é recusado: "aceitar tudo" só com "*".
+# As linhas se somam: um "*" pelo pluginid (ex.: 10055) cobre também os sub-alertas que outra linha restringe
+# pelo alertRef (ex.: 10055-6) e anula a restrição; para restringir um sub-alerta, não use "*" no pluginid.
 # Toda linha precisa de justificativa; revisar a lista a cada pentest (TESTES.md §4).
 10202	^https?://[^/]+/entrar([?#]|$)	O formulário do /entrar é Server Action do Next, que recusa POST cujo Origin não bata com o Host (proteção de CSRF do framework, sem token no HTML); o cookie de sessão é SameSite=Lax. Formulário em outra página reprova.
 10055-13	*	Sem form-action de propósito (src/server/csp.ts): o login com Google responde com redirecionamento para fora, que o form-action bloquearia. Fechar com a #465 (form-action) e tirar esta linha.
