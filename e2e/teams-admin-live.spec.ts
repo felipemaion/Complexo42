@@ -1,6 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 import { giveHouse } from "./give-house";
+import { uniqueEmail } from "./unique-email";
 
 // Equipes na coordenação (#28, #29), contra um Supabase local: a gestora da raiz cria uma equipe, marca pessoas na busca
 // por habilidade e as adiciona, define o líder, tira todo mundo e arquiva; o `member_moved` fica no audit_log e as
@@ -28,7 +29,7 @@ async function unitId(path: string): Promise<string> {
 }
 
 async function createPerson(tag: string, inUnit?: string): Promise<{ id: string; email: string; password: string }> {
-  const email = `equipes.${tag}.${Date.now()}@exemplo.org`;
+  const email = uniqueEmail(`equipes.${tag}`);
   const password = `Equipes-${tag}-${Date.now()}-teste-longa`;
   const user = await (await admin("/auth/v1/admin/users", { method: "POST", body: JSON.stringify({ email, password, email_confirm: true }) })).json();
   const res = await admin("/rest/v1/profiles", {

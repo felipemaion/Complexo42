@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { giveHouse } from "./give-house";
+import { uniqueEmail } from "./unique-email";
 
 // Navegação de volta das páginas logadas (#205). Sem Supabase (o CI) não há o que abrir: todas
 // exigem sessão. Com o Supabase local, pessoa ativa e gestora da raiz abrem cada página por link
@@ -22,7 +23,6 @@ test("sem sessão, as páginas logadas mandam para o login", async ({ page }) =>
 test.describe("navegação com o Supabase local", () => {
   test.skip(!LIVE, "precisa do Supabase local e das chaves locais (ver o topo do arquivo)");
 
-  const run = Date.now();
   const SAO_PAULO = 3550308;
 
   const admin = (path: string, init: RequestInit = {}) =>
@@ -33,7 +33,7 @@ test.describe("navegação com o Supabase local", () => {
 
   /** Gestora da raiz, ativa e com o termo aceito; entra pelo link mágico num navegador novo. */
   async function signedInManager(browser: import("@playwright/test").Browser) {
-    const email = `nav.${run}@exemplo.org`;
+    const email = uniqueEmail("nav");
     const user = await (await admin("/auth/v1/admin/users", { method: "POST", body: JSON.stringify({ email, email_confirm: true }) })).json();
     const created = await admin("/rest/v1/profiles", {
       method: "POST",

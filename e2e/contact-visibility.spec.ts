@@ -2,6 +2,7 @@ import { expect, test, type Browser, type Page } from "@playwright/test";
 import { acceptTermIfAsked } from "./accept-term";
 import { chooseCity } from "./choose-city";
 import { giveHouse } from "./give-house";
+import { uniqueEmail, uniquePhone } from "./unique-email";
 
 // "Quem vê meu contato" (#119, ADR 0010). Sem Supabase (job "E2E" do CI): só a proteção da rota. Com o
 // Supabase local, o fluxo real: A e B se cadastram, são liberadas e postas na mesma equipe
@@ -26,10 +27,9 @@ test.describe("quem vê meu contato com o Supabase local", () => {
   test.skip(!LIVE, "precisa do Supabase local e das chaves locais (ver o topo do arquivo)");
   test.describe.configure({ mode: "serial" });
 
-  const run = Date.now();
   const people = {
-    a: { email: `contato.a.${run}@exemplo.org`, name: "Pessoa Contato A", phone: `11 9${String(run).slice(-8)}`, city: "São Paulo" },
-    b: { email: `contato.b.${run}@exemplo.org`, name: "Pessoa Contato B", phone: `11 9${String(run + 1).slice(-8)}`, city: "Osasco" },
+    a: { email: uniqueEmail("contato.a"), name: "Pessoa Contato A", phone: uniquePhone(), city: "São Paulo" },
+    b: { email: uniqueEmail("contato.b"), name: "Pessoa Contato B", phone: uniquePhone(), city: "Osasco" },
   };
   const ids: Partial<Record<keyof typeof people, string>> = {};
   let pageA: Page;

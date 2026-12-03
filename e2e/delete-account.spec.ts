@@ -3,6 +3,7 @@ import { expect, test, type Browser, type Page } from "@playwright/test";
 import { acceptTermIfAsked } from "./accept-term";
 import { chooseCity } from "./choose-city";
 import { giveHouse } from "./give-house";
+import { uniqueEmail, uniquePhone } from "./unique-email";
 
 // "Excluir minha conta" (#18). Sem Supabase (job "E2E" do CI): a página exige sessão e a despedida é
 // pública. Com o Supabase local, o fluxo real: duas pessoas se cadastram, uma exclui a conta
@@ -36,11 +37,10 @@ test.describe("exclusão com o Supabase local", () => {
   test.skip(!LIVE, "precisa do Supabase local e da chave de serviço local (ver o topo do arquivo)");
   test.describe.configure({ mode: "serial" });
 
-  const run = Date.now();
   const people = {
-    a: { email: `excluir.a.${run}@exemplo.org`, name: "Pessoa Exclui A", phone: `11 9${String(run).slice(-8)}`, city: "São Paulo" },
-    b: { email: `excluir.b.${run}@exemplo.org`, name: "Pessoa Fica B", phone: `11 9${String(run + 1).slice(-8)}`, city: "Osasco" },
-    w: { email: `excluir.w.${run}@exemplo.org`, name: "Pessoa Espera W", phone: `11 9${String(run + 2).slice(-8)}`, city: "Guarulhos" },
+    a: { email: uniqueEmail("excluir.a"), name: "Pessoa Exclui A", phone: uniquePhone(), city: "São Paulo" },
+    b: { email: uniqueEmail("excluir.b"), name: "Pessoa Fica B", phone: uniquePhone(), city: "Osasco" },
+    w: { email: uniqueEmail("excluir.w"), name: "Pessoa Espera W", phone: uniquePhone(), city: "Guarulhos" },
   };
   const ids: Partial<Record<keyof typeof people, string>> = {};
 
@@ -133,7 +133,7 @@ test.describe("exclusão com o Supabase local", () => {
 
   test("renovar o token não renova o login: sessão antiga continua recusada pelo banco", async () => {
     test.skip(!DB_CONTAINER || !ANON_KEY, "precisa de E2E_LIVE_DB_CONTAINER e E2E_LIVE_ANON_KEY (ver o topo do arquivo)");
-    const email = `excluir.r.${run}@exemplo.org`;
+    const email = uniqueEmail("excluir.r");
     const link = await (await admin("/auth/v1/admin/generate_link", { method: "POST", body: JSON.stringify({ type: "magiclink", email }) })).json();
     const auth = (path: string, body: unknown) =>
       fetch(`${API}/auth/v1/${path}`, { method: "POST", headers: { apikey: ANON_KEY!, "Content-Type": "application/json" }, body: JSON.stringify(body) });

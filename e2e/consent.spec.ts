@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { chooseCity } from "./choose-city";
 import { giveHouse } from "./give-house";
+import { uniqueEmail, uniquePhone } from "./unique-email";
 
 // Termo de consentimento (#11). Sem Supabase (o CI sem banco): só a proteção da rota. Com o
 // Supabase local, o fluxo real: quem não aceitou cai no termo (também ao tentar abrir outra
@@ -22,7 +23,6 @@ test("sem sessão, o termo manda para o login", async ({ page }) => {
 test.describe("termo com o Supabase local", () => {
   test.skip(!LIVE, "precisa do Supabase local e das chaves locais (ver o topo do arquivo)");
 
-  const run = Date.now();
   const admin = (path: string, init: RequestInit = {}) =>
     fetch(`${API}${path}`, {
       ...init,
@@ -30,7 +30,7 @@ test.describe("termo com o Supabase local", () => {
     });
 
   test("sem aceite → termo; caixa desmarcada e botão desabilitado; aceitar leva ao perfil e grava a versão", async ({ browser, baseURL }) => {
-    const email = `termo.${run}@exemplo.org`;
+    const email = uniqueEmail("termo");
     const link = await (await admin("/auth/v1/admin/generate_link", { method: "POST", body: JSON.stringify({ type: "magiclink", email }) })).json();
     const page = await (await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true })).newPage();
     await page.goto(`/auth/confirmar?token_hash=${link.hashed_token}&type=${link.verification_type}`);
@@ -70,7 +70,7 @@ test.describe("termo com o Supabase local", () => {
     await expect(page).toHaveURL(`${baseURL}/perfil`);
     expect(await (await admin(`/rest/v1/consent_acceptances?user_id=eq.${link.id}&select=version`)).json()).toEqual([{ version: "v1" }]);
     await page.getByLabel("Seu nome").fill("Pessoa do Termo");
-    await page.getByLabel("Seu WhatsApp, com DDD").fill(`11 9${String(run).slice(-8)}`);
+    await page.getByLabel("Seu WhatsApp, com DDD").fill(uniquePhone());
     await chooseCity(page, "Osasco");
     await page.getByRole("button", { name: "Salvar meus dados" }).click();
     await page.waitForURL((url) => url.pathname !== "/perfil");

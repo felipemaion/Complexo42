@@ -1,5 +1,6 @@
 import { expect, test, type Browser, type Page } from "@playwright/test";
 import { giveHouse } from "./give-house";
+import { uniqueEmail } from "./unique-email";
 
 // Bloquear e desbloquear quem já entrou (#26, ADR 0008 §1), com o navegador da coordenação SEM
 // JavaScript: pedido, confirmação ("Não, voltar" não muda nada), bloqueio com efeito imediato
@@ -19,7 +20,6 @@ test.describe("bloqueio com o Supabase local", () => {
   test.skip(!LIVE, "precisa do Supabase local e das chaves locais (ver e2e/coordination-live.spec.ts)");
   test.describe.configure({ mode: "serial" });
 
-  const run = Date.now();
   const SAO_PAULO = 3550308;
   const BLOCK = "Bloquear o acesso";
   const UNBLOCK = "Desbloquear (volta para a lista de espera)";
@@ -55,7 +55,7 @@ test.describe("bloqueio com o Supabase local", () => {
 
   /** Pessoa ativa criada direto pela chave de serviço, já com o aceite do termo v1 (#11). */
   async function activeMember(tag: string, root: boolean): Promise<{ email: string; id: string }> {
-    const email = `bloqueio.${tag}.${run}@exemplo.org`;
+    const email = uniqueEmail(`bloqueio.${tag}`);
     const user = await (await admin("/auth/v1/admin/users", { method: "POST", body: JSON.stringify({ email, email_confirm: true }) })).json();
     const profile = await admin("/rest/v1/profiles", {
       method: "POST",
@@ -127,7 +127,7 @@ test.describe("bloqueio com o Supabase local", () => {
     await expect(personPage).not.toHaveURL(`${baseURL}/inicio`);
 
     // Resposta neutra: e-mail sem conta e o próprio e-mail dão o mesmo texto, sem mudar nada.
-    for (const email of [`ninguem.${run}@exemplo.org`, manager.email]) {
+    for (const email of [uniqueEmail("ninguem"), manager.email]) {
       await request(page, email, BLOCK);
       await page.getByRole("button", { name: "Sim, bloquear" }).click();
       await expect(page.getByTestId("member-block-done")).toHaveText(done);

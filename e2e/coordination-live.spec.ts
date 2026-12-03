@@ -2,6 +2,7 @@ import { expect, test, type Browser, type Page } from "@playwright/test";
 import { acceptTermIfAsked } from "./accept-term";
 import { chooseCity } from "./choose-city";
 import { giveHouse } from "./give-house";
+import { testEmailDomain, uniqueDigits, uniqueEmail, uniquePhone } from "./unique-email";
 
 // Telas da coordenação (#26, ADR 0008 §1): lista de autorizados e fila de espera. Sem Supabase
 // (o CI): só a proteção das rotas. Com o Supabase local, o fluxo real: pessoas se cadastram e
@@ -28,8 +29,7 @@ test.describe("coordenação com o Supabase local", () => {
   test.skip(!LIVE, "precisa do Supabase local e das chaves locais (ver o topo do arquivo)");
   test.describe.configure({ mode: "serial" });
 
-  const run = Date.now();
-  let phone = 0;
+  const run = uniqueDigits(8);
   const SAO_PAULO = 3550308;
 
   const admin = (path: string, init: RequestInit = {}) =>
@@ -51,12 +51,12 @@ test.describe("coordenação com o Supabase local", () => {
 
   /** Pessoa nova que se cadastra pelo formulário e cai na espera (e-mail fora da lista). */
   async function waitlisted(browser: Browser, baseURL: string, tag: string) {
-    const person = { email: `espera.${tag}.${run}@exemplo.org`, name: `Pessoa Espera ${tag.toUpperCase()} ${run}` };
+    const person = { email: uniqueEmail(`espera.${tag}`), name: `Pessoa Espera ${tag.toUpperCase()} ${run}` };
     const { page, id } = await openSession(browser, person.email);
     await acceptTermIfAsked(page);
     await expect(page).toHaveURL(`${baseURL}/perfil`);
     await page.getByLabel("Seu nome").fill(person.name);
-    await page.getByLabel("Seu WhatsApp, com DDD").fill(`11 9${String(run + ++phone).slice(-8)}`);
+    await page.getByLabel("Seu WhatsApp, com DDD").fill(uniquePhone());
     await chooseCity(page, "São Paulo");
     await page.getByRole("button", { name: "Salvar meus dados" }).click();
     await expect(page).toHaveURL(`${baseURL}/espera`);
@@ -71,7 +71,7 @@ test.describe("coordenação com o Supabase local", () => {
 
   /** Pessoa ativa criada pela chave de serviço; com `root`, também gestora da raiz. */
   async function activeMember(tag: string, root: boolean): Promise<{ email: string; roleId?: string }> {
-    const email = `coord.${tag}.${run}@exemplo.org`;
+    const email = uniqueEmail(`coord.${tag}`);
     const user = await (await admin("/auth/v1/admin/users", { method: "POST", body: JSON.stringify({ email, email_confirm: true }) })).json();
     const profile = await admin("/rest/v1/profiles", {
       method: "POST",
@@ -135,14 +135,14 @@ test.describe("coordenação com o Supabase local", () => {
     await page.getByRole("link", { name: "Enviar lista de pessoas autorizadas" }).click();
     await expect(page).toHaveURL(`${baseURL}/coordenacao/autorizados`);
 
-    const csv = `Nome;E-mail\nPessoa A;${person.email.toUpperCase()}\nSem e-mail;fulano@\nOutra;outra.${run}@exemplo.org\n`;
+    const csv = `Nome;E-mail\nPessoa A;${person.email.toUpperCase()}\nSem e-mail;fulano@\nOutra;${uniqueEmail("outra")}\n`;
     await page.getByLabel("Arquivo com os e-mails (.csv ou .txt)").setInputFiles({ name: "lista.csv", mimeType: "text/csv", buffer: Buffer.from(csv) });
     await page.getByRole("button", { name: "Enviar lista" }).click();
     await expect(page.getByTestId("allowlist-received")).toHaveText("E-mails recebidos: 2");
     await expect(page.getByTestId("allowlist-promoted")).toHaveText("Pessoas que estavam esperando e foram liberadas agora: 1");
     await expect(page.getByTestId("allowlist-invalid-lines")).toContainText(": 3");
     // A tela mostra só contagens e números de linha, nunca o conteúdo do arquivo.
-    await expect(page.locator("body")).not.toContainText("@exemplo.org");
+    await expect(page.locator("body")).not.toContainText(`@${testEmailDomain}`);
     await expect(page.locator("body")).not.toContainText("fulano");
 
     expect(await accessStatus(person.id)).toBe("active");
@@ -203,7 +203,7 @@ test.describe("coordenação com o Supabase local", () => {
 
     // A fila nunca mostra e-mail; as duas pessoas decididas saíram dela.
     await page.goto("/coordenacao/espera");
-    await expect(page.locator("body")).not.toContainText("@exemplo.org");
+    await expect(page.locator("body")).not.toContainText(`@${testEmailDomain}`);
     await expect(page.getByTestId("waitlist-entry").filter({ hasText: toApprove.name })).toHaveCount(0);
   });
 

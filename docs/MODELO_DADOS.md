@@ -672,6 +672,10 @@ habilidades. Roda de novo sem duplicar; recusa produção e qualquer endereço n
 reservada **`+5511900` + 6 dígitos a partir de 100000** (`+5511900100001` a `+5511900600000`), a mesma família do seed pequeno
 (`+55119000000NN`) e sem colidir com ele. `--clean` apaga só essas contas.
 
+**Faixas de telefone fictício** (família `+55119` + `00…`, disjuntas porque o `whatsapp_hmac` é único): seed de ~50 perfis,
+`+5511900000001` a `+5511900000050`; contas do staging de mentira, `+5511900000051` a `+5511900000072`; seed em volume,
+`+5511900100001` a `+5511900600000`; E2E (`uniquePhone()` em `e2e/unique-email.ts`), `+5511900700000` a `+5511900999999`.
+
 ### Missões, entregas e pontos (ADR 0006)
 `missions`: `id`, `title`, `description`, `category`, `scope_unit_id`, `status`
 (`proposed`, `published`, `archived`), `origin` (`national`, `regional`, por trigger),

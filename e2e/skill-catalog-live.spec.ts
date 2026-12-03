@@ -1,6 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 import { giveHouse } from "./give-house";
+import { uniqueEmail } from "./unique-email";
 
 // Catálogo de habilidades (#25): a coordenação nacional cria, renomeia e mescla; contra um Supabase local. Para rodar localmente, com o banco de pé:
 //   E2E_LIVE_SUPABASE_URL=<API_URL> E2E_LIVE_ANON_KEY=<ANON_KEY> \
@@ -18,7 +19,7 @@ const admin = (path: string, init: RequestInit = {}) =>
   });
 
 async function createPerson(tag: string): Promise<{ id: string; email: string }> {
-  const email = `hab.${tag}.${Date.now()}@exemplo.org`;
+  const email = uniqueEmail(`hab.${tag}`);
   const user = await (await admin("/auth/v1/admin/users", { method: "POST", body: JSON.stringify({ email, email_confirm: true }) })).json();
   const res = await admin("/rest/v1/profiles", {
     method: "POST",

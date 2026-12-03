@@ -3,6 +3,7 @@ import { expect, test, type APIRequestContext, type Page } from "@playwright/tes
 import { acceptTermIfAsked } from "./accept-term";
 import { chooseCity } from "./choose-city";
 import { giveHouse } from "./give-house";
+import { maskedDomain, uniqueEmail, uniquePhone } from "./unique-email";
 
 // Fluxo completo do cadastro (#21), de ponta a ponta, contra o Supabase local com o Mailpit (o
 // job "E2E com banco" do CI sobe os dois). Uma pessoa nova percorre tudo pela interface:
@@ -24,7 +25,6 @@ const BLIND_INDEX_KEY = process.env.E2E_BLIND_INDEX_KEY;
 test.skip(!API || !ANON_KEY || !SERVICE_KEY || !MAILPIT || !BLIND_INDEX_KEY, "precisa do Supabase local, do Mailpit e das chaves locais (ver o topo do arquivo)");
 test.describe.configure({ mode: "serial" });
 
-const run = Date.now();
 const SAO_PAULO = 3550308;
 
 const admin = (path: string, init: RequestInit = {}) =>
@@ -43,7 +43,7 @@ const emailHmac = (email: string) =>
  * unidade nacional. Devolve o JWT dele, que é o que o servidor usaria na importação.
  */
 async function createRootManager(): Promise<string> {
-  const email = `gestor.raiz.${run}@exemplo.org`;
+  const email = uniqueEmail("gestor.raiz");
   const user = await (await admin("/auth/v1/admin/users", { method: "POST", body: JSON.stringify({ email, email_confirm: true }) })).json();
   const profile = await admin("/rest/v1/profiles", {
     method: "POST",
@@ -131,7 +131,7 @@ test.beforeAll(async () => {
 
 test("pessoa autorizada: link mágico → perfil → casa → contato → meus dados → excluir conta", async ({ browser, request, baseURL }) => {
   test.setTimeout(180_000);
-  const person = { email: `fluxo.ok.${run}@exemplo.org`, name: "Pessoa Fluxo Completo", phone: `11 9${String(run).slice(-8)}` };
+  const person = { email: uniqueEmail("fluxo.ok"), name: "Pessoa Fluxo Completo", phone: uniquePhone() };
   expect(await importAllowlist(managerToken, [person.email])).toEqual({ received: 1, promoted: 0 });
 
   const page = await (await browser.newContext({ acceptDownloads: true })).newPage();
@@ -140,7 +140,7 @@ test("pessoa autorizada: link mágico → perfil → casa → contato → meus d
   // Casa antes de tudo (ADR 0017): liberada na lista, a pessoa cai em /casa; o perfil e o resto só depois dela.
   await acceptTermIfAsked(page);
   await expect(page).toHaveURL(`${baseURL}/casa`);
-  await expect(page.getByTestId("connected-as")).toHaveText("Conectado como fl***@e***.org");
+  await expect(page.getByTestId("connected-as")).toHaveText(`Conectado como fl***@${maskedDomain}`);
   // Não consegue pular: por URL direta, o perfil, a página inicial e a coordenação levam de volta à casa.
   for (const path of ["/perfil", "/perfil/contato", "/inicio", "/coordenacao"]) {
     await page.goto(path);
@@ -212,7 +212,7 @@ test("pessoa autorizada: link mágico → perfil → casa → contato → meus d
 
 test("pessoa fora da lista: espera até o gestor importar o e-mail dela", async ({ browser, request, baseURL }) => {
   test.setTimeout(120_000);
-  const person = { email: `fluxo.espera.${run}@exemplo.org`, name: "Pessoa Fluxo Espera", phone: `11 9${String(run + 1).slice(-8)}` };
+  const person = { email: uniqueEmail("fluxo.espera"), name: "Pessoa Fluxo Espera", phone: uniquePhone() };
   const page = await (await browser.newContext()).newPage();
   await signInByEmail(page, request, person.email);
 

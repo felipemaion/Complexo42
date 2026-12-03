@@ -1,5 +1,6 @@
 import { expect as baseExpect, test, type APIRequestContext, type Browser, type Page } from "@playwright/test";
 import { giveHouse } from "./give-house";
+import { maskedDomain, uniqueEmail } from "./unique-email";
 
 // O login por senha passa pelo Auth (bcrypt) e pela conferência do Turnstile: mais folga que os 5 s padrão.
 const expect = baseExpect.configure({ timeout: 20_000 });
@@ -16,9 +17,8 @@ test.describe("senha opcional com o Supabase local", () => {
   test.skip(!LIVE, "precisa do Supabase local, das chaves locais e do Mailpit");
   test.describe.configure({ mode: "serial" });
 
-  const run = Date.now();
   const SAO_PAULO = 3550308;
-  const email = `senha.${run}@exemplo.org`;
+  const email = uniqueEmail("senha");
   // Frases fictícias de teste (12+ caracteres, fora da lista de comuns).
   const first = ["cavalo","grande","azul"].join(" ");
   const second = ["estrela","do","mar","azul"].join(" ");
@@ -116,7 +116,7 @@ test.describe("senha opcional com o Supabase local", () => {
 
     await signInWithPassword(page, email, first);
     await expect(page).toHaveURL(`${baseURL}/inicio`);
-    await expect(page.getByTestId("connected-as")).toContainText("se***@e***.org");
+    await expect(page.getByTestId("connected-as")).toContainText(`se***@${maskedDomain}`);
   });
 
   test("senha errada e e-mail sem conta dão a mesma mensagem genérica", async ({ page }) => {
@@ -124,14 +124,14 @@ test.describe("senha opcional com o Supabase local", () => {
     const wrong = await page.getByRole("main").getByRole("alert").innerText();
     expect(wrong).toMatch(/E-mail ou senha não conferem/);
 
-    await signInWithPassword(page, `ninguem.${run}@exemplo.org`, "senha errada de proposito");
+    await signInWithPassword(page, uniqueEmail("ninguem"), "senha errada de proposito");
     await expect(page.getByRole("main").getByRole("alert")).toHaveText(wrong);
     // Nada da senha digitada na URL.
     expect(page.url()).not.toContain("proposito");
   });
 
   test("quem não está autorizado entra com a senha, mas o acesso segue pelo portão (nunca chega ao /inicio)", async ({ page }) => {
-    const outsider = `fora.${run}@exemplo.org`;
+    const outsider = uniqueEmail("fora");
     const made = await admin("/auth/v1/admin/users", { method: "POST", body: JSON.stringify({ email: outsider, password: first, email_confirm: true }) });
     expect(made.status).toBeLessThan(300);
     await signInWithPassword(page, outsider, first);

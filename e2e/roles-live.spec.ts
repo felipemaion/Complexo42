@@ -1,5 +1,6 @@
 import { expect, test, type Browser, type Page } from "@playwright/test";
 import { giveHouse } from "./give-house";
+import { uniqueEmail } from "./unique-email";
 
 // Papéis por escopo (#22, ADR 0002), contra o Supabase local: a gestora estadual dá um papel pelo
 // e-mail numa unidade abaixo da dela, a resposta é a mesma para e-mail sem conta e para unidade fora
@@ -19,7 +20,6 @@ test.describe("papéis com o Supabase local", () => {
   test.skip(!LIVE, "precisa do Supabase local e das chaves locais (ver e2e/coordination-live.spec.ts)");
   test.describe.configure({ mode: "serial" });
 
-  const run = Date.now();
   const SAO_PAULO = 3550308;
   const DONE = "Pedido concluído. Se o e-mail é de alguém ativo na sua área e o papel pode ser dado nessa unidade, a pessoa já tem o papel.";
 
@@ -45,7 +45,7 @@ test.describe("papéis com o Supabase local", () => {
 
   /** Pessoa ativa em São Paulo (entra na unidade do estado), já com o aceite do termo v1. */
   async function activeMember(tag: string, managerOf?: string): Promise<{ email: string; id: string }> {
-    const email = `papeis.${tag}.${run}@exemplo.org`;
+    const email = uniqueEmail(`papeis.${tag}`);
     const user = await (await admin("/auth/v1/admin/users", { method: "POST", body: JSON.stringify({ email, email_confirm: true }) })).json();
     const profile = await admin("/rest/v1/profiles", {
       method: "POST",
@@ -117,7 +117,7 @@ test.describe("papéis com o Supabase local", () => {
     expect(await auditCount("role_granted", manager.id, person.id)).toBe(1);
 
     // Resposta neutra: e-mail sem conta, e unidade fora do escopo forçada no formulário (o banco recusa em silêncio).
-    await grant(page, `ninguem.${run}@exemplo.org`, abc);
+    await grant(page, uniqueEmail("ninguem"), abc);
     await unitSelect.evaluate((select, value) => {
       const option = (select as HTMLSelectElement).options[1];
       if (option) option.value = value;

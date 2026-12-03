@@ -4,6 +4,7 @@ import { join } from "node:path";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 import { giveHouse } from "./give-house";
+import { exampleEmail, uniqueEmail } from "./unique-email";
 
 // Busca de pessoas por nome e por e-mail (#420) contra um Supabase local, SEM JavaScript: nome parcial sem acento só no
 // escopo, e-mail exato com a mesma resposta vazia fora do escopo, 404 para quem não é gestor, auditoria e log sem o termo.
@@ -36,7 +37,7 @@ async function unitId(path: string): Promise<string> {
 }
 
 async function createPerson(tag: string, name: string, inUnit?: string): Promise<{ id: string; email: string; password: string }> {
-  const email = `nome.${tag}.${Date.now()}@exemplo.org`;
+  const email = uniqueEmail(`nome.${tag}`);
   const password = `Busca-${tag}-${Date.now()}-teste-longa`;
   const user = await (await admin("/auth/v1/admin/users", { method: "POST", body: JSON.stringify({ email, password, email_confirm: true }) })).json();
   const res = await admin("/rest/v1/profiles", {
@@ -143,7 +144,7 @@ test("nome e e-mail só no escopo, sem JavaScript, sem o termo na auditoria nem 
   await expect(found(paulista.page, inSp.id)).toHaveCount(1);
   // Fora do escopo e inexistente: a mesma tela.
   const answers: string[] = [];
-  for (const email of [inMg.email, "ninguem@exemplo.org"]) {
+  for (const email of [inMg.email, exampleEmail("ninguem")]) {
     await search(paulista.page, email);
     await expect(paulista.page.getByTestId("person-result")).toHaveCount(0);
     answers.push((await paulista.page.locator("main").innerText()).trim());

@@ -117,7 +117,7 @@ monta_e_testa() {
   define TURNSTILE_SECRET_KEY 1x0000000000000000000000000000000AA
   define SMTP_HOST mailpit
   define SMTP_PORT 1025
-  define SMTP_ADMIN_EMAIL nao-responda@exemplo.org
+  define SMTP_ADMIN_EMAIL nao-responda@exemplo.invalid
   define APP_ALIAS "$PROJ-app"
   define SUPABASE_NETWORK "${PROJ}_interna"
   define QUESTIONNAIRE_PATH /app/questionario/questionnaire.json
@@ -201,7 +201,7 @@ monta_e_testa() {
   # serviço vai por stdin, nunca por argumento.
   etapa contas "deploy/criar-conta.sh (cadastro fechado no servidor)"
   local agora; agora=$(date +%s)
-  local email="coordenacao.staging.$agora@exemplo.org" email_pessoa="pessoa.staging.$agora@exemplo.org" e
+  local email="coordenacao.staging.$agora@exemplo.invalid" email_pessoa="pessoa.staging.$agora@exemplo.invalid" e
   for e in "$email" "$email_pessoa"; do
     printf '%s\n' "$e" | APP_CONTAINER=$APP bash "$RAIZ/deploy/criar-conta.sh" "$ENV_FILE"
   done
