@@ -7,6 +7,7 @@ import { z } from "zod";
 import type { QuestionnaireConfig } from "@/modules/questionnaire";
 import type { CipherContext, HouseClient } from "../types";
 import { totemContext } from "./houses";
+import { withDbDigest } from "@/server/db-error";
 
 /** Teto de pessoas por chamada: o mesmo da função do banco. */
 export const memberTotemsBatch = 200;
@@ -37,7 +38,7 @@ export async function readMemberTotems(client: HouseClient, ids: readonly string
   for (let start = 0; start < unique.length; start += memberTotemsBatch) {
     const batch = unique.slice(start, start + memberTotemsBatch);
     const { data, error } = await client.rpc("member_totems", { p_profiles: batch });
-    if (error) throw new Error(`member_totems_failed:${errorCode(error)}`);
+    if (error) throw withDbDigest(new Error(`member_totems_failed:${errorCode(error)}`), error);
     const parsed = rows.safeParse(data ?? []);
     if (!parsed.success) throw new Error("member_totems_failed:shape");
     const asked = new Set(batch);

@@ -152,7 +152,8 @@ test.describe("login", () => {
 
   test("link mágico antigo no callback vai para a página intermediária, sem login no GET", async ({ page }) => {
     await page.goto("/auth/callback?token_hash=pkce_abcdef123456&type=email");
-    await expect(page).toHaveURL(/\/auth\/confirmar\?token_hash=pkce_abcdef123456&type=email$/);
+    // #422: o token já saiu da URL.
+    await expect(page).toHaveURL(/\/auth\/confirmar$/);
     await expect(page.getByRole("button", { name: "Entrar" })).toBeVisible();
   });
 
@@ -167,6 +168,37 @@ test.describe("login", () => {
     await page.goto("/auth/confirmar?token_hash=pkce_abcdef123456&type=email");
     await page.getByRole("button", { name: "Entrar" }).click();
     await expect(page).toHaveURL(/\/entrar\?erro=unavailable/);
+  });
+
+  // #422: sem JavaScript o botão é um POST comum, e a página não pode fazer o navegador mandar `Origin: null` (o Next
+  // recusa a server action). O token continua fora do `Referer`.
+  test.describe("sem JavaScript", () => {
+    test.use({ javaScriptEnabled: false });
+
+    test("o token sai da URL e de todo Referer, e o Entrar envia a origem do site (#422)", async ({ page, context, baseURL }) => {
+      test.skip(LIVE, "precisa do Auth fora do ar");
+      const origin = new URL(baseURL!).origin;
+      const seen: Promise<{ url: string; referer: string }>[] = [];
+      page.on("request", (r) => seen.push(r.allHeaders().then((h) => ({ url: r.url(), referer: h.referer ?? "" }))));
+      const response = await page.goto("/auth/confirmar?token_hash=pkce_abcdef123456&type=email", { waitUntil: "load" });
+      // O primeiro GET redireciona para o endereço limpo; as duas respostas já mandam a política por cabeçalho.
+      const first = await response!.request().redirectedFrom()!.response();
+      expect(first!.status()).toBe(303);
+      for (const answer of [first!, response!]) expect(await answer.headerValue("referrer-policy")).toBe("strict-origin");
+      await expect(page).toHaveURL(`${origin}/auth/confirmar`);
+      expect(await page.content()).not.toContain("pkce_abcdef123456");
+      await expect(page.locator('input[name="nonce"]')).toHaveValue(/^[0-9a-f-]{36}$/);
+      const [cookie] = (await context.cookies()).filter((c) => c.name === "magic_link");
+      expect(cookie).toMatchObject({ httpOnly: true, sameSite: "Lax", path: "/auth/confirmar" });
+      const [post] = await Promise.all([page.waitForRequest((r) => r.method() === "POST"), page.getByRole("button", { name: "Entrar" }).click()]);
+      expect((await post.allHeaders()).origin).toBe(origin);
+      await expect(page).toHaveURL(/\/entrar\?erro=unavailable/);
+      const requests = await Promise.all(seen);
+      expect(requests.length).toBeGreaterThan(2);
+      for (const { url, referer } of requests) expect(referer, url).not.toContain("pkce_abcdef123456");
+      // Gasto ou recusado, o cookie não fica.
+      expect((await context.cookies()).filter((c) => c.name === "magic_link")).toEqual([]);
+    });
   });
 
   test("matcher ancorado: /api/healthz-x e /favicon.ico.x passam pelo login (L1)", async ({ request }) => {
