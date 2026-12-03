@@ -1,19 +1,46 @@
-// E-mails fictícios dos E2E: `Date.now()` se repete entre workers no mesmo milissegundo, e o Auth recusa o segundo.
-// `uniqueEmail` (e2e/unique-email.ts) usa um pedaço de UUID.
+// E-mails e telefones fictícios dos E2E: derivados do relógio, eles se repetem entre workers, projetos e tentativas no
+// mesmo milissegundo, e o Auth (ou o índice único do WhatsApp) recusa o segundo. Tudo sai de `e2e/unique-email.ts`.
 import { readdirSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { uniqueEmail } from "../e2e/unique-email";
+import { exampleEmail, testEmailDomain, uniqueDigits, uniqueEmail, uniquePhone } from "../e2e/unique-email";
 
-describe("uniqueEmail", () => {
-  it("mantém o prefixo, no domínio fictício, e não se repete", () => {
-    expect(uniqueEmail("a11y")).toMatch(/^a11y\.[0-9a-f]{8}@exemplo\.org$/);
+describe("helper dos E2E", () => {
+  it("o domínio é um só e reservado (RFC 2606)", () => {
+    expect(testEmailDomain).toMatch(/\.invalid$|^example\.com$/);
+    expect(exampleEmail("pessoa")).toBe(`pessoa@${testEmailDomain}`);
+  });
+
+  it("uniqueEmail mantém o prefixo e não se repete", () => {
+    expect(uniqueEmail("a11y")).toMatch(new RegExp(`^a11y\\.[0-9a-f]{8}@${testEmailDomain.replaceAll(".", "\\.")}$`));
     expect(new Set(Array.from({ length: 1000 }, () => uniqueEmail("x"))).size).toBe(1000);
   });
 
-  it("nenhum spec monta e-mail com Date.now() direto", () => {
-    const offenders = readdirSync("e2e")
-      .filter((file) => file.endsWith(".ts"))
-      .filter((file) => /\$\{Date\.now\(\)\}@/.test(readFileSync(`e2e/${file}`, "utf8")));
+  it("uniqueDigits tem o tamanho pedido, zeros à esquerda inclusive", () => {
+    for (let n = 0; n < 200; n++) expect(uniqueDigits(6)).toMatch(/^\d{6}$/);
+  });
+
+  it("uniquePhone fica na faixa reservada do projeto (11 900 + 6 dígitos)", () => {
+    for (let n = 0; n < 200; n++) expect(uniquePhone()).toMatch(/^11 900\d{6}$/);
+  });
+});
+
+/** O que não pode aparecer em nenhum arquivo de `e2e/` fora do helper. */
+const forbidden: readonly [string, RegExp][] = [
+  ["e-mail montado à mão num template", /\$\{[^}]+\}[\w.-]*@[\w-]+\.[a-z]+/],
+  ["e-mail montado por concatenação", /\+\s*["'`]@[\w-]+\.[a-z]+/],
+  ["domínio de e-mail fora do helper", /@(exemplo|example)\.[a-z]+/],
+  ["telefone montado à mão", /\b\d{2} 9\d{0,4}\$\{|\+55\d{2}9\d{0,4}\$\{/],
+];
+
+describe("guarda dos E2E", () => {
+  const files = readdirSync("e2e").filter((file) => file.endsWith(".ts") && file !== "unique-email.ts");
+
+  it.each(forbidden)("nenhum arquivo tem %s", (_, pattern) => {
+    const offenders = files.flatMap((file) =>
+      readFileSync(`e2e/${file}`, "utf8")
+        .split("\n")
+        .flatMap((line, n) => (pattern.test(line) ? [`${file}:${n + 1}`] : [])),
+    );
     expect(offenders).toEqual([]);
   });
 });
