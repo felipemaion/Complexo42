@@ -242,6 +242,9 @@ begin
   exception
     when sqlstate 'P0154' then null;
     when insufficient_privilege then
+      -- Recusa do GRANT e política recusando a linha nova têm o mesmo SQLSTATE (42501), e o PL/pgSQL não expõe de onde
+      -- veio: resta a mensagem, que depende de `lc_messages`. O banco de teste fala inglês; em outro idioma o teste falha
+      -- fechado (a recusa da política vira "erro" e reprova), nunca passa por engano.
       result := case when not has_grant or sqlerrm like 'new row violates row-level security policy%' then 'negado'
                      else 'erro 42501 com o privilégio concedido: ' || sqlerrm end;
     when others then result := 'erro ' || sqlstate || ': ' || sqlerrm;
