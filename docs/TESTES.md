@@ -138,7 +138,7 @@ as contas `vol-*`. Precisa do cliente `psql` (ex.: `brew install libpq`) e do `n
 *Nunca em servidor.* O script recusa: `NODE_ENV=production`; endereço que não seja `127.0.0.1` ou `localhost`; porta que não
 seja a do banco do Supabase local (a de `supabase/config.toml`); falta de `--sim-local`; e banco que já tenha qualquer conta
 que não seja fictícia (a demo, por exemplo). O gerador e as travas têm teste (`tests/seed-volume.test.ts`) e o **SQL do lote roda no banco do CI** com 2.000 perfis
-(`e2e/seed-volume-live.spec.ts`, no job "E2E com banco": perfis completos, 1 a 8 habilidades, casa aceita, equipe aberta, rodar de
+(`e2e/seed-volume-live.spec.ts`, no job "E2E com banco", sozinho e depois do resto da suíte, #467: perfis completos, 1 a 8 habilidades, casa aceita, equipe aberta, rodar de
 novo não duplica, `--clean` deixa zero); os 50 mil e 500 mil ficam fora do CI. *Tempo e espaço* (Mac M-series, Docker,
 #411): 50 mil carregam em 12 s, e o banco vai de 15 MB a 131 MB; 500 mil carregam em 115 s, o banco fica com 1,2 GB e o
 volume Docker com 2,3 GB. O staging divide o disco do servidor com outros projetos: carga em volume, só no local.
