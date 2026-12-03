@@ -1,10 +1,12 @@
 "use server";
 // Server actions do login (#9). Os formulários de /entrar e /auth/confirmar postam aqui; nada
 // de cliente Supabase no navegador. O e-mail digitado nunca volta para a URL nem para a tela.
-import { headers } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
+import { log } from "@/server/log";
 import { getAuthConfig } from "./config";
 import { confirmMagicLink, requestMagicLink } from "./flows";
+import { MAGIC_LINK_NONCE_FIELD, takeMagicLink } from "./magic-link-cookie";
 import { requestPasswordRecovery, signInWithPassword } from "./password-flows";
 import { LOGIN_PATH } from "./routes";
 import { accessRedirect, clearAuthCookies, requestAuthClient } from "./session";
@@ -62,13 +64,25 @@ export async function submitLoginForm(formData: FormData): Promise<never> {
 
 /** POST do botão "Entrar" da página do link mágico: só aqui o token é gasto. */
 export async function confirmMagicLinkAction(formData: FormData): Promise<never> {
+  // Primeiro de tudo: o cookie sai (usado, recusado ou com falha adiante) e só vale para o formulário da própria página.
+  const params = takeMagicLink(await cookies(), formData.get(MAGIC_LINK_NONCE_FIELD));
+  redirect(await magicLinkDestination(params));
+}
+
+/** Para onde ir depois do "Entrar". Exceção vira aviso, para a resposta levar o cookie apagado. */
+async function magicLinkDestination(params: ReturnType<typeof takeMagicLink>): Promise<string> {
   const config = getAuthConfig();
-  if (!config) redirect(loginWith("erro=unavailable"));
-  const client = await requestAuthClient(config);
-  const result = await confirmMagicLink(client.auth, { token_hash: formData.get("token_hash"), type: formData.get("type") });
-  if (!result.ok) redirect(loginWith(`erro=${result.error}`));
-  // Portão de acesso (lista de autorizados, #26) antes de seguir.
-  redirect((await accessRedirect(client, result.userId)) ?? result.next);
+  if (!config) return loginWith("erro=unavailable");
+  try {
+    const client = await requestAuthClient(config);
+    const result = await confirmMagicLink(client.auth, params ?? { token_hash: null, type: null });
+    if (!result.ok) return loginWith(`erro=${result.error}`);
+    // Portão de acesso (lista de autorizados, #26) antes de seguir.
+    return (await accessRedirect(client, result.userId)) ?? result.next;
+  } catch (err) {
+    log.error("auth_confirm_crashed", { kind: err instanceof Error ? err.constructor.name : "unknown" });
+    return loginWith("erro=unavailable");
+  }
 }
 
 export async function signOut(): Promise<never> {

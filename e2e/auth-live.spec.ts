@@ -46,7 +46,9 @@ test("usuário novo (modelo de primeiro cadastro): GET não gasta o token; o POS
   // Pré-visualização do e-mail / antivírus: vários GETs, sem seguir para o login.
   for (let i = 0; i < 2; i++) {
     const res = await request.get(link, { maxRedirects: 0 });
-    expect(res.status()).toBe(200);
+    // #422: o GET tira o token da URL (303) e não cria sessão.
+    expect(res.status()).toBe(303);
+    expect(res.headers()["location"]).toMatch(/\/auth\/confirmar$/);
     expect(res.headers()["set-cookie"] ?? "").not.toContain("sb-app-auth-token");
   }
 

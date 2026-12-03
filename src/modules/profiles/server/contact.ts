@@ -17,6 +17,7 @@ import {
   type MemberContact,
 } from "../domain/contact";
 import type { ProfileDbClient } from "../types";
+import { withDbDigest } from "@/server/db-error";
 
 export type ContactDeps = { decrypt: typeof decryptField; log: Logger };
 
@@ -36,7 +37,7 @@ export async function loadContactVisibility(client: ProfileDbClient, userId: str
     .from("contact_visibility")
     .select("kind, scope")
     .eq("profile_id", uuid.parse(userId));
-  if (error) throw new Error(`contact_visibility_read_failed:${errorCode(error)}`);
+  if (error) throw withDbDigest(new Error(`contact_visibility_read_failed:${errorCode(error)}`), error);
   return visibilityFromRows(data ?? []);
 }
 
@@ -166,7 +167,7 @@ const viewRows = z.array(
  */
 export async function listContactViews(client: ProfileDbClient, deps: ContactDeps = defaultDeps): Promise<ContactView[]> {
   const { data, error } = await client.rpc("list_contact_views", {});
-  if (error) throw new Error(`contact_views_read_failed:${errorCode(error)}`);
+  if (error) throw withDbDigest(new Error(`contact_views_read_failed:${errorCode(error)}`), error);
   const rows = viewRows.parse(data ?? []);
   const names = new Map<string, Promise<string | null>>();
   const nameOf = (viewerId: string | null, enc: string | null): Promise<string | null> => {

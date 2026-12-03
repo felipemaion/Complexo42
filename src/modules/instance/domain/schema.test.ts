@@ -273,6 +273,14 @@ const valid = {
     },
     errors: { forbidden: "t", invalid: "t", not_found: "t", exists: "t", changed: "t", failed: "t" },
   },
+  errorPage: {
+    title: "Algo deu errado",
+    generic: "Não deu para carregar agora. Tente de novo em instantes.",
+    timeout: "A consulta demorou demais e foi interrompida. Tente de novo em instantes.",
+    retry: "Tentar de novo",
+    homeLink: "Ir para o início",
+    reference: "Código do erro: {code}",
+  },
   teamWork: {
     title: "Minhas tarefas",
     mineEmpty: "Você não tem tarefas agora.",

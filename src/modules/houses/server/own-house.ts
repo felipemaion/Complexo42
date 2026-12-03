@@ -7,6 +7,7 @@ import { chartAxes, type ChartAxis, type HouseByPoles, type QuestionnaireConfig 
 import { homeCard } from "../domain/home-card";
 import type { CipherContext, HouseClient } from "../types";
 import { scoresContext, readAcceptedHouse } from "./houses";
+import { withDbDigest } from "@/server/db-error";
 
 export type OwnHouseCard =
   | { kind: "invite" }
@@ -30,7 +31,7 @@ export async function readOwnHouseCard(client: HouseClient, userId: string, deps
   const { crypto, questionnaire, houseIds } = deps;
   const acceptedHouseId = await readAcceptedHouse(client, userId, houseIds);
   const { data, error } = await client.from("questionnaire_results").select("house_key,scores_enc").eq("profile_id", userId).maybeSingle();
-  if (error) throw new Error("own_result_read_failed");
+  if (error) throw withDbDigest(new Error("own_result_read_failed"), error);
   const row = resultRow.parse(data);
   const result = row && houseIds.includes(row.house_key) ? row : null;
   const card = homeCard({ acceptedHouseId, result: result && { houseId: result.house_key, hasScores: result.scores_enc !== null } });

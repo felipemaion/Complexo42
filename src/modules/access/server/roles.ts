@@ -17,6 +17,7 @@ import {
 } from "../domain/role-grants";
 import type { AccessClient, CoordinationClient } from "../types";
 import { callRpc, normalizedEmailSchema } from "./access";
+import { withDbDigest } from "@/server/db-error";
 
 type Decrypt = typeof decryptField;
 
@@ -69,7 +70,7 @@ const nameRows = z.array(z.object({ id: z.string(), display_name_enc: z.string()
 /** Lê e confere o formato; erro do banco ou formato inesperado é falha visível (nunca lista vazia silenciosa). */
 async function rows<T>(query: PromiseLike<{ data: unknown; error: unknown }>, schema: z.ZodType<T>, what: string): Promise<T> {
   const { data, error } = await query;
-  if (error) throw new Error(`role_grants_read_failed:${what}`);
+  if (error) throw withDbDigest(new Error(`role_grants_read_failed:${what}`), error);
   const parsed = schema.safeParse(data ?? []);
   if (!parsed.success) throw new Error(`role_grants_read_failed:${what}:shape`);
   return parsed.data;
