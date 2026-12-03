@@ -6,8 +6,10 @@
 -- A regra NÃO muda; ela é decomposta. `can_read_questionnaire_data(alvo)` é:
 --   (alvo = eu e sou membro em entrada)  OU  (gestão nacional e alvo ativo)  OU  (alvo no escopo da minha delegação)
 -- O que só depende de quem lê (`is_onboarding_member`, `manages_root`) vira initPlan, avaliado uma vez; a delegação vira
--- um conjunto montado uma vez (`app.questionnaire_delegated_ids`); por linha sobra só a comparação e, para a nacional,
--- `is_active_profile`. O pgTAP `questionnaire_results_em_conjunto` confere que dá o mesmo que a função.
+-- um conjunto montado uma vez (`app.questionnaire_delegated_ids`). Por linha sobram a comparação com quem lê e, no ramo
+-- da gestão nacional, `is_active_profile(profile_id)`, que continua por linha (uma busca pela chave primária de
+-- `profiles`, barata; com o índice em `created_at`, a tela para nas primeiras 51). O fim do
+-- `questionnaire_results.test.sql` confere, por papel e nos estados de fim, que dá o mesmo que a função.
 
 -- Pessoas cujo resultado a pessoa logada lê por DELEGAÇÃO: o mesmo de `has_questionnaire_delegation_over`, em conjunto.
 -- `rows 100`: a estimativa baixa faz o planejador montar a tabela de hash uma vez (a delegação é de uma incubadora).
