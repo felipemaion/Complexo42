@@ -5,7 +5,7 @@ import { instance } from "@config/instance";
 import { sessionHouseClient } from "@/modules/houses";
 import { boardColumns, boardMoves, dueAfterMission, readTeamWork, type BoardMove } from "@/modules/team-work";
 import { readManagedTeams } from "@/modules/teams";
-import { missionBoardPath, teamWorkPath } from "@/server/auth/routes";
+import { missionBoardPath, teamTimelinePath, teamWorkPath } from "@/server/auth/routes";
 import { requireUserClient } from "@/server/auth/session";
 import { decryptField } from "@/server/crypto";
 import { buttonClass, cardClass, noticeClass, PageShell, textLinkClass } from "@/modules/ui";
@@ -42,6 +42,9 @@ export default async function MissionBoardPage({ params, searchParams }: Props) 
       <Link href={onlyMine ? path : `${path}?minhas=1`} className={`${buttonClass("secondary", "md")} self-start`}>
         {onlyMine ? text.showAll : text.onlyMine}
       </Link>
+      <Link href={teamTimelinePath(team.id, mission.id)} className={`${textLinkClass()} self-start`}>
+        {text.timelineLink}
+      </Link>
       <div className="grid min-w-0 gap-4 md:grid-cols-2 xl:grid-cols-4">
         {boardColumns(mission.tasks, user.id, onlyMine).map((column) => (
           <section key={column.status} aria-labelledby={`column-${column.status}`} className={`${cardClass()} min-w-0 content-start`} data-testid={`column-${column.status}`}>
@@ -56,7 +59,7 @@ export default async function MissionBoardPage({ params, searchParams }: Props) 
                   <li key={task.id} className="flex min-w-0 flex-col gap-2 border-t border-line pt-3" data-testid="board-task">
                     <h3 className="text-lg font-bold break-words">{task.title}</h3>
                     <p className="text-base break-words text-ink-muted">
-                      {task.assigneeId === null ? <strong>{text.noOne}</strong> : nameOf(task.assigneeId)} · {text.dueOn.replace("{date}", dateBr(task.dueOn))}
+                      {task.assigneeId === null ? text.noOne : nameOf(task.assigneeId)} · {text.dueOn.replace("{date}", dateBr(task.dueOn))}
                     </p>
                     {dueAfterMission(task.dueOn, mission.dueOn) && <p className={noticeClass("info")}>{text.lateForMission}</p>}
                     <div className="flex min-w-0 flex-wrap gap-3">

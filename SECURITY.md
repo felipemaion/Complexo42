@@ -36,6 +36,8 @@ clones e robôs que varrem o GitHub.
 4. **Peça ao suporte do GitHub** para remover as cópias em cache e as referências de PR, que o
    force-push não apaga. Forks já feitos ficam com o dado.
 5. **O gitleaks e o GitGuardian no CI** existem para que isso não chegue à `main`.
+   - Gitleaks vermelho num PR com segredo real é o passo 1, **na hora**: tirar o commit com
+     force-push não basta, porque ele continua acessível no GitHub pelo SHA.
 
 ### No banco (registro com dado que não deveria estar lá)
 

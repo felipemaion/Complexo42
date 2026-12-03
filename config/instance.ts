@@ -1,4 +1,5 @@
 import { parseInstanceConfig } from "@/modules/instance";
+import { brandColors, errorPage } from "./error-page";
 
 /*
  * Configuração da instância (ADR 0005 §3, ADR 0008 §2). O código em `src/` é genérico: nome,
@@ -14,10 +15,7 @@ import { parseInstanceConfig } from "@/modules/instance";
 export const instance = parseInstanceConfig({
   name: "Incubadora Complexo42",
   shortName: "Incubadora",
-  colors: {
-    primary: "#1f4e79",
-    secondary: "#f2a900",
-  },
+  colors: brandColors,
   roleLabels: {
     member: "Participante",
     monitor: "Monitor",
@@ -767,6 +765,8 @@ export const instance = parseInstanceConfig({
       failed: "Não deu certo agora. Tente de novo.",
     },
   },
+  // Página de erro (#429): em arquivo próprio, que o navegador pode importar sozinho.
+  errorPage,
   // Missões e tarefas de equipe (#431, ADR 0019). `{date}` e `{name}` são trocados na tela.
   teamWork: {
     title: "Minhas tarefas",
@@ -817,6 +817,37 @@ export const instance = parseInstanceConfig({
     showAll: "Todas as tarefas",
     columnEmpty: "Nada aqui.",
     backToTeam: "Voltar à equipe",
+    timelineLink: "Linha do tempo",
+    timelineTitle: "Linha do tempo",
+    timelineEmpty: "Nada aconteceu ainda.",
+    timelineOlder: "Ver mais antigos",
+    timelineNewest: "Voltar aos mais recentes",
+    timelineAll: "Ver a equipe inteira",
+    timelineBy: "Por {name}",
+    timelineAbout: "Sobre {name}",
+    timelineDueChange: "Prazo: de {old} para {date}",
+    timelineReason: "Motivo: {reason}",
+    timelineMission: "Missão: {title}",
+    timelineTask: "Tarefa: {title}",
+    events: {
+      mission_created: "Missão criada",
+      mission_owner_changed: "Responsável pela missão mudou",
+      mission_due_changed: "Prazo da missão mudou",
+      mission_completed: "Missão concluída",
+      mission_cancelled: "Missão cancelada",
+      task_created: "Tarefa criada",
+      task_assigned: "Tarefa distribuída",
+      task_reassigned: "Tarefa reatribuída",
+      task_unassigned: "Ficou sem responsável",
+      task_refused: "Tarefa recusada",
+      task_released: "Voltou para redistribuir",
+      task_due_changed: "Prazo da tarefa mudou",
+      task_started: "Tarefa iniciada",
+      task_delivered: "Tarefa entregue",
+      task_returned: "Tarefa devolvida para ajustes",
+      task_approved: "Tarefa aprovada",
+      task_cancelled: "Tarefa cancelada",
+    },
     reasons: {
       no_time: "Sem tempo no prazo",
       not_my_skill: "Não é minha habilidade",

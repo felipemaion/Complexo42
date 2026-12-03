@@ -21,12 +21,22 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { fetch-depth: 0, persist-credentials: false }
+      # Sem --log-opts, o gitleaks usa `git log --all` e varre todas as branches remotas: um falso positivo
+      # numa branch alheia derrubava todo PR (#452). Em PR, só os commits do PR (o HEAD é o merge com a base,
+      # então origin/<base>..HEAD pega cada commit dele); em push na main, o histórico da main.
       - name: Varredura de segredos (gitleaks)
         env:
           GITLEAKS_VERSION: 8.24.0
+          BASE_REF: ${{ github.base_ref }}
         run: |
           curl -sSfL "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz" | tar xz gitleaks
-          ./gitleaks git . --redact --verbose
+          case "$GITHUB_EVENT_NAME" in
+            pull_request) intervalo="origin/$BASE_REF..HEAD" ;;
+            *) intervalo=HEAD ;;
+          esac
+          git rev-parse --verify --quiet "${intervalo%%..*}" > /dev/null || { echo "::error::ref ${intervalo%%..*} não existe no checkout"; exit 1; }
+          echo "gitleaks em $intervalo: $(git rev-list --count "$intervalo") commits"
+          ./gitleaks git . --redact --verbose --log-opts="$intervalo"
       - name: Campos pessoais proibidos
         run: ./scripts/check-forbidden-fields.sh
       # Os testes de deploy/ existiam sem nunca rodar no CI: teste que ninguém
@@ -104,6 +114,8 @@ jobs:
       - name: Sobe o Supabase local (em segundo plano)
         run: |
           sudo sysctl -w net.ipv4.ip_local_reserved_ports=54320-54329
+          # A reserva não vale para socket aberto antes dela; se a porta já estiver presa, o log diz quem é.
+          bash scripts/portas-supabase.sh antes
           nohup bash -c 'supabase start -x studio,imgproxy,edge-runtime,logflare,vector; echo $? > "$RUNNER_TEMP/supabase-start.exit"' \
             > "$RUNNER_TEMP/supabase-start.log" 2>&1 &
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
@@ -119,6 +131,7 @@ jobs:
           # O log só aparece na falha: no sucesso, ele traz as chaves do stack.
           if [ "$(cat "$RUNNER_TEMP/supabase-start.exit" 2>/dev/null)" != 0 ]; then
             cat "$RUNNER_TEMP/supabase-start.log"
+            bash scripts/portas-supabase.sh falha
             exit 1
           fi
           supabase status -o env > "$RUNNER_TEMP/supabase.env"
@@ -256,7 +269,8 @@ jobs:
       - if: steps.detect.outputs.present == 'true'
         run: |
           sudo sysctl -w net.ipv4.ip_local_reserved_ports=54320-54329
-          supabase start -x studio,imgproxy,inbucket,edge-runtime,logflare,vector
+          bash scripts/portas-supabase.sh antes
+          supabase start -x studio,imgproxy,inbucket,edge-runtime,logflare,vector || { bash scripts/portas-supabase.sh falha; exit 1; }
       - if: steps.detect.outputs.present == 'true'
         run: supabase test db
       - if: steps.detect.outputs.present != 'true'

@@ -11,6 +11,7 @@ import { parseProfileForm } from "../domain/form";
 import { educationLevels, profileLimits, serializeSocialLinks } from "../domain/schema";
 import { socialLinkViews } from "../domain/social";
 import type { DistrictOption, MunicipalityOption, OwnProfile, ProfileBackgroundInput, ProfileDbClient, SaveProfileResult } from "../types";
+import { withDbDigest } from "@/server/db-error";
 
 export type ProfileDeps = {
   encrypt: typeof encryptField;
@@ -213,7 +214,7 @@ export async function loadOwnProfile(
     .select("display_name_enc, municipality_code, state_code, district_code, neighborhood_enc, profile_completed_at, profile_contacts(whatsapp_enc, social_links_enc), profile_background(education_level_enc, education_detail_enc, occupation_enc)")
     .eq("id", rowId)
     .maybeSingle();
-  if (error) throw new Error(`profile_read_failed:${errorCode(error)}`);
+  if (error) throw withDbDigest(new Error(`profile_read_failed:${errorCode(error)}`), error);
   const row = ownRow.parse(data);
   if (!row || row.profile_completed_at === null || row.municipality_code === null || row.state_code === null) return null;
   const open = async (value: string | undefined, table: string, column: string) => {
@@ -337,7 +338,7 @@ export async function listMunicipalitiesByState(client: ProfileDbClient, stateCo
     .eq("state_code", stateCodeSchema.parse(stateCode))
     .order("name")
     .limit(referenceListMaxRows);
-  if (error) throw new Error(`municipalities_read_failed:${errorCode(error)}`);
+  if (error) throw withDbDigest(new Error(`municipalities_read_failed:${errorCode(error)}`), error);
   return codeNameRows.parse(data).sort((a, b) => a.name.localeCompare(b.name, "pt-BR"));
 }
 
@@ -349,6 +350,6 @@ export async function listDistricts(client: ProfileDbClient, municipalityCode: n
     .eq("municipality_code", z.number().int().min(1_000_000).max(9_999_999).parse(municipalityCode))
     .order("name")
     .limit(referenceListMaxRows);
-  if (error) throw new Error(`districts_read_failed:${errorCode(error)}`);
+  if (error) throw withDbDigest(new Error(`districts_read_failed:${errorCode(error)}`), error);
   return codeNameRows.parse(data).sort((a, b) => a.name.localeCompare(b.name, "pt-BR"));
 }

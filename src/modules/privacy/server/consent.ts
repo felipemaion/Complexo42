@@ -5,6 +5,7 @@ import "server-only";
 import { z } from "zod";
 import { log as appLog, type Logger } from "@/server/log";
 import type { AcceptConsentResult, ConsentDbClient } from "../types";
+import { withDbDigest } from "@/server/db-error";
 
 const acceptedRow = z.object({ version: z.string() }).nullable();
 const acceptOutcome = z.literal("accepted");
@@ -26,7 +27,7 @@ export async function hasAcceptedConsent(client: ConsentDbClient, userId: string
     .eq("user_id", userId)
     .eq("version", version)
     .maybeSingle();
-  if (error) throw new Error(`consent_read_failed:${errorCode(error)}`);
+  if (error) throw withDbDigest(new Error(`consent_read_failed:${errorCode(error)}`), error);
   return acceptedRow.parse(data) !== null;
 }
 
