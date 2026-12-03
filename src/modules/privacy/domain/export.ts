@@ -615,8 +615,8 @@ export function exportFilename(at: Date): string {
  * de origem das server actions). Sem `Origin` útil, só passa com `Sec-Fetch-Site: same-origin`.
  */
 export function isSameOrigin(origin: string | null, siteUrl: string, fetchSite?: string | null): boolean {
-  // Sem origem útil (`Origin: null`, ou ausente): o navegador envia `null` num POST do próprio site quando a página foi
-  // alcançada sem recarregar depois de uma que manda `no-referrer` (o link de login, #130). Aí vale o `Sec-Fetch-Site`,
+  // Sem origem útil (`Origin: null`, ou ausente): o navegador envia `null` num POST do próprio site quando a política de
+  // referência em vigor é `no-referrer`, mesmo herdada de uma página anterior sem recarregar (#130). Aí vale o `Sec-Fetch-Site`,
   // que só o navegador escreve (a página e o JavaScript não o alteram): `same-origin` é o próprio site.
   if (!origin || origin === "null") return fetchSite === "same-origin";
   try {
