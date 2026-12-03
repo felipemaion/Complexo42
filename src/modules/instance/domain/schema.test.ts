@@ -249,7 +249,7 @@ const valid = {
     search: {
       menuLink: "t", title: "t", intro: "t", skillLabel: "t", removeSkill: "t", modeLabel: "t", modeAll: "t", modeAny: "t", stateLabel: "t", municipalityLabel: "t", municipalityAny: "t", municipalityHint: "t", teamFilterLabel: "t", teamAny: "t",
       noTeamLabel: "t", submitButton: "t", queryLabel: "t", queryHelp: "t", found: "t", choose: "t", noResults: "t", more: "t", unreadableName: "t", inCommon: "t", teamLabel: "t", noTeam: "t",
-      errors: { forbidden: "t", invalid: "t", rate_limited: "t", failed: "t" }, backLink: "t",
+      errors: { forbidden: "t", invalid: "t", rate_limited: "t", timeout: "t", failed: "t" }, backLink: "t",
     },
   },
   questionnaireCoordination: {

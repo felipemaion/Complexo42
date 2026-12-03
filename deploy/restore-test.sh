@@ -164,6 +164,24 @@ if [ -n "$ABAIXO" ]; then
   registra "FALHOU minimos$ABAIXO segundos=$SEGUNDOS"; exit 1
 fi
 
+# O limite de tempo por consulta (#426) mora na configuração do papel, que o pg_dump não leva: quem o põe num volume
+# novo é o initdb. Sem ele, o banco restaurado volta sem limite e nada avisa; aqui, reprova.
+if [ -n "$INITDB_DIR" ]; then
+  echo "== limite por consulta dos papeis do app"
+  LIMITES=$(docker exec -e PGPASSWORD="$SENHA" "$NOME" \
+    psql -h 127.0.0.1 -U supabase_admin -d postgres -At -v ON_ERROR_STOP=1 -c "
+      select string_agg(r.rolname || '=' || coalesce((
+        select split_part(c, '=', 2) from unnest(r.rolconfig) as c where c like 'statement_timeout=%'), 'nenhum'), ' '
+        order by r.rolname)
+      from pg_roles as r where r.rolname in ('anon', 'authenticated');
+    ") || { echo "ERRO: a leitura do rolconfig falhou" >&2; registra "FALHOU limites"; exit 1; }
+  echo "   $LIMITES"
+  if [ "$LIMITES" != "anon=3s authenticated=8s" ]; then
+    echo "ERRO: limite por consulta ausente ou diferente (esperado: anon=3s authenticated=8s)" >&2
+    registra "FALHOU limites $LIMITES"; exit 1
+  fi
+fi
+
 registra "ok segundos=$SEGUNDOS $RESUMO"
 echo
 echo "RESTAURACAO OK em ${SEGUNDOS}s"

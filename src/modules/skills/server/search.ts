@@ -7,9 +7,9 @@ import { z } from "zod";
 import type { HouseClient } from "@/modules/houses";
 import { maxSearchSkills } from "../domain/search-params";
 
-export type SearchError = "forbidden" | "invalid" | "rate_limited" | "failed";
+export type SearchError = "forbidden" | "invalid" | "rate_limited" | "timeout" | "failed";
 
-const errorByCode: Record<string, SearchError> = { "42501": "forbidden", "22023": "invalid", "54000": "rate_limited" };
+const errorByCode: Record<string, SearchError> = { "42501": "forbidden", "22023": "invalid", "54000": "rate_limited", "57014": "timeout" };
 
 export function errorOf(error: unknown): SearchError {
   const code = typeof error === "object" && error !== null ? (error as { code?: unknown }).code : undefined;
