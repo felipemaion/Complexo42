@@ -7,7 +7,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(253);
+select plan(265);
 
 create temp table unit_ids (slug text primary key, id uuid not null);
 insert into unit_ids select slug, id from public.units where path::text in ('br', 'br.sp');
@@ -1052,6 +1052,46 @@ select lives_ok($$ select pg_temp.record('termo-1', 'casa-t1', 'AB') $$,
   'mas um resultado conclusivo logo depois (dentro de 1 hora) é gravado: o limite é só do pedido de análise');
 select is((select count(*)::int from public.house_analysis_requests where profile_id = pg_temp.person('p4') and status = 'open'), 0,
   '... e fecha o pedido aberto');
+
+-- Em conjunto (#416): a política e a RPC deixaram de chamar `can_read_questionnaire_data` linha a linha. A regra é a
+-- mesma: para cada pessoa que lê, o que a RLS devolve é o conjunto da função, e a RPC devolve o que a regra antiga daria.
+reset role;
+create function pg_temp.expected_results() returns setof uuid language sql stable security definer set search_path = '' as $$
+  select r.profile_id from public.questionnaire_results as r where app.can_read_questionnaire_data(r.profile_id)
+$$;
+create function pg_temp.expected_other_house() returns setof uuid language sql stable security definer set search_path = '' as $$
+  select r.profile_id
+  from public.questionnaire_results as r
+  join public.house_members as h on h.profile_id = r.profile_id and h.left_at is null and h.accepted_at is not null
+  where h.house_key <> r.house_key
+    and (r.profile_id <> (select auth.uid()) or (app.manages_root() or app.holds_questionnaire_grant()))
+    and app.can_read_questionnaire_data(r.profile_id)
+$$;
+create function pg_temp.set_diff(p_a uuid[], p_b uuid[]) returns int language sql immutable as $$
+  select ((select count(*) from (select unnest(p_a) except select unnest(p_b)) as x)
+        + (select count(*) from (select unnest(p_b) except select unnest(p_a)) as y))::int
+$$;
+grant execute on function pg_temp.expected_results(), pg_temp.expected_other_house() to authenticated;
+set local role authenticated;
+select pg_temp.login('root_mgr');
+select is(pg_temp.set_diff(array(select profile_id from public.questionnaire_results), array(select pg_temp.expected_results())), 0, 'em conjunto, nacional: a RLS devolve o conjunto de can_read_questionnaire_data');
+select is(pg_temp.set_diff(array(select profile_id from public.coordination_other_house_results(null, 201)), array(select pg_temp.expected_other_house())), 0, 'em conjunto, nacional: a RPC de outra casa devolve o mesmo que a regra antiga');
+select pg_temp.login('sp_mgr');
+select is(pg_temp.set_diff(array(select profile_id from public.questionnaire_results), array(select pg_temp.expected_results())), 0, 'em conjunto, delegado de SP: mesmo conjunto na RLS');
+select is(pg_temp.set_diff(array(select profile_id from public.coordination_other_house_results(null, 201)), array(select pg_temp.expected_other_house())), 0, 'em conjunto, delegado de SP: mesma resposta na RPC');
+select pg_temp.login('sp_mgr2');
+select is(pg_temp.set_diff(array(select profile_id from public.questionnaire_results), array(select pg_temp.expected_results())), 0, 'em conjunto, outro gestor de SP: mesmo conjunto na RLS');
+select is(pg_temp.set_diff(array(select profile_id from public.coordination_other_house_results(null, 201)), array(select pg_temp.expected_other_house())), 0, 'em conjunto, outro gestor de SP: mesma resposta na RPC');
+select pg_temp.login('abc_mgr');
+select is(pg_temp.set_diff(array(select profile_id from public.questionnaire_results), array(select pg_temp.expected_results())), 0, 'em conjunto, delegado da incubadora: mesmo conjunto na RLS');
+select is(pg_temp.set_diff(array(select profile_id from public.coordination_other_house_results(null, 201)), array(select pg_temp.expected_other_house())), 0, 'em conjunto, delegado da incubadora: mesma resposta na RPC');
+select pg_temp.login('p1');
+select is(pg_temp.set_diff(array(select profile_id from public.questionnaire_results), array(select pg_temp.expected_results())), 0, 'em conjunto, pessoa comum: mesmo conjunto na RLS (só o próprio)');
+select is(pg_temp.set_diff(array(select profile_id from public.coordination_other_house_results(null, 201)), array(select pg_temp.expected_other_house())), 0, 'em conjunto, pessoa comum: mesma resposta na RPC');
+select pg_temp.login('p4');
+select is(pg_temp.set_diff(array(select profile_id from public.questionnaire_results), array(select pg_temp.expected_results())), 0, 'em conjunto, p4: mesmo conjunto na RLS');
+select is(pg_temp.set_diff(array(select profile_id from public.coordination_other_house_results(null, 201)), array(select pg_temp.expected_other_house())), 0, 'em conjunto, p4: mesma resposta na RPC');
+reset role;
 
 select * from finish();
 rollback;
