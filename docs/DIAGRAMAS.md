@@ -178,13 +178,18 @@ stateDiagram-v2
   doing --> delivered: responsável entrega
   delivered --> approved: coordenação ou líder (nunca o responsável)
   delivered --> doing: devolvida
-  doing --> todo: recusada ou reatribuída
-  todo --> todo: recusada ou reatribuída
+  doing --> todo: recusada, reatribuída ou saída da equipe
+  todo --> todo: recusada, reatribuída ou saída da equipe
+  state "Cancelada" as cancelled
+  todo --> cancelled: cancelada
+  doing --> cancelled: cancelada
+  delivered --> cancelled: cancelada
   approved --> [*]
+  cancelled --> [*]
 ```
 
-Recusada, a tarefa fica sem responsável e volta para quem distribuiu. Uma tarefa não aprovada pode
-ser cancelada (sai do quadro).
+Recusada ou deixada por quem saiu, a tarefa fica sem responsável e volta para quem distribuiu.
+Cancelada sai do quadro.
 
 ## 5. Modelo de dados
 

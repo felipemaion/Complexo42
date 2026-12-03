@@ -24,7 +24,6 @@
 | Respostas do pedido de análise (ADR 0014) | `house_analysis_requests.answers_enc` | AES-256-GCM (JSON) | A pessoa, a coordenação nacional e quem ela delegou; só com o pedido aberto |
 | Avaliação reservada | `member_evaluations.grade_enc`, `note_enc` | AES-256-GCM | **Só quem avaliou**; gestor por pedido auditado (ADR 0007 §4) [jurídico] |
 | E-mail de login | `auth.users` (Supabase) | Texto puro, gerenciado pelo Supabase | Coordenação do escopo, ao clicar em "ver contato" (auditado); equipe e casa só se a pessoa autorizar (ADR 0010). O dono o vê **mascarado** no cabeçalho (`fu***@g***.com`). Não é exportado em massa |
-| Motivo da recusa de uma tarefa (ADR 0019, proposto, sem migration): texto livre de até 140 caracteres | `team_task_refusals.reason_enc` | AES-256-GCM | Quem recusou, a coordenação da equipe e o líder |
 | Lista de autorizados | `access_allowlist.email_hmac` | Só HMAC (sem nome, sem e-mail em claro) | Ninguém; usada só na conferência do primeiro login (ADR 0008 §1) |
 | HMAC de quem espera | `access_waitlist_hmac.email_hmac` | Só HMAC | Ninguém; usado só para a importação liberar quem espera (ADR 0008 §1) |
 
@@ -75,7 +74,7 @@ consent_acceptances (aceite do termo de consentimento, por conta e versão; exis
 
 missions ─< mission_steps
 missions ─< mission_runs (uma turma assume a missão) ─< step_submissions (entregas)
-team_missions ─< team_tasks; team_task_events (só INSERT) e team_task_refusals (motivo cifrado), ADR 0019
+team_missions ─< team_tasks; team_task_events (só INSERT), ADR 0019
 step_submissions (approved = "feito") ──> points_ledger (só INSERT)
 audit_log
 ```
@@ -706,15 +705,15 @@ Trabalho interno de **uma** equipe; não usa o catálogo nem dá pontos.
 (quem distribuiu), `created_by`, `due_on`, `status` (`todo`, `doing`, `delivered`, `approved`, `cancelled`),
 `delivered_at`, `approved_by`, `approved_at`, `created_at`. O quadro é a visão por `status`.
 `team_task_events`: `id`, `unit_id`, `mission_id`, `task_id` null, `event`, `actor_id` e `subject_id` (uuid soltos),
-`old_due_on`, `new_due_on`, `created_at`. **Só INSERT**, sem texto livre: é a trilha de auditoria e a evidência de medalha.
-`team_task_refusals`: `event_id`, `task_id`, `profile_id` (cascata), `reason_enc` 🔒, `created_at`.
+`old_due_on`, `new_due_on`, `refusal_reason` null (lista fechada, só em `task_refused`), `created_at`. **Só INSERT**, sem
+texto livre: é a trilha de auditoria e a evidência de medalha. O membro comum não vê quem recusou nem o motivo.
 Escrita só por funções; quem vê, cria, atribui, recusa, entrega e aprova está no ADR 0019 §7. O líder
 (`unit_members.member_role = 'lead'`) passa a mandar nas tarefas da própria equipe, sem virar papel.
 
 ### `badges` e `profile_badges`
 `badges`: `id`, `scope_unit_id` (nacional ou escopo do monitor), `created_by`, `name`,
 `description`, `icon`, `rule_type` (`manual`, `event`, `worked_with`, `milestone`,
-`attendance`, `mission_completed`, `points_threshold`), `rule_params` jsonb,
+`attendance`, `mission_completed`, `team_mission_completed`, `points_threshold`), `rule_params` jsonb,
 `named_after_profile_id` null + `story` null (medalha de marco, ADR 0007 §3).
 `profile_badges`: `profile_id`, `badge_id`, `awarded_at`, `awarded_by` (null quando
 automático), `submission_id` null, `reason`, `revoked_at` null, `revoked_by` null,

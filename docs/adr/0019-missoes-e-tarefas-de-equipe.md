@@ -40,12 +40,15 @@ de outra coisa: o **trabalho combinado dentro de uma equipe**, sem catálogo e s
 | Quem cria | Nacional ou monitor; a turma só propõe (§5) | Coordenação e líder; o membro, só tarefa para si |
 | Aprovação | Monitor ou gestor; ninguém valida entrega da qual participou | Coordenação ou líder; ninguém aprova a própria tarefa |
 | Pontos e placar | Sim | **Não** |
+| Medalha automática | `mission_completed` | `team_mission_completed` |
 | Código | `missions`, `mission_runs`… | `team_missions`, `team_tasks`… |
 
 - Na interface, "Missão" é a da equipe (o termo do gestor). A do ADR 0006 aparece como **"Missão
-  do catálogo"** quando existir (pergunta 96).
+  do catálogo"** quando existir.
 - O ADR 0006 dizia substituir "o modelo de tarefas/ações (Kanban)". Para o trabalho da equipe, as
   tarefas e o quadro **voltam**.
+- As "tarefas públicas" dos núcleos (ADR 0013 §7) não são estas: seguem a evidência do ADR 0006 e
+  não têm relação com equipe.
 - Ligação futura, fora deste ADR: uma missão de equipe poderá nascer de uma `mission_run` do
   catálogo, com as etapas como tarefas sugeridas. Nada é criado para isso agora.
 
@@ -59,7 +62,8 @@ de outra coisa: o **trabalho combinado dentro de uma equipe**, sem catálogo e s
   missões e tarefas da própria equipe**. Ele não ganha perfil completo, contato, gestão de membros
   nem concessão de papel. Perde tudo na hora em que deixa de ser líder ou sai da equipe.
 - **Coordenação** é quem passa em `app.can_manage_unit(equipe)`: monitor ou gestor com papel na
-  equipe (o "coordenador da equipe") ou acima dela, a mesma regra que já gerencia a equipe.
+  equipe (o "coordenador da equipe") ou acima dela, a mesma regra que já gerencia a equipe. A
+  coordenação de cima também vê, cria e aprova. O porta-voz não vê.
 - O líder não exige dado pessoal novo: a marca já está no modelo.
 
 Funções novas, únicas fontes da regra (R15): `app.is_team_lead(equipe)` (vínculo aberto com
@@ -103,14 +107,17 @@ prazo pode passar o da missão; a tela avisa.
 
 ### 4. Recusa
 
-- Motivo **obrigatório e curto (até 140 caracteres)**. A tela avisa: "não conte detalhes de saúde
-  nem dados de outras pessoas". Como é texto livre e pode revelar a vida da pessoa, fica
-  **cifrado** (ADR 0003).
+- Motivo **obrigatório**, de uma **lista fechada, sem texto livre**: "sem tempo no prazo", "não é
+  minha habilidade", "conflito com outra tarefa" e "outro (combino com quem distribuiu)". A
+  conversa, se precisar, fica fora da plataforma. Texto livre chegaria ao líder, que é um colega, e
+  poderia trazer dado de saúde.
 - A tarefa volta para **quem distribuiu**: fica em A fazer, sem responsável, na lista "Para
   redistribuir" dessa pessoa. A coordenação e o líder atual também a veem, mesmo que quem
   distribuiu já não possa redistribuir.
-- Quem **vê que houve recusa e o motivo:** quem recusou, a coordenação e o líder. Os demais veem
-  só uma tarefa sem responsável.
+- **Que houve recusa e o motivo:** só quem recusou, a coordenação e o líder. Para os demais membros,
+  recusa e saída da equipe aparecem como o mesmo evento, **"voltou para redistribuir"**, sem dizer
+  quem nem por quê, e a linha do tempo deles não mostra quem foi responsável antes (§7). Limite:
+  quem viu o cartão antes pode lembrar de quem era.
 - Recusa não é falta: não entra em perfil, medalha nem contagem.
 
 ### 5. Saída da equipe
@@ -131,8 +138,9 @@ team_tasks(id, mission_id, title (3 a 120), description null (≤ 500),
            status ('todo','doing','delivered','approved','cancelled'),
            delivered_at null, approved_by null, approved_at null, created_at)
 team_task_events(id, unit_id, mission_id, task_id null, event, actor_id, subject_id null,
-                 old_due_on null, new_due_on null, created_at)         -- só INSERT
-team_task_refusals(event_id, task_id, profile_id, reason_enc, created_at)
+                 old_due_on null, new_due_on null,
+                 refusal_reason null ('no_time','not_my_skill','conflict','other'),
+                 created_at)                                           -- só INSERT
 ```
 
 - **`team_task_events` é a trilha de auditoria** das missões: só aceita inserção (trigger, como no
@@ -140,13 +148,14 @@ team_task_refusals(event_id, task_id, profile_id, reason_enc, created_at)
   duplica no `audit_log`: a leitura é outra (a equipe vê a própria linha do tempo) e o evento
   precisa apontar para a tarefa. Gravado só pelas funções, na mesma transação da mudança.
 - Eventos: `mission_created`, `mission_owner_changed`, `mission_due_changed`,
-  `mission_completed`, `mission_cancelled` e os `task_*` das seções 3 e 5.
+  `mission_completed`, `mission_cancelled` e os `task_*` das seções 3 e 5. `refusal_reason` existe
+  só em `task_refused`, onde é obrigatório.
 - Títulos e descrições são texto puro, com o aviso "não inclua dados pessoais".
 - **Exclusão da conta:** `owner_id`, `assignee_id`, `assigned_by`, `created_by` e `approved_by`
-  ficam nulos; as `team_task_refusals` da pessoa saem em cascata; os eventos ficam com o uuid
-  solto.
-- **"Baixar meus dados":** as tarefas e missões em que a pessoa é responsável, os eventos em que é
-  ator ou alvo (sem ids de terceiros) e as recusas dela, com o motivo.
+  ficam nulos; os eventos ficam com o uuid solto.
+- **"Baixar meus dados":** só o que é da própria pessoa: as tarefas em que é responsável (com título
+  e descrição), as missões em que é responsável e os eventos em que é ator ou alvo, inclusive o
+  motivo das suas recusas, sem ids de terceiros.
 
 ### 7. Acesso (RLS)
 
@@ -154,31 +163,34 @@ RLS em todas as tabelas. **Nenhum INSERT, UPDATE ou DELETE direto pela API:** s�
 `security definer` (padrão das equipes), que travam a linha, conferem a regra e gravam o evento.
 Tudo exige quem chama ativo.
 
-| Quem | Ver missões e tarefas da equipe | Criar missão | Criar tarefa | Atribuir e reatribuir | Recusar | Entregar | Aprovar |
-|---|---|---|---|---|---|---|---|
-| Coordenação (monitor ou gestor, na equipe ou acima) | sim | sim | sim, para qualquer membro | sim | a que recebeu de outro | só a sua | sim, menos a própria |
-| Líder | sim | sim | sim, para qualquer membro | sim | a que recebeu de outro | só a sua | sim, menos a própria |
-| Membro comum | sim, as da sua equipe | não | **só para si** | não | a que recebeu de outro | só a sua | não |
-| Ex-membro | só as tarefas em que segue como responsável (Entregues e Aprovadas) | não | não | não | não | não | não |
-| Porta-voz, coordenador de casa, outra equipe, admin técnico | não | não | não | não | não | não | não |
+| Quem | Ver missões e tarefas | Criar, editar e fechar missão | Criar tarefa | Atribuir e reatribuir | Mudar prazo da tarefa | Recusar | Entregar | Aprovar | Devolver | Cancelar tarefa |
+|---|---|---|---|---|---|---|---|---|---|---|
+| Coordenação (monitor ou gestor, na equipe ou acima) | sim | sim | para qualquer membro | sim | sim | a que recebeu de outro | só a sua | menos a própria | menos a própria | sim |
+| Líder | as da sua equipe | sim | para qualquer membro | sim | sim | a que recebeu de outro | só a sua | menos a própria | menos a própria | sim |
+| Membro comum | as da sua equipe | não | **só para si** | não | só na que criou para si | a que recebeu de outro | só a sua | não | não | só a que criou para si |
+| Ex-membro | só as em que segue como responsável (Entregues e Aprovadas) | não | não | não | não | não | não | não | não | não |
+| Porta-voz, coordenador de casa, outra equipe, admin técnico | não | não | não | não | não | não | não | não | não | não |
 
-- **Eventos:** quem vê o trabalho da equipe lê a linha do tempo dela, **menos `task_refused`**,
-  que só leem o ator, a coordenação e o líder. Cada pessoa lê os eventos em que é ator ou alvo.
-- **`team_task_refusals`:** lê quem recusou, a coordenação e o líder.
+- Iniciar, como entregar, é só do responsável. Tarefa aprovada não muda nem se cancela.
+- **Eventos:** a tabela `team_task_events` só é lida direto pela coordenação e pelo líder (tudo da
+  equipe) e por cada pessoa (os eventos em que é ator ou alvo). O membro comum vê a linha do tempo
+  por `public.team_timeline(equipe)`, que não devolve `subject_id` de terceiros e troca
+  `task_refused` e `task_unassigned` por "voltou para redistribuir", sem ator, alvo nem motivo.
 - **Nomes no quadro:** `public.team_roster(equipe)` devolve a quem vê o trabalho só o id, o nome
-  cifrado e a marca de líder dos membros vigentes e de quem aparece nas tarefas. Nome de membro já
-  é visível a todo membro no perfil público (#305); a função não traz contato, habilidades nem
-  região. A pergunta 80 (colega ver o perfil) não muda.
+  cifrado e a marca de líder dos membros vigentes e de quem aparece nas tarefas e nas missões. Nome
+  de membro já é visível a todo membro no perfil público (#305); a função não traz contato,
+  habilidades nem região. A pergunta 80 (colega ver o perfil) não muda.
 - Todo PR de permissão atualiza `supabase/tests/permissions_matrix.test.sql`, com os casos
-  negativos: outra equipe, ex-líder, membro criando para outro, aprovar a própria, escrita direta.
+  negativos: outra equipe, ex-líder, membro criando para outro, mudando prazo ou cancelando tarefa
+  alheia, aprovar a própria, membro vendo recusa de outro, escrita direta.
 
 ### 8. Evidência para medalhas (M5)
 
 - A evidência é o evento `task_approved`: sempre há quem aprovou, e não é quem fez. A tarefa que o
   membro criou para si também só vale depois dessa aprovação, e a regra da medalha pode
   distingui-la (`created_by` = responsável).
-- Medalha `mission_completed` de equipe (ADR 0007 §3): ao concluir a missão, para quem teve ao
-  menos uma tarefa aprovada nela.
+- Medalha automática **`team_mission_completed`** (ADR 0007 §3), distinta da `mission_completed`
+  do catálogo: ao concluir a missão de equipe, para quem teve ao menos uma tarefa aprovada nela.
 - Ninguém concede medalha a si mesmo (ADR 0007). **Sem ranking nem contagem de tarefas por
   pessoa** em tela de outros (ADR 0006 §6).
 
@@ -191,26 +203,17 @@ Tudo exige quem chama ativo.
   manter em dia com a tarefa, contra a decisão do gestor.
 - **Líder como papel em `role_assignments`:** entraria em `app.my_scopes()` e abriria perfil e
   contato pelas funções de acesso. A marca no vínculo basta e acaba junto com ele.
-- **Motivo de recusa em lista fechada:** dispensaria cifrar e não arriscaria dado sensível, mas
-  explica menos (pergunta 97).
+- **Motivo de recusa em texto livre:** explicaria mais, mas exigiria cifra, retenção e termo, e
+  poderia mostrar dado de saúde a um colega.
 - **Eventos no `audit_log`:** misturaria a leitura da equipe com a trilha de acesso a dados
   pessoais.
-
-## Em aberto
-
-| # | Pergunta | Padrão até a resposta |
-|---|---|---|
-| 96 | A missão do catálogo (ADR 0006) ganha outro nome na interface? | "Missão do catálogo" |
-| 97 | O motivo da recusa é texto livre ou lista fechada? | Texto livre de até 140, cifrado |
-| 98 | O porta-voz vê as missões da equipe que o apoia? | Não |
-| 99 | A coordenação acima da equipe (estado, nacional) também cria e aprova? | Sim, como na gestão da equipe |
 
 ## Consequências
 
 - (+) A equipe vê quem faz o quê e até quando; a coordenação ganha histórico confiável para
   medalhas e para montar equipes.
 - (+) Um estado só (a tarefa) para lista, quadro e linha do tempo.
-- (−) Duas coisas chamadas "missão" até a pergunta 96; os textos precisam ser claros.
+- (−) Duas coisas chamadas "missão" no código e nos ADRs; os textos precisam ser claros.
 - (−) O líder deixa de ser só um rótulo: nova dimensão na matriz de permissões.
-- (−) Dado novo: o motivo da recusa (cifrado) e o histórico de tarefas por pessoa. Aceitar este
-  ADR aprova os dois (R4); o termo de consentimento (#7) precisa citá-los.
+- (−) Dado novo: o histórico de tarefas por pessoa, com o motivo de lista das recusas. Aceitar
+  este ADR o aprova (R4); o termo de consentimento (#7) precisa citá-lo.
