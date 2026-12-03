@@ -16,6 +16,7 @@ import {
 } from "@/modules/questionnaire";
 import type { CipherContext, HouseClient } from "../types";
 import { answersContext, scoresContext, totemContext } from "./houses";
+import { withDbDigest } from "@/server/db-error";
 
 export type CoordinationCrypto = {
   decrypt(value: string, context: CipherContext): Promise<string>;
@@ -81,7 +82,7 @@ export async function readQuestionnaireResultOf(
     .select("house_key,totem_enc,totem_state,scores_enc,source,created_at")
     .eq("profile_id", personId)
     .maybeSingle();
-  if (error) throw new Error(`questionnaire_read_failed:${errorOf(error)}`);
+  if (error) throw withDbDigest(new Error(`questionnaire_read_failed:${errorOf(error)}`), error);
   const row = z.nullable(resultRow).parse(data);
   if (!row) return null;
   let totem: string | null = null;
@@ -187,7 +188,7 @@ export async function listOpenAnalysisRequests(
     .eq("status", "open")
     .order("created_at", { ascending: false })
     .limit(maxAnalysisRows + 1);
-  if (error) throw new Error(`analysis_read_failed:${errorOf(error)}`);
+  if (error) throw withDbDigest(new Error(`analysis_read_failed:${errorOf(error)}`), error);
   const all: unknown[] = Array.isArray(data) ? data : [];
   const rawRows = all.slice(0, maxAnalysisRows);
   const settled = await Promise.allSettled(rawRows.map((raw) => decryptRequest(raw, crypto, questionnaire)));
@@ -216,7 +217,7 @@ export async function readOpenAnalysisRequest(client: HouseClient, requestId: st
     .eq("id", requestId)
     .eq("status", "open")
     .maybeSingle();
-  if (error) throw new Error(`analysis_read_failed:${errorOf(error)}`);
+  if (error) throw withDbDigest(new Error(`analysis_read_failed:${errorOf(error)}`), error);
   if (data === null || data === undefined) return { status: "not_found" };
   try {
     return { status: "ok", request: await decryptRequest(data, crypto, questionnaire) };

@@ -13,6 +13,7 @@ import { onFirstLogin } from "./first-login";
 import { houseRedirect } from "./house-gate";
 import { maskEmail } from "./mask";
 import { LOGIN_PATH, SIGNOUT_PATH, WAITLIST_PATH, waitlistPageTarget } from "./routes";
+import { withDbDigest } from "@/server/db-error";
 
 // Sessão nas páginas, server actions e rotas (#9). O cliente usa a chave anon + o JWT do
 // usuário que está no cookie: a RLS continua valendo (R14).
@@ -64,7 +65,7 @@ const statusRow = z.object({ access_status: z.enum(accessStatuses) }).nullable()
 
 async function readAccessStatus(client: AuthClient, userId: string): Promise<AccessStatus | null> {
   const { data, error } = await client.from("profiles").select("access_status").eq("id", userId).maybeSingle();
-  if (error) throw new Error(`profile_read_failed:${error.code ?? "unknown"}`);
+  if (error) throw withDbDigest(new Error(`profile_read_failed:${error.code ?? "unknown"}`), error);
   return statusRow.parse(data)?.access_status ?? null;
 }
 

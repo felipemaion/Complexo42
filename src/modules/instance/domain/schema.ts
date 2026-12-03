@@ -670,6 +670,7 @@ export const instanceConfigSchema = z.strictObject({
     }),
   }),
   /** Equipes da coordenação (#28, #29). `{count}` e `{unit}` são trocados na tela. */
+  errorPage: z.strictObject({ title: text, generic: text, timeout: text, retry: text, homeLink: text, reference: text }),
   teamWork: z.strictObject({
     title: text,
     mineEmpty: text,

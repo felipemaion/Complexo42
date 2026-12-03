@@ -9,6 +9,7 @@ import { log as appLog, type Logger } from "@/server/log";
 import { detectPhotoType, photoLimits } from "../domain/photo";
 import type { ProfileDbClient } from "../types";
 import { makePhotoThumbnail } from "./photo-image";
+import { withDbDigest } from "@/server/db-error";
 
 export type PhotoDeps = {
   encrypt: typeof encryptField;
@@ -97,7 +98,7 @@ export async function loadPhoto(
   if (!parsedId.success) return null;
   const rowId = parsedId.data;
   const { data, error } = await client.from("profile_photos").select("photo_enc").eq("profile_id", rowId).maybeSingle();
-  if (error) throw new Error(`photo_read_failed:${errorCode(error)}`);
+  if (error) throw withDbDigest(new Error(`photo_read_failed:${errorCode(error)}`), error);
   const row = photoRow.safeParse(data);
   if (!row.success) return null;
   let webp: Buffer;
@@ -118,7 +119,7 @@ export async function loadPhoto(
 export async function hasOwnPhoto(client: ProfileDbClient, userId: string): Promise<boolean> {
   const rowId = uuid.parse(userId);
   const { data, error } = await client.from("profile_photos").select("profile_id").eq("profile_id", rowId).maybeSingle();
-  if (error) throw new Error(`photo_read_failed:${errorCode(error)}`);
+  if (error) throw withDbDigest(new Error(`photo_read_failed:${errorCode(error)}`), error);
   return data !== null;
 }
 

@@ -767,6 +767,15 @@ export const instance = parseInstanceConfig({
       failed: "Não deu certo agora. Tente de novo.",
     },
   },
+  // Página de erro genérica (#429). `{code}` é o código do erro, para quem for pedir ajuda.
+  errorPage: {
+    title: "Algo deu errado",
+    generic: "Não deu para carregar agora. Tente de novo em instantes.",
+    timeout: "A consulta demorou demais e foi interrompida. Tente de novo em instantes.",
+    retry: "Tentar de novo",
+    homeLink: "Ir para o início",
+    reference: "Código do erro: {code}",
+  },
   // Missões e tarefas de equipe (#431, ADR 0019). `{date}` e `{name}` são trocados na tela.
   teamWork: {
     title: "Minhas tarefas",
