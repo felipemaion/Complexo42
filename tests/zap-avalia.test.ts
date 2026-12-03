@@ -121,6 +121,21 @@ describe("scripts/zap-avalia.sh", () => {
       }
     });
 
+    // Sentinelas realistas: uma URL e um <script> quaisquer. Padrão que case com elas cobriria instância nova.
+    it("recusa padrão que casa com uma URL ou um script quaisquer", () => {
+      for (const padrao of [":", "/", "https?", "script", "\\.js", "invalid", "src="]) {
+        const r = avalia([sri([outro])], `90003\t${padrao}\tjustificativa longa o bastante\n`);
+        expect(r.codigo, padrao).toBe(2);
+        expect(r.saida, padrao).toMatch(/padrão amplo demais/);
+      }
+    });
+
+    it("as exceções atuais de security/zap-excecoes.tsv continuam aceitas", () => {
+      const lista = readFileSync("security/zap-excecoes.tsv", "utf8");
+      const r = avalia([{ pluginid: "10049", alert: "Non-Storable Content", riskcode: "0" }], lista);
+      expect(r.codigo, r.saida).toBe(0);
+    });
+
     it("aceita o * explícito e os padrões restritos da lista", () => {
       expect(avalia([sri([outro])], "90003\t*\tjustificativa longa o bastante\n").codigo).toBe(0);
       expect(avalia([sri([turnstile])], excecao).codigo).toBe(0);
