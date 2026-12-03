@@ -174,9 +174,9 @@ Tempo de execução em ms; "membro / estadual br.sp / regional br.sp.abc / nacio
 | Busca 1 habilidade (meta 500 ms) | 29.227 / 19.210 / 22.625 / 149 | 110.382 / 88.737 / 93.448 / 1.783 | **Antes do #424**: `can_view_profile` por candidato. Hoje: ≤ 29 ms com 50 mil e ≤ 484 ms com 500 mil (tabela da busca, acima) | #415, resolvida no #424 |
 | Busca 2 habilidades (E) em SP | 3.011 / 2.153 / 2.463 / 50 | 29.957 / 24.360 / 26.426 / 604 | **Antes do #424**. Hoje: ≤ 29 ms com 50 mil e ≤ 475 ms com 500 mil | #415, resolvida no #424 |
 | Casas: resultados recentes (51) e RPC de outra casa | 12.197 / 12.052 / 12.490 / 7.889 | 124.311 / 129.606 / 127.690 / 83.283 | **Antes da #416**: Seq Scan + `can_read_questionnaire_data` por linha. Hoje: ≤ 16 ms com 50 mil e ≤ 215 ms com 500 mil (índice em `created_at` e a regra em conjunto) | #416, resolvida |
-| Casas: casos abertos (51) | 403 / 416 / 415 / 265 | 4.108 / 4.276 / 4.424 / 2.726 | idem, em `house_analysis_requests` | #418 |
+| Casas: casos abertos (51) | 403 / 416 / 415 / 265 | 4.108 / 4.276 / 4.424 / 2.726 | **Antes da #418**: `can_read_questionnaire_data` por linha. Hoje, com 500 mil: ≤ 2 ms (regra em conjunto e índice dos casos abertos) | #418, resolvida |
 | Coordenação: fila de espera (50) | 1.084 / 1.119 / 1.118 / 1.120 | 11.374 / 11.509 / 11.629 / 11.725 | `can_decide_access` em cada pessoa da fila | #417 |
-| Equipes: membros de uma equipe | 4.667 / 14 / 15 / 15 | 47.282 / 15 / 46.753 / 14 | `can_manage_unit` por vínculo para quem não gere a equipe (a medida em 500 mil fica fora de `br.sp.abc`) | #418 |
+| Equipes: membros de uma equipe | 4.667 / 14 / 15 / 15 | 47.282 / 15 / 46.753 / 14 | **Antes da #418**: `can_manage_unit` por vínculo para quem não gere a equipe. Hoje, com 500 mil: 14 / 0,5 / 0,4 / 0,5 | #418, resolvida |
 | Perfil próprio, contato, habilidades, portão da casa | ≤ 0,5 | ≤ 2,4 | Index Scan pelo id (o próprio perfil não monta o conjunto da #414) | — |
 | Perfil de outra pessoa, casas e totens da página (20) | ≤ 0,2 | ≤ 0,3 | Index Scan | — |
 | Papéis dados; as minhas equipes | ≤ 1,1 | ≤ 1,3 | tabelas pequenas | — |
