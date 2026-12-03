@@ -140,6 +140,13 @@ jobs:
           # a tira do ambiente do app (R6).
           set -a; . "$RUNNER_TEMP/supabase.env"; set +a
           rm "$RUNNER_TEMP/supabase.env"
+          # Chave ou URL vazia também faz os *-live se pularem com o job verde (#468). Só o nome, nunca o valor.
+          for var in API_URL ANON_KEY SERVICE_ROLE_KEY MAILPIT_URL; do
+            if [ -z "${!var:-}" ]; then
+              echo "::error::o supabase status não trouxe $var: os testes *-live seriam pulados"
+              exit 1
+            fi
+          done
           echo "::add-mask::$SERVICE_ROLE_KEY"
           # Sem o contêiner do banco, os testes *-live se pulam (test.skip) e o job ficaria verde sem testar nada (#468).
           db=$(docker ps --filter name=supabase_db_ --format '{{.Names}}' | head -n1)
