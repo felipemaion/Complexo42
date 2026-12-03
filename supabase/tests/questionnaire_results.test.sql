@@ -7,7 +7,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(284);
+select plan(287);
 
 create temp table unit_ids (slug text primary key, id uuid not null);
 insert into unit_ids select slug, id from public.units where path::text in ('br', 'br.sp');
@@ -895,7 +895,10 @@ set local role authenticated;
 select pg_temp.login('sp_mgr');
 select throws_ok($$ select pg_temp.resolve((select id from deleg_req where who = 'p1b'), 'casa-t1', 'AB') $$, '42501', null,
   'com o papel de gestor revogado, a concessão viva NÃO deixa resolver');
-select ok(cardinality(array(select pg_temp.expected_results())) > 0, 'em conjunto, papel revogado: a regra dá linhas (o próprio resultado)');
+-- Aqui os gestores ainda têm resultado próprio (o bloco seguinte os apaga): é a única linha que sobra para o sp_mgr.
+select is(array(select pg_temp.expected_results()), array[pg_temp.person('sp_mgr')], 'em conjunto, papel revogado: a regra dá só o próprio resultado');
+select is_empty($$ select app.questionnaire_delegated_ids() $$, 'em conjunto, papel revogado: a concessão viva não delega ninguém');
+select ok(pg_temp.person('p1') not in (select profile_id from public.questionnaire_results), 'em conjunto, papel revogado: p1, com resultado em SP, some da RLS');
 select is_empty($$ select pg_temp.expected_other_house() $$, 'em conjunto, papel revogado: RPC vazia é o certo, pela regra');
 select is(pg_temp.set_diff(array(select profile_id from public.questionnaire_results), array(select pg_temp.expected_results())), 0, 'em conjunto, papel revogado com a concessão viva: mesmo conjunto na RLS');
 select is(pg_temp.set_diff(array(select profile_id from public.coordination_other_house_results(null, 201)), array(select pg_temp.expected_other_house())), 0, 'em conjunto, papel revogado com a concessão viva: mesma resposta na RPC');
@@ -910,6 +913,7 @@ select pg_temp.login('sp_mgr');
 select ok(cardinality(array(select pg_temp.expected_results())) > 0 and cardinality(array(select pg_temp.expected_other_house())) > 0, 'em conjunto, vínculo do alvo encerrado: a regra e a da RPC dão linhas');
 select is(pg_temp.set_diff(array(select profile_id from public.questionnaire_results), array(select pg_temp.expected_results())), 0, 'em conjunto, vínculo do alvo encerrado: mesmo conjunto na RLS');
 select ok(pg_temp.person('p1') not in (select profile_id from public.questionnaire_results), 'em conjunto, vínculo do alvo encerrado: a delegação não o alcança mais');
+select is(pg_temp.set_diff(array(select profile_id from public.coordination_other_house_results(null, 201)), array(select pg_temp.expected_other_house())), 0, 'em conjunto, vínculo do alvo encerrado: mesma resposta na RPC');
 reset role;
 update public.unit_members set left_at = null where id in (select id from p1_link);
 -- Limpa o que este bloco criou para os próprios gestores (eles leem o próprio resultado e pedido,
