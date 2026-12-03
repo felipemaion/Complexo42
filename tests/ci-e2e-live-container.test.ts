@@ -40,7 +40,7 @@ function roda(conteinerDoBanco: string): { codigo: number; saida: string; ambien
     const saida = execFileSync("bash", ["--noprofile", "--norc", "-eo", "pipefail", join(dir, "passo.sh")], {
       encoding: "utf8",
       stdio: ["ignore", "pipe", "pipe"],
-      env: { PATH: `${bin}:${process.env.PATH}`, RUNNER_TEMP: dir, GITHUB_ENV: ambiente },
+      env: { ...process.env, PATH: `${bin}:${process.env.PATH}`, RUNNER_TEMP: dir, GITHUB_ENV: ambiente },
     });
     return { codigo: 0, saida, ambiente: readFileSync(ambiente, "utf8") };
   } catch (e) {
