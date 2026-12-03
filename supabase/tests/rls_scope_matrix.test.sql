@@ -2,15 +2,29 @@
 -- PRIVILÉGIO de cada tabela; a permissions_matrix.test.sql confere as regras caso a caso. Aqui cada operação é EXECUTADA,
 -- como cada papel, sobre uma linha dentro e uma fora do escopo, e o resultado vem da declaração abaixo.
 --
--- Papéis (todos membros ativos, com casa aceita):
---   aluno        `aluno`, membro da equipe A (SP)
+-- Atores:
+--   aluno        membro comum da equipe A (SP): é o dono das linhas DENTRO
+--   porta_voz    colega da equipe A com o papel de porta-voz
 --   lider        líder da equipe A
---   coordenacao  gestor de SP (a equipe A está abaixo; a equipe M, de Minas, não), SEM delegação do questionário
--- Linha DENTRO: do aluno ou da equipe A. Linha FORA: de `fora`, na equipe M, ou da própria equipe M.
+--   coordenacao  gestão de SP (a equipe A está abaixo; a equipe M, de Minas, não), sem delegação do questionário
+--   delegada     gestão de SP com a delegação do questionário sobre SP (ADR 0014)
+--   nacional     gestão da raiz
+--   espera       na equipe A e na lista de espera
+--   bloqueado    na equipe A e bloqueado
+--   anon         sem sessão
+--   monitor      coordenação da equipe A
+--   coord_casa   coordenação, em SP, da casa do aluno (ADR 0011)
+-- Linha DENTRO: do aluno ou da equipe A (em role_assignments e questionnaire_data_grants, o papel da porta-voz e a
+-- concessão da delegada). Linha FORA: de `fora`, na equipe M, ou da própria equipe M.
 --
 -- Célula "dentro/fora": letras das operações que dão certo (S select, I insert, U update, D delete). O que falta é negado,
--- e negado quer dizer 42501 ou nenhuma linha: qualquer outro erro reprova. Cada operação é desfeita logo depois.
+-- e negado quer dizer nenhuma linha, a política recusando a linha nova, ou 42501 onde o ator não tem o privilégio. Onde
+-- ele tem (mesmo só em coluna), recusa do GRANT reprova: o comando testado não chegou à RLS. Qualquer outro erro reprova.
+-- Cada operação é desfeita logo depois.
 -- Falha fechado: tabela ou visão de `public` sem linha reprova, e nada de `app` pode ser alcançado direto pelo navegador.
+--
+-- FICA FORA: as funções chamadas por RPC (cada uma tem o próprio teste) e os outros esquemas (auth, storage, realtime,
+-- extensions). A matriz cobre o acesso direto às tabelas.
 begin;
 create extension if not exists pgtap with schema extensions;
 
@@ -34,7 +48,13 @@ insert into people values
   ('lider',       '00000000-0000-0000-0000-00000000b002'),
   ('coordenacao', '00000000-0000-0000-0000-00000000b003'),
   ('fora',        '00000000-0000-0000-0000-00000000b004'),
-  ('delegada',    '00000000-0000-0000-0000-00000000b005'),  -- gestão de SP com delegação do questionário (ADR 0014)
+  ('delegada',    '00000000-0000-0000-0000-00000000b005'),
+  ('porta_voz',   '00000000-0000-0000-0000-00000000b007'),
+  ('nacional',    '00000000-0000-0000-0000-00000000b008'),
+  ('espera',      '00000000-0000-0000-0000-00000000b009'),
+  ('bloqueado',   '00000000-0000-0000-0000-00000000b00a'),
+  ('monitor',     '00000000-0000-0000-0000-00000000b00b'),
+  ('coord_casa',  '00000000-0000-0000-0000-00000000b00c'),
   ('novo',        '00000000-0000-0000-0000-00000000b006');  -- alvo das concessões de papel
 
 insert into auth.users (id) select id from people;
@@ -45,6 +65,9 @@ insert into public.consent_acceptances (user_id, version) select id, 'v1' from p
 insert into public.houses (key, active) select 'casa-' || replace(name, '_', '-'), true from people;
 insert into public.house_members (profile_id, house_key, join_method, accepted_at)
 select id, 'casa-' || replace(name, '_', '-'), 'self', now() from people;
+
+update public.profiles set access_status = 'waitlisted' where id = (select id from people where name = 'espera');
+update public.profiles set access_status = 'blocked' where id = (select id from people where name = 'bloqueado');
 
 -- Os marcadores `{nome}` das declarações viram ids. Lidos como dono, antes de qualquer troca de papel (#113).
 create temp table refs (key text primary key, val text not null);
@@ -65,14 +88,18 @@ $$;
 
 insert into public.unit_members (unit_id, profile_id, member_role)
 select u.id, p.id, v.member_role
-from (values ('aluno', 'team_a', 'member'), ('lider', 'team_a', 'lead'), ('fora', 'team_m', 'member')) as v (person, unit, member_role)
+from (values ('aluno', 'team_a', 'member'), ('porta_voz', 'team_a', 'member'), ('lider', 'team_a', 'lead'),
+             ('espera', 'team_a', 'member'), ('bloqueado', 'team_a', 'member'), ('fora', 'team_m', 'member')) as v (person, unit, member_role)
 join people as p on p.name = v.person join public.units as u on u.slug = v.unit;
 
 insert into public.role_assignments (profile_id, role, unit_id)
 select p.id, v.role, u.id
-from (values ('coordenacao', 'manager', 'sp'), ('delegada', 'manager', 'sp'),
-             ('aluno', 'spokesperson', 'team_a'), ('fora', 'spokesperson', 'team_m')) as v (person, role, unit)
+from (values ('coordenacao', 'manager', 'sp'), ('delegada', 'manager', 'sp'), ('nacional', 'manager', 'br'),
+             ('porta_voz', 'spokesperson', 'team_a'), ('monitor', 'monitor', 'team_a'), ('fora', 'spokesperson', 'team_m')) as v (person, role, unit)
 join people as p on p.name = v.person join public.units as u on u.slug = v.unit;
+
+insert into public.role_assignments (profile_id, role, unit_id, house_key)
+select p.id, 'house_coordinator', u.id, 'casa-aluno' from people as p join public.units as u on u.slug = 'sp' where p.name = 'coord_casa';
 
 insert into public.questionnaire_data_grants (grantee_id, unit_id, role_assignment_id)
 select r.profile_id, r.unit_id, r.id from public.role_assignments as r join people as p on p.id = r.profile_id
@@ -109,76 +136,114 @@ insert into public.team_tasks (mission_id, unit_id, title, assignee_id, due_on) 
 insert into public.team_task_events (unit_id, mission_id, event, subject_id) select unit, row_id, 'mission_created', person from side;
 
 -- ---------------------------------------------------------------------------------------
--- A declaração. Colunas: tabela; filtro da linha dentro; filtro da linha fora (nulo: catálogo, sem linha de outra pessoa
--- nem de outra equipe); célula de cada papel; e, só onde o navegador escreve, o SET do update e o INSERT de cada lado.
--- Sem esses três, o teste tenta a escrita mais simples, que tem de ser recusada.
+-- A declaração. Colunas: tabela; filtro da linha dentro; filtro da linha fora (nulo: sem linha de outra pessoa nem de
+-- outra equipe); a célula de cada ator; e, onde o navegador escreve, o SET do update e o INSERT de cada lado (obrigatórios
+-- onde há privilégio). Sem privilégio, o teste tenta a escrita mais simples, que o GRANT tem de recusar.
+-- Quem está na espera ou bloqueado só lê o próprio perfil (MODELO_DADOS, `profiles`): nada daqui. `anon`, nada.
+-- Monitor e coordenador de casa (ADR 0002 e 0011; MODELO_DADOS, `house_members` e `audit_log`): leem os alunos do escopo
+-- ou da casa; a trilha de bloqueio é só do gestor; o coordenador de casa não vê o trabalho nem os vínculos de território.
 -- ---------------------------------------------------------------------------------------
 create temp table declared (
   tbl text primary key, dentro text not null, fora text,
-  aluno text not null, lider text not null, coordenacao text not null,
+  aluno text not null, porta_voz text not null, lider text not null, coordenacao text not null, delegada text not null,
+  nacional text not null, espera text not null, bloqueado text not null, anon text not null, monitor text not null,
+  coord_casa text not null,
   upd text, ins_dentro text, ins_fora text
 );
-insert into declared (tbl, dentro, fora, aluno, lider, coordenacao) values
-  ('access_allowlist',        $$email_hmac = repeat('a', 64)$$, $$email_hmac = repeat('f', 64)$$, '/', '/', '/'),
-  ('access_waitlist_hmac',    'profile_id = {aluno}', 'profile_id = {fora}', '/', '/', '/'),
-  ('audit_log',               $$target_id = {aluno} and event = 'member_blocked'$$, $$target_id = {fora} and event = 'member_blocked'$$, '/', '/', 'S/'),
-  ('consent_acceptances',     'user_id = {aluno}', 'user_id = {fora}', 'S/', '/', '/'),
-  ('contact_visibility',      'profile_id = {aluno}', 'profile_id = {fora}', 'S/', '/', '/'),
-  ('house_analysis_requests', 'profile_id = {aluno}', 'profile_id = {fora}', 'S/', '/', '/'),
-  ('profile_academy_years',   'profile_id = {aluno}', 'profile_id = {fora}', 'S/', '/', 'S/'),
-  ('profile_badge_prefs',     'profile_id = {aluno}', 'profile_id = {fora}', 'S/', '/', '/'),
-  ('profile_contacts',        'profile_id = {aluno}', 'profile_id = {fora}', 'S/', '/', '/'),
+insert into declared (tbl, dentro, fora, aluno, porta_voz, lider, coordenacao, delegada, nacional, espera, bloqueado, anon, monitor, coord_casa) values
+  ('access_allowlist', $$email_hmac = repeat('a', 64)$$, $$email_hmac = repeat('f', 64)$$, '/', '/', '/', '/', '/', '/', '/', '/', '/', '/', '/'),
+  ('access_waitlist_hmac', 'profile_id = {aluno}', 'profile_id = {fora}', '/', '/', '/', '/', '/', '/', '/', '/', '/', '/', '/'),
+  -- MODELO_DADOS, `audit_log`, "Quem lê": evento sobre uma pessoa, só o gestor com escopo sobre ela; ela mesma só lê
+  -- `house_accepted` e `questionnaire_consented`, e aqui o evento é `member_blocked`.
+  ('audit_log', $$target_id = {aluno} and event = 'member_blocked'$$, $$target_id = {fora} and event = 'member_blocked'$$, '/', '/', '/', 'S/', 'S/', 'S/S', '/', '/', '/', '/', '/'),
+  ('consent_acceptances', 'user_id = {aluno}', 'user_id = {fora}', 'S/', '/', '/', '/', '/', '/', '/', '/', '/', '/', '/'),
+  ('contact_visibility', 'profile_id = {aluno}', 'profile_id = {fora}', 'S/', '/', '/', '/', '/', '/', '/', '/', '/', '/', '/'),
+  -- ADR 0014: a própria pessoa, a coordenação nacional e quem ela delegou.
+  ('house_analysis_requests', 'profile_id = {aluno}', 'profile_id = {fora}', 'S/', '/', '/', '/', 'S/', 'S/S', '/', '/', '/', '/', '/'),
+  ('questionnaire_results', 'profile_id = {aluno}', 'profile_id = {fora}', 'S/', '/', '/', '/', 'S/', 'S/S', '/', '/', '/', '/', '/'),
+  ('questionnaire_consents', 'profile_id = {aluno}', 'profile_id = {fora}', 'S/', '/', '/', '/', '/', '/', '/', '/', '/', '/', '/'),
+  -- MODELO_DADOS: a concessão é lida pela coordenação nacional e por quem a recebeu.
+  ('questionnaire_data_grants', 'grantee_id = {delegada}', null, '/', '/', '/', '/', 'S/', 'S/', '/', '/', '/', '/', '/'),
+  ('profile_academy_years', 'profile_id = {aluno}', 'profile_id = {fora}', 'S/', '/', '/', 'S/', 'S/', 'S/S', '/', '/', '/', 'S/', 'S/'),
+  ('profile_badge_prefs', 'profile_id = {aluno}', 'profile_id = {fora}', 'S/', '/', '/', '/', '/', '/', '/', '/', '/', '/', '/'),
+  -- MODELO_DADOS: contato de outra pessoa só pela função auditada, nunca direto na tabela.
+  ('profile_contacts', 'profile_id = {aluno}', 'profile_id = {fora}', 'S/', '/', '/', '/', '/', '/', '/', '/', '/', '/', '/'),
   -- A miniatura é vista por todo membro ativo (#308); apagar, só a própria.
-  ('profile_photos',          'profile_id = {aluno}', 'profile_id = {fora}', 'SD/S', 'S/S', 'S/S'),
-  -- Liderar a equipe não abre perfil (ADR 0019): o nome vem só pela função da tela da equipe.
-  ('profile_skills',          'profile_id = {aluno}', 'profile_id = {fora}', 'S/', '/', 'S/'),
-  ('profiles',                'id = {aluno}', 'id = {fora}', 'S/', '/', 'S/'),
-  ('questionnaire_consents',  'profile_id = {aluno}', 'profile_id = {fora}', 'S/', '/', '/'),
-  -- A concessão só é lida por quem a recebeu e pela raiz: nenhum dos três papéis.
-  ('questionnaire_data_grants', 'grantee_id = {delegada}', null, '/', '/', '/'),
-  ('questionnaire_results',   'profile_id = {aluno}', 'profile_id = {fora}', 'S/', '/', '/'),
-  ('skill_suggestions',       'profile_id = {aluno}', 'profile_id = {fora}', 'S/', '/', '/'),
-  ('news',                    'unit_id = {team_a}', 'unit_id = {team_m}', 'S/', 'S/', '/'),
-  ('team_missions',           'unit_id = {team_a}', 'unit_id = {team_m}', 'S/', 'S/', 'S/'),
-  ('team_tasks',              'unit_id = {team_a}', 'unit_id = {team_m}', 'S/', 'S/', 'S/'),
-  ('team_task_events',        'unit_id = {team_a}', 'unit_id = {team_m}', 'S/', 'S/', 'S/'),
-  ('unit_members',            'unit_id = {team_a} and profile_id = {aluno}', 'unit_id = {team_m} and profile_id = {fora}', 'S/', '/', 'S/'),
-  -- Catálogos: todo membro lê; ninguém escreve pelo navegador.
-  ('districts',               'code = (select min(code) from public.districts)', null, 'S/', 'S/', 'S/'),
-  ('municipalities',          'code = 3304557', null, 'S/', 'S/', 'S/'),
-  ('houses',                  $$key = 'casa-aluno'$$, null, 'S/', 'S/', 'S/'),
-  ('house_transfer_window',   'is_open is not null', null, 'S/', 'S/', 'S/'),
-  ('skills',                  $$name = 'Habilidade da matriz'$$, null, 'S/', 'S/', 'S/'),
-  ('unit_types',              $$key = 'team'$$, null, 'S/', 'S/', 'S/');
+  ('profile_photos', 'profile_id = {aluno}', 'profile_id = {fora}', 'SD/S', 'S/S', 'S/S', 'S/S', 'S/S', 'S/S', '/', '/', '/', 'S/S', 'S/S'),
+  ('profile_skills', 'profile_id = {aluno}', 'profile_id = {fora}', 'S/', 'S/', '/', 'S/', 'S/', 'S/S', '/', '/', '/', 'S/', 'S/'),
+  -- ADR 0019 (alternativas: "Líder como papel" foi recusado porque abriria perfil e contato) e §7: colega, porta-voz e
+  -- líder não leem o perfil na tabela; o nome vem por `team_roster`. A coordenação lê o escopo (ADR 0002), e o porta-voz
+  -- vê nome e habilidades dos alunos do escopo, sem contato (ADR 0002, matriz de acesso; ADR 0007, "Porta-voz").
+  ('profiles', 'id = {aluno}', 'id = {fora}', 'S/', 'S/', '/', 'S/', 'S/', 'S/S', '/', '/', '/', 'S/', 'S/'),
+  ('skill_suggestions', 'profile_id = {aluno}', 'profile_id = {fora}', 'S/', '/', '/', '/', '/', 'S/S', '/', '/', '/', '/', '/'),
+  -- MODELO_DADOS, "Novidades" (#307): o membro ativo lê a da própria unidade e as de cima. Gestão sem vínculo na equipe
+  -- não a lê na tabela (a tela de gestão usa `list_managed_news`).
+  ('news', 'unit_id = {team_a}', 'unit_id = {team_m}', 'S/', 'S/', 'S/', '/', '/', '/', '/', '/', '/', '/', '/'),
+  -- ADR 0019 §7: vê o trabalho quem é da equipe e a coordenação acima dela.
+  ('team_missions', 'unit_id = {team_a}', 'unit_id = {team_m}', 'S/', 'S/', 'S/', 'S/', 'S/', 'S/S', '/', '/', '/', 'S/', '/'),
+  ('team_tasks', 'unit_id = {team_a}', 'unit_id = {team_m}', 'S/', 'S/', 'S/', 'S/', 'S/', 'S/S', '/', '/', '/', 'S/', '/'),
+  -- ADR 0019 §7: a trilha direta é da coordenação, do líder e de quem é ator ou alvo (aqui o aluno é o alvo).
+  ('team_task_events', 'unit_id = {team_a}', 'unit_id = {team_m}', 'S/', '/', 'S/', 'S/', 'S/', 'S/S', '/', '/', '/', 'S/', '/'),
+  -- MODELO_DADOS, `unit_members`, e ADR 0019: cada pessoa lê o próprio vínculo e a gestão o do escopo. Liderar não é
+  -- papel: o líder vê os nomes por `team_roster`.
+  ('unit_members', 'unit_id = {team_a} and profile_id = {aluno}', 'unit_id = {team_m} and profile_id = {fora}', 'S/', '/', '/', 'S/', 'S/', 'S/S', '/', '/', '/', 'S/', '/'),
+  -- Catálogos: todo membro ativo lê (MODELO_DADOS: "quem chama também precisa estar ativo"); ninguém escreve pelo navegador.
+  ('districts', 'code = (select min(code) from public.districts)', null, 'S/', 'S/', 'S/', 'S/', 'S/', 'S/', '/', '/', '/', 'S/', 'S/'),
+  ('municipalities', 'code = 3304557', null, 'S/', 'S/', 'S/', 'S/', 'S/', 'S/', '/', '/', '/', 'S/', 'S/'),
+  ('houses', $$key = 'casa-aluno'$$, null, 'S/', 'S/', 'S/', 'S/', 'S/', 'S/', '/', '/', '/', 'S/', 'S/'),
+  ('house_transfer_window', 'is_open is not null', null, 'S/', 'S/', 'S/', 'S/', 'S/', 'S/', '/', '/', '/', 'S/', 'S/'),
+  ('skills', $$name = 'Habilidade da matriz'$$, null, 'S/', 'S/', 'S/', 'S/', 'S/', 'S/', '/', '/', '/', 'S/', 'S/'),
+  ('unit_types', $$key = 'team'$$, null, 'S/', 'S/', 'S/', 'S/', 'S/', 'S/', '/', '/', '/', 'S/', 'S/');
 
-insert into declared values
-  ('house_members', 'profile_id = {aluno}', 'profile_id = {fora}', 'S/', '/', 'SU/', 'left_at = now()', null, null),
-  ('units', 'id = {team_a}', 'id = {team_m}', 'S/', 'S/', 'SU/', 'name = name', null, null),
-  ('profile_background', 'profile_id = {aluno}', 'profile_id = {fora}', 'SIU/', '/', 'S/', 'occupation_enc = occupation_enc',
+insert into declared (tbl, dentro, fora, aluno, porta_voz, lider, coordenacao, delegada, nacional, espera, bloqueado, anon, monitor, coord_casa, upd, ins_dentro, ins_fora) values
+  -- MODELO_DADOS, `house_members`, "Quem lê e encerra": a pessoa lê o próprio vínculo; a coordenação territorial acima lê e
+  -- encerra o aceito, nunca o próprio. Colega, porta-voz e líder não leem.
+  ('house_members', 'profile_id = {aluno}', 'profile_id = {fora}',
+    'S/', '/', '/', 'SU/', 'SU/', 'SU/SU', '/', '/', '/', 'SU/', 'SU/', 'left_at = now()', null, null),
+  -- ADR 0002 e 0005: vê a própria cadeia de unidades; a gestão renomeia no escopo.
+  ('units', 'id = {team_a}', 'id = {team_m}',
+    'S/', 'S/', 'S/', 'SU/', 'SU/', 'SU/SU', '/', '/', '/', 'SU/', 'S/', 'name = name', null, null),
+  -- Formação (#304): a pessoa grava a própria; a coordenação do escopo lê.
+  ('profile_background', 'profile_id = {aluno}', 'profile_id = {fora}',
+    'SIU/', '/', '/', 'S/', 'S/', 'S/S', '/', '/', '/', 'S/', 'S/', 'occupation_enc = occupation_enc',
     '(profile_id) values ({aluno})', '(profile_id) values ({fora})'),
-  ('role_assignments', $$profile_id = {aluno} and role = 'spokesperson'$$, $$profile_id = {fora} and role = 'spokesperson'$$,
-    'S/', '/', 'SIU/', 'revoked_at = now()',
+  -- ADR 0002: quem tem papel lê o próprio; a gestão lê, concede e revoga abaixo.
+  ('role_assignments', $$profile_id = {porta_voz} and role = 'spokesperson'$$, $$profile_id = {fora} and role = 'spokesperson'$$,
+    '/', 'S/', '/', 'SIU/', 'SIU/', 'SIU/SIU', '/', '/', '/', 'S/', '/', 'revoked_at = now()',
     $$(profile_id, role, unit_id, granted_by) values ({novo}, 'monitor', {team_a}, auth.uid())$$,
     $$(profile_id, role, unit_id, granted_by) values ({novo}, 'monitor', {team_m}, auth.uid())$$);
 
--- Uma operação como uma pessoa, sempre desfeita: `ok`, `negado` ou o erro inesperado.
-create function pg_temp.attempt(p_actor text, p_sql text) returns text language plpgsql as $$
+-- O banco concede a operação ao papel, na tabela ou em alguma coluna?
+create function pg_temp.granted(p_role text, p_tbl text, p_op text) returns boolean language sql stable as $$
+  select case p_op
+    when 'D' then has_table_privilege(p_role, t.oid, 'delete')
+    else has_table_privilege(p_role, t.oid, t.priv) or has_any_column_privilege(p_role, t.oid, t.priv) end
+  from (select ('public.' || quote_ident(p_tbl))::regclass::oid as oid,
+               case p_op when 'S' then 'select' when 'I' then 'insert' when 'U' then 'update' else 'delete' end as priv) as t
+$$;
+
+-- Uma operação como um ator, sempre desfeita: `ok`, `negado` ou o erro inesperado.
+create function pg_temp.attempt(p_actor text, p_tbl text, p_op text, p_sql text) returns text language plpgsql as $$
 declare
   actor_id text := (select val from refs where key = p_actor);
+  db_role text := case p_actor when 'anon' then 'anon' else 'authenticated' end;
+  has_grant boolean := pg_temp.granted(case p_actor when 'anon' then 'anon' else 'authenticated' end, p_tbl, p_op);
   command text := pg_temp.fill(p_sql);
   n bigint := 0;
   result text;
 begin
   begin
-    perform set_config('request.jwt.claims', json_build_object('sub', actor_id, 'role', 'authenticated')::text, true);
-    set local role authenticated;
+    perform set_config('request.jwt.claims', json_strip_nulls(json_build_object('sub', actor_id, 'role', db_role))::text, true);
+    perform set_config('role', db_role, true);
     execute command;
     get diagnostics n = row_count;
     result := case when n > 0 then 'ok' else 'negado' end;
     raise exception 'desfazer' using errcode = 'P0154';
   exception
     when sqlstate 'P0154' then null;
-    when insufficient_privilege then result := 'negado';
+    when insufficient_privilege then
+      result := case when not has_grant or sqlerrm like 'new row violates row-level security policy%' then 'negado'
+                     else 'erro 42501 com o privilégio concedido: ' || sqlerrm end;
     when others then result := 'erro ' || sqlstate || ': ' || sqlerrm;
   end;
   return result;
@@ -230,8 +295,8 @@ declare
   got text;
 begin
   for d in select * from declared order by declared.tbl loop
-    foreach actor in array array['aluno', 'lider', 'coordenacao'] loop
-      cell := case actor when 'aluno' then d.aluno when 'lider' then d.lider else d.coordenacao end;
+    foreach actor in array array['aluno', 'porta_voz', 'lider', 'coordenacao', 'delegada', 'nacional', 'espera', 'bloqueado', 'anon', 'monitor', 'coord_casa'] loop
+      cell := to_jsonb(d) ->> actor;
       foreach side_name in array array['dentro', 'fora'] loop
         w := case side_name when 'dentro' then d.dentro else d.fora end;
         continue when w is null;
@@ -242,12 +307,12 @@ begin
             -- Uma linha por pessoa: o insert é tentado com a vaga aberta, e a linha volta em seguida.
             begin
               execute pg_temp.fill(format('delete from public.profile_background where %s', w));
-              got := pg_temp.attempt(actor, command);
+              got := pg_temp.attempt(actor, d.tbl, o, command);
               raise exception 'desfazer' using errcode = 'P0155';
             exception when sqlstate 'P0155' then null;
             end;
           else
-            got := pg_temp.attempt(actor, command);
+            got := pg_temp.attempt(actor, d.tbl, o, command);
           end if;
           insert into results values (d.tbl, actor, side_name, o, case when position(o in allowed) > 0 then 'ok' else 'negado' end, got);
         end loop;
@@ -257,7 +322,7 @@ begin
 end;
 $$;
 
-select plan(6);
+select plan(8);
 
 select is_empty(
   $$ select coalesce(c.tbl, d.tbl) as tbl, case when d.tbl is null then 'sem linha na declaração' else 'não existe' end as problema
@@ -271,9 +336,17 @@ select is_empty(
   $$ select c.relname, r.role
      from pg_class as c cross join (values ('anon'), ('authenticated')) as r (role)
      where c.relnamespace = 'app'::regnamespace and c.relkind in ('r', 'p', 'v', 'm', 'f')
-       and (has_table_privilege(r.role, c.oid, 'select, insert, update, delete')
-            or has_any_column_privilege(r.role, c.oid, 'select, insert, update')) $$,
+       and (has_table_privilege(r.role, c.oid, 'select, insert, update, delete, truncate, references, trigger')
+            or has_any_column_privilege(r.role, c.oid, 'select, insert, update, references')) $$,
   'nenhuma tabela ou visão de app é alcançada direto por anon ou authenticated'
+);
+
+select is_empty(
+  $$ select tbl, 'falta o SET do update' as problema from declared where upd is null and pg_temp.granted('authenticated', tbl, 'U')
+     union all
+     select tbl, 'falta o INSERT' from declared where (ins_dentro is null or (fora is not null and ins_fora is null))
+       and pg_temp.granted('authenticated', tbl, 'I') $$,
+  'onde o navegador pode inserir ou alterar, o comando testado é declarado'
 );
 
 select is_empty('select * from pg_temp.missing_rows()', 'cada linha declarada (dentro e fora) existe');
@@ -287,14 +360,23 @@ select is_empty(
 
 select is(
   (select count(*) from results),
-  (select 12 * (count(*) + count(fora)) from declared),
-  'a matriz inteira foi executada (tabela × 3 papéis × 4 operações × dentro e fora)'
+  (select 44 * (count(*) + count(fora)) from declared),
+  'a matriz inteira foi executada (tabela × 11 atores × 4 operações × dentro e fora)'
 );
 
--- R16: cada papel tem leitura negada fora do escopo.
+-- R16: cada ator tem leitura negada fora do escopo.
 select is(
   (select count(distinct papel) from results where alvo = 'fora' and op = 'S' and obtido = 'negado'),
-  3::bigint, 'cada papel tem leitura fora do escopo negada'
+  11::bigint, 'cada ator tem leitura fora do escopo negada'
+);
+
+-- O portão (ADR 0008 §1): quem está na espera ou bloqueado lê o próprio perfil e nem o próprio vínculo de território.
+select results_eq(
+  $$ select a.actor, pg_temp.attempt(a.actor, 'profiles', 'S', 'select 1 from public.profiles where id = {' || a.actor || '}'),
+            pg_temp.attempt(a.actor, 'unit_members', 'S', 'select 1 from public.unit_members where profile_id = {' || a.actor || '}')
+     from (values ('bloqueado'), ('espera')) as a (actor) order by 1 $$,
+  $$ values ('bloqueado', 'ok', 'negado'), ('espera', 'ok', 'negado') $$,
+  'na espera ou bloqueado: só o próprio perfil'
 );
 
 select * from finish();
