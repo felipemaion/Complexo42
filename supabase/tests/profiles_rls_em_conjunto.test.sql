@@ -5,7 +5,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(20);
+select plan(28);
 
 create temp table unit_ids (slug text primary key, id uuid not null);
 insert into unit_ids select path::text, id from public.units where path::text in ('br', 'br.sp', 'br.mg');
@@ -110,6 +110,46 @@ select pg_temp.login('hc');
 select is((select count(*) from public.profiles where id = pg_temp.person('mg1'))::integer, 1, 'o coordenador vê a pessoa da casa no território');
 select pg_temp.login(null);
 select is((select count(*) from public.profiles)::integer, 0, 'sem login (sub vazio), nenhuma linha');
+
+-- Bordas, no nível da política (o que o `select` devolve como authenticated). O gatilho do perfil abre o vínculo no
+-- estado: o fixture o fecha ou apaga depois.
+reset role;
+insert into people values
+  ('spk',      '00000000-0000-0000-0000-000000000b01', 3550308), -- porta-voz de SP
+  ('sp_ended', '00000000-0000-0000-0000-000000000b02', 3550308), -- vínculo de unidade encerrado
+  ('nounit',   '00000000-0000-0000-0000-000000000b03', 3550308), -- sem vínculo de unidade
+  ('hc2',      '00000000-0000-0000-0000-000000000b04', 3550308), -- coordenador de casa com território em MG
+  ('mg_ok',    '00000000-0000-0000-0000-000000000b05', 3106200), -- casa coordenada, dentro do território
+  ('sp_out',   '00000000-0000-0000-0000-000000000b06', 3550308); -- casa coordenada, fora do território (SP)
+insert into auth.users (id, email) select id, name || '.conjunto@exemplo.invalid' from people where id::text like '%-000000000b0%';
+insert into public.profiles (id, display_name_enc, municipality_code, consent_version)
+select id, 'v1.AAAAAAAAAAAAAAAA.BBBBBBBBBBBBBBBBBBBBBB', mun, 'v1' from people where id::text like '%-000000000b0%';
+insert into public.consent_acceptances (user_id, version) select id, 'v1' from people where id::text like '%-000000000b0%' on conflict do nothing;
+update public.profiles set access_status = 'active', status = 'active', profile_completed_at = now()
+where id in (select id from people where id::text like '%-000000000b0%');
+insert into public.houses (key, active) select 'c-' || id::text, true from people where id::text like '%-000000000b0%' on conflict do nothing;
+insert into public.house_members (profile_id, house_key, join_method, accepted_at)
+select id, 'c-' || id::text, 'self', now() from people where id::text like '%-000000000b0%' on conflict do nothing;
+insert into public.profile_skills (profile_id, skill_id) select p.id, sk.id from people as p cross join sk where p.id::text like '%-000000000b0%';
+update public.unit_members set left_at = now() where profile_id = pg_temp.person('sp_ended') and left_at is null;
+delete from public.unit_members where profile_id = pg_temp.person('nounit');
+insert into public.role_assignments (profile_id, role, unit_id) values (pg_temp.person('spk'), 'spokesperson', pg_temp.unit('br.sp'));
+insert into public.role_assignments (profile_id, role, unit_id, house_key)
+select pg_temp.person('hc2'), 'house_coordinator', pg_temp.unit('br.mg'), 'c-' || pg_temp.person(t)::text from unnest(array['mg_ok', 'sp_out']) as t;
+insert into all_profiles select id from people where id::text like '%-000000000b0%';
+set local role authenticated;
+
+select pg_temp.login('spk');
+select is(pg_temp.rls_differences(), 0, 'porta-voz: a RLS devolve o conjunto de can_view_profile');
+select is((select count(*) from public.profiles where id = pg_temp.person('sp1'))::integer, 1, 'o porta-voz de SP vê quem é de SP');
+select pg_temp.login('sp_mgr');
+select is(pg_temp.rls_differences(), 0, 'gestor de SP com vínculo encerrado e pessoa sem unidade: a RLS devolve o conjunto');
+select is((select count(*) from public.profiles where id = pg_temp.person('sp_ended'))::integer, 0, 'vínculo de unidade encerrado não conta');
+select is((select count(*) from public.profile_skills where profile_id = pg_temp.person('nounit'))::integer, 0, 'pessoa sem unidade não aparece (nem as habilidades) para o gestor de estado');
+select pg_temp.login('hc2');
+select is(pg_temp.rls_differences(), 0, 'coordenador de casa nas bordas: a RLS devolve o conjunto');
+select is((select count(*) from public.profiles where id = pg_temp.person('mg_ok'))::integer, 1, 'a casa coordenada dentro do território aparece');
+select is((select count(*) from public.profiles where id = pg_temp.person('sp_out'))::integer, 0, 'a casa coordenada fora do território não aparece');
 
 reset role;
 select * from finish();
