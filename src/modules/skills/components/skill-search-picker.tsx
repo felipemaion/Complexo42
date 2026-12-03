@@ -1,6 +1,6 @@
 "use client";
 // Autocomplete de habilidades da busca (#23, #406): digita e escolhe de uma lista que também acha sinônimos e grupos, com o termo destacado (sem caixa e
-// sem acento, como no banco). As escolhidas viram `h` no formulário GET (a busca fica na URL). Teclado: setas
+// sem acento, como no banco). As escolhidas viram `h` no formulário (e depois ficam na URL). Teclado: setas
 // movem, Enter escolhe, Esc fecha; no celular, itens grandes. No máximo `max` escolhidas.
 import { useId, useMemo, useState } from "react";
 import { matchSkill } from "../domain/skill-browse";
