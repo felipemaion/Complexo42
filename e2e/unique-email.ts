@@ -1,6 +1,21 @@
-import { randomUUID } from "node:crypto";
+// E-mails e telefones fictícios dos E2E. Tudo aleatório: derivado do relógio, o valor se repetia entre workers e
+// tentativas. `tests/e2e-unique-email.test.ts` recusa e-mail ou telefone montado fora daqui.
+import { randomInt, randomUUID } from "node:crypto";
 
-/** E-mail fictício que não colide entre workers, projetos ou execuções (o `Date.now()` colidia). */
-export function uniqueEmail(prefix: string): string {
-  return `${prefix}.${randomUUID().slice(0, 8)}@exemplo.org`;
-}
+/** Domínio reservado (RFC 2606): nunca entrega a ninguém, o mesmo do seed em volume. */
+export const testEmailDomain = "exemplo.invalid";
+
+/** Como o cabeçalho mascara o domínio acima (`e***.invalid`). */
+export const maskedDomain = `${testEmailDomain[0]}***.${testEmailDomain.split(".").pop()}`;
+
+/** E-mail fixo, para quando o teste não cria conta. */
+export const exampleEmail = (local: string): string => `${local}@${testEmailDomain}`;
+
+/** E-mail que não colide entre workers, projetos ou execuções. */
+export const uniqueEmail = (prefix: string): string => exampleEmail(`${prefix}.${randomUUID().slice(0, 8)}`);
+
+/** `length` dígitos aleatórios (até 14), com zeros à esquerda. */
+export const uniqueDigits = (length: number): string => String(randomInt(10 ** length)).padStart(length, "0");
+
+/** Celular na faixa reservada do projeto: DDD 11, 900 + 6 dígitos (a mesma família dos seeds). */
+export const uniquePhone = (): string => `11 900${uniqueDigits(6)}`;

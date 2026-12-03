@@ -2,6 +2,7 @@ import { expect, test, type Browser, type Page } from "@playwright/test";
 import { acceptTermIfAsked } from "./accept-term";
 import { chooseCity } from "./choose-city";
 import { giveHouse } from "./give-house";
+import { uniqueEmail, uniquePhone } from "./unique-email";
 
 // Redes sociais (#17). Sem Supabase (o CI): só a proteção da rota. Com o Supabase local, o fluxo
 // real: a pessoa se cadastra pondo links, um `javascript:` é recusado só naquela caixa, o banco
@@ -25,9 +26,8 @@ test.describe("redes sociais com o Supabase local", () => {
   test.skip(!LIVE, "precisa do Supabase local e das chaves locais (ver o topo do arquivo)");
   test.describe.configure({ mode: "serial" });
 
-  const run = Date.now();
-  const email = `redes.${run}@exemplo.org`;
-  const phone = `11 9${String(run).slice(-8)}`;
+  const email = uniqueEmail("redes");
+  const phone = uniquePhone();
   let profileId = "";
   let page: Page;
 

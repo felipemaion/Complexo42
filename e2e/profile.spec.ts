@@ -1,6 +1,7 @@
 import { expect, test, type APIRequestContext, type Browser, type Page } from "@playwright/test";
 import { acceptTermIfAsked } from "./accept-term";
 import { chooseCity } from "./choose-city";
+import { uniqueEmail, uniquePhone } from "./unique-email";
 
 // Formulário do perfil (#12). Sem Supabase (job "E2E" do CI): só a proteção da rota. Com o Supabase local
 // e o Mailpit (como em e2e/auth-live.spec.ts), o fluxo real: entrar, cair no formulário, máscara,
@@ -25,11 +26,10 @@ test.describe("formulário com o Supabase local", () => {
   test.skip(!LIVE, "precisa do Supabase local e do Mailpit (ver o topo do arquivo)");
   test.describe.configure({ mode: "serial" });
 
-  const run = Date.now();
-  const emailA = `perfil.a.${run}@exemplo.org`;
-  const emailB = `perfil.b.${run}@exemplo.org`;
+  const emailA = uniqueEmail("perfil.a");
+  const emailB = uniqueEmail("perfil.b");
   // Número fictício, diferente a cada execução (o banco recusa o mesmo WhatsApp duas vezes).
-  const phone = `11 9${String(run).slice(-8)}`;
+  const phone = uniquePhone();
 
   async function latestLink(request: APIRequestContext, to: string, after: number): Promise<string> {
     for (let i = 0; i < 40; i++) {

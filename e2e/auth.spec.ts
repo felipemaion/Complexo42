@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { exampleEmail, testEmailDomain } from "./unique-email";
 
 // Login (#9). No job "E2E" do CI, sem Supabase, o Auth aponta para um endereço sem serviço
 // (playwright.config.ts). O fluxo real do link mágico está em e2e/auth-live.spec.ts (job "E2E
@@ -58,7 +59,7 @@ test.describe("login", () => {
     test.skip(!loaded, "script do Turnstile inacessível (sem rede)");
     const token = page.locator('input[name="cf-turnstile-response"]');
     await expect(token).not.toHaveValue("", { timeout: 20_000 });
-    await page.getByLabel("Seu e-mail").fill("pessoa.teste@exemplo.org");
+    await page.getByLabel("Seu e-mail").fill(exampleEmail("pessoa.teste"));
     await page.getByRole("button", { name: "Receber link por e-mail" }).click();
     await expect(page).toHaveURL(/enviado=1/);
     await expect(page.getByRole("main").getByRole("status")).toHaveText(/Se este e-mail puder entrar/);
@@ -113,13 +114,13 @@ test.describe("login", () => {
 
   test("e-mail: resposta neutra mesmo com o Auth fora do ar; e-mail fora da tela e da URL (M4)", async ({ page }) => {
     test.skip(LIVE, "precisa do Auth fora do ar");
-    const email = "pessoa.teste@exemplo.org";
+    const email = exampleEmail("pessoa.teste");
     await page.goto("/entrar");
     await page.getByLabel("Seu e-mail").fill(email);
     await page.getByRole("button", { name: "Receber link por e-mail" }).click();
     await expect(page).toHaveURL(/enviado=1/);
     await expect(page.getByRole("main").getByRole("status")).toHaveText(/Se este e-mail puder entrar/);
-    expect(page.url()).not.toContain("exemplo.org");
+    expect(page.url()).not.toContain(testEmailDomain);
     await expect(page.getByRole("main")).not.toContainText(email);
     await expect(page.getByLabel("Seu e-mail")).toHaveValue("");
   });

@@ -2,6 +2,7 @@ import { expect, test, type Browser, type Page } from "@playwright/test";
 import { acceptTermIfAsked } from "./accept-term";
 import { chooseCity } from "./choose-city";
 import { giveHouse } from "./give-house";
+import { uniqueEmail, uniquePhone } from "./unique-email";
 
 // "Baixar meus dados" (#20). Sem Supabase (job "E2E" do CI): só a proteção da rota. Com o Supabase local,
 // o fluxo real: duas pessoas se cadastram, são liberadas e cada uma baixa o próprio arquivo,
@@ -27,8 +28,7 @@ test.describe("quem está em espera baixa os próprios dados (#130)", () => {
 
   test("em /espera o botão baixa só o arquivo da própria pessoa, sem liberar o acesso", async ({ browser, baseURL }) => {
     test.setTimeout(90_000);
-    const run = Date.now();
-    const me = { email: `espera.dados.${run}@exemplo.org`, name: "Pessoa Em Espera", phone: `11 9${String(run).slice(-8)}`, city: "São Paulo" };
+    const me = { email: uniqueEmail("espera.dados"), name: "Pessoa Em Espera", phone: uniquePhone(), city: "São Paulo" };
     const link = await (
       await fetch(`${API}/auth/v1/admin/generate_link`, {
         method: "POST",
@@ -67,10 +67,9 @@ test.describe("download com o Supabase local", () => {
   test.skip(!LIVE, "precisa do Supabase local e da chave de serviço local (ver o topo do arquivo)");
   test.describe.configure({ mode: "serial" });
 
-  const run = Date.now();
   const people = {
-    a: { email: `dados.a.${run}@exemplo.org`, name: "Pessoa Exporta A", phone: `11 9${String(run).slice(-8)}`, city: "São Paulo" },
-    b: { email: `dados.b.${run}@exemplo.org`, name: "Pessoa Exporta B", phone: `11 9${String(run + 1).slice(-8)}`, city: "Osasco" },
+    a: { email: uniqueEmail("dados.a"), name: "Pessoa Exporta A", phone: uniquePhone(), city: "São Paulo" },
+    b: { email: uniqueEmail("dados.b"), name: "Pessoa Exporta B", phone: uniquePhone(), city: "Osasco" },
   };
   const pages: Partial<Record<keyof typeof people, Page>> = {};
   const e164 = (typed: string) => `+55${typed.replace(/\D/g, "")}`;

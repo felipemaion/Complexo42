@@ -28,9 +28,12 @@ describe("helper dos E2E", () => {
 const forbidden: readonly [string, RegExp][] = [
   ["e-mail montado à mão num template", /\$\{[^}]+\}[\w.-]*@[\w-]+\.[a-z]+/],
   ["e-mail montado por concatenação", /\+\s*["'`]@[\w-]+\.[a-z]+/],
-  ["domínio de e-mail fora do helper", /@(exemplo|example)\.[a-z]+/],
+  ["domínio de e-mail fora do helper", /@(exemplo|example|e\*\*\*)\.[a-z]+/],
   ["telefone montado à mão", /\b\d{2} 9\d{0,4}\$\{|\+55\d{2}9\d{0,4}\$\{/],
 ];
+
+/** A única exceção: a consulta às contas do seed em volume, cujo endereço é do script do seed. */
+const seedAccounts = "'vol-%@";
 
 describe("guarda dos E2E", () => {
   const files = readdirSync("e2e").filter((file) => file.endsWith(".ts") && file !== "unique-email.ts");
@@ -39,7 +42,7 @@ describe("guarda dos E2E", () => {
     const offenders = files.flatMap((file) =>
       readFileSync(`e2e/${file}`, "utf8")
         .split("\n")
-        .flatMap((line, n) => (pattern.test(line) ? [`${file}:${n + 1}`] : [])),
+        .flatMap((line, n) => (pattern.test(line) && !line.includes(seedAccounts) ? [`${file}:${n + 1}`] : [])),
     );
     expect(offenders).toEqual([]);
   });
