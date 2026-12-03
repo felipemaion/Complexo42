@@ -278,8 +278,64 @@ test("o quadro: cada um move só o que pode, pelo teclado; \"só as minhas\"; fo
   await card(lead, "delivered", "Montar as bancas").getByRole("button", { name: /^Aprovar/ }).click();
   await expect(card(lead, "approved", "Montar as bancas")).toHaveCount(1);
 
+  // O filtro também passa no axe; a coordenação, sem ser membro, vê o quadro e conduz.
+  await member.goto(`${boardUrl}?minhas=1`);
+  await expectAccessible(member, "quadro só com as minhas");
+  const manager = await session(browser, root);
+  await manager.goto(boardUrl);
+  await expect(card(manager, "todo", "Falar com a prefeitura")).toHaveCount(1);
+  await expect(card(manager, "todo", "Falar com a prefeitura").getByRole("button")).toHaveCount(0);
+  await make("Pendurar a faixa", beto.id);
+  expect((await rpcAs(beto, "start_team_task", { p_task: await taskId(missionUuid, "Pendurar a faixa") })).ok).toBe(true);
+  expect((await rpcAs(beto, "deliver_team_task", { p_task: await taskId(missionUuid, "Pendurar a faixa") })).ok).toBe(true);
+  await manager.reload();
+  await card(manager, "delivered", "Pendurar a faixa").getByRole("button", { name: /^Aprovar/ }).click();
+  await expect(card(manager, "approved", "Pendurar a faixa")).toHaveCount(1);
+
   const outsider = await session(browser, fora);
   expect((await outsider.goto(boardUrl))?.status()).toBe(404);
+});
+
+async function taskId(mission: string, title: string): Promise<string> {
+  const [row] = await (await admin(`/rest/v1/team_tasks?mission_id=eq.${mission}&title=eq.${encodeURIComponent(title)}&select=id`)).json();
+  return row.id;
+}
+
+const entry = (page: Page, label: string) => page.getByTestId("timeline-item").filter({ hasText: label });
+
+test("a linha do tempo: a líder vê a recusa e o motivo; o membro só vê que voltou para redistribuir", async ({ browser }) => {
+  test.setTimeout(240_000);
+  const root = await createPerson("tempo.raiz");
+  await makeManager(root.id, "br");
+  const ana = await createPerson("tempo.ana", PARENT_PATH);
+  const beto = await createPerson("tempo.beto", PARENT_PATH);
+  const caio = await createPerson("tempo.caio", PARENT_PATH);
+  const fora = await createPerson("tempo.fora", PARENT_PATH);
+  const teamId = (await (await rpcAs(root, "create_team", { p_parent: await unitId(PARENT_PATH), p_name: `Equipe do tempo ${Date.now()}` })).json()) as string;
+  expect((await rpcAs(root, "add_team_members", { p_team: teamId, p_profiles: [ana.id, beto.id, caio.id] })).ok).toBe(true);
+  expect((await rpcAs(root, "set_team_lead", { p_team: teamId, p_profile: ana.id })).ok).toBe(true);
+  const missionUuid = (await (await rpcAs(ana, "create_team_mission", { p_team: teamId, p_title: "Sarau", p_description: null, p_owner: ana.id, p_due: "2027-03-10" })).json()) as string;
+  const task = (await (await rpcAs(ana, "create_team_task", { p_mission: missionUuid, p_title: "Chamar músicos", p_description: null, p_assignee: caio.id, p_due: "2027-03-01" })).json()) as string;
+  expect((await rpcAs(ana, "set_team_task_due", { p_task: task, p_due: "2027-03-05" })).ok).toBe(true);
+  expect((await rpcAs(caio, "refuse_team_task", { p_task: task, p_reason: "no_time" })).ok).toBe(true);
+  const url = `/tarefas/equipes/${teamId}/linha-do-tempo`;
+
+  const lead = await session(browser, ana);
+  await lead.goto(`/tarefas/equipes/${teamId}`);
+  await lead.getByRole("link", { name: "Linha do tempo" }).click();
+  await expect(entry(lead, "Tarefa recusada")).toContainText("Motivo: Sem tempo no prazo");
+  await expect(entry(lead, "Prazo da tarefa mudou")).toContainText("de 01/03/2027 para 05/03/2027");
+
+  const member = await session(browser, beto);
+  await member.goto(`${url}?missao=${missionUuid}`);
+  await expect(entry(member, "Voltou para redistribuir")).toHaveCount(1);
+  await expect(entry(member, "Voltou para redistribuir")).not.toContainText(/Por |Sobre |Motivo/);
+  await expect(member.getByText("Tarefa recusada")).toHaveCount(0);
+  await expect(member.getByText("Sem tempo no prazo")).toHaveCount(0);
+  await expectAccessible(member, "linha do tempo, membro");
+
+  const outsider = await session(browser, fora);
+  expect((await outsider.goto(url))?.status()).toBe(404);
 });
 
 async function missionId(teamId: string): Promise<string> {
