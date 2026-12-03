@@ -112,6 +112,20 @@ describe("scripts/zap-avalia.sh", () => {
       expect(avalia([sri([turnstile], "3")], excecao).codigo).toBe(1);
     });
 
+    // Revisão do #463: padrão que casa com tudo vira "aceita tudo" sem ninguém notar.
+    it("recusa padrão que casa com a string vazia ou com uma string qualquer", () => {
+      for (const padrao of [".*", "turnstile|", "x?", "(?:)", "^", ".+", ".", "[\\s\\S]+"]) {
+        const r = avalia([sri([outro])], `90003\t${padrao}\tjustificativa longa o bastante\n`);
+        expect(r.codigo, padrao).toBe(2);
+        expect(r.saida, padrao).toMatch(/padrão amplo demais/);
+      }
+    });
+
+    it("aceita o * explícito e os padrões restritos da lista", () => {
+      expect(avalia([sri([outro])], "90003\t*\tjustificativa longa o bastante\n").codigo).toBe(0);
+      expect(avalia([sri([turnstile])], excecao).codigo).toBe(0);
+    });
+
     it("recusa padrão que não é expressão regular válida", () => {
       expect(avalia([sri([turnstile])], "90003\t(turnstile\tjustificativa longa o bastante\n").codigo).toBe(2);
     });
