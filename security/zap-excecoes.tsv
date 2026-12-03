@@ -1,0 +1,3 @@
+# Exceções do ZAP baseline no staging (#157), lidas por scripts/zap-avalia.sh.
+# Formato: <pluginid ou alertRef><TAB><justificativa>. O pluginid cobre todos os sub-alertas da regra; o
+# alertRef (ex.: 10055-6) só aquele. Toda linha precisa de justificativa; revisar a lista a cada pentest (TESTES.md §4).
