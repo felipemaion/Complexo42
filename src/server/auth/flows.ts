@@ -7,7 +7,7 @@
 import { z } from "zod";
 import { log } from "@/server/log";
 import { classifyAuthError, type AuthApiError, type AuthErrorCode } from "./errors";
-import { CALLBACK_PATH, PASSWORD_PATH, safeNextPath } from "./routes";
+import { CALLBACK_PATH, EMAIL_CHANGE_PENDING_PATH, PASSWORD_PATH, safeNextPath } from "./routes";
 
 type UserResult = Promise<{ data: { user: { id: string } | null }; error: AuthApiError }>;
 
@@ -24,10 +24,10 @@ export type AuthApi = {
 
 export type FlowResult<T = object> = ({ ok: true } & T) | { ok: false; error: AuthErrorCode };
 
-// Tipos de link que o GoTrue manda por e-mail (supabase/templates/): o mesmo modelo serve ao
-// link de quem já tem conta (magiclink), ao primeiro acesso (signup/confirmação) e à
-// recuperação de senha (recovery, ADR 0018), que termina na página da senha.
-export const otpTypes = ["email", "magiclink", "signup", "recovery"] as const;
+// Tipos de link que o GoTrue manda por e-mail (email-templates.ts e supabase/templates/): entrada e primeiro acesso
+// (email, magiclink, signup), recuperação de senha (recovery, ADR 0018, termina na página da senha), convite (invite) e
+// troca de e-mail (email_change).
+export const otpTypes = ["email", "magiclink", "signup", "recovery", "invite", "email_change"] as const;
 export type OtpType = (typeof otpTypes)[number];
 
 const emailSchema = z.string().trim().toLowerCase().max(254).pipe(z.email());
@@ -102,11 +102,16 @@ export async function exchangeCode(auth: AuthApi, params: URLSearchParams): Prom
  * "Entrar" da página intermediária: um GET (pré-visualização do e-mail, antivírus) não gasta o
  * token, e ninguém é logado na conta de outra pessoa só por abrir um link (M1/M5).
  */
-export async function confirmMagicLink(auth: AuthApi, raw: { token_hash: unknown; type: unknown }): Promise<FlowResult<{ next: string; userId: string }>> {
+export async function confirmMagicLink(auth: AuthApi, raw: { token_hash: unknown; type: unknown }): Promise<FlowResult<{ next: string; userId: string | null }>> {
   const params = magicLinkParamsSchema.safeParse(raw);
   if (!params.success) return { ok: false, error: "failed" };
   const { data, error } = await auth.verifyOtp(params.data);
-  if (error || !data.user) {
+  // Troca de e-mail com confirmação dupla: o primeiro dos dois links é aceito sem sessão nem pessoa. `userId` nulo.
+  if (!error && params.data.type === "email_change" && !data.user?.id) {
+    log.info("auth_email_change_half_confirmed");
+    return { ok: true, next: EMAIL_CHANGE_PENDING_PATH, userId: null };
+  }
+  if (error || !data.user?.id) {
     log.warn("auth_confirm_failed", { status: error?.status, code: error?.code });
     return { ok: false, error: error ? classifyAuthError(error) : "failed" };
   }

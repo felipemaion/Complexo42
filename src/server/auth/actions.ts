@@ -77,6 +77,8 @@ async function magicLinkDestination(params: ReturnType<typeof takeMagicLink>): P
     const client = await requestAuthClient(config);
     const result = await confirmMagicLink(client.auth, params ?? { token_hash: null, type: null });
     if (!result.ok) return loginWith(`erro=${result.error}`);
+    // Sem pessoa (metade da troca de e-mail) não há sessão nem portão a passar.
+    if (result.userId === null) return result.next;
     // Portão de acesso (lista de autorizados, #26) antes de seguir.
     return (await accessRedirect(client, result.userId)) ?? result.next;
   } catch (err) {

@@ -95,6 +95,7 @@ export const instanceConfigSchema = z.strictObject({
     confirmTitle: text,
     confirmMessage: text,
     confirmButton: text,
+    emailChangePending: text,
     /** Mensagens por código de erro. A tela só mostra códigos conhecidos, nunca texto da URL. */
     errors: z.strictObject({
       invalid_email: text,

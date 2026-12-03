@@ -36,6 +36,8 @@ clones e robôs que varrem o GitHub.
 4. **Peça ao suporte do GitHub** para remover as cópias em cache e as referências de PR, que o
    force-push não apaga. Forks já feitos ficam com o dado.
 5. **O gitleaks e o GitGuardian no CI** existem para que isso não chegue à `main`.
+   - Gitleaks vermelho num PR com segredo real é o passo 1, **na hora**: tirar o commit com
+     force-push não basta, porque ele continua acessível no GitHub pelo SHA.
 
 ### No banco (registro com dado que não deveria estar lá)
 
@@ -45,7 +47,7 @@ clones e robôs que varrem o GitHub.
    - Num incidente, a migration desliga o trigger que protege o log, apaga ou mascara a linha e
      religa o trigger, tudo na mesma transação.
    - A própria migration fica registrada no repositório como prova do que foi feito.
-3. **Backups:** o dado continua nos backups cifrados até eles expirarem, em até cerca de 35 dias
-   (7 diários e 4 semanais). Se o dado for grave, apague também os backups afetados, no servidor
-   e no destino externo, e faça um backup novo, limpo.
+3. **Backups:** o dado continua nos backups cifrados até eles expirarem: a cópia mais antiga tem
+   menos de 4 semanas (7 diárias e 4 semanais). Se o dado for grave, apague também os backups
+   afetados, no servidor e no destino externo, e faça um backup novo, limpo.
 4. **Avalie** com a coordenação a comunicação aos titulares e à ANPD (LGPD, art. 48).
