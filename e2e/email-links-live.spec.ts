@@ -1,6 +1,8 @@
 import { execFileSync } from "node:child_process";
 import { expect, test, type APIRequestContext, type Browser } from "@playwright/test";
-import { uniqueEmail } from "./unique-email";
+import { acceptTermIfAsked } from "./accept-term";
+import { chooseCity } from "./choose-city";
+import { uniqueEmail, uniquePhone } from "./unique-email";
 
 // Os links de e-mail que não saem da tela do app (#450): convite e troca de e-mail, com o GoTrue de verdade enviando e o
 // Mailpit recebendo, sem JavaScript. Entrada e recuperação estão em auth-live e password-live. Confere também que o log
@@ -76,6 +78,25 @@ test("convite: o link do e-mail entra pelo /auth/confirmar (#450)", async ({ bro
   await context.close();
 });
 
+test("convite não fura a lista de autorizados: quem não está nela fica em espera (#26, #450)", async ({ browser, request, baseURL }) => {
+  test.setTimeout(60_000);
+  const { link } = await invite(request);
+  const context = await browser.newContext({ baseURL });
+  const page = await context.newPage();
+  const url = new URL(link);
+  await page.goto(`${url.pathname}${url.search}`);
+  await page.getByRole("button", { name: "Entrar" }).click();
+  await acceptTermIfAsked(page);
+  await page.getByLabel("Seu nome").fill("Pessoa Convidada Fora Da Lista");
+  await page.getByLabel("Seu WhatsApp, com DDD").fill(uniquePhone());
+  await chooseCity(page, "São Paulo");
+  await page.getByRole("button", { name: "Salvar meus dados" }).click();
+  await expect(page).toHaveURL(`${baseURL}/espera`);
+  await page.goto("/inicio");
+  await expect(page).toHaveURL(`${baseURL}/espera`);
+  await context.close();
+});
+
 test("troca de e-mail: o primeiro link avisa que falta o outro, e o segundo conclui (#450)", async ({ browser, request, baseURL }) => {
   const [before, after] = [uniqueEmail("troca.antes"), uniqueEmail("troca.depois")];
   const password = `Troca-${Date.now()}-teste-longa`;
@@ -103,6 +124,6 @@ test("o log do GoTrue não grava o token dos links, nem na query nem no referer 
   const logs = execFileSync("sh", ["-c", `docker logs ${JSON.stringify(container)} 2>&1`], { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
   // Controle: o log tem as conferências de link; sem isto a ausência abaixo não provaria nada.
   expect(logs).toContain('"path":"/verify"');
-  expect(tokens.length).toBeGreaterThanOrEqual(3);
+  expect(tokens.length).toBeGreaterThanOrEqual(4);
   for (const token of tokens) expect(logs.includes(token), `token no log: ${token.slice(0, 6)}…`).toBe(false);
 });

@@ -335,7 +335,7 @@ desligado), e o callback de OAuth **customizado** (`external.go:711`, prefixo
 > na chave é `<SITE_URL>/auth/v1/callback`.
 
 Os modelos do app não usam esse link (ver "E-mails em português"). As quatro linhas ficam para o caso de o GoTrue cair no
-modelo padrão dele, que usa. Nada disso aparece em teste: esse link só é montado com o GoTrue de verdade
+modelo padrão dele (app fora do ar), que usa; nesse caminho o token passa pelo Kong, e a máscara do log de acesso (#454) o cobre. Nada disso aparece em teste: esse link só é montado com o GoTrue de verdade
 enviando e-mail. Então o CI trava as cinco linhas.
 
 > **Barra final no `SITE_URL` envenena as duas coisas.** Com
