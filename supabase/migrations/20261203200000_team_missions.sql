@@ -780,6 +780,8 @@ as $$
 declare
   team uuid;
 begin
+  -- Mesma ordem de travas das funções de tarefa: primeiro os vínculos, depois missões e tarefas.
+  perform 1 from public.unit_members as m where m.profile_id = old.id for update;
   for team in
     select k.unit_id from public.team_tasks as k where k.assignee_id = old.id
     union

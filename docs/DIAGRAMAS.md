@@ -535,9 +535,69 @@ erDiagram
     }
 ```
 
+### 5.6 Missões e tarefas de equipe (ADR 0019)
+
+Escrita só por funções; `team_task_events` não tem FK (guarda uuid soltos) e só aceita inserção.
+
+```mermaid
+erDiagram
+    team_missions {
+        uuid id PK
+        uuid unit_id FK "equipe"
+        text title "3 a 120, texto puro"
+        text description "até 1000"
+        uuid owner_id FK "responsável; nulo se saiu"
+        date due_on
+        text status "open, completed ou cancelled"
+        uuid created_by FK
+        timestamptz created_at
+        timestamptz closed_at
+    }
+    team_tasks {
+        uuid id PK
+        uuid mission_id FK
+        uuid unit_id FK "a mesma equipe da missão"
+        text title "3 a 120, texto puro"
+        text description "até 500"
+        uuid assignee_id FK "nulo = para redistribuir"
+        uuid assigned_by FK "quem distribuiu"
+        uuid created_by FK
+        date due_on
+        text status "todo, doing, delivered, approved ou cancelled"
+        timestamptz delivered_at
+        uuid approved_by FK
+        timestamptz approved_at
+        timestamptz created_at
+    }
+    team_task_events {
+        bigint id PK "append-only: sem UPDATE nem DELETE"
+        uuid unit_id
+        uuid mission_id
+        uuid task_id
+        text event
+        uuid actor_id
+        uuid subject_id
+        date old_due_on
+        date new_due_on
+        text refusal_reason "só em task_refused"
+        timestamptz created_at
+    }
+    units {
+        uuid id PK
+    }
+    profiles {
+        uuid id PK
+    }
+    units ||--o{ team_missions : "equipe"
+    team_missions ||--o{ team_tasks : "tarefas"
+    profiles |o--o{ team_missions : "responsável"
+    profiles |o--o{ team_tasks : "responsável"
+```
+
 ## O que ainda não existe
 
-- Missões, tarefas e quadro de equipe: só o ADR 0019 (aceito); entram no §5 com a migration.
+- Telas de missões de equipe ("minhas tarefas", quadro e linha do tempo): o banco existe (§5.6); as telas estão nas
+  issues #431 a #433 e a medalha em #434.
 - Colegas verem o perfil uns dos outros: hoje não veem; decisão de produto na pergunta 80 de
   [`PERGUNTAS_STAKEHOLDER.md`](PERGUNTAS_STAKEHOLDER.md).
 - Núcleos, cargos internos, reuniões e presença: só o ADR 0013 (aceito), nas issues #168 a

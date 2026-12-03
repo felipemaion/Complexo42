@@ -47,6 +47,15 @@ const rows: OwnDataRows = {
 
     updated_at: "2026-11-19T12:30:00+00:00",
   },
+  team_tasks: [
+    { team: "Equipe 1", mission: "Mutirão", title: "Imprimir listas", description: null, due_on: "2026-12-10", status: "approved", created_at: "2026-11-27T10:00:00+00:00", delivered_at: "2026-11-28T10:00:00+00:00", approved_at: "2026-11-29T10:00:00+00:00" },
+  ],
+  team_missions: [
+    { team: "Equipe 1", title: "Mutirão", description: "Praça", due_on: "2026-12-20", status: "open", created_at: "2026-11-27T09:00:00+00:00", closed_at: null },
+  ],
+  team_events: [
+    { team: "Equipe 1", event: "task_refused", by_you: true, about_you: true, old_due_on: null, new_due_on: null, refusal_reason: "no_time", created_at: "2026-11-27T11:00:00+00:00" },
+  ],
   academy_years: [
     { year_enc: "enc:ano2021", state: "approved", decided_at: "2026-11-25T10:00:00+00:00" },
     { year_enc: "enc:ano2023", state: "refused", decided_at: "2026-11-26T10:00:00+00:00" },
@@ -152,7 +161,7 @@ const build = (over: Partial<Parameters<typeof buildOwnDataExport>[0]> = {}) =>
 describe("buildOwnDataExport", () => {
   it("traz todos os campos, decifrados, com as chaves em português", async () => {
     expect(await build()).toEqual({
-      sobre: { formato: 12, geradoEm: "2026-11-20T01:30:00.000Z", descricao: "Cópia dos seus dados." },
+      sobre: { formato: 13, geradoEm: "2026-11-20T01:30:00.000Z", descricao: "Cópia dos seus dados." },
       conta: { emailDeLogin: "maria@exemplo.org" },
       perfil: {
         nome: "Maria Aparecida",
@@ -174,6 +183,15 @@ describe("buildOwnDataExport", () => {
         atividadeProfissional: "Professora de matemática",
         atualizadoEm: "2026-11-19T12:30:00+00:00",
       },
+      tarefasDeEquipe: [
+        { equipe: "Equipe 1", missao: "Mutirão", titulo: "Imprimir listas", descricao: null, prazo: "2026-12-10", situacao: "approved", criadaEm: "2026-11-27T10:00:00+00:00", entregueEm: "2026-11-28T10:00:00+00:00", aprovadaEm: "2026-11-29T10:00:00+00:00" },
+      ],
+      missoesSobSuaResponsabilidade: [
+        { equipe: "Equipe 1", titulo: "Mutirão", descricao: "Praça", prazo: "2026-12-20", situacao: "open", criadaEm: "2026-11-27T09:00:00+00:00", encerradaEm: null },
+      ],
+      registrosDeMissoes: [
+        { equipe: "Equipe 1", evento: "task_refused", feitoPorVoce: true, sobreVoce: true, prazoAnterior: null, prazoNovo: null, motivoDaRecusa: "no_time", em: "2026-11-27T11:00:00+00:00" },
+      ],
       participacaoAnterior: {
         anos: [
           { ano: 2021, situacao: "aprovado", decididoEm: "2026-11-25T10:00:00+00:00" },
@@ -334,6 +352,12 @@ describe("buildOwnDataExport", () => {
     expect(seen).toContain("year_enc");
   });
 
+  it("export antigo, sem as missões de equipe, ainda é aceito (#430)", async () => {
+    const old = Object.fromEntries(Object.entries(rows).filter(([key]) => !["team_tasks", "team_missions", "team_events"].includes(key)));
+    const out = await build({ rows: ownDataRowsSchema.parse(old) });
+    expect(out).toMatchObject({ tarefasDeEquipe: [], missoesSobSuaResponsabilidade: [], registrosDeMissoes: [] });
+  });
+
   it("export antigo, sem a lista de anos, ainda é aceito", async () => {
     const old = Object.fromEntries(Object.entries(rows).filter(([key]) => key !== "academy_years"));
     expect((await build({ rows: old as typeof rows })).participacaoAnterior).toBeNull();
@@ -367,6 +391,9 @@ describe("buildOwnDataExport", () => {
         profile_photo: null,
         background: null,
         academy_years: [],
+        team_tasks: [],
+        team_missions: [],
+        team_events: [],
         memberships: [],
         house_memberships: [],
         questionnaire_consents: [],
