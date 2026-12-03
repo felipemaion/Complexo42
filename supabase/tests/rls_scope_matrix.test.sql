@@ -200,9 +200,10 @@ insert into declared (tbl, dentro, fora, aluno, porta_voz, lider, coordenacao, d
   -- encerra o aceito, nunca o próprio. Colega, porta-voz e líder não leem.
   ('house_members', 'profile_id = {aluno}', 'profile_id = {fora}',
     'S/', '/', '/', 'SU/', 'SU/', 'SU/SU', '/', '/', '/', 'SU/', 'SU/', 'left_at = now()', null, null),
-  -- ADR 0002 e 0005: vê a própria cadeia de unidades; a gestão renomeia no escopo.
+  -- Leitura: cada um vê o seu ramo e o caminho até a raiz (migration 20261119130200). Escrita: MODELO_DADOS, "Equipes"
+  -- (#28): só as funções escrevem em units, sem INSERT ou UPDATE direto.
   ('units', 'id = {team_a}', 'id = {team_m}',
-    'S/', 'S/', 'S/', 'SU/', 'SU/', 'SU/SU', '/', '/', '/', 'SU/', 'S/', 'name = name', null, null),
+    'S/', 'S/', 'S/', 'S/', 'S/', 'S/S', '/', '/', '/', 'S/', 'S/', null, null, null),
   -- Formação (#304): a pessoa grava a própria; a coordenação do escopo lê.
   ('profile_background', 'profile_id = {aluno}', 'profile_id = {fora}',
     'SIU/', '/', '/', 'S/', 'S/', 'S/S', '/', '/', '/', 'S/', 'S/', 'occupation_enc = occupation_enc',

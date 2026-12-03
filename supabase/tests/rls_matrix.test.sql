@@ -47,7 +47,7 @@ insert into declared values
   ('team_tasks', '', 'S'),
   ('unit_members', '', 'S'),
   ('unit_types', '', 'S'),
-  ('units', '', 'Su');
+  ('units', '', 'S');
 
 create function pg_temp.ops(p_role text, p_oid oid) returns text language sql stable as $$
   select coalesce(string_agg(
