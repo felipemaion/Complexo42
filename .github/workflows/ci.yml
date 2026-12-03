@@ -104,6 +104,8 @@ jobs:
       - name: Sobe o Supabase local (em segundo plano)
         run: |
           sudo sysctl -w net.ipv4.ip_local_reserved_ports=54320-54329
+          # A reserva não vale para socket aberto antes dela; se a porta já estiver presa, o log diz quem é.
+          bash scripts/portas-supabase.sh antes
           nohup bash -c 'supabase start -x studio,imgproxy,edge-runtime,logflare,vector; echo $? > "$RUNNER_TEMP/supabase-start.exit"' \
             > "$RUNNER_TEMP/supabase-start.log" 2>&1 &
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
@@ -119,6 +121,7 @@ jobs:
           # O log só aparece na falha: no sucesso, ele traz as chaves do stack.
           if [ "$(cat "$RUNNER_TEMP/supabase-start.exit" 2>/dev/null)" != 0 ]; then
             cat "$RUNNER_TEMP/supabase-start.log"
+            bash scripts/portas-supabase.sh falha
             exit 1
           fi
           supabase status -o env > "$RUNNER_TEMP/supabase.env"
@@ -256,7 +259,8 @@ jobs:
       - if: steps.detect.outputs.present == 'true'
         run: |
           sudo sysctl -w net.ipv4.ip_local_reserved_ports=54320-54329
-          supabase start -x studio,imgproxy,inbucket,edge-runtime,logflare,vector
+          bash scripts/portas-supabase.sh antes
+          supabase start -x studio,imgproxy,inbucket,edge-runtime,logflare,vector || { bash scripts/portas-supabase.sh falha; exit 1; }
       - if: steps.detect.outputs.present == 'true'
         run: supabase test db
       - if: steps.detect.outputs.present != 'true'
