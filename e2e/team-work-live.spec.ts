@@ -223,6 +223,65 @@ test("a líder distribui, o membro entrega, a líder aprova; a recusa volta para
   await expect(manager.getByTestId("new-mission")).toBeVisible();
 });
 
+const column = (page: Page, status: string) => page.getByTestId(`column-${status}`);
+const card = (page: Page, status: string, title: string) => column(page, status).getByTestId("board-task").filter({ hasText: title });
+
+test("o quadro: cada um move só o que pode, pelo teclado; \"só as minhas\"; fora da equipe é 404", async ({ browser }) => {
+  test.setTimeout(240_000);
+  const root = await createPerson("quadro.raiz");
+  await makeManager(root.id, "br");
+  const ana = await createPerson("quadro.ana", PARENT_PATH);
+  const beto = await createPerson("quadro.beto", PARENT_PATH);
+  const fora = await createPerson("quadro.fora", PARENT_PATH);
+  const teamId = (await (await rpcAs(root, "create_team", { p_parent: await unitId(PARENT_PATH), p_name: `Equipe do quadro ${Date.now()}` })).json()) as string;
+  expect((await rpcAs(root, "add_team_members", { p_team: teamId, p_profiles: [ana.id, beto.id] })).ok).toBe(true);
+  expect((await rpcAs(root, "set_team_lead", { p_team: teamId, p_profile: ana.id })).ok).toBe(true);
+  const missionUuid = (await (await rpcAs(ana, "create_team_mission", { p_team: teamId, p_title: "Feira do bairro", p_description: null, p_owner: ana.id, p_due: "2027-02-10" })).json()) as string;
+  const make = async (title: string, assignee: string) => {
+    const res = await rpcAs(ana, "create_team_task", { p_mission: missionUuid, p_title: title, p_description: null, p_assignee: assignee, p_due: "2027-02-01" });
+    expect(res.ok).toBe(true);
+    return (await res.json()) as string;
+  };
+  await make("Montar as bancas", beto.id);
+  await make("Falar com a prefeitura", ana.id);
+  const dropped = await make("Tarefa cancelada", beto.id);
+  expect((await rpcAs(ana, "cancel_team_task", { p_task: dropped })).ok).toBe(true);
+  const boardUrl = `/tarefas/equipes/${teamId}/missoes/${missionUuid}`;
+
+  // O membro chega pelo link da missão, move a própria pelo teclado e não move a alheia.
+  const member = await session(browser, beto);
+  await member.goto(`/tarefas/equipes/${teamId}`);
+  await member.getByRole("link", { name: "Ver o quadro: Feira do bairro" }).click();
+  await expect(member).toHaveURL(new RegExp(`${boardUrl}$`));
+  await expect(card(member, "todo", "Montar as bancas")).toHaveCount(1);
+  await expect(member.getByText("Tarefa cancelada")).toHaveCount(0);
+  await expect(card(member, "todo", "Falar com a prefeitura").getByRole("button")).toHaveCount(0);
+  await member.getByRole("link", { name: "Só as minhas" }).click();
+  await expect(member.getByText("Falar com a prefeitura")).toHaveCount(0);
+  await card(member, "todo", "Montar as bancas").getByRole("button", { name: /^Iniciar/ }).press("Enter");
+  await expect(card(member, "doing", "Montar as bancas")).toHaveCount(1);
+  await expect(member).toHaveURL(/minhas=1/);
+  await card(member, "doing", "Montar as bancas").getByRole("button", { name: /^Entregar/ }).press("Enter");
+  await expect(card(member, "delivered", "Montar as bancas")).toHaveCount(1);
+  await expect(card(member, "delivered", "Montar as bancas").getByRole("button")).toHaveCount(0);
+
+  // A líder devolve e depois aprova.
+  const lead = await session(browser, ana);
+  await lead.goto(boardUrl);
+  await card(lead, "delivered", "Montar as bancas").getByRole("button", { name: /^Devolver/ }).press("Enter");
+  await expect(card(lead, "doing", "Montar as bancas")).toHaveCount(1);
+  await member.reload();
+  await card(member, "doing", "Montar as bancas").getByRole("button", { name: /^Entregar/ }).click();
+  await expect(card(member, "delivered", "Montar as bancas")).toHaveCount(1);
+  await lead.reload();
+  await expectAccessible(lead, "quadro da missão");
+  await card(lead, "delivered", "Montar as bancas").getByRole("button", { name: /^Aprovar/ }).click();
+  await expect(card(lead, "approved", "Montar as bancas")).toHaveCount(1);
+
+  const outsider = await session(browser, fora);
+  expect((await outsider.goto(boardUrl))?.status()).toBe(404);
+});
+
 async function missionId(teamId: string): Promise<string> {
   const [row] = await (await admin(`/rest/v1/team_missions?unit_id=eq.${teamId}&select=id`)).json();
   return row.id;

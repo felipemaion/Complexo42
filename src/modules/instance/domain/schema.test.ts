@@ -316,6 +316,12 @@ const valid = {
     noOne: "Sem responsável",
     unnamed: "Nome indisponível",
     lateForMission: "O prazo desta tarefa passa o prazo da missão.",
+    boardLink: "Ver o quadro",
+    boardTitle: "Quadro da missão",
+    onlyMine: "Só as minhas",
+    showAll: "Todas as tarefas",
+    columnEmpty: "Nada aqui.",
+    backToTeam: "Voltar à equipe",
     reasons: {
       no_time: "Sem tempo no prazo",
       not_my_skill: "Não é minha habilidade",

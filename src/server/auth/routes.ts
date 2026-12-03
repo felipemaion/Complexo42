@@ -7,6 +7,8 @@ export const PROFILE_PATH = "/perfil";
 /** "Minhas tarefas" (#431). */
 export const TASKS_PATH = "/tarefas";
 export const teamWorkPath = (teamId: string): string => `${TASKS_PATH}/equipes/${teamId}`;
+/** O quadro de uma missão (#432). */
+export const missionBoardPath = (teamId: string, missionId: string): string => `${teamWorkPath(teamId)}/missoes/${missionId}`;
 export const CALLBACK_PATH = "/auth/callback";
 /** Início do login com Google: um GET que termina em redirect para o /auth/v1/authorize (navegação real). */
 export const GOOGLE_PATH = "/auth/google";
