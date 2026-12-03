@@ -1,7 +1,7 @@
 # ADR 0019 — Missões e tarefas de equipe
 
-- **Status:** Proposto. As frases marcadas **(gestor)** são decisões do gestor do projeto
-  (2026-12-03); o resto é proposta deste ADR e vale com a aprovação dele.
+- **Status:** Aceito (2026-12-03). As frases marcadas **(gestor)** são decisões do gestor do
+  projeto; o resto são recomendações às quais ele não se opôs.
 - **Data:** 2026-12-03
 - **Estende:** ADR 0006 (missões e pontos) e ADR 0007 (equipes e medalhas). Reverte, só para o
   trabalho interno da equipe, a troca do Kanban por missões do ADR 0006.

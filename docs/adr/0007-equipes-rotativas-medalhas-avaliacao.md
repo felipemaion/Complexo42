@@ -57,7 +57,7 @@ O termo na interface é **medalha**; no código continua `badge`.
 | `milestone` | nacional ou coordenador | "Primeiro corte com 10 mil visualizações". Pode levar o **nome de quem conquistou primeiro** e contar a história; depois, todos que atingirem o marco ganham a mesma |
 | `attendance` | automática | Presença em todas as reuniões do período |
 | `mission_completed` / `points_threshold` | automática | ADR 0006 §8 (missão do catálogo) |
-| `team_mission_completed` | automática | Tarefa aprovada numa missão de equipe concluída (ADR 0019 §8, proposto) |
+| `team_mission_completed` | automática | Tarefa aprovada numa missão de equipe concluída (ADR 0019 §8) |
 
 - **Ninguém cria medalha para si** nem concede medalha a si mesmo (teste obrigatório).
 - **Medalhas são visíveis**; o **nível da avaliação** associada não é (§4).

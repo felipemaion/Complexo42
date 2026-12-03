@@ -58,7 +58,7 @@ profiles ───────┼─< unit_members >── units
    │            ├─< circle_members >── circles   (árvore de núcleos, fora do território; ADR 0013, aceito, sem migration ainda)
    │            ├─< profile_skills >── skills
    │            ├─< mission_run_members >── mission_runs
-   │            ├─< team_tasks >── team_missions >── units (equipe; ADR 0019, proposto, sem migration)
+   │            ├─< team_tasks >── team_missions >── units (equipe; ADR 0019, aceito, sem migration)
    │            └─< profile_badges >── badges
    ├── profile_contacts (1:1, só o titular lê pela tabela: WhatsApp e redes)
    └── contact_visibility (quem, além da coordenação, vê cada contato; ADR 0010)
@@ -697,7 +697,7 @@ reservada **`+5511900` + 6 dígitos a partir de 100000** (`+5511900100001` a `+5
 > Missões de saúde (doação de sangue): o monitor decide como comprovar, mas **não há upload
 > de comprovante**; dado de saúde é sensível (ADR 0006 §7).
 
-### Missões e tarefas de equipe (ADR 0019, proposto, sem migration)
+### Missões e tarefas de equipe (ADR 0019, aceito, sem migration)
 Trabalho interno de **uma** equipe; não usa o catálogo nem dá pontos.
 `team_missions`: `id`, `unit_id` (equipe), `title` (3 a 120), `description` null (≤ 1000), `owner_id` null (responsável),
 `due_on`, `status` (`open`, `completed`, `cancelled`), `created_by`, `created_at`, `closed_at`.
