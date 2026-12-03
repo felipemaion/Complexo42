@@ -8,7 +8,7 @@
 --   * privilégio real diferente do declarado (inclusive o aberto demais);
 --   * operação concedida a `authenticated` sem nenhuma política que a permita (concessão morta).
 -- Tabela nova ou privilégio novo sem linha aqui reprova o CI: a pessoa que a cria decide o que é permitido.
--- A leitura por escopo (dentro e fora, por papel) é a parte (b), em arquivo próprio.
+-- A leitura por escopo (dentro e fora, por papel) é a parte (b): rls_scope_matrix.test.sql.
 begin;
 create extension if not exists pgtap with schema extensions;
 
