@@ -7,7 +7,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(287);
+select plan(297);
 
 create temp table unit_ids (slug text primary key, id uuid not null);
 insert into unit_ids select slug, id from public.units where path::text in ('br', 'br.sp');
@@ -157,6 +157,12 @@ create function pg_temp.set_diff(p_a uuid[], p_b uuid[]) returns int language sq
         + (select count(*) from (select unnest(p_b) except select unnest(p_a)) as y))::int
 $$;
 grant execute on function pg_temp.expected_results(), pg_temp.expected_other_house() to authenticated;
+-- Casos de casa (#418): o que a política antiga daria (calculado sem RLS).
+create function pg_temp.expected_cases() returns setof uuid language sql stable security definer set search_path = '' as $$
+  select q.id from public.house_analysis_requests as q
+  where app.can_read_questionnaire_data(q.profile_id) and (q.status = 'resolved' or q.opened_at > now() - app.analysis_max_age())
+$$;
+grant execute on function pg_temp.expected_cases() to authenticated;
 
 -- ---------------------------------------------------------------------------------------
 -- record_questionnaire_result
@@ -864,6 +870,22 @@ set local role authenticated;
 select pg_temp.login('root_mgr');
 select lives_ok($$ select public.grant_questionnaire_access(pg_temp.person('sp_mgr2'), pg_temp.unit2('br.sp')) $$,
   'a nacional concede também ao segundo gestor de SP');
+select pg_temp.login('root_mgr');
+select ok(cardinality(array(select pg_temp.expected_cases())) > 0, 'casos em conjunto: a regra dá linhas (a comparação não é entre dois vazios)');
+select is(pg_temp.set_diff(array(select id from public.house_analysis_requests), array(select pg_temp.expected_cases())), 0, 'casos em conjunto, nacional com a fila cheia: a RLS devolve o conjunto da regra antiga');
+select pg_temp.login('sp_mgr');
+select ok(cardinality(array(select pg_temp.expected_cases())) > 0, 'casos em conjunto: a regra dá linhas (a comparação não é entre dois vazios)');
+select is(pg_temp.set_diff(array(select id from public.house_analysis_requests), array(select pg_temp.expected_cases())), 0, 'casos em conjunto, delegado de SP com a fila cheia: a RLS devolve o conjunto da regra antiga');
+select pg_temp.login('sp_mgr2');
+select ok(cardinality(array(select pg_temp.expected_cases())) > 0, 'casos em conjunto: a regra dá linhas (a comparação não é entre dois vazios)');
+select is(pg_temp.set_diff(array(select id from public.house_analysis_requests), array(select pg_temp.expected_cases())), 0, 'casos em conjunto, outro delegado de SP com a fila cheia: a RLS devolve o conjunto da regra antiga');
+select pg_temp.login('abc_mgr');
+select ok(cardinality(array(select pg_temp.expected_cases())) > 0, 'casos em conjunto: a regra dá linhas (a comparação não é entre dois vazios)');
+select is(pg_temp.set_diff(array(select id from public.house_analysis_requests), array(select pg_temp.expected_cases())), 0, 'casos em conjunto, delegado da incubadora com a fila cheia: a RLS devolve o conjunto da regra antiga');
+select pg_temp.login('p1');
+select ok(cardinality(array(select pg_temp.expected_cases())) > 0, 'casos em conjunto: a regra dá linhas (a comparação não é entre dois vazios)');
+select is(pg_temp.set_diff(array(select id from public.house_analysis_requests), array(select pg_temp.expected_cases())), 0, 'casos em conjunto, pessoa com pedido vencido: a RLS devolve o conjunto da regra antiga');
+select pg_temp.login('root_mgr');
 select pg_temp.login('sp_mgr');
 select throws_ok($$ select pg_temp.resolve((select id from deleg_req where who = 'sp_mgr2'), 'casa-t1', 'AB') $$, '42501', null,
   'delegado NÃO resolve pedido de quem é gestor na unidade da concessão (e é outro delegado)');

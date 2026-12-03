@@ -5,7 +5,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(28);
+select plan(48);
 
 create temp table unit_ids (slug text primary key, id uuid not null);
 insert into unit_ids select path::text, id from public.units where path::text in ('br', 'br.sp', 'br.mg');
@@ -53,6 +53,18 @@ insert into public.profile_skills (profile_id, skill_id) select p.id, sk.id from
 
 -- Todos os perfis do banco (lidos como postgres, sem RLS): a base para comparar.
 create temp table all_profiles as select id from public.profiles;
+-- Vínculos de unidade (#418): o que a política antiga daria (calculado sem RLS).
+create function pg_temp.expected_links() returns setof uuid language sql stable security definer set search_path = '' as $$
+  select m.id from public.unit_members as m
+  where (m.profile_id = (select auth.uid()) and app.is_active_member())
+     or (app.can_manage_unit(m.unit_id) and app.is_active_profile(m.profile_id))
+$$;
+create function pg_temp.links_diff() returns integer language sql as $$
+  with a as (select pg_temp.expected_links() as id), b as (select id from public.unit_members)
+  select ((select count(*) from (select * from a except select * from b) as x)
+        + (select count(*) from (select * from b except select * from a) as y))::integer
+$$;
+grant execute on function pg_temp.expected_links() to authenticated;
 grant select on people, unit_ids, sk, all_profiles to authenticated;
 
 -- Diferença entre o conjunto de `can_view_profile` e o de `visible_profile_ids`, sobre todos os perfis.
@@ -77,24 +89,38 @@ $$;
 set local role authenticated;
 
 select pg_temp.login('root_mgr');
+select ok(cardinality(array(select pg_temp.expected_links())) > 0, 'vínculos em conjunto: a regra dá linhas (a comparação não é entre dois vazios)');
+select is(pg_temp.links_diff(), 0, 'vínculos em conjunto, nacional: a RLS devolve o conjunto da regra antiga');
 select is(pg_temp.set_differences(), 0, 'nacional: visible_profile_ids é o conjunto de can_view_profile');
 select is(pg_temp.rls_differences(), 0, 'nacional: a RLS de profiles e de profile_skills devolve esse conjunto');
 select pg_temp.login('sp_mgr');
+select ok(cardinality(array(select pg_temp.expected_links())) > 0, 'vínculos em conjunto: a regra dá linhas (a comparação não é entre dois vazios)');
+select is(pg_temp.links_diff(), 0, 'vínculos em conjunto, gestor de SP: a RLS devolve o conjunto da regra antiga');
 select is(pg_temp.set_differences(), 0, 'gestor de SP: mesmo conjunto');
 select is(pg_temp.rls_differences(), 0, 'gestor de SP: a RLS devolve esse conjunto');
 select pg_temp.login('sp_mon');
+select ok(cardinality(array(select pg_temp.expected_links())) > 0, 'vínculos em conjunto: a regra dá linhas (a comparação não é entre dois vazios)');
+select is(pg_temp.links_diff(), 0, 'vínculos em conjunto, monitor de SP: a RLS devolve o conjunto da regra antiga');
 select is(pg_temp.set_differences(), 0, 'monitor de SP: mesmo conjunto');
 select is(pg_temp.rls_differences(), 0, 'monitor de SP: a RLS devolve esse conjunto');
 select pg_temp.login('hc');
+select ok(cardinality(array(select pg_temp.expected_links())) > 0, 'vínculos em conjunto: a regra dá linhas (a comparação não é entre dois vazios)');
+select is(pg_temp.links_diff(), 0, 'vínculos em conjunto, coordenador de casa: a RLS devolve o conjunto da regra antiga');
 select is(pg_temp.set_differences(), 0, 'coordenador de casa: mesmo conjunto');
 select is(pg_temp.rls_differences(), 0, 'coordenador de casa: a RLS devolve esse conjunto');
 select pg_temp.login('plain');
+select ok(cardinality(array(select pg_temp.expected_links())) > 0, 'vínculos em conjunto: a regra dá linhas (a comparação não é entre dois vazios)');
+select is(pg_temp.links_diff(), 0, 'vínculos em conjunto, membro sem papel: a RLS devolve o conjunto da regra antiga');
 select is(pg_temp.set_differences(), 0, 'membro sem papel: mesmo conjunto');
 select is(pg_temp.rls_differences(), 0, 'membro sem papel: a RLS devolve esse conjunto');
 select pg_temp.login('p_wait');
+select is_empty($$ select pg_temp.expected_links() $$, 'vínculos em conjunto: vazio é o certo, pela regra (quem não é membro ativo não lê nem o próprio)');
+select is(pg_temp.links_diff(), 0, 'vínculos em conjunto, pessoa na espera: a RLS devolve o conjunto da regra antiga');
 select is(pg_temp.set_differences(), 0, 'pessoa na espera: mesmo conjunto');
 select is(pg_temp.rls_differences(), 0, 'pessoa na espera: a RLS devolve esse conjunto');
 select pg_temp.login('sp_susp');
+select is_empty($$ select pg_temp.expected_links() $$, 'vínculos em conjunto: vazio é o certo, pela regra (quem não é membro ativo não lê nem o próprio)');
+select is(pg_temp.links_diff(), 0, 'vínculos em conjunto, pessoa suspensa: a RLS devolve o conjunto da regra antiga');
 select is(pg_temp.set_differences(), 0, 'pessoa suspensa: mesmo conjunto');
 select is(pg_temp.rls_differences(), 0, 'pessoa suspensa: a RLS devolve esse conjunto');
 
@@ -140,13 +166,19 @@ insert into all_profiles select id from people where id::text like '%-000000000b
 set local role authenticated;
 
 select pg_temp.login('spk');
+select ok(cardinality(array(select pg_temp.expected_links())) > 0, 'vínculos em conjunto: a regra dá linhas (a comparação não é entre dois vazios)');
+select is(pg_temp.links_diff(), 0, 'vínculos em conjunto, porta-voz: a RLS devolve o conjunto da regra antiga');
 select is(pg_temp.rls_differences(), 0, 'porta-voz: a RLS devolve o conjunto de can_view_profile');
 select is((select count(*) from public.profiles where id = pg_temp.person('sp1'))::integer, 1, 'o porta-voz de SP vê quem é de SP');
 select pg_temp.login('sp_mgr');
+select ok(cardinality(array(select pg_temp.expected_links())) > 0, 'vínculos em conjunto: a regra dá linhas (a comparação não é entre dois vazios)');
+select is(pg_temp.links_diff(), 0, 'vínculos em conjunto, gestor de SP com vínculo encerrado e pessoa sem unidade: mesmo conjunto');
 select is(pg_temp.rls_differences(), 0, 'gestor de SP com vínculo encerrado e pessoa sem unidade: a RLS devolve o conjunto');
 select is((select count(*) from public.profiles where id = pg_temp.person('sp_ended'))::integer, 0, 'vínculo de unidade encerrado não conta');
 select is((select count(*) from public.profile_skills where profile_id = pg_temp.person('nounit'))::integer, 0, 'pessoa sem unidade não aparece (nem as habilidades) para o gestor de estado');
 select pg_temp.login('hc2');
+select ok(cardinality(array(select pg_temp.expected_links())) > 0, 'vínculos em conjunto: a regra dá linhas (a comparação não é entre dois vazios)');
+select is(pg_temp.links_diff(), 0, 'vínculos em conjunto, coordenador de casa nas bordas: a RLS devolve o conjunto da regra antiga');
 select is(pg_temp.rls_differences(), 0, 'coordenador de casa nas bordas: a RLS devolve o conjunto');
 select is((select count(*) from public.profiles where id = pg_temp.person('mg_ok'))::integer, 1, 'a casa coordenada dentro do território aparece');
 select is((select count(*) from public.profiles where id = pg_temp.person('sp_out'))::integer, 0, 'a casa coordenada fora do território não aparece');
