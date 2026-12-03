@@ -107,6 +107,19 @@ alter role anon reset statement_timeout;
 notify pgrst, 'reload config';
 ```
 
+## Migrations: imutáveis e em ordem (#393)
+
+O `migra.sh` aplica as migrations pendentes **pelo nome**, sem olhar o conteúdo. Uma migration editada depois de
+aplicada passa no CI, que recria o banco do zero, e é **ignorada em silêncio** no staging e na produção, que já têm
+aquele nome. E uma migration nova com timestamp anterior ao da última aplicada é recusada no merge. O workflow
+`migrations.yml` (`scripts/check-migrations.sh`) barra os dois casos já no PR:
+- um arquivo de `supabase/migrations/` que existe na base foi editado, renomeado ou apagado;
+- uma migration nova vem antes (ou junto) da última da base, ou tem nome fora do padrão `<14 dígitos>_<nome>.sql`.
+
+A correção é sempre uma migration nova. **Saída de emergência**, só para a primeira regra: quem mantém o repositório
+aplica a label `migration-editada-aprovada` no PR. A guarda passa, mas lista na saída o que foi liberado. Quem aplica a
+label responde por levar a mesma mudança, à mão, ao staging e à produção, e registra isso no PR.
+
 ## Estrutura da instância e casas (ADR 0011)
 
 O `supabase/seed.sql` **não roda no servidor** (só no `supabase db reset`/`start`) e o `migra.sh` não
