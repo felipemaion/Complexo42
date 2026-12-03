@@ -44,7 +44,8 @@ role_assignments(
 ```
 
 Uma pessoa pode ter várias atribuições (ex.: monitor de duas turmas). Todo aluno é `student`
-implicitamente; não há linha para isso.
+implicitamente; não há linha para isso. O líder de equipe também não é papel: é a marca no vínculo,
+com poder só sobre as tarefas da própria equipe (ADR 0019).
 
 ### Matriz de acesso
 
