@@ -1,0 +1,220 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { instance } from "@config/instance";
+import { sessionHouseClient } from "@/modules/houses";
+import { dueAfterMission, groupTasks, myActions, readTeamWork, teamActions, type Mission, type Person, type TeamTask, type TeamWork } from "@/modules/team-work";
+import { readManagedTeams } from "@/modules/teams";
+import { TASKS_PATH } from "@/server/auth/routes";
+import { requireUserClient } from "@/server/auth/session";
+import { decryptField } from "@/server/crypto";
+import { buttonClass, cardClass, noticeClass, PageShell, textLinkClass } from "@/modules/ui";
+import { workAction } from "../../actions";
+import { ActionButton, dateBr, Field, Hidden, inputClass, OwnActions, Outcome } from "../../forms";
+
+export const metadata: Metadata = { title: instance.teamWork.title };
+
+const text = instance.teamWork;
+const nameOf = (people: Person[], id: string | null) => (id === null ? text.noOne : (people.find((p) => p.id === id)?.name ?? text.unnamed));
+
+function PersonSelect({ people, label, empty }: Readonly<{ people: Person[]; label: string; empty: string }>) {
+  return (
+    <Field label={label}>
+      <select name="pessoa" defaultValue="" className={inputClass}>
+        <option value="">{empty}</option>
+        {people.map((p) => (
+          <option key={p.id} value={p.id}>
+            {p.name ?? text.unnamed}
+          </option>
+        ))}
+      </select>
+    </Field>
+  );
+}
+
+function TextFields({ title, description, due, max }: Readonly<{ title?: string; description?: string | null; due?: string; max: number }>) {
+  return (
+    <>
+      <Field label={text.titleLabel}>
+        <input name="titulo" required minLength={3} maxLength={120} defaultValue={title} className={inputClass} />
+      </Field>
+      <Field label={text.descriptionLabel}>
+        <textarea name="descricao" maxLength={max} rows={3} defaultValue={description ?? ""} className={inputClass} />
+      </Field>
+      <p className="text-base text-ink-muted">{text.noPersonalData}</p>
+      <Field label={text.dueLabel}>
+        <input type="date" name="prazo" required defaultValue={due} className={inputClass} />
+      </Field>
+    </>
+  );
+}
+
+function TaskCard({ task, mission, team, me }: Readonly<{ task: TeamTask; mission: Mission; team: TeamWork; me: string }>) {
+  const members = team.people.filter((p) => p.isMember && p.id !== task.assigneeId);
+  const open = mission.status === "open";
+  const actions = open ? teamActions(task, me, team.canRun) : [];
+  return (
+    <li className="flex min-w-0 flex-col gap-2 border-t border-line pt-3" data-testid="team-task">
+      <h4 className="text-lg font-bold break-words">{task.title}</h4>
+      {task.description && <p className="text-base break-words whitespace-pre-line">{task.description}</p>}
+      <p className="text-base break-words text-ink-muted">
+        {text.status[task.status]} · {nameOf(team.people, task.assigneeId)} · {text.dueOn.replace("{date}", dateBr(task.dueOn))}
+      </p>
+      {dueAfterMission(task.dueOn, mission.dueOn) && <p className={noticeClass("info")}>{text.lateForMission}</p>}
+      <div className="flex min-w-0 flex-wrap gap-3">
+        {open && <OwnActions actions={myActions(task, me)} taskId={task.id} title={task.title} back={team.id} />}
+        {actions.includes("approve") && <ActionButton action="approve" target={task.id} back={team.id} label={text.approve} about={task.title} />}
+        {actions.includes("return") && <ActionButton action="return" target={task.id} back={team.id} label={text.giveBack} about={task.title} />}
+      </div>
+      {actions.includes("due") && (
+        <details className="min-w-0" data-testid="adjust-task">
+          <summary className="cursor-pointer py-2 text-base font-semibold">{text.adjustTitle}</summary>
+          <div className="flex min-w-0 flex-col gap-4 pt-2">
+            {actions.includes("reassign") && (
+              <form action={workAction} className="flex flex-col gap-3">
+                <Hidden action="reassign" target={task.id} back={team.id} />
+                <PersonSelect people={members} label={text.assigneeLabel} empty={text.choose} />
+                <button type="submit" className={buttonClass("secondary", "md")}>
+                  {text.reassign}
+                </button>
+              </form>
+            )}
+            <form action={workAction} className="flex flex-col gap-3">
+              <Hidden action="due" target={task.id} back={team.id} />
+              <Field label={text.dueLabel}>
+                <input type="date" name="prazo" required defaultValue={task.dueOn} className={inputClass} />
+              </Field>
+              <button type="submit" className={buttonClass("secondary", "md")}>
+                {text.changeDue}
+              </button>
+            </form>
+            <ActionButton action="cancel" target={task.id} back={team.id} label={text.cancelTask} about={task.title} />
+          </div>
+        </details>
+      )}
+    </li>
+  );
+}
+
+function MissionCard({ mission, team, me }: Readonly<{ mission: Mission; team: TeamWork; me: string }>) {
+  const open = mission.status === "open";
+  const isMember = team.people.some((p) => p.id === me && p.isMember);
+  const assignees = team.people.filter((p) => p.isMember && (team.canRun || p.id === me));
+  const owners = team.people.filter((p) => p.isMember || p.id === me);
+  return (
+    <li className={`${cardClass()} min-w-0`} data-testid="mission">
+      <h3 className="text-xl font-bold break-words">{mission.title}</h3>
+      {mission.description && <p className="text-base break-words whitespace-pre-line">{mission.description}</p>}
+      <p className="text-base break-words text-ink-muted">
+        {text.missionStatus[mission.status]} · {text.owner.replace("{name}", nameOf(team.people, mission.ownerId))} · {text.dueOn.replace("{date}", dateBr(mission.dueOn))}
+      </p>
+      {mission.tasks.length === 0 ? (
+        <p className="text-base text-ink-muted">{text.tasksEmpty}</p>
+      ) : (
+        <ul className="flex min-w-0 flex-col gap-3">
+          {mission.tasks.map((task) => (
+            <TaskCard key={task.id} task={task} mission={mission} team={team} me={me} />
+          ))}
+        </ul>
+      )}
+      {open && (team.canRun || isMember) && (
+        <details className="min-w-0" data-testid="new-task">
+          <summary className="cursor-pointer py-2 text-base font-semibold">{text.newTask}</summary>
+          <form action={workAction} className="flex flex-col gap-3 pt-2">
+            <Hidden action="create_task" target={mission.id} back={team.id} />
+            <TextFields max={500} />
+            {team.canRun ? <PersonSelect people={assignees} label={text.assigneeLabel} empty={text.choose} /> : <input type="hidden" name="pessoa" value={me} />}
+            <button type="submit" className={buttonClass("primary", "md")}>
+              {text.createTask}
+            </button>
+          </form>
+        </details>
+      )}
+      {open && team.canRun && (
+        <details className="min-w-0" data-testid="edit-mission">
+          <summary className="cursor-pointer py-2 text-base font-semibold">{text.editMission}</summary>
+          <div className="flex min-w-0 flex-col gap-4 pt-2">
+            <form action={workAction} className="flex flex-col gap-3">
+              <Hidden action="update_mission" target={mission.id} back={team.id} />
+              <TextFields title={mission.title} description={mission.description} due={mission.dueOn} max={1000} />
+              <PersonSelect people={owners} label={text.ownerLabel} empty={text.keepOwner} />
+              <button type="submit" className={buttonClass("secondary", "md")}>
+                {text.saveMission}
+              </button>
+            </form>
+            <ActionButton action="complete_mission" target={mission.id} back={team.id} label={text.completeMission} about={mission.title} />
+            <ActionButton action="cancel_mission" target={mission.id} back={team.id} label={text.cancelMission} about={mission.title} />
+          </div>
+        </details>
+      )}
+    </li>
+  );
+}
+
+// As missões e tarefas de uma equipe (#431, ADR 0019). Quem não é membro nem coordena recebe 404. Os botões são só
+// conforto (R15): cada função do banco confere quem chama.
+export default async function TeamWorkPage({ params, searchParams }: Readonly<{ params: Promise<{ id: string }>; searchParams: Promise<{ erro?: string; ok?: string }> }>) {
+  const { user } = await requireUserClient();
+  const client = await sessionHouseClient();
+  if (!client) notFound();
+  const [{ id }, query] = await Promise.all([params, searchParams]);
+  const managed = await readManagedTeams(client, user.id);
+  const team = await readTeamWork(client, id, user.id, managed.teams.some((t) => t.id === id), decryptField);
+  if (!team) notFound();
+  const { unassigned } = groupTasks(team.missions.filter((m) => m.status === "open").flatMap((m) => m.tasks), user.id);
+  const owners = team.people.filter((p) => p.isMember || p.id === user.id);
+  return (
+    <PageShell width="form">
+      <h1 className="text-3xl font-bold break-words sm:text-4xl">{team.name}</h1>
+      <Outcome ok={query.ok} error={query.erro} />
+      {unassigned.length > 0 && (
+        <section aria-labelledby="unassigned" className={cardClass()} data-testid="unassigned">
+          <h2 id="unassigned" className="text-xl font-bold">
+            {text.unassignedTitle}
+          </h2>
+          <ul className="flex flex-col gap-2">
+            {unassigned.map((task) => (
+              <li key={task.id} className="text-lg break-words">
+                {task.title} · {text.dueOn.replace("{date}", dateBr(task.dueOn))}
+              </li>
+            ))}
+          </ul>
+          <p className="text-base text-ink-muted">{team.canRun ? text.unassignedHint : text.unassignedWait}</p>
+        </section>
+      )}
+      <section aria-labelledby="missions" className="flex flex-col gap-3">
+        <h2 id="missions" className="text-2xl font-bold">
+          {text.missionsTitle}
+        </h2>
+        {team.missions.length === 0 ? (
+          <p className="text-lg text-ink-muted">{text.missionsEmpty}</p>
+        ) : (
+          <ul className="flex min-w-0 flex-col gap-4">
+            {team.missions.map((mission) => (
+              <MissionCard key={mission.id} mission={mission} team={team} me={user.id} />
+            ))}
+          </ul>
+        )}
+      </section>
+      {team.canRun && (
+        <section aria-labelledby="new-mission" className={cardClass()} data-testid="new-mission">
+          <h2 id="new-mission" className="text-xl font-bold">
+            {text.newMission}
+          </h2>
+          <form action={workAction} className="flex flex-col gap-3">
+            <Hidden action="create_mission" back={team.id} />
+            <input type="hidden" name="equipe" value={team.id} />
+            <TextFields max={1000} />
+            <PersonSelect people={owners} label={text.ownerLabel} empty={text.choose} />
+            <button type="submit" className={buttonClass("primary", "md")}>
+              {text.createMission}
+            </button>
+          </form>
+        </section>
+      )}
+      <Link href={TASKS_PATH} className={`${textLinkClass()} self-center`}>
+        {text.title}
+      </Link>
+    </PageShell>
+  );
+}

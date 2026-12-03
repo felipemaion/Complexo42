@@ -8,7 +8,7 @@ import { totemName } from "@/modules/questionnaire";
 import { log } from "@/server/log";
 import { DELETE_ACCOUNT_PATH, MY_DATA_PATH, MY_DATA_STATUS_PARAM, parseMyDataStatus } from "@/modules/privacy";
 import { CONTACT_VISIBILITY_PATH, firstName, loadOwnProfile, needsFullNameNotice, SocialLinkList } from "@/modules/profiles";
-import { PASSWORD_PATH, PROFILE_PATH } from "@/server/auth/routes";
+import { PASSWORD_PATH, PROFILE_PATH, TASKS_PATH } from "@/server/auth/routes";
 import { requireUserClient } from "@/server/auth/session";
 import { buttonClass, cardClass, noticeClass, PageShell, textLinkClass } from "@/modules/ui";
 
@@ -90,6 +90,10 @@ export default async function SignedInHome({ searchParams }: Props) {
         <div className={cardClass()}>
           <Link href={PROFILE_PATH} className={action}>
             {instance.profile.editLink}
+          </Link>
+          {/* Tarefas das equipes (#431). */}
+          <Link href={TASKS_PATH} className={action}>
+            {instance.teamWork.title}
           </Link>
           {/* Quem vê meu contato (#119, ADR 0010). */}
           <Link href={CONTACT_VISIBILITY_PATH} className={action}>

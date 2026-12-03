@@ -1,0 +1,48 @@
+import { describe, expect, it } from "vitest";
+import { teamActions } from "./my-tasks";
+import { parseWorkForm } from "./work-forms";
+
+const id = "11111111-1111-4111-8111-111111111111";
+const other = "22222222-2222-4222-8222-222222222222";
+const form = (entries: Record<string, string>) => {
+  const data = new FormData();
+  for (const [key, value] of Object.entries(entries)) data.set(key, value);
+  return data;
+};
+
+describe("parseWorkForm", () => {
+  it("criar missão: apara o título e descrição vazia vira nula", () => {
+    expect(parseWorkForm(form({ acao: "create_mission", equipe: id, titulo: "  Mutirão ", descricao: " ", pessoa: other, prazo: "2026-12-10" }))).toEqual({
+      rpc: "create_team_mission", args: { p_team: id, p_title: "Mutirão", p_description: null, p_owner: other, p_due: "2026-12-10" },
+    });
+  });
+  it("editar missão sem escolher responsável mantém o atual (nulo)", () => {
+    expect(parseWorkForm(form({ acao: "update_mission", alvo: id, titulo: "Novo", pessoa: "", prazo: "2026-12-10" }))?.args).toMatchObject({ p_owner: null });
+  });
+  it("recusar só com motivo da lista", () => {
+    expect(parseWorkForm(form({ acao: "refuse", alvo: id, motivo: "no_time" }))).toEqual({ rpc: "refuse_team_task", args: { p_task: id, p_reason: "no_time" } });
+    expect(parseWorkForm(form({ acao: "refuse", alvo: id, motivo: "preguiça" }))).toBeNull();
+  });
+  it("recusa id, data, título e ação inválidos", () => {
+    expect(parseWorkForm(form({ acao: "start", alvo: "x" }))).toBeNull();
+    expect(parseWorkForm(form({ acao: "due", alvo: id, prazo: "10/12/2026" }))).toBeNull();
+    expect(parseWorkForm(form({ acao: "due", alvo: id, prazo: "2026-02-31" }))).toBeNull();
+    expect(parseWorkForm(form({ acao: "create_task", alvo: id, titulo: "ab", pessoa: other, prazo: "2026-12-10" }))).toBeNull();
+    expect(parseWorkForm(form({ acao: "drop_table", alvo: id }))).toBeNull();
+  });
+});
+
+describe("teamActions (só conforto: o banco decide)", () => {
+  const task = { id: "t", status: "todo" as const, assigneeId: "outra", assignedBy: "lider", createdBy: "lider", dueOn: "2026-12-10" };
+  it("quem conduz: reatribui, muda prazo e cancela", () => expect(teamActions(task, "lider", true)).toEqual(["reassign", "due", "cancel"]));
+  it("entregue por outra pessoa: aprova ou devolve", () => expect(teamActions({ ...task, status: "delivered" }, "lider", true)).toEqual(["approve", "return", "due", "cancel"]));
+  it("ninguém aprova a própria", () => expect(teamActions({ ...task, status: "delivered", assigneeId: "lider" }, "lider", true)).toEqual(["due", "cancel"]));
+  it("membro: só na tarefa que criou para si", () => {
+    expect(teamActions({ ...task, assigneeId: "eu", createdBy: "eu" }, "eu", false)).toEqual(["due", "cancel"]);
+    expect(teamActions({ ...task, assigneeId: "eu" }, "eu", false)).toEqual([]);
+  });
+  it("aprovada ou cancelada não muda", () => {
+    expect(teamActions({ ...task, status: "approved" }, "lider", true)).toEqual([]);
+    expect(teamActions({ ...task, status: "cancelled" }, "lider", true)).toEqual([]);
+  });
+});
