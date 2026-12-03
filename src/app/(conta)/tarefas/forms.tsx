@@ -1,0 +1,96 @@
+// Peças das telas de tarefas (#431): botões e formulários que chamam `workAction`. Sem JavaScript no navegador.
+import { instance } from "@config/instance";
+import { refusalReasons, type MyAction } from "@/modules/team-work";
+import { buttonClass, fieldClass, noticeClass } from "@/modules/ui";
+import { workAction } from "./actions";
+
+const text = instance.teamWork;
+
+export const dateBr = (iso: string) => iso.split("-").toReversed().join("/");
+
+export function Hidden({ action, target, back }: Readonly<{ action: string; target?: string; back?: string }>) {
+  return (
+    <>
+      <input type="hidden" name="acao" value={action} />
+      {target && <input type="hidden" name="alvo" value={target} />}
+      {back && <input type="hidden" name="volta" value={back} />}
+    </>
+  );
+}
+
+export function ActionButton({ action, target, back, label, about }: Readonly<{ action: string; target: string; back?: string; label: string; about: string }>) {
+  return (
+    <form action={workAction}>
+      <Hidden action={action} target={target} back={back} />
+      <button type="submit" className={buttonClass("secondary", "md")} aria-label={`${label}: ${about}`}>
+        {label}
+      </button>
+    </form>
+  );
+}
+
+export function Field({ label, children }: Readonly<{ label: string; children: React.ReactNode }>) {
+  return (
+    <label className="flex min-w-0 flex-col gap-1 text-base font-semibold">
+      {label}
+      {children}
+    </label>
+  );
+}
+
+export const inputClass = `${fieldClass()} w-full min-w-0 font-normal`;
+
+/** O que é do responsável: iniciar, entregar e recusar com motivo da lista fechada. */
+export function OwnActions({ actions, taskId, title, back }: Readonly<{ actions: MyAction[]; taskId: string; title: string; back?: string }>) {
+  return (
+    <>
+      {actions.includes("start") && <ActionButton action="start" target={taskId} back={back} label={text.start} about={title} />}
+      {actions.includes("deliver") && <ActionButton action="deliver" target={taskId} back={back} label={text.deliver} about={title} />}
+      {actions.includes("refuse") && (
+        <details className="min-w-0 basis-full" data-testid="refuse">
+          <summary className="cursor-pointer py-2 text-base font-semibold">{text.refuseTitle}</summary>
+          <form action={workAction} className="flex flex-col gap-3 pt-2">
+            <Hidden action="refuse" target={taskId} back={back} />
+            <Field label={text.reasonLabel}>
+              <select name="motivo" required defaultValue="" className={inputClass}>
+                <option value="" disabled>
+                  {text.choose}
+                </option>
+                {refusalReasons.map((reason) => (
+                  <option key={reason} value={reason}>
+                    {text.reasons[reason]}
+                  </option>
+                ))}
+              </select>
+            </Field>
+            <button type="submit" className={buttonClass("secondary", "md")} aria-label={`${text.refuse}: ${title}`}>
+              {text.refuse}
+            </button>
+          </form>
+        </details>
+      )}
+    </>
+  );
+}
+
+const errorKeys = ["invalid", "forbidden", "failed"] as const;
+
+/** Aviso do resultado; `ok` e `erro` da URL só escolhem um texto fixo. */
+export function Outcome({ ok, error }: Readonly<{ ok?: string; error?: string }>) {
+  const failure = errorKeys.find((key) => key === error);
+  const done = Object.entries(text.done).find(([key]) => key === ok)?.[1];
+  return (
+    <>
+      {failure && (
+        <p role="alert" className={noticeClass("error")}>
+          {text.errors[failure]}
+        </p>
+      )}
+      {done && (
+        <p role="status" className={noticeClass("success")}>
+          {done}
+        </p>
+      )}
+    </>
+  );
+}

@@ -1,0 +1,35 @@
+// Leitura de "Minhas tarefas" (#431). Cliente com o JWT de quem está logado (R14): a RLS decide o que volta.
+import "server-only";
+import { z } from "zod";
+import type { HouseClient } from "@/modules/houses";
+import type { TaskView } from "../domain/my-tasks";
+
+const rows = z.array(
+  z.object({
+    id: z.string(),
+    title: z.string(),
+    status: z.enum(["todo", "doing", "delivered", "approved", "cancelled"]),
+    assignee_id: z.string().nullable(),
+    assigned_by: z.string().nullable(),
+    due_on: z.string(),
+    mission: z.object({ title: z.string(), due_on: z.string() }),
+  }),
+);
+
+export type MyTask = TaskView & { title: string; missionTitle: string; missionDueOn: string };
+
+export async function readMyTasks(client: HouseClient, userId: string): Promise<MyTask[] | null> {
+  const { data, error } = await client
+    .from("team_tasks")
+    .select("id,title,status,assignee_id,assigned_by,due_on,mission:team_missions!inner(title,due_on)")
+    .eq("assignee_id", userId)
+    .neq("status", "cancelled")
+    .order("due_on", { ascending: true })
+    .limit(200);
+  const parsed = error ? null : rows.safeParse(data);
+  if (!parsed?.success) return null;
+  return parsed.data.map((r) => ({
+    id: r.id, title: r.title, status: r.status, assigneeId: r.assignee_id, assignedBy: r.assigned_by,
+    dueOn: r.due_on, missionTitle: r.mission.title, missionDueOn: r.mission.due_on,
+  }));
+}

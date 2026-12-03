@@ -4,6 +4,9 @@ export const LOGIN_PATH = "/entrar";
 export const HOME_PATH = "/inicio";
 /** Formulário do perfil (#12): quem ainda não tem perfil vai para cá a partir da página inicial. */
 export const PROFILE_PATH = "/perfil";
+/** "Minhas tarefas" (#431). */
+export const TASKS_PATH = "/tarefas";
+export const teamWorkPath = (teamId: string): string => `${TASKS_PATH}/equipes/${teamId}`;
 export const CALLBACK_PATH = "/auth/callback";
 /** Início do login com Google: um GET que termina em redirect para o /auth/v1/authorize (navegação real). */
 export const GOOGLE_PATH = "/auth/google";

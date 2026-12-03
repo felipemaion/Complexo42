@@ -596,8 +596,8 @@ erDiagram
 
 ## O que ainda não existe
 
-- Telas de missões de equipe ("minhas tarefas", quadro e linha do tempo): o banco existe (§5.6); as telas estão nas
-  issues #431 a #433 e a medalha em #434.
+- Quadro e linha do tempo das missões de equipe: o banco existe (§5.6); as telas estão nas issues #432 e #433 e a
+  medalha em #434.
 - Colegas verem o perfil uns dos outros: hoje não veem; decisão de produto na pergunta 80 de
   [`PERGUNTAS_STAKEHOLDER.md`](PERGUNTAS_STAKEHOLDER.md).
 - Núcleos, cargos internos, reuniões e presença: só o ADR 0013 (aceito), nas issues #168 a

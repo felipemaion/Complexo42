@@ -1,0 +1,229 @@
+import AxeBuilder from "@axe-core/playwright";
+import { expect, test, type Browser, type Page } from "@playwright/test";
+import { giveHouse } from "./give-house";
+import { uniqueEmail } from "./unique-email";
+
+// "Minhas tarefas" e delegação (#431, ADR 0019), contra um Supabase local: a líder cria a missão e distribui; o membro
+// inicia, entrega e cria tarefa só para si; a líder aprova; quem recusa devolve a tarefa para redistribuir. Fora da
+// equipe: 404 na tela e recusa do banco na chamada direta. Como rodar: ver teams-admin-live.spec.ts.
+const API = process.env.E2E_LIVE_SUPABASE_URL;
+const ANON = process.env.E2E_LIVE_ANON_KEY;
+const SERVICE = process.env.E2E_LIVE_SERVICE_ROLE_KEY;
+test.skip(!API || !SERVICE, "precisa do Supabase local e da chave service_role");
+
+const SAO_PAULO = 3550308;
+const PARENT_PATH = "br.sp.abc";
+const WCAG_TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
+
+const admin = (path: string, init: RequestInit = {}) =>
+  fetch(`${API}${path}`, {
+    ...init,
+    headers: { apikey: SERVICE!, Authorization: `Bearer ${SERVICE}`, "Content-Type": "application/json", ...init.headers },
+  });
+
+async function unitId(path: string): Promise<string> {
+  const [unit] = await (await admin(`/rest/v1/units?path=eq.${path}&select=id`)).json();
+  return unit.id;
+}
+
+async function createPerson(tag: string, inUnit?: string): Promise<{ id: string; email: string; password: string }> {
+  const email = uniqueEmail(`tarefas.${tag}`);
+  const password = `Tarefas-${tag}-${Date.now()}-teste-longa`;
+  const user = await (await admin("/auth/v1/admin/users", { method: "POST", body: JSON.stringify({ email, password, email_confirm: true }) })).json();
+  const res = await admin("/rest/v1/profiles", {
+    method: "POST",
+    headers: { Prefer: "return=minimal" },
+    body: JSON.stringify({
+      id: user.id,
+      display_name_enc: "v1.AAAAAAAAAAAAAAAA.BBBBBBBBBBBBBBBBBBBBBB",
+      municipality_code: SAO_PAULO,
+      consent_version: "v1",
+      access_status: "active",
+      status: "active",
+    }),
+  });
+  expect(res.status).toBe(201);
+  await giveHouse(admin, user.id);
+  await admin("/rest/v1/consent_acceptances", { method: "POST", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ user_id: user.id, version: "v1" }) });
+  if (inUnit) {
+    await admin(`/rest/v1/unit_members?profile_id=eq.${user.id}&left_at=is.null`, { method: "PATCH", body: JSON.stringify({ left_at: new Date().toISOString() }) });
+    const placed = await admin("/rest/v1/unit_members", { method: "POST", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ unit_id: await unitId(inUnit), profile_id: user.id }) });
+    expect(placed.status).toBe(201);
+  }
+  return { id: user.id, email, password };
+}
+
+async function makeManager(personId: string, path: string): Promise<void> {
+  const res = await admin("/rest/v1/role_assignments", {
+    method: "POST",
+    headers: { Prefer: "return=minimal" },
+    body: JSON.stringify({ profile_id: personId, role: "manager", unit_id: await unitId(path) }),
+  });
+  expect(res.status).toBe(201);
+}
+
+async function signIn(page: Page, email: string): Promise<void> {
+  const link = await (await admin("/auth/v1/admin/generate_link", { method: "POST", body: JSON.stringify({ type: "magiclink", email }) })).json();
+  await page.goto(`/auth/confirmar?token_hash=${link.hashed_token ?? link.properties?.hashed_token}&type=email`);
+  await page.getByRole("button", { name: "Entrar" }).click();
+  await expect(page).toHaveURL(/\/(inicio|casa)$/);
+}
+
+async function expectAccessible(page: Page, where: string): Promise<void> {
+  for (const colorScheme of ["light", "dark"] as const) {
+    await page.emulateMedia({ colorScheme, reducedMotion: "reduce" });
+    for (const width of [390, 1440]) {
+      await page.setViewportSize({ width, height: 900 });
+      const label = `${where} (${colorScheme}, ${width}px)`;
+      const overflow = await page.evaluate(() => {
+        const width = document.documentElement.clientWidth;
+        const wide = [...document.body.querySelectorAll("*")]
+          .filter((el) => el.getBoundingClientRect().right > width + 0.5)
+          .slice(0, 5)
+          .map((el) => `${el.tagName.toLowerCase()}.${String(el.className).slice(0, 60)} (${Math.round(el.getBoundingClientRect().right)})`);
+        return { extra: document.documentElement.scrollWidth - width, wide };
+      });
+      expect(overflow.extra, `rolagem horizontal em ${label}: ${overflow.wide.join(" | ")}`).toBeLessThanOrEqual(0);
+      const { violations } = await new AxeBuilder({ page }).withTags(WCAG_TAGS).exclude("iframe").analyze();
+      expect(violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`), label).toEqual([]);
+    }
+  }
+}
+
+
+type Person = { id: string; email: string; password: string };
+
+/** Chama uma função do banco com a sessão da própria pessoa (sem service_role). */
+async function rpcAs(person: Person, name: string, args: Record<string, unknown>): Promise<Response> {
+  const login = await fetch(`${API}/auth/v1/token?grant_type=password`, {
+    method: "POST",
+    headers: { apikey: ANON!, "Content-Type": "application/json" },
+    body: JSON.stringify({ email: person.email, password: person.password }),
+  });
+  const { access_token } = (await login.json()) as { access_token: string };
+  return fetch(`${API}/rest/v1/rpc/${name}`, { method: "POST", headers: { apikey: ANON!, Authorization: `Bearer ${access_token}`, "Content-Type": "application/json" }, body: JSON.stringify(args) });
+}
+
+async function session(browser: Browser, person: Person): Promise<Page> {
+  const page = await (await browser.newContext()).newPage();
+  await signIn(page, person.email);
+  return page;
+}
+
+const mission = (page: Page, title: string) => page.getByTestId("mission").filter({ hasText: title });
+const task = (page: Page, title: string) => page.getByTestId("team-task").filter({ hasText: title });
+const mine = (page: Page, title: string) => page.getByTestId("my-task").filter({ hasText: title });
+
+async function newTask(page: Page, missionTitle: string, title: string, due: string, assignee?: string): Promise<void> {
+  const form = mission(page, missionTitle).getByTestId("new-task");
+  await form.locator("summary").click();
+  await form.getByLabel(/^Título/).fill(title);
+  await form.getByLabel("Prazo", { exact: true }).fill(due);
+  if (assignee) await form.getByLabel("Quem fica responsável").selectOption(assignee);
+  await form.getByRole("button", { name: "Criar tarefa" }).click();
+  await expect(page.getByText("Tarefa criada.")).toBeVisible();
+}
+
+test("a líder distribui, o membro entrega, a líder aprova; a recusa volta para redistribuir; fora da equipe é negado", async ({ browser }) => {
+  test.setTimeout(240_000);
+  const root = await createPerson("raiz");
+  await makeManager(root.id, "br");
+  const ana = await createPerson("ana", PARENT_PATH);
+  const beto = await createPerson("beto", PARENT_PATH);
+  const caio = await createPerson("caio", PARENT_PATH);
+  const fora = await createPerson("fora", PARENT_PATH);
+  const created = await rpcAs(root, "create_team", { p_parent: await unitId(PARENT_PATH), p_name: `Equipe das tarefas ${Date.now()}` });
+  expect(created.ok).toBe(true);
+  const teamId = (await created.json()) as string;
+  expect((await rpcAs(root, "add_team_members", { p_team: teamId, p_profiles: [ana.id, beto.id, caio.id] })).ok).toBe(true);
+  expect((await rpcAs(root, "set_team_lead", { p_team: teamId, p_profile: ana.id })).ok).toBe(true);
+  const teamUrl = `/tarefas/equipes/${teamId}`;
+
+  // A líder cria a missão e distribui uma tarefa com prazo depois do da missão (aviso).
+  const lead = await session(browser, ana);
+  await lead.goto(teamUrl);
+  await expect(lead.getByText("Nenhuma missão ainda.")).toBeVisible();
+  const create = lead.getByTestId("new-mission");
+  await create.getByLabel(/^Título/).fill("Mutirão da praça");
+  await create.getByLabel("Prazo", { exact: true }).fill("2027-01-10");
+  await create.getByLabel("Responsável pela missão").selectOption(ana.id);
+  await create.getByRole("button", { name: "Salvar missão" }).click();
+  await expect(lead.getByText("Missão criada.")).toBeVisible();
+  await newTask(lead, "Mutirão da praça", "Levar os sacos", "2027-01-20", beto.id);
+  await expect(task(lead, "Levar os sacos")).toContainText("passa o prazo da missão");
+  await newTask(lead, "Mutirão da praça", "Avisar a vizinhança", "2027-01-05", caio.id);
+
+  // O membro: vê em "Minhas tarefas", inicia e entrega; cria tarefa só para si e não conduz a missão.
+  const member = await session(browser, beto);
+  await member.goto("/inicio");
+  await member.getByRole("link", { name: "Minhas tarefas" }).click();
+  await expect(mine(member, "Levar os sacos")).toContainText("A fazer");
+  await expectAccessible(member, "minhas tarefas");
+  await mine(member, "Levar os sacos").getByRole("button", { name: /^Iniciar/ }).click();
+  await expect(member.getByText("Tarefa iniciada.")).toBeVisible();
+  await mine(member, "Levar os sacos").getByRole("button", { name: /^Entregar/ }).click();
+  await expect(member.getByText("Tarefa entregue para aprovação.")).toBeVisible();
+  await member.goto(teamUrl);
+  await expect(member.getByTestId("new-mission")).toHaveCount(0);
+  await expect(member.getByTestId("edit-mission")).toHaveCount(0);
+  await expect(member.getByRole("button", { name: /^Aprovar/ })).toHaveCount(0);
+  await expect(member.getByTestId("adjust-task")).toHaveCount(0);
+  await newTask(member, "Mutirão da praça", "Minha anotação", "2027-01-08");
+  await expect(task(member, "Minha anotação").getByTestId("adjust-task")).toHaveCount(1);
+  const forOther = await rpcAs(beto, "create_team_task", { p_mission: await missionId(teamId), p_title: "Para outro", p_description: null, p_assignee: caio.id, p_due: "2027-01-08" });
+  expect(forOther.status).toBe(403);
+
+  // A líder aprova a entregue.
+  await lead.goto(teamUrl);
+  await expectAccessible(lead, "tarefas da equipe, líder");
+  await task(lead, "Levar os sacos").getByRole("button", { name: /^Aprovar/ }).click();
+  await expect(lead.getByText("Tarefa aprovada.")).toBeVisible();
+  await expect(task(lead, "Levar os sacos")).toContainText("Aprovada");
+
+  // Quem recusa devolve a tarefa; a líder reatribui.
+  const other = await session(browser, caio);
+  await other.goto("/tarefas");
+  const refuse = mine(other, "Avisar a vizinhança").getByTestId("refuse");
+  await refuse.locator("summary").click();
+  await refuse.getByLabel("Motivo").selectOption({ label: "Sem tempo no prazo" });
+  await refuse.getByRole("button", { name: /^Recusar tarefa/ }).click();
+  await expect(other.getByText("Tarefa devolvida para quem distribuiu.")).toBeVisible();
+  await expect(mine(other, "Avisar a vizinhança")).toHaveCount(0);
+  // O membro comum não vê a lista "Para redistribuir" (ADR 0019 §4).
+  await member.goto(teamUrl);
+  await expect(task(member, "Avisar a vizinhança")).toContainText("Sem responsável");
+  await expect(member.getByTestId("unassigned")).toHaveCount(0);
+  await lead.goto(teamUrl);
+  await expect(lead.getByTestId("unassigned")).toContainText("Avisar a vizinhança");
+  const adjust = task(lead, "Avisar a vizinhança").getByTestId("adjust-task");
+  await adjust.locator("summary").click();
+  await adjust.getByLabel("Quem fica responsável").selectOption(beto.id);
+  await adjust.getByRole("button", { name: "Reatribuir" }).click();
+  await expect(lead.getByText("Tarefa reatribuída.")).toBeVisible();
+  await expect(lead.getByTestId("unassigned")).toHaveCount(0);
+
+  // Missão com tarefa em aberto não se conclui.
+  const edit = mission(lead, "Mutirão da praça").getByTestId("edit-mission");
+  await edit.locator("summary").click();
+  await edit.getByRole("button", { name: /^Concluir missão/ }).click();
+  await expect(lead.getByRole("alert").filter({ hasText: "Não deu para fazer" })).toBeVisible();
+
+  // Fora da equipe: 404 na tela, lista vazia e recusa do banco.
+  const outsider = await session(browser, fora);
+  expect((await outsider.goto(teamUrl))?.status()).toBe(404);
+  await outsider.goto("/tarefas");
+  await expect(outsider.getByText("Você não tem tarefas agora.")).toBeVisible();
+  const denied = await rpcAs(fora, "create_team_mission", { p_team: teamId, p_title: "Intrusa", p_description: null, p_owner: fora.id, p_due: "2027-01-10" });
+  expect(denied.status).toBe(403);
+
+  // A coordenação, sem ser membro, conduz a equipe.
+  const manager = await session(browser, root);
+  await manager.goto(`/coordenacao/equipes/${teamId}`);
+  await manager.getByRole("link", { name: "Missões e tarefas" }).click();
+  await expect(manager.getByTestId("new-mission")).toBeVisible();
+});
+
+async function missionId(teamId: string): Promise<string> {
+  const [row] = await (await admin(`/rest/v1/team_missions?unit_id=eq.${teamId}&select=id`)).json();
+  return row.id;
+}
