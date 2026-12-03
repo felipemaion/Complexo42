@@ -1,3 +1,8 @@
 # Exceções do ZAP baseline no staging (#157), lidas por scripts/zap-avalia.sh.
 # Formato: <pluginid ou alertRef><TAB><justificativa>. O pluginid cobre todos os sub-alertas da regra; o
 # alertRef (ex.: 10055-6) só aquele. Toda linha precisa de justificativa; revisar a lista a cada pentest (TESTES.md §4).
+10202	Os formulários são Server Actions do Next, que recusam POST cujo Origin não bata com o Host (proteção de CSRF do framework, sem token no HTML); o cookie de sessão é SameSite=Lax.
+10055-13	Sem form-action de propósito (src/server/csp.ts): o login com Google responde com redirecionamento para fora, que o form-action bloquearia; os POSTs são Server Actions para o próprio site.
+10055-4	worker-src não definido cai no script-src (nonce + strict-dynamic) pela regra de fallback da CSP; o app não usa workers.
+10055-6	style-src com unsafe-inline: o Next e o React põem style="" nos elementos e nonce não cobre atributo de estilo; o script-src segue só com nonce e strict-dynamic.
+90003	SRI ausente só no script do Turnstile (challenges.cloudflare.com), que a Cloudflare atualiza sem versão e documenta que não deve ser fixado; ele carrega com nonce e é a única origem externa da CSP.

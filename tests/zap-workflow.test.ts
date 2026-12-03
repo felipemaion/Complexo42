@@ -37,7 +37,8 @@ describe("job zap do deploy.yml", () => {
 
   it("roda só o baseline passivo, com a imagem fixada por digest, sem formulário e fora do /auth/v1", () => {
     expect(job).toMatch(/ZAP_IMAGEM: ghcr\.io\/zaproxy\/zaproxy@sha256:[0-9a-f]{64}/);
-    expect(job).toMatch(/zap-baseline\.py/);
+    // Com o Automation Framework, o spider ignora o -config e envia formulários (POST /entrar).
+    expect(job).toMatch(/zap-baseline\.py --autooff/);
     expect(job).not.toMatch(/zap-full-scan|zap-api-scan|-a\b/);
     expect(job).toMatch(/spider\.postform=false/);
     expect(job).toMatch(/spider\.processform=false/);

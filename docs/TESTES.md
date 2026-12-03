@@ -88,8 +88,11 @@ engenharia social e negação de serviço. Contas: só as fictícias do seed.
 | 7 | Reteste dos achados corrigidos | O mesmo passo | Issue fecha |
 
 Roda **antes do lançamento** (#39) e de novo a cada mudança grande de auth, permissão ou proxy.
-Automatizar o ZAP baseline depois de cada deploy no staging é a #157; o restante é
-manual, guiado por esta tabela.
+O item 1 roda sozinho depois de cada deploy no staging (#157, job `zap` do `deploy.yml`): ZAP baseline, só
+passivo, nunca contra a produção. Antes de varrer, o job confere pelo healthz que o alvo é o staging com a imagem
+recém-implantada. O spider não envia formulário e fica fora do `/auth/v1`. O relatório sobe como artefato sem o
+endereço do staging. Alerta médio ou alto reprova, a não ser que esteja em `security/zap-excecoes.tsv` com
+justificativa (`scripts/zap-avalia.sh`). O restante é manual, guiado por esta tabela.
 
 ## 5. Desempenho e capacidade
 
