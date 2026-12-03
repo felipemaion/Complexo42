@@ -2,7 +2,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(20);
+select plan(21);
 
 truncate public.questionnaire_data_grants, public.role_assignments, public.unit_members, public.house_members, public.news,
   public.team_tasks, public.team_missions, public.units;
@@ -107,6 +107,7 @@ select ok(exists (select 1 from public.team_timeline(pg_temp.unit('eq1')) where 
   'mudança de prazo mostra o antigo e o novo');
 
 select pg_temp.login('m1');
+select ok(not app.can_run_team(pg_temp.unit('eq1')), 'quem recusou aqui é um membro comum');
 select results_eq(
   $$ select refusal_reason, subject_id, actor_id from public.team_timeline(pg_temp.unit('eq1')) where event = 'task_refused' $$,
   $$ values ('no_time', pg_temp.person('m1'), pg_temp.person('m1')) $$,

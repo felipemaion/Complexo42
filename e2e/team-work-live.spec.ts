@@ -1,3 +1,4 @@
+import { createCipheriv, randomBytes } from "node:crypto";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Browser, type Page } from "@playwright/test";
 import { giveHouse } from "./give-house";
@@ -15,6 +16,15 @@ const SAO_PAULO = 3550308;
 const PARENT_PATH = "br.sp.abc";
 const WCAG_TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
 
+/** O formato do ADR 0003 §3, com a mesma chave de teste do app (playwright.config.ts). */
+function encryptName(name: string, rowId: string): string {
+  const iv = randomBytes(12);
+  const cipher = createCipheriv("aes-256-gcm", Buffer.from(process.env.E2E_FIELD_ENCRYPTION_KEY!, "base64"), iv);
+  cipher.setAAD(Buffer.from(`profiles.display_name_enc.${rowId}`));
+  const body = Buffer.concat([cipher.update(name, "utf8"), cipher.final(), cipher.getAuthTag()]);
+  return `v1.${iv.toString("base64url")}.${body.toString("base64url")}`;
+}
+
 const admin = (path: string, init: RequestInit = {}) =>
   fetch(`${API}${path}`, {
     ...init,
@@ -26,7 +36,7 @@ async function unitId(path: string): Promise<string> {
   return unit.id;
 }
 
-async function createPerson(tag: string, inUnit?: string): Promise<{ id: string; email: string; password: string }> {
+async function createPerson(tag: string, inUnit?: string, name?: string): Promise<{ id: string; email: string; password: string }> {
   const email = uniqueEmail(`tarefas.${tag}`);
   const password = `Tarefas-${tag}-${Date.now()}-teste-longa`;
   const user = await (await admin("/auth/v1/admin/users", { method: "POST", body: JSON.stringify({ email, password, email_confirm: true }) })).json();
@@ -35,7 +45,8 @@ async function createPerson(tag: string, inUnit?: string): Promise<{ id: string;
     headers: { Prefer: "return=minimal" },
     body: JSON.stringify({
       id: user.id,
-      display_name_enc: "v1.AAAAAAAAAAAAAAAA.BBBBBBBBBBBBBBBBBBBBBB",
+      // Sem `name`, um valor que não decifra (a tela mostra "Nome indisponível").
+      display_name_enc: name ? encryptName(name, user.id) : "v1.AAAAAAAAAAAAAAAA.BBBBBBBBBBBBBBBBBBBBBB",
       municipality_code: SAO_PAULO,
       consent_version: "v1",
       access_status: "active",
@@ -309,7 +320,8 @@ test("a linha do tempo: a líder vê a recusa e o motivo; o membro só vê que v
   await makeManager(root.id, "br");
   const ana = await createPerson("tempo.ana", PARENT_PATH);
   const beto = await createPerson("tempo.beto", PARENT_PATH);
-  const caio = await createPerson("tempo.caio", PARENT_PATH);
+  const recusador = "Caio Recusador Ficticio";
+  const caio = await createPerson("tempo.caio", PARENT_PATH, recusador);
   const fora = await createPerson("tempo.fora", PARENT_PATH);
   const teamId = (await (await rpcAs(root, "create_team", { p_parent: await unitId(PARENT_PATH), p_name: `Equipe do tempo ${Date.now()}` })).json()) as string;
   expect((await rpcAs(root, "add_team_members", { p_team: teamId, p_profiles: [ana.id, beto.id, caio.id] })).ok).toBe(true);
@@ -324,6 +336,8 @@ test("a linha do tempo: a líder vê a recusa e o motivo; o membro só vê que v
   await lead.goto(`/tarefas/equipes/${teamId}`);
   await lead.getByRole("link", { name: "Linha do tempo" }).click();
   await expect(entry(lead, "Tarefa recusada")).toContainText("Motivo: Sem tempo no prazo");
+  // Controle: o nome decifra e aparece para quem pode ver; sem isto a ausência abaixo não provaria nada.
+  await expect(entry(lead, "Tarefa recusada")).toContainText(recusador);
   await expect(entry(lead, "Prazo da tarefa mudou")).toContainText("de 01/03/2027 para 05/03/2027");
 
   const member = await session(browser, beto);
@@ -332,6 +346,8 @@ test("a linha do tempo: a líder vê a recusa e o motivo; o membro só vê que v
   await expect(entry(member, "Voltou para redistribuir")).not.toContainText(/Por |Sobre |Motivo/);
   await expect(member.getByText("Tarefa recusada")).toHaveCount(0);
   await expect(member.getByText("Sem tempo no prazo")).toHaveCount(0);
+  // O nome de quem recusou não chega ao HTML do membro, nem fora do que se vê.
+  expect(await member.content()).not.toContain(recusador);
   await expectAccessible(member, "linha do tempo, membro");
 
   const outsider = await session(browser, fora);
