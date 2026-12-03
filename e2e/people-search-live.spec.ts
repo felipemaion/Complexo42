@@ -83,8 +83,14 @@ const found = (page: Page, id: string) => page.locator(`[data-testid="person-res
 async function search(page: Page, term: string): Promise<void> {
   await page.goto("/coordenacao/pessoas");
   await page.getByLabel("Nome ou e-mail", { exact: true }).fill(term);
+  const posted = page.waitForResponse((response) => response.request().method() === "POST");
   await page.getByRole("button", { name: "Buscar pessoas" }).click();
-  await expect(page).toHaveURL(/[?&]q=/);
+  await posted;
+  await page.waitForLoadState("load");
+  // O termo é dado pessoal: vai no corpo do POST, nunca na URL (log de acesso, histórico, Referer).
+  expect(page.url()).not.toContain("q=");
+  expect(decodeURIComponent(page.url()).toLowerCase()).not.toContain(term.toLowerCase());
+  await expect(page.getByLabel("Nome ou e-mail", { exact: true })).toHaveValue(term);
 }
 
 function logText(dir: string): string {
@@ -176,4 +182,27 @@ test("a busca com resultado passa no axe, claro e escuro, no celular e no comput
       expect(violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`)).toEqual([]);
     }
   }
+});
+
+test("com JavaScript: o termo não vai para a URL, a próxima página vai por POST e a busca só por filtros volta à URL", async ({ page }) => {
+  test.setTimeout(180_000);
+  const mark = `Pg${Date.now().toString().replace(/\d/g, (d) => "abcdefghij"[Number(d)]!)}`;
+  const root = await createPerson("paginas", "Gestora Paginas");
+  await makeManager(root.id, "br");
+  for (let n = 10; n < 31; n++) await createPerson(`p${n}`, `Pessoa ${n} ${mark}`);
+  const urls: string[] = [];
+  page.on("request", (request) => urls.push(request.url()));
+  await signIn(page, root.email);
+  await search(page, mark);
+  await expect(page.getByTestId("person-result")).toHaveCount(20);
+  await page.getByRole("button", { name: "Ver mais pessoas" }).click();
+  await expect(page.getByTestId("person-result")).toHaveCount(1);
+  await expect(page.getByLabel("Nome ou e-mail", { exact: true })).toHaveValue(mark);
+  expect(urls.join(" ").toLowerCase()).not.toContain(mark.toLowerCase());
+  // Sem termo, o mesmo botão leva os filtros (não pessoais) para a URL e limpa o resultado anterior.
+  await page.getByLabel("Nome ou e-mail", { exact: true }).fill("");
+  await page.getByLabel(/^UF/).fill("SP");
+  await page.getByRole("button", { name: "Buscar pessoas" }).click();
+  await expect(page).toHaveURL(/\?uf=SP$/);
+  await expect(page.getByTestId("person-result")).toHaveCount(0);
 });

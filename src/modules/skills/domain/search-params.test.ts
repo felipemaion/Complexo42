@@ -51,16 +51,8 @@ describe("searchQueryString (os filtros voltam para a URL, para salvar ou compar
   });
 });
 
-describe("busca por texto na URL (#420)", () => {
-  it("lê o campo único e a página; o resto é descartado", () => {
-    expect(parseSearchParams({ q: "  joao  ", pag: "3" })).toEqual({ skillIds: [], mode: "all", q: "joao", page: 3 });
-    expect(parseSearchParams({ q: "   ", pag: "1" })).toEqual({ skillIds: [], mode: "all" });
-    expect(parseSearchParams({ q: "a".repeat(255) })).toEqual({ skillIds: [], mode: "all" });
-    expect(parseSearchParams({ pag: "abc" })).toEqual({ skillIds: [], mode: "all" });
-  });
-
-  it("volta para a URL, com a página da busca por nome", () => {
-    expect(searchQueryString({ skillIds: [], mode: "all", q: "joao silva" })).toBe("q=joao+silva");
-    expect(searchQueryString({ skillIds: [], mode: "all", q: "joao" }, undefined, 2)).toBe("q=joao&pag=2");
+describe("o termo da busca por nome ou e-mail nunca está na URL (#420)", () => {
+  it("`q` e `pag` na URL são ignorados", () => {
+    expect(parseSearchParams({ q: "joao", pag: "3" })).toEqual({ skillIds: [], mode: "all" });
   });
 });
