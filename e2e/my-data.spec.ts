@@ -47,8 +47,7 @@ test.describe("quem está em espera baixa os próprios dados (#130)", () => {
     // Sem a lista de autorizados, a pessoa fica em espera e não alcança mais nenhuma tela de dentro.
     await expect(page).toHaveURL(`${baseURL}/espera`);
 
-    // O navegador chega a /espera sem recarregar, depois do link de login (`no-referrer`): o POST sai com `Origin: null`
-    // e `Sec-Fetch-Site: same-origin`, e o servidor precisa aceitar (#130).
+    // O navegador chega a /espera sem recarregar, depois do link de login: o download precisa funcionar nesse caminho (#130).
     const [file] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Baixar meus dados" }).click()]);
     const chunks: Buffer[] = [];
     for await (const chunk of await file.createReadStream()) chunks.push(chunk as Buffer);

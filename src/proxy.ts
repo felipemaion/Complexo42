@@ -2,7 +2,8 @@ import { NextResponse, type NextRequest } from "next/server";
 import { createAuthClient, expiredAuthCookies, hasAuthCookie, type CookieToSet } from "@/server/auth/client";
 import { getAuthConfig } from "@/server/auth/config";
 import { isExpiredSession } from "@/server/auth/errors";
-import { decideRoute, isPublicPath, LOGIN_PATH, needsNoStore } from "@/server/auth/routes";
+import { cookieFromQuery } from "@/server/auth/magic-link-cookie";
+import { CONFIRM_PATH, decideRoute, isPublicPath, LOGIN_PATH, needsNoStore } from "@/server/auth/routes";
 import { buildCsp, CSP_HEADER, CSP_REPORT_ONLY_HEADER, cspHeaderName, newNonce, NONCE_HEADER } from "@/server/csp";
 
 // Proxy (antigo middleware, Next 16) do login (#9): renova a sessão no cookie e manda quem não
@@ -64,10 +65,15 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
   requestHeaders.delete(CSP_REPORT_ONLY_HEADER);
   requestHeaders.set(NONCE_HEADER, nonce);
   requestHeaders.set(cspName, csp);
-  const response =
-    decision.action === "redirect"
+  // #422: o link mágico sai da URL já na primeira resposta; o token segue num cookie preso a esta rota.
+  const isRead = request.method === "GET" || request.method === "HEAD";
+  const linkCookie = path === CONFIRM_PATH && isRead ? cookieFromQuery(request.nextUrl.searchParams) : null;
+  const response = linkCookie
+    ? NextResponse.redirect(new URL(CONFIRM_PATH, request.url), 303)
+    : decision.action === "redirect"
       ? NextResponse.redirect(new URL(decision.to, request.url))
       : NextResponse.next({ request: { headers: requestHeaders } });
+  if (linkCookie) response.cookies.set(linkCookie.name, linkCookie.value, linkCookie.options);
   response.headers.set(cspName, csp);
   for (const { name, value, options } of pending) response.cookies.set(name, value, options);
   for (const [name, value] of Object.entries(extraHeaders)) response.headers.set(name, value);
