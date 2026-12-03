@@ -52,33 +52,30 @@ export function canSeeResults(access: CoordinationAccess): boolean {
 // ---------------------------------------------------------------------------------------
 const nameRows = z.array(z.object({ id: z.string(), display_name_enc: z.string().nullable() }));
 
-/** Ids por consulta de nomes: a URL do PostgREST não aguenta centenas de uuids de uma vez. */
-const nameBatchSize = 50;
-
 /**
- * Nomes decifrados por id, em lotes. Falha ao ler vira erro visível (a tela cai), em vez de mostrar
- * todo mundo sem nome; nome que só não decifra vira `null`.
+ * Nomes decifrados por id, numa chamada só da RPC `profile_names` (a mesma regra da RLS de `profiles`, só para os ids
+ * pedidos). Ler a tabela com `.in("id", ...)` montaria o escopo inteiro de quem lê a cada consulta (#414). Falha ao ler
+ * vira erro visível (a tela cai), em vez de mostrar todo mundo sem nome; nome que só não decifra vira `null`.
  */
 async function readNames(client: HouseClient, ids: readonly string[], crypto: CoordinationCrypto): Promise<Map<string, string | null>> {
   const names = new Map<string, string | null>();
   const unique = [...new Set(ids)];
-  for (let start = 0; start < unique.length; start += nameBatchSize) {
-    const { data, error } = await client.from("profiles").select("id,display_name_enc").in("id", unique.slice(start, start + nameBatchSize));
-    if (error) throw new Error(`names_read_failed:${dbErrorCode(error)}`);
-    const rows = nameRows.safeParse(data ?? []);
-    if (!rows.success) throw new Error("names_read_failed:shape");
-    await Promise.all(
-      rows.data.map(async (row) => {
-        // Perfil incompleto (ADR 0017): ainda sem nome; a tela mostra o texto de "sem nome", nunca quebra.
-        if (row.display_name_enc === null) return void names.set(row.id, null);
-        try {
-          names.set(row.id, await crypto.decrypt(row.display_name_enc, { table: "profiles", column: "display_name_enc", rowId: row.id }));
-        } catch {
-          names.set(row.id, null);
-        }
-      }),
-    );
-  }
+  if (unique.length === 0) return names;
+  const { data, error } = await client.rpc("profile_names", { p_ids: unique });
+  if (error) throw new Error(`names_read_failed:${dbErrorCode(error)}`);
+  const rows = nameRows.safeParse(data ?? []);
+  if (!rows.success) throw new Error("names_read_failed:shape");
+  await Promise.all(
+    rows.data.map(async (row) => {
+      // Perfil incompleto (ADR 0017): ainda sem nome; a tela mostra o texto de "sem nome", nunca quebra.
+      if (row.display_name_enc === null) return void names.set(row.id, null);
+      try {
+        names.set(row.id, await crypto.decrypt(row.display_name_enc, { table: "profiles", column: "display_name_enc", rowId: row.id }));
+      } catch {
+        names.set(row.id, null);
+      }
+    }),
+  );
   return names;
 }
 
@@ -215,8 +212,8 @@ export async function openResult(client: HouseClient, personId: string, deps: Vi
 }
 
 async function readNamesOne(client: HouseClient, id: string, crypto: CoordinationCrypto): Promise<string | null> {
-  const { data } = await client.from("profiles").select("id,display_name_enc").eq("id", id).maybeSingle();
-  const row = z.object({ id: z.string(), display_name_enc: z.string().nullable() }).safeParse(data);
+  const { data } = await client.rpc("profile_names", { p_ids: [id] });
+  const row = z.object({ id: z.string(), display_name_enc: z.string().nullable() }).safeParse(Array.isArray(data) ? data[0] : null);
   if (!row.success || row.data.display_name_enc === null) return null;
   try {
     return await crypto.decrypt(row.data.display_name_enc, { table: "profiles", column: "display_name_enc", rowId: row.data.id });
