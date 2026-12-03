@@ -86,6 +86,7 @@ describe("filtra-log.sh pega as variações", () => {
   it.each([
     ["error_code na query", "/entrar?error=access_denied&error_code=otp_expired&error_description=Email+link+is+invalid"],
     ["code de erro na query", "/entrar?code=otp_expired"],
+    ["a palavra basic num texto comum", "using basic configuration for smtp"],
     ["code de erro em JSON", '{"code":"otp_expired","msg":"Email link is invalid or has expired"}'],
     ["code numérico em JSON", '{"code":400,"error_code":"validation_failed"}'],
   ])("mantém o código de erro do GoTrue: %s", (_nome, linha) => {
