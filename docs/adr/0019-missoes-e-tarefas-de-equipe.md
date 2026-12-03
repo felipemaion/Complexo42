@@ -125,7 +125,8 @@ prazo pode passar o da missão; a tela avisa.
 Quando o vínculo se encerra (mudança, remoção ou exclusão da conta), as tarefas da pessoa em A
 fazer ou Fazendo ficam sem responsável (`task_unassigned`), na lista "Para redistribuir". As
 Entregues continuam aguardando aprovação. Missão cuja responsável saiu fica "sem responsável" até
-a coordenação ou o líder escolher outro.
+a coordenação ou o líder escolher outro. O mesmo vale para a responsável que não é membro e deixa
+de coordenar a equipe (papel de monitor ou gestor revogado).
 
 ### 6. Dados
 

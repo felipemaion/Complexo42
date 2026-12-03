@@ -274,6 +274,25 @@ begin
 end;
 $$;
 
+-- Papel de monitor ou gestor da pessoa que cobre a equipe, travado até o fim: uma revogação concorrente espera.
+create or replace function app.lock_coordination(p_team uuid, p_person uuid)
+returns boolean
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  perform 1
+  from public.role_assignments as r
+  join public.units as scope on scope.id = r.unit_id
+  join public.units as team on team.id = p_team
+  where r.profile_id = p_person and r.revoked_at is null and r.role in ('monitor', 'manager')
+    and team.path operator(extensions.<@) scope.path
+  for share of r;
+  return found;
+end;
+$$;
+
 -- Responsável de missão: membro da equipe ou quem a coordena, com a conta ativa.
 create or replace function app.check_mission_owner(p_team uuid, p_person uuid)
 returns void
@@ -282,17 +301,8 @@ security definer
 set search_path = ''
 as $$
 begin
-  if p_person is null or not app.is_active_profile(p_person) or not (
-    app.lock_open_member(p_team, p_person)
-    or exists (
-      select 1
-      from public.role_assignments as r
-      join public.units as scope on scope.id = r.unit_id
-      join public.units as team on team.id = p_team
-      where r.profile_id = p_person and r.revoked_at is null and r.role in ('monitor', 'manager')
-        and team.path operator(extensions.<@) scope.path
-    )
-  ) then
+  if p_person is null or not app.is_active_profile(p_person)
+     or not (app.lock_open_member(p_team, p_person) or app.lock_coordination(p_team, p_person)) then
     raise exception 'responsável inválido' using errcode = 'invalid_parameter_value';
   end if;
 end;
@@ -326,6 +336,10 @@ begin
     raise exception 'sem permissão para mexer nesta missão' using errcode = 'insufficient_privilege';
   end if;
   perform app.lock_active_team(found_mission.unit_id);
+  -- De novo, já com a equipe travada: líder trocado ou membro removido enquanto se esperava perde o direito.
+  if not app.can_run_team(found_mission.unit_id) then
+    raise exception 'sem permissão para mexer nesta missão' using errcode = 'insufficient_privilege';
+  end if;
   if p_new_owner is not null then
     perform app.check_mission_owner(found_mission.unit_id, p_new_owner);
   end if;
@@ -354,6 +368,10 @@ begin
   end if;
   perform app.lock_active_team(found_task.unit_id);
   perform app.lock_open_member(found_task.unit_id, (select auth.uid()));
+  -- De novo, já com a equipe travada; o que exige conduzir a equipe é conferido por quem chama, também depois daqui.
+  if not app.can_see_team_work(found_task.unit_id) then
+    raise exception 'sem permissão para mexer nesta tarefa' using errcode = 'insufficient_privilege';
+  end if;
   if p_person is not null then
     perform app.lock_open_member(found_task.unit_id, p_person);
   end if;
@@ -383,7 +401,7 @@ $$;
 
 revoke execute on function
   app.log_team_event(uuid, uuid, uuid, text, uuid, date, date, text), app.check_team_text(text, text, integer),
-  app.lock_active_team(uuid), app.lock_open_member(uuid, uuid), app.check_mission_owner(uuid, uuid),
+  app.lock_active_team(uuid), app.lock_open_member(uuid, uuid), app.lock_coordination(uuid, uuid), app.check_mission_owner(uuid, uuid),
   app.check_task_assignee(uuid, uuid), app.lock_mission_to_run(uuid, uuid), app.lock_team_task(uuid, uuid),
   app.can_adjust_task(public.team_tasks)
 from public, anon, authenticated;
@@ -406,6 +424,9 @@ begin
     raise exception 'a missão precisa de prazo' using errcode = 'invalid_parameter_value';
   end if;
   perform app.lock_active_team(p_team);
+  if not app.can_run_team(p_team) then
+    raise exception 'sem permissão para criar missão nesta equipe' using errcode = 'insufficient_privilege';
+  end if;
   perform app.check_mission_owner(p_team, p_owner);
   insert into public.team_missions (unit_id, title, description, owner_id, due_on, created_by)
   values (p_team, btrim(p_title), nullif(btrim(p_description), ''), p_owner, p_due, (select auth.uid()))
@@ -506,6 +527,9 @@ begin
     raise exception 'a tarefa precisa de prazo' using errcode = 'invalid_parameter_value';
   end if;
   perform app.lock_active_team(mission.unit_id);
+  if not app.can_see_team_work(mission.unit_id) or not (app.can_run_team(mission.unit_id) or p_assignee is not distinct from caller) then
+    raise exception 'sem permissão para criar esta tarefa' using errcode = 'insufficient_privilege';
+  end if;
   perform app.check_task_assignee(mission.unit_id, p_assignee);
   perform 1 from public.team_missions as t where t.id = p_mission and t.status = 'open' for update;
   if not found then
@@ -769,6 +793,40 @@ create trigger unit_members_release_team_work_on_delete
   for each row when (old.left_at is null)
   execute function app.tg_unit_members_release_team_work();
 
+-- Papel de coordenação revogado: as missões abertas de quem deixou de coordenar a equipe e não é membro ficam sem
+-- responsável.
+create or replace function app.tg_role_assignments_release_missions()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  item record;
+begin
+  for item in
+    update public.team_missions as t set owner_id = null
+    from public.units as team, public.units as scope
+    where t.owner_id = old.profile_id and t.status = 'open' and team.id = t.unit_id and scope.id = old.unit_id
+      and team.path operator(extensions.<@) scope.path
+      and not exists (select 1 from public.unit_members as m
+        where m.unit_id = t.unit_id and m.profile_id = old.profile_id and m.left_at is null)
+      and not exists (select 1 from public.role_assignments as r join public.units as other on other.id = r.unit_id
+        where r.profile_id = old.profile_id and r.revoked_at is null and r.role in ('monitor', 'manager')
+          and team.path operator(extensions.<@) other.path)
+    returning t.id, t.unit_id
+  loop
+    perform app.log_team_event(item.unit_id, item.id, null, 'mission_owner_changed');
+  end loop;
+  return null;
+end;
+$$;
+
+create trigger role_assignments_release_missions
+  after update of revoked_at on public.role_assignments
+  for each row when (old.revoked_at is null and new.revoked_at is not null and old.role in ('monitor', 'manager'))
+  execute function app.tg_role_assignments_release_missions();
+
 -- Antes de o perfil sumir: solta o que está em aberto e tira TODAS as referências de uma vez. Deixar para as FKs
 -- (`set null`, uma coluna por vez) quebra quando a mesma linha cita a pessoa em mais de uma.
 create or replace function app.tg_profiles_forget_team_work()
@@ -805,7 +863,7 @@ create trigger profiles_forget_team_work
   for each row execute function app.tg_profiles_forget_team_work();
 
 revoke execute on function app.release_team_work(uuid, uuid), app.tg_unit_members_release_team_work(),
-  app.tg_profiles_forget_team_work() from public, anon, authenticated;
+  app.tg_role_assignments_release_missions(), app.tg_profiles_forget_team_work() from public, anon, authenticated;
 
 -- 8. "Baixar meus dados" -----------------------------------------------------------------------------------
 create or replace function public.export_own_data()
