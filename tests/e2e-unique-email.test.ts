@@ -33,6 +33,9 @@ const forbidden: readonly [string, RegExp][] = [
   ["e-mail montado à mão num template", /\$\{[^}]+\}[\w.-]*@[\w-]+\.[a-z]+/],
   ["e-mail montado por concatenação", /\+\s*["'`]@[\w-]+\.[a-z]+/],
   ["domínio de e-mail fora do helper", /@(exemplo|example|e\*\*\*)\.[a-z]+/],
+  // Os dois abaixo pegam a montagem em linhas separadas: o número numa variável e o DDD no preenchimento.
+  ["DDD seguido de um número montado fora do helper", /["'`]\(?\d{2}\)? \$\{/],
+  ["dígitos tirados do relógio", /Date\.now\(\)[^;\n]*\.(slice|substring|substr|padStart)\(/],
   ["telefone montado à mão", /\b\d{2} 9\d{0,4}\$\{|\+55\d{2}9\d{0,4}\$\{/],
 ];
 
