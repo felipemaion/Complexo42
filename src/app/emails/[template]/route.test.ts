@@ -13,7 +13,7 @@ describe("GET /emails/<template> (o GoTrue busca pela rede interna, sem sessão)
       expect(response.headers.get("content-type"), kind).toMatch(/^text\/html/);
       expect(response.headers.get("cache-control"), kind).toMatch(/max-age=\d+/);
       const body = await response.text();
-      expect(body, kind).toContain("{{ .ConfirmationURL }}");
+      expect(body, kind).toContain("/auth/confirmar?token_hash={{ .TokenHash }}");
       expect(body, kind).toContain(instance.name);
       expect(body, kind).toContain(instance.emails.templates[kind].heading);
     }

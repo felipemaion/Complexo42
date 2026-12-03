@@ -1,0 +1,10 @@
+<!-- Troca de e-mail (#450), com confirmação nos dois endereços. Genérico (R17): sem dado pessoal. -->
+<h2>Confirme a troca de e-mail</h2>
+<p>Toque no botão abaixo para confirmar. A troca só vale depois de confirmada nos dois endereços.</p>
+<p>
+  <a href="{{ .SiteURL }}/auth/confirmar?token_hash={{ .TokenHash }}&amp;type=email_change"
+     style="display:inline-block;padding:16px 24px;font-size:18px;font-weight:bold;text-decoration:none;border-radius:12px;background:#222222;color:#ffffff">
+    Confirmar
+  </a>
+</p>
+<p>Se você não pediu esta troca, ignore esta mensagem.</p>

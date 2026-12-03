@@ -1,0 +1,10 @@
+<!-- Convite (#450). Genérico (R17): sem nome de instância nem dado pessoal. Abre /auth/confirmar, que só mostra o botão. -->
+<h2>Você recebeu um convite</h2>
+<p>Toque no botão abaixo para entrar. O link vale por pouco tempo e só pode ser usado uma vez.</p>
+<p>
+  <a href="{{ .SiteURL }}/auth/confirmar?token_hash={{ .TokenHash }}&amp;type=invite"
+     style="display:inline-block;padding:16px 24px;font-size:18px;font-weight:bold;text-decoration:none;border-radius:12px;background:#222222;color:#ffffff">
+    Aceitar o convite
+  </a>
+</p>
+<p>Se você não esperava este convite, ignore esta mensagem.</p>

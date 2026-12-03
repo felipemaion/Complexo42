@@ -334,7 +334,8 @@ desligado), e o callback de OAuth **customizado** (`external.go:711`, prefixo
 > ligado e a chave vazia. Para este ambiente, o valor a cadastrar no provedor e
 > na chave é `<SITE_URL>/auth/v1/callback`.
 
-Nada disso aparece em teste: o link só é montado com o GoTrue de verdade
+Os modelos do app não usam esse link (ver "E-mails em português"). As quatro linhas ficam para o caso de o GoTrue cair no
+modelo padrão dele, que usa. Nada disso aparece em teste: esse link só é montado com o GoTrue de verdade
 enviando e-mail. Então o CI trava as cinco linhas.
 
 > **Barra final no `SITE_URL` envenena as duas coisas.** Com
@@ -349,6 +350,10 @@ O e-mail de login sai em português porque o GoTrue busca cada template **no app
 estáticas `/emails/<nome>` (`magic-link`, `confirmation`, `recovery`, `invite`, `email-change`; sem sessão, sem
 dado pessoal). O compose define os cinco `GOTRUE_MAILER_TEMPLATES_*` e os cinco `GOTRUE_MAILER_SUBJECTS_*` (os
 assuntos são os de `config/instance.ts`). O texto e o nome do app vêm da config da instância.
+
+O link de todos é `<SITE_URL>/auth/confirmar?token_hash=…&type=…` (#450): o token só é gasto no POST do botão, e o
+GET não passa pelo Kong nem pelo `/auth/v1/verify`. Na troca de e-mail há um link em cada endereço, e a troca só vale
+depois dos dois.
 
 **Falha silenciosa:** se a URL de um template não responde (app fora do ar, alias errado, rota que passou a
 exigir sessão), o GoTrue **cai no template padrão em inglês** e o login continua funcionando: ninguém percebe. Três
@@ -756,10 +761,8 @@ servidor executa e mede):
    `X-Forwarded-For`: **não liberar a senha** e voltar a este passo.
 3. Depois do passo obrigatório: o link por e-mail e o Google continuam entrando (testar um login de cada). O HIBP consulta `api.pwnedpasswords.com` (HTTPS de saída, por k-anonimato). Conferir que o
    `auth` alcança a API; com ela fora, o GoTrue deixa passar e vale só a lista local do app.
-4. A recuperação usa o modelo `recovery` servido pelo app (`/emails/recovery`, #238), com
-   `{{ .ConfirmationURL }}`: o link passa por `/auth/v1/verify` e volta por `/auth/callback?next=/senha`,
-   o que só funciona no mesmo navegador que pediu (PKCE). No local, `supabase/templates/recovery.html`
-   leva a `/auth/confirmar` (qualquer navegador). Conferir a recuperação ponta a ponta no staging.
+4. A recuperação usa o modelo `recovery` servido pelo app (`/emails/recovery`, #238): o link abre
+   `/auth/confirmar` (qualquer navegador) e o botão leva a `/senha`. Conferir ponta a ponta no staging.
 5. O login por senha pelo app deve continuar funcionando depois do passo 2 (o app fala com o Kong
    interno, sem `X-Forwarded-For`; `SUPABASE_URL` do app é o Kong interno, nunca a URL pública).
    Medir também a recuperação sem senha atual no v2.198.
