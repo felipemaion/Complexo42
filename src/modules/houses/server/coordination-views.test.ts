@@ -15,6 +15,7 @@ import {
   openCase,
   openResult,
   readCoordinationAccess,
+  readNames,
 } from "./coordination-views";
 
 const questionnaire = parseQuestionnaire(example, instance.houses.map((house) => house.id));
@@ -210,6 +211,13 @@ describe("listResults", () => {
     expect(out.rows).toHaveLength(maxResultRows);
     expect(out.truncated).toBe(true);
     expect(log).toContainEqual(["limit", maxResultRows + 1]);
+  });
+
+  it("acima de 1000 ids, os nomes vêm em blocos de 1000 (o teto da RPC), e a tela não cai", async () => {
+    const { client, rpcCalls } = fake({ profiles: { data: [] } });
+    await readNames(client, manyRows(2500).map((row) => row.profile_id), deps.crypto);
+    const sizes = rpcCalls.filter((call) => call.fn === "profile_names").map((call) => (call.args.p_ids as string[]).length);
+    expect(sizes).toEqual([1000, 1000, 500]);
   });
 
   it("os nomes vêm numa chamada só da RPC profile_names, sem ler a tabela profiles (que monta o escopo inteiro)", async () => {

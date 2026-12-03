@@ -52,21 +52,31 @@ export function canSeeResults(access: CoordinationAccess): boolean {
 // ---------------------------------------------------------------------------------------
 const nameRows = z.array(z.object({ id: z.string(), display_name_enc: z.string().nullable() }));
 
+/** O teto de ids por chamada da RPC `profile_names` (acima disso ela recusa com 22023). */
+const profileNamesLimit = 1000;
+
 /**
- * Nomes decifrados por id, numa chamada só da RPC `profile_names` (a mesma regra da RLS de `profiles`, só para os ids
+ * Nomes decifrados por id, pela RPC `profile_names`, em blocos de 1000, o teto dela (a mesma regra da RLS de `profiles`, só para os ids
  * pedidos). Ler a tabela com `.in("id", ...)` montaria o escopo inteiro de quem lê a cada consulta (#414). Falha ao ler
  * vira erro visível (a tela cai), em vez de mostrar todo mundo sem nome; nome que só não decifra vira `null`.
  */
-async function readNames(client: HouseClient, ids: readonly string[], crypto: CoordinationCrypto): Promise<Map<string, string | null>> {
+export async function readNames(client: HouseClient, ids: readonly string[], crypto: CoordinationCrypto): Promise<Map<string, string | null>> {
   const names = new Map<string, string | null>();
   const unique = [...new Set(ids)];
   if (unique.length === 0) return names;
-  const { data, error } = await client.rpc("profile_names", { p_ids: unique });
-  if (error) throw new Error(`names_read_failed:${dbErrorCode(error)}`);
-  const rows = nameRows.safeParse(data ?? []);
-  if (!rows.success) throw new Error("names_read_failed:shape");
+  const blocks: string[][] = [];
+  for (let start = 0; start < unique.length; start += profileNamesLimit) blocks.push(unique.slice(start, start + profileNamesLimit));
+  const found = await Promise.all(
+    blocks.map(async (block) => {
+      const { data, error } = await client.rpc("profile_names", { p_ids: block });
+      if (error) throw new Error(`names_read_failed:${dbErrorCode(error)}`);
+      const rows = nameRows.safeParse(data ?? []);
+      if (!rows.success) throw new Error("names_read_failed:shape");
+      return rows.data;
+    }),
+  );
   await Promise.all(
-    rows.data.map(async (row) => {
+    found.flat().map(async (row) => {
       // Perfil incompleto (ADR 0017): ainda sem nome; a tela mostra o texto de "sem nome", nunca quebra.
       if (row.display_name_enc === null) return void names.set(row.id, null);
       try {
