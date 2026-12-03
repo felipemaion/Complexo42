@@ -170,21 +170,23 @@ Tempo de execução em ms; "membro / estadual br.sp / regional br.sp.abc / nacio
 
 | Consulta | 50 mil | 500 mil | Plano | Issue |
 |---|---|---|---|---|
-| Pessoas: listagem por escopo (50) e contagem | 27.484 / 19.287 / 22.589 / 19.838 | 296.375 / 209.459 / 232.863 / 202.811 | Seq Scan em `profiles` + `can_view_profile` por linha | #414 |
+| Pessoas: listagem por escopo (50) e contagem | 27.484 / 19.287 / 22.589 / 19.838 | 296.375 / 209.459 / 232.863 / 202.811 | **Antes da #414**: `can_view_profile` por linha. Hoje, com 50 mil: 10 / 59 / 39 / 54 (listagem) e 10 / 56 / 37 / 50 (contagem) | #414, resolvida |
 | Busca 1 habilidade (meta 500 ms) | 29.227 / 19.210 / 22.625 / 149 | 110.382 / 88.737 / 93.448 / 1.783 | **Antes do #424**: `can_view_profile` por candidato. Hoje: ≤ 29 ms com 50 mil e ≤ 484 ms com 500 mil (tabela da busca, acima) | #415, resolvida no #424 |
 | Busca 2 habilidades (E) em SP | 3.011 / 2.153 / 2.463 / 50 | 29.957 / 24.360 / 26.426 / 604 | **Antes do #424**. Hoje: ≤ 29 ms com 50 mil e ≤ 475 ms com 500 mil | #415, resolvida no #424 |
 | Casas: resultados recentes (51) e RPC de outra casa | 12.197 / 12.052 / 12.490 / 7.889 | 124.311 / 129.606 / 127.690 / 83.283 | Seq Scan + `can_read_questionnaire_data` por linha; sem índice em `created_at` | #416 |
 | Casas: casos abertos (51) | 403 / 416 / 415 / 265 | 4.108 / 4.276 / 4.424 / 2.726 | idem, em `house_analysis_requests` | #418 |
 | Coordenação: fila de espera (50) | 1.084 / 1.119 / 1.118 / 1.120 | 11.374 / 11.509 / 11.629 / 11.725 | `can_decide_access` em cada pessoa da fila | #417 |
 | Equipes: membros de uma equipe | 4.667 / 14 / 15 / 15 | 47.282 / 15 / 46.753 / 14 | `can_manage_unit` por vínculo para quem não gere a equipe (a medida em 500 mil fica fora de `br.sp.abc`) | #418 |
-| Perfil próprio, contato, habilidades, portão da casa | ≤ 0,5 | ≤ 2,4 | Index Scan pelo id | — |
+| Perfil próprio, contato, habilidades, portão da casa | ≤ 0,5 | ≤ 2,4 | Index Scan pelo id (o próprio perfil não monta o conjunto da #414) | — |
 | Perfil de outra pessoa, casas e totens da página (20) | ≤ 0,2 | ≤ 0,3 | Index Scan | — |
 | Papéis dados; as minhas equipes | ≤ 1,1 | ≤ 1,3 | tabelas pequenas | — |
 
 As duas linhas da busca por habilidade são o "antes": filtrava cada candidato por `can_view_profile`, e a gestão estadual e a
 regional pagavam quase o mesmo que o membro. A #421 (busca por nome) e o #424 (busca por habilidade, #415) trocaram esse
-filtro pelo escopo em conjunto (`app.visible_people`). Os números de hoje estão na tabela da busca, acima. As demais linhas
-ainda filtram linha a linha.
+filtro pelo escopo em conjunto (`app.visible_people`). Os números de hoje estão na tabela da busca, acima. A #414 fez o
+mesmo nas políticas de `profiles` e `profile_skills`: a linha é conferida contra `app.visible_profile_ids()`, montado uma vez
+por consulta (SubPlan com hash), e o próprio perfil passa direto. Ler o perfil de OUTRA pessoa pela tabela custa montar o
+conjunto (até ~60 ms com 50 mil); as telas leem os dos outros por RPC. As demais linhas ainda filtram linha a linha.
 
 *Leitura.* O que é lido pelo id fica abaixo de 3 ms com 500 mil. O resto cresce na mesma proporção do volume. A causa é uma
 só: as políticas e as RPCs chamam funções `app.can_*` em SQL `security definer`, que o Postgres não embute no plano. Cada
@@ -200,8 +202,8 @@ o `set local role` não aplica as configurações do papel.
 
 Chaves estrangeiras sem índice, funções sem `(select ...)` nas políticas e índices que não foram usados na medição estão em
 #419. A meta da #23 (busca por habilidade, 500 ms com 50 mil) é cumprida desde o #424, com folga, em todos os papéis; com
-500 mil, o coordenador da maior casa de SP fica em 912 ms. A da #74 (listagem por escopo, 200 ms) **não é cumprida** em
-nenhum papel (#414). Depois de cada correção, rode o script de novo e atualize esta tabela.
+500 mil, o coordenador da maior casa de SP fica em 912 ms. A da #74 (listagem por escopo, 200 ms) é cumprida desde a #414
+em todos os papéis (até ~60 ms com 50 mil). Depois de cada correção, rode o script de novo e atualize esta tabela.
 
 Metas ainda a validar com o stakeholder. Medir os limites dos planos gratuitos: Workers
 (requisições por dia, CPU por requisição) e Supabase (compute, conexões, e-mails do Auth,

@@ -596,6 +596,7 @@ export const instance = parseInstanceConfig({
         forbidden: "Você não pode buscar agora.",
         invalid: "Confira os filtros e tente de novo. No nome, use ao menos 2 letras; no e-mail, o endereço inteiro.",
         rate_limited: "Você fez muitas buscas nesta hora. Tente de novo mais tarde.",
+        timeout: "A busca demorou demais e foi interrompida. Use mais filtros (cidade, equipe) e tente de novo.",
         failed: "Não foi possível buscar agora. Tente de novo.",
       },
       backLink: "Voltar para a coordenação",

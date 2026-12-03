@@ -563,7 +563,7 @@ export const instanceConfigSchema = z.strictObject({
       inCommon: text,
       teamLabel: text,
       noTeam: text,
-      errors: z.strictObject({ forbidden: text, invalid: text, rate_limited: text, failed: text }),
+      errors: z.strictObject({ forbidden: text, invalid: text, rate_limited: text, timeout: text, failed: text }),
       backLink: text,
     }),
   }),
