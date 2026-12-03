@@ -7,11 +7,14 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
-type Alerta = { pluginid: string; alertRef?: string; alert: string; riskcode: string; count?: string };
+type Instancia = { uri: string; evidence?: string };
+type Alerta = { pluginid: string; alertRef?: string; alert: string; riskcode: string; count?: string; instances?: Instancia[] };
 const urlInstancia = "https://alvo.exemplo.invalid/caminho-secreto";
 
-function avalia(alertas: Alerta[], excecoes: string): { codigo: number; saida: string } {
+function avalia(alertas: Alerta[], excecoes: string): { codigo: number; saida: string; resumo: string } {
   const dir = mkdtempSync(join(tmpdir(), "zap-"));
+  const resumo = join(dir, "resumo.md");
+  writeFileSync(resumo, "");
   const relatorio = {
     site: [
       {
@@ -19,8 +22,8 @@ function avalia(alertas: Alerta[], excecoes: string): { codigo: number; saida: s
         alerts: alertas.map((a) => ({
           ...a,
           riskdesc: `${["Informational", "Low", "Medium", "High"][Number(a.riskcode)]} (Medium)`,
-          count: a.count ?? "1",
-          instances: [{ uri: urlInstancia, method: "GET" }],
+          count: a.count ?? String((a.instances ?? [1]).length),
+          instances: (a.instances ?? [{ uri: urlInstancia }]).map((i) => ({ method: "GET", evidence: "", ...i })),
         })),
       },
     ],
@@ -31,15 +34,16 @@ function avalia(alertas: Alerta[], excecoes: string): { codigo: number; saida: s
     const saida = execFileSync("bash", ["scripts/zap-avalia.sh", join(dir, "zap.json"), join(dir, "excecoes.tsv")], {
       encoding: "utf8",
       stdio: ["ignore", "pipe", "pipe"],
+      env: { ...process.env, GITHUB_STEP_SUMMARY: resumo },
     });
-    return { codigo: 0, saida };
+    return { codigo: 0, saida, resumo: readFileSync(resumo, "utf8") };
   } catch (e) {
     const err = e as { status: number; stdout: string; stderr: string };
-    return { codigo: err.status, saida: err.stdout + err.stderr };
+    return { codigo: err.status, saida: err.stdout + err.stderr, resumo: readFileSync(resumo, "utf8") };
   }
 }
 
-const semExcecoes = "# id\tjustificativa\n";
+const semExcecoes = "# id\tpadrão\tjustificativa\n";
 
 describe("scripts/zap-avalia.sh", () => {
   it("passa só com alertas baixos e informativos", () => {
@@ -65,20 +69,65 @@ describe("scripts/zap-avalia.sh", () => {
 
   it("aceita o alerta médio que está na lista, pelo alertRef ou pelo pluginid", () => {
     const alerta = { pluginid: "10055", alertRef: "10055-6", alert: "CSP: style-src unsafe-inline", riskcode: "2" };
-    expect(avalia([alerta], "10055-6\testilos inline do Next; o script-src segue com nonce\n").codigo).toBe(0);
-    expect(avalia([alerta], "10055\ttoda a regra de CSP, justificada\n").codigo).toBe(0);
-    expect(avalia([alerta], "10055-1\toutro sub-alerta\n").codigo).toBe(1);
+    expect(avalia([alerta], "10055-6\t*\testilos inline do Next; o script-src segue com nonce\n").codigo).toBe(0);
+    expect(avalia([alerta], "10055\t*\ttoda a regra de CSP, justificada\n").codigo).toBe(0);
+    expect(avalia([alerta], "10055-1\t*\toutro sub-alerta\n").codigo).toBe(1);
   });
 
   it("recusa exceção sem justificativa", () => {
-    const r = avalia([{ pluginid: "10055", alertRef: "10055-6", alert: "CSP", riskcode: "2" }], "10055-6\t\n");
-    expect(r.codigo).toBe(2);
-    expect(r.saida).toMatch(/sem justificativa/);
+    for (const linha of ["10055-6\t*\t\n", "10055-6\t*\n", "10055-6\n"]) {
+      const r = avalia([{ pluginid: "10055", alertRef: "10055-6", alert: "CSP", riskcode: "2" }], linha);
+      expect(r.codigo, JSON.stringify(linha)).toBe(2);
+      expect(r.saida).toMatch(/sem justificativa|sem padrão/);
+    }
+  });
+
+  // Revisão do #463: a exceção por pluginid não pode cobrir uma instância nova da mesma regra.
+  describe("exceção com padrão de evidência ou URL", () => {
+    const sri = (instances: Instancia[], count?: string): Alerta => ({
+      pluginid: "90003", alert: "Sub Resource Integrity Attribute Missing", riskcode: "2", instances, count,
+    });
+    const turnstile = { uri: urlInstancia, evidence: '<script src="https://challenges.cloudflare.com/turnstile/v0/api.js">' };
+    const outro = { uri: urlInstancia, evidence: '<script src="https://cdn.terceiro.invalid/lib.js">' };
+    const excecao = "90003\tchallenges\\.cloudflare\\.com/turnstile/\tsó o Turnstile, que a Cloudflare não versiona\n";
+
+    it("cobre a instância que casa", () => {
+      expect(avalia([sri([turnstile, turnstile])], excecao).codigo).toBe(0);
+    });
+
+    it("reprova a instância que não casa e diz quantas ficaram de fora", () => {
+      const r = avalia([sri([turnstile, outro])], excecao);
+      expect(r.codigo).toBe(1);
+      expect(r.saida).toMatch(/REPROVA: 90003 Medium Sub Resource Integrity Attribute Missing \(1 de 2/);
+      expect(r.saida).not.toContain("cdn.terceiro");
+    });
+
+    it("casa também pela URL da instância", () => {
+      const r = avalia([{ pluginid: "10202", alert: "Absence of Anti-CSRF Tokens", riskcode: "2", instances: [{ uri: "https://alvo.exemplo.invalid/entrar?next=%2F" }] }],
+        "10202\t^https?://[^/]+/entrar([?#]|$)\tServer Actions do /entrar\n");
+      expect(r.codigo).toBe(0);
+    });
+
+    it("conta como fora da exceção as instâncias que o relatório não listou", () => {
+      expect(avalia([sri([turnstile], "3")], excecao).codigo).toBe(1);
+    });
+
+    it("recusa padrão que não é expressão regular válida", () => {
+      expect(avalia([sri([turnstile])], "90003\t(turnstile\tjustificativa longa o bastante\n").codigo).toBe(2);
+    });
+  });
+
+  it("escreve no step summary só id, risco, nome e contagem", () => {
+    const r = avalia([{ pluginid: "10038", alert: "CSP Header Not Set", riskcode: "2", count: "3",
+      instances: [{ uri: urlInstancia, evidence: "x" }, { uri: urlInstancia }, { uri: urlInstancia }] }], semExcecoes);
+    expect(r.resumo).toMatch(/\| 10038 \| Medium \| CSP Header Not Set \| 3 \| reprova/);
+    expect(r.resumo).not.toContain("alvo.exemplo.invalid");
   });
 
   it("nunca imprime a URL das instâncias nem o alvo", () => {
     const r = avalia([{ pluginid: "10038", alert: "CSP Header Not Set", riskcode: "2" }], semExcecoes);
     expect(r.saida).not.toContain("alvo.exemplo.invalid");
+    expect(r.saida).not.toContain("caminho-secreto");
   });
 
   it("falha se o relatório não existir ou não tiver site", () => {
@@ -96,11 +145,17 @@ describe("scripts/zap-avalia.sh", () => {
 });
 
 describe("security/zap-excecoes.tsv", () => {
+  it("a exceção do SRI vale só para o Turnstile", () => {
+    const linha = readFileSync("security/zap-excecoes.tsv", "utf8").split("\n").find((l) => l.startsWith("90003\t"));
+    expect(linha?.split("\t")[1]).toContain("turnstile");
+  });
+
   it("toda exceção tem id e justificativa", () => {
     for (const linha of readFileSync("security/zap-excecoes.tsv", "utf8").split("\n")) {
       if (!linha.trim() || linha.startsWith("#")) continue;
-      const [id, justificativa] = linha.split("\t");
+      const [id, padrao, justificativa] = linha.split("\t");
       expect(id).toMatch(/^\d+(-\d+)?$/);
+      expect(padrao?.length ?? 0).toBeGreaterThan(0);
       expect(justificativa?.trim().length ?? 0).toBeGreaterThan(20);
     }
   });

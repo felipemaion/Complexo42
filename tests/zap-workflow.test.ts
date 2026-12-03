@@ -46,16 +46,15 @@ describe("job zap do deploy.yml", () => {
     expect(job).toMatch(/ -s /);
   });
 
-  it("tira o endereço do staging do relatório antes de subir o artefato, e confere", () => {
-    const limpa = posicao("staging.invalid");
-    expect(job).toMatch(/grep -[a-zA-Z]*F[a-zA-Z]* "\$host"/);
-    expect(limpa).toBeLessThan(posicao("actions/upload-artifact@"));
-    expect(job).toMatch(/steps\.limpa\.outcome == 'success'/);
+  // Repositório público: artefato pode ser baixado por qualquer conta. Só o resumo, no log e no step summary.
+  it("não sobe artefato nenhum", () => {
+    expect(deploy).not.toMatch(/upload-artifact/);
+    expect(job).not.toMatch(/ -r | -w | -x /);
   });
 
   it("reprova pelo avaliador com a lista de exceções do mesmo commit", () => {
     expect(job).toMatch(/scripts\/zap-avalia\.sh/);
     expect(job).toMatch(/security\/zap-excecoes\.tsv/);
-    expect(posicao("zap-avalia.sh\" ")).toBeGreaterThan(posicao("actions/upload-artifact@"));
+    expect(posicao("zap-avalia.sh\" ")).toBeGreaterThan(posicao("docker run"));
   });
 });
