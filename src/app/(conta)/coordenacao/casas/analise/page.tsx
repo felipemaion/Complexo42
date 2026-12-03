@@ -3,7 +3,7 @@ import Link from "next/link";
 import { instance } from "@config/instance";
 import { COORDINATION_PATH } from "@/modules/access";
 import { listCases, requireCoordinationScreen } from "@/modules/houses";
-import { fill, shortDate } from "../format";
+import { axisLabel, fill, shortDate } from "../format";
 import { noticeClass, PageShell, TableScroll, textLinkClass } from "@/modules/ui";
 
 export const metadata: Metadata = { title: instance.questionnaireCoordination.queue.title };
@@ -15,7 +15,7 @@ export default async function QueuePage({ searchParams }: Readonly<{ searchParam
   const resolved = (await searchParams).resolvido === "1";
   const { rows, unreadable, truncated } = await listCases(client, deps);
   const text = instance.questionnaireCoordination;
-  const axisName = (key: string) => (key in deps.questionnaire.axes ? deps.questionnaire.axes[key as keyof typeof deps.questionnaire.axes].label : key);
+  const axisName = (key: string) => axisLabel(deps.questionnaire.axes, key);
   return (
     <PageShell width="wide">
       <h1 className="text-3xl font-bold sm:text-4xl">{text.queue.title}</h1>
