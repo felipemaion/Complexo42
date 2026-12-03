@@ -21,12 +21,22 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { fetch-depth: 0, persist-credentials: false }
+      # Sem --log-opts, o gitleaks usa `git log --all` e varre todas as branches remotas: um falso positivo
+      # numa branch alheia derrubava todo PR (#452). Em PR, só os commits do PR (o HEAD é o merge com a base,
+      # então origin/<base>..HEAD pega cada commit dele); em push na main, o histórico da main.
       - name: Varredura de segredos (gitleaks)
         env:
           GITLEAKS_VERSION: 8.24.0
+          BASE_REF: ${{ github.base_ref }}
         run: |
           curl -sSfL "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz" | tar xz gitleaks
-          ./gitleaks git . --redact --verbose
+          case "$GITHUB_EVENT_NAME" in
+            pull_request) intervalo="origin/$BASE_REF..HEAD" ;;
+            *) intervalo=HEAD ;;
+          esac
+          git rev-parse --verify --quiet "${intervalo%%..*}" > /dev/null || { echo "::error::ref ${intervalo%%..*} não existe no checkout"; exit 1; }
+          echo "gitleaks em $intervalo: $(git rev-list --count "$intervalo") commits"
+          ./gitleaks git . --redact --verbose --log-opts="$intervalo"
       - name: Campos pessoais proibidos
         run: ./scripts/check-forbidden-fields.sh
       # Os testes de deploy/ existiam sem nunca rodar no CI: teste que ninguém
