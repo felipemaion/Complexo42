@@ -4,6 +4,7 @@
 import "server-only";
 import { z } from "zod";
 import type { HouseClient } from "../types";
+import { withDbDigest } from "@/server/db-error";
 
 /** Teto de pessoas por chamada: o mesmo da função do banco. */
 export const memberHousesBatch = 200;
@@ -27,7 +28,7 @@ export async function readMemberHouses(client: HouseClient, ids: readonly string
   for (let start = 0; start < unique.length; start += memberHousesBatch) {
     const batch = unique.slice(start, start + memberHousesBatch);
     const { data, error } = await client.rpc("member_houses", { p_profiles: batch });
-    if (error) throw new Error(`member_houses_failed:${errorCode(error)}`);
+    if (error) throw withDbDigest(new Error(`member_houses_failed:${errorCode(error)}`), error);
     const parsed = rows.safeParse(data ?? []);
     if (!parsed.success) throw new Error("member_houses_failed:shape");
     const asked = new Set(batch);

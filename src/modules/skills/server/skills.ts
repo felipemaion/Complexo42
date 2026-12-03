@@ -6,6 +6,7 @@ import "server-only";
 import { z } from "zod";
 import type { HouseClient } from "@/modules/houses";
 import { maxSkillsPerPerson, parseSkillName, skillNameLimits } from "../domain/skill-name";
+import { withDbDigest } from "@/server/db-error";
 
 export type SkillError = "forbidden" | "invalid" | "limit" | "not_found" | "too_many_open" | "daily_limit" | "exists" | "merge_invalid" | "merge_unknown" | "failed";
 export type SkillResult = { ok: true } | { ok: false; error: SkillError };
@@ -26,7 +27,7 @@ function errorOf(error: unknown): SkillError {
   return (typeof code === "string" && errorByCode[code]) || "failed";
 }
 
-const readError = (what: string, error: unknown) => new Error(`${what}_read_failed:${errorOf(error)}`);
+const readError = (what: string, error: unknown) => withDbDigest(new Error(`${what}_read_failed:${errorOf(error)}`), error);
 
 export type SkillView = { id: string; name: string; category: string };
 export type CatalogSkillView = SkillView & { aliases: string[] };
