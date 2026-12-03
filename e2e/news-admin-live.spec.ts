@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { giveHouse } from "./give-house";
+import { uniqueEmail } from "./unique-email";
 
 // Novidades da página inicial (#307), tela de publicar e arquivar, contra um Supabase local: a gestora da raiz publica numa
 // equipe onde NÃO é membro e ainda vê a novidade na lista dela (para arquivar), a pessoa da equipe a vê em /inicio, a
@@ -25,7 +26,7 @@ async function unitId(path: string): Promise<string> {
 }
 
 async function createPerson(tag: string, inUnit?: string): Promise<{ id: string; email: string }> {
-  const email = `novidades.${tag}.${Date.now()}@exemplo.org`;
+  const email = uniqueEmail(`novidades.${tag}`);
   const password = `Novidades-${tag}-${Date.now()}-teste-longa`;
   const user = await (await admin("/auth/v1/admin/users", { method: "POST", body: JSON.stringify({ email, password, email_confirm: true }) })).json();
   const res = await admin("/rest/v1/profiles", {

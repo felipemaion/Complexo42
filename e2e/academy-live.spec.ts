@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { giveHouse } from "./give-house";
+import { uniqueEmail } from "./unique-email";
 
 // Participação anterior no programa (#397) contra um Supabase local: a pessoa declara os anos (cada um fica pendente), a coordenação
 // nacional decide ANO A ANO na fila (aprova um, recusa outro), a pessoa vê a situação de cada ano e a contagem só dos aprovados,
@@ -24,7 +25,7 @@ async function unitId(path: string): Promise<string> {
 }
 
 async function createPerson(tag: string): Promise<{ id: string; email: string }> {
-  const email = `academia.${tag}.${Date.now()}@exemplo.org`;
+  const email = uniqueEmail(`academia.${tag}`);
   const password = `Academia-${tag}-${Date.now()}-teste-longa`;
   const user = await (await admin("/auth/v1/admin/users", { method: "POST", body: JSON.stringify({ email, password, email_confirm: true }) })).json();
   const res = await admin("/rest/v1/profiles", {

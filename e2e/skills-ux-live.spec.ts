@@ -1,6 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Browser, type Page } from "@playwright/test";
 import { giveHouse } from "./give-house";
+import { uniqueEmail } from "./unique-email";
 
 // Seleção e visualização de habilidades (#406), contra o Supabase local:
 // - busca por sinônimo, com o termo destacado e os grupos com resultado abertos;
@@ -31,7 +32,7 @@ const savedSkills = async (profileId: string): Promise<string[]> =>
 const norm = (value: string) => value.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 
 async function createPerson(tag: string): Promise<{ id: string; email: string }> {
-  const email = `habux.${tag}.${Date.now()}@exemplo.org`;
+  const email = uniqueEmail(`habux.${tag}`);
   const user = await (await admin("/auth/v1/admin/users", { method: "POST", body: JSON.stringify({ email, email_confirm: true }) })).json();
   const res = await admin("/rest/v1/profiles", {
     method: "POST",

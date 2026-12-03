@@ -1,5 +1,6 @@
 import { expect, test, type APIRequestContext } from "@playwright/test";
 import { acceptTermIfAsked } from "./accept-term";
+import { uniqueEmail } from "./unique-email";
 
 // Fluxo real do link mágico (#9), contra um Supabase local com o Mailpit. No CI, roda no job
 // "E2E com banco". Para rodar localmente:
@@ -11,7 +12,7 @@ const MAILPIT = process.env.E2E_MAILPIT_URL;
 test.skip(!process.env.E2E_LIVE_SUPABASE_URL || !MAILPIT, "precisa do Supabase local e do Mailpit");
 test.describe.configure({ mode: "serial" });
 
-const email = `pessoa.e2e.${Date.now()}@exemplo.org`;
+const email = uniqueEmail("pessoa.e2e");
 
 async function latestLink(request: APIRequestContext, to: string, after: number): Promise<string> {
   for (let i = 0; i < 40; i++) {

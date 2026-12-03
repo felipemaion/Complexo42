@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { expect, test, type Browser, type Page } from "@playwright/test";
 import type { QuestionnaireConfig } from "../src/modules/questionnaire/domain/schema";
 import { giveHouse } from "./give-house";
+import { uniqueEmail } from "./unique-email";
 
 // Telas da coordenação do questionário (#174, ADR 0014) contra um Supabase local: resultados com o
 // gráfico completo, fila de análise vazia, delegações e o 404 de quem
@@ -30,7 +31,7 @@ async function unitId(path: string): Promise<string> {
 /** Pessoa ativa, em SP (estado), com o termo aceito. `inUnit` a move para outra unidade. */
 /** `withHouse`: quem só usa as telas (coordenação, pessoa comum) tem a casa aceita (ADR 0017); quem responde o questionário não. */
 async function createPerson(tag: string, inUnit?: string, withHouse = false): Promise<{ id: string; email: string }> {
-  const email = `coord.${tag}.${Date.now()}@exemplo.org`;
+  const email = uniqueEmail(`coord.${tag}`);
   const user = await (await admin("/auth/v1/admin/users", { method: "POST", body: JSON.stringify({ email, email_confirm: true }) })).json();
   const res = await admin("/rest/v1/profiles", {
     method: "POST",

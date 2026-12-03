@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { expect, test, type Page, type Request } from "@playwright/test";
 import { scoreQuestionnaire, type Answers } from "../src/modules/questionnaire/domain/score";
 import type { QuestionnaireConfig } from "../src/modules/questionnaire/domain/schema";
+import { uniqueEmail } from "./unique-email";
 
 // Escolha da casa de ponta a ponta (#76, ADR 0008 §2 e §2.1; casa nacional, ADR 0011), contra um
 // Supabase local. Prova
@@ -48,7 +49,7 @@ const admin = (path: string, init: RequestInit = {}) =>
  * casa é nacional e não exige região, ADR 0011).
  */
 async function createMember(tag: string, inRegion = true): Promise<{ id: string; email: string }> {
-  const email = `casa.${tag}.${Date.now()}@exemplo.org`;
+  const email = uniqueEmail(`casa.${tag}`);
   const user = await (await admin("/auth/v1/admin/users", { method: "POST", body: JSON.stringify({ email, email_confirm: true }) })).json();
   const res = await admin("/rest/v1/profiles", {
     method: "POST",

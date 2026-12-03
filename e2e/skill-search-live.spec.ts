@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { giveHouse } from "./give-house";
+import { uniqueEmail } from "./unique-email";
 
 // Busca de pessoas por habilidade (#23) contra um Supabase local: a nacional vê todos, o gestor de estado só o
 // escopo dele, quem não tem papel recebe 404, os filtros ficam na URL e a lista não traz contato. Para rodar
@@ -24,7 +25,7 @@ async function unitId(path: string): Promise<string> {
 }
 
 async function createPerson(tag: string, inUnit?: string): Promise<{ id: string; email: string; password: string }> {
-  const email = `busca.${tag}.${Date.now()}@exemplo.org`;
+  const email = uniqueEmail(`busca.${tag}`);
   const password = `Busca-${tag}-${Date.now()}-teste-longa`;
   const user = await (await admin("/auth/v1/admin/users", { method: "POST", body: JSON.stringify({ email, password, email_confirm: true }) })).json();
   const res = await admin("/rest/v1/profiles", {

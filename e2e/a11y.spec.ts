@@ -1,6 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Browser, type Page } from "@playwright/test";
 import { giveHouse } from "./give-house";
+import { uniqueEmail } from "./unique-email";
 
 // Acessibilidade e espaço da tela (#324): WCAG 2.2 AA pelo axe, nos temas claro e escuro do sistema, no
 // celular (390 px) e no computador (1440 px), e sem rolagem horizontal. As páginas públicas rodam sempre
@@ -45,7 +46,7 @@ test.describe("páginas logadas com o Supabase local", () => {
 
   /** Gestora da raiz, ativa e com casa (mesmo preparo de e2e/navigation-live.spec.ts); com ou sem o termo aceito. */
   async function signedInManager(browser: Browser, { hasAcceptedTerm, hasHouse = true }: { hasAcceptedTerm: boolean; hasHouse?: boolean }): Promise<Page> {
-    const email = `a11y.${Date.now()}@exemplo.org`;
+    const email = uniqueEmail("a11y");
     const user = await (await admin("/auth/v1/admin/users", { method: "POST", body: JSON.stringify({ email, email_confirm: true }) })).json();
     const created = await admin("/rest/v1/profiles", {
       method: "POST",

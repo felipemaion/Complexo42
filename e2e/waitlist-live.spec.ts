@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { giveHouse } from "./give-house";
+import { uniqueEmail } from "./unique-email";
 
 // Tela /espera (#195) contra um Supabase local: quem espera vê a espera e pode sair (volta ao
 // login, para trocar de conta); quem já está ativo e abre /espera é levado para dentro.
@@ -18,7 +19,7 @@ const admin = (path: string, init: RequestInit = {}) =>
 
 /** Pessoa com perfil no estado de SP, com o `access_status` dado; `active` já aceitou o termo. */
 async function createPerson(tag: string, accessStatus: "active" | "waitlisted"): Promise<string> {
-  const email = `espera.${tag}.${Date.now()}@exemplo.org`;
+  const email = uniqueEmail(`espera.${tag}`);
   const user = await (await admin("/auth/v1/admin/users", { method: "POST", body: JSON.stringify({ email, email_confirm: true }) })).json();
   const res = await admin("/rest/v1/profiles", {
     method: "POST",

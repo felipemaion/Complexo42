@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { giveHouse } from "./give-house";
+import { uniqueEmail } from "./unique-email";
 
 // Habilidades (#15): a pessoa marca (sem nível, no máximo 10), sugere uma nova e a coordenação nacional a
 // aprova; contra um Supabase local. Para rodar localmente, com o banco de pé:
@@ -18,7 +19,7 @@ const admin = (path: string, init: RequestInit = {}) =>
   });
 
 async function createPerson(tag: string): Promise<{ id: string; email: string }> {
-  const email = `hab.${tag}.${Date.now()}@exemplo.org`;
+  const email = uniqueEmail(`hab.${tag}`);
   const user = await (await admin("/auth/v1/admin/users", { method: "POST", body: JSON.stringify({ email, email_confirm: true }) })).json();
   const res = await admin("/rest/v1/profiles", {
     method: "POST",

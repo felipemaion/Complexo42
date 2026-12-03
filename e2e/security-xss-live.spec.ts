@@ -2,6 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { acceptTermIfAsked } from "./accept-term";
 import { chooseCity } from "./choose-city";
 import { giveHouse } from "./give-house";
+import { uniqueEmail } from "./unique-email";
 
 // #156, parte 1: payloads de XSS nos campos de texto livre que o app tem hoje (nome, bairro, formação "qual?", atividade,
 // redes sociais e a sugestão de habilidade) contra um Supabase local. O que se confere: o texto volta como TEXTO
@@ -43,7 +44,7 @@ async function expectInert(page: Page, dialogs: string[]) {
 
 test("payloads de XSS nos campos de texto voltam como texto e não executam", async ({ browser, baseURL }) => {
   test.setTimeout(150_000);
-  const email = `xss.${Date.now()}@exemplo.org`;
+  const email = uniqueEmail("xss");
   const link = await (await admin("/auth/v1/admin/generate_link", { method: "POST", body: JSON.stringify({ type: "magiclink", email }) })).json();
   const page = await (await browser.newContext()).newPage();
   const dialogs: string[] = [];
