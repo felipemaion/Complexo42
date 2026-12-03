@@ -5,7 +5,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(135);
+select plan(149);
 
 -- HMAC fictício (64 hex): o banco não calcula o HMAC de verdade, só guarda e compara.
 create function pg_temp.h(p_tag text) returns text language sql as $$
@@ -59,6 +59,14 @@ create function pg_temp.login(p_name text) returns void language sql as $$
     json_build_object('sub', pg_temp.person(p_name), 'role', 'authenticated')::text, true);
 $$;
 grant select on people to authenticated;
+-- Fila de espera em conjunto (#417): o que a função antiga daria, na mesma ordem (calculado sem RLS).
+create function pg_temp.expected_waitlist() returns setof uuid language sql stable security definer set search_path = '' as $$
+  select p.id from public.profiles as p
+  where p.access_status = 'waitlisted' and app.can_decide_access(p.id)
+  order by p.created_at, p.id
+  limit 200
+$$;
+grant execute on function pg_temp.expected_waitlist() to authenticated;
 
 insert into public.municipalities (code, name, state_code) values (3106200, 'Belo Horizonte', 'MG')
 on conflict do nothing;
@@ -369,6 +377,27 @@ select throws_ok(
 -- ---------------------------------------------------------------------------------------
 -- Fila de espera e decisões
 -- ---------------------------------------------------------------------------------------
+select pg_temp.login('root_mgr');
+select is(array(select profile_id from public.list_waitlist(200)), array(select pg_temp.expected_waitlist()), 'fila em conjunto, gestor da raiz: a mesma lista, na mesma ordem, que a regra antiga');
+select ok(cardinality(array(select pg_temp.expected_waitlist())) > 0, 'fila em conjunto, gestor da raiz: a regra dá linhas');
+select pg_temp.login('sp_mgr');
+select is(array(select profile_id from public.list_waitlist(200)), array(select pg_temp.expected_waitlist()), 'fila em conjunto, gestor de SP: a mesma lista, na mesma ordem, que a regra antiga');
+select ok(cardinality(array(select pg_temp.expected_waitlist())) > 0, 'fila em conjunto, gestor de SP: a regra dá linhas');
+select pg_temp.login('mg_mgr');
+select is(array(select profile_id from public.list_waitlist(200)), array(select pg_temp.expected_waitlist()), 'fila em conjunto, gestor de MG: a mesma lista, na mesma ordem, que a regra antiga');
+select ok(cardinality(array(select pg_temp.expected_waitlist())) > 0, 'fila em conjunto, gestor de MG: a regra dá linhas');
+select pg_temp.login('sp_mon');
+select is(array(select profile_id from public.list_waitlist(200)), array(select pg_temp.expected_waitlist()), 'fila em conjunto, monitor de SP: a mesma lista, na mesma ordem, que a regra antiga');
+select is_empty($$ select pg_temp.expected_waitlist() $$, 'fila em conjunto, monitor de SP: vazio é o certo, pela regra');
+select pg_temp.login('tech');
+select is(array(select profile_id from public.list_waitlist(200)), array(select pg_temp.expected_waitlist()), 'fila em conjunto, admin técnico: a mesma lista, na mesma ordem, que a regra antiga');
+select is_empty($$ select pg_temp.expected_waitlist() $$, 'fila em conjunto, admin técnico: vazio é o certo, pela regra');
+select pg_temp.login('member');
+select is(array(select profile_id from public.list_waitlist(200)), array(select pg_temp.expected_waitlist()), 'fila em conjunto, membro sem papel: a mesma lista, na mesma ordem, que a regra antiga');
+select is_empty($$ select pg_temp.expected_waitlist() $$, 'fila em conjunto, membro sem papel: vazio é o certo, pela regra');
+select pg_temp.login('wait_a');
+select is(array(select profile_id from public.list_waitlist(200)), array(select pg_temp.expected_waitlist()), 'fila em conjunto, pessoa na espera: a mesma lista, na mesma ordem, que a regra antiga');
+select is_empty($$ select pg_temp.expected_waitlist() $$, 'fila em conjunto, pessoa na espera: vazio é o certo, pela regra');
 select pg_temp.login('sp_mgr');
 select set_eq(
   $$ select profile_id from public.list_waitlist() $$,
