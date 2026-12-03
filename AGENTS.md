@@ -27,7 +27,7 @@ apenas aponta para cá. **Em caso de conflito, este arquivo vence.**
 | R5 | **Toda tabela nova tem RLS habilitada e política explícita**, com teste provando que um usuário **não** lê dados de outro. |
 | R6 | **Nunca** usar a chave `service_role` (ou equivalente com acesso total) em código que roda no navegador. |
 | R7 | **Nenhum segredo no repositório**: chaves, tokens e senhas ficam em `.env.local` (no `.gitignore`) e nos secrets da plataforma. |
-| R8 | Mudança de banco **somente via migration versionada** em `supabase/migrations/`. Nunca editar o banco de produção pelo painel. **Migration aplicada é imutável; correção é migration nova**, com timestamp depois da última da `main` (o CI barra, #393). |
+| R8 | Mudança de banco **somente via migration versionada** em `supabase/migrations/`. Nunca editar o banco de produção pelo painel. **Migration aplicada é imutável; correção é migration nova**, com timestamp depois da última da `main` (o CI barra, #393). A label `migration-editada-aprovada`, que libera a exceção, só é aplicada pelo Felipe, **nunca por agente**, e sai depois do merge. |
 | R9 | **Nenhuma dependência nova** sem justificar no PR: para que serve, por que não dá para fazer sem ela, e se é mantida. |
 | R10 | Nunca desativar teste, lint ou checagem para "fazer passar". Se um teste está errado, corrija o teste e explique no PR. |
 | R11 | Não logar dados pessoais (WhatsApp, nome) em `console.log`, logs de servidor ou mensagens de erro. |

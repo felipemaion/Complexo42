@@ -116,9 +116,13 @@ aquele nome. E uma migration nova com timestamp anterior ao da última aplicada 
 - um arquivo de `supabase/migrations/` que existe na base foi editado, renomeado ou apagado;
 - uma migration nova vem antes (ou junto) da última da base, ou tem nome fora do padrão `<14 dígitos>_<nome>.sql`.
 
-A correção é sempre uma migration nova. **Saída de emergência**, só para a primeira regra: quem mantém o repositório
-aplica a label `migration-editada-aprovada` no PR. A guarda passa, mas lista na saída o que foi liberado. Quem aplica a
-label responde por levar a mesma mudança, à mão, ao staging e à produção, e registra isso no PR.
+A ordem vale contra a `main` de agora, não contra o ponto de onde a branch saiu: numa branch desatualizada, faça rebase
+e renomeie a migration para depois da última.
+
+A correção é sempre uma migration nova. **Saída de emergência**, só para a primeira regra: a label
+`migration-editada-aprovada` no PR. **Só o Felipe aplica essa label, nunca um agente**, e ela é tirada depois do merge.
+A guarda passa, mas lista na saída o que foi liberado. Quem aplica a label responde por levar a mesma mudança, à mão, ao
+staging e à produção, e registra isso no PR.
 
 ## Estrutura da instância e casas (ADR 0011)
 
