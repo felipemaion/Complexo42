@@ -97,3 +97,13 @@ for (const [name, who, message] of [
     await expect(page.getByTestId("home-greeting")).toBeVisible();
   });
 }
+
+test("tentar de novo depois que a falha passou: a tela volta (#429)", async ({ page }) => {
+  await signIn(page, slow.email);
+  await page.goto("/perfil/contato");
+  await expect(page.getByRole("heading", { level: 1, name: "Algo deu errado" })).toBeVisible();
+  psql(teardown);
+  await page.getByRole("button", { name: "Tentar de novo" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Quem vê meu contato" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Algo deu errado" })).toHaveCount(0);
+});

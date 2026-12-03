@@ -17,8 +17,12 @@ export function withDbDigest(error: Error, source: unknown): Error {
  */
 export const logDigest = (digest: unknown): string => (typeof digest !== "string" ? "none" : /^\d+$/.test(digest) ? `n${digest}` : digest);
 
-/** Só mensagens no formato de código (`algo_read_failed:57014`); o resto vira "other" (R11). */
+/**
+ * Só códigos: `algo_failed` (com até 3 sufixos depois de ":"), SQLSTATE ou PGRST. Uma palavra solta pode ser um nome, e o
+ * resto vira "other" (R11).
+ */
 export function errorReason(error: unknown): string {
   const message = error instanceof Error ? error.message : "";
-  return /^(?:[a-z0-9_]+(?::[A-Za-z0-9_]+){0,3}|[0-9A-Z]{5}|PGRST\d+)$/.test(message) && message.length <= 80 ? message : "other";
+  const isCode = /^(?:[a-z0-9]+(?:_[a-z0-9]+)*_failed(?::[A-Za-z0-9_]+){0,3}|(?=[A-Z]*\d)[0-9A-Z]{5}|PGRST\d+)$/.test(message);
+  return isCode && message.length <= 80 ? message : "other";
 }

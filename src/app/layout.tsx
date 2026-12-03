@@ -1,7 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { connection } from "next/server";
 import { instance } from "@config/instance";
-import { ErrorTextProvider } from "@/modules/ui/components/error-text";
 import "./globals.css";
 
 // Nome, cores e textos da instância vêm de config/ (R17, ADR 0005).
@@ -25,7 +24,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
     <html lang="pt-BR" style={theme}>
       {/* Fundo, texto e fonte vêm dos tokens de globals.css (#324). */}
       <body>
-        <ErrorTextProvider text={instance.errorPage}>{children}</ErrorTextProvider>
+        {children}
       </body>
     </html>
   );

@@ -38,6 +38,7 @@ describe("errorReason (o que vai para o log, R11)", () => {
     expect(errorReason(new Error("PGRST301"))).toBe("PGRST301");
   });
   it("texto livre, SQL ou dado pessoal viram 'other'", () => {
+    for (const word of ["joana", "JOANA", "joana_silva", "boom"]) expect(errorReason(new Error(word))).toBe("other");
     expect(errorReason(new Error('duplicate key value: (email)=(maria@exemplo.org)'))).toBe("other");
     expect(errorReason(new Error("Maria Aparecida"))).toBe("other");
     expect(errorReason("x")).toBe("other");

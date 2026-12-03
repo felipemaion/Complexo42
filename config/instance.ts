@@ -1,4 +1,5 @@
 import { parseInstanceConfig } from "@/modules/instance";
+import { brandColors, errorPage } from "./error-page";
 
 /*
  * Configuração da instância (ADR 0005 §3, ADR 0008 §2). O código em `src/` é genérico: nome,
@@ -14,10 +15,7 @@ import { parseInstanceConfig } from "@/modules/instance";
 export const instance = parseInstanceConfig({
   name: "Incubadora Complexo42",
   shortName: "Incubadora",
-  colors: {
-    primary: "#1f4e79",
-    secondary: "#f2a900",
-  },
+  colors: brandColors,
   roleLabels: {
     member: "Participante",
     monitor: "Monitor",
@@ -767,15 +765,8 @@ export const instance = parseInstanceConfig({
       failed: "Não deu certo agora. Tente de novo.",
     },
   },
-  // Página de erro genérica (#429). `{code}` é o código do erro, para quem for pedir ajuda.
-  errorPage: {
-    title: "Algo deu errado",
-    generic: "Não deu para carregar agora. Tente de novo em instantes.",
-    timeout: "A consulta demorou demais e foi interrompida. Tente de novo em instantes.",
-    retry: "Tentar de novo",
-    homeLink: "Ir para o início",
-    reference: "Código do erro: {code}",
-  },
+  // Página de erro (#429): em arquivo próprio, que o navegador pode importar sozinho.
+  errorPage,
   // Missões e tarefas de equipe (#431, ADR 0019). `{date}` e `{name}` são trocados na tela.
   teamWork: {
     title: "Minhas tarefas",
