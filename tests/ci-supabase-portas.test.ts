@@ -15,7 +15,7 @@ const subidas = readdirSync(dir)
     const jobs = texto.split(/\n(?=  [A-Za-z0-9_-]+:\n)/);
     return jobs
       .filter((job) => /supabase start/.test(job))
-      .map((job) => ({ nome: `${file}: ${job.split("\n")[0].trim()}`, job }));
+      .map((job) => ({ nome: `${file}: ${job.split("\n")[0]?.trim()}`, job }));
   });
 
 describe("jobs que sobem o Supabase local", () => {
