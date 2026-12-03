@@ -40,14 +40,14 @@ describe("diagnóstico das portas do Supabase", () => {
     expect(job, "sem o diagnóstico na falha").toContain("scripts/portas-supabase.sh falha");
   });
 
-  function roda(ss: string): string {
+  function roda(ss: string, ssSai = 0): string {
     const bin = mkdtempSync(join(tmpdir(), "portas-"));
     const stub = (nome: string, corpo: string) => {
       writeFileSync(join(bin, nome), `#!/usr/bin/env bash\n${corpo}\n`);
       chmodSync(join(bin, nome), 0o755);
     };
     stub("sudo", '"$@"');
-    stub("ss", `cat <<'FIM'\n${ss}\nFIM`);
+    stub("ss", `cat <<'FIM'\n${ss}\nFIM\nexit ${ssSai}`);
     stub("docker", 'echo "docker $*"');
     return execFileSync("bash", ["scripts/portas-supabase.sh", "falha"], {
       env: { ...process.env, PATH: `${bin}:${process.env.PATH}` },
@@ -67,5 +67,11 @@ describe("diagnóstico das portas do Supabase", () => {
 
   it("diz quando a faixa está livre", () => {
     expect(roda("")).toMatch(/nenhum socket nas portas 54320-54329/);
+  });
+
+  it("se o ss falhar, diz que falhou em vez de dizer que a faixa está livre", () => {
+    const out = roda("", 3);
+    expect(out).toMatch(/ss falhou \(código 3\)/);
+    expect(out).not.toMatch(/nenhum socket/);
   });
 });
