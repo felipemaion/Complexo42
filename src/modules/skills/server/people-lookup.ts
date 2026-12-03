@@ -5,6 +5,7 @@
 import "server-only";
 import { z } from "zod";
 import type { HouseClient } from "@/modules/houses";
+import { maxCarriedIds } from "../domain/search-form";
 import { maxSearchSkills } from "../domain/search-params";
 import { nameTermLimits, normalizedNameHas, normalizePersonName, parsePeopleQuery } from "../domain/people-query";
 import { defaultSearchPageSize, errorOf, maxSearchPageSize, toPeople, type Decrypt, type PersonResult, type SearchError } from "./search";
@@ -13,7 +14,7 @@ import { defaultSearchPageSize, errorOf, maxSearchPageSize, toPeople, type Decry
 export type LookupResult = { ok: true; people: PersonResult[]; total: number; nextPage: number | null; rest: string[] } | { ok: false; error: SearchError };
 export type MoreResult = { ok: true; people: PersonResult[]; rest: string[] } | { ok: false; error: SearchError };
 
-export const maxCarriedIds = 1000;
+export { maxCarriedIds };
 
 const input = z.strictObject({
   term: z.string().min(nameTermLimits.min).max(nameTermLimits.max),

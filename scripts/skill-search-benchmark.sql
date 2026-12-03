@@ -4,8 +4,8 @@
 --
 --   psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" -f scripts/skill-search-benchmark.sql
 --
--- O que mede: (1) a FUNÇÃO REAL `public.search_people_by_skills`, chamada por uma pessoa da coordenação nacional e por um gestor
--- de estado (que passa por `app.can_view_profile` em cada candidato), com `\timing`; e (2) o plano do miolo (habilidades pelo
+-- O que mede: (1) a FUNÇÃO REAL `public.search_people_by_skills`, chamada por uma pessoa da coordenação nacional, por um gestor
+-- de estado (escopo em conjunto, `app.visible_people`, #415) e por um membro sem papel (sai antes de buscar), com `\timing`; e (2) o plano do miolo (habilidades pelo
 -- índice `profile_skills_skill_id_idx`, junção com `profiles`) com EXPLAIN ANALYZE, para conferir que usa o índice de
 -- habilidade (Index Scan / Bitmap Index Scan), não Seq Scan. Meta: menos de 500 ms por busca.
 begin;
@@ -40,15 +40,16 @@ analyze public.profile_skills;
 -- Duas pessoas liberadas, com a casa aceita (exigência de membro de verdade): uma gestora da raiz e um gestor de SP.
 insert into auth.users (id, email) values
   ('00000000-0000-0000-0000-0000000be001', 'bench-nacional@exemplo.invalid'),
-  ('00000000-0000-0000-0000-0000000be002', 'bench-estado@exemplo.invalid');
+  ('00000000-0000-0000-0000-0000000be002', 'bench-estado@exemplo.invalid'),
+  ('00000000-0000-0000-0000-0000000be003', 'bench-membro@exemplo.invalid');
 insert into public.profiles (id, display_name_enc, municipality_code, consent_version, access_status, status)
 select id, 'v1.AAAAAAAAAAAAAAAA.BBBBBBBBBBBBBBBBBBBBBB', 3550308, 'v1', 'active', 'active'
-from auth.users where email in ('bench-nacional@exemplo.invalid', 'bench-estado@exemplo.invalid');
+from auth.users where email in ('bench-nacional@exemplo.invalid', 'bench-estado@exemplo.invalid', 'bench-membro@exemplo.invalid');
 insert into public.consent_acceptances (user_id, version)
-select id, 'v1' from auth.users where email in ('bench-nacional@exemplo.invalid', 'bench-estado@exemplo.invalid') on conflict do nothing;
+select id, 'v1' from auth.users where email in ('bench-nacional@exemplo.invalid', 'bench-estado@exemplo.invalid', 'bench-membro@exemplo.invalid') on conflict do nothing;
 insert into public.houses (key, active) values ('bench-casa', true) on conflict do nothing;
 insert into public.house_members (profile_id, house_key, join_method, accepted_at)
-select id, 'bench-casa', 'self', now() from auth.users where email in ('bench-nacional@exemplo.invalid', 'bench-estado@exemplo.invalid');
+select id, 'bench-casa', 'self', now() from auth.users where email in ('bench-nacional@exemplo.invalid', 'bench-estado@exemplo.invalid', 'bench-membro@exemplo.invalid');
 insert into public.role_assignments (profile_id, role, unit_id) values
   ('00000000-0000-0000-0000-0000000be001', 'manager', (select id from public.units where path = 'br'::extensions.ltree)),
   ('00000000-0000-0000-0000-0000000be002', 'manager', (select id from public.units where path = 'br.sp'::extensions.ltree));
@@ -61,10 +62,21 @@ select count(*) from public.search_people_by_skills(array(select id from public.
 \echo 'nacional, duas habilidades, E:'
 select count(*) from public.search_people_by_skills(array(select id from public.skills order by name limit 2), 'all');
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000be002","role":"authenticated"}', true);
-\echo 'gestor de estado (can_view_profile em cada candidato), uma habilidade, OU:'
+\echo 'gestor de estado, uma habilidade, OU:'
 select count(*) from public.search_people_by_skills(array(select id from public.skills order by name limit 1), 'any');
 \echo 'gestor de estado, duas habilidades, E, em SP:'
 select count(*) from public.search_people_by_skills(array(select id from public.skills order by name limit 2), 'all', 'SP');
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000be003","role":"authenticated"}', true);
+\echo 'membro sem papel, uma habilidade, OU (esperado: vazio, sem varrer):'
+select count(*) from public.search_people_by_skills(array(select id from public.skills order by name limit 1), 'any');
+-- A mesma pessoa passa a coordenar, em SP, a casa com mais gente.
+reset role;
+insert into public.role_assignments (profile_id, role, unit_id, house_key)
+select '00000000-0000-0000-0000-0000000be003', 'house_coordinator', (select id from public.units where path = 'br.sp'::extensions.ltree), h.house_key
+from public.house_members as h where h.left_at is null group by h.house_key order by count(*) desc limit 1;
+set local role authenticated;
+\echo 'coordenador da maior casa em SP, uma habilidade, OU:'
+select count(*) from public.search_people_by_skills(array(select id from public.skills order by name limit 1), 'any');
 reset role;
 \timing off
 

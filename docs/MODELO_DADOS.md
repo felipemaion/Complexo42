@@ -634,8 +634,9 @@ na ordem do id). Grupo é a coluna `category`, sem tabela própria. Erros: `C770
 
 **Busca de pessoas por habilidade (#23).** `search_people_by_skills(habilidades, modo, uf, município, distrito, equipe,
 sem_equipe, limite, cursor)` (security definer) roda no banco, pelo índice `(skill_id, profile_id)`. Escopo: a coordenação
-nacional (`manages_root`) vê todos os perfis ativos; os demais, só quem `app.can_view_profile` deixa (aplicado depois de o
-filtro de habilidade reduzir os candidatos); quem não tem escopo recebe lista vazia, não erro. De 1 a 5 habilidades, com E
+nacional (`manages_root`) vê todos os perfis ativos; os demais, o conjunto `app.visible_people()` (a mesma regra de
+`app.can_view_profile`, calculada uma vez); quem não coordena território nem casa recebe lista vazia, não erro, sem que as
+habilidades sejam lidas (a busca conta e é auditada do mesmo jeito). De 1 a 5 habilidades, com E
 (todas) ou OU (qualquer uma). **UF (`state_code`), município (`municipality_code`) e distrito (`district_code`) ficam em
 texto puro** (acima: município, UF, turma, equipe, casa não identificam sozinhos), então podem filtrar no banco; formação e
 atividade são cifradas e ficam fora do filtro. A lista traz o nome **cifrado** (o servidor decifra só o da página), a equipe, a
@@ -650,7 +651,7 @@ se mede por `scripts/skill-search-benchmark.sql`, fora do CI (o pgTAP só confer
 **Busca de pessoas por nome e por e-mail (#420, ADR 0003).** Na mesma tela, um campo só (com `@`, e-mail; sem, nome), só
 para gestor (`manager`). Nome: `search_people_name_candidates` devolve (id, nome cifrado) do escopo, já filtrado por
 habilidade, UF, município e equipe; o servidor decifra, filtra por parte do nome (sem acento e sem caixa), ordena e pagina;
-`people_cards` completa só a página (até 50). O "ver mais" leva no próprio formulário os ids seguintes (até 1.000) e só pede os cartões: não é outra busca, não conta no limite e não decifra o escopo de novo; passados os 1.000, a busca se refaz (e conta). O termo não chega ao banco. E-mail: `find_person_by_email` só por
+`people_cards` completa só a página (até 50). O "ver mais" leva no próprio formulário os ids seguintes (até 500) e só pede os cartões: não é outra busca, não conta no limite e não decifra o escopo de novo; passados os 500, a busca se refaz (e conta). O termo não chega ao banco. E-mail: `find_person_by_email` só por
 igualdade com o endereço inteiro; fora do escopo e inexistente dão o mesmo vazio. O escopo é o de `can_view_profile`,
 calculado em conjunto por `app.visible_people()` (um pgTAP compara os dois). Cada busca grava
 `people_searched_by_name` ou `people_searched_by_email` (só o ator, sem termo nem alvo); 60 por hora somando as duas. O
