@@ -151,6 +151,11 @@ pessoas de regiões diferentes, em árvore (núcleo e subnúcleos) e com cargos 
     Explorador (Abstrato e Adaptável). O exemplo público usa nomes genéricos.
 95. [?] **Significado das letras e perfil de cada casa:** falta o stakeholder dizer o que significam P, A
     e R (Prático, Abstrato, Regrado?) e **qual perfil de cada casa corresponde a cada totem**.
+96. ✅ *(recomendação sem objeção do gestor, 2026-12-03)* **Nome das missões:** "Missão" é a da
+    equipe (ADR 0019); a do ADR 0006 aparece como "Missão do catálogo".
+97. ✅ *(idem)* **Motivo da recusa de uma tarefa:** lista fechada, sem texto livre.
+98. ✅ *(idem)* **O porta-voz não vê** as missões da equipe que o apoia.
+99. ✅ *(idem)* **A coordenação acima da equipe** (estado, nacional) vê, cria e aprova.
 
 ## Novas perguntas (após as definições)
 
