@@ -4,6 +4,7 @@ import { expect, test, type APIRequestContext, type Page } from "@playwright/tes
 import type { QuestionnaireConfig } from "../src/modules/questionnaire/domain/schema";
 import { acceptTermIfAsked } from "./accept-term";
 import { chooseCity } from "./choose-city";
+import { uniquePhone } from "./unique-email";
 
 // Caminho inteiro no "staging de mentira" (#319), montado por scripts/staging-ci.sh como no servidor:
 // banco só com migrations (sem seed), app pelo compose do deploy, proxy na frente e os passos de
@@ -85,12 +86,13 @@ async function joinThroughQuestionnaire(page: Page, request: APIRequestContext, 
   await expect(page).toHaveURL(`${baseURL}/perfil`);
   await page.getByLabel("Seu nome").fill(name);
   // Devolve o trecho do WhatsApp digitado (9 + 8 dígitos): a varredura de dados em claro o procura no banco (#155).
-  const whatsapp = `9${String(Date.now()).slice(-8)}`;
-  await page.getByLabel("Seu WhatsApp, com DDD").fill(`11 ${whatsapp}`);
+  const phone = uniquePhone();
+  await page.getByLabel("Seu WhatsApp, com DDD").fill(phone);
   await chooseCity(page, "São Paulo");
   await page.getByRole("button", { name: "Salvar meus dados" }).click();
   await expect(page).toHaveURL(`${baseURL}/inicio?salvo=1`);
-  return whatsapp;
+  // Sem o DDD: é o trecho que a exportação dos dados precisa trazer.
+  return phone.slice(3);
 }
 
 // #156: o nome da segunda pessoa é um payload de XSS (o nome aceita qualquer texto de 2 a 80 caracteres). Nas telas
