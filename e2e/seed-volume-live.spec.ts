@@ -120,6 +120,31 @@ test("rodar de novo não duplica nada", async () => {
   expect(snapshot()).toEqual(before);
 });
 
+// A linha de base de desempenho (#411) roda inteira sobre o volume, como authenticated nos quatro papéis, sem erro em nenhuma
+// consulta, e desfaz tudo: nem papel, nem fila de espera, nem resultado do questionário ficam no banco.
+test("a linha de base de desempenho mede as consultas nos quatro papéis e não deixa rastro", async () => {
+  test.setTimeout(300_000);
+  const before = snapshot();
+  const extra = () => ({
+    roles: query(`select count(*) from public.role_assignments where profile_id in ${volumeIds}`),
+    waitlisted: query(`select count(*) from public.profiles where id in ${volumeIds} and access_status <> 'active'`),
+    results: query(`select count(*) from public.questionnaire_results where profile_id in ${volumeIds}`),
+    cases: query(`select count(*) from public.house_analysis_requests where profile_id in ${volumeIds}`),
+  });
+  const extraBefore = extra();
+  const script = readFileSync(new URL("../scripts/perf-baseline.sql", import.meta.url), "utf8");
+  const out = psql(["-v", "rodadas=1", "-v", "banco_de_teste=1", "-f", "-"], script);
+
+  const roles = ["membro", "gestor estadual br.sp", "gestor regional br.sp.abc", "gestor nacional"];
+  const measured = out.split("\n").map((line) => line.split("\t")).filter((cols) => cols.length === 6 && roles.includes(cols[1]!));
+  expect(measured).toHaveLength(18 * roles.length);
+  expect(measured.filter((cols) => cols[5]!.startsWith("erro:"))).toEqual([]);
+  for (const cols of measured) expect(Number(cols[2])).toBeGreaterThanOrEqual(0);
+
+  expect(snapshot()).toEqual(before);
+  expect(extra()).toEqual(extraBefore);
+});
+
 test("--clean apaga só o volume e deixa zero", async () => {
   psql(["-c", (await loadVolume()).cleanSql()]);
   expect(snapshot()).toEqual({ accounts: "0", profiles: "0", contacts: "0", consents: "0", skills: "0", houses: "0", members: "0" });
