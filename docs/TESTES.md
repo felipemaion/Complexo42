@@ -90,9 +90,11 @@ engenharia social e negação de serviço. Contas: só as fictícias do seed.
 Roda **antes do lançamento** (#39) e de novo a cada mudança grande de auth, permissão ou proxy.
 O item 1 roda sozinho depois de cada deploy no staging (#157, job `zap` do `deploy.yml`): ZAP baseline, só
 passivo, nunca contra a produção. Antes de varrer, o job confere pelo healthz que o alvo é o staging com a imagem
-recém-implantada. O spider não envia formulário e fica fora do `/auth/v1`. O relatório sobe como artefato sem o
-endereço do staging. Alerta médio ou alto reprova, a não ser que esteja em `security/zap-excecoes.tsv` com
-justificativa (`scripts/zap-avalia.sh`). O restante é manual, guiado por esta tabela.
+recém-implantada. O spider não envia formulário e fica fora do `/auth/v1`. Não sobe artefato (o repositório é
+público): só id, risco, nome e contagem, no log e no resumo da execução. Alerta médio ou alto reprova, a não ser
+que esteja em `security/zap-excecoes.tsv` com padrão e justificativa; o padrão restringe a exceção às instâncias
+justificadas, e uma instância nova da mesma regra reprova (`scripts/zap-avalia.sh`). O restante é manual, guiado
+por esta tabela.
 
 ## 5. Desempenho e capacidade
 

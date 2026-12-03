@@ -1,40 +1,63 @@
 #!/usr/bin/env bash
 # Decide o resultado do ZAP baseline no staging (#157). Uso: zap-avalia.sh <relatório zap.json> <exceções.tsv>
-# Falha (1) com alerta médio ou alto que não esteja nas exceções; erro (2) com relatório ilegível ou exceção sem
-# justificativa. Exceção: "<pluginid ou alertRef><TAB><justificativa>", # comenta; o pluginid cobre todos os
-# sub-alertas da regra, o alertRef (10055-6) só aquele. A saída vai para o log público: só id, risco, nome e
-# contagem, nunca a URL das instâncias nem o alvo.
+# Falha (1) com instância de alerta médio ou alto que nenhuma exceção cubra; erro (2) com relatório ilegível ou
+# exceção malformada. Exceção: "<pluginid ou alertRef><TAB><padrão><TAB><justificativa>", # comenta.
+# - O pluginid cobre todos os sub-alertas da regra; o alertRef (10055-6), só aquele.
+# - O padrão é uma expressão regular (jq/Oniguruma) que tem de casar com a evidência ou com a URL de CADA
+#   instância; "*" cobre qualquer instância. Instância que não case reprova: um script novo sem SRI não passa pela
+#   exceção do Turnstile. Instância que o relatório contou mas não listou também reprova, se o padrão não for "*".
+# A saída (log público e $GITHUB_STEP_SUMMARY) leva só id, risco, nome e contagem: nunca URL nem evidência.
 set -euo pipefail
 relatorio=${1:?uso: zap-avalia.sh <zap.json> <excecoes.tsv>}
-excecoes=${2:?uso: zap-avalia.sh <zap.json> <excecoes.tsv>}
+arquivo=${2:?uso: zap-avalia.sh <zap.json> <excecoes.tsv>}
 
-ids=()
-while IFS=$'\t' read -r id justificativa || [ -n "$id" ]; do
-  case "$id" in ''|'#'*) continue ;; esac
-  [ -n "${justificativa// /}" ] || { echo "ERRO: exceção $id sem justificativa em $(basename "$excecoes")"; exit 2; }
-  ids+=("$id")
-done < "$excecoes"
+excecoes='[]'
+while IFS= read -r linha || [ -n "$linha" ]; do
+  case "$linha" in ''|'#'*) continue ;; esac
+  id=${linha%%$'\t'*}
+  [[ $linha == *$'\t'*$'\t'* ]] || { echo "ERRO: exceção $id sem padrão ou sem justificativa (id<TAB>padrão<TAB>justificativa)"; exit 2; }
+  resto=${linha#*$'\t'}; padrao=${resto%%$'\t'*}; justificativa=${resto#*$'\t'}
+  [ -n "$padrao" ] || { echo "ERRO: exceção $id sem padrão (use * para qualquer instância)"; exit 2; }
+  [ -n "${justificativa// /}" ] || { echo "ERRO: exceção $id sem justificativa"; exit 2; }
+  if [ "$padrao" != "*" ] && ! jq -en --arg p "$padrao" '"" | test($p) | not or true' > /dev/null 2>&1; then
+    echo "ERRO: exceção $id com padrão inválido"; exit 2
+  fi
+  excecoes=$(jq -c --arg id "$id" --arg p "$padrao" '. + [{id: $id, p: $p}]' <<< "$excecoes")
+done < "$arquivo"
 
 jq -e '.site | type == "array"' "$relatorio" > /dev/null 2>&1 || { echo "ERRO: relatório do ZAP ilegível ou sem site"; exit 2; }
 
-# Uma linha por alerta: id (alertRef, ou pluginid), pluginid, risco, nome, contagem.
-alertas=$(jq -r '.site[].alerts[]? | [(.alertRef // .pluginid), .pluginid, .riskcode, (.riskdesc | split(" ")[0]), .alert, (.count // "1")] | @tsv' "$relatorio")
+# Uma linha por alerta médio ou alto: id, risco, nome, contagem, instâncias fora das exceções.
+avaliados=$(jq -r --argjson ex "$excecoes" '
+  .site[].alerts[]? | select((.riskcode | tonumber) >= 2)
+  | (.alertRef // .pluginid) as $ref | .pluginid as $plugin
+  | [$ex[] | select(.id == $ref or .id == $plugin)] as $aplicaveis
+  | (.instances // []) as $inst
+  | ((.count // ($inst | length | tostring)) | tonumber) as $total
+  | (if ($aplicaveis | length) == 0 then $total
+    elif any($aplicaveis[]; .p == "*") then 0
+    else ([$inst[] | select(. as $i | any($aplicaveis[]; .p as $p
+             | ((($i.evidence // "") | test($p)) or (($i.uri // "") | test($p)))) | not)] | length)
+         + ([$total - ($inst | length), 0] | max)
+    end) as $fora
+  | [$ref, (.riskdesc | split(" ")[0]), .alert, $total, $fora, ($aplicaveis | length)] | @tsv' "$relatorio")
+total=$(jq '[.site[].alerts[]?] | length' "$relatorio")
 
-reprova=0; aceitos=0
-while IFS=$'\t' read -r ref plugin risco nivel nome contagem; do
+resumo=${GITHUB_STEP_SUMMARY:-/dev/null}
+{ echo "### ZAP baseline no staging"; echo; echo "| id | risco | alerta | instâncias | resultado |"; echo "|---|---|---|---|---|"; } >> "$resumo"
+reprova=0
+while IFS=$'\t' read -r ref nivel nome contagem fora aplicaveis; do
   [ -n "$ref" ] || continue
-  [ "$risco" -ge 2 ] || continue
-  excecao=
-  for id in "${ids[@]+"${ids[@]}"}"; do
-    if [ "$id" = "$ref" ] || [ "$id" = "$plugin" ]; then excecao=$id; break; fi
-  done
-  if [ -n "$excecao" ]; then
-    echo "exceção ($excecao): $ref $nivel $nome ($contagem)"; aceitos=$((aceitos + 1))
+  if [ "$fora" -gt 0 ]; then
+    reprova=1
+    if [ "$aplicaveis" -gt 0 ]; then echo "REPROVA: $ref $nivel $nome ($fora de $contagem fora da exceção)"; else echo "REPROVA: $ref $nivel $nome ($contagem)"; fi
+    echo "| $ref | $nivel | $nome | $contagem | reprova ($fora sem exceção) |" >> "$resumo"
   else
-    echo "REPROVA: $ref $nivel $nome ($contagem)"; reprova=1
+    echo "exceção: $ref $nivel $nome ($contagem)"
+    echo "| $ref | $nivel | $nome | $contagem | exceção |" >> "$resumo"
   fi
-done <<< "$alertas"
+done <<< "$avaliados"
 
-total=$(printf '%s\n' "$alertas" | grep -c . || true)
-echo "ZAP baseline: $total alertas, $aceitos médios/altos aceitos por exceção"
+echo "ZAP baseline: $total alertas; médios e altos acima"
+echo "$total alertas no total; baixos e informativos não reprovam." >> "$resumo"
 [ "$reprova" = 0 ] || { echo "ERRO: alerta médio ou alto sem exceção justificada (security/zap-excecoes.tsv)"; exit 1; }
