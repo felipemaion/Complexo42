@@ -39,6 +39,11 @@ CREATE ROLE supabase_auth_admin NOLOGIN NOINHERIT CREATEROLE;
 
 GRANT anon, authenticated, service_role TO authenticator;
 
+-- Limite de tempo por consulta do app (#426): o mesmo da migration 20261203100000. Fica também aqui porque o
+-- pg_dump do backup não leva configuração de papel: todo volume novo (produção, restauração) nasce com ele.
+ALTER ROLE authenticated SET statement_timeout = '8s';
+ALTER ROLE anon SET statement_timeout = '3s';
+
 CREATE SCHEMA IF NOT EXISTS auth AUTHORIZATION supabase_auth_admin;
 ALTER ROLE supabase_auth_admin SET search_path = 'auth';
 
