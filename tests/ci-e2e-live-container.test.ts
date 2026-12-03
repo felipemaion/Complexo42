@@ -22,7 +22,14 @@ function scriptDoPasso(): string {
   return corpo.join("\n");
 }
 
-function roda(conteinerDoBanco: string): { codigo: number; saida: string; ambiente: string } {
+const valores: Record<string, string> = {
+  API_URL: "http://127.0.0.1:54321",
+  ANON_KEY: "anonimo-de-mentira",
+  SERVICE_ROLE_KEY: "servico-de-mentira",
+  MAILPIT_URL: "http://127.0.0.1:54324",
+};
+
+function roda(conteinerDoBanco: string, sem?: string): { codigo: number; saida: string; ambiente: string } {
   const dir = mkdtempSync(join(tmpdir(), "e2e-live-"));
   const bin = join(dir, "bin");
   execFileSync("mkdir", [bin]);
@@ -31,7 +38,9 @@ function roda(conteinerDoBanco: string): { codigo: number; saida: string; ambien
     chmodSync(join(bin, nome), 0o755);
   };
   falso("docker", conteinerDoBanco ? `echo ${conteinerDoBanco}` : "true");
-  falso("supabase", 'printf \'API_URL="http://127.0.0.1:54321"\\nANON_KEY="a"\\nSERVICE_ROLE_KEY="s"\\nMAILPIT_URL="http://127.0.0.1:54324"\\n\'');
+  const env = Object.entries(valores).map(([k, v]) => `${k}="${k === sem ? "" : v}"`).join("\n");
+  writeFileSync(join(dir, "status.env"), `${env}\n`);
+  falso("supabase", `cat "${join(dir, "status.env")}"`);
   writeFileSync(join(dir, "supabase-start.exit"), "0\n");
   writeFileSync(join(dir, "passo.sh"), scriptDoPasso());
   const ambiente = join(dir, "github.env");
@@ -62,4 +71,15 @@ describe("ci.yml: contêiner do banco para os testes *-live", () => {
     expect(r.saida).toMatch(/::error::.*contêiner do banco/);
     expect(r.ambiente).not.toMatch(/E2E_LIVE_DB_CONTAINER=\s*$/m);
   });
+
+  // Com qualquer chave ou URL vazia, os *-live também se pulam: falha dizendo só o nome, nunca um valor.
+  for (const nome of Object.keys(valores)) {
+    it(`falha alto quando o supabase status não traz ${nome}, sem imprimir valor nenhum`, () => {
+      const r = roda("supabase_db_complexo42", nome);
+      expect(r.codigo).not.toBe(0);
+      expect(r.saida).toMatch(new RegExp(`::error::.*\\b${nome}\\b`));
+      for (const v of Object.values(valores)) expect(r.saida).not.toContain(v);
+      expect(r.ambiente).toBe("");
+    });
+  }
 });
