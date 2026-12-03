@@ -96,7 +96,16 @@ o `statement_timeout` do papel: **8 s** e **3 s**, os padrões do Supabase, post
 consulta lenta prende uma conexão e um núcleo até o fim, e poucas ao mesmo tempo travam o banco para todos (a #411
 mediu consultas de 20 a 300 s). Com limite, ela é cancelada com o erro 57014, e a busca de pessoas mostra um aviso.
 `postgres`, `supabase_admin` e `service_role` ficam sem limite próprio, para não cortar migration, tarefa do servidor
-nem o `pg_dump` do backup. (Pelo PostgREST, o `service_role` herda o do `authenticator`, o papel da conexão, se houver.) Conferir no banco: `select rolname, rolconfig from pg_roles where rolname in ('authenticated','anon');`.
+nem o `pg_dump` do backup. (Pelo PostgREST, o `service_role` herda o do `authenticator`, o papel da conexão, se houver.)
+Conferir no banco: `select rolname, rolconfig from pg_roles where rolname in ('authenticated','anon');`.
+O `pg_dump` não leva configuração de papel: os limites estão também no `initdb/02-roles.sh`, de onde nasce todo volume
+novo (inclusive o da restauração), e o `restore-test.sh` reprova o banco restaurado sem eles. Para voltar atrás:
+
+```sql
+alter role authenticated reset statement_timeout;
+alter role anon reset statement_timeout;
+notify pgrst, 'reload config';
+```
 
 ## Estrutura da instância e casas (ADR 0011)
 
