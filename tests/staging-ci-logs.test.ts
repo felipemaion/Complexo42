@@ -57,6 +57,37 @@ describe("scripts/staging-ci/filtra-log.sh", () => {
   });
 });
 
+// Revisão do #458: variações que o primeiro filtro deixava passar. Cada linha tem um valor falso que tem de sumir.
+describe("filtra-log.sh pega as variações", () => {
+  const v = (nome: string) => `falso${nome}`.padEnd(16, "7");
+  const uuid = ["4f9a2b7c", "1111", "2222", "3333", "444455556666"].join("-");
+  it.each([
+    ["chave em maiúsculas", `GET /auth/v1/verify?${"TOKEN"}=${v("maius")}&type=magiclink`, v("maius")],
+    ["URL-encoded", `redirect=%2Fentrar%3F${"token_hash"}%3D${v("encod")}%26type%3Dmagiclink`, v("encod")],
+    ["&amp; no HTML", `href="/auth/v1/verify?type=magiclink&amp;${"token"}=${v("amp")}&amp;x=1"`, v("amp")],
+    ["e-mail com %40", "to=pessoa.teste%40exemplo.invalid&x=1", "pessoa.teste"],
+    ["chave JSON com maiúscula", `{"${"Token"}":"${v("jsonmai")}"}`, v("jsonmai")],
+    ["BEARER em maiúsculas", `authorization: ${"BEARER"} ${v("bearer")}`, v("bearer")],
+    ["chave no início da linha", `${"token"}=${v("inicio")}`, v("inicio")],
+    ["corpo de formulário", `email=x&${"refresh_token"}=${v("form")}&grant_type=refresh_token`, v("form")],
+    ["code com cara de credencial", `GET /auth/callback?${"code"}=${uuid}`, uuid],
+    ["apikey com aspas simples", `'${"apikey"}=${v("aspas")}'`, v("aspas")],
+  ])("tira: %s", (_nome, linha, segredo) => {
+    const limpo = filtra(linha);
+    expect(limpo).not.toContain(segredo);
+    expect(limpo.trim()).not.toBe("");
+  });
+
+  it.each([
+    ["error_code na query", "/entrar?error=access_denied&error_code=otp_expired&error_description=Email+link+is+invalid"],
+    ["code de erro na query", "/entrar?code=otp_expired"],
+    ["code de erro em JSON", '{"code":"otp_expired","msg":"Email link is invalid or has expired"}'],
+    ["code numérico em JSON", '{"code":400,"error_code":"validation_failed"}'],
+  ])("mantém o código de erro do GoTrue: %s", (_nome, linha) => {
+    expect(filtra(linha).trim()).toBe(linha);
+  });
+});
+
 describe("scripts/staging-ci.sh despeja os logs na falha", () => {
   const script = readFileSync("scripts/staging-ci.sh", "utf8");
   const mostra = script.slice(script.indexOf("mostra_logs() {"), script.indexOf("\n}\n", script.indexOf("mostra_logs() {")));
