@@ -18,10 +18,11 @@ export function Hidden({ action, target, back }: Readonly<{ action: string; targ
   );
 }
 
-export function ActionButton({ action, target, back, label, about }: Readonly<{ action: string; target: string; back?: string; label: string; about: string }>) {
+export function ActionButton({ action, target, back, label, about, children }: Readonly<{ action: string; target: string; back?: string; label: string; about: string; children?: React.ReactNode }>) {
   return (
     <form action={workAction}>
       <Hidden action={action} target={target} back={back} />
+      {children}
       <button type="submit" className={buttonClass("secondary", "md")} aria-label={`${label}: ${about}`}>
         {label}
       </button>

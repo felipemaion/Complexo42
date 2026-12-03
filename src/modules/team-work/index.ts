@@ -1,4 +1,5 @@
-// API pública do módulo de missões de equipe (#431).
+// API pública do módulo de missões de equipe (#431, #432).
+export { boardColumns, boardMoves, boardStatuses, type BoardMove, type BoardStatus } from "./domain/board";
 export { dueAfterMission, myActions, refusalReasons, teamActions, toRedistribute, type MyAction, type TaskStatus, type TaskView, type TeamAction } from "./domain/my-tasks";
 export { parseWorkForm, type WorkAction, type WorkCall } from "./domain/work-forms";
 export { readMyTasks, type MyTask } from "./server/my-tasks";

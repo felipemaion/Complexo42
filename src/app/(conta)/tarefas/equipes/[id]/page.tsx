@@ -5,7 +5,7 @@ import { instance } from "@config/instance";
 import { sessionHouseClient } from "@/modules/houses";
 import { dueAfterMission, myActions, readTeamWork, teamActions, toRedistribute, type Mission, type Person, type TeamTask, type TeamWork } from "@/modules/team-work";
 import { readManagedTeams } from "@/modules/teams";
-import { TASKS_PATH } from "@/server/auth/routes";
+import { missionBoardPath, TASKS_PATH } from "@/server/auth/routes";
 import { requireUserClient } from "@/server/auth/session";
 import { decryptField } from "@/server/crypto";
 import { buttonClass, cardClass, noticeClass, PageShell, textLinkClass } from "@/modules/ui";
@@ -108,6 +108,9 @@ function MissionCard({ mission, team, me }: Readonly<{ mission: Mission; team: T
       <p className="text-base break-words text-ink-muted">
         {text.missionStatus[mission.status]} · {text.owner.replace("{name}", nameOf(team.people, mission.ownerId))} · {text.dueOn.replace("{date}", dateBr(mission.dueOn))}
       </p>
+      <Link href={missionBoardPath(team.id, mission.id)} className={`${textLinkClass()} self-start`} aria-label={`${text.boardLink}: ${mission.title}`}>
+        {text.boardLink}
+      </Link>
       {mission.tasks.length === 0 ? (
         <p className="text-base text-ink-muted">{text.tasksEmpty}</p>
       ) : (
