@@ -8,7 +8,7 @@ create extension if not exists pgtap with schema extensions;
 
 select plan(93);
 
-truncate public.news, public.questionnaire_data_grants, public.role_assignments, public.unit_members, public.house_members, public.units;
+truncate public.news, public.questionnaire_data_grants, public.role_assignments, public.unit_members, public.house_members, public.team_tasks, public.team_missions, public.units;
 
 -- ---------------------------------------------------------------------------------------
 -- Árvore: br ─┬─ sp (SP) ─┬─ abc ─┬─ team_x
