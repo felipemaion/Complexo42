@@ -141,13 +141,20 @@ jobs:
           set -a; . "$RUNNER_TEMP/supabase.env"; set +a
           rm "$RUNNER_TEMP/supabase.env"
           echo "::add-mask::$SERVICE_ROLE_KEY"
+          # Sem o contêiner do banco, os testes *-live se pulam (test.skip) e o job ficaria verde sem testar nada (#468).
+          db=$(docker ps --filter name=supabase_db_ --format '{{.Names}}' | head -n1)
+          if [ -z "$db" ]; then
+            echo "::error::o docker ps não achou o contêiner do banco (supabase_db_*): os testes *-live seriam pulados"
+            docker ps -a --format '{{.Names}} {{.Status}}'
+            exit 1
+          fi
           {
             echo "E2E_LIVE_SUPABASE_URL=$API_URL"
             echo "E2E_LIVE_ANON_KEY=$ANON_KEY"
             echo "E2E_LIVE_SERVICE_KEY=$SERVICE_ROLE_KEY"
             echo "E2E_LIVE_SERVICE_ROLE_KEY=$SERVICE_ROLE_KEY"
             echo "E2E_MAILPIT_URL=$MAILPIT_URL"
-            echo "E2E_LIVE_DB_CONTAINER=$(docker ps --filter name=supabase_db_ --format '{{.Names}}' | head -n1)"
+            echo "E2E_LIVE_DB_CONTAINER=$db"
           } >> "$GITHUB_ENV"
       # Build de produção pelo webServer do Playwright; chaves de criptografia de teste
       # aleatórias a cada execução e chaves de teste públicas do Turnstile (playwright.config.ts).
