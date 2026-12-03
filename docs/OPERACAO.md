@@ -349,8 +349,11 @@ deixaria o token no log do Docker (json-file, até 3 × 10 MB por container, sem
 recriado). O compose troca o formato por `c42_mascarado` (`configs.kong-log-mascara`, ligado por
 `KONG_NGINX_HTTP_INCLUDE` e `KONG_PROXY_ACCESS_LOG`):
 
-- o valor de `token_hash`, `token` e `code` vira `***`, até **dois** desses na mesma URL (dois `map` encadeados).
-  `state_code=`, `municipality_code=` e outros filtros do `/rest/v1` continuam como estão;
+- o valor de cada parâmetro de credencial vira `***`: a mesma lista do app (`CREDENTIAL_PARAMS` em
+  `src/server/auth/routes.ts`: `token`, `token_hash`, `code`, `access_token`, `refresh_token`, `id_token`,
+  `provider_token`, `provider_refresh_token`). Mudou lá, muda no compose. Sem diferenciar maiúsculas (`~*`), também
+  depois de `&amp;` (`[?&;]`), até **três** na mesma URL (três `map` encadeados; um quarto passaria). `state_code=`,
+  `municipality_code=` e outros filtros do `/rest/v1` continuam como estão;
 - do `Referer` fica só o caminho: a query inteira vira `?***`;
 - o resto da linha (IP, data, status, bytes, agente, `kong_request_id`) é o mesmo do formato padrão.
 

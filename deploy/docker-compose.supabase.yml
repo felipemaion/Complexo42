@@ -367,20 +367,26 @@ volumes:
 # viaja na imagem e recusado pelo deploy.sh instalado ate reinstala-lo (lista de infra). Exige
 # Compose >= 2.23.1 (`content`); o servidor roda 5.x.
 #
-# `$$` e o `$` literal (o Compose interpola este texto). Dois maps encadeados: cada um mascara
-# UMA ocorrencia (a ultima que ainda nao foi mascarada), entao a linha aguenta dois parametros
-# sensiveis. `[?&]` antes do nome: `state_code=` e `municipality_code=` NAO sao mascarados.
+# `$$` e o `$` literal (o Compose interpola este texto). Tres maps encadeados: cada um mascara
+# UMA ocorrencia (a ultima que ainda nao foi mascarada), entao a linha aguenta tres parametros
+# sensiveis (ex.: access_token, refresh_token e id_token juntos). A lista e a mesma do app
+# (CREDENTIAL_PARAMS em src/server/auth/routes.ts): mudou la, muda aqui. `~*` ignora maiusculas. `[?&;]` antes do nome: pega `&amp;token=`
+# (link com o `&` escapado em HTML) e NAO pega `state_code=` nem `municipality_code=`.
 # Do Referer fica so o caminho: a query inteira vira ***.
 configs:
   kong-log-mascara:
     content: |
       map $$request $$c42_req1 {
-        "~^(?<c42_a>.*[?&](?:token_hash|token|code)=)[^&* ][^& ]*(?<c42_b>.*)$$" "$${c42_a}***$${c42_b}";
+        "~*^(?<c42_a>.*[?&;](?:provider_refresh_token|provider_token|access_token|refresh_token|id_token|token_hash|token|code)=)[^&* ][^& ]*(?<c42_b>.*)$$" "$${c42_a}***$${c42_b}";
         default $$request;
       }
-      map $$c42_req1 $$c42_req {
-        "~^(?<c42_c>.*[?&](?:token_hash|token|code)=)[^&* ][^& ]*(?<c42_d>.*)$$" "$${c42_c}***$${c42_d}";
+      map $$c42_req1 $$c42_req2 {
+        "~*^(?<c42_c>.*[?&;](?:provider_refresh_token|provider_token|access_token|refresh_token|id_token|token_hash|token|code)=)[^&* ][^& ]*(?<c42_d>.*)$$" "$${c42_c}***$${c42_d}";
         default $$c42_req1;
+      }
+      map $$c42_req2 $$c42_req {
+        "~*^(?<c42_e>.*[?&;](?:provider_refresh_token|provider_token|access_token|refresh_token|id_token|token_hash|token|code)=)[^&* ][^& ]*(?<c42_f>.*)$$" "$${c42_e}***$${c42_f}";
+        default $$c42_req2;
       }
       map $$http_referer $$c42_ref {
         "~^(?<c42_r>[^?]*)[?]" "$${c42_r}?***";

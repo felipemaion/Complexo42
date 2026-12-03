@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Mede a mascara do log de acesso do Kong (#451) com o Kong de verdade (mesma imagem do compose):
-# manda linhas de exemplo, le o log do container e confere que nenhum valor de token_hash, token
-# ou code sobrevive, e que o resto da linha (inclusive filtros do /rest/v1) continua igual.
+# manda linhas de exemplo, le o log do container e confere que nenhum valor de credencial (a lista
+# CREDENTIAL_PARAMS do app) sobrevive, e que o resto da linha (inclusive filtros do /rest/v1)
+# continua igual.
 #
 # A config testada e a do PROPRIO compose (configs.kong-log-mascara.content, com `$$` -> `$`),
 # montada no mesmo caminho e ligada pelas mesmas variaveis: teste de copia nao provaria nada.
@@ -51,6 +52,12 @@ pede "$base/auth/v1/verify?type=email&token_hash=SEGREDO2abc&code=SEGREDO3abc"
 pede "$base/auth/v1/callback?code=SEGREDO4abc"
 pede "$base/rest/v1/profiles?select=id&state_code=eq.SP&municipality_code=eq.3550308"
 pede "$base/auth/v1/verify?token=&type=signup"
+# Tres sensiveis na mesma linha (terceiro map), maiusculas (~*), `&amp;` (link escapado em HTML)
+# e os de provedor, da mesma lista do app (CREDENTIAL_PARAMS).
+pede "$base/auth/v1/callback?access_token=SEGREDO6abc&refresh_token=SEGREDO7abc&id_token=SEGREDO8abc&expires_in=3600"
+pede "$base/auth/v1/verify?TOKEN=SEGREDO9abc&Type=magiclink"
+pede "$base/auth/v1/verify?type=email&amp;token=SEGREDO10abc"
+pede "$base/auth/v1/callback?provider_token=SEGREDO11abc&provider_refresh_token=SEGREDO12abc"
 pede -H "Referer: https://exemplo.test/auth/confirmar?token_hash=SEGREDO5abc&type=email" "$base/auth/v1/user"
 pede -H "Referer: https://exemplo.test/entrar" "$base/auth/v1/settings"
 sleep 1
@@ -68,6 +75,10 @@ tem "dois parametros sensiveis na mesma linha" 'GET /auth/v1/verify?type=email&t
 tem "code sozinho" 'GET /auth/v1/callback?code=*** HTTP/1.1'
 tem "state_code e municipality_code intactos" 'GET /rest/v1/profiles?select=id&state_code=eq.SP&municipality_code=eq.3550308 HTTP/1.1'
 tem "parametro vazio fica como esta" 'GET /auth/v1/verify?token=&type=signup HTTP/1.1'
+tem "tres sensiveis na mesma linha" 'GET /auth/v1/callback?access_token=***&refresh_token=***&id_token=***&expires_in=3600 HTTP/1.1'
+tem "nome em maiusculas" 'GET /auth/v1/verify?TOKEN=***&Type=magiclink HTTP/1.1'
+tem "&amp; antes do nome" 'GET /auth/v1/verify?type=email&amp;token=*** HTTP/1.1'
+tem "tokens de provedor" 'GET /auth/v1/callback?provider_token=***&provider_refresh_token=*** HTTP/1.1'
 tem "Referer sem a query" '"https://exemplo.test/auth/confirmar?***"'
 tem "Referer sem query fica igual" '"https://exemplo.test/entrar"'
 tem "kong_request_id continua no fim" 'kong_request_id: "'
