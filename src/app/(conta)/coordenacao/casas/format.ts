@@ -21,3 +21,8 @@ export function houseName(houseId: string): string {
 export function errorText(errors: Readonly<Record<string, string>>, code: string | undefined): string | null {
   return code !== undefined && Object.hasOwn(errors, code) ? errors[code]! : null;
 }
+
+/** O nome do eixo vindo do banco. Só chave própria do questionário (#374): `constructor` ou `__proto__` voltam como vieram. */
+export function axisLabel(axes: Readonly<Record<string, { label: string }>>, key: string): string {
+  return Object.hasOwn(axes, key) ? axes[key]!.label : key;
+}
