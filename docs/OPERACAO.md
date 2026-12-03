@@ -89,6 +89,15 @@ fora do horário de uso e conferir o `--conferir` e o `/api/healthz`.
    produção nasce com o `02-roles.sh` atual).
 3. A demo não entra nisto.
 
+## Limite de tempo por consulta (#426)
+
+O app consulta o banco pelo PostgREST como `authenticated` (com login) ou `anon` (visitante), e cada requisição herda
+o `statement_timeout` do papel: **8 s** e **3 s**, os padrões do Supabase, postos por migration. Sem limite, uma
+consulta lenta prende uma conexão e um núcleo até o fim, e poucas ao mesmo tempo travam o banco para todos (a #411
+mediu consultas de 20 a 300 s). Com limite, ela é cancelada com o erro 57014, e a busca de pessoas mostra um aviso.
+`postgres`, `supabase_admin` e `service_role` ficam sem limite próprio, para não cortar migration, tarefa do servidor
+nem o `pg_dump` do backup. (Pelo PostgREST, o `service_role` herda o do `authenticator`, o papel da conexão, se houver.) Conferir no banco: `select rolname, rolconfig from pg_roles where rolname in ('authenticated','anon');`.
+
 ## Estrutura da instância e casas (ADR 0011)
 
 O `supabase/seed.sql` **não roda no servidor** (só no `supabase db reset`/`start`) e o `migra.sh` não
