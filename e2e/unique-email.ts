@@ -17,5 +17,5 @@ export const uniqueEmail = (prefix: string): string => exampleEmail(`${prefix}.$
 /** `length` dígitos aleatórios (até 14), com zeros à esquerda. */
 export const uniqueDigits = (length: number): string => String(randomInt(10 ** length)).padStart(length, "0");
 
-/** Celular na faixa reservada do projeto: DDD 11, 900 + 6 dígitos (a mesma família dos seeds). */
-export const uniquePhone = (): string => `11 900${uniqueDigits(6)}`;
+/** Celular na faixa dos E2E, +5511900700000 a +5511900999999 (docs/MODELO_DADOS.md): não toca as dos seeds nem a do staging. */
+export const uniquePhone = (): string => `11 900${randomInt(700_000, 1_000_000)}`;
