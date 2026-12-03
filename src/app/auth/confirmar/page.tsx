@@ -14,14 +14,19 @@ export const metadata: Metadata = { title: instance.auth.confirmTitle, referrer:
 // antivírus que abrem o link não gastam o token, e ninguém entra na conta de outra pessoa só por
 // abrir um link. O proxy tira o token da URL e o guarda em cookie (magic-link-cookie.ts); o login
 // acontece no POST do botão (server action, com checagem de origem).
-export default async function ConfirmPage() {
+export default async function ConfirmPage({ searchParams }: Readonly<{ searchParams: Promise<Record<string, string | string[] | undefined>> }>) {
   const text = instance.auth;
+  const isHalfChanged = (await searchParams).aviso === "falta-o-outro";
   const link = parseMagicLinkCookie((await cookies()).get(MAGIC_LINK_COOKIE)?.value);
   return (
     <PageShell width="form" isCentered>
       <div className={cardClass()}>
         <h1 className="text-3xl font-bold sm:text-4xl">{text.confirmTitle}</h1>
-        {link ? (
+        {isHalfChanged ? (
+          <p role="status" className={noticeClass("success")}>
+            {text.emailChangePending}
+          </p>
+        ) : link ? (
           <form action={confirmMagicLinkAction} className="flex flex-col gap-6">
             <p className="text-lg text-ink-muted">{text.confirmMessage}</p>
             {/* Só o nonce: o token não volta ao HTML. */}

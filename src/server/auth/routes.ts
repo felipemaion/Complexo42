@@ -18,6 +18,8 @@ export const GOOGLE_PATH = "/auth/google";
 export const PASSWORD_PATH = "/senha";
 /** Página intermediária do link mágico: o GET só mostra o botão; o login é um POST. */
 export const CONFIRM_PATH = "/auth/confirmar";
+/** Depois do primeiro dos dois links da troca de e-mail (#450). */
+export const EMAIL_CHANGE_PENDING_PATH = `${CONFIRM_PATH}?aviso=falta-o-outro`;
 /** Encerra a sessão quando o acesso foi bloqueado ou a checagem falhou. */
 export const SIGNOUT_PATH = "/auth/sair";
 /** Tela de quem está na lista de espera (ADR 0008 §1, página da #26). */

@@ -77,13 +77,21 @@ limpar() {
 }
 trap limpar EXIT
 
-# Diagnóstico de falha: só o fim dos logs. Segredos aqui são descartáveis (gerados neste job).
+# Diagnóstico de falha: só o fim dos logs. Segredos aqui são descartáveis (gerados neste job), mas o log do
+# Actions é público (#457): app, auth, kong e Mailpit passam pelo filtra (sem link mágico, token, code, JWT
+# nem e-mail completo); do auth, só as linhas de erro; do Mailpit, só status e contagem, nunca mensagem.
+filtra() { bash "$RAIZ/scripts/staging-ci/filtra-log.sh"; }
 mostra_logs() {
-  echo "--- app (fim) ---"; docker logs --tail 60 "$APP" 2>&1 || true
+  echo "--- containers ---"; sb ps -a --format 'table {{.Name}}\t{{.Status}}' 2>&1 || true
+  docker ps -a --filter "name=$MAILPIT" --filter "name=$APP" --format '{{.Names}}\t{{.Status}}' 2>&1 || true
+  echo "--- app (fim) ---"; docker logs --tail 60 "$APP" 2>&1 | filtra || true
   echo "--- banco (erros) ---"; docker logs "$DB" 2>&1 | grep -E 'ERROR|FATAL' | tail -30 || true
-  echo "--- auth (fim) ---"; docker logs --tail 20 "$PROJ-auth-1" 2>&1 || true
+  echo "--- auth (erros) ---"; docker logs "$PROJ-auth-1" 2>&1 | grep -iE 'error|fatal|fail|smtp|refused|timeout' | filtra | tail -20 || true
   echo "--- rest (fim) ---"; docker logs --tail 20 "$PROJ-rest-1" 2>&1 || true
-  echo "--- kong (fim) ---"; docker logs --tail 30 "$PROJ-kong-1" 2>&1 || true
+  echo "--- kong (fim) ---"; docker logs --tail 30 "$PROJ-kong-1" 2>&1 | filtra || true
+  echo "--- mailpit (status e contagem) ---"
+  curl -s --max-time 5 "http://127.0.0.1:$PORTA_MAILPIT/api/v1/messages?limit=1" | grep -oE '"total":[0-9]*' || echo "api do mailpit não respondeu"
+  docker logs "$MAILPIT" 2>&1 | grep -iE 'error|fail|refused' | filtra | tail -10 || true
 }
 
 monta_e_testa() {
@@ -128,7 +136,7 @@ monta_e_testa() {
   define GOOGLE_CLIENT_SECRET segredo-de-mentira-do-ci
 
   etapa supabase "compose do Supabase com o deploy/initdb (banco vazio)"
-  sb up -d --wait --wait-timeout 300 db auth rest kong
+  sb up -d --wait --wait-timeout 300 db auth rest kong || { echo "o Supabase não ficou saudável"; mostra_logs; return 1; }
   docker run -d --name "$MAILPIT" --network "${PROJ}_interna" --network-alias mailpit \
     -p "127.0.0.1:$PORTA_MAILPIT:8025" "$MAILPIT_IMAGEM" > /dev/null
 

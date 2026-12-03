@@ -334,7 +334,8 @@ desligado), e o callback de OAuth **customizado** (`external.go:711`, prefixo
 > ligado e a chave vazia. Para este ambiente, o valor a cadastrar no provedor e
 > na chave é `<SITE_URL>/auth/v1/callback`.
 
-Nada disso aparece em teste: o link só é montado com o GoTrue de verdade
+Os modelos do app não usam esse link (ver "E-mails em português"). As quatro linhas ficam para o caso de o GoTrue cair no
+modelo padrão dele (app fora do ar), que usa; nesse caminho o token passa pelo Kong, e a máscara do log de acesso (#454) o cobre. Nada disso aparece em teste: esse link só é montado com o GoTrue de verdade
 enviando e-mail. Então o CI trava as cinco linhas.
 
 > **Barra final no `SITE_URL` envenena as duas coisas.** Com
@@ -350,6 +351,10 @@ estáticas `/emails/<nome>` (`magic-link`, `confirmation`, `recovery`, `invite`,
 dado pessoal). O compose define os cinco `GOTRUE_MAILER_TEMPLATES_*` e os cinco `GOTRUE_MAILER_SUBJECTS_*` (os
 assuntos são os de `config/instance.ts`). O texto e o nome do app vêm da config da instância.
 
+O link de todos é `<SITE_URL>/auth/confirmar?token_hash=…&type=…` (#450): o token só é gasto no POST do botão, e o
+GET não passa pelo Kong nem pelo `/auth/v1/verify`. Na troca de e-mail há um link em cada endereço, e a troca só vale
+depois dos dois.
+
 **Falha silenciosa:** se a URL de um template não responde (app fora do ar, alias errado, rota que passou a
 exigir sessão), o GoTrue **cai no template padrão em inglês** e o login continua funcionando: ninguém percebe. Três
 travas: (1) o teste `tests/gotrue-email-templates.test.ts` e o passo de CI "define templates e assuntos" exigem as
@@ -357,6 +362,35 @@ dez chaves, ancoradas; (2) o teste da rota confere o 200 e o conteúdo; (3) **no
 o ASSUNTO do e-mail recebido com o configurado** (por exemplo "Seu link de entrada" para o link de entrada): assunto
 em inglês (ou o padrão do GoTrue) significa que o template não foi buscado. Depois de mudar o compose, recrie só o
 `auth`; mudar o texto de um template só exige redeploy do app (o GoTrue busca de novo, com cache curto).
+
+### Token do link de e-mail fora do log do Kong (#451)
+
+O link dos cinco e-mails é `{{ .ConfirmationURL }}`, isto é, `GET /auth/v1/verify?token=…`, e passa pelo Kong. O
+formato padrão do log de acesso do Kong grava a linha da requisição inteira e o `Referer`, então o primeiro clique
+deixaria o token no log do Docker (json-file, até 3 × 10 MB por container, sem prazo, apagado só quando o container é
+recriado). O compose troca o formato por `c42_mascarado` (`configs.kong-log-mascara`, ligado por
+`KONG_NGINX_HTTP_INCLUDE` e `KONG_PROXY_ACCESS_LOG`):
+
+- o valor de cada parâmetro de credencial vira `***`: a mesma lista do app (`CREDENTIAL_PARAMS` em
+  `src/server/auth/routes.ts`: `token`, `token_hash`, `code`, `access_token`, `refresh_token`, `id_token`,
+  `provider_token`, `provider_refresh_token`). Mudou lá, muda no compose. Sem diferenciar maiúsculas (`~*`), também
+  depois de `&amp;` (`[?&;]`), até **três** na mesma URL (três `map` encadeados; um quarto passaria). `state_code=`,
+  `municipality_code=` e outros filtros do `/rest/v1` continuam como estão;
+- do `Referer` fica só o caminho: a query inteira vira `?***`;
+- o resto da linha (IP, data, status, bytes, agente, `kong_request_id`) é o mesmo do formato padrão.
+
+A config mora **dentro** do compose (`content:`, exige Compose ≥ 2.23.1), e não num arquivo novo em `deploy/`: arquivo
+novo na imagem é recusado pelo `deploy.sh` instalado até reinstalá-lo. Assim a mudança chega pela sincronia de infra do
+próprio deploy, como qualquer mudança do compose. No texto do compose, `$$` é o `$` literal.
+
+Conferir depois do deploy: `docker logs <projeto>-kong-1 2>&1 | grep -c 'verify?token=[^*&]'` deve dar 0. O teste
+`deploy/kong-log-mascara.test.sh` sobe o Kong de verdade com a config do próprio compose e confere linhas de exemplo.
+
+**Limite conhecido:** o **log de erro** do nginx (`[error] … request: "GET …?token=…", referrer: "…"`) tem formato fixo
+e não passa pela máscara. Ele só aparece quando o upstream falha (GoTrue fora do ar ou em reinício, por exemplo). Se o
+token vazar por ali, apague o log do container recriando o `kong`. O link é de uso único e expira, mas não fica em log de
+propósito.
+
 ## Login com Google (#87)
 
 As credenciais vêm do Google Cloud, num cliente OAuth tipo **Web application**, e
@@ -756,10 +790,8 @@ servidor executa e mede):
    `X-Forwarded-For`: **não liberar a senha** e voltar a este passo.
 3. Depois do passo obrigatório: o link por e-mail e o Google continuam entrando (testar um login de cada). O HIBP consulta `api.pwnedpasswords.com` (HTTPS de saída, por k-anonimato). Conferir que o
    `auth` alcança a API; com ela fora, o GoTrue deixa passar e vale só a lista local do app.
-4. A recuperação usa o modelo `recovery` servido pelo app (`/emails/recovery`, #238), com
-   `{{ .ConfirmationURL }}`: o link passa por `/auth/v1/verify` e volta por `/auth/callback?next=/senha`,
-   o que só funciona no mesmo navegador que pediu (PKCE). No local, `supabase/templates/recovery.html`
-   leva a `/auth/confirmar` (qualquer navegador). Conferir a recuperação ponta a ponta no staging.
+4. A recuperação usa o modelo `recovery` servido pelo app (`/emails/recovery`, #238): o link abre
+   `/auth/confirmar` (qualquer navegador) e o botão leva a `/senha`. Conferir ponta a ponta no staging.
 5. O login por senha pelo app deve continuar funcionando depois do passo 2 (o app fala com o Kong
    interno, sem `X-Forwarded-For`; `SUPABASE_URL` do app é o Kong interno, nunca a URL pública).
    Medir também a recuperação sem senha atual no v2.198.
