@@ -43,6 +43,8 @@ const allA = Object.fromEntries(questionnaire.items.map((item) => [item.id, -5])
 const encAnswers = (id: string, answers: object = allA) => `enc[house_analysis_requests.answers_enc.${id}](${JSON.stringify(answers)})`;
 
 type Response = { data?: unknown; error?: unknown };
+/** As chamadas de RPC sem as de nomes (`profile_names`), que têm teste próprio. */
+const withoutNames = (calls: { fn: string; args: Record<string, unknown> }[]) => calls.filter((call) => call.fn !== "profile_names");
 /** Cliente de mentira: uma resposta por tabela e por função, e o registro do que foi pedido. */
 function fake(tables: Record<string, Response> = {}, rpcs: Record<string, Response> = {}) {
   const log: unknown[][] = [];
@@ -51,7 +53,9 @@ function fake(tables: Record<string, Response> = {}, rpcs: Record<string, Respon
     rpc: (fn, args) => {
       rpcCalls.push({ fn, args });
       log.push(["rpc", fn]);
-      const r = rpcs[fn] ?? {};
+      // Os nomes vêm pela RPC `profile_names`; os testes os declaram como a "tabela" `profiles` (lista ou uma linha só).
+      const named = fn === "profile_names" && tables.profiles ? { ...tables.profiles, data: [tables.profiles.data ?? []].flat() } : undefined;
+      const r = rpcs[fn] ?? named ?? {};
       return Promise.resolve({ data: r.data ?? null, error: r.error ?? null });
     },
     from: (table) => ({
@@ -131,7 +135,7 @@ describe("listResults", () => {
       ],
       truncated: false,
     });
-    expect(rpcCalls).toEqual([{ fn: "coordination_chosen_houses", args: { p_profiles: [U1, U2] } }]);
+    expect(withoutNames(rpcCalls)).toEqual([{ fn: "coordination_chosen_houses", args: { p_profiles: [U1, U2] } }]);
     expect(log).toContainEqual(["order", "created_at", { ascending: false }]);
     // O totem e as notas nem são pedidos ao banco: só o detalhe (que registra o acesso) os lê.
     const columns = log.filter((e) => e[0] === "from" && e[1] === "questionnaire_results").map((e) => String(e[2]));
@@ -208,11 +212,13 @@ describe("listResults", () => {
     expect(log).toContainEqual(["limit", maxResultRows + 1]);
   });
 
-  it("os nomes são buscados em lotes pequenos (a URL não estoura com centenas de ids)", async () => {
-    const { client, log } = fake({ questionnaire_results: { data: manyRows(120) }, profiles: { data: [] } });
+  it("os nomes vêm numa chamada só da RPC profile_names, sem ler a tabela profiles (que monta o escopo inteiro)", async () => {
+    const { client, log, rpcCalls } = fake({ questionnaire_results: { data: manyRows(120) }, profiles: { data: [] } });
     await listResults(client, deps, {});
-    const sizes = log.filter((e) => e[0] === "in" && e[1] === "id").map((e) => (e[2] as string[]).length);
-    expect(sizes).toEqual([50, 50, 20]);
+    const calls = rpcCalls.filter((call) => call.fn === "profile_names");
+    expect(calls).toHaveLength(1);
+    expect((calls[0]?.args.p_ids as string[]).length).toBe(120);
+    expect(log).not.toContainEqual(["from", "profiles", "id,display_name_enc"]);
   });
 
   it("nome que não decifra vira null (a pessoa continua na lista)", async () => {
@@ -260,7 +266,7 @@ describe("openResult (abrir o resultado de uma pessoa registra o acesso)", () =>
     expect(out.choice).toEqual({ houseId: HOUSE_B, chosenAt: "2026-11-27T11:00:00Z", changedByCoordinationAt: null });
     expect(out.result).toMatchObject({ houseId: HOUSE_A, totem: "XV", scores });
     expect(out.result.chart?.map((axis) => axis.key)).toEqual(["house1", "house2", "totem1", "totem2"]);
-    expect(rpcCalls).toEqual([
+    expect(withoutNames(rpcCalls)).toEqual([
       { fn: "log_questionnaire_view", args: { p_target: U1 } },
       { fn: "coordination_chosen_houses", args: { p_profiles: [U1] } },
     ]);
@@ -277,7 +283,7 @@ describe("openResult (abrir o resultado de uma pessoa registra o acesso)", () =>
   it("sem resultado visível (sem permissão ou inexistente): not_found e nenhum evento", async () => {
     const { client, rpcCalls } = fake({ questionnaire_results: { data: null } });
     expect(await openResult(client, U1, deps)).toEqual({ status: "not_found" });
-    expect(rpcCalls).toEqual([]);
+    expect(withoutNames(rpcCalls)).toEqual([]);
   });
 
   it("o banco recusa registrar o acesso: not_found (não mostra o resultado)", async () => {
@@ -295,7 +301,7 @@ describe("openResult (abrir o resultado de uma pessoa registra o acesso)", () =>
   it("totem ou notas ilegíveis: unreadable, sem registrar acesso nem vazar o motivo", async () => {
     const { client, rpcCalls } = fake({ questionnaire_results: { data: { ...resultRow, totem_enc: encTotem(U2, "XV") } } });
     expect(await openResult(client, U1, deps)).toEqual({ status: "unreadable" });
-    expect(rpcCalls).toEqual([]);
+    expect(withoutNames(rpcCalls)).toEqual([]);
   });
 });
 
@@ -332,7 +338,7 @@ describe("listCases e openCase (fila de análise)", () => {
     const { client, rpcCalls } = fake({ house_analysis_requests: { data: row }, profiles: { data: { id: U1, display_name_enc: encName(U1, "Ana") } } });
     const out = await openCase(client, REQ, deps);
     expect(out).toMatchObject({ status: "ok", requestId: REQ, legacyKey: true, scores: null, chart: [], answers: {} });
-    expect(rpcCalls).toEqual([{ fn: "log_questionnaire_view", args: { p_target: U1 } }]);
+    expect(withoutNames(rpcCalls)).toEqual([{ fn: "log_questionnaire_view", args: { p_target: U1 } }]);
   });
 
   it("pessoa de perfil incompleto (ADR 0017, sem nome): a fila a lista com nome nulo, sem quebrar", async () => {
@@ -363,7 +369,7 @@ describe("listCases e openCase (fila de análise)", () => {
     expect(out.answers).toEqual(allA);
     expect(out.scores).toEqual({ house1: -100, house2: -100, totem1: -100, totem2: -100 });
     expect(out.chart).toHaveLength(4);
-    expect(rpcCalls).toEqual([{ fn: "log_questionnaire_view", args: { p_target: U1 } }]);
+    expect(withoutNames(rpcCalls)).toEqual([{ fn: "log_questionnaire_view", args: { p_target: U1 } }]);
   });
 
   it("caso de totem (#197): abrir traz o tipo e a casa já definida do resultado, para a coordenação decidir só o totem", async () => {
