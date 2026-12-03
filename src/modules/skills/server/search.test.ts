@@ -95,6 +95,7 @@ describe("searchPeople", () => {
     expect(await code("54000")).toEqual({ ok: false, error: "rate_limited" });
     expect(await code("42501")).toEqual({ ok: false, error: "forbidden" });
     expect(await code("22023")).toEqual({ ok: false, error: "invalid" });
+    expect(await code("57014")).toEqual({ ok: false, error: "timeout" });
     expect(await code("XX000")).toEqual({ ok: false, error: "failed" });
   });
 });
