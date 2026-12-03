@@ -36,8 +36,9 @@ where p.id in (select id from auth.users where email like 'bench-%@exemplo.inval
 analyze public.profiles;
 analyze public.profile_skills;
 
-\echo '--- a função real, como a coordenação nacional e como um gestor de estado ---'
--- Duas pessoas liberadas, com a casa aceita (exigência de membro de verdade): uma gestora da raiz e um gestor de SP.
+\echo '--- a função real, como a gestão nacional, o gestor de estado, o membro e o coordenador de casa ---'
+-- Três pessoas liberadas, com a casa aceita (exigência de membro de verdade): uma gestora da raiz, um gestor de SP e um membro
+-- sem papel (que depois passa a coordenar uma casa em SP).
 insert into auth.users (id, email) values
   ('00000000-0000-0000-0000-0000000be001', 'bench-nacional@exemplo.invalid'),
   ('00000000-0000-0000-0000-0000000be002', 'bench-estado@exemplo.invalid'),

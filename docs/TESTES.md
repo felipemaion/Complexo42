@@ -123,7 +123,7 @@ Medido em 03/12/2026 (#415), como `authenticated`, com o volume do `db:seed-volu
 | 2 habilidades (E) em SP | gestor nacional | 7 ms | 110 ms | 0,05 s | 0,62 s |
 | 1 habilidade (OU) | coordenador da maior casa em SP | 45 ms | 912 ms | | |
 
-As seis primeiras linhas são a mediana de 5 rodadas (`perf-baseline.sql` da #411); a do coordenador de casa é uma
+As seis primeiras linhas são a mediana de 5 rodadas; a do coordenador de casa é uma
 rodada do `skill-search-benchmark.sql`. No volume, quase todo o estado de SP está no escopo do gestor `br.sp`.
 
 **Perfis em volume (#74).** `npm run db:seed-volume -- --count 2000 --sim-local` (ou `50000`, `500000`) carrega perfis 100%
