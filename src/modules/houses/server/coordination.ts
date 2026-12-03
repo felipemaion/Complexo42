@@ -33,7 +33,8 @@ const errorByCode: Record<string, CoordinationError> = {
 };
 function errorOf(error: unknown): CoordinationError {
   const code = typeof error === "object" && error !== null ? (error as { code?: unknown }).code : undefined;
-  return (typeof code === "string" && errorByCode[code]) || "failed";
+  // Só chave própria do mapa (#374): um código `constructor` não pode devolver o que o Object herda.
+  return typeof code === "string" && Object.hasOwn(errorByCode, code) ? errorByCode[code]! : "failed";
 }
 
 const resultRow = z.object({

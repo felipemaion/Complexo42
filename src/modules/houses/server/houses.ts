@@ -40,7 +40,8 @@ export function refusalDetail(error: unknown, status: unknown): RefusalDetail {
 
 function errorCode(error: unknown): HouseErrorCode {
   const code = typeof error === "object" && error !== null ? (error as { code?: unknown }).code : undefined;
-  return (typeof code === "string" && errorByCode[code]) || "failed";
+  // Só chave própria do mapa (#374): um código `constructor` não pode devolver o que o Object herda.
+  return typeof code === "string" && Object.hasOwn(errorByCode, code) ? errorByCode[code]! : "failed";
 }
 
 /**
