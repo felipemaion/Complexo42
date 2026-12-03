@@ -5,6 +5,7 @@
  * instância. HTML de e-mail simples: sem JavaScript, sem imagem nem recurso externo, sem marca de terceiros.
  */
 import type { InstanceConfig } from "@/modules/instance";
+import { lookupOwn } from "@/lib/lookup-own";
 
 export const emailTemplateKinds = ["magic-link", "confirmation", "recovery", "invite", "email-change"] as const;
 export type EmailTemplateKind = (typeof emailTemplateKinds)[number];
@@ -15,7 +16,7 @@ export function isEmailTemplateKind(value: unknown): value is EmailTemplateKind 
 
 const escapes: Record<string, string> = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
 function escapeHtml(text: string): string {
-  return text.replace(/[&<>"']/g, (char) => escapes[char]!);
+  return text.replace(/[&<>"']/g, (char) => lookupOwn(escapes, char)!);
 }
 
 /** O `type` que /auth/confirmar entrega ao Auth para cada modelo. */

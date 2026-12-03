@@ -17,6 +17,7 @@ import {
 import type { CipherContext, HouseClient } from "../types";
 import { answersContext, scoresContext, totemContext } from "./houses";
 import { withDbDigest } from "@/server/db-error";
+import { lookupOwn } from "@/lib/lookup-own";
 
 export type CoordinationCrypto = {
   decrypt(value: string, context: CipherContext): Promise<string>;
@@ -33,8 +34,7 @@ const errorByCode: Record<string, CoordinationError> = {
 };
 function errorOf(error: unknown): CoordinationError {
   const code = typeof error === "object" && error !== null ? (error as { code?: unknown }).code : undefined;
-  // Só chave própria do mapa (#374): um código `constructor` não pode devolver o que o Object herda.
-  return typeof code === "string" && Object.hasOwn(errorByCode, code) ? errorByCode[code]! : "failed";
+  return lookupOwn(errorByCode, code) ?? "failed";
 }
 
 const resultRow = z.object({

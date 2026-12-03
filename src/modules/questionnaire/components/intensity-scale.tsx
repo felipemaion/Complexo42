@@ -8,6 +8,7 @@
 import { useId, useRef, useState } from "react";
 import { answerValues, type Answer } from "../domain/score";
 import { intensitySentence, toDisplaySentence } from "../domain/sentence";
+import { lookupOwn } from "@/lib/lookup-own";
 
 type Props = {
   /** Pergunta do grupo para o leitor de tela (ex.: "Quanto você se identifica com a ou com b?"). */
@@ -47,7 +48,7 @@ export function IntensityScale({ legend, intensities, poleA, poleB, value, onCha
       Home: 0,
       End: answerValues.length - 1,
     };
-    const target = moves[event.key];
+    const target = lookupOwn(moves, event.key);
     if (target === undefined) return;
     event.preventDefault();
     choose(target);
