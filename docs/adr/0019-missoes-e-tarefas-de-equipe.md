@@ -6,7 +6,7 @@
 - **Estende:** ADR 0006 (missões e pontos) e ADR 0007 (equipes e medalhas). Reverte, só para o
   trabalho interno da equipe, a troca do Kanban por missões do ADR 0006.
 - **Código:** tabelas, funções e RLS (#430); `team_roster`, "Minhas tarefas" e delegação (#431); quadro da missão
-  (#432). `team_timeline` e medalha: #433 e #434.
+  (#432); `team_timeline` e linha do tempo (#433). Medalha: #434.
 
 ## Contexto
 
@@ -175,9 +175,11 @@ Tudo exige quem chama ativo.
 
 - Iniciar, como entregar, é só do responsável. Tarefa aprovada não muda nem se cancela.
 - **Eventos:** a tabela `team_task_events` só é lida direto pela coordenação e pelo líder (tudo da
-  equipe) e por cada pessoa (os eventos em que é ator ou alvo). O membro comum vê a linha do tempo
-  por `public.team_timeline(equipe)`, que não devolve `subject_id` de terceiros e troca
-  `task_refused` e `task_unassigned` por "voltou para redistribuir", sem ator, alvo nem motivo.
+  equipe) e por cada pessoa (os eventos em que é ator ou alvo). A tela usa
+  `public.team_timeline(equipe, missão, antes, limite)`, paginada, que devolve também o nome cifrado
+  de quem aparece. Ao membro comum não devolve alvo de terceiros nem o ator quando é o próprio alvo,
+  e troca `task_refused` e `task_unassigned` alheios por "voltou para redistribuir"
+  (`task_released`), sem ator, alvo nem motivo.
 - **Nomes no quadro:** `public.team_roster(equipe)` devolve a quem vê o trabalho só o id, o nome
   cifrado e a marca de líder dos membros vigentes e de quem aparece nas tarefas e nas missões. Nome
   de membro já é visível a todo membro no perfil público (#305); a função não traz contato,
