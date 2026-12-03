@@ -137,7 +137,7 @@ export function parseEnv(raw: Record<string, string | undefined>): EnvResult {
   const result = envSchema.safeParse(cleaned);
   const problems = result.success ? [] : result.error.issues.map((i) => `${i.path.join(".") || "env"}: ${i.message}`);
   if (cleaned.NODE_ENV === "production") {
-    for (const key of REQUIRED_IN_PRODUCTION) if (!(key in cleaned)) problems.push(`${key}: obrigatória em produção`);
+    for (const key of REQUIRED_IN_PRODUCTION) if (!Object.hasOwn(cleaned, key)) problems.push(`${key}: obrigatória em produção`);
   }
   if (result.success) problems.push(...keyProblems(result.data), ...authProblems(result.data));
   if (result.success && problems.length === 0) return { ok: true, env: result.data };

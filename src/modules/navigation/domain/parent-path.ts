@@ -1,5 +1,6 @@
 // Navegação de volta das páginas logadas (#205): cada página tem uma página-mãe lógica, e a
 // regra é pura para valer também em quem abre a página por link direto (sem histórico).
+import { lookupOwn } from "@/lib/lookup-own";
 
 /** Página inicial de quem está logado e liberado (a raiz da árvore). */
 const HOME = "/inicio";
@@ -33,10 +34,10 @@ export function parentPath(pathname: string): string | null {
   if (path === HOME) return null;
   let current = path;
   while (current !== "/") {
-    const parent = PARENT_OF[current];
+    const parent = lookupOwn(PARENT_OF, current);
     if (parent !== undefined) return parent;
     current = current.slice(0, current.lastIndexOf("/")) || "/";
-    if (current in PARENT_OF) return current;
+    if (lookupOwn(PARENT_OF, current) !== undefined) return current;
   }
   return HOME;
 }
