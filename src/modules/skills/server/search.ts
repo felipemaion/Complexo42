@@ -7,6 +7,7 @@ import { z } from "zod";
 import type { HouseClient } from "@/modules/houses";
 import { maxSearchSkills } from "../domain/search-params";
 import { withDbDigest } from "@/server/db-error";
+import { lookupOwn } from "@/lib/lookup-own";
 
 export type SearchError = "forbidden" | "invalid" | "rate_limited" | "timeout" | "failed";
 
@@ -14,7 +15,7 @@ const errorByCode: Record<string, SearchError> = { "42501": "forbidden", "22023"
 
 export function errorOf(error: unknown): SearchError {
   const code = typeof error === "object" && error !== null ? (error as { code?: unknown }).code : undefined;
-  return (typeof code === "string" && errorByCode[code]) || "failed";
+  return lookupOwn(errorByCode, code) ?? "failed";
 }
 
 export type PersonResult = {

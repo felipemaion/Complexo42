@@ -6,7 +6,7 @@ import { openCase, requireCoordinationScreen } from "@/modules/houses";
 import { answerSentence, crossOrder, totemCodes, totemLabel } from "@/modules/questionnaire";
 import { SpiderChart } from "@/modules/questionnaire/components/spider-chart";
 import { resolveCaseAction } from "../actions";
-import { errorText as lookupErrorText, fill, shortDate } from "../../format";
+import { axisLabel, errorText as lookupErrorText, fill, shortDate } from "../../format";
 import { buttonClass, cardClass, fieldClass, noticeClass, PageShell, textLinkClass } from "@/modules/ui";
 
 export const metadata: Metadata = { title: instance.questionnaireCoordination.queue.title };
@@ -41,7 +41,7 @@ export default async function CasePage({
   const errorCode = (await searchParams).erro;
   const errorText = lookupErrorText(text.errors, errorCode);
   const { axes } = deps.questionnaire;
-  const axisName = (key: string) => (key in axes ? axes[key as keyof typeof axes].label : key);
+  const axisName = (key: string) => axisLabel(axes, key);
   // Os quatro totens possíveis, com o nome e a descrição do mapa totemLabels do questionário.
   const totems = totemCodes(deps.questionnaire).map((code) => ({
     code,
