@@ -18,6 +18,8 @@ const randomKey = () => Buffer.from(crypto.getRandomValues(new Uint8Array(32))).
 // do e-mail que o gestor importa, como faria o servidor). O config roda de novo em cada worker:
 // guardada no ambiente do processo principal, ela é a mesma em todos e no app.
 process.env.E2E_BLIND_INDEX_KEY ||= randomKey();
+// Idem para a chave dos campos: a busca por nome (#420) grava nomes cifrados que o app precisa ler.
+process.env.E2E_FIELD_ENCRYPTION_KEY ||= randomKey();
 // O webServer herda o process.env do Playwright: as chaves de serviço do Supabase local, só do
 // processo de teste, saem do ambiente do app (valor undefined = variável ausente no filho, R6).
 const testOnlySecrets = Object.fromEntries(
@@ -61,7 +63,7 @@ export default defineConfig({
       SUPABASE_URL: E2E_SUPABASE_URL,
       SUPABASE_ANON_KEY: E2E_ANON_KEY,
       SITE_URL: baseURL,
-      FIELD_ENCRYPTION_KEY: randomKey(),
+      FIELD_ENCRYPTION_KEY: process.env.E2E_FIELD_ENCRYPTION_KEY,
       BLIND_INDEX_KEY: process.env.E2E_BLIND_INDEX_KEY,
       // Igual ao de supabase/seed.sql (só desenvolvimento e testes, ADR 0014).
       QUESTIONNAIRE_SIGNING_KEY: "YWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWE=",

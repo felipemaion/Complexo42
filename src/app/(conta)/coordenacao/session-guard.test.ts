@@ -96,6 +96,16 @@ describe("actions de equipes (#28, #29) sem sessão", () => {
   });
 });
 
+describe("busca de pessoas por POST (#420) sem sessão", () => {
+  it("redireciona para o login sem criar cliente", async () => {
+    const { searchPeopleAction } = await import("./pessoas/actions");
+    const data = new FormData();
+    data.set("q", "joao");
+    await expect(searchPeopleAction(null, data)).rejects.toThrow("redirect:/entrar");
+    expect(created).toEqual([]);
+  });
+});
+
 describe("nenhum cliente admin ou service_role", () => {
   const sources = [
     "src/app/(conta)/coordenacao/autorizados/actions.ts",
@@ -118,6 +128,10 @@ describe("nenhum cliente admin ou service_role", () => {
     "src/app/(conta)/coordenacao/equipes/page.tsx",
     "src/app/(conta)/coordenacao/equipes/[id]/page.tsx",
     "src/modules/teams/server/teams.ts",
+    "src/app/(conta)/coordenacao/pessoas/actions.ts",
+    "src/app/(conta)/coordenacao/pessoas/search-data.ts",
+    "src/app/(conta)/coordenacao/pessoas/search-screen.tsx",
+    "src/modules/skills/server/people-lookup.ts",
     "src/modules/houses/server/coordination-views.ts",
     "src/modules/houses/server/coordination-session.ts",
   ];

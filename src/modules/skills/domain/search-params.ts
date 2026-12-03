@@ -1,7 +1,8 @@
 /**
  * Filtros da busca de pessoas por habilidade na URL (#23): dá para salvar ou compartilhar uma busca. Puro: lê o que
  * veio da URL e descarta, sem quebrar a tela, o que não vale (o banco confere de novo, e a coordenação decide quem vê
- * quem). Nada daqui é texto livre: ids, um modo, UF, códigos e o cursor.
+ * quem). Nada daqui é texto livre: ids, um modo, UF, códigos e o cursor. O nome ou e-mail buscado (#420) é dado pessoal e
+ * nunca vai para a URL: chega por POST (search-form.ts).
  */
 export const maxSearchSkills = 5;
 

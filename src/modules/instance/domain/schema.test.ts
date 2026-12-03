@@ -248,7 +248,7 @@ const valid = {
     catalog: { menuLink: "t", title: "t", intro: "t", done: "t", createTitle: "t", nameLabel: "t", groupLabel: "t", groupHint: "t", createButton: "t", renameGroupLabel: "t", renameGroupButton: "t", renameButton: "t", moveButton: "t", mergeLabel: "t", mergeChoose: "t", mergeButton: "t", deactivateButton: "t", reactivateButton: "t", inactive: "t", filterLabel: "t", queueLink: "t" },
     search: {
       menuLink: "t", title: "t", intro: "t", skillLabel: "t", removeSkill: "t", modeLabel: "t", modeAll: "t", modeAny: "t", stateLabel: "t", municipalityLabel: "t", municipalityAny: "t", municipalityHint: "t", teamFilterLabel: "t", teamAny: "t",
-      noTeamLabel: "t", submitButton: "t", choose: "t", noResults: "t", more: "t", unreadableName: "t", inCommon: "t", teamLabel: "t", noTeam: "t",
+      noTeamLabel: "t", submitButton: "t", queryLabel: "t", queryHelp: "t", found: "t", choose: "t", noResults: "t", more: "t", unreadableName: "t", inCommon: "t", teamLabel: "t", noTeam: "t",
       errors: { forbidden: "t", invalid: "t", rate_limited: "t", failed: "t" }, backLink: "t",
     },
   },

@@ -97,7 +97,8 @@ v1.<iv base64url, 12 bytes aleatórios>.<ciphertext+tag base64url>
 | Perfil do Google em `auth.*` (exceção conhecida, #155) | No login com o Google, o GoTrue guarda o perfil que o Google manda em **texto puro**: `name`, `full_name`, `picture` e `email`, em `auth.users.raw_user_meta_data` e em `auth.identities.identity_data`. Fica no esquema `auth`, que só o GoTrue lê (a API do app não o expõe), e some junto com a conta (`delete_own_account` apaga `auth.users` e a cascata leva as identidades). No cadastro por link de e-mail o GoTrue só recebe o e-mail: o nome nunca vai para lá. Limpar `name`, `full_name` e `picture` depois do login é decisão pendente (issue própria, `precisa-decisao`). A varredura do "Staging de mentira" prova que o nome e o WhatsApp digitados não aparecem em coluna nenhuma, `auth.*` inclusive, no caminho sem Google |
 | Monitor mal-intencionado copiando contatos | Ele vê só o seu escopo, e cada visualização fica auditada |
 | Busca por habilidade | Sem impacto: habilidades, região e turma ficam em texto puro e indexadas; o filtro roda no banco e só a página exibida é decifrada |
-| Busca por nome | Não dá para buscar texto cifrado no banco: o servidor decifra o conjunto do escopo e filtra em memória. Funciona até dezenas de milhares de registros; reavaliar na expansão |
+| Busca por nome | Não dá para buscar texto cifrado no banco: o banco filtra o escopo de quem busca e o que é texto puro e devolve (id, nome cifrado); o servidor decifra e filtra em memória, e o termo não vai ao banco (#420). Com 50 mil perfis no escopo, cerca de 0,6 s. Cresce com o escopo: reavaliar antes de 100 mil, sem índice cego de nome sem decisão nova |
+| Busca por e-mail | Só o endereço inteiro, por função que responde igual para fora do escopo e inexistente; o termo não é auditado (#420) |
 
 ## Alternativas consideradas
 

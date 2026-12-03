@@ -50,3 +50,9 @@ describe("searchQueryString (os filtros voltam para a URL, para salvar ou compar
     expect(searchQueryString({ skillIds: [A], mode: "all" })).toBe(`h=${A}`);
   });
 });
+
+describe("o termo da busca por nome ou e-mail nunca está na URL (#420)", () => {
+  it("`q` e `pag` na URL são ignorados", () => {
+    expect(parseSearchParams({ q: "joao", pag: "3" })).toEqual({ skillIds: [], mode: "all" });
+  });
+});
