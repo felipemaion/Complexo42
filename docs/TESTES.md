@@ -202,8 +202,24 @@ um núcleo, e poucas ao mesmo tempo bastam para travar o banco. Um limite no `au
 8 s) contém o custo por requisição, mas a tela passa a dar erro 57014 em vez de demorar (#426). O script não reproduz esse limite:
 o `set local role` não aplica as configurações do papel.
 
-Chaves estrangeiras sem índice, funções sem `(select ...)` nas políticas e índices que não foram usados na medição estão em
-#419. A meta da #23 (busca por habilidade, 500 ms com 50 mil) é cumprida desde o #424, com folga, em todos os papéis; com
+*Índices e políticas (#419).* As chaves estrangeiras sem índice ganharam índice, e as funções de quem lê chamadas
+soltas nas políticas foram para `(select ...)`. O pgTAP `index_policy_guards` impede que isso volte. Cinco índices não
+foram usados na medição com 500 mil e **ficam**, por decisão de 03/12:
+
+| Índice | Na medição, 500 mil | No staging (03/12, 23 perfis, ~6,5 dias) |
+|---|---|---|
+| `profiles_state_code_idx` | 0 leituras, 11 MB | 0 |
+| `profiles_active_location_idx` | 0, 10 MB | 0 |
+| `profiles_municipality_code_idx` | 0, 3,5 MB | 0 |
+| `house_members_house_open_idx` | 0, 3,2 MB | 5 (do script de contas de teste) |
+| `house_members_ended_by_idx` | 0, 3,2 MB | 0 |
+
+Os números não decidem. O staging tem 23 perfis, e com tabela minúscula o planejador prefere a varredura. As 18 consultas
+do script não cobrem todos os caminhos do app. E dois desses índices servem chave estrangeira (`municipality_code` e
+`ended_by`), usados quando a linha referenciada é apagada. Rever com `pg_stat_user_indexes` em produção, depois de uso
+real; somam ~28 MB com 500 mil.
+
+A meta da #23 (busca por habilidade, 500 ms com 50 mil) é cumprida desde o #424, com folga, em todos os papéis; com
 500 mil, o coordenador da maior casa de SP fica em 912 ms. A da #74 (listagem por escopo, 200 ms) é cumprida desde a #414
 em todos os papéis (até ~60 ms com 50 mil). Depois de cada correção, rode o script de novo e atualize esta tabela.
 

@@ -20,7 +20,12 @@ const nextConfig: NextConfig = {
   // Version skew (#315): o sha do commit vem do build da imagem (Dockerfile); sem ele (dev, testes) fica desligado.
   ...(process.env.GIT_SHA ? { deploymentId: process.env.GIT_SHA } : {}),
   async headers() {
-    return [{ source: "/:path*", headers: securityHeaders.map((header) => ({ ...header })) }];
+    return [
+      { source: "/:path*", headers: securityHeaders.map((header) => ({ ...header })) },
+      // #422: a página do link mágico nunca manda mais que a origem, nem para o próprio servidor. Depois da regra geral:
+      // quando duas casam, vale a última.
+      { source: "/auth/confirmar", headers: [{ key: "Referrer-Policy", value: "strict-origin" }] },
+    ];
   },
   // Foto do perfil (#308): o sharp carrega o binario da plataforma (@img/sharp-*) em tempo de execucao, e o
   // rastreio do `standalone` nao o enxerga sozinho. So a rota de envio converte imagem (o sharp e importado sob

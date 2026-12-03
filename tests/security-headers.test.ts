@@ -30,6 +30,13 @@ describe("cabeçalhos de segurança", () => {
     expect(headers["Permissions-Policy"]).toContain("geolocation=()");
   });
 
+  it("a página do link mágico manda só a origem no Referer, por cabeçalho e depois da regra geral (#422)", async () => {
+    const rules = (await nextConfig.headers?.()) ?? [];
+    const index = rules.findIndex((r) => r.source === "/auth/confirmar");
+    expect(index).toBeGreaterThan(rules.findIndex((r) => r.source === "/:path*"));
+    expect(rules[index]?.headers).toEqual([{ key: "Referrer-Policy", value: "strict-origin" }]);
+  });
+
   it("exigem HTTPS por pelo menos 6 meses", async () => {
     const headers = await headersOfAllRoutes();
     const maxAgeSeconds = Number(/max-age=(\d+)/.exec(headers["Strict-Transport-Security"] ?? "")?.[1]);
