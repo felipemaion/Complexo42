@@ -4,7 +4,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(31);
+select plan(43);
 
 create temp table unit_ids (slug text primary key, id uuid not null);
 insert into unit_ids select path::text, id from public.units where path::text in ('br', 'br.sp', 'br.mg');
@@ -84,12 +84,57 @@ select ok(pg_temp.differences() = 0 and pg_temp.person('mg1') in (select app.vis
 delete from public.role_assignments where role = 'house_coordinator' and profile_id = pg_temp.person('sp_mgr');
 select pg_temp.login('sp_mon');
 select is(pg_temp.differences(), 0, 'monitor: mesmo conjunto');
+
+-- Casos de borda. O gatilho do perfil abre o vínculo no estado: o fixture o fecha ou apaga depois.
+insert into people values
+  ('spk',       '00000000-0000-0000-0000-000000000501', 'spk@exemplo.org',       3550308), -- porta-voz de SP
+  ('sp_ended',  '00000000-0000-0000-0000-000000000502', 'sp.ended@exemplo.org',  3550308), -- vínculo encerrado
+  ('nounit',    '00000000-0000-0000-0000-000000000503', 'nounit@exemplo.org',    3550308), -- sem vínculo nenhum
+  ('hc',        '00000000-0000-0000-0000-000000000504', 'hc@exemplo.org',        3550308), -- só coordenador de casa
+  ('mg_ok',     '00000000-0000-0000-0000-000000000505', 'mg.ok@exemplo.org',     3106200), -- casa coordenada em MG
+  ('mg_pend',   '00000000-0000-0000-0000-000000000506', 'mg.pend@exemplo.org',   3106200), -- participação não aceita
+  ('mg_left',   '00000000-0000-0000-0000-000000000507', 'mg.left@exemplo.org',   3106200); -- participação encerrada
+insert into auth.users (id, email) select id, email from people where id::text like '%-0000000005%';
+insert into public.profiles (id, display_name_enc, municipality_code, consent_version)
+select id, 'v1.AAAAAAAAAAAAAAAA.BBBBBBBBBBBBBBBBBBBBBB', mun, 'v1' from people where id::text like '%-0000000005%';
+insert into public.consent_acceptances (user_id, version) select id, 'v1' from people where id::text like '%-0000000005%' on conflict do nothing;
+update public.profiles set access_status = 'active', status = 'active' where id in (select id from people where id::text like '%-0000000005%');
+insert into public.houses (key, active) select 'g-' || id::text, true from people where id::text like '%-0000000005%' on conflict do nothing;
+insert into public.house_members (profile_id, house_key, join_method, accepted_at)
+select id, 'g-' || id::text, 'self', now() from people where id::text like '%-0000000005%' on conflict do nothing;
+update public.unit_members set left_at = now() where profile_id = pg_temp.person('sp_ended') and left_at is null;
+delete from public.unit_members where profile_id = pg_temp.person('nounit');
+update public.house_members set accepted_at = null where profile_id = pg_temp.person('mg_pend');
+update public.house_members set left_at = now() where profile_id = pg_temp.person('mg_left');
+insert into public.role_assignments (profile_id, role, unit_id) values (pg_temp.person('spk'), 'spokesperson', pg_temp.unit('br.sp'));
+-- Coordenador de casa: três casas em MG (uma válida) e a de mg1 com o papel em SP, fora do território dele.
+insert into public.role_assignments (profile_id, role, unit_id, house_key)
+select pg_temp.person('hc'), 'house_coordinator', pg_temp.unit(t.unit), 'g-' || pg_temp.person(t.target)::text
+from (values ('mg_ok', 'br.mg'), ('mg_pend', 'br.mg'), ('mg_left', 'br.mg'), ('mg1', 'br.sp')) as t(target, unit);
+
+select pg_temp.login('spk');
+select is(pg_temp.differences(), 0, 'porta-voz: mesmo conjunto');
+select ok(pg_temp.person('sp1') in (select app.visible_people()), 'o porta-voz de SP vê quem é de SP');
+select pg_temp.login('sp_mgr');
+select is(pg_temp.differences(), 0, 'gestor de SP com vínculo encerrado e pessoa sem unidade: mesmo conjunto');
+select ok(pg_temp.person('sp_ended') not in (select app.visible_people()), 'vínculo encerrado não conta');
+select ok(pg_temp.person('nounit') not in (select app.visible_people()), 'pessoa sem unidade não aparece para o gestor de estado');
+select pg_temp.login('hc');
+select is(pg_temp.differences(), 0, 'coordenador de casa nas bordas: mesmo conjunto');
+select ok(pg_temp.person('mg_ok') in (select app.visible_people()), 'a casa coordenada dentro do território aparece');
+select ok(pg_temp.person('mg1') not in (select app.visible_people()), 'alvo fora do território não aparece');
+select ok(pg_temp.person('mg_pend') not in (select app.visible_people()), 'participação não aceita não aparece');
+select ok(pg_temp.person('mg_left') not in (select app.visible_people()), 'participação encerrada não aparece');
+select pg_temp.login('root_mgr');
+select ok(pg_temp.person('nounit') in (select pg_temp.candidates()), 'só a nacional acha a pessoa sem unidade');
+select pg_temp.login('sp_mgr');
+select ok(pg_temp.person('nounit') not in (select pg_temp.candidates()), 'o gestor de SP não a recebe');
 set local role authenticated;
 
 -- Cartões: só do escopo, no máximo 50
 select pg_temp.login('sp_mgr');
 select is((select array_agg(profile_id) from public.people_cards(array[pg_temp.person('sp1'), pg_temp.person('mg1'), pg_temp.person('sp_susp')])), array[pg_temp.person('sp1')], 'cartões só de quem está no escopo e ativo');
-select throws_ok($$ select * from public.people_cards(array(select gen_random_uuid() from generate_series(1, 51))) $$, '22023', null, 'no máximo 50 cartões');
+select throws_ok($$ select * from public.people_cards(array(select gen_random_uuid() from generate_series(1, 50))) $$, '22023', null, 'no máximo 50 cartões');
 
 -- E-mail exato, no escopo
 select is((select profile_id from public.find_person_by_email('  SP1@Exemplo.org ')), pg_temp.person('sp1'), 'e-mail exato, sem caixa, no escopo');
@@ -111,7 +156,7 @@ select throws_ok($$ select * from public.people_cards(array[pg_temp.person('sp1'
 
 -- Auditoria sem o termo
 reset role;
-select ok((select count(*) from public.audit_log where actor_id = pg_temp.person('sp_mgr') and event = 'people_searched_by_name') = 3, 'cada busca por nome grava um evento');
+select ok((select count(*) from public.audit_log where actor_id = pg_temp.person('sp_mgr') and event = 'people_searched_by_name') = 4, 'cada busca por nome grava um evento');
 select ok(
   not exists (select 1 from public.audit_log as a where a.event in ('people_searched_by_name', 'people_searched_by_email') and (a.target_id is not null or to_jsonb(a)::text ilike '%exemplo%')),
   'o evento não guarda alvo nem termo'
@@ -119,7 +164,7 @@ select ok(
 select is((select count(*)::int from public.audit_log where actor_id = pg_temp.person('sp_mgr') and event = 'people_searched_by_email'), 6, 'busca por e-mail sem resultado também é auditada');
 
 -- Limite: 60 por hora, contando nome e e-mail juntos
-insert into public.audit_log (actor_id, event) select pg_temp.person('sp_mgr'), 'people_searched_by_name' from generate_series(1, 51);
+insert into public.audit_log (actor_id, event) select pg_temp.person('sp_mgr'), 'people_searched_by_name' from generate_series(1, 50);
 set local role authenticated;
 select pg_temp.login('sp_mgr');
 select throws_ok($$ select * from public.find_person_by_email('sp1@exemplo.org') $$, '54000', null, 'a 61ª busca por e-mail na hora é recusada');

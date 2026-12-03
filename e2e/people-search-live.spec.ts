@@ -195,8 +195,14 @@ test("com JavaScript: o termo não vai para a URL, a próxima página vai por PO
   await signIn(page, root.email);
   await search(page, mark);
   await expect(page.getByTestId("person-result")).toHaveCount(20);
+  await expect(page.getByRole("button", { name: "Buscar pessoas" })).toBeFocused();
+  await expect(page.getByRole("status").filter({ hasText: "Pessoas encontradas: 21." })).toBeVisible();
+  const searches = async () => ((await (await admin(`/rest/v1/audit_log?actor_id=eq.${root.id}&event=eq.people_searched_by_name&select=id`)).json()) as unknown[]).length;
   await page.getByRole("button", { name: "Ver mais pessoas" }).click();
   await expect(page.getByTestId("person-result")).toHaveCount(1);
+  // A página seguinte não é uma busca nova; o botão sumiu e o foco foi para a contagem.
+  expect(await searches()).toBe(1);
+  await expect(page.getByRole("status").filter({ hasText: "Pessoas encontradas: 21." })).toBeFocused();
   await expect(page.getByLabel("Nome ou e-mail", { exact: true })).toHaveValue(mark);
   expect(urls.join(" ").toLowerCase()).not.toContain(mark.toLowerCase());
   // Sem termo, o mesmo botão leva os filtros (não pessoais) para a URL e limpa o resultado anterior.
