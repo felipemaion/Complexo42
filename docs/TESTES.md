@@ -139,11 +139,61 @@ as contas `vol-*`. Precisa do cliente `psql` (ex.: `brew install libpq`) e do `n
 seja a do banco do Supabase local (a de `supabase/config.toml`); falta de `--sim-local`; e banco que já tenha qualquer conta
 que não seja fictícia (a demo, por exemplo). O gerador e as travas têm teste (`tests/seed-volume.test.ts`) e o **SQL do lote roda no banco do CI** com 2.000 perfis
 (`e2e/seed-volume-live.spec.ts`, no job "E2E com banco": perfis completos, 1 a 8 habilidades, casa aceita, equipe aberta, rodar de
-novo não duplica, `--clean` deixa zero); os 50 mil e 500 mil ficam fora do CI. *Tempo e espaço:* ainda não medidos (sem Docker na máquina
-de quem escreveu); preencha aqui o tempo e o `pg_database_size` depois da primeira carga de 50 mil e de 500 mil, e lembre
-que o staging divide o disco do servidor com outros projetos: carga em volume, só no local. Para medir: carregue, rode
-`psql "<banco local>" -f scripts/skill-search-benchmark.sql` (ele reaproveita o volume carregado) e cole o `explain analyze`
-no PR; o critério de 200 ms da listagem por escopo (`app.can_*`) também se mede assim.
+novo não duplica, `--clean` deixa zero); os 50 mil e 500 mil ficam fora do CI. *Tempo e espaço* (Mac M-series, Docker,
+#411): 50 mil carregam em 12 s, e o banco vai de 15 MB a 131 MB; 500 mil carregam em 115 s, o banco fica com 1,2 GB e o
+volume Docker com 2,3 GB. O staging divide o disco do servidor com outros projetos: carga em volume, só no local.
+
+**Linha de base com RLS (#411).** `psql "<banco local>" -f scripts/perf-baseline.sql`, com o volume carregado. O script fica
+fora do CI e roda numa transação desfeita no fim.
+- Mede cada consulta das telas **como `authenticated`**, com o `request.jwt.claims` de quatro pessoas do volume:
+  - um membro sem papel;
+  - uma gestora estadual (`br.sp`);
+  - uma gestora regional (`br.sp.abc`);
+  - uma gestora nacional (`br`).
+- O `EXPLAIN` como `postgres` não vale: ele ignora o RLS.
+- Para as telas de coordenação terem o que mostrar, o script cria, só na transação:
+  - 5% dos perfis na fila de espera;
+  - 30% com resultado do questionário;
+  - 1% com caso de casa aberto.
+- A saída traz a tabela abaixo (mediana de 5 rodadas; a consulta que passa de 2 s mede uma vez), mais:
+  - as consultas mais caras no `pg_stat_statements`;
+  - os seq scans por tabela;
+  - as chaves estrangeiras sem índice;
+  - os índices não usados.
+- `-v planos=1` imprime também os planos de dentro das funções (auto_explain).
+- Rodar com 50 mil leva ~10 min; com 500 mil, ~55 min (os gargalos dominam).
+
+Tempo de execução em ms; "membro / estadual br.sp / regional br.sp.abc / nacional".
+
+| Consulta | 50 mil | 500 mil | Plano | Issue |
+|---|---|---|---|---|
+| Pessoas: listagem por escopo (50) e contagem | 27.484 / 19.287 / 22.589 / 19.838 | 296.375 / 209.459 / 232.863 / 202.811 | Seq Scan em `profiles` + `can_view_profile` por linha | #414 |
+| Busca 1 habilidade (meta 500 ms) | 29.227 / 19.210 / 22.625 / 149 | 110.382 / 88.737 / 93.448 / 1.783 | `can_view_profile` por candidato; o nacional pula | #415 |
+| Busca 2 habilidades (E) em SP | 3.011 / 2.153 / 2.463 / 50 | 29.957 / 24.360 / 26.426 / 604 | idem | #415 |
+| Casas: resultados recentes (51) e RPC de outra casa | 12.197 / 12.052 / 12.490 / 7.889 | 124.311 / 129.606 / 127.690 / 83.283 | Seq Scan + `can_read_questionnaire_data` por linha; sem índice em `created_at` | #416 |
+| Casas: casos abertos (51) | 403 / 416 / 415 / 265 | 4.108 / 4.276 / 4.424 / 2.726 | idem, em `house_analysis_requests` | #418 |
+| Coordenação: fila de espera (50) | 1.084 / 1.119 / 1.118 / 1.120 | 11.374 / 11.509 / 11.629 / 11.725 | `can_decide_access` em cada pessoa da fila | #417 |
+| Equipes: membros de uma equipe | 4.667 / 14 / 15 / 15 | 47.282 / 15 / 46.753 / 14 | `can_manage_unit` por vínculo para quem não gere a equipe (a medida em 500 mil fica fora de `br.sp.abc`) | #418 |
+| Perfil próprio, contato, habilidades, portão da casa | ≤ 0,5 | ≤ 2,4 | Index Scan pelo id | — |
+| Perfil de outra pessoa, casas e totens da página (20) | ≤ 0,2 | ≤ 0,3 | Index Scan | — |
+| Papéis dados; as minhas equipes | ≤ 1,1 | ≤ 1,3 | tabelas pequenas | — |
+
+A busca por habilidade (#415) usa o mesmo filtro por pessoa que a busca por nome; a #421 trocou esse filtro por
+`app.visible_people` só na busca por nome. O tempo dela depende de quantas pessoas têm a habilidade mais comum: entre duas
+cargas de 50 mil, o membro foi de 12 s a 29 s. A gestão estadual e a regional pagam quase o mesmo que o membro; só a
+nacional escapa.
+
+*Leitura.* O que é lido pelo id fica abaixo de 3 ms com 500 mil. O resto cresce na mesma proporção do volume. A causa é uma
+só: as políticas e as RPCs chamam funções `app.can_*` em SQL `security definer`, que o Postgres não embute no plano. Cada
+linha refaz as buscas de quem chama: `is_active_member` (4 buscas), `my_scopes` e `has_scope_over`. Na medição de 500 mil, o
+`pg_stat_statements` contou 3,5 milhões de chamadas a `can_view_profile` e 15 milhões a `is_onboarding_member`.
+
+O membro sem papel paga o custo inteiro sem ver nada, e qualquer pessoa logada pode disparar essas leituras direto no
+PostgREST, com o próprio JWT. O gargalo vira, portanto, risco de indisponibilidade, e não só de lentidão.
+
+Chaves estrangeiras sem índice, funções sem `(select ...)` nas políticas e índices que não foram usados na medição estão em
+#419. As metas da #74 (200 ms) e da #23 (500 ms) **não são cumpridas** hoje fora da gestão nacional. Depois de cada correção,
+rode o script de novo e atualize esta tabela.
 
 Metas ainda a validar com o stakeholder. Medir os limites dos planos gratuitos: Workers
 (requisições por dia, CPU por requisição) e Supabase (compute, conexões, e-mails do Auth,
