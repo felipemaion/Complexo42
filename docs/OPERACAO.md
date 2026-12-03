@@ -362,6 +362,35 @@ dez chaves, ancoradas; (2) o teste da rota confere o 200 e o conteúdo; (3) **no
 o ASSUNTO do e-mail recebido com o configurado** (por exemplo "Seu link de entrada" para o link de entrada): assunto
 em inglês (ou o padrão do GoTrue) significa que o template não foi buscado. Depois de mudar o compose, recrie só o
 `auth`; mudar o texto de um template só exige redeploy do app (o GoTrue busca de novo, com cache curto).
+
+### Token do link de e-mail fora do log do Kong (#451)
+
+O link dos cinco e-mails é `{{ .ConfirmationURL }}`, isto é, `GET /auth/v1/verify?token=…`, e passa pelo Kong. O
+formato padrão do log de acesso do Kong grava a linha da requisição inteira e o `Referer`, então o primeiro clique
+deixaria o token no log do Docker (json-file, até 3 × 10 MB por container, sem prazo, apagado só quando o container é
+recriado). O compose troca o formato por `c42_mascarado` (`configs.kong-log-mascara`, ligado por
+`KONG_NGINX_HTTP_INCLUDE` e `KONG_PROXY_ACCESS_LOG`):
+
+- o valor de cada parâmetro de credencial vira `***`: a mesma lista do app (`CREDENTIAL_PARAMS` em
+  `src/server/auth/routes.ts`: `token`, `token_hash`, `code`, `access_token`, `refresh_token`, `id_token`,
+  `provider_token`, `provider_refresh_token`). Mudou lá, muda no compose. Sem diferenciar maiúsculas (`~*`), também
+  depois de `&amp;` (`[?&;]`), até **três** na mesma URL (três `map` encadeados; um quarto passaria). `state_code=`,
+  `municipality_code=` e outros filtros do `/rest/v1` continuam como estão;
+- do `Referer` fica só o caminho: a query inteira vira `?***`;
+- o resto da linha (IP, data, status, bytes, agente, `kong_request_id`) é o mesmo do formato padrão.
+
+A config mora **dentro** do compose (`content:`, exige Compose ≥ 2.23.1), e não num arquivo novo em `deploy/`: arquivo
+novo na imagem é recusado pelo `deploy.sh` instalado até reinstalá-lo. Assim a mudança chega pela sincronia de infra do
+próprio deploy, como qualquer mudança do compose. No texto do compose, `$$` é o `$` literal.
+
+Conferir depois do deploy: `docker logs <projeto>-kong-1 2>&1 | grep -c 'verify?token=[^*&]'` deve dar 0. O teste
+`deploy/kong-log-mascara.test.sh` sobe o Kong de verdade com a config do próprio compose e confere linhas de exemplo.
+
+**Limite conhecido:** o **log de erro** do nginx (`[error] … request: "GET …?token=…", referrer: "…"`) tem formato fixo
+e não passa pela máscara. Ele só aparece quando o upstream falha (GoTrue fora do ar ou em reinício, por exemplo). Se o
+token vazar por ali, apague o log do container recriando o `kong`. O link é de uso único e expira, mas não fica em log de
+propósito.
+
 ## Login com Google (#87)
 
 As credenciais vêm do Google Cloud, num cliente OAuth tipo **Web application**, e
