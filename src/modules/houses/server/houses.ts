@@ -7,6 +7,7 @@ import { z } from "zod";
 import { answerValues, chartAxes, QuestionnaireAnswerError, scoreQuestionnaire, type QuestionnaireConfig, type QuestionnaireResult } from "@/modules/questionnaire";
 import { sealCompareToken } from "./compare-token";
 import type { CipherContext, HouseActionResult, HouseClient, HouseErrorCode, SubmitAnswersResult } from "../types";
+import { withDbDigest } from "@/server/db-error";
 
 /** Código do Postgres/PostgREST → motivo exibido. Qualquer outro vira `failed`. */
 const errorByCode: Record<string, HouseErrorCode> = {
@@ -204,7 +205,7 @@ export async function readAcceptedHouse(client: HouseClient, userId: string, hou
     .is("left_at", null)
     .not("accepted_at", "is", null)
     .maybeSingle();
-  if (error) throw new Error(`house_read_failed:${errorCode(error)}`);
+  if (error) throw withDbDigest(new Error(`house_read_failed:${errorCode(error)}`), error);
   const row = acceptedRow.parse(data);
   return row && houseIds.includes(row.house_key) ? row.house_key : null;
 }
@@ -217,6 +218,6 @@ const windowRow = z.nullable(z.object({ is_open: z.boolean() }));
  */
 export async function readTransferWindow(client: HouseClient): Promise<boolean> {
   const { data, error } = await client.from("house_transfer_window").select("is_open").maybeSingle();
-  if (error) throw new Error(`transfer_window_read_failed:${errorCode(error)}`);
+  if (error) throw withDbDigest(new Error(`transfer_window_read_failed:${errorCode(error)}`), error);
   return windowRow.parse(data)?.is_open ?? false;
 }

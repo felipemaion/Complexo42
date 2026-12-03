@@ -3,6 +3,7 @@ import { instance } from "@config/instance";
 import { log } from "@/server/log";
 import type { AuthClient } from "./client";
 import { SIGNOUT_PATH } from "./routes";
+import { withDbDigest } from "@/server/db-error";
 
 // Portão da casa (ADR 0017): quem tem acesso liberado e ainda não tem a casa aceita só vê a tela da casa.
 // A prova é o vínculo aberto e aceito em `house_members` (RLS: a própria pessoa lê o seu); nada que o
@@ -27,11 +28,11 @@ export async function houseRedirect(client: AuthClient, userId: string): Promise
       .is("left_at", null)
       .not("accepted_at", "is", null)
       .maybeSingle();
-    if (house.error) throw new Error(house.error.code ?? "house_read_failed");
+    if (house.error) throw withDbDigest(new Error(house.error.code ?? "house_read_failed"), house.error);
     const row = house.data as { house_key?: unknown } | null;
     if (row && instance.houses.some((h) => h.id === row.house_key)) return null;
     const profile = await client.from("profiles").select("id").eq("id", userId).maybeSingle();
-    if (profile.error) throw new Error(profile.error.code ?? "profile_read_failed");
+    if (profile.error) throw withDbDigest(new Error(profile.error.code ?? "profile_read_failed"), profile.error);
     return profile.data === null ? null : HOUSE_PATH;
   } catch (err) {
     log.error("house_check_failed", { reason: err instanceof Error ? err.message.slice(0, 64) : "unknown" });
