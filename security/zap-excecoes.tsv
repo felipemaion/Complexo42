@@ -2,7 +2,8 @@
 # Formato: <pluginid ou alertRef><TAB><padrão><TAB><justificativa>. O pluginid cobre todos os sub-alertas da
 # regra; o alertRef (ex.: 10055-6), só aquele. O padrão é uma regex que tem de casar com a evidência ou a URL de
 # cada instância ("*" = qualquer uma): restrinja sempre que der, para uma instância nova da regra reprovar.
-# Padrão que case com vazio ou com qualquer texto (.*, x?, a|, .+) é recusado: "aceitar tudo" só com "*".
+# Padrão que case com vazio, com qualquer texto ou com uma URL ou <script> quaisquer (.*, x?, .+, /, https?,
+# script, \.js) é recusado: "aceitar tudo" só com "*".
 # As linhas se somam: um "*" pelo pluginid (ex.: 10055) cobre também os sub-alertas que outra linha restringe
 # pelo alertRef (ex.: 10055-6) e anula a restrição; para restringir um sub-alerta, não use "*" no pluginid.
 # Toda linha precisa de justificativa; revisar a lista a cada pentest (TESTES.md §4).

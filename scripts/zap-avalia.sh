@@ -6,7 +6,8 @@
 # - O padrão é uma expressão regular (jq/Oniguruma) que tem de casar com a evidência ou com a URL de CADA
 #   instância; "*" cobre qualquer instância. Instância que não case reprova: um script novo sem SRI não passa pela
 #   exceção do Turnstile. Instância que o relatório contou mas não listou também reprova, se o padrão não for "*".
-#   Padrão que case com a string vazia ou com uma sentinela fixa é recusado (código 2): "aceitar tudo" só com "*".
+#   Padrão que case com a string vazia ou com uma das sentinelas (texto qualquer, URL qualquer, <script> qualquer)
+#   é recusado (código 2): "aceitar tudo" só com "*".
 # - As linhas se somam: uma instância passa se QUALQUER linha aplicável a cobrir. Uma linha "*" pelo pluginid
 #   (10055) cobre também o sub-alerta que outra linha restringe pelo alertRef (10055-6), anulando a restrição.
 # A saída (log público e $GITHUB_STEP_SUMMARY) leva só id, risco, nome e contagem: nunca URL nem evidência.
@@ -15,7 +16,9 @@ relatorio=${1:?uso: zap-avalia.sh <zap.json> <excecoes.tsv>}
 arquivo=${2:?uso: zap-avalia.sh <zap.json> <excecoes.tsv>}
 
 excecoes='[]'
-SENTINELA='zq7Vsentinela0kX2pW'
+# Sentinelas: um texto sem sentido, uma URL e um <script> quaisquer. Padrão que case com alguma delas
+# cobriria uma instância nova de qualquer lugar (:, /, https?, script, \.js).
+SENTINELAS='["zq7Vsentinela0kX2pW", "https://exemplo.invalid/qualquer", "<script src=\"https://exemplo.invalid/x.js\">"]'
 while IFS= read -r linha || [ -n "$linha" ]; do
   case "$linha" in ''|'#'*) continue ;; esac
   id=${linha%%$'\t'*}
@@ -26,7 +29,7 @@ while IFS= read -r linha || [ -n "$linha" ]; do
   if [ "$padrao" != "*" ]; then
     # Regex inválida dá erro do jq (código 5); padrão que casa com "" ou com a sentinela aceitaria qualquer
     # instância (.*, turnstile|, x?, .+) e vira "aceita tudo" sem ninguém notar. Para aceitar tudo, use "*".
-    amplo=$(jq -rn --arg p "$padrao" --arg s "$SENTINELA" '("" | test($p)) or ($s | test($p))' 2>/dev/null) \
+    amplo=$(jq -rn --arg p "$padrao" --argjson s "$SENTINELAS" 'any(([""] + $s)[]; test($p))' 2>/dev/null) \
       || { echo "ERRO: exceção $id com padrão inválido"; exit 2; }
     [ "$amplo" = false ] || { echo "ERRO: exceção $id com padrão amplo demais (casa com vazio ou com qualquer texto); use * se for de propósito"; exit 2; }
   fi
