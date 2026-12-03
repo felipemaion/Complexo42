@@ -49,7 +49,9 @@ describe("job zap do deploy.yml", () => {
   // Repositório público: artefato pode ser baixado por qualquer conta. Só o resumo, no log e no step summary.
   it("não sobe artefato nenhum", () => {
     expect(deploy).not.toMatch(/upload-artifact/);
-    expect(job).not.toMatch(/ -r | -w | -x /);
+    // Só o JSON, que fica no runner e alimenta o avaliador; nada de HTML, Markdown ou XML do ZAP.
+    expect(job).not.toMatch(/zap-baseline\.py[^\n]*\\\n[^\n]*-(r|w|x) /);
+    expect(job).not.toMatch(/zap\.(html|md|xml)/);
   });
 
   it("reprova pelo avaliador com a lista de exceções do mesmo commit", () => {
