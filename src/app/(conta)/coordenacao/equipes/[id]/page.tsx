@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { instance } from "@config/instance";
 import { sessionHouseClient } from "@/modules/houses";
 import { readTeam, teamMaxMembers, teamVacancies } from "@/modules/teams";
+import { teamWorkPath } from "@/server/auth/routes";
 import { requireUserClient } from "@/server/auth/session";
 import { decryptField } from "@/server/crypto";
 import { buttonClass, cardClass, noticeClass, PageShell, textLinkClass } from "@/modules/ui";
@@ -53,6 +54,9 @@ export default async function TeamPage({
           {refused > 0 && <p className={noticeClass("info")}>{text.done.refused.replace("{count}", String(refused))}</p>}
         </div>
       )}
+      <Link href={teamWorkPath(team.id)} className={buttonClass("secondary", "md")}>
+        {instance.teamWork.teamLink}
+      </Link>
       <section aria-labelledby="team-members" className="flex flex-col gap-3">
         <h2 id="team-members" className="text-xl font-bold">
           {text.detail.membersTitle}

@@ -1,0 +1,56 @@
+// Os formulários das missões (#431) viram a chamada de uma função do banco. Só a forma é conferida aqui; quem pode e em
+// que estado é de cada função (R15).
+import { z } from "zod";
+import { refusalReasons } from "./my-tasks";
+
+const id = z.guid();
+const title = z.string().trim().min(3).max(120);
+const description = (max: number) => z.string().trim().max(max).default("").transform((v) => v || null);
+const due = z.iso.date();
+const mission = { titulo: title, descricao: description(1000), prazo: due };
+const onTask = <A extends string>(acao: A) => z.object({ acao: z.literal(acao), alvo: id });
+
+const forms = z.discriminatedUnion("acao", [
+  z.object({ acao: z.literal("create_mission"), equipe: id, pessoa: id, ...mission }),
+  z.object({ acao: z.literal("update_mission"), alvo: id, pessoa: z.union([id, z.literal("").transform(() => null)]).default(""), ...mission }),
+  onTask("complete_mission"),
+  onTask("cancel_mission"),
+  z.object({ acao: z.literal("create_task"), alvo: id, pessoa: id, titulo: title, descricao: description(500), prazo: due }),
+  z.object({ acao: z.literal("reassign"), alvo: id, pessoa: id }),
+  z.object({ acao: z.literal("due"), alvo: id, prazo: due }),
+  z.object({ acao: z.literal("refuse"), alvo: id, motivo: z.enum(refusalReasons) }),
+  onTask("start"),
+  onTask("deliver"),
+  onTask("approve"),
+  onTask("return"),
+  onTask("cancel"),
+]);
+
+export type WorkCall = { rpc: string; args: Record<string, string | null> };
+export type WorkAction = z.infer<typeof forms>["acao"];
+
+export function parseWorkForm(data: FormData): WorkCall | null {
+  const parsed = forms.safeParse(Object.fromEntries([...data.entries()].filter(([, value]) => typeof value === "string")));
+  if (!parsed.success) return null;
+  const f = parsed.data;
+  switch (f.acao) {
+    case "create_mission":
+      return { rpc: "create_team_mission", args: { p_team: f.equipe, p_title: f.titulo, p_description: f.descricao, p_owner: f.pessoa, p_due: f.prazo } };
+    case "update_mission":
+      return { rpc: "update_team_mission", args: { p_mission: f.alvo, p_title: f.titulo, p_description: f.descricao, p_owner: f.pessoa, p_due: f.prazo } };
+    case "complete_mission":
+      return { rpc: "complete_team_mission", args: { p_mission: f.alvo } };
+    case "cancel_mission":
+      return { rpc: "cancel_team_mission", args: { p_mission: f.alvo } };
+    case "create_task":
+      return { rpc: "create_team_task", args: { p_mission: f.alvo, p_title: f.titulo, p_description: f.descricao, p_assignee: f.pessoa, p_due: f.prazo } };
+    case "reassign":
+      return { rpc: "reassign_team_task", args: { p_task: f.alvo, p_assignee: f.pessoa } };
+    case "due":
+      return { rpc: "set_team_task_due", args: { p_task: f.alvo, p_due: f.prazo } };
+    case "refuse":
+      return { rpc: "refuse_team_task", args: { p_task: f.alvo, p_reason: f.motivo } };
+    default:
+      return { rpc: `${f.acao}_team_task`, args: { p_task: f.alvo } };
+  }
+}

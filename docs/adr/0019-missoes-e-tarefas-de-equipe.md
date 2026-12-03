@@ -5,7 +5,8 @@
 - **Data:** 2026-12-03
 - **Estende:** ADR 0006 (missões e pontos) e ADR 0007 (equipes e medalhas). Reverte, só para o
   trabalho interno da equipe, a troca do Kanban por missões do ADR 0006.
-- **Código:** tabelas, funções e RLS (#430). Telas, `team_roster`, `team_timeline` e medalha: #431 a #434.
+- **Código:** tabelas, funções e RLS (#430); `team_roster`, "Minhas tarefas" e delegação (#431). Quadro,
+  `team_timeline` e medalha: #432 a #434.
 
 ## Contexto
 
