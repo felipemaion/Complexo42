@@ -45,7 +45,7 @@ clones e robôs que varrem o GitHub.
    - Num incidente, a migration desliga o trigger que protege o log, apaga ou mascara a linha e
      religa o trigger, tudo na mesma transação.
    - A própria migration fica registrada no repositório como prova do que foi feito.
-3. **Backups:** o dado continua nos backups cifrados até eles expirarem, em até cerca de 35 dias
-   (7 diários e 4 semanais). Se o dado for grave, apague também os backups afetados, no servidor
-   e no destino externo, e faça um backup novo, limpo.
+3. **Backups:** o dado continua nos backups cifrados até eles expirarem: a cópia mais antiga tem
+   menos de 4 semanas (7 diárias e 4 semanais). Se o dado for grave, apague também os backups
+   afetados, no servidor e no destino externo, e faça um backup novo, limpo.
 4. **Avalie** com a coordenação a comunicação aos titulares e à ANPD (LGPD, art. 48).
