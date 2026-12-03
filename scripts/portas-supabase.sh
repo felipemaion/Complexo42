@@ -5,8 +5,11 @@
 set -u
 momento=${1:?uso: portas-supabase.sh <antes|falha>}
 echo "== portas 54320-54329 ($momento)"
-ocupadas=$(sudo ss -Htanup 2>/dev/null | grep -E '[:.]5432[0-9][[:space:]]' || true)
-if [ -n "$ocupadas" ]; then
+sockets=$(sudo ss -Htanup 2>&1); codigo=$?
+ocupadas=$(printf '%s\n' "$sockets" | grep -E '[:.]5432[0-9][[:space:]]' || true)
+if [ "$codigo" != 0 ]; then
+  echo "ss falhou (código $codigo): $sockets"
+elif [ -n "$ocupadas" ]; then
   printf '%s\n' "$ocupadas"
 else
   echo "nenhum socket nas portas 54320-54329"
