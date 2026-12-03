@@ -4,6 +4,19 @@ updates:
     directory: /
     schedule: { interval: weekly }
     open-pull-requests-limit: 5
+    # Majors que não servem ainda (#293). Rever cada regra quando a condição dela mudar.
+    ignore:
+      # Os tipos acompanham o Node em produção (.nvmrc, node:22 no Dockerfile, node-version no CI): tipos de
+      # um Node mais novo deixam usar APIs que não existem lá. Rever ao subir o runtime (o teste exige).
+      - dependency-name: "@types/node"
+        versions: [">=23"]
+      # O typescript-eslint (via eslint-config-next) ainda pede typescript <6.1. Rever quando ele aceitar o 7.
+      - dependency-name: typescript
+        versions: [">=7"]
+      # O eslint-plugin-react do eslint-config-next ainda pede eslint ^9.7. Rever quando o
+      # eslint-config-next trouxer plugins que aceitem o ESLint 10.
+      - dependency-name: eslint
+        versions: [">=10"]
   - package-ecosystem: github-actions
     directory: /
     schedule: { interval: monthly }
