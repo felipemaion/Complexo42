@@ -2,6 +2,7 @@
 // mesmo milissegundo, e o Auth (ou o índice único do WhatsApp) recusa o segundo. Tudo sai de `e2e/unique-email.ts`.
 import { readdirSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { volumePhone } from "../scripts/volume-seed.mjs";
 import { exampleEmail, testEmailDomain, uniqueDigits, uniqueEmail, uniquePhone } from "../e2e/unique-email";
 
 describe("helper dos E2E", () => {
@@ -19,8 +20,11 @@ describe("helper dos E2E", () => {
     for (let n = 0; n < 200; n++) expect(uniqueDigits(6)).toMatch(/^\d{6}$/);
   });
 
-  it("uniquePhone fica na faixa reservada do projeto (11 900 + 6 dígitos)", () => {
-    for (let n = 0; n < 200; n++) expect(uniquePhone()).toMatch(/^11 900\d{6}$/);
+  // Faixas da família reservada (docs/MODELO_DADOS.md): seed pequeno 000001-000050, staging 000051-000072, seed em
+  // volume 100001-600000. O `whatsapp_hmac` é único: os E2E precisam de uma faixa que não toque nenhuma delas.
+  it("uniquePhone fica na faixa dos E2E (+5511900700000 a +5511900999999), fora das dos seeds", () => {
+    for (let n = 0; n < 2000; n++) expect(uniquePhone()).toMatch(/^11 900[789]\d{5}$/);
+    expect(volumePhone(500_000)).toBe("+5511900600000");
   });
 });
 
