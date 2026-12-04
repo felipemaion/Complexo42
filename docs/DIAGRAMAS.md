@@ -600,7 +600,7 @@ erDiagram
 
 ### 5.7 Medalhas (#34)
 
-Escrita só por `create_badge`, `set_badge_image`, `grant_badge` e `revoke_badge`.
+Escrita só por `create_badge`, `set_badge_image`, `grant_badge`, `revoke_badge` e, na automática, `complete_team_mission`.
 
 ```mermaid
 erDiagram
@@ -611,7 +611,7 @@ erDiagram
         text name "2 a 60, único na unidade"
         text description "até 300, pública"
         text icon "legado: sai na limpeza (#503)"
-        text rule_type "por enquanto só manual"
+        text rule_type "manual ou team_mission_completed"
         integer last_seq "último número de ordem"
         timestamptz created_at
     }
@@ -662,7 +662,6 @@ erDiagram
 
 ## O que ainda não existe
 
-- Medalha por missão de equipe concluída (ADR 0019 §8): issue #434.
 - Colegas verem o perfil uns dos outros: hoje não veem; decisão de produto na pergunta 80 de
   [`PERGUNTAS_STAKEHOLDER.md`](PERGUNTAS_STAKEHOLDER.md).
 - Núcleos, cargos internos, reuniões e presença: só o ADR 0013 (aceito), nas issues #168 a

@@ -199,6 +199,8 @@ Tudo exige quem chama ativo.
   distingui-la (`created_by` = responsável).
 - Medalha automática **`team_mission_completed`** (ADR 0007 §3), distinta da `mission_completed`
   do catálogo: ao concluir a missão de equipe, para quem teve ao menos uma tarefa aprovada nela.
+  É uma medalha nacional única (o perfil não revela a equipe), recebida uma vez por pessoa; quem conclui também a
+  recebe se teve tarefa aprovada por outra pessoa.
 - Ninguém concede medalha a si mesmo (ADR 0007). **Sem ranking nem contagem de tarefas por
   pessoa** em tela de outros (ADR 0006 §6).
 

@@ -8,7 +8,7 @@ const ORIGIN = "http://127.0.0.1:3000";
 type Outcome = { ok: true; id?: string } | { ok: false; error: string };
 const createBadge = vi.fn<(...args: unknown[]) => Promise<Outcome>>();
 const replaceBadgeImage = vi.fn<(...args: unknown[]) => Promise<Outcome>>();
-const loadBadgeImage = vi.fn<(...args: unknown[]) => Promise<Buffer | "default" | null>>();
+const loadBadgeImage = vi.fn<(...args: unknown[]) => Promise<Buffer | "default" | "mission" | null>>();
 const logged: unknown[] = [];
 
 vi.mock("@/modules/badges", async () => ({
@@ -102,6 +102,9 @@ describe("GET /medalha/<id>", () => {
     const image = await get();
     expect([image.status, image.headers.get("content-type"), image.headers.get("cache-control")]).toEqual([200, "image/webp", "private, no-store"]);
     loadBadgeImage.mockResolvedValueOnce("default");
-    expect((await get()).headers.get("content-type")).toBe("image/svg+xml");
+    const star = await get();
+    expect(star.headers.get("content-type")).toBe("image/svg+xml");
+    loadBadgeImage.mockResolvedValueOnce("mission");
+    expect(await (await get()).text()).not.toBe(await star.text());
   });
 });

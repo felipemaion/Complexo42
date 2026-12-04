@@ -717,8 +717,8 @@ Escrita só por funções; quem vê, cria, atribui, recusa, entrega e aprova est
 único na unidade sem diferença de caixa), `description` (até 300), `icon` (legado, substituído pela imagem;
 fica só para o app anterior e sai numa migration posterior),
 `rule_type` (`manual`, `event`, `worked_with`, `milestone`, `attendance`, `mission_completed`,
-`team_mission_completed`, `points_threshold`; por enquanto só `manual` é criada), `last_seq`,
-`created_at`. Regras automáticas, medalha de marco com nome de pessoa e história (#36, #71, #434) e a
+`team_mission_completed`, `points_threshold`; só `manual` e `team_mission_completed` são criadas), `last_seq`,
+`created_at`. Outras regras automáticas, medalha de marco com nome de pessoa e história (#36, #71) e a
 ligação com entregas (#30) ainda não têm coluna.
 
 `badge_images` (1:1, #503): `badge_id`, `image_enc`, `updated_at`. Quem cria a medalha envia JPEG, PNG ou WebP
@@ -751,6 +751,12 @@ a coordenação da unidade da medalha continua vendo a concessão. Risco baixo a
 por medalha, então quem reúne os números de uma medalha em muitos perfis nota que falta um, o que indica
 que alguma concessão está oculta, revogada ou saiu com a conta, sem dizer de quem. Se incomodar, o
 perfil deixa de mostrar o número.
+
+**Automática de missão de equipe (#434, ADR 0019 §8).** Uma só, nacional (não revela a equipe), criada na primeira
+conclusão. `complete_team_mission` a concede a quem teve tarefa aprovada na missão e é membro de verdade, uma vez por
+pessoa (a revogada não é refeita); quem conclui também recebe, porque a aprovação da própria tarefa é sempre de outra
+pessoa. Sem quem concedeu (`awarded_by`, `created_by` e ator do audit nulos), nome e justificativa fixos, nada da
+missão. `grant_badge` a recusa; revogar e trocar a imagem, só quem gerencia as medalhas nacionais. Sem retroativo.
 
 **Quem pode** (a regra mora só em `app.my_badge_units`): monitor ou gestor com escopo sobre a unidade
 da medalha cria, concede, revoga e vê as concedidas. Líder de equipe e coordenação de casa ficam

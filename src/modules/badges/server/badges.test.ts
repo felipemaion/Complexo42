@@ -50,8 +50,8 @@ const units = [
   { id: OTHER, name: "Rio", path: "br.rj" },
 ];
 const badgeRows = [
-  { id: BADGE, scope_unit_id: STATE, name: "Mutirão", description: "Ajudou" },
-  { id: FOREIGN, scope_unit_id: OTHER, name: "De fora", description: "" },
+  { id: BADGE, scope_unit_id: STATE, name: "Mutirão", description: "Ajudou", rule_type: "manual" },
+  { id: FOREIGN, scope_unit_id: OTHER, name: "De fora", description: "", rule_type: "manual" },
 ];
 const managerOfState = { role_assignments: { data: [{ unit: { id: STATE, path: "br.sp" } }] }, units: { data: units }, badges: { data: badgeRows } };
 
@@ -136,7 +136,8 @@ describe("imagem da medalha (#503)", () => {
 
   it("leitura: medalha invisível é nulo; sem imagem ou ilegível é o desenho padrão", async () => {
     const row = { image_enc: `cifrado:${BADGE}:${webp.toString("base64")}` };
-    const seen = { badges: { data: { id: BADGE } } };
+    const seen = { badges: { data: { rule_type: "manual" } } };
+    expect(await loadBadgeImage(fake({ badges: { data: { rule_type: "team_mission_completed" } } }).client, BADGE, deps())).toBe("mission");
     expect(await loadBadgeImage(fake({ badges: { data: null } }).client, BADGE, deps())).toBeNull();
     expect(await loadBadgeImage(fake(seen).client, "x", deps())).toBeNull();
     expect(await loadBadgeImage(fake({ ...seen, badge_images: { data: row } }).client, BADGE, deps())).toEqual(webp);
@@ -151,7 +152,7 @@ describe("readManagedBadges", () => {
     const f = fake(managerOfState);
     expect(await readManagedBadges(f.client, ME)).toEqual({
       units: [{ id: STATE, name: "São Paulo" }],
-      badges: [{ id: BADGE, name: "Mutirão", description: "Ajudou", unitName: "São Paulo" }],
+      badges: [{ id: BADGE, name: "Mutirão", description: "Ajudou", unitName: "São Paulo", automatic: false }],
     });
     expect(f.reads[0]?.filters).toContainEqual(["in", "role", ["monitor", "manager"]]);
     expect(f.reads[0]?.filters).toContainEqual(["eq", "profile_id", ME]);
@@ -205,6 +206,12 @@ describe("readGrantableBadges", () => {
     const read = f.reads.find((r) => r.table === "profile_badges");
     expect(read?.filters).toContainEqual(["eq", "profile_id", P1]);
     expect(read?.filters).toContainEqual(["is", "revoked_at", null]);
+  });
+
+  it("a automática aparece na coordenação, mas não entre as que se concedem na mão (#434)", async () => {
+    const tables = { ...managerOfState, badges: { data: [{ ...badgeRows[0], rule_type: "team_mission_completed" }] }, profile_badges: { data: [] } };
+    expect((await readManagedBadges(fake(tables).client, ME)).badges).toMatchObject([{ id: BADGE, automatic: true }]);
+    expect(await readGrantableBadges(fake(tables).client, ME, P1)).toEqual([]);
   });
 
   it("para si mesmo, sem papel ou com falha: nenhuma", async () => {
