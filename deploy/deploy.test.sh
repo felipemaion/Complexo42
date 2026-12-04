@@ -27,7 +27,20 @@ chmod +x "$BASE/migra.sh"
 cat > "$BASE/bin/docker" << 'DUBLE'
 #!/usr/bin/env bash
 printf 'APP_IMAGEM=%s %s\n' "${APP_IMAGEM:-}" "$*" >> "$STUB_CHAMADAS"
+# Como no servidor: o compose do app interpola `image: ${APP_IMAGEM:?obrigatorio}` em TODO comando, ate no
+# `ps`. Sem APP_IMAGEM ele recusa -- foi isso que esvaziou a ANTERIOR e levou a limpeza a apagar a volta atras.
+if [ "$1 $2 $3" = "compose -p complexo42stg-app" ] && [ -z "${APP_IMAGEM:-}" ]; then
+  echo 'error while interpolating services.app.image: required variable APP_IMAGEM is missing a value: obrigatorio' >&2
+  exit 1
+fi
 [ "$1 $2" = "compose -p" ] && case "$*" in *" ps -q app") echo cid123; exit 0 ;; esac
+# O container do app pelos labels do compose (nao depende do APP_IMAGEM). STUB_PS_APP: os IDs, um por linha.
+if [ "$1" = ps ]; then
+  case "$*" in *"label=com.docker.compose.project=complexo42stg-app"*"label=com.docker.compose.service=app"*)
+    [ -n "${STUB_PS_APP-cid123}" ] && printf '%s\n' "${STUB_PS_APP-cid123}"
+    exit "${STUB_PS_SAIDA:-0}" ;;
+  esac
+fi
 # A pergunta do LABEL vem ANTES do inspect generico: sem isto a prova
 # positiva do projeto receberia a referencia da imagem anterior e falharia.
 case "$*" in
@@ -982,8 +995,29 @@ STUB_IMAGE_LS=1 roda "$DIG"; verifica "lista de imagens que falha: deploy segue"
 STUB_IMAGENS="nao-e-id ghcr.io/felipemaion/complexo42" roda "$DIG"
 [ -z "$(rmis)" ] && r=0 || r=1; verifica "linha com ID malformado nao vira rmi" $r
 STUB_ANTERIOR= roda "$DIG"; verifica "sem imagem anterior: deploy segue" $?
-[ "$(rmis | sort)" = "$(printf 'rmi %s\nrmi %s\nrmi %s' "$VELHA1" "$VELHA2" "$ID_ANTERIOR" | sort)" ] && r=0 || r=1
-verifica "sem anterior, mantem so a atual" $r
+[ -z "$(rmis)" ] && r=0 || r=1
+verifica "sem anterior, NAO remove nada (falha fechado)" $r
+grep -q 'limpeza: sem imagem anterior' "$BASE/saida" && r=0 || r=1; verifica "e diz por que" $r
+
+echo "== a imagem anterior e achada pelos labels do compose, sem APP_IMAGEM (incidente do #491)"
+roda "$DIG"; grep -q "anterior=$ANT" "$BASE/saida" && r=0 || r=1
+verifica "o log do inicio traz a anterior, nao 'nenhuma'" $r
+grep -qE ' ps -q --no-trunc .*label=com.docker.compose.project=complexo42stg-app .*label=com.docker.compose.service=app' "$STUB_CHAMADAS" && r=0 || r=1
+verifica "procura o container pelos labels de projeto e servico" $r
+grep -q "inspect -f .* cid123" "$STUB_CHAMADAS" && r=0 || r=1; verifica "e inspeciona o container achado" $r
+[ "$(rmis | sort)" = "$(printf 'rmi %s\nrmi %s' "$VELHA1" "$VELHA2")" ] && r=0 || r=1
+verifica "a limpeza poupa a anterior achada assim" $r
+STUB_SMOKE=falha_sempre roda "$DIG"
+tail -1 "$LOG" | grep -q "resultado=rollback_ok=$ANT" && r=0 || r=1
+verifica "a volta atras encontra a anterior e sobe ela" $r
+grep -q "APP_IMAGEM=$ANT compose.*up -d" "$STUB_CHAMADAS" && r=0 || r=1; verifica "com APP_IMAGEM = a anterior" $r
+STUB_PS_APP= roda "$DIG"; verifica "sem container do app: deploy segue" $?
+grep -q "anterior=nenhuma" "$BASE/saida" && r=0 || r=1; verifica "e registra anterior=nenhuma" $r
+[ -z "$(rmis)" ] && r=0 || r=1; verifica "e a limpeza nao remove nada" $r
+STUB_PS_APP=$'cid123\ncid456' roda "$DIG"; verifica "dois containers do app: deploy segue" $?
+grep -q "anterior=nenhuma" "$BASE/saida" && r=0 || r=1; verifica "e nao escolhe um deles (anterior=nenhuma)" $r
+[ -z "$(rmis)" ] && r=0 || r=1; verifica "e a limpeza nao remove nada" $r
+STUB_PS_SAIDA=1 roda "$DIG"; [ -z "$(rmis)" ] && r=0 || r=1; verifica "ps que falha: a limpeza nao remove nada" $r
 STUB_SMOKE=falha_sempre roda "$DIG"
 [ -z "$(rmis)" ] && r=0 || r=1; verifica "deploy que volta atras nao limpa nada" $r
 unset STUB_IMAGENS
