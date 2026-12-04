@@ -2,17 +2,8 @@
 // 192x256 SEM metadados (EXIF, GPS, XMP, ICC). O original vive só em memória e é descartado. Nada
 // aqui loga nem guarda a imagem (R11).
 import "server-only";
+import { loadSharp } from "@/server/sharp";
 import { detectPhotoType, photoLimits } from "../domain/photo";
-
-// O sharp carrega o binário da plataforma ao ser importado, então entra SÓ aqui, sob demanda: as rotas que
-// nunca convertem (leitura da foto, páginas) não dependem dele. O rastreio do `standalone` o inclui só para
-// a rota de envio (next.config.ts).
-async function loadSharp() {
-  const { default: sharp } = await import("sharp");
-  // Sem cache de arquivos do libvips: o servidor é pequeno e cada envio é uma imagem só.
-  sharp.cache(false);
-  return sharp;
-}
 
 export type ThumbnailResult = { ok: true; webp: Buffer } | { ok: false; reason: "type" | "unreadable" };
 

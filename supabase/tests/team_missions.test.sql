@@ -6,7 +6,7 @@ create extension if not exists pgtap with schema extensions;
 
 select plan(122);
 
-truncate public.profile_badges, public.badges, public.questionnaire_data_grants, public.role_assignments, public.unit_members, public.house_members, public.news,
+truncate public.badge_images, public.profile_badges, public.badges, public.questionnaire_data_grants, public.role_assignments, public.unit_members, public.house_members, public.news,
   public.team_tasks, public.team_missions, public.units;
 
 create function pg_temp.add_unit(p_type text, p_parent text, p_slug text, p_state char(2) default null)

@@ -1,5 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
+import sharp from "sharp";
 import { giveHouse } from "./give-house";
 import { uniqueEmail } from "./unique-email";
 
@@ -63,6 +64,12 @@ async function makeManager(personId: string, path: string): Promise<void> {
   expect(res.status).toBe(201);
 }
 
+/** Uma imagem sintética larga, para o recorte ter para onde andar. */
+async function chooseImage(page: Page): Promise<void> {
+  const buffer = await sharp({ create: { width: 600, height: 300, channels: 3, background: { r: 30, g: 120, b: 90 } } }).png().toBuffer();
+  await page.getByLabel(/^Imagem da medalha/).setInputFiles({ name: "medalha.png", mimeType: "image/png", buffer });
+}
+
 async function signIn(page: Page, email: string): Promise<void> {
   const link = await (await admin("/auth/v1/admin/generate_link", { method: "POST", body: JSON.stringify({ type: "magiclink", email }) })).json();
   await page.goto(`/auth/confirmar?token_hash=${link.hashed_token ?? link.properties?.hashed_token}&type=email`);
@@ -110,12 +117,41 @@ test("a gestora cria a medalha, concede no perfil com justificativa e revoga com
   await page.getByLabel("Unidade da medalha").selectOption(await unitId(PARENT_PATH));
   await page.getByLabel(/^Nome da medalha/).fill(badgeName);
   await page.getByLabel(/^Descrição/).fill("Ajudou no mutirão");
-  await page.getByLabel("Ícone").selectOption("trofeu");
+  await expect(page.getByText(/Não use foto de pessoa/)).toBeVisible();
+  await chooseImage(page);
+  await expect(page.getByTestId("badge-preview")).toHaveAttribute("data-ready", "true");
+  // O recorte só pelo teclado, com o valor anunciado.
+  const zoom = page.getByRole("slider", { name: "Zoom" });
+  await zoom.focus();
+  await page.keyboard.press("ArrowRight");
+  await expect(zoom).toHaveAttribute("aria-valuetext", "1,1×");
+  const horizontal = page.getByRole("slider", { name: "Posição horizontal" });
+  await horizontal.focus();
+  await page.keyboard.press("Home");
+  await expect(horizontal).toHaveAttribute("aria-valuetext", "0%");
+  await page.getByLabel("Formato").selectOption("redonda");
+  await expectAccessible(page, "recorte da imagem");
   await page.getByRole("button", { name: "Criar medalha" }).click();
   await expect(page.getByText("Medalha criada.")).toBeVisible();
   const badgeId = new URL(page.url()).pathname.split("/").pop() ?? "";
   expect(badgeId).toMatch(/^[0-9a-f-]{36}$/);
   await expect(page.getByText("Ninguém recebeu esta medalha ainda.")).toBeVisible();
+  // A imagem sai pela rota, reencodada: WebP 256x256. Id que não existe é 404.
+  await expect(page.getByRole("img", { name: badgeName })).toBeVisible();
+  const served = await page.request.get(`/medalha/${badgeId}`);
+  expect([served.status(), served.headers()["content-type"]]).toEqual([200, "image/webp"]);
+  const first = await served.body();
+  const meta = await sharp(first).metadata();
+  expect([meta.width, meta.height, meta.exif]).toEqual([256, 256, undefined]);
+  expect((await page.request.get("/medalha/00000000-0000-4000-8000-000000000000")).status()).toBe(404);
+  // Trocar a imagem (sem a máscara redonda): os bytes mudam e o audit leva só ids.
+  await page.getByText("Trocar a imagem", { exact: true }).click();
+  await chooseImage(page);
+  await page.getByRole("button", { name: "Salvar a nova imagem" }).click();
+  await expect(page.getByText("Imagem trocada.")).toBeVisible();
+  expect((await (await page.request.get(`/medalha/${badgeId}`)).body()).equals(first)).toBe(false);
+  const changed = await (await admin(`/rest/v1/audit_log?target_id=eq.${badgeId}&select=event,reason`)).json();
+  expect(changed).toEqual([{ event: "badge_image_changed", reason: null }]);
 
   // Conceder, no perfil: a justificativa é obrigatória (o navegador não envia vazia).
   await page.goto(`/pessoas/${ana.id}`);
@@ -179,6 +215,7 @@ test("action enviada por quem não pode é recusada pelo banco: nada é concedid
   await page.goto("/coordenacao/medalhas");
   await page.getByLabel("Unidade da medalha").selectOption(await unitId(PARENT_PATH));
   await page.getByLabel(/^Nome da medalha/).fill(`Recusa ${stamp}`);
+  await chooseImage(page);
   await page.getByRole("button", { name: "Criar medalha" }).click();
   await expect(page.getByText("Medalha criada.")).toBeVisible();
   const badgeId = new URL(page.url()).pathname.split("/").pop() ?? "";
@@ -196,6 +233,7 @@ test("action enviada por quem não pode é recusada pelo banco: nada é concedid
   const createTab = await context.newPage();
   await createTab.goto("/coordenacao/medalhas");
   await createTab.getByLabel(/^Nome da medalha/).fill(`Intrusa ${stamp}`);
+  await chooseImage(createTab);
   await page.goto(`/coordenacao/medalhas/${badgeId}`);
   const award = page.locator(`[data-testid="badge-award"][data-person-id="${dora.id}"]`);
   await award.getByText(/^Revogar/).click();
@@ -241,6 +279,7 @@ test("a medalha aparece no perfil, o dono oculta e a coordenação continua vend
   await boss.goto("/coordenacao/medalhas");
   await boss.getByLabel("Unidade da medalha").selectOption(await unitId(PARENT_PATH));
   await boss.getByLabel(/^Nome da medalha/).fill(badgeName);
+  await chooseImage(boss);
   await boss.getByRole("button", { name: "Criar medalha" }).click();
   await expect(boss.getByText("Medalha criada.")).toBeVisible();
   const badgeId = new URL(boss.url()).pathname.split("/").pop() ?? "";
@@ -254,6 +293,8 @@ test("a medalha aparece no perfil, o dono oculta e a coordenação continua vend
   const medals = peer.getByTestId("public-medals");
   await expect(medals).toContainText(badgeName);
   await expect(medals).toContainText("Carregou as cadeiras");
+  await expect(medals.getByRole("img", { name: badgeName })).toBeVisible();
+  expect((await peer.request.get(`/medalha/${badgeId}`)).status()).toBe(200);
   await expectAccessible(peer, "perfil com medalha recebida");
 
   await owner.goto("/perfil/medalhas");

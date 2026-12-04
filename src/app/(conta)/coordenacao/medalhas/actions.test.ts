@@ -2,22 +2,20 @@
 // justificativa é obrigatória) volta com erro sem chamar o banco; a recusa volta com o motivo curto.
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const UNIT = "11111111-1111-4111-8111-111111111111";
 const BADGE = "22222222-2222-4222-8222-222222222222";
 const PERSON = "33333333-3333-4333-8333-333333333333";
 const AWARD = "44444444-4444-4444-8444-444444444444";
 const houseClient = {};
 let signedIn = true;
 
-type Outcome = { ok: true; id?: string } | { ok: false; error: string };
-const createBadge = vi.fn(async (): Promise<Outcome> => ({ ok: true, id: BADGE }));
+type Outcome = { ok: true } | { ok: false; error: string };
 const grantBadge = vi.fn(async (): Promise<Outcome> => ({ ok: true }));
 const revokeBadge = vi.fn(async (): Promise<Outcome> => ({ ok: true }));
 const logged: unknown[] = [];
 
 vi.mock("@/modules/badges", async () => {
-  const { parseBadgeForm, parseReason } = await import("@/modules/badges/domain/badge-form");
-  return { parseBadgeForm, parseReason, createBadge, grantBadge, revokeBadge };
+  const { parseReason } = await import("@/modules/badges/domain/badge-form");
+  return { parseReason, grantBadge, revokeBadge };
 });
 vi.mock("@/modules/teams", async () => ({ isUuid: (await import("@/modules/teams/domain/team-form")).isUuid }));
 vi.mock("@/modules/houses", () => ({ sessionHouseClient: async () => (signedIn ? houseClient : null) }));
@@ -31,48 +29,29 @@ vi.mock("next/navigation", () => ({
 }));
 vi.mock("@/server/log", () => ({ log: { info: () => {}, warn: (...a: unknown[]) => logged.push(a), error: () => {} } }));
 
-const { createBadgeAction, grantBadgeAction, revokeBadgeAction } = await import("./actions");
+const { grantBadgeAction, revokeBadgeAction } = await import("./actions");
 
 function form(fields: Record<string, string>): FormData {
   const data = new FormData();
   for (const [key, value] of Object.entries(fields)) data.append(key, value);
   return data;
 }
-const newBadge = { unidade: UNIT, nome: " Mutirão ", descricao: "Ajudou", icone: "estrela" };
 const grant = { pessoa: PERSON, medalha: BADGE, justificativa: " Organizou o mutirão " };
 const revoke = { medalha: BADGE, concessao: AWARD, motivo: "Engano" };
 
 beforeEach(() => {
   signedIn = true;
   logged.length = 0;
-  for (const fn of [createBadge, grantBadge, revokeBadge]) fn.mockClear();
-});
-
-describe("createBadgeAction", () => {
-  it("cria e abre a medalha nova", async () => {
-    await expect(createBadgeAction(form(newBadge))).rejects.toThrow(`REDIRECT:/coordenacao/medalhas/${BADGE}?ok=criada`);
-    expect(createBadge).toHaveBeenCalledWith(houseClient, { unitId: UNIT, name: "Mutirão", description: "Ajudou", icon: "estrela" });
-  });
-
-  it.each([{ ...newBadge, nome: "A" }, { ...newBadge, unidade: "x" }, { ...newBadge, icone: "x" }])("entrada inválida volta com erro, sem o banco", async (fields) => {
-    await expect(createBadgeAction(form(fields))).rejects.toThrow("REDIRECT:/coordenacao/medalhas?erro=invalid");
-    expect(createBadge).not.toHaveBeenCalled();
-  });
-
-  it("nome repetido volta como repetido; o log leva só o código", async () => {
-    createBadge.mockResolvedValueOnce({ ok: false, error: "duplicate" });
-    await expect(createBadgeAction(form(newBadge))).rejects.toThrow("REDIRECT:/coordenacao/medalhas?erro=duplicate");
-    expect(JSON.stringify(logged)).not.toContain("Mutirão");
-  });
-
-  it("sem cliente de sessão volta para a página inicial", async () => {
-    signedIn = false;
-    await expect(createBadgeAction(form(newBadge))).rejects.toThrow("REDIRECT:/inicio");
-    expect(createBadge).not.toHaveBeenCalled();
-  });
+  for (const fn of [grantBadge, revokeBadge]) fn.mockClear();
 });
 
 describe("grantBadgeAction (no perfil da pessoa)", () => {
+  it("sem cliente de sessão volta para a página inicial", async () => {
+    signedIn = false;
+    await expect(grantBadgeAction(form(grant))).rejects.toThrow("REDIRECT:/inicio");
+    expect(grantBadge).not.toHaveBeenCalled();
+  });
+
   it("concede e volta ao perfil", async () => {
     await expect(grantBadgeAction(form(grant))).rejects.toThrow(`REDIRECT:/pessoas/${PERSON}?medalha=ok`);
     expect(grantBadge).toHaveBeenCalledWith(houseClient, { badgeId: BADGE, profileId: PERSON, reason: "Organizou o mutirão" });

@@ -529,6 +529,10 @@ erDiagram
         uuid profile_id "schema app: limite de 10 envios de foto por hora"
         timestamptz attempted_at
     }
+    badge_image_attempts {
+        uuid profile_id "schema app: limite de 20 envios de imagem de medalha por hora"
+        timestamptz attempted_at
+    }
     server_secrets {
         text name PK "schema app: segredo do servidor"
         text value "nunca lido pelo navegador"
@@ -596,7 +600,7 @@ erDiagram
 
 ### 5.7 Medalhas (#34)
 
-Escrita só por `create_badge`, `grant_badge` e `revoke_badge`.
+Escrita só por `create_badge`, `set_badge_image`, `grant_badge` e `revoke_badge`.
 
 ```mermaid
 erDiagram
@@ -606,7 +610,6 @@ erDiagram
         uuid created_by FK "nulo se a conta saiu"
         text name "2 a 60, único na unidade"
         text description "até 300, pública"
-        text icon "lista fechada"
         text rule_type "por enquanto só manual"
         integer last_seq "último número de ordem"
         timestamptz created_at
@@ -625,7 +628,13 @@ erDiagram
         boolean shown "o dono mostra no perfil"
         smallint position "ordem no perfil"
     }
+    badge_images {
+        uuid badge_id PK,FK "cascata com a medalha"
+        text image_enc "WebP 256x256 cifrado"
+        timestamptz updated_at
+    }
     units ||--o{ badges : "tem"
+    badges ||--o| badge_images : "imagem"
     badges ||--o{ profile_badges : "é concedida"
     profiles ||--o{ profile_badges : "recebe"
 ```

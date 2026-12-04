@@ -43,7 +43,6 @@ const houseSchema = z.strictObject({
   }),
 });
 
-const badgeIconText = z.strictObject({ symbol: text, label: text });
 
 export const instanceConfigSchema = z.strictObject({
   /** Nome completo da instância (título do site). */
@@ -769,9 +768,23 @@ export const instanceConfigSchema = z.strictObject({
     empty: text,
     openLink: text,
     ofUnit: text,
-    create: z.strictObject({ title: text, unitLabel: text, nameLabel: text, descriptionLabel: text, iconLabel: text, button: text }),
-    /** Um por ícone aceito pelo banco. */
-    icons: z.strictObject({ estrela: badgeIconText, trofeu: badgeIconText, fogo: badgeIconText, livro: badgeIconText, megafone: badgeIconText, camera: badgeIconText, coracao: badgeIconText, escudo: badgeIconText }),
+    create: z.strictObject({ title: text, unitLabel: text, nameLabel: text, descriptionLabel: text, button: text }),
+    image: z.strictObject({
+      chooseLabel: text,
+      warning: text,
+      previewLabel: text,
+      previewHint: text,
+      zoomLabel: text,
+      xLabel: text,
+      yLabel: text,
+      rotateLabel: text,
+      rotations: z.strictObject({ "0": text, "90": text, "180": text, "270": text }),
+      shapeLabel: text,
+      shapes: z.strictObject({ quadrada: text, redonda: text }),
+      replaceTitle: text,
+      replaceHint: text,
+      replaceButton: text,
+    }),
     detail: z.strictObject({
       grantHint: text,
       findPeople: text,
@@ -795,8 +808,8 @@ export const instanceConfigSchema = z.strictObject({
       listLink: text,
       outcomes: z.strictObject({ ok: text, reason: text, invalid: text, forbidden: text, duplicate: text, failed: text }),
     }),
-    done: z.strictObject({ created: text, revoked: text }),
-    errors: z.strictObject({ invalid: text, reason: text, forbidden: text, duplicate: text, failed: text }),
+    done: z.strictObject({ created: text, revoked: text, image: text }),
+    errors: z.strictObject({ invalid: text, reason: text, forbidden: text, duplicate: text, failed: text, type: text, large: text, unreadable: text, limit: text }),
   }),
   teams: z.strictObject({
     menuLink: text,

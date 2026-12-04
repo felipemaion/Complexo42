@@ -712,13 +712,24 @@ texto livre: é a trilha de auditoria e a evidência de medalha. O membro comum 
 Escrita só por funções; quem vê, cria, atribui, recusa, entrega e aprova está no ADR 0019 §7. O líder
 (`unit_members.member_role = 'lead'`) passa a mandar nas tarefas da própria equipe, sem virar papel.
 
-### `badges` e `profile_badges` (#34, ADR 0006 §8 e ADR 0007 §3)
+### `badges`, `badge_images` e `profile_badges` (#34, #503, ADR 0006 §8 e ADR 0007 §3)
 `badges` (catálogo): `id`, `scope_unit_id`, `created_by` (nulo se a conta saiu), `name` (2 a 60,
-único na unidade sem diferença de caixa), `description` (até 300), `icon` (lista fechada),
+único na unidade sem diferença de caixa), `description` (até 300),
 `rule_type` (`manual`, `event`, `worked_with`, `milestone`, `attendance`, `mission_completed`,
 `team_mission_completed`, `points_threshold`; por enquanto só `manual` é criada), `last_seq`,
 `created_at`. Regras automáticas, medalha de marco com nome de pessoa e história (#36, #71, #434) e a
 ligação com entregas (#30) ainda não têm coluna.
+
+`badge_images` (1:1, #503): `badge_id`, `image_enc`, `updated_at`. Quem cria a medalha envia JPEG, PNG ou WebP
+de até 2 MB e escolhe zoom, posição, giro e formato; o navegador só sugere o recorte. O servidor confere o tipo
+pelos primeiros bytes e gera um WebP 256x256 sem EXIF nem outro metadado (redonda: cantos transparentes); o
+original não é guardado, então ajustar depois é enviar de novo. A imagem fica no banco (a produção não roda o
+serviço `storage`, ADR 0009), cifrada: não por sigilo, mas para a API não aceitar bytes que não passaram pelo
+reencode. Lê quem lê o catálogo, pela rota `/medalha/<id>` (404 igual para inexistente e sem permissão; medalha
+sem imagem mostra um desenho padrão); grava quem gerencia a medalha (`create_badge`, `set_badge_image`, que grava
+`badge_image_changed` só com ids). 20 envios por hora por pessoa, contando os que falham
+(`app.badge_image_attempts`: quem e quando, apagado depois de uma hora ou com a conta). **A imagem é pública entre
+os membros: sem foto de pessoa nem dado pessoal** (aviso na tela).
 
 `profile_badges` (concedidas): `id`, `profile_id` (cascata com a conta), `badge_id`, `seq` ("você é o
 N-ésimo"; nunca é reaproveitado), `awarded_at`, `awarded_by`, `reason` (3 a 300), `revoked_at`,
@@ -733,7 +744,7 @@ POST, nunca na URL nem em log.
 **No perfil (#37, ADR 0007 §3: "medalhas são visíveis").** A medalha nasce visível; o dono escolhe quais
 mostra e em que ordem (`shown`, `position`; sem grant de `select`, gravadas só por `set_my_award_prefs`),
 em `/perfil/medalhas`. Todo membro ativo vê no perfil de outro membro ativo (`public_profile_badges`) as
-não revogadas e não ocultadas: nome, descrição, ícone, unidade, número, data e justificativa; nunca o
+não revogadas e não ocultadas: nome, descrição, imagem, unidade, número, data e justificativa; nunca o
 motivo de revogação nem quem concedeu. A RLS de `profile_badges` não muda: ocultar vale para o perfil, e
 a coordenação da unidade da medalha continua vendo a concessão. Risco baixo aceito: o número (`seq`) é
 por medalha, então quem reúne os números de uma medalha em muitos perfis nota que falta um, o que indica
