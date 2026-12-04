@@ -8,6 +8,9 @@ const securityHeaders = [
   { key: "X-Frame-Options", value: "DENY" },
   { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
   { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },
+  // Nenhum outro site embute recurso do app por <img>/<script> sem CORS (#465, ZAP 90004). Não afeta o que o app
+  // carrega de fora: o Turnstile segue com o cabeçalho da Cloudflare.
+  { key: "Cross-Origin-Resource-Policy", value: "same-origin" },
   // 180 dias, sem includeSubDomains nem preload: reversível se um subdomínio ficar sem HTTPS.
   { key: "Strict-Transport-Security", value: "max-age=15552000" },
 ] as const;
