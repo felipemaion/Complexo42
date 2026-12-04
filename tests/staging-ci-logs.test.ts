@@ -111,6 +111,49 @@ describe("scripts/staging-ci.sh despeja os logs na falha", () => {
     expect(mostra).toMatch(/auth-1[^\n]*grep -iE/);
   });
 
+  // #457: o "container c42stg-kong-1 is unhealthy" não dizia por quê. A saída do healthcheck diz.
+  it("mostra a saída do healthcheck de quem não está saudável, pelo filtro", () => {
+    expect(mostra).toMatch(/State\.Health\.Log/);
+    expect(mostra).toMatch(/--- saúde[^\n]*---/);
+    const saude = mostra.slice(mostra.indexOf("--- saúde"));
+    expect(saude.slice(0, saude.indexOf("echo \"---", 10))).toMatch(/\| *filtra/);
+    // Container saudável não imprime nada: nem linha em branco (visto no CI do #504).
+    expect(saude.slice(0, saude.indexOf("echo \"---", 10))).toMatch(/sed '\/\^\[\[:space:\]\]\*\$\/d'/);
+  });
+
+  // Revisão do #504: cortar antes de filtrar pode deixar meio JWT sem o ponto, que o filtro não reconhece.
+  it("na saúde, filtra antes de cortar: o corte nunca deixa meio token sem máscara", () => {
+    const saude = mostra.slice(mostra.indexOf("--- saúde"), mostra.indexOf("echo \"---", mostra.indexOf("--- saúde") + 10));
+    expect(saude).toMatch(/\| *filtra *\| *cut -c1-300/);
+    expect(saude).not.toMatch(/cut -c1-300 *\| *filtra/);
+    const jwt = ["eyJ" + "falsocab".padEnd(40, "0"), "eyJ" + "falsocorpo".padEnd(40, "0"), "falsoassin".padEnd(20, "0")].join(".");
+    const prefixo = `${"x".repeat(280)} Authorization `;
+    const linha = `${prefixo}${jwt}`;
+    const sobra = jwt.slice(0, 300 - prefixo.length); // o que o corte deixa do JWT: "eyJfa", sem ponto
+    const corta = (ordem: string) =>
+      execFileSync("bash", ["-c", ordem], { input: `${linha}\n`, encoding: "utf8" });
+    // Cortar primeiro: sobra "eyJfa..." sem ponto, que passa pelo filtro.
+    expect(corta("cut -c1-300 | bash scripts/staging-ci/filtra-log.sh")).toContain(sobra);
+    // Filtrar primeiro: o JWT inteiro vira ***jwt antes do corte.
+    const certo = corta("bash scripts/staging-ci/filtra-log.sh | cut -c1-300");
+    expect(certo).not.toContain(sobra);
+    expect(certo).toContain(`${prefixo}***`);
+  });
+
+  it("banco e rest também passam pelo filtro", () => {
+    expect(mostra).toMatch(/docker logs[^\n]*\$DB[^\n]*\| *filtra/);
+    expect(mostra).toMatch(/docker logs[^\n]*rest-1[^\n]*\| *filtra/);
+  });
+
+  // Falha em qualquer etapa (Mailpit, migrations, proxy, contas...) despeja os logs uma vez, antes da limpeza.
+  it("falha em qualquer etapa despeja os logs uma vez, sem retry", () => {
+    expect(mostra).toMatch(/: > "\$LOGS_MOSTRADOS"/);
+    const depois = script.slice(script.indexOf("( set -e; monta_e_testa )"));
+    expect(depois).toMatch(/if \[ "\$rc" != 0 \] && \[ ! -e "\$LOGS_MOSTRADOS" \]; then[^\n]*\n[^\n]*mostra_logs/);
+    expect(depois.indexOf("mostra_logs")).toBeLessThan(depois.indexOf("exit \"$rc\""));
+    expect(script).not.toMatch(/monta_e_testa[^\n]*\|\|[^\n]*monta_e_testa/);
+  });
+
   it("a subida do Supabase mostra os logs quando falha", () => {
     expect(script).toMatch(/sb up -d --wait --wait-timeout 300 db auth rest kong \|\| \{[^}]*mostra_logs; return 1; \}/);
   });
