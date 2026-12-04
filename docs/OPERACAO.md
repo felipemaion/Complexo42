@@ -817,6 +817,20 @@ servidor executa e mede):
 Voltar atrás: apagar as quatro chaves `GOTRUE_PASSWORD_*` e `GOTRUE_SECURITY_UPDATE_PASSWORD_*`
 volta aos padrões do GoTrue; as senhas já criadas continuam valendo.
 
+## Ambiente de testes (#82)
+
+Staging e produção rodam a mesma imagem. No `secrets/env` do **staging**, ponha
+`AMBIENTE_DE_TESTES=1`, confirme que o `docker-compose.app.yml` instalado repassa
+a variável (o deploy não sincroniza esse arquivo) e recrie o app. Ligada, toda
+página mostra a faixa "AMBIENTE DE TESTES — dados fictícios", `/robots.txt`
+proíbe tudo e as respostas do app levam `X-Robots-Tag: noindex, nofollow`
+(arquivos estáticos ficam só com o `robots.txt`). Em produção ela fica vazia.
+Para conferir: `curl -sI https://<staging>/entrar | grep -i x-robots-tag` e
+`curl -s https://<staging>/robots.txt`.
+
+Com a Cloudflare na frente, confira o `robots.txt` pelo endereço público: se a
+zona tiver `robots.txt` gerenciado, o dela aparece junto com o do app.
+
 ## Cloudflare Turnstile no login por e-mail (#116)
 
 O formulário "Receber link por e-mail" de `/entrar` tem o widget do Turnstile

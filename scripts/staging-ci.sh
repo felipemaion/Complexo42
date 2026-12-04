@@ -129,6 +129,8 @@ monta_e_testa() {
   define APP_ALIAS "$PROJ-app"
   define SUPABASE_NETWORK "${PROJ}_interna"
   define QUESTIONNAIRE_PATH /app/questionario/questionnaire.json
+  # Como no staging de verdade (#82): o e2e/staging.spec.ts confere a faixa e o noindex.
+  define AMBIENTE_DE_TESTES 1
   # Google com credencial de mentira (#86): o teste só segue a navegação até o accounts.google.com,
   # passando pelo proxy e pelo kong.yml (sem CORS); nada sai para o Google de verdade.
   define GOOGLE_ENABLED true
