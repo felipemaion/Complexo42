@@ -495,8 +495,8 @@ PostgREST põem sozinhos (os dois liberam qualquer origem). Mudou o `kong.yml` o
 
 ## Borda: Cloudflare e proxy (#86)
 
-O que o repositório confere sozinho (`scripts/check-headers.sh <url>`, no staging
-de mentira e depois do deploy): CSP com nonce e `form-action` só na cadeia do login
+O que o repositório confere sozinho (`scripts/check-headers.sh <url> <staging|production>`, no staging
+de mentira e depois do deploy): `X-Robots-Tag` com `noindex` e a faixa do ambiente de testes no staging, nenhum dos dois na produção (#82), CSP com nonce e `form-action` só na cadeia do login
 com Google (#465), `Permissions-Policy`, `Cross-Origin-Resource-Policy` e `Cross-Origin-Opener-Policy` `same-origin` (sem COEP, pelo Turnstile), HSTS, os
 cookies (`HttpOnly`, `SameSite=Lax`, `Secure`), nenhum CORS em `/auth/v1` e
 nenhum 200 em `/.env`, `/.git`, `/wp-*` e `/phpmyadmin`. No app, os limites das
@@ -830,7 +830,10 @@ página mostra a faixa "AMBIENTE DE TESTES — dados fictícios", `/robots.txt`
 proíbe tudo e as respostas do app levam `X-Robots-Tag: noindex, nofollow`
 (arquivos estáticos ficam só com o `robots.txt`). Em produção ela fica vazia.
 Para conferir: `curl -sI https://<staging>/entrar | grep -i x-robots-tag` e
-`curl -s https://<staging>/robots.txt`.
+`curl -s https://<staging>/robots.txt`. O check-headers do deploy confere o
+cabeçalho (todas as linhas do `X-Robots-Tag`) e a faixa no HTML de `/entrar`, pelo
+atributo `data-ambiente="testes"` do `<aside>`: reprova o staging sem `noindex` ou
+sem a faixa, e a produção com qualquer um dos dois.
 
 Com a Cloudflare na frente, confira o `robots.txt` pelo endereço público: se a
 zona tiver `robots.txt` gerenciado, o dela aparece junto com o do app.
@@ -878,7 +881,7 @@ sem recarregar, e aí vale a CSP da página anterior.
 | Diretiva | Origem |
 |---|---|
 | `script-src` | `'self'`, o nonce, `'strict-dynamic'` e `https://challenges.cloudflare.com` |
-| `frame-src` | `https://challenges.cloudflare.com` |
+| `frame-src` | `https://challenges.cloudflare.com https://www.youtube-nocookie.com` (Turnstile e a lista fechada das prévias do portfólio, `EMBED_ORIGINS`, #70) |
 | `connect-src` | `'self'` (o navegador nunca fala direto com o Supabase) |
 
 A chamada ao siteverify parte do servidor, não do navegador, então não entra
@@ -1327,6 +1330,21 @@ config) precisam ser **do root e não graváveis por grupo ou outros**; o
 escreve no diretório de deploy escala para root trocando um arquivo. As
 conferências e o `PATH` fixo valem **só quando o processo é root** — fora
 disso não há privilégio para escalar, e é assim que o teste roda.
+
+### Limpeza das imagens antigas (#85)
+
+Depois de um deploy **saudável**, o `deploy.sh` remove as imagens antigas do
+repositório do app (`IMAGEM`, nome exato) e mantém duas: a **atual** e a
+**anterior**, que é o destino da volta atrás. Deploy que voltou atrás não limpa
+nada.
+
+- Sem `docker image prune`: ele não filtra por repositório (só `label` e
+  `until`), e o `-a` apagaria também a anterior. A remoção é `docker rmi <ID>`,
+  sem `--force`, então imagem em uso por algum container fica.
+- Falha fechado: sem o ID da atual ou da anterior, ou sem a lista de imagens,
+  não remove nada.
+- Nada na limpeza derruba o deploy. O log diz quantas imagens removeu e avisa
+  quando alguma ficou.
 
 ### Instalação no servidor
 
