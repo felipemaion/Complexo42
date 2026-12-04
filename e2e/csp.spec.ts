@@ -73,4 +73,69 @@ test.describe("CSP com nonce (#152)", () => {
       expect(await violations(), path).toEqual([]);
     }
   });
+
+  // #465: form-action vale também para os redirecionamentos de um envio. O botão do Google é um <form method=get>
+  // que passa por /auth/google (302) e pelo /auth/v1/authorize (302) até o Google: a cadeia inteira tem de passar.
+  test("Google: o envio do formulário segue a cadeia até o Google sem violar o form-action", async ({ page }) => {
+    test.skip(Boolean(process.env.E2E_LIVE_SUPABASE_URL), "usa o endereço fictício do Auth");
+    // Arrange: o Auth fictício responde como o GoTrue (302 ao Google); o Google é uma página falsa.
+    await page.route("http://127.0.0.1:9/auth/v1/authorize**", (route) =>
+      route.fulfill({ status: 302, headers: { location: "https://accounts.google.com/o/oauth2/auth?client_id=e2e" } }),
+    );
+    await page.route("https://accounts.google.com/**", (route) =>
+      route.fulfill({ contentType: "text/html", body: "<p>google falso</p>" }),
+    );
+    await page.goto("/entrar");
+
+    // Act
+    await page.getByRole("button", { name: "Entrar com Google" }).click();
+
+    // Assert
+    await expect(page.getByText("google falso")).toBeVisible();
+    expect(page.url()).toMatch(/^https:\/\/accounts\.google\.com\//);
+  });
+
+  test("Google: form-action barra um redirecionamento para fora da cadeia", async ({ page }) => {
+    test.skip(Boolean(process.env.E2E_LIVE_SUPABASE_URL), "usa o endereço fictício do Auth");
+    // Arrange: um Auth adulterado mandaria a outro site; o navegador tem de recusar.
+    await page.route("http://127.0.0.1:9/auth/v1/authorize**", (route) =>
+      route.fulfill({ status: 302, headers: { location: "https://outro.exemplo.invalid/roubo" } }),
+    );
+    let saiu = false;
+    await page.route("https://outro.exemplo.invalid/**", (route) => {
+      saiu = true;
+      return route.fulfill({ contentType: "text/html", body: "<p>fora</p>" });
+    });
+    await page.goto("/entrar");
+
+    // Act
+    await page.getByRole("button", { name: "Entrar com Google" }).click();
+    await page.waitForTimeout(1500);
+
+    // Assert
+    expect(saiu).toBe(false);
+    await expect(page.getByText("fora")).toHaveCount(0);
+  });
+
+  // #465: Cross-Origin-Resource-Policy: same-origin não pode quebrar o que a página carrega.
+  test("CORP same-origin: imagens, fontes e o Turnstile carregam", async ({ page }) => {
+    await page.route(`${TURNSTILE}/turnstile/v0/api.js**`, (route) =>
+      route.fulfill({ contentType: "text/javascript", body: "window.turnstile = { render() { return 'w1'; }, remove() {} };" }),
+    );
+    const falhas: string[] = [];
+    page.on("requestfailed", (r) => falhas.push(`${r.url()} ${r.failure()?.errorText ?? ""}`));
+    for (const path of ["/", "/entrar"]) {
+      const response = await page.goto(path);
+      await page.waitForLoadState("networkidle");
+      expect(response?.headers()["cross-origin-resource-policy"], path).toBe("same-origin");
+      const imagens = await page.locator("img").evaluateAll((els) =>
+        (els as HTMLImageElement[]).map((img) => ({ src: img.currentSrc, ok: img.complete && img.naturalWidth > 0 })),
+      );
+      for (const img of imagens) expect(img.ok, `${path} ${img.src}`).toBe(true);
+      expect(await page.evaluate(() => document.fonts.status), path).toBe("loaded");
+      const fontes = await page.evaluate(() => [...document.fonts].filter((f) => f.status === "error").map((f) => f.family));
+      expect(fontes, path).toEqual([]);
+    }
+    expect(falhas.filter((f) => !f.includes("127.0.0.1:9"))).toEqual([]);
+  });
 });

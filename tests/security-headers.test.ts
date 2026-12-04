@@ -43,14 +43,43 @@ describe("cabeçalhos de segurança", () => {
     expect(maxAgeSeconds).toBeGreaterThanOrEqual(15_552_000);
   });
 
+  // #465: nenhum outro site embute recurso do app (imagem, script, fonte) por <img>/<script> sem CORS. O ZAP
+  // apontava o 90004. Não afeta o que o app carrega de fora (o Turnstile segue com o CORP da Cloudflare).
+  it("só o próprio site carrega recursos do app (Cross-Origin-Resource-Policy)", async () => {
+    expect((await headersOfAllRoutes())["Cross-Origin-Resource-Policy"]).toBe("same-origin");
+  });
+
   it("não anunciam o framework", () => {
     expect(nextConfig.poweredByHeader).toBe(false);
   });
 });
 
 describe("CSP com nonce no proxy (#152)", () => {
+  const ambiente = { ...process.env };
   afterEach(() => {
     delete process.env.CSP_REPORT_ONLY;
+    for (const k of ["SUPABASE_URL", "SUPABASE_PUBLIC_URL", "SITE_URL", "SUPABASE_ANON_KEY"]) {
+      if (ambiente[k] === undefined) delete process.env[k];
+      else process.env[k] = ambiente[k];
+    }
+  });
+
+  // #465: no staging e na produção o Auth público é o próprio site (SUPABASE_PUBLIC_URL = SITE_URL); em
+  // desenvolvimento e nos testes, outra porta.
+  it("form-action leva a origem do Auth público só quando ela não é a do site", async () => {
+    // Chave anon de mentira, montada aqui (formato de JWT com role anon, sem assinatura válida).
+    process.env.SUPABASE_ANON_KEY = ["eyJhbGciOiJIUzI1NiJ9", Buffer.from('{"role":"anon"}').toString("base64url"), "teste"].join(".");
+    process.env.SITE_URL = "https://app.exemplo.invalid";
+    process.env.SUPABASE_URL = "http://kong:8000";
+    process.env.SUPABASE_PUBLIC_URL = "https://app.exemplo.invalid";
+    const mesma = (await proxy(new NextRequest("http://127.0.0.1/entrar"))).headers.get("Content-Security-Policy") ?? "";
+    expect(mesma).toMatch(/form-action 'self' https:\/\/accounts\.google\.com(;|$)/);
+
+    delete process.env.SUPABASE_PUBLIC_URL;
+    process.env.SITE_URL = "http://127.0.0.1:3000";
+    process.env.SUPABASE_URL = "http://127.0.0.1:54321/";
+    const outra = (await proxy(new NextRequest("http://127.0.0.1/entrar"))).headers.get("Content-Security-Policy") ?? "";
+    expect(outra).toMatch(/form-action 'self' http:\/\/127\.0\.0\.1:54321 https:\/\/accounts\.google\.com(;|$)/);
   });
 
   it("não é fixa no next.config: vem do proxy, com nonce novo a cada requisição, até no redirecionamento", async () => {
