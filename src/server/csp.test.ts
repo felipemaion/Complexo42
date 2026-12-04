@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildCsp, CSP_HEADER, CSP_REPORT_ONLY_HEADER, cspHeaderName, newNonce } from "./csp";
+import { buildCsp, CSP_HEADER, CSP_REPORT_ONLY_HEADER, cspHeaderName, EMBED_ORIGINS, newNonce } from "./csp";
 
 // Contrato da CSP (#152): o que o proxy manda em toda página.
 const directives = (csp: string) =>
@@ -43,6 +43,18 @@ describe("CSP com nonce (#152)", () => {
     expect(csp["connect-src"]).toEqual(["'self'"]);
   });
 
+  // #70: prévia incorporada do portfólio só de domínios em lista fechada (ADR 0007 §5). Instagram e TikTok seguem
+  // "a confirmar" e ficam de fora até alguém decidir.
+  it("frame-src: o Turnstile e a lista fechada das prévias, nada além", () => {
+    expect(EMBED_ORIGINS).toEqual(["https://www.youtube-nocookie.com"]);
+    const frames = directives(buildCsp(base))["frame-src"] ?? [];
+    expect(frames).toEqual([TURNSTILE, ...EMBED_ORIGINS]);
+    for (const origem of frames) expect(origem, origem).toMatch(/^https:\/\/[a-z0-9.-]+$/);
+    for (const largo of ["*", "https:", "data:", "blob:", "'self'", "https://www.youtube.com", "https://youtube.com"]) {
+      expect(frames, largo).not.toContain(largo);
+    }
+  });
+
   it("Turnstile em toda página e só ele como frame: /entrar também abre sem recarregar, com a CSP da página anterior", () => {
     // Arrange: redirect de server action (excluir conta, trocar senha, sessão vencida) leva a /entrar
     // por navegação no cliente; o navegador mantém a CSP do documento em que a pessoa estava.
@@ -50,7 +62,7 @@ describe("CSP com nonce (#152)", () => {
     const csp = directives(buildCsp(base));
 
     // Assert
-    expect(csp["frame-src"]).toEqual([TURNSTILE]);
+    expect(csp["frame-src"]).toContain(TURNSTILE);
     expect(csp["script-src"]).toContain(TURNSTILE);
   });
 

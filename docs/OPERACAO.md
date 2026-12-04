@@ -878,7 +878,7 @@ sem recarregar, e aí vale a CSP da página anterior.
 | Diretiva | Origem |
 |---|---|
 | `script-src` | `'self'`, o nonce, `'strict-dynamic'` e `https://challenges.cloudflare.com` |
-| `frame-src` | `https://challenges.cloudflare.com` |
+| `frame-src` | `https://challenges.cloudflare.com https://www.youtube-nocookie.com` (Turnstile e a lista fechada das prévias do portfólio, `EMBED_ORIGINS`, #70) |
 | `connect-src` | `'self'` (o navegador nunca fala direto com o Supabase) |
 
 A chamada ao siteverify parte do servidor, não do navegador, então não entra
