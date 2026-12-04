@@ -28,11 +28,13 @@ const testOnlySecrets = Object.fromEntries(
     .map((name) => [name, undefined]),
 ) as unknown as Record<string, string>;
 
+const VOLUME_SPEC = "**/seed-volume-live.spec.ts";
+/** Os specs que abrem ou fecham a janela de troca de casa (tests/e2e-config.test.ts confere a lista). */
+const WINDOW_SPECS = ["**/house-live.spec.ts", "**/questionnaire-coordination-live.spec.ts"];
+
 export default defineConfig({
   testDir: "./e2e",
   testMatch: "**/*.spec.ts",
-  // Só roda contra o staging de mentira, pelo playwright.staging.config.ts (scripts/staging-ci.sh, #319).
-  testIgnore: "**/staging.spec.ts",
   fullyParallel: true,
   forbidOnly: isCI,
   retries: isCI ? 2 : 0,
@@ -44,7 +46,15 @@ export default defineConfig({
     trace: "retain-on-failure",
     screenshot: "only-on-failure",
   },
-  projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
+  // O seed em volume (#74) põe 2.000 perfis no banco e relê o catálogo: roda sozinho, depois de todo o resto, e limpa o
+  // que criou (#467). Para rodar só ele: `npm run test:e2e -- seed-volume-live --no-deps`.
+  // staging.spec.ts só roda contra o staging de mentira, pelo playwright.staging.config.ts (scripts/staging-ci.sh, #319).
+  projects: [
+    { name: "chromium", testIgnore: ["**/staging.spec.ts", VOLUME_SPEC, ...WINDOW_SPECS], use: { ...devices["Desktop Chrome"] } },
+    // A janela de troca é um estado único do banco (ADR 0016): um worker só para quem a abre ou fecha (#475).
+    { name: "janela", testMatch: WINDOW_SPECS, workers: 1, use: { ...devices["Desktop Chrome"] } },
+    { name: "volume", testMatch: VOLUME_SPEC, dependencies: ["chromium", "janela"], use: { ...devices["Desktop Chrome"] } },
+  ],
   // Build de produção, igual ao que vai para o servidor (next build + next start).
   webServer: {
     command: `npm run build && npm run start -- --hostname 127.0.0.1 --port ${PORT}`,

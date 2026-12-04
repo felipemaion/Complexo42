@@ -39,5 +39,6 @@ export function batchRanges(count: number, size?: number): [number, number][];
 export function copyField(value: string | number | null): string;
 export function buildBatchSql(people: readonly VolumePerson[], options: { crypto: VolumeCrypto; consentVersion: string }): Promise<string>;
 export function cleanSql(): string;
+export function teamWorkSql(): string;
 export function nonFictionalAccountsSql(): string;
 export const catalogSql: { municipalities: string; skills: string; houses: string; teams: string; districts: string };

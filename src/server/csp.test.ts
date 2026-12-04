@@ -54,6 +54,47 @@ describe("CSP com nonce (#152)", () => {
     expect(csp["script-src"]).toContain(TURNSTILE);
   });
 
+  // #465: form-action fecha o envio de formulário (e os redirecionamentos dele) à cadeia do login com Google:
+  // /auth/google (próprio site) -> <Auth público>/auth/v1/authorize -> accounts.google.com.
+  it("form-action só no próprio site e no Google, e no Auth público quando ele é outra origem", () => {
+    expect(directives(buildCsp(base))["form-action"]).toEqual(["'self'", "https://accounts.google.com"]);
+    expect(directives(buildCsp({ ...base, authOrigin: "http://127.0.0.1:54321" }))["form-action"]).toEqual([
+      "'self'",
+      "http://127.0.0.1:54321",
+      "https://accounts.google.com",
+    ]);
+  });
+
+  it("form-action nunca aceita esquema inteiro nem curinga, e recusa origem do Auth malformada", () => {
+    const valores = directives(buildCsp({ ...base, authOrigin: "https://auth.exemplo.invalid" }))["form-action"] ?? [];
+    for (const v of valores) expect(v).not.toMatch(/^(https?:|\*)$|\*/);
+    for (const ruim of ["https://a.invalid; script-src *", "https://a.invalid/caminho", "javascript:x", "*"]) {
+      expect(() => buildCsp({ ...base, authOrigin: ruim }), ruim).toThrow("csp_auth_origin_invalid");
+    }
+  });
+
+  it("origem do Auth com IPv6 entre colchetes ou host com _ (nome de serviço do Docker) é aceita", () => {
+    for (const origem of ["http://[::1]:54321", "http://[2001:db8::1]", "http://supabase_kong:8000", "https://a-b.c_d.invalid"]) {
+      expect(directives(buildCsp({ ...base, authOrigin: origem }))["form-action"], origem).toContain(origem);
+    }
+  });
+
+  it("em desenvolvimento, origem do Auth ruim não derruba a página: registra e fica só com 'self' e o Google", () => {
+    const erros: unknown[][] = [];
+    const original = console.error;
+    console.error = (...args: unknown[]) => void erros.push(args);
+    try {
+      const csp = directives(buildCsp({ ...base, isDev: true, authOrigin: "https://a.invalid; script-src *" }));
+      expect(csp["form-action"]).toEqual(["'self'", "https://accounts.google.com"]);
+      expect(csp["script-src"]).not.toContain("*");
+      expect(String(erros[0]?.[0])).toContain("csp_auth_origin_invalid");
+    } finally {
+      console.error = original;
+    }
+    // Fora de desenvolvimento continua recusando.
+    expect(() => buildCsp({ ...base, isDev: false, authOrigin: "https://a.invalid; script-src *" })).toThrow("csp_auth_origin_invalid");
+  });
+
   it("upgrade-insecure-requests só com HTTPS (em http local quebraria os recursos)", () => {
     expect(buildCsp(base)).toContain("upgrade-insecure-requests");
     expect(buildCsp({ ...base, isHttps: false })).not.toContain("upgrade-insecure-requests");

@@ -149,3 +149,74 @@ jobs:
           case "$SITE_URL" in https://?*) ;; *) echo "::error::o secret SITE_URL tem de começar com https://"; exit 1 ;; esac
           curl -fsSL --max-time 30 "$SCRIPT_URL" -o "$RUNNER_TEMP/check-headers.sh"
           bash "$RUNNER_TEMP/check-headers.sh" "$SITE_URL"
+
+  # ZAP baseline (só passivo) contra o STAGING depois do deploy (#157, docs/TESTES.md §4). Nunca contra a
+  # produção: o job só existe para ambiente == staging e lê o alvo do secret SITE_URL do environment staging.
+  # Antes de varrer, confere que o alvo responde como o staging que acabou de receber esta imagem (o commit do
+  # healthz bate com a tag). O spider não envia formulário (o POST de /entrar manda e-mail e cai no rate limit
+  # da Cloudflare) e fica fora do /auth/v1 (rate limit e redirecionamento para o Google). Nenhum artefato: o
+  # repositório é público e qualquer conta baixaria o relatório. Só o resumo (id, risco, nome, contagem) vai ao log
+  # e ao step summary; a evidência completa se obtém rodando o mesmo comando localmente. Quem reprova é o
+  # scripts/zap-avalia.sh, com as exceções justificadas de security/zap-excecoes.tsv do mesmo commit (baixados
+  # sem checkout e sem token, como o check-headers).
+  zap:
+    name: ZAP baseline no staging
+    needs: implantar
+    if: inputs.ambiente == 'staging'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: staging
+    # Um deploy novo cancela a varredura do anterior: ela confere o commit e falharia contra a imagem nova.
+    concurrency:
+      group: zap-staging
+      cancel-in-progress: true
+    env:
+      # ghcr.io/zaproxy/zaproxy:stable de 27/11/2026, índice multiarquitetura.
+      ZAP_IMAGEM: ghcr.io/zaproxy/zaproxy@sha256:d0fa70b1d435b883ed66ab97f8b50a5406dc75e9fbaeef80a8884293c8f9437c
+      RAW: https://raw.githubusercontent.com/${{ github.repository }}/${{ github.sha }}
+    steps:
+      - name: O alvo responde como o staging deste deploy
+        env:
+          SITE_URL: ${{ secrets.SITE_URL }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          set -euo pipefail
+          [ -n "$SITE_URL" ] || { echo "::error::falta o secret SITE_URL no environment staging"; exit 1; }
+          host=${SITE_URL#*://}; host=${host%%/*}; host=${host%%:*}
+          echo "::add-mask::$SITE_URL"; echo "::add-mask::${SITE_URL%/}"; echo "::add-mask::$host"
+          case "$SITE_URL" in https://?*) ;; *) echo "::error::o secret SITE_URL tem de começar com https://"; exit 1 ;; esac
+          # A imagem implantada é a da tag sha-<hex>; num deploy manual de outra tag, vale a tag, não o commit do workflow.
+          if [[ $TAG =~ ^sha-([0-9a-f]{7,40})$ ]]; then esperado=${BASH_REMATCH[1]}; else esperado=$GITHUB_SHA; fi
+          esperado=${esperado:0:12}
+          commit=$(curl -s --max-time 20 "${SITE_URL%/}/api/healthz" | jq -r '.version.commit // empty' 2>/dev/null || true)
+          if [ "${commit:0:${#esperado}}" != "$esperado" ]; then
+            echo "::error::o alvo não responde como o staging deste deploy (commit '${commit:-nenhum}', esperado $esperado): o ZAP não roda"
+            exit 1
+          fi
+          echo "alvo confirmado: staging com o commit $commit"
+
+      - name: ZAP baseline (passivo)
+        env:
+          SITE_URL: ${{ secrets.SITE_URL }}
+        run: |
+          set -euo pipefail
+          host=${SITE_URL#*://}; host=${host%%/*}; host=${host%%:*}
+          echo "::add-mask::$SITE_URL"; echo "::add-mask::${SITE_URL%/}"; echo "::add-mask::$host"
+          mkdir -p "$RUNNER_TEMP/zap" && chmod 777 "$RUNNER_TEMP/zap"
+          # -s: sem as URLs de exemplo na saída; -I: os avisos não decidem, quem decide é o zap-avalia.sh.
+          # --autooff: com o Automation Framework (o padrão), o spider ignora o -config e ENVIA os formulários
+          # (medido no staging de mentira: POST /entrar); sem ele, nenhum POST e nada em /auth/v1.
+          codigo=0
+          docker run --rm -v "$RUNNER_TEMP/zap:/zap/wrk:rw" "$ZAP_IMAGEM" zap-baseline.py --autooff \
+            -t "${SITE_URL%/}" -m 1 -s -I -J zap.json \
+            -z "-config spider.postform=false -config spider.processform=false -config globalexcludeurl.url_list.url(0).regex=.*/auth/v1/.* -config globalexcludeurl.url_list.url(0).description=auth -config globalexcludeurl.url_list.url(0).enabled=true" \
+            || codigo=$?
+          echo "zap-baseline saiu com $codigo"
+          [ -s "$RUNNER_TEMP/zap/zap.json" ] || { echo "::error::o ZAP não gerou o relatório"; exit 1; }
+
+      - name: Alerta médio ou alto sem exceção justificada reprova
+        run: |
+          set -euo pipefail
+          curl -fsSL --max-time 30 "$RAW/scripts/zap-avalia.sh" -o "$RUNNER_TEMP/zap-avalia.sh"
+          curl -fsSL --max-time 30 "$RAW/security/zap-excecoes.tsv" -o "$RUNNER_TEMP/zap-excecoes.tsv"
+          bash "$RUNNER_TEMP/zap-avalia.sh" "$RUNNER_TEMP/zap/zap.json" "$RUNNER_TEMP/zap-excecoes.tsv"
