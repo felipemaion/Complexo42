@@ -1,14 +1,20 @@
 #!/usr/bin/env bash
 # Confere os cabeçalhos de segurança de um ambiente publicado (#86), de fora, como o navegador vê.
-# Uso: scripts/check-headers.sh https://<domínio>
+# Uso: scripts/check-headers.sh https://<domínio> <staging|production>
+# O ambiente decide o X-Robots-Tag (#82): o staging (AMBIENTE_DE_TESTES=1) leva noindex, a produção nunca.
 # Roda no "staging de mentira" (scripts/staging-ci.sh) e, depois do deploy, contra o staging de verdade.
 # Fora da imagem (scripts/ está no .dockerignore): mudar este arquivo não exige reinstalar o deploy.sh.
 # Sai com 1 se algum item falhar; cada linha diz o que foi conferido.
 # Nenhuma linha leva o host (#376): o log do Actions é público. Por isso o curl roda sem -S e as
 # mensagens citam só o caminho.
 set -u
-site=${1:?uso: check-headers.sh <url do site>}
+site=${1:?uso: check-headers.sh <url do site> <staging|production>}
 site=${site%/}
+ambiente=${2:-}
+case "$ambiente" in
+  staging | production) ;;
+  *) echo "uso: check-headers.sh <url do site> <staging|production>"; exit 2 ;;
+esac
 falhou=0
 ok() { echo "ok: $1"; }
 erro() { echo "ERRO: $1"; falhou=1; }
@@ -23,6 +29,15 @@ nonce() { printf '%s' "$1" | grep -oE "'nonce-[^']+'" | head -n1; }
 
 pagina=$(cabecalhos "$site/entrar")
 [ -n "$pagina" ] || { echo "ERRO: /entrar não respondeu"; exit 1; }
+
+# #82: noindex só fora da produção. Comparação sem caixa: NOINDEX também tira a página da busca.
+robots=$(printf '%s\n' "$pagina" | valor x-robots-tag | tr '[:upper:]' '[:lower:]')
+case "$ambiente:$robots" in
+  staging:*noindex*) ok "staging com X-Robots-Tag $robots" ;;
+  staging:*) erro "staging sem X-Robots-Tag noindex (AMBIENTE_DE_TESTES=1 no servidor?)" ;;
+  production:*noindex*) erro "produção com X-Robots-Tag noindex: o site sairia da busca (AMBIENTE_DE_TESTES ligado?)" ;;
+  production:*) ok "produção sem X-Robots-Tag noindex" ;;
+esac
 
 csp=$(printf '%s\n' "$pagina" | valor content-security-policy)
 if [ -z "$csp" ]; then

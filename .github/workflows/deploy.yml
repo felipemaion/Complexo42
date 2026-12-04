@@ -148,7 +148,7 @@ jobs:
           echo "::add-mask::$SITE_URL"; echo "::add-mask::$host"
           case "$SITE_URL" in https://?*) ;; *) echo "::error::o secret SITE_URL tem de começar com https://"; exit 1 ;; esac
           curl -fsSL --max-time 30 "$SCRIPT_URL" -o "$RUNNER_TEMP/check-headers.sh"
-          bash "$RUNNER_TEMP/check-headers.sh" "$SITE_URL"
+          bash "$RUNNER_TEMP/check-headers.sh" "$SITE_URL" "$AMBIENTE"
 
   # ZAP baseline (só passivo) contra o STAGING depois do deploy (#157, docs/TESTES.md §4). Nunca contra a
   # produção: o job só existe para ambiente == staging e lê o alvo do secret SITE_URL do environment staging.
