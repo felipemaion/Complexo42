@@ -16,7 +16,7 @@ de regiões diferentes podem estar no mesmo núcleo. Ele funciona como núcleo d
 tarefas públicas**: reuniões periódicas, estudo e tarefas práticas no bairro ou na cidade (por
 exemplo, recuperar uma praça).
 
-O núcleo não é turma nem equipe (`unit`), e **não é casa**: a casa é um grupo da Academia, e o
+O núcleo não é equipe (`unit`), e **não é casa**: a casa é um grupo da Academia, e o
 núcleo é outro conceito, com hierarquia interna. Os dois são independentes e não têm vínculo
 entre si.
 
@@ -144,7 +144,7 @@ circle_attendance(meeting_id, profile_id, registered_by)          -- só quem es
   `team`, publicada com escopo que o alcance: nacional, ou a unidade do `municipality_code`
   dele e acima. Sem município, só as nacionais.
 - **Validação:** quem tem escopo sobre a missão (monitor ou gestor). **Quem está no núcleo não
-  valida as entregas dele** (ADR 0006 §4). O núcleo **não entra no placar de turmas** (ADR 0006
+  valida as entregas dele** (ADR 0006 §4). O núcleo **não entra no placar de equipes** (ADR 0006
   §6) até decisão [?] (pergunta 93).
 - **Sem localização das pessoas.** A pessoa, por causa do núcleo, nunca ganha local novo. Nada
   de mapa nem de endereço de reunião. A conversa continua no WhatsApp (ADR 0006 §5).
@@ -170,7 +170,7 @@ circle_attendance(meeting_id, profile_id, registered_by)          -- só quem es
 |---|---|---|
 | 91 | Quem cria núcleos de topo e designa o primeiro coordenador? | `manager` da raiz |
 | 92 | Para pedir um subnúcleo, é preciso ser membro do núcleo pai? | Não |
-| 93 | Núcleos entram em algum placar (de núcleos ou de turmas)? | Não |
+| 93 | Núcleos entram em algum placar (de núcleos ou de equipes)? | Não |
 
 **Respondidas pelo gestor em 2026-11-27:** entrada num subnúcleo só pelo coordenador dele, e os
 de cima podem remover (§3, §5); contato só para o topo (§5); entrada por link de pedido, sem

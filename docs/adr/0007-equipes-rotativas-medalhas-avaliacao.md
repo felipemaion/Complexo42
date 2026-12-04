@@ -37,7 +37,7 @@ Na reunião de kickoff, o stakeholder explicou o uso esperado depois da Academia
 
 ### 2. Equipes rotativas e histórico
 
-- Uma pessoa está em **uma equipe por vez** (igual à turma no ADR 0006).
+- Uma pessoa está em **uma equipe por vez** (ADR 0006 §2).
 - `unit_members` ganha `left_at` e `left_reason`. Mover alguém **encerra** o vínculo
   anterior em vez de apagá-lo. O conjunto de vínculos encerrados é o **histórico** da pessoa
   ("trabalhou na equipe de X de março a julho").

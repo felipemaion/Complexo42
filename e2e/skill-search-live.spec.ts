@@ -111,6 +111,8 @@ test("a nacional busca por habilidade (E e OU), o gestor de estado só vê o esc
   await rootPage.goto(`/coordenacao/pessoas?h=${oratoria}&modo=qualquer`);
   await expect(found(rootPage, inSp.id)).toHaveCount(1);
   await expect(found(rootPage, inMg.id)).toHaveCount(1);
+  // Quem está só na unidade do estado aparece como sem equipe (#517: turma é outra coisa).
+  await expect(found(rootPage, inMg.id)).toContainText("Equipe: sem equipe");
   // Todas (E): só quem tem as duas.
   await rootPage.goto(`/coordenacao/pessoas?h=${oratoria}&h=${debate}&modo=todas`);
   await expect(found(rootPage, inSp.id)).toHaveCount(1);
@@ -164,7 +166,8 @@ test("o autocomplete acha por sinônimo, os filtros ficam na URL e a busca grava
   await page.getByLabel("Município").selectOption("3550308");
   await page.getByRole("button", { name: "Buscar pessoas" }).click();
   await expect(page).toHaveURL(/mun=3550308/);
-  await expect(page.getByLabel("Equipe")).toBeVisible();
+  await expect(page.getByRole("combobox", { name: /^Equipe/ })).toBeVisible();
+  await expect(page.getByLabel("Só quem está sem equipe")).toBeVisible();
   const events = (await (await admin(`/rest/v1/audit_log?actor_id=eq.${root.id}&event=eq.skills_searched&select=id`)).json()) as unknown[];
   expect(events.length).toBeGreaterThanOrEqual(1);
 });

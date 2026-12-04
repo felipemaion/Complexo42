@@ -16,7 +16,7 @@
 | Foto do rosto (**opcional**, #308; ADR 0006, revisão de 2026-11-28). **Finalidade:** a coordenação e os colegas reconhecerem a pessoa pessoalmente. Só a miniatura (192 x 256 px, WebP, ~20 KB, sem EXIF nem GPS; original descartado). **Desligada por padrão** (`profile.photoEnabled`, `config/instance.ts`) até o termo v2 (#311) | `profile_photos.photo_enc` | AES-256-GCM | A própria pessoa e todo membro ativo logado, só por `/foto/<id>` (nunca URL pública); some com a conta e entra em "Baixar meus dados" |
 | Formação acadêmica (#304): nível mais alto, em **lista fechada** (fundamental, médio, superior incompleto, superior completo, pós-graduação), e "qual?" opcional em texto livre (só em superior e pós). **Opcional.** **Finalidade:** encaixar a pessoa num eixo da casa e achar quem pode ajudar | `profile_background.education_level_enc`, `education_detail_enc` | AES-256-GCM | O dono; a coordenação do escopo (monitor/gestor, `app.can_view_background`). Fora do perfil público: o dono escolher mostrar é a #305 |
 | Atividade profissional (#304): texto livre de 2 a 80 caracteres, separado da formação. **Opcional.** **Finalidade:** idem | `profile_background.occupation_enc` | AES-256-GCM | Idem |
-| Participação anterior no programa (#397): "já participou antes?" e, se sim, os **anos** (de 2020 até o ano anterior, um por ano), cada um com a **situação** (pendente, aprovado ou recusado). **Opcional.** **Finalidade:** reconhecer a experiência anterior e ajudar a coordenação a montar equipes | `profile_academy_years.year_enc` (o ano, cifrado) e `year_hmac` (índice cego); `state` em claro | AES-256-GCM no ano | O dono; a coordenação do escopo (`app.can_view_background`); a fila e a decisão, ano a ano, são só da coordenação nacional. Fora do perfil público |
+| Participação anterior no programa (#397; cada ano é uma turma, #517): "já participou antes?" e, se sim, os **anos** (de 2020 até o ano anterior, um por ano), cada um com a **situação** (pendente, aprovado ou recusado). **Opcional.** **Finalidade:** reconhecer a experiência anterior e ajudar a coordenação a montar equipes | `profile_academy_years.year_enc` (o ano, cifrado) e `year_hmac` (índice cego); `state` em claro | AES-256-GCM no ano | O dono; a coordenação do escopo (`app.can_view_background`); a fila e a decisão, ano a ano, são só da coordenação nacional. Fora do perfil público |
 | WhatsApp | `profile_contacts.whatsapp_enc` + `whatsapp_hmac` | AES-256-GCM + HMAC | Coordenação do escopo, ao clicar em "ver contato" (auditado); equipe e casa só se a pessoa autorizar (ADR 0010) |
 | Redes sociais (máx. 5 URLs https) | `profile_contacts.social_links_enc` | AES-256-GCM | Coordenação do escopo (auditado); equipe e casa só se a pessoa autorizar (ADR 0010) |
 | Portfólio (máx. 3 links https) | `portfolio_items.url_enc` | AES-256-GCM | Escopo, porta-voz da equipe (ADR 0007 §5) |
@@ -27,7 +27,7 @@
 | Lista de autorizados | `access_allowlist.email_hmac` | Só HMAC (sem nome, sem e-mail em claro) | Ninguém; usada só na conferência do primeiro login (ADR 0008 §1) |
 | HMAC de quem espera | `access_waitlist_hmac.email_hmac` | Só HMAC | Ninguém; usado só para a importação liberar quem espera (ADR 0008 §1) |
 
-Ficam **em texto puro**, por não identificarem sozinhos: município, UF, turma, equipe, casa,
+Ficam **em texto puro**, por não identificarem sozinhos: município, UF, equipe, casa,
 habilidades, missões, tarefas de equipe (título, descrição e datas), pontos e badges.
 
 O **totem** e as **respostas** do pedido de análise (ADR 0014) são dado pessoal e ficam
@@ -50,7 +50,7 @@ e **qualquer coluna `display_name`, `whatsapp` ou `social_links` sem o sufixo `_
 ## Entidades
 
 ```
-unit_types ─< units (árvore: nacional > estado > [região] > turma, via ltree)
+unit_types ─< units (árvore: nacional > estado > [região] > equipe, via ltree)
                 │
 profiles ───────┼─< unit_members >── units
    │            ├─< role_assignments >── units   (papel vale na unidade e abaixo dela)
@@ -73,7 +73,7 @@ house_transfer_window (uma linha: janela de transferência de casa aberta ou fec
 consent_acceptances (aceite do termo de consentimento, por conta e versão; existe antes do perfil, #11)
 
 missions ─< mission_steps
-missions ─< mission_runs (uma turma assume a missão) ─< step_submissions (entregas)
+missions ─< mission_runs (uma equipe assume a missão) ─< step_submissions (entregas)
 team_missions ─< team_tasks; team_task_events (só INSERT), ADR 0019
 member_map_counts (contagem do dia por unidade e área, sem pessoa; #24)
 step_submissions (approved = "feito") ──> points_ledger (só INSERT)
@@ -90,10 +90,10 @@ tabelas têm **RLS habilitada**.
 | `br` | Nacional | gestor nacional |
 | `br.sp` | Estado | gestor de SP (+ nacional) |
 | `br.sp.zona_leste` | Região (opcional) | coordenador da região (+ SP + nacional) |
-| `br.sp.zona_leste.turma_azul` | Turma | monitor da turma (+ todos acima) |
-| `br.sp.turma_verde` | Turma sem região | monitor da turma (+ SP + nacional) |
+| `br.sp.zona_leste.equipe_azul` | Equipe | monitor da equipe (+ todos acima) |
+| `br.sp.equipe_verde` | Equipe sem região | monitor da equipe (+ SP + nacional) |
 
-**Turma = equipe.** Cada aluno está em **uma** turma (constraint), e mudar de turma gera um
+**Equipe.** Cada aluno está em **uma** equipe (constraint), e mudar de equipe gera um
 evento `member_moved` no audit_log.
 
 **Depois da Academia (ADR 0008 §2 e ADR 0011):** a região ("incubadora") tem equipes abaixo
@@ -361,7 +361,7 @@ exportação (`foto`, base64) e some com a conta (cascata).
 `name`, `path` (ltree, índice GiST, mantido por trigger a partir de `parent_id` e `slug`),
 `state_code` null (marca a unidade que recebe quem se cadastra no estado; única por UF), `municipality_code` null (região), `motto` null (≤ 80), `colors` (2 a 3 hex: a
 "bandeira"), `logo_path` null + `logo_status` (`pending`, `approved`, `rejected`),
-`public_links` (redes **da turma**, até 5 URLs https), `starts_on`/`ends_on` null,
+`public_links` (redes **da equipe**, até 5 URLs https), `starts_on`/`ends_on` null,
 `status`. Logo só PNG/JPEG/WebP ≤ 512 KB, **nunca SVG** (ADR 0006 §2).
 `unit_members`: `unit_id`, `profile_id`, `member_role` (`lead`, `member`), `joined_at`,
 `left_at` null, `left_reason` null, `ended_by` null. É o vínculo de **território** (estado,
@@ -652,7 +652,7 @@ nacional (`manages_root`) vê todos os perfis ativos; os demais, o conjunto `app
 `app.can_view_profile`, calculada uma vez); quem não coordena território nem casa recebe lista vazia, não erro, sem que as
 habilidades sejam lidas (a busca conta e é auditada do mesmo jeito). De 1 a 5 habilidades, com E
 (todas) ou OU (qualquer uma). **UF (`state_code`), município (`municipality_code`) e distrito (`district_code`) ficam em
-texto puro** (acima: município, UF, turma, equipe, casa não identificam sozinhos), então podem filtrar no banco; formação e
+texto puro** (acima: município, UF, equipe, casa não identificam sozinhos), então podem filtrar no banco; formação e
 atividade são cifradas e ficam fora do filtro. A lista traz o nome **cifrado** (o servidor decifra só o da página), a equipe, a
 quantidade de habilidades em comum e as habilidades da pessoa; **nunca contato** (o botão "ver contato" é da #48, auditado).
 Paginação por cursor `(em comum, id)`, 20 por página (máximo 50; o banco devolve uma linha a mais para dizer que há outra

@@ -9,9 +9,9 @@
 | M1 · Cadastro do aluno | 2026-12-20 | Entrada: termo → questionário das casas (26 perguntas, pesos 1-3-5) → casa (sugestão com escolha livre, comparação 2×2 com média real; troca só na janela de transferência) → perfil (com formação, atividade profissional e miniatura do rosto). Login por link, Google ou senha opcional, com lista de autorizados; baixar e excluir os próprios dados. |
 | M2 · Busca e painel da coordenação | 2027-01-05 | Papéis por escopo, busca por habilidade, catálogo de habilidades e seeds em volume. |
 | M6 · Piloto e lançamento | 2027-01-17 | Produção pronta: revisão de segurança, carga, chaves, runbook ensaiado, teste com 10–20 pessoas e go/no-go em 17/01; lançamento no fim de janeiro. |
-| M3 · Equipes e turmas | 2027-01-31 | Equipes rotativas, porta-voz, portfólio, turmas, ver contato e mapa de calor — prontos antes de março. |
+| M3 · Equipes e turmas | 2027-01-31 | Equipes rotativas, porta-voz, portfólio, ver contato e mapa de calor — prontos antes de março. |
 | M4 · Missões e pontos | 2027-02-21 | Catálogo de missões com etapas e pontos, entregas, validação e livro-razão de pontos (ADR 0006). |
-| M5 · Badges, placar e acompanhamento | 2027-03-14 | Badges revogáveis, placar de turmas por escopo e painel de acompanhamento. |
+| M5 · Badges, placar e acompanhamento | 2027-03-14 | Badges revogáveis, placar de equipes por escopo e painel de acompanhamento. |
 | M7 · Expansão SP/Brasil | a definir | Coordenação regional com escopo e ampliação da base de municípios. |
 | M8 · Núcleos | sem data (marco futuro) | Árvore de núcleos fora do território, cargos internos, pedido de entrada, reuniões, presença e pontos (ADR 0013, aceito). |
 
@@ -94,9 +94,9 @@
 - #24 Mapa de calor dos alunos por região — `bloqueada, bom-primeiro-issue, frontend, backend`
 - #28 Criar equipe e adicionar membros a partir dos filtros — `bloqueada, frontend, backend`
 - #29 Definir líder e página 'Minhas equipes' — `bloqueada, frontend, backend`
-- #47 Turmas: criar, matricular (um aluno por turma), mover aluno e nomear monitor — `bloqueada, frontend, backend`
+- #47 Equipes: criar, matricular (uma equipe por aluno), mover aluno e nomear monitor — `bloqueada, frontend, backend`
 - #48 'Ver contato' com auditoria — `bloqueada, seguranca, frontend, backend`
-- #56 Identidade da turma: nome, lema, cores e emblema — `bloqueada, frontend, backend`
+- #56 Identidade da equipe: nome, lema, cores e emblema — `bloqueada, frontend, backend`
 - #69 Equipes rotativas: histórico de vínculos e porta-voz do ciclo (ADR 0007 §2) — `bloqueada, seguranca, backend`
 - #70 Portfólio por links com prévia incorporada (ADR 0007 §5) — `bloqueada, seguranca, frontend`
 - #306 Clãs: grupos de pessoas com feitos parecidos (tamanho inicial 14, configurável; ADR a escrever) — `precisa-decisao, backend, frontend`
@@ -107,10 +107,10 @@
 ## M4 · Missões e pontos
 
 - #30 Missões: tabelas missions, mission_steps, mission_runs, step_submissions + RLS — `bloqueada, seguranca, backend`
-- #31 Telas de missões da turma: disponíveis, em andamento e concluídas — `bloqueada, frontend`
+- #31 Telas de missões da equipe: disponíveis, em andamento e concluídas — `bloqueada, frontend`
 - #32 Validação de entregas e lançamento de pontos (`app.approve_submission`) — `bloqueada, frontend, backend`
-- #33 Publicar missão para um escopo (turma, estado ou nacional) — `bloqueada, frontend, backend`
-- #57 Propostas de missão pela turma — `bloqueada, frontend, backend`
+- #33 Publicar missão para um escopo (equipe, estado ou nacional) — `bloqueada, frontend, backend`
+- #57 Propostas de missão pela equipe — `bloqueada, frontend, backend`
 
 ## M5 · Badges, placar e acompanhamento
 
@@ -119,7 +119,7 @@
 - #36 Badges automáticos: missão concluída e limite de pontos — `bloqueada, backend`
 - #37 Exibir medalhas no perfil — `bloqueada, bom-primeiro-issue, frontend`
 - #49 Painel de acompanhamento por escopo — `bloqueada, frontend, backend`
-- #58 Placar de turmas por escopo e período — `bloqueada, frontend, backend`
+- #58 Placar de equipes por escopo e período — `bloqueada, frontend, backend`
 - #71 Novos tipos de medalha: evento, "trabalhou com", marco e presença (ADR 0007 §3) — `bloqueada, backend`
 - #72 Avaliação reservada com acesso por pedido auditado (ADR 0007 §4) — `bloqueada, seguranca, backend`
 

@@ -610,7 +610,7 @@ export const instance = parseInstanceConfig({
       filterLabel: "Filtrar por nome ou grupo",
       queueLink: "Ver as sugestões de habilidade",
     },
-    // Busca de pessoas por habilidade (#23): só nome, turma, município e habilidades; contato é outra tela (#48).
+    // Busca de pessoas por habilidade (#23): só nome, equipe, município e habilidades; contato é outra tela (#48).
     search: {
       menuLink: "Buscar pessoas",
       title: "Buscar pessoas",
@@ -629,15 +629,15 @@ export const instance = parseInstanceConfig({
       municipalityHint: "Escolha a UF e busque para listar os municípios dela.",
       teamFilterLabel: "Equipe",
       teamAny: "Qualquer equipe",
-      noTeamLabel: "Só quem está sem turma",
+      noTeamLabel: "Só quem está sem equipe",
       submitButton: "Buscar pessoas",
       choose: "Digite um nome ou e-mail, ou escolha ao menos uma habilidade.",
       noResults: "Ninguém encontrado no seu escopo com esses critérios.",
       more: "Ver mais pessoas",
       unreadableName: "(nome indisponível)",
       inCommon: "{count} em comum",
-      teamLabel: "Turma",
-      noTeam: "sem turma",
+      teamLabel: "Equipe",
+      noTeam: "sem equipe",
       errors: {
         forbidden: "Você não pode buscar agora.",
         invalid: "Confira os filtros e tente de novo. No nome, use ao menos 2 letras; no e-mail, o endereço inteiro.",

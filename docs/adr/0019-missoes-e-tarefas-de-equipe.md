@@ -28,7 +28,7 @@ gestor definiu:
 ## Relação com o ADR 0006: estende, não substitui
 
 O ADR 0006 continua valendo para o **catálogo**: missão-modelo com etapas, pontos, entregas com
-evidência, livro-razão e placar de turmas (issues #30 a #33 e #57, sem migration). Este ADR trata
+evidência, livro-razão e placar de equipes (issues #30 a #33 e #57, sem migration). Este ADR trata
 de outra coisa: o **trabalho combinado dentro de uma equipe**, sem catálogo e sem pontos.
 
 **O conflito é de nome e de regra.** Os dois usam a palavra "missão":
@@ -37,8 +37,8 @@ de outra coisa: o **trabalho combinado dentro de uma equipe**, sem catálogo e s
 |---|---|---|
 | O que é | Modelo reutilizável ("Escrever um projeto de lei") | Frente de trabalho de **uma** equipe |
 | Dentro dela | Etapas fixas, com pontos e tipo de evidência | Tarefas livres, com responsável e data |
-| Responsável e prazo | Não tem (a turma assume uma execução) | A missão e cada tarefa têm os seus |
-| Quem cria | Nacional ou monitor; a turma só propõe (§5) | Coordenação e líder; o membro, só tarefa para si |
+| Responsável e prazo | Não tem (a equipe assume uma execução) | A missão e cada tarefa têm os seus |
+| Quem cria | Nacional ou monitor; a equipe só propõe (§5) | Coordenação e líder; o membro, só tarefa para si |
 | Aprovação | Monitor ou gestor; ninguém valida entrega da qual participou | Coordenação ou líder; ninguém aprova a própria tarefa |
 | Pontos e placar | Sim | **Não** |
 | Medalha automática | `mission_completed` | `team_mission_completed` |
