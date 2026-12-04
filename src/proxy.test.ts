@@ -79,3 +79,26 @@ describe("proxy(): o token do link mágico sai da URL (#422)", () => {
     }
   });
 });
+
+describe("proxy(): erro do provedor na raiz ou em /entrar (#291)", () => {
+  const location = async (url: string) => (await proxy(new NextRequest(url))).headers.get("location") ?? "";
+  const shown = "http://localhost/entrar?erro=google";
+
+  it("vira /entrar com a mensagem fixa, sem nada do que veio na query", async () => {
+    for (const url of [
+      "http://localhost/?error=invalid_request&error_code=bad_oauth_state&error_description=texto-de-fora",
+      "http://localhost/entrar?error=access_denied",
+      "http://localhost/entrar?error_description=texto-de-fora&next=%2Finicio",
+      "http://localhost/?error=",
+    ]) {
+      expect(await location(url), url).toBe(shown);
+    }
+  });
+
+  it("não mexe na raiz e em /entrar sem erro do provedor, nem em outras rotas com `error`", async () => {
+    for (const url of ["http://localhost/", "http://localhost/entrar?erro=failed", "http://localhost/entrar?error_code=x"]) {
+      expect(await location(url), url).toBe("");
+    }
+    expect(await location("http://localhost/auth/callback?error=access_denied")).toBe("");
+  });
+});

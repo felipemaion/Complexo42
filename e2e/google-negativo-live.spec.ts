@@ -17,6 +17,8 @@ const FAKE_PORT = 54399;
 const FAKE_PATH = "/realms/falso";
 /** `auth.errors.failed` de config/instance.ts. */
 const FAILED = "Não foi possível entrar. Tente de novo.";
+/** `auth.errors.google` de config/instance.ts. */
+const FAILED_GOOGLE = "Não foi possível entrar com o Google. Tente de novo.";
 
 type Identity = { sub: string; email: string; email_verified: boolean };
 
@@ -140,8 +142,13 @@ test("state forjado ou já usado: o GoTrue recusa, não chama o provedor e não 
     expect(back.searchParams.has("code")).toBe(false);
     expect(back.searchParams.get("error_code")).toBe(reason);
     expect(asked).toHaveLength(calls);
-    // Sem `state` válido o GoTrue não sabe de onde a pessoa veio: manda para o endereço do site, e o app não abre sessão.
-    await page.goto(`${back.pathname}${back.search}`);
+    // Sem `state` válido o GoTrue não sabe de onde a pessoa veio: manda para a raiz do site. O app leva a /entrar com a
+    // frase fixa, tira a query e não repete o texto dela.
+    expect(back.pathname).toBe("/");
+    await page.goto(`${back.pathname}${back.search}&error_description=texto-de-fora`);
+    await expect(page).toHaveURL(/\/entrar\?erro=google(#.*)?$/);
+    await expect(page.getByRole("alert").filter({ hasText: FAILED_GOOGLE })).toBeVisible();
+    await expect(page.getByText("texto-de-fora")).toHaveCount(0);
     await expectNoSession(page);
   }
 });

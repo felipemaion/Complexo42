@@ -34,7 +34,7 @@ const valid = {
     confirmMessage: "t",
     confirmButton: "t",
     emailChangePending: "t",
-    errors: { invalid_email: "t", rate_limited: "t", unavailable: "t", failed: "t", blocked: "t", legacy_link: "t", bad_credentials: "t", session_expired: "t" },
+    errors: { invalid_email: "t", rate_limited: "t", unavailable: "t", failed: "t", blocked: "t", legacy_link: "t", bad_credentials: "t", session_expired: "t", google: "t" },
   },
   password: {
     title: "t",
