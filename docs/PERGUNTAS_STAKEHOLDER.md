@@ -13,7 +13,7 @@
 | Repositório | Público (permite proteger a `main` no plano gratuito) | — |
 | O que é equipe (#46) | Grupo com identidade (nome, bandeira, logo) que discute, propõe e realiza ações na sua região | ADR 0006 |
 | Equipe (#46, #57) | Grupo que se comunica, propõe e realiza. **Uma equipe por pessoa**, que pode ser movida | ADR 0006 §2 |
-| Turma (#517, 04/12) | **Turma não é equipe**: é o ano de entrada na Academia (2020 Turma Piloto, 2021 1ª Turma … 2026 6ª Turma). Ainda não modelada: há decisões em aberto na issue | #517 |
+| Turma (#517, 04/12) | **Turma não é equipe**: é o ano de entrada na Academia (2020 Turma Piloto, 2021 1ª Turma … 2026 6ª Turma). Cada ano marcado na participação anterior na Academia (`src/modules/academy`, #397) é uma turma, confirmada pela coordenação nacional; as demais decisões estão em aberto na issue | #517 |
 | WhatsApp (#6, #47) | Monitor vê ao clicar, com registro. **Colegas não veem**: o monitor cria o grupo de WhatsApp da equipe; o oficial fica no portal | ADR 0002 |
 | Nível entre estado e equipe (#48) | Existe (região), mas é **opcional** | ADR 0005 |
 | Mapa | Mapa de calor dos cadastrados por região | PLANEJAMENTO RF08 |
@@ -54,8 +54,9 @@
 62. **Ciclo de rodízio:** qual a duração padrão (3, 4 ou 5 meses)? Quem decide a troca?
 63. **Porta-voz vê o WhatsApp da equipe?** Sugestão: não; o coordenador cria o grupo.
 64. **Avaliação escondida da própria pessoa:** o jurídico aceita? (LGPD art. 18, II)
-65. **Status na Academia:** guardar ano de turma e se concluiu? Sugestão: só o ano.
-    A definição de turma e as decisões em aberto estão na #517.
+65. **Status na Academia:** guardar ano de turma e se concluiu? **Respondida:** cada ano
+    marcado na participação anterior na Academia (`src/modules/academy`, #397) é uma turma, confirmada pela coordenação
+    nacional (#517).
 66. **Placar entre equipes** continua, dado o princípio "sem corrida"? Sugestão: placar só
     por período (mês), zerando, sem acumulado histórico.
 67. **Quem é o primeiro público** do cadastro: só ex-alunos deste ano, ou também de anos

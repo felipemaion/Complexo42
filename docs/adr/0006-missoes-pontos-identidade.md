@@ -42,8 +42,8 @@ Tudo isso deve ser **gamificado e organizado**.
 
 - Uma equipe é um grupo de alunos com um monitor. **Cada aluno está em uma equipe só** e pode
   ser **movido** de uma equipe para outra (gera um evento no audit_log).
-- **Turma não é equipe** (#517): é o ano de entrada na Academia, um atributo da pessoa ainda não
-  modelado.
+- **Turma não é equipe** (#517): é o ano de entrada na Academia. Cada ano marcado na participação
+  anterior (`src/modules/academy`, #397) é uma turma, confirmada pela coordenação nacional.
 - O **nome** da equipe é definido pelo monitor ou pela nacional [?]. A **identidade é criada
   pela própria equipe**: logo, bandeira (cores) e lema.
 - `units`: `name`, `motto` (até 80 caracteres), `colors` (2 a 3 cores hex), `logo_path` e
