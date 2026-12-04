@@ -156,6 +156,8 @@ describe("check-headers.sh: X-Robots-Tag e faixa por ambiente", () => {
     ["produção com NOINDEX maiúsculo", site("NOINDEX"), "production", /produção com X-Robots-Tag noindex/],
     ["produção com noindex só na segunda linha", site(["nofollow", "noindex"]), "production", /produção com X-Robots-Tag noindex/],
     ["produção com a faixa", site(undefined, FAIXA), "production", /produção com a faixa/],
+    // HTML vazio não pode passar como "sem faixa" na produção.
+    ["produção com /entrar sem HTML", site(undefined, ""), "production", /não consegui ler o HTML de \/entrar/],
   ])("reprova: %s", async (_nome, s, ambiente, linha) => {
     const { code, out } = await check(await serve(s()), ambiente);
     expect(out).toMatch(linha);
