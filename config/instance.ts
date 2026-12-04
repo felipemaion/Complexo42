@@ -319,6 +319,22 @@ export const instance = parseInstanceConfig({
     source: "Fonte dos mapas: IBGE, Malhas Territoriais (municípios) e Censo 2022 (distritos).",
     failed: "Não foi possível carregar o mapa agora. Tente de novo em alguns minutos.",
   },
+  // Histórico de equipes (#69): só para a coordenação; fora do escopo, "outra equipe".
+  personHistory: {
+    title: "Histórico de equipes",
+    intro: "As unidades por onde a pessoa passou, por período. Unidade fora do seu escopo aparece só como \"outra equipe\": sem nome, sem motivo e sem porta-voz.",
+    linkLabel: "Histórico de equipes",
+    otherTeam: "Outra equipe",
+    current: "até hoje",
+    period: "De {from} a {to}",
+    reasonLabel: "Saída",
+    spokespersonsLabel: "Porta-voz no período",
+    noSpokesperson: "Nenhum",
+    unnamed: "Nome indisponível",
+    empty: "Nenhum vínculo registrado.",
+    failed: "Não foi possível carregar o histórico agora. Tente de novo em alguns minutos.",
+    reasons: { moved: "foi para outra unidade", removed: "a coordenação tirou da equipe", unknown: "motivo não registrado" },
+  },
   // "Ver contato" no perfil público (#48, ADR 0010): o botão só aparece a quem pode ver; cada clique é registrado.
   contactView: {
     title: "Contato",

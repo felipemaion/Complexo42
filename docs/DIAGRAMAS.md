@@ -337,6 +337,7 @@ erDiagram
         text member_role
         timestamptz joined_at
         timestamptz left_at
+        text left_reason "moved, removed ou unknown; nulo se aberto (#69)"
         uuid ended_by FK
     }
     role_assignments {
