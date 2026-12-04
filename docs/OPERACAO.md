@@ -1414,27 +1414,36 @@ cópia velha do `migra.sh` sobreviveu a três PRs. Cole no terminal só as linha
 de dentro do bloco, sem as cercas ```.
 
 ```sh
-AMBIENTE=<staging|producao>
+AMBIENTE=${AMBIENTE:-producao}
 ESPERADOS="deploy.sh migra.sh bootstrap-coordenacao.sh email-hmac.mjs questionario-banco.sh criar-conta.sh vigia.sh senhas-papeis.sh"
-if [ "$AMBIENTE" = producao ]; then ESPERADOS="$ESPERADOS backup.sh enviar-backup.sh restore-test.sh"; fi
+if [ "$AMBIENTE" != staging ]; then ESPERADOS="$ESPERADOS backup.sh enviar-backup.sh restore-test.sh"; fi
+sha=$(curl -fsSL -H 'Accept: application/vnd.github.sha' https://api.github.com/repos/felipemaion/Complexo42/commits/main) || sha=
+echo "ambiente: $AMBIENTE  main: ${sha:0:7}"
 t=$(mktemp)
 for f in $ESPERADOS; do
-  inst=- main=-
+  inst= main=
   if ! sudo test -e "/opt/complexo42/$f"; then e=AUSENTE
-  elif ! curl -fsSL "https://raw.githubusercontent.com/felipemaion/Complexo42/main/deploy/$f" > "$t"; then e="SEM MAIN"
+  elif [ -z "$sha" ] || ! curl -fsSL "https://raw.githubusercontent.com/felipemaion/Complexo42/$sha/deploy/$f" > "$t"; then e="SEM MAIN"
   else
     inst=$(sudo md5sum "/opt/complexo42/$f" | cut -c1-12)
     main=$(md5sum "$t" | cut -c1-12)
-    if [ "$inst" = "$main" ]; then e=ok; else e=DESATUALIZADO; fi
+    if [ -z "$inst" ] || [ -z "$main" ]; then e="SEM MD5"
+    elif [ "$inst" = "$main" ]; then e=ok
+    else e=DESATUALIZADO; fi
   fi
-  printf '%-26s instalado=%-12s main=%-12s  %s\n' "$f" "$inst" "$main" "$e"
+  printf '%-26s instalado=%-12s main=%-12s  %s\n' "$f" "${inst:--}" "${main:--}" "$e"
 done
 rm -f "$t"
 ```
 
+Sem `AMBIENTE`, o laço confere como produção, a lista completa; no staging, rode
+antes `AMBIENTE=staging`. Confira o ambiente na primeira linha da saída. O download
+usa o SHA do commit, e não `main`, porque o raw do GitHub guarda a URL do ramo em
+cache por alguns minutos.
+
 Só `ok` é aprovação. `AUSENTE` é legítimo apenas para `bootstrap-coordenacao.sh`
-e `email-hmac.mjs`, num servidor que nunca precisou do bootstrap. `SEM MAIN` quer
-dizer que nada foi comparado.
+e `email-hmac.mjs`, num servidor que nunca precisou do bootstrap. `SEM MAIN` e
+`SEM MD5` querem dizer que nada foi comparado.
 
 > O compose do app (`COMPOSE_APP`) fica fora deste `md5`, porque pode ter ajuste
 > do ambiente: quem o confere é o próprio deploy (terceiro preflight, #286).

@@ -16,7 +16,9 @@ const scripts = readdirSync("deploy")
 const secao = doc.slice(doc.indexOf("#### Script instalado no servidor"), doc.indexOf("### A sincronia da infra"));
 const laco = secao.match(/```sh\n(AMBIENTE=[\s\S]*?)```/)?.[1] ?? "";
 
-function conferir(ambiente: "staging" | "producao", instalados: Record<string, string>, semRede = false) {
+const SHA = "abc1234def5678";
+type Falha = "sem-sha" | "sem-download" | "sem-md5";
+function conferir(ambiente: string | undefined, instalados: Record<string, string>, falha?: Falha) {
   const dir = mkdtempSync(join(tmpdir(), "md5-"));
   try {
     const opt = join(dir, "opt");
@@ -27,19 +29,29 @@ function conferir(ambiente: "staging" | "producao", instalados: Record<string, s
       'const f=process.argv[1];console.log(require("crypto").createHash("md5")' +
       '.update(require("fs").readFileSync(f)).digest("hex")+"  "+f)';
     const dubles = [
-      `md5sum() { "${process.execPath}" -e '${md5}' "$1"; }`,
+      falha === "sem-md5" ? "md5sum() { return 1; }" : `md5sum() { "${process.execPath}" -e '${md5}' "$1"; }`,
       'sudo() { "$@"; }',
-      semRede ? "curl() { return 22; }" : 'curl() { local u; for u in "$@"; do :; done; cat "deploy/${u##*/}"; }',
+      // o download só responde pela URL do commit que a API devolveu: nunca pela de "main", que o raw guarda em cache.
+      `curl() { local u; for u in "$@"; do :; done; case "$u" in
+        *api.github.com*/commits/main) ${falha === "sem-sha" ? "return 22" : `echo ${SHA}`} ;;
+        */${SHA}/deploy/*) ${falha === "sem-download" ? "return 22" : 'cat "deploy/${u##*/}"'} ;;
+        *) return 22 ;; esac; }`,
     ].join("\n");
-    const corpo = laco.replaceAll("/opt/complexo42", opt).replace("<staging|producao>", ambiente);
-    return execFileSync("bash", ["-c", `${dubles}\n${corpo}`], { encoding: "utf8" });
+    const corpo = laco.replaceAll("/opt/complexo42", opt);
+    const env = { ...process.env, AMBIENTE: ambiente ?? "" };
+    return execFileSync("bash", ["-c", `${dubles}\n${corpo}`], { encoding: "utf8", env, stdio: ["ignore", "pipe", "ignore"] });
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
 }
 const iguais = (nomes: string[]) => Object.fromEntries(nomes.map((n) => [n, readFileSync(join("deploy", n), "utf8")]));
 const situacao = (saida: string) =>
-  Object.fromEntries(saida.trim().split("\n").map((l) => [l.split(/\s+/)[0], l.trim().split(/\s{2,}/).at(-1)]));
+  Object.fromEntries(
+    saida
+      .split("\n")
+      .filter((l) => l.includes("instalado="))
+      .map((l) => [l.split(/\s+/)[0], l.trim().split(/\s{2,}/).at(-1)]),
+  );
 
 describe("scripts de operador no servidor (OPERACAO.md)", () => {
   it.each(scripts)("%s está na tabela com o caminho instalado", (nome) => {
@@ -48,22 +60,35 @@ describe("scripts de operador no servidor (OPERACAO.md)", () => {
   });
 
   it("o laço confere todos em produção, e no staging todos menos os de backup", () => {
-    const prod = situacao(conferir("producao", iguais(scripts)));
-    expect(Object.keys(prod).sort()).toEqual(scripts);
-    expect(new Set(Object.values(prod))).toEqual(new Set(["ok"]));
-    const stg = situacao(conferir("staging", iguais(scripts)));
-    expect(Object.keys(stg).sort()).toEqual(scripts.filter((s) => !SO_PRODUCAO.includes(s)));
+    const saida = conferir("producao", iguais(scripts));
+    expect(saida).toContain(`ambiente: producao  main: ${SHA.slice(0, 7)}`);
+    expect(Object.keys(situacao(saida)).sort()).toEqual(scripts);
+    expect(new Set(Object.values(situacao(saida)))).toEqual(new Set(["ok"]));
+    const stg = conferir("staging", iguais(scripts));
+    expect(stg).toContain("ambiente: staging");
+    expect(Object.keys(situacao(stg)).sort()).toEqual(scripts.filter((s) => !SO_PRODUCAO.includes(s)));
   });
 
-  it("separa diferente, ausente e main inalcançável; nada disso sai como ok", () => {
+  it.each([undefined, "stagin"])("ambiente %s não encurta a conferência", (ambiente) => {
+    expect(Object.keys(situacao(conferir(ambiente, iguais(scripts)))).sort()).toEqual(scripts);
+  });
+
+  it("separa diferente e ausente", () => {
     const quase: Record<string, string> = { ...iguais(scripts), "deploy.sh": "velho\n" };
     delete quase["migra.sh"];
     const s = situacao(conferir("staging", quase));
     expect(s["deploy.sh"]).toBe("DESATUALIZADO");
     expect(s["migra.sh"]).toBe("AUSENTE");
     expect(s["vigia.sh"]).toBe("ok");
-    const semRede = situacao(conferir("staging", iguais(scripts), true));
-    expect(new Set(Object.values(semRede))).toEqual(new Set(["SEM MAIN"]));
+  });
+
+  it.each([
+    ["sem-sha", "SEM MAIN"],
+    ["sem-download", "SEM MAIN"],
+    ["sem-md5", "SEM MD5"],
+  ] as const)("falha %s nunca sai como ok", (falha, esperado) => {
+    const s = situacao(conferir("staging", iguais(scripts), falha));
+    expect(new Set(Object.values(s))).toEqual(new Set([esperado]));
   });
 
   it("units do systemd e comandos de backup usam a cópia instalada", () => {
