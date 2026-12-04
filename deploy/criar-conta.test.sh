@@ -11,6 +11,7 @@ verifica() {
   else falhas=$((falhas+1)); printf '  FALHA  %s\n' "$1"; fi
 }
 command -v node > /dev/null || { echo "sem node -- teste PULADO"; exit 0; }
+command -v curl > /dev/null || { echo "curl ausente"; exit 1; }
 
 BASE=$(mktemp -d)
 PID=
