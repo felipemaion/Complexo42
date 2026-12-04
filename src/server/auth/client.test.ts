@@ -63,7 +63,7 @@ describe("expiredAuthCookies: limpar a sessão vencida", () => {
 // JWT de quem chamou) e uma cópia da resposta. O cliente Supabase sai disso pelo `signal` (a saída documentada do Next):
 // cada chamada vai ao fetch de verdade, nada fica guardado, e a resposta de uma chamada nunca serve a outra.
 describe("noStoreFetch (#500)", async () => {
-  const { noStoreFetch, SUPABASE_FETCH_TIMEOUT_MS } = await import("./client");
+  const { noStoreFetch, SUPABASE_AUTH_TIMEOUT_MS, SUPABASE_FETCH_TIMEOUT_MS } = await import("./client");
   const { createDedupeFetch } = (await import("next/dist/server/lib/dedupe-fetch.js")) as { createDedupeFetch: (f: typeof fetch) => typeof fetch };
 
   function withNextFetch(real: typeof fetch) {
@@ -72,20 +72,55 @@ describe("noStoreFetch (#500)", async () => {
     return () => void (globalThis.fetch = original);
   }
 
-  it("passa um signal com teto e cache no-store, e mantém o signal de quem chamou", async () => {
+  it("passa um signal com teto e cache no-store", async () => {
     const seen: RequestInit[] = [];
     const restore = withNextFetch(async (_input, init) => (seen.push(init ?? {}), new Response("[]")));
     try {
       await noStoreFetch("http://rest/v1/profiles", { headers: { authorization: "Bearer a" } });
-      const mine = new AbortController().signal;
-      await noStoreFetch("http://rest/v1/profiles", { signal: mine });
     } finally {
       restore();
     }
     expect(seen[0]?.cache).toBe("no-store");
     expect(seen[0]?.signal).toBeInstanceOf(AbortSignal);
-
     expect(SUPABASE_FETCH_TIMEOUT_MS).toBeGreaterThan(8_000);
+  });
+
+  it("o teto vale sempre: com o signal de quem chama, o que disparar primeiro aborta", async () => {
+    const seen: RequestInit[] = [];
+    const timeouts: number[] = [];
+    const realTimeout = AbortSignal.timeout.bind(AbortSignal);
+    const spy = vi.spyOn(AbortSignal, "timeout").mockImplementation((ms: number) => (timeouts.push(ms), realTimeout(ms)));
+    const restore = withNextFetch(async (_input, init) => (seen.push(init ?? {}), new Response("[]")));
+    const mine = new AbortController();
+    try {
+      await noStoreFetch("http://rest/v1/profiles", { signal: mine.signal });
+    } finally {
+      restore();
+      spy.mockRestore();
+    }
+    expect(timeouts).toEqual([SUPABASE_FETCH_TIMEOUT_MS]);
+    const passed = seen[0]!.signal!;
+    expect(passed).not.toBe(mine.signal);
+    expect(passed.aborted).toBe(false);
+    mine.abort();
+    expect(passed.aborted).toBe(true);
+  });
+
+  it("o Auth (link, código e recuperação, que esperam o SMTP) tem teto maior: 30 s", async () => {
+    const timeouts: number[] = [];
+    const realTimeout = AbortSignal.timeout.bind(AbortSignal);
+    const spy = vi.spyOn(AbortSignal, "timeout").mockImplementation((ms: number) => (timeouts.push(ms), realTimeout(ms)));
+    const restore = withNextFetch(async () => new Response("{}"));
+    try {
+      await noStoreFetch("http://kong:8000/auth/v1/otp", { method: "POST", body: "{}" });
+      await noStoreFetch(new URL("http://kong:8000/auth/v1/recover"), { method: "POST", body: "{}" });
+      await noStoreFetch(new Request("http://kong:8000/rest/v1/profiles"));
+    } finally {
+      restore();
+      spy.mockRestore();
+    }
+    expect(SUPABASE_AUTH_TIMEOUT_MS).toBe(30_000);
+    expect(timeouts).toEqual([SUPABASE_AUTH_TIMEOUT_MS, SUPABASE_AUTH_TIMEOUT_MS, SUPABASE_FETCH_TIMEOUT_MS]);
   });
 
   it("não deduplica: a mesma URL vai duas vezes ao fetch de verdade, e cada pessoa recebe a SUA resposta", async () => {

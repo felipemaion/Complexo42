@@ -305,8 +305,10 @@ mais lento, então no servidor conte com menos.
   mesmo após o GC. O cliente Supabase agora passa um `signal` (a saída documentada do Next) e vai direto ao fetch de
   verdade. Resultado: 87 a 91 MB depois do GC, estável em 2 mil requisições, e o dobro de páginas/s com 1 CPU (27 → 55).
   Com a CPU saturada (1 CPU, 50 conexões), o app ainda pode morrer: o trabalho de limpeza fica na fila do event loop. A
-  proteção é limitar a concorrência na frente do Node (proxy). Para medir de novo: `scripts/heap-check.sh` (à mão, com o
-  volume); no CI, o Staging de mentira põe 25 conexões numa página logada e reprova se o app reiniciar.
+  proteção é limitar a concorrência na frente do Node (proxy). **A prova da correção é o `scripts/heap-check.sh`** (à
+  mão, com o volume): reprova a versão antiga (147 MB depois do GC) e aprova a corrigida (87 a 91 MB). No CI, o Staging de
+  mentira põe 25 conexões numa página logada e reprova se o app reiniciar, mas é só fumaça: com 2 pessoas no banco, ele
+  passa também com o fetch antigo (conferido no #505).
   Com 1 e 2 CPUs ficou em ~24/s, porque toda a carga veio de uma só sessão; medir com muitas pessoas é o #75.
 
 **Até quantos usuários.** Hipóteses: no uso normal, 5% da base ao mesmo tempo, uma página a cada 20 s; no pico (tabela

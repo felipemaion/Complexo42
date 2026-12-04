@@ -219,7 +219,8 @@ test("banco novo: bootstrap → login → termo → questionário → casa → a
 
   // Carga (#43): 25 conexões ao mesmo tempo, por 30 s, na página inicial logada, com os limites do compose do servidor.
   // Com 384 MB e sem heap fixo, o Node morria por falta de heap e o restart derrubava o que estava em voo; aqui toda
-  // resposta tem de ser 200, e o scripts/staging-ci.sh confere depois que o container não reiniciou.
+  // resposta tem de ser 200, e o scripts/staging-ci.sh confere depois que o container não reiniciou. É fumaça: com 2 pessoas
+  // no banco, passa também com o fetch antigo (#505); a prova do vazamento é o scripts/heap-check.sh, com volume.
   const statuses = await loadBurst(coordinator, "/inicio", 25, 30_000);
   expect(statuses.size === 1 && statuses.has(200), `respostas sob carga: ${JSON.stringify([...statuses])}`).toBe(true);
 

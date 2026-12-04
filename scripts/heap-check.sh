@@ -10,7 +10,10 @@
 # Medido no #500, com 500 mil perfis: antes da correção, o heap depois do GC parava em ~142 MB (respostas e chaves da
 # deduplicação de fetch do Next presas); depois, em ~89 MB.
 # O ENV_FILE é o de um app de teste (chaves de teste; SUPABASE_URL apontando para o Supabase local, visto de dentro do
-# container). O COOKIE_FILE tem a linha `sb-app-auth-token=...` de uma conta FICTÍCIA. Precisa de docker e npx.
+# container). O COOKIE_FILE tem a linha `sb-app-auth-token=...` de uma SESSÃO DESCARTÁVEL de uma conta FICTÍCIA, criada só
+# para isto no banco local: o cookie é a sessão inteira (quem o tem entra como aquela conta). Ele só é lido de arquivo,
+# nunca vai na linha de comando (que aparece no `ps`); apague o arquivo e a conta depois. Precisa de docker, curl e node.
+# A carga é do scripts/heap-load.mjs (fetch do Node, sem dependência a instalar).
 set -euo pipefail
 
 : "${IMAGEM:?defina IMAGEM}" "${ENV_FILE:?defina ENV_FILE}" "${COOKIE_FILE:?defina COOKIE_FILE}"
@@ -27,8 +30,11 @@ docker run -d --name "$NOME" --restart no --cpus "$CPUS" --memory "$MEMORIA" -p 
   "$IMAGEM" node --import /sonda/heap-probe.mjs --expose-gc server.js > /dev/null
 for _ in $(seq 1 30); do curl -fsS -o /dev/null "http://127.0.0.1:$PORTA/api/healthz" 2> /dev/null && break; sleep 1; done
 
-cookie=$(cat "$COOKIE_FILE")
-status=$(curl -s -o /dev/null -w '%{http_code}' -H "Cookie: $cookie" "http://127.0.0.1:$PORTA$PAGINA")
+echo "aviso: use só uma sessão DESCARTÁVEL de conta fictícia (o cookie é a sessão inteira)."
+CABECALHO=$(mktemp); chmod 600 "$CABECALHO"
+trap 'docker rm -f "$NOME" > /dev/null 2>&1 || true; rm -f "$CABECALHO"' EXIT
+printf 'Cookie: %s\n' "$(cat "$COOKIE_FILE")" > "$CABECALHO"
+status=$(curl -s -o /dev/null -w '%{http_code}' -H @"$CABECALHO" "http://127.0.0.1:$PORTA$PAGINA")
 [ "$status" = 200 ] || { echo "ERRO: $PAGINA respondeu $status com o cookie dado (sessão vencida?)"; exit 2; }
 
 gcs() { docker logs "$NOME" 2>&1 | grep -c '"gc":true' || true; }
@@ -46,7 +52,7 @@ heap_apos_gc() { # espera uma linha de GC nova (depois de $1 linhas) e devolve o
 declare -a heaps=()
 for r in $(seq 1 "$RODADAS"); do
   sleep 3; antes=$(gcs)
-  npx -y autocannon@8.0.0 -c "$CONEXOES" -a "$N" -H "Cookie=$cookie" "http://127.0.0.1:$PORTA$PAGINA" > /dev/null 2>&1 || true
+  COOKIE_FILE=$COOKIE_FILE node "$RAIZ/scripts/heap-load.mjs" "http://127.0.0.1:$PORTA$PAGINA" "$CONEXOES" "$N" > /dev/null || true
   if [ "$(docker inspect -f '{{.State.Status}}' "$NOME")" != running ]; then
     echo "ERRO: o app morreu na rodada $r ($(docker logs "$NOME" 2>&1 | grep -m1 -E 'heap|FATAL' || echo 'sem mensagem'))"; exit 1
   fi

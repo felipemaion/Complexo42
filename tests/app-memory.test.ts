@@ -21,6 +21,10 @@ describe("guardas de memória do app (#500)", () => {
     expect(check).toMatch(/FOLGA_MB=\$\{FOLGA_MB:-10\}/);
     expect(check).toContain("--expose-gc");
     expect(check).toContain("heap-probe.mjs");
+    // O cookie (a sessão) só por arquivo, nunca na linha de comando; carga sem dependência baixada na hora.
+    expect(check).toContain("-H @\"$CABECALHO\"");
+    expect(check).not.toMatch(/npx|\$cookie/);
+    expect(check).toContain("scripts/heap-load.mjs");
     // A sonda não entra na imagem nem no compose do servidor.
     expect(read("deploy/docker-compose.app.yml")).not.toContain("heap-probe");
     expect(read("Dockerfile")).not.toContain("heap-probe");
