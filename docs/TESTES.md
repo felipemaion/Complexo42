@@ -140,16 +140,21 @@ fictícios no **banco local** do Supabase, para medir desempenho (a busca por ha
 Nome e WhatsApp saem cifrados pelo mesmo código do app (`src/server/crypto`) com a **chave de teste** do `.env.local`; conta
 `vol-N@exemplo.invalid`, telefone `+5511900` + 6 dígitos a partir de 100000 (a faixa reservada do projeto, a mesma do seed pequeno; fictício só por convenção). Distribuição:
 capital com 35% e o resto da RMSP em Zipf, 1 a 8 habilidades por perfil (a maioria 2 a 4, as primeiras do catálogo mais
-populares), distrito onde o município tem mais de um, uma casa aceita e uma equipe de SP (o vínculo de estado que a ativação abre é fechado). Pontos, missões e entregas ainda não têm tabela: entram quando existirem (#74
-continua aberta por isso). A mesma `--seed` gera as mesmas pessoas; rodar de novo ignora o que já existe; `--clean` apaga só
-as contas `vol-*`. Precisa do cliente `psql` (ex.: `brew install libpq`) e do `npm run setup`.
+populares), distrito onde o município tem mais de um, uma casa aceita e uma equipe de SP (o vínculo de estado que a ativação abre é fechado). Depois dos perfis, as equipes ganham
+trabalho: a cada 20 membros, uma missão com uma tarefa por pessoa, nos vários estados do quadro, parte das missões concluída, e
+a trilha de eventos (50 mil perfis dão 2,5 mil missões, 50 mil tarefas e 183 mil eventos). O catálogo tem só 3 equipes em SP,
+então cada uma fica muito maior que uma equipe real (~16,7 mil membros com 50 mil). `points_ledger`, entregas e missões
+individuais ainda não têm tabela (#30, #32): entram quando existirem. A mesma `--seed` gera as mesmas pessoas; rodar de novo ignora o que já existe; `--clean` apaga só
+as contas `vol-*` e o trabalho das equipes do volume (para a trilha só-inserção das missões, desliga e religa o gatilho na
+mesma transação; só o dono da tabela faz isso, e o script só roda no local). Precisa do cliente `psql` (ex.: `brew install libpq`) e do `npm run setup`.
 
 *Nunca em servidor.* O script recusa: `NODE_ENV=production`; endereço que não seja `127.0.0.1` ou `localhost`; porta que não
 seja a do banco do Supabase local (a de `supabase/config.toml`); falta de `--sim-local`; e banco que já tenha qualquer conta
 que não seja fictícia (a demo, por exemplo). O gerador e as travas têm teste (`tests/seed-volume.test.ts`) e o **SQL do lote roda no banco do CI** com 2.000 perfis
 (`e2e/seed-volume-live.spec.ts`, no job "E2E com banco", sozinho e depois do resto da suíte, #467: perfis completos, 1 a 8 habilidades, casa aceita, equipe aberta, rodar de
 novo não duplica, `--clean` deixa zero); os 50 mil e 500 mil ficam fora do CI. *Tempo e espaço* (Mac M-series, Docker,
-#411): 50 mil carregam em 12 s, e o banco vai de 15 MB a 131 MB; 500 mil carregam em 115 s, o banco fica com 1,2 GB e o
+#411): 50 mil carregam em 14 s com o trabalho das equipes, o banco vai de 15 MB a 206 MB e o
+`--clean` leva 8 s (medido em 03/12, M4 Max); 500 mil, medidos antes das missões de equipe, carregam em 115 s, o banco fica com 1,2 GB e o
 volume Docker com 2,3 GB. O staging divide o disco do servidor com outros projetos: carga em volume, só no local.
 
 **Linha de base com RLS (#411).** `psql "<banco local>" -f scripts/perf-baseline.sql`, com o volume carregado. O script fica
@@ -229,8 +234,29 @@ do script não cobrem todos os caminhos do app. E dois desses índices servem ch
 real; somam ~28 MB com 500 mil.
 
 A meta da #23 (busca por habilidade, 500 ms com 50 mil) é cumprida desde o #424, com folga, em todos os papéis; com
-500 mil, o coordenador da maior casa de SP fica em 912 ms. A da #74 (listagem por escopo, 200 ms) é cumprida desde a #414
-em todos os papéis (até ~60 ms com 50 mil). Depois de cada correção, rode o script de novo e atualize esta tabela.
+500 mil, o coordenador da maior casa de SP fica em 912 ms. A da #74 (listagem por escopo, menos de 200 ms com 50 mil) é cumprida desde a
+#414 em todos os papéis. Depois de cada correção, rode o script de novo e atualize esta tabela.
+
+**Listagem por escopo com 50 mil (#74; meta < 200 ms).** Medida em 03/12/2026 com o volume acima, `perf-baseline.sql -v
+planos=1`, Supabase local, M4 Max. Consulta: `select id, display_name_enc, municipality_code from public.profiles order by
+created_at desc, id limit 50`, como `authenticated`.
+
+| ms (mediana / pior de 5) | membro sem papel | gestor `br.sp` | gestor `br.sp.abc` | gestor nacional |
+|---|---|---|---|---|
+| Listagem (50) | 10,1 / 10,5 | 57,8 / 58,5 | 43,3 / 45,3 | 56,9 / 62,1 |
+| Contagem | 9,5 / 10,0 | 55,7 / 62,3 | 40,9 / 42,7 | 60,7 / 66,2 |
+
+`EXPLAIN (ANALYZE, BUFFERS)` como gestor `br.sp` (primeira execução, com `auto_explain` ligado, por isso mais lenta):
+
+```
+Limit (actual time=90.038..90.042 rows=50 loops=1)  Buffers: shared hit=4126 read=1
+  ->  Sort (top-N heapsort, 31kB)
+        ->  Seq Scan on profiles (actual time=79.837..86.851 rows=47500)
+              Filter: (id = próprio) OR (ANY (id = hashed SubPlan 2))
+              SubPlan 2 ->  ProjectSet: visible_profile_ids() (actual time=44.758..75.525 rows=47500)
+```
+
+O custo é montar uma vez o conjunto visível (#414); a leitura de `profiles` é inteira porque o escopo cobre quase todos.
 
 Metas ainda a validar com o stakeholder. Medir os limites dos planos gratuitos: Workers
 (requisições por dia, CPU por requisição) e Supabase (compute, conexões, e-mails do Auth,

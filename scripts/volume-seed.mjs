@@ -278,7 +278,97 @@ export async function buildBatchSql(people, { crypto, consentVersion }) {
   return parts.join("");
 }
 
-/** Apaga só as contas deste seed (o `on delete cascade` leva perfis, habilidades, contatos e vínculos). */
+const volumeTaskGroup = 20;
+
+/**
+ * Missões, tarefas e eventos das equipes do volume (#74), depois de todos os lotes: cada 20 membros de uma equipe formam uma
+ * missão (o primeiro é o responsável) com uma tarefa para cada um; 1 em cada 4 grupos completos é missão concluída. Tudo sai
+ * do que já está no banco, com ids derivados (`5eed0001` missões, `5eed0002` tarefas): rodar de novo não duplica, e o evento
+ * só é gravado para o que entrou agora.
+ */
+export function teamWorkSql() {
+  return `begin;
+create temp table v_work on commit drop as
+with members as (
+  select m.unit_id, m.profile_id, row_number() over (partition by m.unit_id order by m.profile_id) - 1 as n
+  from public.unit_members as m
+  join public.units as u on u.id = m.unit_id
+  join public.unit_types as t on t.id = u.type_id
+  where t.is_team and m.left_at is null and m.profile_id::text like '5eed0000-%'
+), grouped as (
+  select unit_id, profile_id, n / ${volumeTaskGroup} as k, (n % 10)::int as pos,
+    first_value(profile_id) over w as owner_id,
+    count(*) over (partition by unit_id, n / ${volumeTaskGroup}) = ${volumeTaskGroup} and (n / ${volumeTaskGroup}) % 4 = 3 as completed
+  from members
+  window w as (partition by unit_id, n / ${volumeTaskGroup} order by n)
+)
+select unit_id, k, owner_id, completed,
+  ('5eed0001-0000-4000-8000-' || substr(md5(unit_id::text || ':' || k), 1, 12))::uuid as mission_id,
+  ('5eed0002-0000-4000-8000-' || substr(profile_id::text, 25))::uuid as task_id,
+  case when pos = 0 and not completed then null else profile_id end as assignee_id,
+  case
+    when completed then case when pos = 9 then 'cancelled' else 'approved' end
+    when pos <= 2 then 'todo' when pos <= 4 then 'doing' when pos <= 6 then 'delivered' when pos <= 8 then 'approved'
+    else 'cancelled'
+  end as status
+from grouped;
+
+create temp table v_new_missions (id uuid, unit_id uuid, owner_id uuid, status text) on commit drop;
+with inserted as (
+  insert into public.team_missions (id, unit_id, title, owner_id, created_by, due_on, status, closed_at)
+  select distinct mission_id, unit_id, 'Missão fictícia ' || (k + 1), owner_id, owner_id, date '2027-03-01' + (k % 90)::int,
+    case when completed then 'completed' else 'open' end, case when completed then now() end
+  from v_work
+  on conflict do nothing
+  returning id, unit_id, owner_id, status
+)
+insert into v_new_missions select * from inserted;
+insert into public.team_task_events (unit_id, mission_id, event, actor_id)
+  select unit_id, id, 'mission_created', owner_id from v_new_missions order by id;
+
+create temp table v_new_tasks (id uuid, mission_id uuid, unit_id uuid, assignee_id uuid, owner_id uuid, status text) on commit drop;
+with inserted as (
+  insert into public.team_tasks (id, mission_id, unit_id, title, assignee_id, assigned_by, created_by, due_on, status, delivered_at, approved_by, approved_at)
+  select task_id, mission_id, unit_id, 'Tarefa fictícia', assignee_id, case when assignee_id is not null then owner_id end, owner_id,
+    date '2027-03-01' + (k % 90)::int, status, case when status in ('delivered', 'approved') then now() end,
+    case when status = 'approved' then owner_id end, case when status = 'approved' then now() end
+  from v_work
+  on conflict do nothing
+  returning id, mission_id, unit_id, assignee_id, created_by, status
+)
+insert into v_new_tasks select * from inserted;
+insert into public.team_task_events (unit_id, mission_id, task_id, event, actor_id, subject_id)
+  select k.unit_id, k.mission_id, k.id, e.event, case when e.by_owner then k.owner_id else k.assignee_id end, k.assignee_id
+  from v_new_tasks as k
+  cross join lateral (values
+    (1, 'task_created', true, true),
+    (2, 'task_assigned', true, k.assignee_id is not null),
+    (3, 'task_started', false, k.status in ('doing', 'delivered', 'approved')),
+    (4, 'task_delivered', false, k.status in ('delivered', 'approved')),
+    (5, 'task_approved', true, k.status = 'approved'),
+    (6, 'task_cancelled', true, k.status = 'cancelled')
+  ) as e(step, event, by_owner, happened)
+  where e.happened
+  order by k.id, e.step;
+insert into public.team_task_events (unit_id, mission_id, event, actor_id)
+  select unit_id, id, 'mission_completed', owner_id from v_new_missions where status = 'completed' order by id;
+commit;
+`;
+}
+
+/**
+ * Apaga só o que é deste seed: o trabalho das equipes do volume e as contas (o `on delete cascade` leva perfis, habilidades,
+ * contatos e vínculos). A trilha das missões é só-inserção: o gatilho é desligado e religado na mesma transação, o que só o
+ * dono da tabela faz, e este script só roda no banco local.
+ */
 export function cleanSql() {
-  return `delete from auth.users where email like 'vol-%@${volumeEmailDomain}';\n`;
+  return `begin;
+alter table public.team_task_events disable trigger team_task_events_append_only;
+delete from public.team_task_events where mission_id::text like '5eed0001-%';
+alter table public.team_task_events enable trigger team_task_events_append_only;
+delete from public.team_tasks where mission_id::text like '5eed0001-%';
+delete from public.team_missions where id::text like '5eed0001-%';
+delete from auth.users where email like 'vol-%@${volumeEmailDomain}';
+commit;
+`;
 }

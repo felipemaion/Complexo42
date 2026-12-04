@@ -20,6 +20,7 @@ import {
   volumePhone,
   volumeSizes,
   type VolumeCatalog,
+  teamWorkSql,
 } from "../scripts/volume-seed.mjs";
 
 const SKILLS = Array.from({ length: 47 }, (_, i) => `00000000-0000-4000-8000-${String(i).padStart(12, "0")}`);
@@ -300,7 +301,40 @@ describe("catalogSql (o que o seed lê do banco)", () => {
   });
 });
 
+describe("teamWorkSql (missões, tarefas e eventos das equipes do volume)", () => {
+  const sql = teamWorkSql();
+  it("só trabalha com as contas do volume e grava nas três tabelas, numa transação", () => {
+    expect(sql).toContain("5eed0000-%");
+    for (const table of ["team_missions", "team_tasks", "team_task_events"]) expect(sql).toContain(`insert into public.${table}`);
+    expect(sql.startsWith("begin;")).toBe(true);
+    expect(sql.trimEnd().endsWith("commit;")).toBe(true);
+  });
+  it("é determinístico e rodar de novo não duplica: ids derivados, conflito ignorado, evento só do que entrou agora", () => {
+    expect(teamWorkSql()).toBe(sql);
+    expect(sql).not.toMatch(/random\(|gen_random_uuid/);
+    expect(sql.match(/on conflict do nothing/g)).toHaveLength(2);
+    expect(sql.match(/returning /g)).toHaveLength(2);
+  });
+  it("não apaga, não atualiza e não mexe em gatilho", () => {
+    expect(sql).not.toMatch(/\b(delete|update|truncate|alter)\b/i);
+  });
+});
+
 describe("cleanSql", () => {
+  it("apaga o trabalho das equipes do volume e religa o gatilho só-inserção da trilha na mesma transação", () => {
+    const sql = cleanSql();
+    expect(sql.startsWith("begin;")).toBe(true);
+    const off = sql.indexOf("disable trigger team_task_events_append_only");
+    const wipe = sql.indexOf("delete from public.team_task_events where mission_id::text like '5eed0001-%'");
+    const on = sql.indexOf("enable trigger team_task_events_append_only");
+    expect(off).toBeGreaterThan(-1);
+    expect(wipe).toBeGreaterThan(off);
+    expect(on).toBeGreaterThan(wipe);
+    expect(sql.indexOf("commit;")).toBeGreaterThan(on);
+    // Todo delete tem filtro: nada do que não é do volume sai.
+    for (const statement of sql.match(/delete from [^;]+;/g)!) expect(statement).toMatch(/like '(5eed000[12]-%|vol-%@exemplo\.invalid)'/);
+  });
+
   it("apaga só as contas do domínio fictício deste seed", () => {
     const sql = cleanSql();
     expect(sql).toContain("delete from auth.users");
