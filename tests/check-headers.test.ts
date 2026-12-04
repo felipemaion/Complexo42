@@ -53,9 +53,10 @@ async function serve(site: Site): Promise<string> {
   return `http://127.0.0.1:${(server!.address() as AddressInfo).port}`;
 }
 
-function check(url: string): Promise<{ code: number; out: string }> {
+function check(url: string, ...ambiente: string[]): Promise<{ code: number; out: string }> {
+  const args = ambiente.length > 0 ? ambiente : ["production"];
   return new Promise((resolve) => {
-    execFile("bash", ["scripts/check-headers.sh", url], (err, stdout, stderr) =>
+    execFile("bash", ["scripts/check-headers.sh", url, ...args], (err, stdout, stderr) =>
       resolve({ code: err ? Number((err as { code?: number }).code ?? 1) : 0, out: stdout + stderr }),
     );
   });
@@ -109,6 +110,51 @@ describe("scripts/check-headers.sh", () => {
     expect(out).toMatch(/ERRO: \/entrar não respondeu/);
     expect(out).not.toContain("127.0.0.1");
     expect(code).toBe(1);
+  });
+});
+
+// #82: o staging leva X-Robots-Tag noindex (AMBIENTE_DE_TESTES=1); a produção, nunca.
+describe("check-headers.sh: X-Robots-Tag por ambiente", () => {
+  const noindex = (valor: string) => () => ({ page: { ...goodPage(), "x-robots-tag": valor } });
+
+  it("staging com noindex passa; produção sem ele passa", async () => {
+    const staging = await check(await serve(noindex("noindex, nofollow")()), "staging");
+    expect(staging.out).not.toContain("ERRO");
+    expect(staging.out).toMatch(/ok: .*noindex/);
+    expect(staging.code).toBe(0);
+    server?.close();
+    const producao = await check(await serve({}), "production");
+    expect(producao.out).not.toContain("ERRO");
+    expect(producao.code).toBe(0);
+  });
+
+  it.each<[string, () => Site, string, RegExp]>([
+    ["staging sem X-Robots-Tag", () => ({}), "staging", /staging sem X-Robots-Tag noindex/],
+    ["staging só com nofollow", noindex("nofollow"), "staging", /staging sem X-Robots-Tag noindex/],
+    ["produção com noindex", noindex("noindex, nofollow"), "production", /produção com X-Robots-Tag noindex/],
+    ["produção com NOINDEX maiúsculo", noindex("NOINDEX"), "production", /produção com X-Robots-Tag noindex/],
+  ])("reprova: %s", async (_nome, site, ambiente, linha) => {
+    const { code, out } = await check(await serve(site()), ambiente);
+    expect(out).toMatch(linha);
+    expect(code).toBe(1);
+  });
+
+  it.each([[[]], [["teste"]], [["Staging"]]])("sem ambiente válido (%j) sai 2 sem consultar nada", async (args) => {
+    const { code, out } = await new Promise<{ code: number; out: string }>((resolve) =>
+      execFile("bash", ["scripts/check-headers.sh", "http://127.0.0.1:9", ...args], (err, stdout, stderr) =>
+        resolve({ code: err ? Number((err as { code?: number }).code ?? 1) : 0, out: stdout + stderr }),
+      ),
+    );
+    expect(out).toMatch(/staging\|production/);
+    expect(out).not.toContain("não respondeu");
+    expect(code).toBe(2);
+  });
+
+  it("o deploy e o staging de mentira passam o ambiente", () => {
+    expect(readFileSync(".github/workflows/deploy.yml", "utf8")).toContain(
+      'bash "$RUNNER_TEMP/check-headers.sh" "$SITE_URL" "$AMBIENTE"',
+    );
+    expect(readFileSync("scripts/staging-ci.sh", "utf8")).toContain('scripts/check-headers.sh" "$SITE" staging');
   });
 });
 
