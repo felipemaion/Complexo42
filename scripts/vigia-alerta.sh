@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Alerta do vigia externo (#85) por issue, para TODOS os mantenedores: o e-mail de workflow agendado só vai a quem
-# mexeu por último no cron. Uso: vigia-alerta.sh <falhou 0|1> <arquivo de resumo>
+# mexeu por último no cron. Uso: VIGIA_FALHOU=0|1 vigia-alerta.sh <arquivo de resumo>
 #  - falhou e a execução anterior também falhou (ou não dá para saber): abre a issue `alerta-vigia`, ou reabre a
 #    última fechada; se já está aberta, fica quieto (sem comentário a cada 15 min);
 #  - 1ª falha: só um aviso no log (oscilação de rede do runner não vira alerta);
@@ -9,8 +9,8 @@
 # VIGIA_URLS é trocado por *** antes de sair. Env: GH_REPO, GH_TOKEN, RUN_URL, VIGIA_URLS.
 set -euo pipefail
 
-falhou=${1:?falhou 0|1}
-resumo=${2:?arquivo de resumo}
+falhou=${VIGIA_FALHOU:?VIGIA_FALHOU 0|1}
+resumo=${1:?arquivo de resumo}
 : "${GH_REPO:?}" "${RUN_URL:?}"
 LABEL=alerta-vigia
 TITULO="ALERTA: vigia externo falhou duas vezes seguidas"
@@ -36,8 +36,9 @@ if [ "$falhou" = 0 ]; then
   exit 0
 fi
 
-# A execução atual ainda não terminou, então a última concluída é a anterior. Sem saber, alerta (falha fechado).
-if anterior=$(gh run list --workflow vigia-externo.yml --status completed --limit 1 --json conclusion --jq '.[0].conclusion // ""'); then
+# A execução atual ainda não terminou, então a última concluída da main é a anterior (o concurrency do workflow
+# impede duas ao mesmo tempo). Cancelada ou pulada não é failure: zera a contagem. Sem saber, alerta (falha fechado).
+if anterior=$(gh run list --workflow vigia-externo.yml --branch main --status completed --limit 1 --json conclusion --jq '.[0].conclusion // ""'); then
   if [ "$anterior" != failure ]; then
     echo "::warning::vigia externo: 1ª falha; o alerta sai se a próxima execução também falhar"
     exit 0

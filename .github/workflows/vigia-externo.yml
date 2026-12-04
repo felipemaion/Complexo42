@@ -27,6 +27,11 @@ permissions:
   issues: write
   actions: read
 
+# Uma execução por vez, sem cancelar a que está em andamento: o alerta conta falhas pela execução anterior.
+concurrency:
+  group: vigia-externo
+  cancel-in-progress: false
+
 jobs:
   vigia:
     name: Healthz e certificado, de fora
@@ -88,7 +93,10 @@ jobs:
           GH_REPO: ${{ github.repository }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
           VIGIA_URLS: ${{ secrets.VIGIA_URLS }}
-        run: bash scripts/vigia-alerta.sh "${{ steps.confere.outputs.falhou }}" "$RUNNER_TEMP/vigia-resumo"
+          VIGIA_FALHOU: ${{ steps.confere.outputs.falhou }}
+        run: bash scripts/vigia-alerta.sh "$RUNNER_TEMP/vigia-resumo"
       - name: Job vermelho se algum ambiente falhou
         if: always()
-        run: '[ "${{ steps.confere.outputs.falhou }}" = 0 ]'
+        env:
+          VIGIA_FALHOU: ${{ steps.confere.outputs.falhou }}
+        run: '[ "$VIGIA_FALHOU" = 0 ]'

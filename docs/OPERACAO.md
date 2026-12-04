@@ -1168,8 +1168,9 @@ Dois olhos, porque o servidor não consegue avisar que caiu:
   o alerta é uma **issue** (`scripts/vigia-alerta.sh`, #85): na **2ª falha seguida** (~30 min) abre a issue com a label
   `alerta-vigia`, ou reabre a última, atribuída a quem o `.github/CODEOWNERS` põe na linha `*`, e o GitHub notifica.
   Enquanto a queda dura, fica quieta; quando o vigia volta a passar, comenta e fecha sozinha. O corpo leva só
-  "ambiente N" e o código HTTP, nunca o host (o repositório é público). Sem conseguir ler a execução anterior, alerta
-  já. O horário é de melhor esforço (sob carga o Actions atrasa ou pula execuções).
+  "ambiente N" e o código HTTP, nunca o host (o repositório é público). A contagem lê a última execução concluída
+  da `main` (uma por vez, sem cancelar a em andamento): **uma execução cancelada ou pulada zera a contagem**, então
+  a falha seguinte volta a ser a 1ª. Sem conseguir ler a execução anterior, alerta já. O horário é de melhor esforço (sob carga o Actions atrasa ou pula execuções).
 - **De dentro**, o `deploy/vigia.sh` roda a cada 5 min e mede: disco ≥ 80% (`/`, onde também ficam os
   `data/logs`, e a raiz de dados do Docker), memória de cada container ≥ 90% do `mem_limit`, container `unhealthy` ou
   reiniciando, backup mais novo com mais de 26 h e certificado a menos de 15 dias. Não conseguir medir
