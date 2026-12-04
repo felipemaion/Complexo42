@@ -56,6 +56,7 @@ test.describe("CSP com nonce (#152)", () => {
   });
 
   // #70: prévia do portfólio só de domínio da lista fechada. Os dois iframes são respondidos aqui: o teste não depende da rede.
+  // O Chromium reporta só a origem no blockedURI de um frame de outra origem.
   test("frame-src: iframe do youtube-nocookie carrega, de outro domínio é barrado", async ({ page }) => {
     // Arrange
     const violations = await watchViolations(page);
@@ -78,7 +79,7 @@ test.describe("CSP com nonce (#152)", () => {
     });
 
     // Assert
-    await expect.poll(violations).toEqual(["frame-src https://www.youtube.com/embed/x"]);
+    await expect.poll(violations).toEqual(["frame-src https://www.youtube.com"]);
     expect(carregados).toEqual(["https://www.youtube-nocookie.com"]);
   });
 
