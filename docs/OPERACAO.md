@@ -820,8 +820,12 @@ volta aos padrões do GoTrue; as senhas já criadas continuam valendo.
 ## Ambiente de testes (#82)
 
 Staging e produção rodam a mesma imagem. No `secrets/env` do **staging**, ponha
-`AMBIENTE_DE_TESTES=1`, confirme que o `docker-compose.app.yml` instalado repassa
-a variável (o deploy não sincroniza esse arquivo) e recrie o app. Ligada, toda
+`AMBIENTE_DE_TESTES=1`. Depois do deploy da versão que traz a variável, o terceiro
+preflight avisa `falta no servidor: environment.AMBIENTE_DE_TESTES`: sincronize o
+`docker-compose.app.yml` instalado com o que viaja na imagem nova, com cópia de
+segurança, e implante de novo. Se o alerta listar outras diferenças, elas são
+ajustes do ambiente: preserve-as. Enquanto o arquivo estiver velho, o app roda
+como produção, sem faixa e sem `noindex`. Ligada, toda
 página mostra a faixa "AMBIENTE DE TESTES — dados fictícios", `/robots.txt`
 proíbe tudo e as respostas do app levam `X-Robots-Tag: noindex, nofollow`
 (arquivos estáticos ficam só com o `robots.txt`). Em produção ela fica vazia.
