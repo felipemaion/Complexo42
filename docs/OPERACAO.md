@@ -1493,12 +1493,18 @@ diz e o deploy **seguinte** trava como se alguém tivesse editado à mão.
 
 > **O que a volta atrás não cobre, e é bom saber antes de precisar.** Arquivo
 > que era **novo** nesta sincronia não tem conteúdo anterior: a devolução
-> avisa no log e **não apaga** (apagar infra é pior que deixar). E se o
-> processo morrer entre gravar e aplicar, o disco fica novo com os containers
-> velhos — o deploy seguinte lê "tudo igual à imagem" e não reaplica. Nesse
-> caso, a conferência é a de sempre: comparar o que o container está usando
-> com o que está no disco. Um marcador de "aplicação pendente" resolveria, e
-> está anotado como trabalho próprio.
+> avisa no log e **não apaga** (apagar infra é pior que deixar).
+
+**Aplicação pendente (#282).** Antes de gravar o compose do Supabase ou o
+`kong.yml`, o deploy escreve `<manifesto>.pendente` (600, só do root) com o que
+falta aplicar, e só o apaga depois do health check verde, ou quando devolveu
+tudo sem aplicar. Numa volta atrás, só o apaga se as recriações da devolução
+também deram certo. Marcador vazio ou ilegível conta como os dois pendentes, com
+`ALERTA`. Se o processo morrer no meio, o deploy **seguinte** diz
+`aplicacao PENDENTE`, ensaia e aplica, mesmo com o disco igual à imagem (a trava
+do banco vale do mesmo jeito). Se a retomada não ficar saudável, o marcador fica
+e o próximo deploy tenta de novo. Quem aplicar à mão não precisa apagá-lo: o
+deploy seguinte reconcilia e apaga. Sem `SUPABASE_PROJETO`, nada disso existe.
 
 **A saúde é o `smoke`, com as repetições dele.** O mesmo `/api/healthz` do
 teste de fumaça — que desde a sonda de esquema passa pelo Kong e pelo
