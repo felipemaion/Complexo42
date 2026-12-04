@@ -3,7 +3,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(16);
+select plan(18);
 
 truncate public.badge_images, public.profile_badges, public.badges, public.questionnaire_data_grants, public.role_assignments, public.unit_members, public.house_members, public.news,
   public.team_tasks, public.team_missions, public.units;
@@ -162,6 +162,20 @@ select public.complete_team_mission(pg_temp.id('e'));
 reset role;
 select is((select name from public.badges where rule_type = 'team_mission_completed'), 'Missão de equipe concluída (automática)', 'não colide com a manual');
 select is(pg_temp.holders(), 'm1', 'e é concedida');
+
+-- Sem unidade nacional (não deveria acontecer): a medalha fica de fora e a missão conclui mesmo assim.
+update public.badges set rule_type = 'manual' where rule_type = 'team_mission_completed';
+set local role authenticated;
+select pg_temp.mission('f');
+select pg_temp.approved('f', 'f1', 'm1');
+reset role;
+alter table public.units disable trigger user;
+update public.units set parent_id = pg_temp.unit('sp') where id = pg_temp.unit('br');
+set local role authenticated;
+select pg_temp.login('lead');
+select lives_ok($$ select public.complete_team_mission(pg_temp.id('f')) $$, 'a medalha nunca trava a conclusão');
+reset role;
+select is((select count(*)::int from public.badges where rule_type = 'team_mission_completed'), 0, 'e nada é criado');
 
 select * from finish();
 rollback;

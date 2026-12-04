@@ -35,7 +35,11 @@ begin
   end if;
 
   if not exists (select 1 from public.badges as b where b.rule_type = 'team_mission_completed') then
-    select u.id into root from public.units as u where u.parent_id is null;
+    -- Sem unidade nacional não há onde criar: a medalha fica de fora, e a conclusão da missão segue.
+    select u.id into root from public.units as u where u.parent_id is null order by u.path limit 1;
+    if root is null then
+      return;
+    end if;
     -- Se já houver uma medalha manual com o mesmo nome na raiz, a automática ganha o sufixo.
     insert into public.badges (scope_unit_id, name, description, rule_type)
     select root,
