@@ -26,6 +26,7 @@ const goodPage = (): OutgoingHttpHeaders => ({
   "referrer-policy": "strict-origin-when-cross-origin",
   "permissions-policy": "camera=(), microphone=(), geolocation=()",
   "cross-origin-resource-policy": "same-origin",
+  "cross-origin-opener-policy": "same-origin",
 });
 const defined = (headers: OutgoingHttpHeaders) => Object.fromEntries(Object.entries(headers).filter(([, v]) => v !== undefined));
 
@@ -78,6 +79,8 @@ describe("scripts/check-headers.sh", () => {
     // #465: form-action exatamente na cadeia do login com Google, e CORP same-origin.
     ["CSP sem form-action", () => ({ page: { ...goodPage(), "content-security-policy": goodCsp().replace(/; form-action [^;]*/, "") } }), /form-action é ''/],
     ["form-action largo", () => ({ page: { ...goodPage(), "content-security-policy": `${goodCsp()} https:` } }), /form-action é '.*https:'/],
+    ["sem COOP", () => ({ page: { ...goodPage(), "cross-origin-opener-policy": undefined } }), /cross-origin-opener-policy é ''/],
+    ["COOP frouxo", () => ({ page: { ...goodPage(), "cross-origin-opener-policy": "unsafe-none" } }), /cross-origin-opener-policy é 'unsafe-none'/],
     ["sem CORP", () => ({ page: { ...goodPage(), "cross-origin-resource-policy": undefined } }), /cross-origin-resource-policy é ''/],
     ["X-Powered-By", () => ({ page: { ...goodPage(), "x-powered-by": "Next.js" } }), /X-Powered-By presente/],
     ["cookie sem HttpOnly", () => ({ cookie: "sb-pkce=abc; Path=/; SameSite=Lax" }), /cookie sb-pkce sem HttpOnly/],
