@@ -11,3 +11,4 @@
 10055-4	*	worker-src não definido cai no script-src (nonce + strict-dynamic) pela regra de fallback da CSP; o app não usa workers.
 10055-6	*	style-src com unsafe-inline: o Next e o React põem style="" nos elementos e nonce não cobre atributo de estilo; o script-src segue só com nonce e strict-dynamic.
 90003	challenges\.cloudflare\.com/turnstile/	Só o script do Turnstile, que a Cloudflare atualiza sem versão e documenta que não deve ser fixado; carrega com nonce e é a única origem externa da CSP. Outro script sem SRI reprova.
+90004-2	*	Sem Cross-Origin-Embedder-Policy de propósito: require-corp bloquearia o iframe e o script do Turnstile (challenges.cloudflare.com), que não mandam CORP. Alerta baixo, não reprova; a linha registra a decisão. CORP e COOP estão ligados.
