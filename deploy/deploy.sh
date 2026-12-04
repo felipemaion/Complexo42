@@ -909,6 +909,7 @@ log "preflight ok: o compose do app resolve com este env"
 OBRIG_CONTAINER=
 OBRIG_TMP=
 OBRIG_SAIDA=
+RESOLVIDO_APP=
 limpa_obrig() {
   [ -n "$OBRIG_CONTAINER" ] && docker rm -f "$OBRIG_CONTAINER" > /dev/null 2>&1
   [ -n "$OBRIG_TMP" ] && rm -rf "$OBRIG_TMP"
@@ -960,6 +961,32 @@ lista_obrigatorias() { # lista_obrigatorias <destino>
   return 0
 }
 
+# Uma linha "<caminho><TAB><conteudo>" por linha do compose RESOLVIDO. O caminho
+# e o campo do servico `app` (`volumes`, `mem_limit`), a variavel
+# (`environment.NOME`), outro servico ou a secao do topo (`networks`).
+campos_compose() { # campos_compose <yaml resolvido>
+  printf '%s\n' "$1" | awk '
+    function nome(l) { sub(/^[[:space:]]+/, "", l); sub(/:.*/, "", l); return l }
+    /^[^[:space:]]/ { topo = nome($0); servico = ""; chave = topo; if (topo != "services") print chave "\t" $0; next }
+    topo == "services" && /^  [^[:space:]]/ { servico = nome($0); chave = "services." servico; if (servico != "app") print chave "\t" $0; next }
+    topo == "services" && servico == "app" && /^    [^[:space:]-]/ { campo = nome($0); chave = campo; if (campo != "environment") print chave "\t" $0; next }
+    topo == "services" && servico == "app" && campo == "environment" && /^      [^[:space:]]/ { chave = "environment." nome($0) }
+    { print chave "\t" $0 }
+  '
+}
+
+# So CAMINHOS saem daqui: valor nunca e impresso (R11).
+difere_compose() { # difere_compose <yaml da imagem> <yaml do servidor>
+  awk -F '\t' '
+    NR == FNR { repo[$1] = repo[$1] "\n" $0; next }
+    { servidor[$1] = servidor[$1] "\n" $0 }
+    END {
+      for (c in repo) if (!(c in servidor)) print "falta no servidor: " c; else if (repo[c] != servidor[c]) print "diferente: " c
+      for (c in servidor) if (!(c in repo)) print "so no servidor: " c
+    }
+  ' <(campos_compose "$1") <(campos_compose "$2") | LC_ALL=C sort
+}
+
 # Nomes que o compose RESOLVIDO entrega ao servico `app` com valor nao vazio.
 # Le o YAML por indentacao, sem depender de ferramenta que o servidor pode nao
 # ter. So NOME sai daqui: valor de variavel nunca e impresso nem comparado.
@@ -989,7 +1016,7 @@ nomes_com_valor() { # nomes_com_valor <yaml resolvido>
 }
 
 confere_obrigatorias() {
-  local nomes resolvido faltando rc
+  local nomes faltando rc
   OBRIG_SAIDA=$(mktemp) || { log "ERRO: nao consegui criar temporario"; return 1; }
   # So INT/TERM, nunca EXIT (gotcha 63: trap de EXIT faz as checagens ${VAR:?}
   # deste script sairem com 0).
@@ -1013,12 +1040,12 @@ confere_obrigatorias() {
     log "      se pensa. Nada foi migrado nem trocado."
     return 1
   fi
-  resolvido=$(APP_IMAGEM="$IMAGEM_ALVO" dc config 2>/dev/null) || {
+  RESOLVIDO_APP=$(APP_IMAGEM="$IMAGEM_ALVO" dc config 2>/dev/null) || {
     log "ERRO: nao consegui resolver o compose do app para conferir as obrigatorias"
     return 1
   }
   faltando=$(comm -23 <(printf '%s\n' "$nomes" | sort -u) \
-                      <(nomes_com_valor "$resolvido" | sort -u))
+                      <(nomes_com_valor "$RESOLVIDO_APP" | sort -u))
   if [ -n "$faltando" ]; then
     log "ERRO: variavel obrigatoria em producao NAO chega ao container do app:"
     while IFS= read -r n; do [ -n "$n" ] && log "      $n"; done <<< "$faltando"
@@ -1035,6 +1062,44 @@ if ! confere_obrigatorias; then
   registra obrigatoria_ausente "$(decorrido)"
   exit 1
 fi
+
+# ── preflight 3: o compose do app do servidor segue o desta versao? (#286) ──
+# O compose do app e copia instalada: o deploy NAO o sincroniza (cada ambiente
+# pode ajustar o seu). Sem esta conferencia, mudanca nele no repositorio nao
+# chega ao servidor e nada acusa. So AVISA: diferenca pode ser de proposito.
+confere_compose_app() {
+  local c="compose-$$-$RANDOM" arq da_imagem do_servidor=$RESOLVIDO_APP difere="" rc=0
+  OBRIG_TMP=$(mktemp -d) || return 1
+  arq="$OBRIG_TMP/docker-compose.app.yml"
+  docker create --name "$c" "$IMAGEM_ALVO" > /dev/null 2>&1 || return 1
+  OBRIG_CONTAINER=$c
+  docker cp "$c:/app/deploy/docker-compose.app.yml" "$OBRIG_TMP/" > /dev/null 2>&1 || rc=1
+  docker rm -f "$c" > /dev/null 2>&1 || log "ALERTA: o container $c ficou para tras"
+  OBRIG_CONTAINER=
+  # Link simbolico seria lido no HOST (mesma recusa da lista de obrigatorias).
+  [ "$rc" = 0 ] && [ ! -L "$arq" ] && [ -f "$arq" ] || return 1
+  # Os DOIS resolvidos com o mesmo projeto, env e diretorio: o que e proprio do
+  # ambiente vem do env e sai igual; comentario e formatacao nao contam.
+  # Ja resolvido pelo preflight 2; so falta quando ele foi pulado (emergencia).
+  [ -n "$do_servidor" ] || do_servidor=$(APP_IMAGEM="$IMAGEM_ALVO" dc config 2>/dev/null) || return 1
+  da_imagem=$(APP_IMAGEM="$IMAGEM_ALVO" docker compose -p "$APP_PROJETO" --env-file "$ENV_FILE" -f "$arq" \
+    --project-directory "$PROJECT_DIR" config 2>/dev/null) || return 1
+  difere=$(difere_compose "$da_imagem" "$do_servidor")
+  if [ -z "$difere" ]; then
+    log "preflight ok: o compose do app do servidor confere com o desta versao"
+    return 0
+  fi
+  log "ALERTA: o compose do app do servidor difere do desta versao (o deploy NAO o sincroniza):"
+  while IFS= read -r n; do [ -n "$n" ] && log "      $n"; done <<< "$difere"
+  log "      Se nao for ajuste proprio do ambiente, atualize o arquivo do servidor"
+  log "      (docs/OPERACAO.md). O deploy segue."
+  return 0
+}
+
+trap 'limpa_obrig; exit 130' INT TERM
+confere_compose_app || log "ALERTA: o compose do app NAO foi conferido contra o desta versao"
+limpa_obrig
+trap - INT TERM
 
 # 3/5 ANTES do up: migration quebrada não pode conviver com app novo.
 log "3/5 migrations"

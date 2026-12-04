@@ -1391,6 +1391,9 @@ for f in deploy.sh migra.sh bootstrap-coordenacao.sh email-hmac.mjs questionario
 done
 ```
 
+> O compose do app (`COMPOSE_APP`) fica fora deste `md5`, porque pode ter ajuste
+> do ambiente: quem o confere é o próprio deploy (terceiro preflight, #286).
+
 > **Arquivo que ainda não foi instalado faz o `md5sum` falhar**, e a linha sai
 > vazia em vez de dizer o que houve. Num servidor que nunca precisou do
 > bootstrap, `bootstrap-coordenacao.sh` e `email-hmac.mjs` **não existem** — e

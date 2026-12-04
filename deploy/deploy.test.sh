@@ -38,7 +38,14 @@ esac
 [ "$1 $2" = "inspect -f" ] && { printf '%s\n' "${STUB_ANTERIOR-$ANTERIOR_PADRAO}"; exit 0; }
 case "$1" in
   create) exit 0 ;;
-  cp) # Um ARQUIVO so: a lista de obrigatorias que o preflight le da imagem.
+  cp) # O compose do app que a imagem traz (preflight 3).
+      case "$2" in
+        *docker-compose.app.yml)
+          [ "${STUB_COMPOSE_IMAGEM:-}" = ausente ] && exit 1
+          if [ "${STUB_COMPOSE_IMAGEM:-}" = link ]; then ln -s /etc/passwd "$3/docker-compose.app.yml"; exit 0; fi
+          printf 'compose da imagem\n' > "$3/docker-compose.app.yml"; exit 0 ;;
+      esac
+      # Um ARQUIVO so: a lista de obrigatorias que o preflight le da imagem.
       # Vem antes do caso geral porque o caso geral copiaria o diretorio.
       case "$2" in
         *obrigatorias-em-producao.txt)
@@ -66,6 +73,12 @@ esac
 case "$*" in *"config -q"*)
   [ -n "${STUB_CONFIG_SAIDA:-}" ] && printf '%s\n' "$STUB_CONFIG_SAIDA"
   exit "${STUB_CONFIG:-0}" ;;
+esac
+# O compose DA IMAGEM resolvido (preflight 3): o `-f` aponta para a copia extraida,
+# nao para o COMPOSE_APP do servidor.
+case "$*" in *"/docker-compose.app.yml "*" config")
+  printf '%s\n' "${STUB_CONFIG_IMAGEM-${STUB_CONFIG_RESOLVIDO-$RESOLVIDO_PADRAO}}"
+  exit "${STUB_CONFIG_IMAGEM_SAIDA:-0}" ;;
 esac
 # `config` SEM -q: o compose resolvido que o preflight 2 le. Depois do
 # `config -q`, que e mais especifico.
@@ -762,7 +775,7 @@ verifica "registra o rollback com a tag de destino" $r
 # dela trocaria um app ruim por nenhum app. A conferencia tem um unico ponto de
 # chamada, antes das migrations; a `volta` vai direto ao `up`. Apontado na
 # revisao, e guardado aqui para continuar verdade.
-grep -c -- 'config$' "$STUB_CHAMADAS" | grep -qx 1 && r=0 || r=1
+grep -c -- 'compose\.yml --project-directory .* config$' "$STUB_CHAMADAS" | grep -qx 1 && r=0 || r=1
 verifica "a conferencia das obrigatorias roda UMA vez, nao no rollback" $r
 # Na saida DESTE run, nao no $LOG, que acumula entre os casos acima.
 grep -q 'NAO chega ao container' "$BASE/saida" && r=1 || r=0
@@ -771,6 +784,50 @@ verifica "e a volta nao e barrada por obrigatoria ausente" $r
 STUB_ANTERIOR= STUB_SMOKE=falha_sempre roda "$DIG"
 tail -1 "$LOG" | grep -q 'resultado=smoke_falhou_sem_rollback' && r=0 || r=1
 verifica "sem tag anterior, diz que nao havia para onde voltar" $r
+
+echo "== o compose do app do servidor segue o da imagem? (preflight 3, #286)"
+# O deploy nao sincroniza o compose do app. Mudanca nele no repositorio tem de APARECER no deploy, sem barrar (ambiente pode
+# divergir de proposito) e sem imprimir valor (R11).
+roda "$DIG"; verifica "composes iguais: deploy sai 0" $?
+grep -q 'preflight ok: o compose do app do servidor confere' "$BASE/saida" && r=0 || r=1
+verifica "e diz que confere" $r
+SERVIDOR="services:
+  app:
+    environment:
+$(printf '%s\n' "$STUB_LISTA" | sed 's/^/      /; s/$/: valor-qualquer/')
+      SO_DO_SERVIDOR: segredo-do-servidor
+    mem_limit: \"268435456\"
+    read_only: true
+networks:
+  proxy:
+    name: proxy"
+REPO="services:
+  app:
+    environment:
+$(printf '%s\n' "$STUB_LISTA" | sed 's/^/      /; s/$/: valor-qualquer/')
+      CSP_REPORT_ONLY: \"\"
+    mem_limit: \"402653184\"
+    read_only: true
+    volumes:
+      - type: bind
+        source: /x/questionario
+        target: /app/questionario
+networks:
+  proxy:
+    name: proxy"
+STUB_CONFIG_RESOLVIDO="$SERVIDOR" STUB_CONFIG_IMAGEM="$REPO" roda "$DIG"; verifica "composes diferentes: avisa e NAO barra" $?
+grep -q 'ALERTA: o compose do app do servidor difere' "$BASE/saida" && r=0 || r=1; verifica "o aviso aparece" $r
+for linha in 'falta no servidor: environment.CSP_REPORT_ONLY' 'falta no servidor: volumes' 'so no servidor: environment.SO_DO_SERVIDOR' 'diferente: mem_limit'; do
+  grep -qF "$linha" "$BASE/saida" && r=0 || r=1; verifica "diz '$linha'" $r; done
+grep -qE 'read_only|networks' "$BASE/saida" && r=1 || r=0; verifica "e nao lista o que e igual" $r
+grep -qE 'segredo-do-servidor|valor-qualquer|268435456|402653184|/x/questionario' "$BASE/saida" "$LOG" && r=1 || r=0
+verifica "nenhum VALOR vai para a saida nem para o log" $r
+STUB_COMPOSE_IMAGEM=ausente roda "$DIG"; verifica "imagem sem o compose do app: deploy segue" $?
+grep -q 'ALERTA: o compose do app NAO foi conferido' "$BASE/saida" && r=0 || r=1; verifica "e diz que nao conferiu" $r
+STUB_COMPOSE_IMAGEM=link roda "$DIG"; verifica "compose da imagem como link: deploy segue" $?
+grep -q 'ALERTA: o compose do app NAO foi conferido' "$BASE/saida" && r=0 || r=1; verifica "e o link nao e lido" $r
+STUB_CONFIG_IMAGEM_SAIDA=1 roda "$DIG"; verifica "compose da imagem que nao resolve: deploy segue" $?
+grep -q 'ALERTA: o compose do app NAO foi conferido' "$BASE/saida" && r=0 || r=1; verifica "e avisa" $r
 
 echo "== um deploy por vez"
 STUB_FLOCK=1 roda "$DIG"; [ $? = 3 ] && r=0 || r=1
