@@ -50,6 +50,7 @@ const rows: OwnDataRows = {
   badges: [
     { name: "Falar na tribuna", unit: "São Paulo", seq: 3, reason: "Discursou na sessão.", awarded_at: "2026-11-30T10:00:00+00:00", revoked_at: null, revoked_reason: null },
   ],
+  badges_granted: [{ name: "Primeiro corte", awarded_at: "2026-11-30T11:00:00+00:00" }],
   team_tasks: [
     { team: "Equipe 1", mission: "Mutirão", title: "Imprimir listas", description: null, due_on: "2026-12-10", status: "approved", created_at: "2026-11-27T10:00:00+00:00", delivered_at: "2026-11-28T10:00:00+00:00", approved_at: "2026-11-29T10:00:00+00:00" },
   ],
@@ -192,6 +193,7 @@ describe("buildOwnDataExport", () => {
       medalhasRecebidas: [
         { medalha: "Falar na tribuna", unidade: "São Paulo", numero: 3, justificativa: "Discursou na sessão.", concedidaEm: "2026-11-30T10:00:00+00:00", revogadaEm: null, motivoDaRevogacao: null },
       ],
+      medalhasConcedidas: [{ medalha: "Primeiro corte", concedidaEm: "2026-11-30T11:00:00+00:00" }],
       missoesSobSuaResponsabilidade: [
         { equipe: "Equipe 1", titulo: "Mutirão", descricao: "Praça", prazo: "2026-12-20", situacao: "open", criadaEm: "2026-11-27T09:00:00+00:00", encerradaEm: null },
       ],
@@ -365,8 +367,9 @@ describe("buildOwnDataExport", () => {
   });
 
   it("export antigo, sem a lista de medalhas, ainda é aceito (#34)", async () => {
-    const old = Object.fromEntries(Object.entries(rows).filter(([key]) => key !== "badges"));
+    const old = Object.fromEntries(Object.entries(rows).filter(([key]) => key !== "badges" && key !== "badges_granted"));
     expect((await build({ rows: ownDataRowsSchema.parse(old) })).medalhasRecebidas).toEqual([]);
+    expect((await build({ rows: ownDataRowsSchema.parse(old) })).medalhasConcedidas).toEqual([]);
   });
 
   it("export antigo, sem as missões de equipe, ainda é aceito (#430)", async () => {
@@ -409,6 +412,7 @@ describe("buildOwnDataExport", () => {
         background: null,
         academy_years: [],
         badges: [],
+        badges_granted: [],
         team_tasks: [],
         team_missions: [],
         team_events: [],

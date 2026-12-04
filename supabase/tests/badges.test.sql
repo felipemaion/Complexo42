@@ -3,7 +3,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(54);
+select plan(72);
 
 create temp table people (name text primary key, id uuid not null unique, email text not null);
 insert into people values
@@ -62,6 +62,33 @@ insert into public.role_assignments (profile_id, role, unit_id) values
 -- A filha A é uma equipe: assim o líder dela é líder de verdade (app.is_team_lead).
 update public.unit_types set is_team = true where key = 'ntest';
 
+
+-- Quem ainda está na /espera: liberado ou não, falta algo para ser membro (ADR 0017). Todos com vínculo aberto na A.
+create temp table espera (name text primary key, id uuid not null unique, falta text not null);
+insert into espera values
+  ('pend',       '00000000-0000-0000-0000-0000000000d1', 'liberação (pendente)'),
+  ('bloq',       '00000000-0000-0000-0000-0000000000d2', 'liberação (bloqueado)'),
+  ('semtermo',   '00000000-0000-0000-0000-0000000000d3', 'termo aceito'),
+  ('termovelho', '00000000-0000-0000-0000-0000000000d4', 'termo vigente'),
+  ('semperfil',  '00000000-0000-0000-0000-0000000000d5', 'perfil completo'),
+  ('semcasa',    '00000000-0000-0000-0000-0000000000d6', 'casa'),
+  ('casapend',   '00000000-0000-0000-0000-0000000000d7', 'aceite da casa'),
+  ('casasaiu',   '00000000-0000-0000-0000-0000000000d8', 'casa aberta');
+grant select on espera to authenticated;
+insert into auth.users (id, email) select id, name || '@exemplo.org' from espera;
+insert into public.profiles (id, display_name_enc, municipality_code, consent_version)
+select id, 'v1.AAAAAAAAAAAAAAAA.BBBBBBBBBBBBBBBBBBBBBB', 3550308, 'v1' from espera where name <> 'semperfil';
+insert into public.profiles (id) select id from espera where name = 'semperfil';
+insert into public.consent_acceptances (user_id, version)
+select id, case name when 'termovelho' then 'v0' else 'v1' end from espera where name <> 'semtermo';
+update public.profiles set access_status = 'active', status = 'active' where id in (select id from espera);
+update public.profiles set access_status = 'pending' where id = (select id from espera where name = 'pend');
+update public.profiles set access_status = 'blocked' where id = (select id from espera where name = 'bloq');
+insert into public.house_members (profile_id, house_key, join_method, accepted_at)
+select id, 'casa-n', 'self', case when name <> 'casapend' then now() end from espera where name <> 'semcasa';
+update public.house_members set left_at = now() where profile_id = (select id from espera where name = 'casasaiu');
+delete from public.unit_members where profile_id in (select id from espera);
+insert into public.unit_members (profile_id, unit_id) select id, pg_temp.ua() from espera;
 
 -- ---------------------------------------------------------------------------------------
 -- Forma e privilégios
@@ -123,6 +150,23 @@ select pg_temp.login('nat');
 select lives_ok($$ select public.grant_badge(pg_temp.bn(), pg_temp.person('mb'), 'Primeiro corte publicado.') $$, 'a nacional alcança qualquer pessoa ativa');
 select throws_ok($$ select public.grant_badge('00000000-0000-0000-0000-00000000ffff', pg_temp.person('mb'), 'Nada.') $$, '42501', null, 'medalha inexistente responde igual a sem permissão');
 
+-- Nada de dado público sobre quem ainda não entrou: nem pela unidade, nem pela nacional.
+select throws_ok(format($$ select public.grant_badge(pg_temp.ba(), %L, 'Ainda na espera.') $$, e.id), '22023', null,
+  'medalha de unidade NÃO alcança quem está sem ' || e.falta) from espera as e order by e.name;
+select throws_ok(format($$ select public.grant_badge(pg_temp.bn(), %L, 'Ainda na espera.') $$, e.id), '22023', null,
+  'medalha nacional NÃO alcança quem está sem ' || e.falta) from espera as e order by e.name;
+-- Unidade arquivada não concede mais.
+reset role;
+update public.units set status = 'archived' where id = pg_temp.ub();
+set local role authenticated;
+select pg_temp.login('nat');
+select set_config('t.badge_b', '', true);
+reset role;
+insert into public.badges (id, scope_unit_id, name) values ('00000000-0000-0000-0000-00000000ba0b', pg_temp.ub(), 'Da arquivada');
+set local role authenticated;
+select pg_temp.login('nat');
+select throws_ok($$ select public.grant_badge('00000000-0000-0000-0000-00000000ba0b', pg_temp.person('mb'), 'Tarde demais.') $$, '22023', null, 'medalha de unidade arquivada NÃO é concedida');
+
 -- ---------------------------------------------------------------------------------------
 -- Quem lê (RLS)
 -- ---------------------------------------------------------------------------------------
@@ -161,6 +205,11 @@ select results_eq($$ select max(seq) from public.profile_badges where badge_id =
 -- Auditoria, exportação e exclusão
 -- ---------------------------------------------------------------------------------------
 select results_eq($$ select jsonb_array_length(public.export_own_data() -> 'badges') $$, $$ values (2) $$, '"Baixar meus dados" traz as recebidas, inclusive a revogada');
+select pg_temp.login('reg');
+select results_eq($$ select x ->> 'name', (select string_agg(k, ',' order by k) from jsonb_object_keys(x) as k)
+  from jsonb_array_elements(public.export_own_data() -> 'badges_granted') as x $$,
+  $$ values ('Falar na tribuna', 'awarded_at,name'), ('Falar na tribuna', 'awarded_at,name'), ('Falar na tribuna', 'awarded_at,name') $$,
+  'quem concedeu baixa o nome da medalha e a data, sem ids nem quem recebeu');
 reset role;
 select results_eq($$ select event, count(*)::int from public.audit_log where event like 'badge\_%' group by event order by event $$,
   $$ values ('badge_created', 2), ('badge_granted', 4), ('badge_revoked', 1) $$, 'um registro por ato, sem repetir na revogação repetida');
