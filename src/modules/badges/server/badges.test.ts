@@ -122,11 +122,16 @@ describe("readBadge", () => {
     { id: AWARD, profile_id: P1, seq: 2, awarded_at: "2026-12-02T10:00:00Z", reason: "Organizou", revoked_at: null, revoked_reason: null },
     { id: OTHER, profile_id: P2, seq: 1, awarded_at: "2026-12-01T10:00:00Z", reason: "Ajudou", revoked_at: "2026-12-03T10:00:00Z", revoked_reason: "Engano" },
   ];
-  const tables = { ...managerOfState, profile_badges: { data: awards }, profiles: { data: [{ id: P1, display_name_enc: "enc:Ana" }] } };
+  const tables = { ...managerOfState, profile_badges: { data: awards } };
+  const names = { data: [{ id: P1, display_name_enc: "enc:Ana" }] };
   const decrypt = async (value: string) => value.replace("enc:", "");
 
   it("traz quem recebeu, com o nome decifrado, e as revogadas", async () => {
-    const detail = await readBadge(fake(tables).client, ME, BADGE, decrypt);
+    const f = fake(tables, names);
+    const detail = await readBadge(f.client, ME, BADGE, decrypt);
+    // Os nomes vão no corpo da função `profile_names`: com `.in()` a lista de ids iria na URL (limite do proxy).
+    expect(f.rpcCalls).toEqual([{ fn: "profile_names", args: { p_ids: [P1, P2] } }]);
+    expect(f.reads.map((r) => r.table)).not.toContain("profiles");
     expect(detail?.name).toBe("Mutirão");
     expect(detail?.awards).toEqual([
       { id: AWARD, profileId: P1, name: "Ana", seq: 2, awardedAt: "2026-12-02T10:00:00Z", reason: "Organizou", revokedAt: null, revokedReason: null },
@@ -135,9 +140,10 @@ describe("readBadge", () => {
   });
 
   it("medalha de fora do escopo, id torto ou falha na leitura: nulo", async () => {
-    expect(await readBadge(fake(tables).client, ME, FOREIGN, decrypt)).toBeNull();
-    expect(await readBadge(fake(tables).client, ME, "x", decrypt)).toBeNull();
-    expect(await readBadge(fake({ ...tables, profile_badges: { error: { code: "x" } } }).client, ME, BADGE, decrypt)).toBeNull();
+    expect(await readBadge(fake(tables, names).client, ME, FOREIGN, decrypt)).toBeNull();
+    expect(await readBadge(fake(tables, names).client, ME, "x", decrypt)).toBeNull();
+    expect(await readBadge(fake(tables, { error: { code: "x" } }).client, ME, BADGE, decrypt)).toBeNull();
+    expect(await readBadge(fake({ ...tables, profile_badges: { error: { code: "x" } } }, names).client, ME, BADGE, decrypt)).toBeNull();
   });
 });
 

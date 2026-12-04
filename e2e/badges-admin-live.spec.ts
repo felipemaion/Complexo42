@@ -162,3 +162,59 @@ test("quem não tem papel recebe 404 nas medalhas e não vê o formulário de co
   await expect(page.getByRole("heading", { name: "Conceder medalha" })).toHaveCount(0);
   await context.close();
 });
+
+// A recusa de ponta a ponta: o formulário fica aberto numa aba, a sessão do navegador passa a ser a de quem não pode, e
+// a aba antiga envia a action direto. Esconder a tela não conta: quem recusa é o banco.
+test("action enviada por quem não pode é recusada pelo banco: nada é concedido, criado nem revogado", async ({ browser }) => {
+  test.setTimeout(180_000);
+  const stamp = Date.now();
+  const root = await createPerson("raiz2");
+  await makeManager(root.id, "br");
+  const plain = await createPerson("intruso");
+  const [dora, edu] = await Promise.all([createPerson("dora", PARENT_PATH), createPerson("edu", PARENT_PATH)]);
+
+  const context = await browser.newContext();
+  const page = await context.newPage();
+  await signIn(page, root.email);
+  await page.goto("/coordenacao/medalhas");
+  await page.getByLabel("Unidade da medalha").selectOption(await unitId(PARENT_PATH));
+  await page.getByLabel(/^Nome da medalha/).fill(`Recusa ${stamp}`);
+  await page.getByRole("button", { name: "Criar medalha" }).click();
+  await expect(page.getByText("Medalha criada.")).toBeVisible();
+  const badgeId = new URL(page.url()).pathname.split("/").pop() ?? "";
+  await page.goto(`/pessoas/${dora.id}`);
+  await page.getByLabel("Medalha", { exact: true }).selectOption(badgeId);
+  await page.getByLabel(/^Justificativa/).fill("Concessão legítima");
+  await page.getByRole("button", { name: "Conceder medalha" }).click();
+  await expect(page.getByRole("status")).toHaveText("Medalha concedida.");
+
+  // Três formulários preenchidos pela gestora e ainda não enviados.
+  const grantTab = await context.newPage();
+  await grantTab.goto(`/pessoas/${edu.id}`);
+  await grantTab.getByLabel("Medalha", { exact: true }).selectOption(badgeId);
+  await grantTab.getByLabel(/^Justificativa/).fill("Enviada por quem não pode");
+  const createTab = await context.newPage();
+  await createTab.goto("/coordenacao/medalhas");
+  await createTab.getByLabel(/^Nome da medalha/).fill(`Intrusa ${stamp}`);
+  await page.goto(`/coordenacao/medalhas/${badgeId}`);
+  const award = page.locator(`[data-testid="badge-award"][data-person-id="${dora.id}"]`);
+  await award.getByText(/^Revogar/).click();
+  await award.getByLabel(/^Motivo da revogação/).fill("Revogação de intruso");
+
+  await context.clearCookies();
+  const other = await context.newPage();
+  await signIn(other, plain.email);
+
+  await grantTab.getByRole("button", { name: "Conceder medalha" }).click();
+  await expect(grantTab).toHaveURL(new RegExp(`/pessoas/${edu.id}\\?medalha=forbidden$`));
+  await expect(grantTab.getByRole("alert").filter({ hasText: "Você não pode conceder essa medalha" })).toBeVisible();
+  await createTab.getByRole("button", { name: "Criar medalha" }).click();
+  await expect(createTab).toHaveURL(/\/coordenacao\/medalhas\?erro=forbidden$/);
+  await award.getByRole("button", { name: "Confirmar revogação" }).click();
+  await expect(page).toHaveURL(new RegExp(`/coordenacao/medalhas/${badgeId}\\?erro=forbidden$`));
+
+  expect(await (await admin(`/rest/v1/profile_badges?profile_id=eq.${edu.id}&select=id`)).json()).toEqual([]);
+  expect(await (await admin(`/rest/v1/profile_badges?profile_id=eq.${dora.id}&select=revoked_at`)).json()).toEqual([{ revoked_at: null }]);
+  expect(await (await admin(`/rest/v1/badges?name=eq.${encodeURIComponent(`Intrusa ${stamp}`)}&select=id`)).json()).toEqual([]);
+  await context.close();
+});

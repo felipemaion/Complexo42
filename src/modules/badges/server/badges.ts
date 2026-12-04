@@ -128,7 +128,9 @@ export async function readBadge(client: HouseClient, userId: string, badgeId: st
   if (!awards?.success) return null;
   let names = new Map<string, string>();
   if (awards.data.length > 0) {
-    const people = await client.from("profiles").select("id,display_name_enc").in("id", [...new Set(awards.data.map((a) => a.profile_id))]);
+    // Pela função `profile_names` (a mesma visibilidade da RLS de `profiles`): os ids vão no corpo, não na URL, que
+    // com 200 deles passaria perto do limite do proxy. `awardsShown` fica bem abaixo do teto dela (1000).
+    const people = await client.rpc("profile_names", { p_ids: [...new Set(awards.data.map((a) => a.profile_id))] });
     const rows = people.error ? null : nameRows.safeParse(people.data);
     if (!rows?.success) return null;
     const read = await Promise.all(
