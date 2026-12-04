@@ -273,7 +273,13 @@ jobs:
           set -euo pipefail
           host=${SITE_URL#*://}; host=${host%%/*}; host=${host%%:*}
           echo "::add-mask::$SITE_URL"; echo "::add-mask::${SITE_URL%/}"; echo "::add-mask::$host"
-          # A imagem implantada é a da tag sha-<hex>; num deploy manual de outra tag, vale a tag, não o commit do workflow.
-          if [[ $TAG =~ ^sha-([0-9a-f]{7,40})$ ]]; then esperado=${BASH_REMATCH[1]}; else esperado=$GITHUB_SHA; fi
-          export E2E_STAGING_REAL_URL="${SITE_URL%/}" E2E_COMMIT_ESPERADO="${esperado:0:12}"
+          # A imagem implantada é a da tag sha-<hex>. Num deploy break-glass por outra tag, o commit da imagem não é o
+          # do workflow: a checagem do commit é pulada, com aviso, e o resto do teste roda igual.
+          esperado=""
+          if [[ $TAG =~ ^sha-([0-9a-f]{7,40})$ ]]; then
+            esperado=${BASH_REMATCH[1]:0:12}
+          else
+            echo "::warning::deploy break-glass pela tag $TAG: o E2E não confere o commit no healthz"
+          fi
+          export E2E_STAGING_REAL_URL="${SITE_URL%/}" E2E_COMMIT_ESPERADO="$esperado"
           npx playwright test -c playwright.staging-real.config.ts

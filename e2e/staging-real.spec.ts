@@ -23,13 +23,16 @@ function semDesafio(response: Response | null, caminho: string): void {
 }
 
 test("o /api/healthz responde ok com o commit deste deploy", async ({ request }) => {
-  expect(COMMIT, "falta E2E_COMMIT_ESPERADO (hex do commit da tag)").toMatch(/^[0-9a-f]{7,40}$/);
   const response = await request.get("/api/healthz");
   expect(response.headers()["cf-mitigated"], "a Cloudflare desafiou o runner").toBeUndefined();
   expect(response.status()).toBe(200);
   const body = (await response.json()) as { status?: string; version?: { commit?: string } };
   expect(body.status).toBe("ok");
-  expect(body.version?.commit ?? "", "o staging não está com o commit deste deploy").toMatch(new RegExp(`^${COMMIT}`));
+  // Vazio só no deploy break-glass por tag que não é sha- (o job avisa): aí o commit não é conferido.
+  if (COMMIT) {
+    expect(COMMIT, "E2E_COMMIT_ESPERADO tem de ser hex").toMatch(/^[0-9a-f]{7,40}$/);
+    expect(body.version?.commit ?? "", "o staging não está com o commit deste deploy").toMatch(new RegExp(`^${COMMIT}`));
+  }
 });
 
 test("o robots.txt do staging barra todos os robôs", async ({ request }) => {
