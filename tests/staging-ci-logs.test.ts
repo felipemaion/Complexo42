@@ -127,14 +127,17 @@ describe("scripts/staging-ci.sh despeja os logs na falha", () => {
     expect(saude).toMatch(/\| *filtra *\| *cut -c1-300/);
     expect(saude).not.toMatch(/cut -c1-300 *\| *filtra/);
     const jwt = ["eyJ" + "falsocab".padEnd(40, "0"), "eyJ" + "falsocorpo".padEnd(40, "0"), "falsoassin".padEnd(20, "0")].join(".");
-    const linha = `${"x".repeat(280)} Authorization ${jwt}`;
+    const prefixo = `${"x".repeat(280)} Authorization `;
+    const linha = `${prefixo}${jwt}`;
+    const sobra = jwt.slice(0, 300 - prefixo.length); // o que o corte deixa do JWT: "eyJfa", sem ponto
     const corta = (ordem: string) =>
       execFileSync("bash", ["-c", ordem], { input: `${linha}\n`, encoding: "utf8" });
     // Cortar primeiro: sobra "eyJfa..." sem ponto, que passa pelo filtro.
-    expect(corta("cut -c1-300 | bash scripts/staging-ci/filtra-log.sh")).toContain(jwt.slice(0, 12));
+    expect(corta("cut -c1-300 | bash scripts/staging-ci/filtra-log.sh")).toContain(sobra);
     // Filtrar primeiro: o JWT inteiro vira ***jwt antes do corte.
     const certo = corta("bash scripts/staging-ci/filtra-log.sh | cut -c1-300");
-    expect(certo).not.toContain(jwt.slice(0, 12));
+    expect(certo).not.toContain(sobra);
+    expect(certo).toContain(`${prefixo}***`);
   });
 
   it("banco e rest também passam pelo filtro", () => {
