@@ -137,6 +137,7 @@ INFRA_PERMITIDA=(
 # morre dentro da implantacao, colada a imagem que a trouxe.
 SO_LEITURA_NA_IMAGEM=(
   obrigatorias-em-producao.txt
+  docker-compose.app.yml
 )
 so_leitura_na_imagem() { # so_leitura_na_imagem <caminho relativo>
   local p
@@ -970,7 +971,8 @@ campos_compose() { # campos_compose <yaml resolvido>
     /^[^[:space:]]/ { topo = nome($0); servico = ""; chave = topo; if (topo != "services") print chave "\t" $0; next }
     topo == "services" && /^  [^[:space:]]/ { servico = nome($0); chave = "services." servico; if (servico != "app") print chave "\t" $0; next }
     topo == "services" && servico == "app" && /^    [^[:space:]-]/ { campo = nome($0); chave = campo; if (campo != "environment") print chave "\t" $0; next }
-    topo == "services" && servico == "app" && campo == "environment" && /^      [^[:space:]]/ { chave = "environment." nome($0) }
+    # So sai como nome o que tem forma de nome de variavel: o resto pode ser pedaco de valor.
+    topo == "services" && servico == "app" && campo == "environment" && /^      [^[:space:]]/ { chave = "environment." ($0 ~ /^      [A-Za-z_][A-Za-z0-9_]*:/ ? nome($0) : "?") }
     { print chave "\t" $0 }
   '
 }
@@ -1084,7 +1086,9 @@ confere_compose_app() {
   [ -n "$do_servidor" ] || do_servidor=$(APP_IMAGEM="$IMAGEM_ALVO" dc config 2>/dev/null) || return 1
   da_imagem=$(APP_IMAGEM="$IMAGEM_ALVO" docker compose -p "$APP_PROJETO" --env-file "$ENV_FILE" -f "$arq" \
     --project-directory "$PROJECT_DIR" config 2>/dev/null) || return 1
-  difere=$(difere_compose "$da_imagem" "$do_servidor")
+  # Vazio dos dois lados nao e "igual": e conferencia que nao aconteceu.
+  [ -n "$da_imagem" ] && [ -n "$do_servidor" ] || return 1
+  difere=$(difere_compose "$da_imagem" "$do_servidor") || return 1
   if [ -z "$difere" ]; then
     log "preflight ok: o compose do app do servidor confere com o desta versao"
     return 0

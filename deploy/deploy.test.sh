@@ -43,7 +43,9 @@ case "$1" in
         *docker-compose.app.yml)
           [ "${STUB_COMPOSE_IMAGEM:-}" = ausente ] && exit 1
           if [ "${STUB_COMPOSE_IMAGEM:-}" = link ]; then ln -s /etc/passwd "$3/docker-compose.app.yml"; exit 0; fi
-          printf 'compose da imagem\n' > "$3/docker-compose.app.yml"; exit 0 ;;
+          # Como o docker de verdade: arquivo que nao esta na imagem, o `cp` falha.
+          [ -f "$STUB_INFRA_IMAGEM/docker-compose.app.yml" ] || exit 1
+          cp "$STUB_INFRA_IMAGEM/docker-compose.app.yml" "$3/"; exit 0 ;;
       esac
       # Um ARQUIVO so: a lista de obrigatorias que o preflight le da imagem.
       # Vem antes do caso geral porque o caso geral copiaria o diretorio.
@@ -194,6 +196,8 @@ printf 'compose v2\n' > "$IMG/docker-compose.supabase.yml"
 printf 'kong v2\n'    > "$IMG/kong.yml"
 printf 'ext v2\n'     > "$IMG/initdb/01-extensions.sql"
 printf 'roles v2\n'   > "$IMG/initdb/02-roles.sh"
+# O compose do app so existe na "imagem" se o .dockerignore DE VERDADE o deixa entrar no build (#286).
+grep -qx 'deploy/docker-compose.app.yml' "$AQUI/../.dockerignore" || printf 'compose do app\n' > "$IMG/docker-compose.app.yml"
 export STUB_INFRA_IMAGEM="$BASE/naimagem/deploy"
 MANIF="$BASE/manifesto/infra"
 
@@ -788,7 +792,11 @@ verifica "sem tag anterior, diz que nao havia para onde voltar" $r
 echo "== o compose do app do servidor segue o da imagem? (preflight 3, #286)"
 # O deploy nao sincroniza o compose do app. Mudanca nele no repositorio tem de APARECER no deploy, sem barrar (ambiente pode
 # divergir de proposito) e sem imprimir valor (R11).
+[ -f "$IMG/docker-compose.app.yml" ] && r=0 || r=1; verifica "o compose do app viaja na imagem (.dockerignore)" $r
 roda "$DIG"; verifica "composes iguais: deploy sai 0" $?
+[ ! -e "$SRV/docker-compose.app.yml" ] && r=0 || r=1; verifica "e NAO e gravado no servidor (so leitura)" $r
+( . "$SCRIPT" --funcoes; for f in "${INFRA_PERMITIDA[@]}"; do [ "$f" = docker-compose.app.yml ] && exit 1; done; so_leitura_na_imagem docker-compose.app.yml ) && r=0 || r=1
+verifica "esta em SO_LEITURA_NA_IMAGEM e fora de INFRA_PERMITIDA" $r
 grep -q 'preflight ok: o compose do app do servidor confere' "$BASE/saida" && r=0 || r=1
 verifica "e diz que confere" $r
 SERVIDOR="services:
@@ -828,6 +836,14 @@ STUB_COMPOSE_IMAGEM=link roda "$DIG"; verifica "compose da imagem como link: dep
 grep -q 'ALERTA: o compose do app NAO foi conferido' "$BASE/saida" && r=0 || r=1; verifica "e o link nao e lido" $r
 STUB_CONFIG_IMAGEM_SAIDA=1 roda "$DIG"; verifica "compose da imagem que nao resolve: deploy segue" $?
 grep -q 'ALERTA: o compose do app NAO foi conferido' "$BASE/saida" && r=0 || r=1; verifica "e avisa" $r
+STUB_CONFIG_IMAGEM= roda "$DIG"; verifica "config da imagem vazio: deploy segue" $?
+grep -q 'ALERTA: o compose do app NAO foi conferido' "$BASE/saida" && r=0 || r=1; verifica "e vazio NAO vira 'confere'" $r
+grep -q 'compose do app do servidor confere' "$BASE/saida" && r=1 || r=0; verifica "nem diz que confere" $r
+ESQUISITO="$SERVIDOR"
+ESQUISITO=${ESQUISITO/SO_DO_SERVIDOR: segredo-do-servidor/pedaco de-segredo-solto: x}
+STUB_CONFIG_RESOLVIDO="$ESQUISITO" STUB_CONFIG_IMAGEM="$REPO" roda "$DIG"
+grep -qF 'so no servidor: environment.?' "$BASE/saida" && r=0 || r=1; verifica "nome que nao e de variavel sai como environment.?" $r
+grep -q 'segredo-solto' "$BASE/saida" "$LOG" && r=1 || r=0; verifica "e o texto dele nao aparece" $r
 
 echo "== um deploy por vez"
 STUB_FLOCK=1 roda "$DIG"; [ $? = 3 ] && r=0 || r=1

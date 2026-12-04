@@ -687,8 +687,10 @@ processo com o **nome** da variável no log, nunca o valor.
 > servidor: labels` —, **nunca os valores**. Não barra: o ambiente pode divergir de
 > propósito. Alerta que não é ajuste próprio pede atualizar o arquivo do servidor à
 > mão (com cópia de segurança) e implantar de novo. `ALERTA: o compose do app NAO
-> foi conferido` quer dizer que a imagem não o traz ou que ele não resolveu. A
-> conferência só vale depois de reinstalar o `deploy.sh` no servidor.
+> foi conferido` quer dizer que a imagem não o traz ou que ele não resolveu.
+> **Reinstale o `deploy.sh` no servidor ANTES de implantar a primeira imagem com
+> o compose do app:** o `deploy.sh` anterior recusa a imagem ("arquivo fora da
+> lista de infra"). O novo aceita imagem antiga, só avisando que não conferiu.
 >
 > **O `QUESTIONNAIRE_SIGNING_KEY` foi gerado e instalado no `secrets/env` do
 > staging em 2026-11-28**, junto com a mesma chave em `app.server_secrets`
