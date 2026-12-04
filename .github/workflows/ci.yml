@@ -96,7 +96,7 @@ jobs:
           key: ms-playwright-${{ runner.os }}-${{ runner.arch }}-${{ steps.playwright.outputs.imagem }}-${{ steps.playwright.outputs.versao }}
       - name: Playwright (Chromium e dependências do sistema)
         timeout-minutes: 8
-        run: npx playwright install --with-deps chromium
+        run: bash scripts/playwright-chromium.sh
       # O webServer do Playwright roda `next build` + `next start` (build de produção).
       - run: npm run test:e2e
       - if: failure()
@@ -152,7 +152,7 @@ jobs:
           key: ms-playwright-${{ runner.os }}-${{ runner.arch }}-${{ steps.playwright.outputs.imagem }}-${{ steps.playwright.outputs.versao }}
       - name: Playwright (Chromium e dependências do sistema)
         timeout-minutes: 8
-        run: npx playwright install --with-deps chromium
+        run: bash scripts/playwright-chromium.sh
       - name: Espera o Supabase e passa as chaves locais só para os testes
         run: |
           for _ in $(seq 1 120); do
@@ -245,7 +245,7 @@ jobs:
           key: ms-playwright-${{ runner.os }}-${{ runner.arch }}-${{ steps.playwright.outputs.imagem }}-${{ steps.playwright.outputs.versao }}
       - name: Playwright (Chromium e dependências do sistema)
         timeout-minutes: 8
-        run: npx playwright install --with-deps chromium
+        run: bash scripts/playwright-chromium.sh
       - name: Espera a imagem
         run: |
           for _ in $(seq 1 120); do
