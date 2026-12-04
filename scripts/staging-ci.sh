@@ -50,7 +50,7 @@ PROJ=c42stg; APP_PROJ=$PROJ-app
 PORTA=${STAGING_PORTA:-56430}; PORTA_MAILPIT=${STAGING_PORTA_MAILPIT:-56431}
 SITE=http://127.0.0.1:$PORTA
 DB=$PROJ-db-1; APP=$APP_PROJ-app-1; PROXY=$PROJ-proxy; MAILPIT=$PROJ-mailpit
-DIR=$(mktemp -d); ENV_FILE=$DIR/env; ETAPA_FILE=$DIR/etapa
+DIR=$(mktemp -d); ENV_FILE=$DIR/env; ETAPA_FILE=$DIR/etapa; LOGS_MOSTRADOS=$DIR/logs-mostrados
 REDE_CRIADA=
 
 etapa() { printf '%s\n' "$1" > "$ETAPA_FILE"; printf '\n== [%s] %s\n' "$1" "$2"; }
@@ -82,12 +82,21 @@ trap limpar EXIT
 # nem e-mail completo); do auth, só as linhas de erro; do Mailpit, só status e contagem, nunca mensagem.
 filtra() { bash "$RAIZ/scripts/staging-ci/filtra-log.sh"; }
 mostra_logs() {
+  : > "$LOGS_MOSTRADOS"
   echo "--- containers ---"; sb ps -a --format 'table {{.Name}}\t{{.Status}}' 2>&1 || true
   docker ps -a --filter "name=$MAILPIT" --filter "name=$APP" --format '{{.Names}}\t{{.Status}}' 2>&1 || true
+  # O "is unhealthy" do compose não diz por quê; a saída do healthcheck diz (as últimas, uma por linha).
+  echo "--- saúde (healthcheck de quem não está saudável) ---"
+  local c
+  for c in $(sb ps -aq 2> /dev/null) $(docker ps -aq --filter "name=$APP" 2> /dev/null); do
+    docker inspect -f '{{if .State.Health}}{{if ne .State.Health.Status "healthy"}}{{.Name}} {{.State.Health.Status}}{{range .State.Health.Log}}
+  rc={{.ExitCode}} {{.Output}}{{end}}{{end}}{{end}}' "$c" 2> /dev/null | sed '/^[[:space:]]*$/d' \
+      | { IFS= read -r nome && printf '%s\n' "$nome"; tail -5; } | filtra | cut -c1-300 || true
+  done
   echo "--- app (fim) ---"; docker logs --tail 60 "$APP" 2>&1 | filtra || true
-  echo "--- banco (erros) ---"; docker logs "$DB" 2>&1 | grep -E 'ERROR|FATAL' | tail -30 || true
+  echo "--- banco (erros) ---"; docker logs "$DB" 2>&1 | grep -E 'ERROR|FATAL' | filtra | tail -30 || true
   echo "--- auth (erros) ---"; docker logs "$PROJ-auth-1" 2>&1 | grep -iE 'error|fatal|fail|smtp|refused|timeout' | filtra | tail -20 || true
-  echo "--- rest (fim) ---"; docker logs --tail 20 "$PROJ-rest-1" 2>&1 || true
+  echo "--- rest (fim) ---"; docker logs --tail 20 "$PROJ-rest-1" 2>&1 | filtra || true
   echo "--- kong (fim) ---"; docker logs --tail 30 "$PROJ-kong-1" 2>&1 | filtra || true
   echo "--- mailpit (status e contagem) ---"
   curl -s --max-time 5 "http://127.0.0.1:$PORTA_MAILPIT/api/v1/messages?limit=1" | grep -oE '"total":[0-9]*' || echo "api do mailpit não respondeu"
@@ -276,6 +285,11 @@ set +e
 rc=$?
 set -e
 etapa_final=$(cat "$ETAPA_FILE" 2>/dev/null || echo "?")
+# Falha numa etapa sem diagnóstico próprio (Mailpit, migrations, proxy, contas...): os logs saem aqui, uma vez,
+# antes da limpeza apagar os containers. Sem retry: a falha continua falha.
+if [ "$rc" != 0 ] && [ ! -e "$LOGS_MOSTRADOS" ]; then
+  echo; echo "== diagnóstico da falha na etapa: $etapa_final"; mostra_logs
+fi
 
 if [ -z "$REVERTER" ]; then
   if [ "$rc" = 0 ]; then echo "OK: staging de mentira passou"; else echo "FALHOU na etapa: $etapa_final"; fi

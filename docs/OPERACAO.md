@@ -1345,6 +1345,9 @@ nada.
   anterior, ou sem a lista de imagens, não remove nada.
 - Poupa também toda imagem em uso por **qualquer** container (staging e
   produção dividem o Docker). Sem conseguir ler quais estão em uso, não remove nada.
+- A imagem anterior do **outro** ambiente pode sair, se nenhum container a usar:
+  cada deploy só conhece a anterior do próprio projeto. A volta daquele ambiente
+  baixa a imagem de novo do registro (pelo digest), então depende do GHCR no ar.
 - A anterior vem do container do app achado pelos **labels** do compose
   (`com.docker.compose.project=<APP_PROJETO>`, `service=app`, `oneoff=False`),
   exatamente um rodando, e do `.Config.Image` dele (`repo@sha256:...`, só aceito

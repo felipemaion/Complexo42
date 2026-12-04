@@ -41,6 +41,7 @@ Pré-requisitos:
 | Git | código | `git --version` |
 | Node.js 22 | app | [fnm](https://github.com/Schniz/fnm) ou nvm: `fnm install 22` |
 | Docker | banco local (Supabase) | Docker Desktop, OrbStack (Mac) ou Docker Engine (Linux) |
+| jq | testes do ZAP no `npm run check` | `brew install jq` ou `sudo apt install jq` (o `npm run setup` avisa se faltar) |
 | Editor + sua IA | desenvolver | VS Code, Cursor, Claude Code… |
 
 ```bash

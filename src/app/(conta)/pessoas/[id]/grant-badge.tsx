@@ -41,7 +41,7 @@ export async function GrantBadge({ client, userId, profileId, outcome }: Readonl
               </option>
               {badges.map((badge) => (
                 <option key={badge.id} value={badge.id}>
-                  {`${text.icons[badge.icon].symbol} ${badge.name} (${badge.unitName})`}
+                  {`${badge.name} (${badge.unitName})`}
                 </option>
               ))}
             </select>

@@ -3,17 +3,17 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { instance } from "@config/instance";
 import { COORDINATION_PATH } from "@/modules/access";
-import { badgeIcons, badgeLimits, readManagedBadges } from "@/modules/badges";
+import { BADGE_IMAGE_UPLOAD_PATH, BadgeImage, BadgeImageFields, badgeLimits, readManagedBadges } from "@/modules/badges";
 import { sessionHouseClient } from "@/modules/houses";
 import { lookupOwn } from "@/lib/lookup-own";
 import { requireUserClient } from "@/server/auth/session";
 import { buttonClass, cardClass, fieldClass, noticeClass, PageShell, textLinkClass } from "@/modules/ui";
-import { createBadgeAction } from "./actions";
 
 export const metadata: Metadata = { title: instance.badgesAdmin.title };
 
 // Medalhas da coordenação (#35): criar e abrir. Quem não é monitor nem gestor recebe 404. Conforto, não segurança
 // (R15): `create_badge` confere o escopo no banco.
+// O envio (com a imagem, #503) é um POST de arquivo para a rota `imagem`.
 export default async function BadgesPage({ searchParams }: Readonly<{ searchParams: Promise<{ erro?: string }> }>) {
   const { user } = await requireUserClient();
   const client = await sessionHouseClient();
@@ -31,7 +31,7 @@ export default async function BadgesPage({ searchParams }: Readonly<{ searchPara
           {error}
         </p>
       )}
-      <form action={createBadgeAction} className={cardClass()}>
+      <form method="post" action={BADGE_IMAGE_UPLOAD_PATH} encType="multipart/form-data" className={cardClass()}>
         <h2 className="text-xl font-bold">{text.create.title}</h2>
         <p id="badge-public" className={noticeClass("info")}>
           {text.publicWarning}
@@ -60,18 +60,7 @@ export default async function BadgesPage({ searchParams }: Readonly<{ searchPara
           </label>
           <textarea id="badge-description" name="descricao" rows={3} maxLength={badgeLimits.description.max} aria-describedby="badge-public" className={fieldClass()} />
         </div>
-        <div className="flex flex-col gap-2">
-          <label htmlFor="badge-icon" className="text-lg font-bold">
-            {text.create.iconLabel}
-          </label>
-          <select id="badge-icon" name="icone" required className={fieldClass()}>
-            {badgeIcons.map((icon) => (
-              <option key={icon} value={icon}>
-                {`${text.icons[icon].symbol} ${text.icons[icon].label}`}
-              </option>
-            ))}
-          </select>
-        </div>
+        <BadgeImageFields text={text.image} />
         <button type="submit" className={buttonClass("primary", "lg")}>
           {text.create.button}
         </button>
@@ -86,10 +75,8 @@ export default async function BadgesPage({ searchParams }: Readonly<{ searchPara
           <ul className="flex flex-col gap-3">
             {badges.map((badge) => (
               <li key={badge.id} className={`${cardClass()} min-w-0`} data-testid="badge-item">
-                <p className="text-lg font-bold break-words">
-                  <span aria-hidden="true">{text.icons[badge.icon].symbol} </span>
-                  {badge.name}
-                </p>
+                <BadgeImage badgeId={badge.id} name={badge.name} />
+                <p className="text-lg font-bold break-words">{badge.name}</p>
                 <p className="text-base text-ink-muted">{text.ofUnit.replace("{unit}", badge.unitName)}</p>
                 <Link href={`/coordenacao/medalhas/${badge.id}`} className={buttonClass("secondary", "md")} aria-label={`${text.openLink}: ${badge.name}`}>
                   {text.openLink}

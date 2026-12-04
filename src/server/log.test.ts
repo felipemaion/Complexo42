@@ -1,4 +1,4 @@
-import { chmodSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
@@ -43,14 +43,15 @@ describe("createLogger", () => {
     expect(readFileSync(join(dir, "app.log"), "utf8")).toBe(out[0]);
   });
 
-  it("diretório sem permissão: segue só no stdout e avisa uma vez", () => {
-    const dir = tempDir();
-    chmodSync(dir, 0o500);
+  // Um ARQUIVO no lugar do diretório: o mkdir falha até como root (#52: contêiner Linux roda como root, e o
+  // chmod 500 não barra o root).
+  it("diretório que não dá para criar: segue só no stdout e avisa uma vez", () => {
+    const bloqueio = join(tempDir(), "arquivo");
+    writeFileSync(bloqueio, "");
     const out: string[] = [];
-    const logger = createLogger(join(dir, "logs"), (l) => out.push(l));
+    const logger = createLogger(join(bloqueio, "logs"), (l) => out.push(l));
     logger.info("a");
     logger.info("b");
-    chmodSync(dir, 0o700);
     expect(out.map((l) => JSON.parse(l).event)).toEqual(["a", "log_file_disabled", "b"]);
   });
 });

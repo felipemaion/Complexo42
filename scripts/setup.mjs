@@ -14,6 +14,19 @@ import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { fillTestKeysInFile } from "./gen-test-keys.mjs";
 
+// Ferramentas de linha de comando que o `npm run check` usa além do Node (#52: num Linux limpo, sem jq, os
+// testes do ZAP falhavam). O setup só avisa: instalar pacote do sistema é com a pessoa.
+const CLI_TOOLS = [{ cmd: "jq", why: "os testes do ZAP (scripts/zap-avalia.sh) no npm run check" }];
+
+/** As ferramentas de CLI_TOOLS que faltam, segundo `has`. */
+export function missingTools(has) {
+  return CLI_TOOLS.filter((t) => !has(t.cmd));
+}
+
+function hasCommand(cmd) {
+  return spawnSync(cmd, ["--version"], { stdio: "ignore", shell: process.platform === "win32" }).status === 0;
+}
+
 /** Cria .env.local a partir do .env.example sem nunca sobrescrever um existente. */
 export function ensureEnvFile(root) {
   const path = join(root, ".env.local");
@@ -69,6 +82,10 @@ function main() {
   if (filled.length > 0) console.log(`setup: chaves de teste geradas: ${filled.join(", ")}.`);
 
   run("npm", ["ci"]);
+
+  for (const t of missingTools(hasCommand)) {
+    console.warn(`setup: falta o ${t.cmd}, usado n${t.why}. Instale (apt install ${t.cmd}, brew install ${t.cmd}).`);
+  }
 
   if (spawnSync("docker", ["info"], { stdio: "ignore" }).status !== 0) {
     console.error(
