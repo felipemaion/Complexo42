@@ -711,14 +711,36 @@ texto livre: é a trilha de auditoria e a evidência de medalha. O membro comum 
 Escrita só por funções; quem vê, cria, atribui, recusa, entrega e aprova está no ADR 0019 §7. O líder
 (`unit_members.member_role = 'lead'`) passa a mandar nas tarefas da própria equipe, sem virar papel.
 
-### `badges` e `profile_badges`
-`badges`: `id`, `scope_unit_id` (nacional ou escopo do monitor), `created_by`, `name`,
-`description`, `icon`, `rule_type` (`manual`, `event`, `worked_with`, `milestone`,
-`attendance`, `mission_completed`, `team_mission_completed`, `points_threshold`), `rule_params` jsonb,
-`named_after_profile_id` null + `story` null (medalha de marco, ADR 0007 §3).
-`profile_badges`: `profile_id`, `badge_id`, `awarded_at`, `awarded_by` (null quando
-automático), `submission_id` null, `reason`, `revoked_at` null, `revoked_by` null,
-`revoked_reason` null.
+### `badges` e `profile_badges` (#34, ADR 0006 §8 e ADR 0007 §3)
+`badges` (catálogo): `id`, `scope_unit_id`, `created_by` (nulo se a conta saiu), `name` (2 a 60,
+único na unidade sem diferença de caixa), `description` (até 300), `icon` (lista fechada),
+`rule_type` (`manual`, `event`, `worked_with`, `milestone`, `attendance`, `mission_completed`,
+`team_mission_completed`, `points_threshold`; por enquanto só `manual` é criada), `last_seq`,
+`created_at`. Regras automáticas, medalha de marco com nome de pessoa e história (#36, #71, #434) e a
+ligação com entregas (#30) ainda não têm coluna.
+
+`profile_badges` (concedidas): `id`, `profile_id` (cascata com a conta), `badge_id`, `seq` ("você é o
+N-ésimo"; nunca é reaproveitado), `awarded_at`, `awarded_by`, `reason` (3 a 300), `revoked_at`,
+`revoked_by`, `revoked_reason`. Uma concessão ativa por pessoa e medalha; revogar não apaga.
+
+**`name`, `description`, `reason` e `revoked_reason` são texto livre, e os três primeiros são
+públicos entre os membros: não levam dado pessoal** (nome, contato, endereço, dado sensível). Toda
+tela que grave um deles (#35) avisa isso ao lado do campo.
+
+**Quem pode** (uma função só, `app.can_manage_badges`): monitor ou gestor com escopo sobre a unidade
+da medalha cria, concede, revoga e vê as concedidas. Líder de equipe e coordenação de casa ficam
+fora até decisão. Ninguém concede a si, quem criou não recebe a própria medalha e ninguém revoga a
+que recebeu. Recebe quem está ativo e tem vínculo aberto na unidade da medalha ou abaixo (nacional:
+qualquer pessoa ativa).
+
+**Quem lê:** o catálogo, todo membro ativo (sem `created_by` nem `last_seq`); a concedida, na tabela,
+a própria pessoa e quem pode na unidade (sem `awarded_by` nem `revoked_by`). A lista pública de quem
+recebeu, respeitando o que cada um escolheu mostrar, é da #37.
+
+**Sem escrita direta:** `create_badge`, `grant_badge` e `revoke_badge` gravam `badge_created`,
+`badge_granted` e `badge_revoked` no `audit_log` (alvo = quem recebeu), sem nome nem justificativa.
+As recebidas, inclusive revogadas, entram em "Baixar meus dados"; excluir a conta as apaga e anula a
+autoria nas demais.
 
 ### `portfolio_items` e `member_evaluations` (ADR 0007)
 `portfolio_items`: `id`, `profile_id`, `url_enc`, `kind`, `title` (≤ 80), `position`
@@ -773,7 +795,7 @@ A pessoa baixa, pelo botão da página inicial **ou da tela de espera** (#130, p
 de acesso; a rota exige só a sessão, sem o portão de acesso, e o banco lê só as linhas dela), um JSON com tudo o que a plataforma guarda sobre
 ela. O servidor chama `public.export_own_data()` (`security definer`) com o JWT dela; a função
 lê só as linhas de `auth.uid()` (perfil, contato, vínculos de território e de casa inclusive
-encerrados, aceites do termo do questionário, o resultado do questionário (casa, **totem** e **notas por eixo**, cifrados e decifrados pelo servidor; formato 9 do arquivo), os pedidos de
+encerrados, aceites do termo do questionário, o resultado do questionário (casa, **totem** e **notas por eixo**, cifrados e decifrados pelo servidor; formato 9 do arquivo), as medalhas recebidas (#34; formato 14), os pedidos de
 análise (com as respostas, se abertos, idem), as concessões de acesso que recebeu, papéis (com a casa do coordenador de casa),
 eventos do `audit_log` cujo alvo é a pessoa (as trocas de casa, `house_changed`, da pessoa ou da coordenação; **sem** `locked_until`, que não existe mais), os `house_accepted` e `questionnaire_consented` que
 ela fez (#132) e quem acessou o contato dela) e devolve os valores ainda cifrados. O servidor

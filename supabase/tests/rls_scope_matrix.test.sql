@@ -28,7 +28,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 
-truncate public.news, public.questionnaire_data_grants, public.role_assignments, public.unit_members, public.house_members,
+truncate public.profile_badges, public.badges, public.news, public.questionnaire_data_grants, public.role_assignments, public.unit_members, public.house_members,
   public.team_tasks, public.team_missions, public.units;
 
 create function pg_temp.add_unit(p_type text, p_parent text, p_slug text, p_state char(2) default null) returns void language sql as $$
@@ -131,6 +131,8 @@ from side as s join public.house_members as h on h.profile_id = s.person;
 insert into public.house_analysis_requests (profile_id, term_version, tied_axes, answers_enc, status)
 select person, 'termo-exemplo-1', array['house1'], enc, 'open' from side;
 insert into public.news (unit_id, title, body) select unit, 'Novidade', 'Texto' from side;
+insert into public.badges (id, scope_unit_id, name) select row_id, unit, 'Medalha ' || hex from side;
+insert into public.profile_badges (profile_id, badge_id, seq, reason) select person, row_id, 1, 'Motivo' from side;
 insert into public.team_missions (id, unit_id, title, owner_id, due_on) select row_id, unit, 'Missão', person, current_date from side;
 insert into public.team_tasks (mission_id, unit_id, title, assignee_id, due_on) select row_id, unit, 'Tarefa', person, current_date from side;
 insert into public.team_task_events (unit_id, mission_id, event, subject_id) select unit, row_id, 'mission_created', person from side;
@@ -179,6 +181,10 @@ insert into declared (tbl, dentro, fora, aluno, porta_voz, lider, coordenacao, d
   -- MODELO_DADOS, "Novidades" (#307): o membro ativo lê a da própria unidade e as de cima. Gestão sem vínculo na equipe
   -- não a lê na tabela (a tela de gestão usa `list_managed_news`).
   ('news', 'unit_id = {team_a}', 'unit_id = {team_m}', 'S/', 'S/', 'S/', '/', '/', '/', '/', '/', '/', '/', '/'),
+  -- MODELO_DADOS, `badges` e `profile_badges` (#34): o catálogo é de todo membro ativo; a concedida, na tabela, só a
+  -- própria pessoa e monitor ou gestor da unidade da medalha. Líder, porta-voz e coordenador de casa não.
+  ('badges', 'scope_unit_id = {team_a}', 'scope_unit_id = {team_m}', 'S/S', 'S/S', 'S/S', 'S/S', 'S/S', 'S/S', '/', '/', '/', 'S/S', 'S/S'),
+  ('profile_badges', 'profile_id = {aluno}', 'profile_id = {fora}', 'S/', '/', '/', 'S/', 'S/', 'S/S', '/', '/', '/', 'S/', '/'),
   -- ADR 0019 §7: vê o trabalho quem é da equipe e a coordenação acima dela.
   ('team_missions', 'unit_id = {team_a}', 'unit_id = {team_m}', 'S/', 'S/', 'S/', 'S/', 'S/', 'S/S', '/', '/', '/', 'S/', '/'),
   ('team_tasks', 'unit_id = {team_a}', 'unit_id = {team_m}', 'S/', 'S/', 'S/', 'S/', 'S/', 'S/S', '/', '/', '/', 'S/', '/'),
