@@ -737,15 +737,17 @@ aplica_falhou() { # aplica_falhou <tmp> <kong_mudou>
     registra supabase_devolucao_falhou "$(decorrido)"
     return 0
   fi
-  dc_supabase up -d > /dev/null 2>&1 || log "ALERTA: up -d da devolucao falhou"
+  local recriou=1
+  dc_supabase up -d > /dev/null 2>&1 || { log "ALERTA: up -d da devolucao falhou"; recriou=0; }
   if [ "$kong_mudou" = 1 ]; then
     dc_supabase up -d --no-deps --force-recreate kong > /dev/null 2>&1 \
-      || log "ALERTA: recriacao do kong na devolucao falhou"
+      || { log "ALERTA: recriacao do kong na devolucao falhou"; recriou=0; }
   fi
   if smoke > /dev/null; then
     log "infra: devolvida e saudavel -- o deploy falha, o ambiente fica de pe"
-    # Os containers foram recriados com o que esta no disco: nada fica por aplicar.
-    marca_pendente 0 0 || true
+    # So com as duas recriacoes feitas os containers seguem o disco. Senao, saude
+    # nao prova nada (os que ficaram de pe atendem): fica pendente (#282).
+    if [ "$recriou" = 1 ]; then marca_pendente 0 0 || true; else marca_pendente 1 "$kong_mudou" || true; fi
     registra supabase_devolvido_ok "$(decorrido)"
   else
     log "ALERTA: nem com a infra devolvida o app responde"
@@ -819,6 +821,11 @@ sincroniza_infra_em() {
   if [ -n "$SUPABASE_PROJETO" ]; then
     PENDIA_COMPOSE=$(pendente docker-compose.supabase.yml)
     PENDIA_KONG=$(pendente kong.yml)
+    # O marcador so existe quando ha o que aplicar: ilegivel nao vira "nada pendente".
+    if [ -e "$MANIFESTO.pendente" ] && [ "$PENDIA_COMPOSE$PENDIA_KONG" = 00 ]; then
+      log "ALERTA: o marcador de aplicacao pendente esta vazio ou ilegivel -- aplico os dois"
+      PENDIA_COMPOSE=1; PENDIA_KONG=1
+    fi
     if [ "$PENDIA_COMPOSE$PENDIA_KONG" != 00 ]; then
       log "infra: aplicacao PENDENTE de um deploy anterior que nao terminou -- sera aplicada agora"
       compose_mudou=$PENDIA_COMPOSE; kong_mudou=$PENDIA_KONG

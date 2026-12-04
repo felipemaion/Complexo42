@@ -1498,7 +1498,9 @@ diz e o deploy **seguinte** trava como se alguém tivesse editado à mão.
 **Aplicação pendente (#282).** Antes de gravar o compose do Supabase ou o
 `kong.yml`, o deploy escreve `<manifesto>.pendente` (600, só do root) com o que
 falta aplicar, e só o apaga depois do health check verde, ou quando devolveu
-tudo sem aplicar. Se o processo morrer no meio, o deploy **seguinte** diz
+tudo sem aplicar. Numa volta atrás, só o apaga se as recriações da devolução
+também deram certo. Marcador vazio ou ilegível conta como os dois pendentes, com
+`ALERTA`. Se o processo morrer no meio, o deploy **seguinte** diz
 `aplicacao PENDENTE`, ensaia e aplica, mesmo com o disco igual à imagem (a trava
 do banco vale do mesmo jeito). Se a retomada não ficar saudável, o marcador fica
 e o próximo deploy tenta de novo. Quem aplicar à mão não precisa apagá-lo: o

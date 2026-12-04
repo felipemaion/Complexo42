@@ -100,6 +100,11 @@ case "$*" in
     printf '%s\n' "${STUB_ENSAIO:-$ENSAIO_PADRAO}"
     exit "${STUB_ENSAIO_SAIDA:-0}" ;;
 esac
+# #282: falha so o PRIMEIRO up do Supabase (a aplicacao; a devolucao da certo), ou so a recriacao do kong.
+case "$*" in *"-p ${STUB_SUPA_PROJ:-naoexiste} "*" up -d"*)
+  if [ -n "${STUB_UP_UMA_VEZ:-}" ] && [ ! -e "$STUB_UP_UMA_VEZ" ]; then : > "$STUB_UP_UMA_VEZ"; exit 1; fi
+  case "$*" in *"--force-recreate kong"*) [ -n "${STUB_KONG_FALHA:-}" ] && exit 1 ;; esac ;;
+esac
 case "$*" in
   *"-p ${STUB_SUPA_PROJ:-naoexiste} "*" up -d"*) exit "${STUB_UP_SUPA:-0}" ;;
   *"up -d"*) exit "${STUB_UP:-0}" ;;
@@ -620,11 +625,41 @@ roda "$DIG"; verifica "a retomada seguinte, saudavel, sai 0" $?
 printf 'compose p3\n' > "$IMG/docker-compose.supabase.yml"
 STUB_ENSAIO='Container complexo42stg-db-1  Recreate' roda "$DIG"
 [ ! -e "$PEND" ] && r=0 || r=1; verifica "barrado antes de aplicar e devolvido: sem marcador" $r
-STUB_UP_SUPA=1 STUB_SMOKE=ok roda "$DIG"
-[ ! -e "$PEND" ] && r=0 || r=1; verifica "up falhou, devolvido e saudavel: sem marcador" $r
+rm -f "$BASE/up-uma-vez"; STUB_UP_UMA_VEZ="$BASE/up-uma-vez" roda "$DIG"
+[ $? -ne 0 ] && [ ! -e "$PEND" ] && r=0 || r=1; verifica "up da aplicacao falhou e o da devolucao deu certo: sem marcador" $r
+STUB_UP_SUPA=1 roda "$DIG"
+grep -q 'up -d da devolucao falhou' "$BASE/saida" && grep -qx 'docker-compose.supabase.yml' "$PEND" 2> /dev/null && r=0 || r=1
+verifica "up da devolucao falhou, mesmo saudavel: marcador FICA" $r
+grep -qx 'kong.yml' "$PEND" && r=1 || r=0; verifica "sem pendencia de kong, que nao mudou" $r
+roda "$DIG"; aplicou && [ ! -e "$PEND" ] && r=0 || r=1; verifica "o deploy seguinte aplica e limpa" $r
+printf 'kong p3\n' > "$IMG/kong.yml"
+STUB_KONG_FALHA=1 roda "$DIG"
+grep -q 'recriacao do kong na devolucao falhou' "$BASE/saida" && grep -qx 'kong.yml' "$PEND" 2> /dev/null && r=0 || r=1
+verifica "kong da devolucao nao recriou: kong segue pendente" $r
+roda "$DIG"; recriou_kong && [ ! -e "$PEND" ] && r=0 || r=1; verifica "e o seguinte recria o kong e limpa" $r
+printf 'compose p3b\n' > "$IMG/docker-compose.supabase.yml"
 STUB_SMOKE=falha_sempre roda "$DIG"
 [ -e "$PEND" ] && r=0 || r=1; verifica "devolvido e SEM saude: marcador fica" $r
 roda "$DIG" > /dev/null 2>&1
+
+echo "== devolucao que falha com aplicacao ja pendente (#282)"
+pendura() { iguala; printf 'compose %s\n' "$1" > "$IMG/docker-compose.supabase.yml"; { STUB_MORRE_AO_APLICAR=1 roda "$DIG"; } 2> /dev/null; }
+pendura d1; STUB_UP_SUPA=1 roda "$DIG"
+[ $? -ne 0 ] && grep -qx 'docker-compose.supabase.yml' "$PEND" 2> /dev/null && r=0 || r=1
+verifica "retomada cujo up e devolucao falham, saudavel: marcador FICA" $r
+pendura d2; printf 'compose d3\n' > "$IMG/docker-compose.supabase.yml"; STUB_UP_SUPA=1 roda "$DIG"
+[ "$(cat "$SRV/docker-compose.supabase.yml")" = "compose d2" ] && grep -qx 'docker-compose.supabase.yml' "$PEND" 2> /dev/null && r=0 || r=1
+verifica "devolvido ao arquivo NUNCA aplicado, sem recriar: marcador FICA" $r
+pendura d4; printf 'compose d5\n' > "$IMG/docker-compose.supabase.yml"; STUB_ENSAIO='Container complexo42stg-db-1  Recreate' roda "$DIG"
+grep -qx 'docker-compose.supabase.yml' "$PEND" 2> /dev/null && r=0 || r=1; verifica "barrado antes de aplicar: a pendencia anterior FICA" $r
+
+echo "== marcador sem nenhuma linha reconhecida (#282)"
+for conteudo in "" "lixo"; do
+  iguala; printf '%s' "$conteudo" > "$PEND"; chmod 600 "$PEND"
+  roda "$DIG"; verifica "marcador '${conteudo:-vazio}': deploy segue" $?
+  grep -q 'ALERTA: o marcador de aplicacao pendente' "$BASE/saida" && r=0 || r=1; verifica "avisa com ALERTA" $r
+  aplicou && recriou_kong && [ ! -e "$PEND" ] && r=0 || r=1; verifica "trata como os dois pendentes, aplica e limpa" $r
+done
 
 unset STUB_SUPA_PROJ
 escreve_config
