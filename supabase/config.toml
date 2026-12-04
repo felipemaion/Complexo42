@@ -42,7 +42,8 @@ enabled = true
 site_url = "http://127.0.0.1:3000"
 # Retorno do login (#9): só caminhos do app local (`npm run dev`), igual ao servidor
 # (URI_ALLOW_LIST="$SITE/**" em deploy/gen-secrets.sh).
-additional_redirect_urls = ["http://127.0.0.1:3000/**"]
+# A porta 3100 é a do E2E (playwright.config.ts).
+additional_redirect_urls = ["http://127.0.0.1:3000/**", "http://127.0.0.1:3100/**"]
 jwt_expiry = 3600
 enable_signup = true
 enable_anonymous_sign_ins = false
@@ -98,6 +99,14 @@ content_path = "./supabase/templates/email_change.html"
 # Para testar, crie as variáveis no ambiente antes do `supabase start` e troque `enabled` para
 # true SÓ na sua cópia (não faça commit). Redirecionamento autorizado no Google:
 # http://127.0.0.1:54321/auth/v1/callback
+# Provedor FALSO, só para o E2E dos erros do login social (#291, e2e/google-negativo-live.spec.ts): o endereço é o
+# processo do próprio teste. Fora dele ninguém atende ali, e o app não oferece este provedor. Não existe no servidor.
+[auth.external.keycloak]
+enabled = true
+client_id = "falso"
+secret = "segredo-de-teste"
+url = "http://host.docker.internal:54399/realms/falso"
+
 [auth.external.google]
 enabled = false
 client_id = "env(SUPABASE_AUTH_EXTERNAL_GOOGLE_CLIENT_ID)"

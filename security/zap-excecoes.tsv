@@ -1,0 +1,13 @@
+# Exceções do ZAP baseline no staging (#157), lidas por scripts/zap-avalia.sh.
+# Formato: <pluginid ou alertRef><TAB><padrão><TAB><justificativa>. O pluginid cobre todos os sub-alertas da
+# regra; o alertRef (ex.: 10055-6), só aquele. O padrão é uma regex que tem de casar com a evidência ou a URL de
+# cada instância ("*" = qualquer uma): restrinja sempre que der, para uma instância nova da regra reprovar.
+# Padrão que case com vazio, com qualquer texto ou com uma URL ou <script> quaisquer (.*, x?, .+, /, https?,
+# script, \.js) é recusado: "aceitar tudo" só com "*".
+# As linhas se somam: um "*" pelo pluginid (ex.: 10055) cobre também os sub-alertas que outra linha restringe
+# pelo alertRef (ex.: 10055-6) e anula a restrição; para restringir um sub-alerta, não use "*" no pluginid.
+# Toda linha precisa de justificativa; revisar a lista a cada pentest (TESTES.md §4).
+10202	^https?://[^/]+/entrar([?#]|$)	O formulário do /entrar é Server Action do Next, que recusa POST cujo Origin não bata com o Host (proteção de CSRF do framework, sem token no HTML); o cookie de sessão é SameSite=Lax. Formulário em outra página reprova.
+10055-4	*	worker-src não definido cai no script-src (nonce + strict-dynamic) pela regra de fallback da CSP; o app não usa workers.
+10055-6	*	style-src com unsafe-inline: o Next e o React põem style="" nos elementos e nonce não cobre atributo de estilo; o script-src segue só com nonce e strict-dynamic.
+90003	challenges\.cloudflare\.com/turnstile/	Só o script do Turnstile, que a Cloudflare atualiza sem versão e documenta que não deve ser fixado; carrega com nonce e é a única origem externa da CSP. Outro script sem SRI reprova.

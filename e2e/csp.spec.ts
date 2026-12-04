@@ -73,4 +73,61 @@ test.describe("CSP com nonce (#152)", () => {
       expect(await violations(), path).toEqual([]);
     }
   });
+
+  // #465: form-action vale também para os redirecionamentos de um envio. O botão do Google é um <form method=get>
+  // que passa por /auth/google (302) e pelo /auth/v1/authorize (302) até o Google. O Auth fictício (127.0.0.1:9) é
+  // porta que o Chrome recusa (ERR_UNSAFE_PORT), então o /auth/google responde aqui com o 302 final; a origem do
+  // Auth no form-action é coberta em src/server/csp.test.ts. Mede-se o pedido que o navegador emite (o form-action
+  // barra antes de emitir) e o aviso de violação no console; o destino não precisa responder.
+  async function segueOGoogleAte(page: Page, destino: string): Promise<{ emitidos: string[]; avisos: string[] }> {
+    const emitidos: string[] = [];
+    const avisos: string[] = [];
+    page.on("request", (r) => emitidos.push(r.url()));
+    page.on("console", (m) => {
+      if (m.text().includes("form-action")) avisos.push(m.text());
+    });
+    await page.route("**/auth/google?**", (route) => route.fulfill({ status: 302, headers: { location: destino } }));
+    // Sem rede de fora no teste: o pedido emitido basta, e ele termina na hora.
+    await page.route(/^https:\/\/(accounts\.google\.com|outro\.exemplo\.invalid)\//, (route) => route.abort());
+    await page.goto("/entrar");
+    // Envio sem esperar a navegação: o Chromium trata accounts.google.com à parte e a navegação não termina.
+    const botao = page.getByRole("button", { name: "Entrar com Google" });
+    await botao.evaluate((b) => (b as HTMLButtonElement).form?.requestSubmit(b as HTMLButtonElement));
+    return { emitidos, avisos };
+  }
+
+  test("Google: o envio do formulário segue a cadeia até o Google sem violar o form-action", async ({ page }) => {
+    const destino = "https://accounts.google.com/o/oauth2/auth?client_id=e2e";
+    const { emitidos, avisos } = await segueOGoogleAte(page, destino);
+    await expect.poll(() => emitidos.includes(destino)).toBe(true);
+    expect(avisos).toEqual([]);
+  });
+
+  test("Google: form-action barra um redirecionamento para fora da cadeia", async ({ page }) => {
+    const { emitidos, avisos } = await segueOGoogleAte(page, "https://outro.exemplo.invalid/roubo");
+    await expect.poll(() => avisos.length).toBeGreaterThan(0);
+    expect(emitidos.filter((u) => u.startsWith("https://outro.exemplo.invalid"))).toEqual([]);
+  });
+
+  // #465: Cross-Origin-Resource-Policy: same-origin não pode quebrar o que a página carrega.
+  test("CORP same-origin: imagens, fontes e o Turnstile carregam", async ({ page }) => {
+    await page.route(`${TURNSTILE}/turnstile/v0/api.js**`, (route) =>
+      route.fulfill({ contentType: "text/javascript", body: "window.turnstile = { render() { return 'w1'; }, remove() {} };" }),
+    );
+    const falhas: string[] = [];
+    page.on("requestfailed", (r) => falhas.push(`${r.url()} ${r.failure()?.errorText ?? ""}`));
+    for (const path of ["/", "/entrar"]) {
+      const response = await page.goto(path);
+      await page.waitForLoadState("networkidle");
+      expect(response?.headers()["cross-origin-resource-policy"], path).toBe("same-origin");
+      const imagens = await page.locator("img").evaluateAll((els) =>
+        (els as HTMLImageElement[]).map((img) => ({ src: img.currentSrc, ok: img.complete && img.naturalWidth > 0 })),
+      );
+      for (const img of imagens) expect(img.ok, `${path} ${img.src}`).toBe(true);
+      expect(await page.evaluate(() => document.fonts.status), path).toBe("loaded");
+      const fontes = await page.evaluate(() => [...document.fonts].filter((f) => f.status === "error").map((f) => f.family));
+      expect(fontes, path).toEqual([]);
+    }
+    expect(falhas.filter((f) => !f.includes("127.0.0.1:9"))).toEqual([]);
+  });
 });
