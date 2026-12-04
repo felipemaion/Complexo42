@@ -19,7 +19,7 @@ type Site = {
 let nonceCount = 0;
 const goodCsp = () =>
   `default-src 'self'; script-src 'self' 'nonce-n${++nonceCount}' 'strict-dynamic' https://challenges.cloudflare.com; ` +
-  "style-src 'self' 'unsafe-inline'; connect-src 'self'; frame-src https://challenges.cloudflare.com; object-src 'none'; " +
+  "style-src 'self' 'unsafe-inline'; connect-src 'self'; frame-src https://challenges.cloudflare.com https://www.youtube-nocookie.com; object-src 'none'; " +
   "base-uri 'self'; frame-ancestors 'none'; form-action 'self' https://accounts.google.com";
 const goodPage = (): OutgoingHttpHeaders => ({
   "content-security-policy": goodCsp(),
@@ -83,6 +83,10 @@ describe("scripts/check-headers.sh", () => {
     ["X-Frame-Options trocado", () => ({ page: { ...goodPage(), "x-frame-options": "SAMEORIGIN" } }), /x-frame-options é 'SAMEORIGIN'/],
     // #465: form-action exatamente na cadeia do login com Google, e CORP same-origin.
     ["CSP sem form-action", () => ({ page: { ...goodPage(), "content-security-policy": goodCsp().replace(/; form-action [^;]*/, "") } }), /form-action é ''/],
+    // #70: frame-src exatamente o Turnstile e a lista fechada das prévias.
+    ["CSP sem frame-src", () => ({ page: { ...goodPage(), "content-security-policy": goodCsp().replace(/; frame-src [^;]*/, "") } }), /frame-src é ''/],
+    ["frame-src largo", () => ({ page: { ...goodPage(), "content-security-policy": goodCsp().replace(/(frame-src [^;]*)/, "$1 https:") } }), /frame-src é '.*https:'/],
+    ["frame-src sem a prévia", () => ({ page: { ...goodPage(), "content-security-policy": goodCsp().replace(" https://www.youtube-nocookie.com", "") } }), /frame-src é 'frame-src https:\/\/challenges\.cloudflare\.com'/],
     ["form-action largo", () => ({ page: { ...goodPage(), "content-security-policy": `${goodCsp()} https:` } }), /form-action é '.*https:'/],
     ["sem COOP", () => ({ page: { ...goodPage(), "cross-origin-opener-policy": undefined } }), /cross-origin-opener-policy é ''/],
     ["COOP frouxo", () => ({ page: { ...goodPage(), "cross-origin-opener-policy": "unsafe-none" } }), /cross-origin-opener-policy é 'unsafe-none'/],

@@ -12,6 +12,10 @@ export const NONCE_HEADER = "x-nonce";
 // chega a /entrar por navegação no cliente, e aí vale a CSP da página onde a pessoa estava.
 const TURNSTILE_ORIGIN = "https://challenges.cloudflare.com";
 
+// Prévia incorporada do portfólio (#70, ADR 0007 §5): só destas origens vira iframe. Lista fechada, sem curinga;
+// Instagram e TikTok ficam de fora até alguém confirmar. O componente da prévia deve usar esta mesma lista.
+export const EMBED_ORIGINS: readonly string[] = ["https://www.youtube-nocookie.com"];
+
 // Login com Google (#465): o GoTrue manda o navegador para cá. Única origem de fora no form-action.
 const GOOGLE_AUTH_ORIGIN = "https://accounts.google.com";
 
@@ -66,7 +70,7 @@ export function buildCsp({ nonce, isDev, isHttps, authOrigin: pedida }: CspOptio
     "font-src 'self'",
     // O navegador nunca fala direto com o Supabase: tudo passa pelo servidor do app.
     "connect-src 'self'",
-    `frame-src ${TURNSTILE_ORIGIN}`,
+    `frame-src ${[TURNSTILE_ORIGIN, ...EMBED_ORIGINS].join(" ")}`,
     "object-src 'none'",
     "base-uri 'self'",
     "frame-ancestors 'none'",

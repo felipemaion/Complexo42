@@ -43,6 +43,8 @@ const houseSchema = z.strictObject({
   }),
 });
 
+const badgeIconText = z.strictObject({ symbol: text, label: text });
+
 export const instanceConfigSchema = z.strictObject({
   /** Nome completo da instância (título do site). */
   name: text,
@@ -726,6 +728,12 @@ export const instanceConfigSchema = z.strictObject({
     showAll: text,
     columnEmpty: text,
     backToTeam: text,
+    colleaguesTitle: text,
+    colleaguesEmpty: text,
+    colleaguesNote: text,
+    colleaguesSettings: text,
+    colleagueLead: text,
+    colleagueLink: text,
     timelineLink: text,
     timelineTitle: text,
     timelineEmpty: text,
@@ -744,6 +752,46 @@ export const instanceConfigSchema = z.strictObject({
     missionStatus: z.strictObject({ open: text, completed: text, cancelled: text }),
     done: z.strictObject({ create_mission: text, update_mission: text, complete_mission: text, cancel_mission: text, create_task: text, reassign: text, due: text, refuse: text, start: text, deliver: text, approve: text, return: text, cancel: text }),
     errors: z.strictObject({ invalid: text, forbidden: text, failed: text }),
+  }),
+  /** Medalhas na coordenação (#35). `{unit}`, `{seq}`, `{date}` e `{max}` são trocados na tela. */
+  badgesAdmin: z.strictObject({
+    menuLink: text,
+    title: text,
+    intro: text,
+    /** Aviso ao lado de todo campo que grava texto público (nome, descrição, justificativa e motivo). */
+    publicWarning: text,
+    listTitle: text,
+    empty: text,
+    openLink: text,
+    ofUnit: text,
+    create: z.strictObject({ title: text, unitLabel: text, nameLabel: text, descriptionLabel: text, iconLabel: text, button: text }),
+    /** Um por ícone aceito pelo banco. */
+    icons: z.strictObject({ estrela: badgeIconText, trofeu: badgeIconText, fogo: badgeIconText, livro: badgeIconText, megafone: badgeIconText, camera: badgeIconText, coracao: badgeIconText, escudo: badgeIconText }),
+    detail: z.strictObject({
+      grantHint: text,
+      findPeople: text,
+      awardsTitle: text,
+      awardsEmpty: text,
+      awarded: text,
+      unnamed: text,
+      revokeSummary: text,
+      revokeLabel: text,
+      revokeButton: text,
+      revokedOn: text,
+      truncated: text,
+      backLink: text,
+    }),
+    grant: z.strictObject({
+      title: text,
+      badgeLabel: text,
+      choose: text,
+      reasonLabel: text,
+      button: text,
+      listLink: text,
+      outcomes: z.strictObject({ ok: text, reason: text, invalid: text, forbidden: text, duplicate: text, failed: text }),
+    }),
+    done: z.strictObject({ created: text, revoked: text }),
+    errors: z.strictObject({ invalid: text, reason: text, forbidden: text, duplicate: text, failed: text }),
   }),
   teams: z.strictObject({
     menuLink: text,
