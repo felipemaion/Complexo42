@@ -75,46 +75,38 @@ test.describe("CSP com nonce (#152)", () => {
   });
 
   // #465: form-action vale também para os redirecionamentos de um envio. O botão do Google é um <form method=get>
-  // que passa por /auth/google (302) e pelo /auth/v1/authorize (302) até o Google: a cadeia inteira tem de passar.
-  test("Google: o envio do formulário segue a cadeia até o Google sem violar o form-action", async ({ page }) => {
-    test.skip(Boolean(process.env.E2E_LIVE_SUPABASE_URL), "usa o endereço fictício do Auth");
-    // Arrange: o Auth fictício responde como o GoTrue (302 ao Google); o Google é uma página falsa.
-    await page.route("http://127.0.0.1:9/auth/v1/authorize**", (route) =>
-      route.fulfill({ status: 302, headers: { location: "https://accounts.google.com/o/oauth2/auth?client_id=e2e" } }),
-    );
-    await page.route("https://accounts.google.com/**", (route) =>
-      route.fulfill({ contentType: "text/html", body: "<p>google falso</p>" }),
-    );
+  // que passa por /auth/google (302) e pelo /auth/v1/authorize (302) até o Google. O Auth fictício (127.0.0.1:9) é
+  // porta que o Chrome recusa (ERR_UNSAFE_PORT), então o /auth/google responde aqui com o 302 final; a origem do
+  // Auth no form-action é coberta em src/server/csp.test.ts. Mede-se o pedido que o navegador emite (o form-action
+  // barra antes de emitir) e o aviso de violação no console; o destino não precisa responder.
+  async function segueOGoogleAte(page: Page, destino: string): Promise<{ emitidos: string[]; avisos: string[] }> {
+    const emitidos: string[] = [];
+    const avisos: string[] = [];
+    page.on("request", (r) => emitidos.push(r.url()));
+    page.on("console", (m) => {
+      if (m.text().includes("form-action")) avisos.push(m.text());
+    });
+    await page.route("**/auth/google?**", (route) => route.fulfill({ status: 302, headers: { location: destino } }));
+    // Sem rede de fora no teste: o pedido emitido basta, e ele termina na hora.
+    await page.route(/^https:\/\/(accounts\.google\.com|outro\.exemplo\.invalid)\//, (route) => route.abort());
     await page.goto("/entrar");
+    // Envio sem esperar a navegação: o Chromium trata accounts.google.com à parte e a navegação não termina.
+    const botao = page.getByRole("button", { name: "Entrar com Google" });
+    await botao.evaluate((b) => (b as HTMLButtonElement).form?.requestSubmit(b as HTMLButtonElement));
+    return { emitidos, avisos };
+  }
 
-    // Act
-    await page.getByRole("button", { name: "Entrar com Google" }).click();
-
-    // Assert
-    await expect(page.getByText("google falso")).toBeVisible();
-    expect(page.url()).toMatch(/^https:\/\/accounts\.google\.com\//);
+  test("Google: o envio do formulário segue a cadeia até o Google sem violar o form-action", async ({ page }) => {
+    const destino = "https://accounts.google.com/o/oauth2/auth?client_id=e2e";
+    const { emitidos, avisos } = await segueOGoogleAte(page, destino);
+    await expect.poll(() => emitidos.includes(destino)).toBe(true);
+    expect(avisos).toEqual([]);
   });
 
   test("Google: form-action barra um redirecionamento para fora da cadeia", async ({ page }) => {
-    test.skip(Boolean(process.env.E2E_LIVE_SUPABASE_URL), "usa o endereço fictício do Auth");
-    // Arrange: um Auth adulterado mandaria a outro site; o navegador tem de recusar.
-    await page.route("http://127.0.0.1:9/auth/v1/authorize**", (route) =>
-      route.fulfill({ status: 302, headers: { location: "https://outro.exemplo.invalid/roubo" } }),
-    );
-    let saiu = false;
-    await page.route("https://outro.exemplo.invalid/**", (route) => {
-      saiu = true;
-      return route.fulfill({ contentType: "text/html", body: "<p>fora</p>" });
-    });
-    await page.goto("/entrar");
-
-    // Act
-    await page.getByRole("button", { name: "Entrar com Google" }).click();
-    await page.waitForTimeout(1500);
-
-    // Assert
-    expect(saiu).toBe(false);
-    await expect(page.getByText("fora")).toHaveCount(0);
+    const { emitidos, avisos } = await segueOGoogleAte(page, "https://outro.exemplo.invalid/roubo");
+    await expect.poll(() => avisos.length).toBeGreaterThan(0);
+    expect(emitidos.filter((u) => u.startsWith("https://outro.exemplo.invalid"))).toEqual([]);
   });
 
   // #465: Cross-Origin-Resource-Policy: same-origin não pode quebrar o que a página carrega.
