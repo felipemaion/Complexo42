@@ -4,10 +4,11 @@ name: Vigia externo
 # do certificado de cada ambiente. O vigia.sh do servidor para junto quando o servidor cai; este não.
 # Grátis (repositório público) e sem conta nova.
 #
-# Se algo estiver errado, o job falha e o GitHub manda e-mail SÓ para quem mexeu por último na linha
-# do cron (em workflow agendado é assim), não para todos os mantenedores. Hoje é quem mesclar este PR.
-# Uma queda gera um e-mail por execução (4 por hora): com o staging parado de propósito, desative o
-# workflow (gh workflow disable vigia-externo) ou tire o staging do segredo.
+# Se algo estiver errado, o job falha. O e-mail de workflow agendado só vai a quem mexeu por último no
+# cron, então o alerta de verdade é uma issue (scripts/vigia-alerta.sh): na 2ª falha seguida abre (ou
+# reabre) a issue com a label alerta-vigia, atribuída a quem o CODEOWNERS põe em `*`, e o GitHub notifica;
+# fecha sozinha quando volta. Sem host no corpo (repositório público). Com o staging parado de propósito,
+# desative o workflow (gh workflow disable vigia-externo) ou tire o staging do segredo.
 #
 # O horário do schedule é melhor esforço: sob carga, o Actions atrasa ou pula execuções.
 #
@@ -23,6 +24,13 @@ on:
 
 permissions:
   contents: read
+  issues: write
+  actions: read
+
+# Uma execução por vez, sem cancelar a que está em andamento: o alerta conta falhas pela execução anterior.
+concurrency:
+  group: vigia-externo
+  cancel-in-progress: false
 
 jobs:
   vigia:
@@ -31,18 +39,24 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
       - name: Confere cada ambiente
+        id: confere
         env:
           VIGIA_URLS: ${{ secrets.VIGIA_URLS }}
           CERT_DIAS: "15"
         run: |
           set -uo pipefail
           falhou=0; n=0
+          # o resumo vai para a issue de alerta: só "ambiente N", nunca o host
+          resumo="$RUNNER_TEMP/vigia-resumo"; : > "$resumo"
+          diz() { echo "$1"; printf '%s\n' "${1#::error::}" >> "$resumo"; }
           for origem in $VIGIA_URLS; do
             origem=${origem%/}
             echo "::add-mask::$origem"
             if ! [[ "$origem" =~ ^https://[^/:]+$ ]]; then
-              echo "::error::um item de VIGIA_URLS não é uma origem https sem caminho nem porta"; falhou=1; continue
+              diz "::error::um item de VIGIA_URLS não é uma origem https sem caminho nem porta"; falhou=1; continue
             fi
             n=$((n + 1))
             host=${origem#https://}
@@ -53,21 +67,36 @@ jobs:
                       -w '\n%{http_code}' "$origem/api/healthz" 2>&1) || corpo=$'\n000'
             codigo=${corpo##*$'\n'}
             if [ "$codigo" = 200 ] && printf '%s' "$corpo" | grep -q '"status":"ok"'; then
-              echo "ambiente $n: healthz ok"
+              diz "ambiente $n: healthz ok"
             else
-              echo "::error::ambiente $n: healthz respondeu $codigo"; falhou=1
+              diz "::error::ambiente $n: healthz respondeu $codigo"; falhou=1
             fi
             # certificado servido no domínio (atrás de proxy, é o da borda, não o da origem)
             # o s_client pode sair com código != 0 mesmo tendo lido o certificado: lê primeiro, confere depois
             cert=$(timeout 20 openssl s_client -connect "$host:443" -servername "$host" < /dev/null 2> /dev/null || true)
             if printf '%s' "$cert" | openssl x509 -noout -checkend $((CERT_DIAS * 86400)) > /dev/null 2>&1; then
-              echo "ambiente $n: certificado vale por mais de $CERT_DIAS dias"
+              diz "ambiente $n: certificado vale por mais de $CERT_DIAS dias"
             else
-              echo "::error::ambiente $n: certificado vence em menos de $CERT_DIAS dias (ou não foi lido)"; falhou=1
+              diz "::error::ambiente $n: certificado vence em menos de $CERT_DIAS dias (ou não foi lido)"; falhou=1
             fi
           done
           if [ "$n" -eq 0 ]; then
-            echo "::error::nenhum ambiente conferido: VIGIA_URLS ausente, vazio ou inválido (passo do Felipe em docs/OPERACAO.md)"
-            exit 1
+            diz "::error::nenhum ambiente conferido: VIGIA_URLS ausente, vazio ou inválido (passo do Felipe em docs/OPERACAO.md)"
+            falhou=1
           fi
-          exit "$falhou"
+          echo "falhou=$falhou" >> "$GITHUB_OUTPUT"
+      # issues: write é para abrir e fechar a issue de alerta; actions: read, para ler a execução anterior
+      - name: Alerta os mantenedores por issue
+        if: always() && steps.confere.outputs.falhou != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          VIGIA_URLS: ${{ secrets.VIGIA_URLS }}
+          VIGIA_FALHOU: ${{ steps.confere.outputs.falhou }}
+        run: bash scripts/vigia-alerta.sh "$RUNNER_TEMP/vigia-resumo"
+      - name: Job vermelho se algum ambiente falhou
+        if: always()
+        env:
+          VIGIA_FALHOU: ${{ steps.confere.outputs.falhou }}
+        run: '[ "$VIGIA_FALHOU" = 0 ]'

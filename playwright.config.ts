@@ -49,8 +49,9 @@ export default defineConfig({
   // O seed em volume (#74) põe 2.000 perfis no banco e relê o catálogo: roda sozinho, depois de todo o resto, e limpa o
   // que criou (#467). Para rodar só ele: `npm run test:e2e -- seed-volume-live --no-deps`.
   // staging.spec.ts só roda contra o staging de mentira, pelo playwright.staging.config.ts (scripts/staging-ci.sh, #319).
+  // staging-real.spec.ts só roda contra o staging de verdade, pelo playwright.staging-real.config.ts (deploy.yml, #82).
   projects: [
-    { name: "chromium", testIgnore: ["**/staging.spec.ts", VOLUME_SPEC, ...WINDOW_SPECS], use: { ...devices["Desktop Chrome"] } },
+    { name: "chromium", testIgnore: ["**/staging.spec.ts", "**/staging-real.spec.ts", VOLUME_SPEC, ...WINDOW_SPECS], use: { ...devices["Desktop Chrome"] } },
     // A janela de troca é um estado único do banco (ADR 0016): um worker só para quem a abre ou fecha (#475).
     { name: "janela", testMatch: WINDOW_SPECS, workers: 1, use: { ...devices["Desktop Chrome"] } },
     { name: "volume", testMatch: VOLUME_SPEC, dependencies: ["chromium", "janela"], use: { ...devices["Desktop Chrome"] } },
