@@ -334,11 +334,14 @@ coordenação do escopo leem (`app.can_view_background`); anon e quem está fora
 cobre "habilidades e formação" e "acompanhar sua participação", mas não cita a participação anterior; fica registrado aqui em vez de mudar o
 termo.
 
-**Busca por turma (#519).** O índice cego é por pessoa, então o banco não filtra por ano sozinho: `academy_cohort_candidates()`
+**Busca por turma (#519).** O índice cego é por pessoa, então o banco não filtra por ano sozinho: `academy_cohort_candidates(p_search)`
 entrega (pessoa, índice) só dos anos **aprovados** de quem quem chama já pode ler (`app.can_view_background`, em conjunto), o
 servidor calcula o índice das turmas pedidas e passa às buscas só os ids (`p_cohort`), que apenas **estreitam** o escopo. Nada é
 decifrado. Descartado um índice igual para todos: são poucos anos, e quem lesse o banco agruparia as turmas e deduziria o ano.
-A turma pedida não vai para a auditoria nem para o log; na URL é um filtro como a UF.
+A função recusa quem já fez as 60 buscas da hora **antes** de varrer, e cada leitura grava `cohort_candidates_read` (só o
+ator; 60 por hora, o que limita também a chamada direta).
+A turma pedida não vai para a auditoria nem para o log; na URL é um filtro como a UF. Da URL, o servidor só considera os anos
+das turmas configuradas.
 
 Vai na exportação (`participacaoAnterior`: cada ano com a situação e a data da decisão, e `vezesAprovadas`) e some com a conta.
 

@@ -5,7 +5,7 @@
 // banco e só `decide_academy` a muda, então repetir uma lista antiga não restaura nenhuma decisão.
 import "server-only";
 import { z } from "zod";
-import { parseAcademyForm, type AcademyEntry, type YearState } from "../domain/years";
+import { academyYears, parseAcademyForm, type AcademyEntry, type YearState } from "../domain/years";
 
 /** O subconjunto do cliente do Supabase que este módulo usa (o da sessão, com o JWT; nunca `service_role`). */
 export type AcademyClient = {
@@ -173,11 +173,16 @@ const nextTurn = () => new Promise<void>((resolve) => setImmediate(resolve));
  */
 export async function academyCohortMembers(
   client: Pick<AcademyClient, "rpc">,
+  search: "skills" | "name",
   wanted: readonly number[] | "all",
   deps: CohortDeps,
-): Promise<{ ok: true; ids: string[] } | { ok: false; error: AcademyError }> {
-  const { data, error } = await client.rpc("academy_cohort_candidates", {});
-  if (error) return { ok: false, error: errorOf(error) };
+): Promise<{ ok: true; ids: string[] } | { ok: false; error: AcademyError | "rate_limited" }> {
+  // Os anos vêm da URL: só valem os configurados (o que também limita a conta por pessoa). Nenhum que valha é pedido inválido.
+  const years = wanted === "all" ? wanted : academyYears().filter((year) => wanted.includes(year));
+  if (years !== "all" && years.length === 0) return { ok: false, error: "invalid" };
+  // O banco conta no limite da busca antes de entregar: quem estourou não paga a varredura nem os índices.
+  const { data, error } = await client.rpc("academy_cohort_candidates", { p_search: search });
+  if (error) return { ok: false, error: codeOf(error) === "54000" ? "rate_limited" : errorOf(error) };
   const rows = cohortRows.safeParse(data ?? []);
   if (!rows.success) return { ok: false, error: "failed" };
   const approved = new Map<string, Set<string>>();
@@ -186,13 +191,13 @@ export async function academyCohortMembers(
     if (known) known.add(hmac);
     else approved.set(profileId, new Set([hmac]));
   }
-  if (wanted === "all") return { ok: true, ids: [...approved.keys()] };
+  if (years === "all") return { ok: true, ids: [...approved.keys()] };
   const index = await deps.yearIndexer();
   const pause = deps.pause ?? nextTurn;
   const ids: string[] = [];
   let sinceBreak = 0;
   for (const [profileId, hmacs] of approved) {
-    for (const year of wanted) {
+    for (const year of years) {
       sinceBreak += 1;
       if (hmacs.has(index(profileId, year))) {
         ids.push(profileId);

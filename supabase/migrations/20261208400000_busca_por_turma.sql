@@ -1,7 +1,7 @@
 -- Filtro por turma na busca de pessoas (#519). A turma é o ano da Academia, que está CIFRADO; o índice cego é HMAC(pessoa,
 -- ano), então o banco não acha sozinho "quem é de 2021" (e um índice igual para todos deixaria deduzir o ano de cada um).
 --
--- 1. `academy_cohort_candidates()`: (pessoa, índice) só dos anos APROVADOS de quem quem chama já pode ler pela regra de
+-- 1. `academy_cohort_candidates(p_search)`: (pessoa, índice) só dos anos APROVADOS de quem quem chama já pode ler pela regra de
 --    `app.can_view_background`, calculada em conjunto (um pgTAP compara as duas: mudou lá, mude aqui). O servidor calcula o
 --    índice das turmas pedidas e fica com as pessoas que casam. Nada é decifrado. Não amplia leitura: a RLS da tabela já
 --    deixa essas linhas.
@@ -9,11 +9,34 @@
 --    um id forjado só estreita. A busca por habilidade passa a aceitar a turma sozinha, sem habilidade.
 --    A função antiga é trocada por uma com o parâmetro novo com default: o app anterior continua chamando pelos mesmos nomes.
 
-create function public.academy_cohort_candidates()
+alter table public.audit_log drop constraint audit_log_event_check;
+alter table public.audit_log add constraint audit_log_event_check check (event in (
+  'contact_viewed', 'role_granted', 'role_revoked', 'member_moved', 'logo_approved',
+  'export', 'badge_granted', 'badge_revoked', 'submission_approved',
+  'submission_rejected', 'points_adjusted', 'account_deleted',
+  'allowlist_imported', 'access_granted', 'access_blocked', 'data_exported',
+  'house_accepted', 'questionnaire_consented', 'consent_accepted',
+  'member_blocked', 'member_unblocked',
+  'house_analysis_requested', 'house_analysis_resolved',
+  'questionnaire_access_granted', 'questionnaire_access_revoked',
+  'questionnaire_result_viewed', 'house_changed',
+  'house_window_opened', 'house_window_closed',
+  'skill_suggestion_decided', 'skill_reactivated',
+  'skills_searched',
+  'skill_created', 'skill_renamed', 'skill_moved', 'skill_deactivated', 'skill_merged', 'skill_group_renamed',
+  'members_attached_to_state',
+  'news_published', 'news_archived',
+  'academy_approved', 'academy_refused',
+  'people_searched_by_name', 'people_searched_by_email',
+  'badge_created', 'badge_image_changed',
+  'cohort_candidates_read'
+));
+
+-- Conta no limite ANTES de varrer: quem estourou o limite da busca não paga a varredura nem os índices no servidor.
+create function public.academy_cohort_candidates(p_search text)
 -- jsonb, e não tabela: a API corta tabelas em 1000 linhas, e nenhuma função devolve coluna com HMAC no nome.
 returns jsonb
 language plpgsql
-stable
 security definer
 set search_path = ''
 as $$
@@ -21,10 +44,29 @@ declare
   caller uuid := (select auth.uid());
   national boolean;
   member boolean;
+  events text[];
 begin
   if caller is null then
     raise exception 'sessão obrigatória' using errcode = 'insufficient_privilege';
   end if;
+  events := case p_search
+    when 'skills' then array['skills_searched']
+    when 'name' then array['people_searched_by_name', 'people_searched_by_email']
+  end;
+  if events is null then
+    raise exception 'busca inválida' using errcode = 'invalid_parameter_value';
+  end if;
+  -- O mesmo teto de 60 por hora da busca pedida. A leitura tem registro próprio, para a busca com turma não contar em
+  -- dobro e para a chamada direta desta função também ter teto.
+  perform pg_advisory_xact_lock(hashtextextended('academy_cohort_candidates:' || caller::text, 0));
+  if (select count(*) from public.audit_log as a
+      where a.actor_id = caller and a.event = any (events) and a.created_at > now() - interval '1 hour') >= 60
+    or (select count(*) from public.audit_log as a
+      where a.actor_id = caller and a.event = 'cohort_candidates_read' and a.created_at > now() - interval '1 hour') >= 60
+  then
+    raise exception 'limite de buscas por hora' using errcode = 'program_limit_exceeded';
+  end if;
+  insert into public.audit_log (actor_id, event) values (caller, 'cohort_candidates_read');
   -- Uma vez só: dentro do WHERE seriam chamadas por linha (segundos com 50 mil pessoas).
   national := app.manages_root();
   member := app.is_active_member();
@@ -57,11 +99,11 @@ begin
 end;
 $$;
 
-comment on function public.academy_cohort_candidates() is
+comment on function public.academy_cohort_candidates(text) is
   '(pessoa, índice cego) dos anos aprovados que quem chama pode ler (#519): o servidor casa a turma pedida. Nada decifrado.';
 
-revoke execute on function public.academy_cohort_candidates() from public, anon;
-grant execute on function public.academy_cohort_candidates() to authenticated;
+revoke execute on function public.academy_cohort_candidates(text) from public, anon;
+grant execute on function public.academy_cohort_candidates(text) to authenticated;
 
 -- ---------------------------------------------------------------------------------------
 -- Busca por habilidade (e agora por turma, com ou sem habilidade)

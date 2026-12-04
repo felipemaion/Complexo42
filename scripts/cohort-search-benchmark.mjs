@@ -71,14 +71,14 @@ async function time(label, run) {
 const client = await manager();
 const deps = { yearIndexer: academyYearIndexer };
 for (const [label, wanted] of [["todas as turmas", "all"], ["7 de 8 turmas", years.slice(0, 7)], ["uma turma", [2021]]]) {
-  const narrow = async () => academyCohortMembers(client, wanted, deps);
+  const narrow = async (kind = "skills") => academyCohortMembers(client, kind, wanted, deps);
   await time(`${label}: só achar quem é`, narrow);
   await time(`${label}: busca só pela turma`, async () => {
     const members = await narrow();
     return members.ok ? searchPeople(client, { skillIds: [], mode: "all", cohortIds: members.ids }, decryptField) : members;
   });
   await time(`${label}: busca por nome + turma`, async () => {
-    const members = await narrow();
+    const members = await narrow("name");
     return members.ok ? searchPeopleByName(client, { term: "an", skillIds: [], mode: "all", cohortIds: members.ids }, decryptField) : members;
   });
 }

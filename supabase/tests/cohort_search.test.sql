@@ -3,7 +3,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(17);
+select plan(24);
 
 create temp table unit_ids (slug text primary key, id uuid not null);
 insert into unit_ids select path::text, id from public.units where path::text in ('br', 'br.sp', 'br.mg');
@@ -58,7 +58,7 @@ create function pg_temp.names(p_ids uuid[]) returns text language sql stable sec
   select coalesce(string_agg(p.name, ',' order by p.name), '') from people as p where p.id = any (p_ids)
 $$;
 create function pg_temp.candidates() returns text language sql as $$
-  select pg_temp.names(array(select (c ->> 0)::uuid from jsonb_array_elements(public.academy_cohort_candidates()) as c))
+  select pg_temp.names(array(select (c ->> 0)::uuid from jsonb_array_elements(public.academy_cohort_candidates('skills')) as c))
 $$;
 create function pg_temp.pick(variadic p_names text[]) returns uuid[] language sql stable as $$ select array_agg(pg_temp.person(n)) from unnest(p_names) as n $$;
 create function pg_temp.by_skill(p_skills uuid[], p_cohort uuid[]) returns text language sql as $$
@@ -68,7 +68,7 @@ create function pg_temp.by_name(p_cohort uuid[]) returns text language sql as $$
   select pg_temp.names(array(select (c ->> 0)::uuid from jsonb_array_elements(public.search_people_name_candidates(p_cohort => p_cohort)) as c))
 $$;
 
-select ok(not has_function_privilege('anon', 'public.academy_cohort_candidates()', 'execute'), 'anon não lê candidatos');
+select ok(not has_function_privilege('anon', 'public.academy_cohort_candidates(text)', 'execute'), 'anon não lê candidatos');
 
 set local role authenticated;
 select pg_temp.login('nat');
@@ -116,6 +116,27 @@ select is(pg_temp.by_skill(array[]::uuid[], pg_temp.pick('a')), '', 'sem coorden
 
 reset role;
 select is((select count(*)::int from public.audit_log where event = 'skills_searched' and actor_id = pg_temp.person('nat') and target_id is null), 4, 'cada busca audita, sem gravar a turma');
+
+-- O limite conta ANTES da varredura: quem estourou não recebe candidato nenhum (e o servidor não calcula nada).
+set local role authenticated;
+select pg_temp.login('nat');
+select throws_ok($$ select public.academy_cohort_candidates('outra') $$, '22023', null, 'só as buscas conhecidas');
+reset role;
+insert into public.audit_log (actor_id, event) select pg_temp.person('nat'), 'skills_searched' from generate_series(1, 60);
+set local role authenticated;
+select throws_ok($$ select public.academy_cohort_candidates('skills') $$, '54000', null, 'limite da busca por habilidade estourado: nem varre');
+select lives_ok($$ select public.academy_cohort_candidates('name') $$, 'o limite por nome é outro');
+reset role;
+insert into public.audit_log (actor_id, event) select pg_temp.person('sp_mgr'), 'people_searched_by_name' from generate_series(1, 30);
+insert into public.audit_log (actor_id, event) select pg_temp.person('sp_mgr'), 'people_searched_by_email' from generate_series(1, 30);
+set local role authenticated;
+select pg_temp.login('sp_mgr');
+select throws_ok($$ select public.academy_cohort_candidates('name') $$, '54000', null, 'limite por nome e e-mail estourado: nem varre');
+select pg_temp.login('d'); -- já leu uma vez, na comparação acima
+select lives_ok($$ select public.academy_cohort_candidates('skills') from generate_series(1, 59) $$, 'a chamada direta cabe 60 vezes por hora');
+select throws_ok($$ select public.academy_cohort_candidates('skills') $$, '54000', null, 'e a 61ª não');
+reset role;
+select is((select count(*)::int from public.audit_log where actor_id = pg_temp.person('d') and event = 'cohort_candidates_read' and target_id is null), 60, 'cada leitura conta uma vez; a recusada não grava');
 
 select * from finish();
 rollback;

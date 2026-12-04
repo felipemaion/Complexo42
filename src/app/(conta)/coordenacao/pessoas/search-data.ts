@@ -23,12 +23,12 @@ export type SearchData = {
 };
 
 /** O erro da participação no programa na língua da busca. */
-const cohortError = { forbidden: "forbidden", invalid: "invalid", failed: "failed" } as const;
+const cohortError = { forbidden: "forbidden", invalid: "invalid", rate_limited: "rate_limited", failed: "failed" } as const;
 
 /** Os filtros como as buscas os recebem: a coorte vira a lista de quem passa (#519). */
-async function narrowed(client: HouseClient, { cohorts, ...filters }: SearchFilters) {
+async function narrowed(client: HouseClient, kind: "skills" | "name", { cohorts, ...filters }: SearchFilters) {
   if (!cohorts) return { ok: true as const, filters };
-  const members = await academyCohortMembers(client, cohorts, { yearIndexer: academyYearIndexer });
+  const members = await academyCohortMembers(client, kind, cohorts, { yearIndexer: academyYearIndexer });
   return members.ok ? { ok: true as const, filters: { ...filters, cohortIds: members.ids } } : { ok: false as const, error: cohortError[members.error] };
 }
 
@@ -48,13 +48,13 @@ async function search({ client, filters, q, page, after, rest, total = 0 }: Requ
     return found.ok ? { ok: true, people: found.people, total: found.total, nextQuery: null, nextPage: null } : found;
   }
   if (query.kind === "name") {
-    const narrow = await narrowed(client, filters);
+    const narrow = await narrowed(client, "name", filters);
     if (!narrow.ok) return narrow;
     const found = await searchPeopleByName(client, { ...narrow.filters, term: query.term, ...(page && { page }) }, decryptField);
     return found.ok ? { ok: true, people: found.people, total: found.total, nextQuery: null, nextPage: found.nextPage, rest: found.rest } : found;
   }
   if (filters.skillIds.length === 0 && !filters.cohorts) return null;
-  const narrow = await narrowed(client, filters);
+  const narrow = await narrowed(client, "skills", filters);
   if (!narrow.ok) return narrow;
   const found = await searchPeople(client, { ...narrow.filters, ...(after && { after }) }, decryptField);
   return found.ok ? { ok: true, people: found.people, nextQuery: found.next ? searchQueryString(filters, found.next) : null, nextPage: null } : found;

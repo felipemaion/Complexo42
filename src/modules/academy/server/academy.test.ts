@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { academyYears } from "../domain/years";
 import { academyCohortMembers, indexBatch, decideAcademyYear, listAcademyPending, readOwnAcademy, saveOwnAcademy, type AcademyClient } from "./academy";
 
 const ME = "99999999-9999-4999-8999-999999999999";
@@ -194,7 +195,7 @@ describe("academyCohortMembers (#519: o filtro por coorte, sem decifrar nada)", 
 
   it("uma coorte, várias (basta uma) e todas", async () => {
     const ids = async (wanted: number[] | "all") => {
-      const result = await academyCohortMembers(fake({}, { data: approved }).client, wanted, noDecrypt);
+      const result = await academyCohortMembers(fake({}, { data: approved }).client, "skills", wanted, noDecrypt);
       return result.ok ? result.ids.sort() : result.error;
     };
     expect(await ids([2021])).toEqual([P1]);
@@ -204,26 +205,55 @@ describe("academyCohortMembers (#519: o filtro por coorte, sem decifrar nada)", 
     expect(await ids("all")).toEqual([P1, P2]);
   });
   it("o índice de outra pessoa não casa", async () => {
-    const result = await academyCohortMembers(fake({}, { data: [[P2, hm(P1, 2021)]] }).client, [2021], noDecrypt);
+    const result = await academyCohortMembers(fake({}, { data: [[P2, hm(P1, 2021)]] }).client, "skills", [2021], noDecrypt);
     expect(result).toEqual({ ok: true, ids: [] });
   });
   it("erro do banco sobe só como código; resposta torta é falha", async () => {
-    expect(await academyCohortMembers(fake({}, { error: { code: "42501" } }).client, "all", noDecrypt)).toEqual({ ok: false, error: "forbidden" });
-    expect(await academyCohortMembers(fake({}, { data: [["x"]] }).client, "all", noDecrypt)).toEqual({ ok: false, error: "failed" });
+    expect(await academyCohortMembers(fake({}, { error: { code: "42501" } }).client, "skills", "all", noDecrypt)).toEqual({ ok: false, error: "forbidden" });
+    expect(await academyCohortMembers(fake({}, { data: [["x"]] }).client, "skills", "all", noDecrypt)).toEqual({ ok: false, error: "failed" });
   });
 
   it("um ano aprovado que não está entre os pedidos não entra, mesmo pedindo quase todos", async () => {
-    const result = await academyCohortMembers(fake({}, { data: [[P1, hm(P1, 2019)]] }).client, [2020, 2021, 2022, 2023, 2024, 2025, 2026], noDecrypt);
+    const result = await academyCohortMembers(fake({}, { data: [[P1, hm(P1, 2019)]] }).client, "skills", [2020, 2021, 2022, 2023, 2024, 2025, 2026], noDecrypt);
     expect(result).toEqual({ ok: true, ids: [] });
   });
   it("devolve o laço de eventos a cada lote de índices, sem perder ninguém", async () => {
     const people = Array.from({ length: indexBatch + 1 }, (_, n) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`);
     let pauses = 0;
-    const result = await academyCohortMembers(fake({}, { data: people.map((id) => [id, hm(id, 2022)]) }).client, [2021, 2022], {
+    const result = await academyCohortMembers(fake({}, { data: people.map((id) => [id, hm(id, 2022)]) }).client, "skills", [2021, 2022], {
       yearIndexer: async () => hm,
       pause: async () => void (pauses += 1),
     });
     expect(result.ok && result.ids.length).toBe(people.length);
     expect(pauses).toBe(2);
+  });
+  it("limite estourado: erro próprio, sem calcular índice nenhum", async () => {
+    let asked = 0;
+    const result = await academyCohortMembers(fake({}, { error: { code: "54000" } }).client, "name", [2021], {
+      yearIndexer: async () => {
+        asked += 1;
+        return hm;
+      },
+    });
+    expect(result).toEqual({ ok: false, error: "rate_limited" });
+    expect(asked).toBe(0);
+  });
+  it("ano fora da lista é descartado antes de tudo; sem nenhum que valha é inválido, sem tocar no banco (0000, 9999, 40 anos)", async () => {
+    const known = academyYears();
+    let asked = 0;
+    const untouched = { rpc: async () => ((asked += 1), { data: [], error: null }) };
+    expect(await academyCohortMembers(untouched, "skills", [0, 9999], noDecrypt)).toEqual({ ok: false, error: "invalid" });
+    expect(asked).toBe(0);
+    let computed = 0;
+    const forty = Array.from({ length: 40 }, (_, n) => (known[0] as number) - 20 + n);
+    const result = await academyCohortMembers(fake({}, { data: [[P1, hm(P1, 1999)]] }).client, "skills", [0, 9999, ...forty], {
+      yearIndexer: async () => (id, year) => {
+        computed += 1;
+        return hm(id, year);
+      },
+    });
+    expect(result).toEqual({ ok: true, ids: [] });
+    expect(computed).toBe(forty.filter((year) => known.includes(year)).length);
+    expect(computed).toBeLessThanOrEqual(known.length);
   });
 });
