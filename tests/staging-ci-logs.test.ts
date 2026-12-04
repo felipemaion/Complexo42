@@ -121,6 +121,22 @@ describe("scripts/staging-ci.sh despeja os logs na falha", () => {
     expect(saude.slice(0, saude.indexOf("echo \"---", 10))).toMatch(/sed '\/\^\[\[:space:\]\]\*\$\/d'/);
   });
 
+  // Revisão do #504: cortar antes de filtrar pode deixar meio JWT sem o ponto, que o filtro não reconhece.
+  it("na saúde, filtra antes de cortar: o corte nunca deixa meio token sem máscara", () => {
+    const saude = mostra.slice(mostra.indexOf("--- saúde"), mostra.indexOf("echo \"---", mostra.indexOf("--- saúde") + 10));
+    expect(saude).toMatch(/\| *filtra *\| *cut -c1-300/);
+    expect(saude).not.toMatch(/cut -c1-300 *\| *filtra/);
+    const jwt = ["eyJ" + "falsocab".padEnd(40, "0"), "eyJ" + "falsocorpo".padEnd(40, "0"), "falsoassin".padEnd(20, "0")].join(".");
+    const linha = `${"x".repeat(280)} Authorization ${jwt}`;
+    const corta = (ordem: string) =>
+      execFileSync("bash", ["-c", ordem], { input: `${linha}\n`, encoding: "utf8" });
+    // Cortar primeiro: sobra "eyJfa..." sem ponto, que passa pelo filtro.
+    expect(corta("cut -c1-300 | bash scripts/staging-ci/filtra-log.sh")).toContain(jwt.slice(0, 12));
+    // Filtrar primeiro: o JWT inteiro vira ***jwt antes do corte.
+    const certo = corta("bash scripts/staging-ci/filtra-log.sh | cut -c1-300");
+    expect(certo).not.toContain(jwt.slice(0, 12));
+  });
+
   it("banco e rest também passam pelo filtro", () => {
     expect(mostra).toMatch(/docker logs[^\n]*\$DB[^\n]*\| *filtra/);
     expect(mostra).toMatch(/docker logs[^\n]*rest-1[^\n]*\| *filtra/);
