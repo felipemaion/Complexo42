@@ -496,7 +496,7 @@ PostgREST põem sozinhos (os dois liberam qualquer origem). Mudou o `kong.yml` o
 ## Borda: Cloudflare e proxy (#86)
 
 O que o repositório confere sozinho (`scripts/check-headers.sh <url> <staging|production>`, no staging
-de mentira e depois do deploy): `X-Robots-Tag` com `noindex` no staging e sem ele na produção (#82), CSP com nonce e `form-action` só na cadeia do login
+de mentira e depois do deploy): `X-Robots-Tag` com `noindex` e a faixa do ambiente de testes no staging, nenhum dos dois na produção (#82), CSP com nonce e `form-action` só na cadeia do login
 com Google (#465), `Permissions-Policy`, `Cross-Origin-Resource-Policy` e `Cross-Origin-Opener-Policy` `same-origin` (sem COEP, pelo Turnstile), HSTS, os
 cookies (`HttpOnly`, `SameSite=Lax`, `Secure`), nenhum CORS em `/auth/v1` e
 nenhum 200 em `/.env`, `/.git`, `/wp-*` e `/phpmyadmin`. No app, os limites das
@@ -831,7 +831,9 @@ proíbe tudo e as respostas do app levam `X-Robots-Tag: noindex, nofollow`
 (arquivos estáticos ficam só com o `robots.txt`). Em produção ela fica vazia.
 Para conferir: `curl -sI https://<staging>/entrar | grep -i x-robots-tag` e
 `curl -s https://<staging>/robots.txt`. O check-headers do deploy confere o
-cabeçalho sozinho: reprova o staging sem `noindex` e a produção com ele.
+cabeçalho (todas as linhas do `X-Robots-Tag`) e a faixa no HTML de `/entrar`, pelo
+atributo `data-ambiente="testes"` do `<aside>`: reprova o staging sem `noindex` ou
+sem a faixa, e a produção com qualquer um dos dois.
 
 Com a Cloudflare na frente, confira o `robots.txt` pelo endereço público: se a
 zona tiver `robots.txt` gerenciado, o dela aparece junto com o do app.

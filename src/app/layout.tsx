@@ -26,7 +26,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
       {/* Fundo, texto e fonte vêm dos tokens de globals.css (#324). */}
       <body>
         {isTestEnvironment() && (
-          <aside aria-label={instance.testEnvironment.label} className="border-b border-line bg-warning-soft px-4 py-2 text-center text-sm font-semibold text-warning">
+          <aside aria-label={instance.testEnvironment.label} data-ambiente="testes" className="border-b border-line bg-warning-soft px-4 py-2 text-center text-sm font-semibold text-warning">
             {instance.testEnvironment.banner}
           </aside>
         )}
