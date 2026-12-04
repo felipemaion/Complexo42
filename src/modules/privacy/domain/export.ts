@@ -71,6 +71,8 @@ export const ownDataRowsSchema = z.object({
       }),
     )
     .default([]),
+  /** Medalhas que a pessoa concedeu (#34): só nome e data. Vazio em export antigo. */
+  badges_granted: z.array(z.object({ name: z.string(), awarded_at: timestamp })).default([]),
   /** Formação e atividade profissional (#304), cifradas; nulo se nunca informou. */
   background: z
     .object({
@@ -290,6 +292,7 @@ export type OwnDataExport = {
     revogadaEm: string | null;
     motivoDaRevogacao: string | null;
   }[];
+  medalhasConcedidas: { medalha: string; concedidaEm: string }[];
   habilidades: { nome: string; grupo: string }[];
   sugestoesDeHabilidade: { nome: string; estado: string; sugeridaEm: string; decididaEm: string | null }[];
   /** Casa sugerida e totem (ADR 0014). O totem é interno: só aparece neste arquivo. */
@@ -569,6 +572,7 @@ export async function buildOwnDataExport(input: BuildExportInput): Promise<OwnDa
       revogadaEm: b.revoked_at,
       motivoDaRevogacao: b.revoked_reason,
     })),
+    medalhasConcedidas: rows.badges_granted.map((b) => ({ medalha: b.name, concedidaEm: b.awarded_at })),
     habilidades: rows.skills.map((s) => ({ nome: s.name, grupo: s.category })),
     sugestoesDeHabilidade: rows.skill_suggestions.map((q) => ({ nome: q.name, estado: q.status, sugeridaEm: q.created_at, decididaEm: q.decided_at })),
     tarefasDeEquipe: rows.team_tasks.map((k) => ({

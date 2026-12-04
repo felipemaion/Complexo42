@@ -727,11 +727,13 @@ N-ésimo"; nunca é reaproveitado), `awarded_at`, `awarded_by`, `reason` (3 a 30
 públicos entre os membros: não levam dado pessoal** (nome, contato, endereço, dado sensível). Toda
 tela que grave um deles (#35) avisa isso ao lado do campo.
 
-**Quem pode** (uma função só, `app.can_manage_badges`): monitor ou gestor com escopo sobre a unidade
+**Quem pode** (a regra mora só em `app.my_badge_units`): monitor ou gestor com escopo sobre a unidade
 da medalha cria, concede, revoga e vê as concedidas. Líder de equipe e coordenação de casa ficam
 fora até decisão. Ninguém concede a si, quem criou não recebe a própria medalha e ninguém revoga a
-que recebeu. Recebe quem está ativo e tem vínculo aberto na unidade da medalha ou abaixo (nacional:
-qualquer pessoa ativa).
+que recebeu. Recebe quem é membro de verdade (`app.is_member_profile`: liberado, termo vigente, perfil
+completo e casa aceita; quem está na `/espera` não recebe) e tem vínculo aberto na unidade da medalha
+ou abaixo (nacional: qualquer membro). Medalha de unidade arquivada não é mais concedida; revogar
+continua possível.
 
 **Quem lê:** o catálogo, todo membro ativo (sem `created_by` nem `last_seq`); a concedida, na tabela,
 a própria pessoa e quem pode na unidade (sem `awarded_by` nem `revoked_by`). A lista pública de quem
@@ -739,8 +741,9 @@ recebeu, respeitando o que cada um escolheu mostrar, é da #37.
 
 **Sem escrita direta:** `create_badge`, `grant_badge` e `revoke_badge` gravam `badge_created`,
 `badge_granted` e `badge_revoked` no `audit_log` (alvo = quem recebeu), sem nome nem justificativa.
-As recebidas, inclusive revogadas, entram em "Baixar meus dados"; excluir a conta as apaga e anula a
-autoria nas demais.
+Em "Baixar meus dados" entram as recebidas, inclusive revogadas, e as que a pessoa concedeu (só nome
+da medalha e data, sem ids nem quem recebeu). Excluir a conta apaga as recebidas e anula a autoria nas
+demais.
 
 ### `portfolio_items` e `member_evaluations` (ADR 0007)
 `portfolio_items`: `id`, `profile_id`, `url_enc`, `kind`, `title` (≤ 80), `position`
@@ -795,7 +798,7 @@ A pessoa baixa, pelo botão da página inicial **ou da tela de espera** (#130, p
 de acesso; a rota exige só a sessão, sem o portão de acesso, e o banco lê só as linhas dela), um JSON com tudo o que a plataforma guarda sobre
 ela. O servidor chama `public.export_own_data()` (`security definer`) com o JWT dela; a função
 lê só as linhas de `auth.uid()` (perfil, contato, vínculos de território e de casa inclusive
-encerrados, aceites do termo do questionário, o resultado do questionário (casa, **totem** e **notas por eixo**, cifrados e decifrados pelo servidor; formato 9 do arquivo), as medalhas recebidas (#34; formato 14), os pedidos de
+encerrados, aceites do termo do questionário, o resultado do questionário (casa, **totem** e **notas por eixo**, cifrados e decifrados pelo servidor; formato 9 do arquivo), as medalhas recebidas e o nome e a data das que concedeu (#34; formato 14), os pedidos de
 análise (com as respostas, se abertos, idem), as concessões de acesso que recebeu, papéis (com a casa do coordenador de casa),
 eventos do `audit_log` cujo alvo é a pessoa (as trocas de casa, `house_changed`, da pessoa ou da coordenação; **sem** `locked_until`, que não existe mais), os `house_accepted` e `questionnaire_consented` que
 ela fez (#132) e quem acessou o contato dela) e devolve os valores ainda cifrados. O servidor

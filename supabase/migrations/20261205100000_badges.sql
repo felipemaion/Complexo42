@@ -55,8 +55,18 @@ create index profile_badges_revoked_by_idx on public.profile_badges (revoked_by)
 -- ---------------------------------------------------------------------------------------
 -- 2. Quem pode criar, conceder, revogar e ver as concedidas
 -- ---------------------------------------------------------------------------------------
--- A regra mora SÓ aqui. Hoje: monitor ou gestor com escopo sobre a unidade da medalha. Líder de equipe e
--- coordenação de casa ficam fora até decisão (para incluir o líder: `or app.is_team_lead(p_unit)`).
+-- A regra mora SÓ em `app.my_badge_units`. Hoje: monitor ou gestor com escopo sobre a unidade da medalha. Líder
+-- de equipe e coordenação de casa ficam fora até decisão (para incluir o líder, no `where`: `or app.is_team_lead(u.id)`).
+create or replace function app.my_badge_units()
+returns setof uuid
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select u.id from public.units as u where app.has_scope_over(u.path, array['monitor', 'manager']);
+$$;
+
 create or replace function app.can_manage_badges(p_unit uuid)
 returns boolean
 language sql
@@ -64,14 +74,55 @@ stable
 security definer
 set search_path = ''
 as $$
-  select app.can_manage_unit(p_unit);
+  select exists (select 1 from app.my_badge_units() as mine(id) where mine.id = p_unit);
 $$;
 
+comment on function app.my_badge_units() is
+  'Unidades cujas medalhas quem chama cria, concede, revoga e vê (#34): monitor ou gestor com escopo sobre elas.';
 comment on function app.can_manage_badges(uuid) is
-  'Quem cria, concede e revoga medalhas da unidade e vê as concedidas (#34): monitor ou gestor com escopo sobre ela.';
+  'A unidade está em app.my_badge_units().';
 
-revoke execute on function app.can_manage_badges(uuid) from public, anon;
-grant execute on function app.can_manage_badges(uuid) to authenticated;
+revoke execute on function app.my_badge_units(), app.can_manage_badges(uuid) from public, anon;
+grant execute on function app.my_badge_units(), app.can_manage_badges(uuid) to authenticated;
+
+-- Membro de verdade (ADR 0017), agora para qualquer pessoa: quem recebe medalha precisa passar pelo mesmo predicado de
+-- quem usa a plataforma, para nada público nascer sobre quem ainda está na /espera.
+create or replace function app.is_member_profile(target uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select app.is_active_profile(target)
+    and exists (
+      select 1 from public.profiles as p
+      where p.id = target and p.profile_completed_at is not null
+    )
+    and exists (
+      select 1 from public.consent_acceptances as c
+      where c.user_id = target and c.version = app.current_consent_version()
+    )
+    and exists (
+      select 1 from public.house_members as h
+      where h.profile_id = target and h.left_at is null and h.accepted_at is not null
+    );
+$$;
+
+comment on function app.is_member_profile(uuid) is
+  'Membro de verdade: liberado, com o termo vigente aceito, o perfil completo e a casa aceita (ADR 0008 §1, ADR 0017).';
+
+revoke execute on function app.is_member_profile(uuid) from public, anon, authenticated;
+
+create or replace function app.is_active_member()
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select app.is_member_profile((select auth.uid()));
+$$;
 
 -- ---------------------------------------------------------------------------------------
 -- 3. Leitura
@@ -89,7 +140,8 @@ create policy profile_badges_select on public.profile_badges
     (select app.is_active_member())
     and (
       profile_id = (select auth.uid())
-      or exists (select 1 from public.badges as b where b.id = badge_id and app.can_manage_badges(b.scope_unit_id))
+      -- O conjunto é calculado uma vez por consulta, não por linha.
+      or badge_id in (select b.id from public.badges as b where b.scope_unit_id in (select app.my_badge_units()))
     )
   );
 
@@ -169,6 +221,7 @@ declare
   badge public.badges%rowtype;
   scope_path extensions.ltree;
   scope_is_root boolean;
+  scope_active boolean;
   reason_clean text := btrim(p_reason);
   new_id uuid;
 begin
@@ -184,9 +237,14 @@ begin
   if reason_clean is null or char_length(reason_clean) not between 3 and 300 or reason_clean ~ '[<>]' then
     raise exception 'justificativa inválida: de 3 a 300 caracteres, sem HTML' using errcode = 'invalid_parameter_value';
   end if;
-  select u.path, u.parent_id is null into scope_path, scope_is_root from public.units as u where u.id = badge.scope_unit_id;
-  -- Quem recebe está ativo e, se a medalha não é nacional, tem vínculo aberto na unidade dela ou abaixo.
-  if not app.is_active_profile(p_profile) or not (
+  select u.path, u.parent_id is null, u.status = 'active' into scope_path, scope_is_root, scope_active
+  from public.units as u where u.id = badge.scope_unit_id;
+  if not scope_active then
+    raise exception 'a unidade desta medalha está arquivada' using errcode = 'invalid_parameter_value';
+  end if;
+  -- Quem recebe é membro de verdade (não está na /espera) e, se a medalha não é nacional, tem vínculo aberto na
+  -- unidade dela ou abaixo.
+  if not app.is_member_profile(p_profile) or not (
     scope_is_root or exists (
       select 1 from public.unit_members as m join public.units as u on u.id = m.unit_id
       where m.profile_id = p_profile and m.left_at is null and u.path operator(extensions.<@) scope_path
@@ -519,6 +577,13 @@ begin
       join public.badges as b on b.id = a.badge_id
       join public.units as u on u.id = b.scope_unit_id
       where a.profile_id = caller
+    ), '[]'::jsonb),
+    -- Medalhas que a pessoa concedeu: só o nome da medalha e a data, sem ids nem quem recebeu.
+    'badges_granted', coalesce((
+      select jsonb_agg(jsonb_build_object('name', b.name, 'awarded_at', a.awarded_at) order by a.awarded_at, a.id)
+      from public.profile_badges as a
+      join public.badges as b on b.id = a.badge_id
+      where a.awarded_by = caller
     ), '[]'::jsonb)
   );
 end;
