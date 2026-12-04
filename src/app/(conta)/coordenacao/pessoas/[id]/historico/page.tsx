@@ -12,10 +12,12 @@ export const metadata: Metadata = { title: instance.personHistory.title, robots:
 
 const text = instance.personHistory;
 const day = (iso: string) => new Date(iso).toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" });
+// Fora do escopo vem só o dia (AAAA-MM-DD): formata sem passar por Date, que leria meia-noite UTC e mostraria o dia anterior.
+const dayOnly = (ymd: string) => ymd.split("-").reverse().join("/");
 
 function Period({ period }: Readonly<{ period: HistoryPeriod }>) {
-  const when = text.period.replace("{from}", day(period.joinedAt)).replace("{to}", period.leftAt ? day(period.leftAt) : text.current);
   if (!period.inScope) {
+    const when = text.period.replace("{from}", dayOnly(period.joinedOn)).replace("{to}", period.leftOn ? dayOnly(period.leftOn) : text.current);
     return (
       <li className={cardClass()} data-testid="history-period" data-in-scope="false">
         <p className="text-lg font-semibold">{text.otherTeam}</p>
@@ -23,6 +25,7 @@ function Period({ period }: Readonly<{ period: HistoryPeriod }>) {
       </li>
     );
   }
+  const when = text.period.replace("{from}", day(period.joinedAt)).replace("{to}", period.leftAt ? day(period.leftAt) : text.current);
   return (
     <li className={cardClass()} data-testid="history-period" data-in-scope="true">
       <p className="text-lg font-semibold break-words">{period.unit}</p>
@@ -60,8 +63,9 @@ export default async function PersonHistoryPage({ params }: Readonly<{ params: P
         <p className="text-lg text-ink-muted">{text.empty}</p>
       ) : (
         <ol className="flex flex-col gap-3" data-testid="history">
-          {history.periods.map((period) => (
-            <Period key={`${period.joinedAt}-${period.inScope}`} period={period} />
+          {/* A ordem vem do banco (por data); o índice basta como chave e não depende das datas. */}
+          {history.periods.map((period, index) => (
+            <Period key={index} period={period} />
           ))}
         </ol>
       )}

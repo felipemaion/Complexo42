@@ -7,8 +7,8 @@
 -- 2. As funções que fecham vínculo (`add_team_members`, `remove_team_member`, `app.tg_join_state_unit`) e o "Baixar meus
 --    dados" (`export_own_data`, que agora leva o motivo) são as definições vigentes, copiadas sem mudança além disso.
 -- 3. `person_history(pessoa)`: as unidades da pessoa por período, para a COORDENAÇÃO (monitor ou gestor) com escopo sobre
---    alguma delas. Cada período fora do escopo de quem chama aparece só como "outra equipe": datas, sem nome da unidade,
---    sem motivo e sem porta-voz. Assim, quem coordena uma equipe antiga não descobre para onde a pessoa foi, e quem
+--    alguma delas. Cada período fora do escopo de quem chama aparece só como "outra equipe": datas só com o dia, sem nome
+--    da unidade, sem motivo e sem porta-voz. Assim, quem coordena uma equipe antiga não descobre para onde a pessoa foi, e quem
 --    coordena a atual não vê de onde ela veio fora do seu escopo. O porta-voz, o coordenador de casa, o membro e a
 --    própria pessoa (que tem o "Baixar meus dados") recebem 42501.
 -- O ciclo do porta-voz é o período do papel `spokesperson` (`granted_at`/`revoked_at`), sem duração fixa (pergunta 62).
@@ -482,7 +482,12 @@ begin
     raise exception 'sem permissão' using errcode = 'insufficient_privilege';
   end if;
   return query
-  select m.joined_at, m.left_at, s.ok,
+  -- Fora do escopo, as datas vão só com o DIA (em Brasília): o instante exato do mesmo `now()` ligaria duas pessoas
+  -- movidas juntas à mesma equipe nova (revisão do #516).
+  select
+    case when s.ok then m.joined_at else date_trunc('day', m.joined_at, 'America/Sao_Paulo') end,
+    case when s.ok then m.left_at else date_trunc('day', m.left_at, 'America/Sao_Paulo') end,
+    s.ok,
     case when s.ok then u.name end,
     case when s.ok then m.left_reason end,
     case when s.ok then coalesce((

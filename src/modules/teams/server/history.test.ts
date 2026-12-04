@@ -30,22 +30,23 @@ describe("readPersonHistory (#69)", () => {
     const { c, calls } = client({
       data: [
         { joined_at: "2026-10-01", left_at: "2026-11-01", in_scope: true, unit_name: "Equipe A", left_reason: "moved", spokespersons: [{ profile_id: spk, display_name_enc: "cifra" }] },
-        { joined_at: "2026-11-01", left_at: null, in_scope: false, unit_name: null, left_reason: null, spokespersons: [] },
+        { joined_at: "2026-11-01T03:00:00+00:00", left_at: null, in_scope: false, unit_name: null, left_reason: null, spokespersons: [] },
       ],
     });
     expect(await readPersonHistory(c, id, decrypt)).toEqual({
       ok: true,
       periods: [
         { inScope: true, unit: "Equipe A", joinedAt: "2026-10-01", leftAt: "2026-11-01", reason: "moved", spokespersons: ["nome de cifra"] },
-        { inScope: false, joinedAt: "2026-11-01", leftAt: null },
+        { inScope: false, joinedOn: "2026-11-01", leftOn: null },
       ],
     });
     expect(calls).toEqual([["person_history", { p_person: id }]]);
   });
 
   it("defesa em profundidade: fora do escopo não passa nome mesmo se o banco mandasse", async () => {
-    const { c } = client({ data: [{ joined_at: "2026-10-01", left_at: null, in_scope: false, unit_name: "Vazou", left_reason: "moved", spokespersons: [] }] });
-    expect(await readPersonHistory(c, id, decrypt)).toEqual({ ok: true, periods: [{ inScope: false, joinedAt: "2026-10-01", leftAt: null }] });
+    const { c } = client({ data: [{ joined_at: "2026-10-01T17:42:13.123+00:00", left_at: "2026-11-02T01:30:00+00:00", in_scope: false, unit_name: "Vazou", left_reason: "moved", spokespersons: [] }] });
+    // E só o dia em Brasília, mesmo que o banco mandasse a hora (01:30 UTC de 2/11 ainda é 1/11 em Brasília).
+    expect(await readPersonHistory(c, id, decrypt)).toEqual({ ok: true, periods: [{ inScope: false, joinedOn: "2026-10-01", leftOn: "2026-11-01" }] });
   });
 
   it("nome que não decifra vira nulo; 42501 é forbidden; motivo fora da lista ou resposta estranha é failed", async () => {

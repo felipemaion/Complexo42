@@ -5,7 +5,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(35);
+select plan(38);
 
 truncate public.badge_images, public.profile_badges, public.badges, public.questionnaire_data_grants, public.role_assignments, public.unit_members, public.house_members, public.news,
   public.team_tasks, public.team_missions, public.member_map_counts, public.units;
@@ -45,7 +45,9 @@ insert into people values
   ('plain',   '00000000-0000-0000-0000-00000000690a'),  -- membro da equipe A, sem papel
   ('p',       '00000000-0000-0000-0000-00000000690b'),  -- a pessoa do histórico: equipe A, depois equipe M (MG)
   ('q',       '00000000-0000-0000-0000-00000000690c'),  -- movida pelas funções do app (A → B → estado)
-  ('b1',      '00000000-0000-0000-0000-00000000690d');  -- membro da equipe B
+  ('b1',      '00000000-0000-0000-0000-00000000690d'),  -- membro da equipe B
+  ('r1',      '00000000-0000-0000-0000-00000000690e'),  -- equipe A; vai para MG junto com r2 (mesmo instante)
+  ('r2',      '00000000-0000-0000-0000-00000000690f');
 insert into auth.users (id, email) select id, name || '.69@exemplo.invalid' from people;
 create function pg_temp.person(p_name text) returns uuid language sql stable as $$ select id from people where name = p_name $$;
 create function pg_temp.login(p_name text) returns void language sql security definer as $$
@@ -65,6 +67,8 @@ insert into public.unit_members (unit_id, profile_id) values
   (pg_temp.unit('eq_a'), pg_temp.person('plain')),
   (pg_temp.unit('eq_a'), pg_temp.person('q')),
   (pg_temp.unit('eq_b'), pg_temp.person('b1')),
+  (pg_temp.unit('eq_a'), pg_temp.person('r1')),
+  (pg_temp.unit('eq_a'), pg_temp.person('r2')),
   (pg_temp.unit('sp'), pg_temp.person('nat')),
   (pg_temp.unit('abc'), pg_temp.person('abc_mgr')),
   (pg_temp.unit('eq_a'), pg_temp.person('mon_a')),
@@ -151,6 +155,18 @@ select is(pg_temp.history('p'), 'outra equipe||[] ; Unidade eq_m|aberto|-',
 select is((select count(*)::int from public.person_history(pg_temp.person('p')) where not in_scope and (unit_name is not null or left_reason is not null or spokespersons <> '[]'::jsonb)), 0,
   'fora do escopo não sai nome, motivo nem porta-voz');
 select is((select count(*)::int from public.person_history(pg_temp.person('p'))), 2, 'e as datas dos dois períodos continuam lá');
+-- Datas fora do escopo só com o dia (revisão do #516): r1 e r2 saem da equipe A para MG na mesma chamada (mesmo now()).
+-- Para quem coordena a equipe A, o período em MG não pode trazer o instante exato que ligaria as duas.
+select pg_temp.login('nat');
+select lives_ok($$ select * from public.add_team_members(pg_temp.unit('eq_m'), array[pg_temp.person('r1'), pg_temp.person('r2')]) $$,
+  'a nacional move r1 e r2 juntas para MG');
+select pg_temp.login('mon_a');
+select is((select count(*)::int from public.person_history(pg_temp.person('r1')) as h
+           where not h.in_scope and (h.joined_at <> date_trunc('day', h.joined_at, 'America/Sao_Paulo')
+                                     or h.left_at is distinct from date_trunc('day', h.left_at, 'America/Sao_Paulo'))), 0,
+  'fora do escopo, as datas vêm só com o dia (sem hora, minuto nem segundo)');
+select is((select h.left_at from public.person_history(pg_temp.person('p')) as h where h.in_scope), now() - interval '20 days',
+  'no escopo, a data continua exata');
 
 -- Recusas.
 select pg_temp.login('mon_b');

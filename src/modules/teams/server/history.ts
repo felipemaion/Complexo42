@@ -10,8 +10,11 @@ type Decrypt = (value: string, context: { table: string; column: string; rowId: 
 export type LeftReason = "moved" | "removed" | "unknown";
 export type HistoryPeriod =
   | { inScope: true; unit: string; joinedAt: string; leftAt: string | null; reason: LeftReason | null; spokespersons: (string | null)[] }
-  | { inScope: false; joinedAt: string; leftAt: string | null };
+  | { inScope: false; joinedOn: string; leftOn: string | null };
 export type HistoryResult = { ok: true; periods: HistoryPeriod[] } | { ok: false; error: "invalid" | "forbidden" | "failed" };
+
+/** Só o dia, em Brasília (`AAAA-MM-DD`): fora do escopo, o instante exato ligaria pessoas movidas juntas (revisão do #516). */
+const dayInBrasilia = (iso: string) => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date(iso));
 
 const rows = z.array(
   z.object({
@@ -33,8 +36,8 @@ export async function readPersonHistory(client: HouseClient, personId: unknown, 
   if (!parsed.success) return { ok: false, error: "failed" };
   const periods = await Promise.all(
     parsed.data.map(async (r): Promise<HistoryPeriod> => {
-      // Fora do escopo, só as datas, mesmo que o banco mandasse mais (defesa em profundidade).
-      if (!r.in_scope || r.unit_name === null) return { inScope: false, joinedAt: r.joined_at, leftAt: r.left_at };
+      // Fora do escopo, só os dias, mesmo que o banco mandasse mais (defesa em profundidade).
+      if (!r.in_scope || r.unit_name === null) return { inScope: false, joinedOn: dayInBrasilia(r.joined_at), leftOn: r.left_at ? dayInBrasilia(r.left_at) : null };
       const spokespersons = await Promise.all(
         r.spokespersons.map(async (s) => {
           if (!s.display_name_enc) return null;

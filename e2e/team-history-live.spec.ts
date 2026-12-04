@@ -171,6 +171,9 @@ test("histórico: cada coordenação vê o próprio recorte; fora do escopo é \
   await expect(periods(old).and(old.locator('[data-in-scope="true"]'))).toHaveCount(1);
   await expect(periods(old).and(old.locator('[data-in-scope="true"]'))).toContainText(`Equipe Antiga ${stamp}`);
   await expect(periods(old).and(old.locator('[data-in-scope="false"]')).first()).toContainText("Outra equipe");
+  // Fora do escopo, só o dia (sem hora): o instante exato ligaria pessoas movidas juntas.
+  await expect(periods(old).and(old.locator('[data-in-scope="false"]')).first()).toContainText(/De \d{2}\/\d{2}\/\d{4} a /);
+  expect(await periods(old).and(old.locator('[data-in-scope="false"]')).first().textContent()).not.toMatch(/\d{2}:\d{2}/);
   expect(await old.content()).not.toContain(`Equipe Atual ${stamp}`);
 
   // Quem coordena a ATUAL vê só a dela: nem de onde a pessoa veio, nem o porta-voz de lá.

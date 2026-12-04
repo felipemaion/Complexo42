@@ -377,8 +377,9 @@ região, equipe). Mover alguém encerra o vínculo (não apaga): é o **históri
 - **Histórico (`person_history`, #69)**: as unidades da pessoa por período, com o porta-voz de
   cada período (o papel `spokesperson` ativo naquela unidade naquelas datas). Só para monitor ou
   gestor com escopo sobre alguma unidade do histórico. Cada período fora do escopo de quem chama
-  vem só com as datas, como "outra equipe" (sem nome, motivo nem porta-voz): quem coordena a
-  equipe antiga não descobre para onde a pessoa foi. Porta-voz, coordenador de casa, membro e a
+  vem só com as datas, e só o dia (sem hora, em Brasília), como "outra equipe" (sem nome, motivo
+  nem porta-voz): quem coordena a equipe antiga não descobre para onde a pessoa foi, nem liga duas
+  pessoas movidas juntas pelo instante exato. Porta-voz, coordenador de casa, membro e a
   própria pessoa recebem 42501. Tela: `/coordenacao/pessoas/[uuid]/historico`.
 
 ### `houses` e `house_members` (ADR 0008 §2, ADR 0011)
