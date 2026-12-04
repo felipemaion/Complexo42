@@ -1,5 +1,6 @@
 import { execFileSync } from "node:child_process";
 import { createServer, type Server } from "node:http";
+import { isIPv4 } from "node:net";
 import { expect, test, type BrowserContext, type Page } from "@playwright/test";
 import { acceptTermIfAsked } from "./accept-term";
 import { chooseCity } from "./choose-city";
@@ -19,7 +20,12 @@ const FAKE_PATH = "/realms/falso";
 // Só onde o contêiner do GoTrue alcança, nunca a rede da máquina: no Linux, `host.docker.internal` é o IP da bridge do
 // Docker; no Docker Desktop, as conexões chegam em 127.0.0.1. O endereço vem do Docker: o `os.networkInterfaces()` omite a
 // `docker0` enquanto nenhum contêiner está nela (o Supabase usa a própria rede).
-const bridgeGateway = () => execFileSync("docker", ["network", "inspect", "bridge", "--format", "{{(index .IPAM.Config 0).Gateway}}"], { encoding: "utf8" }).trim();
+const bridgeGateway = () => {
+  const gateway = execFileSync("docker", ["network", "inspect", "bridge", "--format", "{{(index .IPAM.Config 0).Gateway}}"], { encoding: "utf8" }).trim();
+  // Com "" o `listen` escutaria em todas as interfaces.
+  if (!isIPv4(gateway)) throw new Error(`gateway da bridge do Docker não é um IPv4: "${gateway}"`);
+  return gateway;
+};
 const fakeHost = () => (process.platform === "linux" ? bridgeGateway() : "127.0.0.1");
 /** `auth.errors.failed` de config/instance.ts. */
 const FAILED = "Não foi possível entrar. Tente de novo.";
