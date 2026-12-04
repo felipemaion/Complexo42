@@ -6,6 +6,9 @@ import { cookieFromQuery } from "@/server/auth/magic-link-cookie";
 import { CONFIRM_PATH, decideRoute, isPublicPath, LOGIN_PATH, needsNoStore } from "@/server/auth/routes";
 import { buildCsp, CSP_HEADER, CSP_REPORT_ONLY_HEADER, cspHeaderName, newNonce, NONCE_HEADER } from "@/server/csp";
 
+const isProviderError = (path: string, params: URLSearchParams): boolean =>
+  (path === "/" || path === LOGIN_PATH) && (params.has("error") || params.has("error_description"));
+
 // Proxy (antigo middleware, Next 16) do login (#9): renova a sessão no cookie e manda quem não
 // entrou para /entrar. É a checagem otimista; cada página protegida confere de novo
 // (requireUser, com o access_status) e o banco confere pela RLS. Também põe a CSP com nonce (#152).
@@ -68,9 +71,13 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
   // #422: o link mágico sai da URL já na primeira resposta; o token segue num cookie preso a esta rota.
   const isRead = request.method === "GET" || request.method === "HEAD";
   const linkCookie = path === CONFIRM_PATH && isRead ? cookieFromQuery(request.nextUrl.searchParams) : null;
+  // #291: erro do GoTrue (ex.: `state` inválido cai na raiz do site). A pessoa vê a frase fixa em /entrar e a query some.
+  const providerError = isRead && isProviderError(path, request.nextUrl.searchParams);
   const response = linkCookie
     ? NextResponse.redirect(new URL(CONFIRM_PATH, request.url), 303)
-    : decision.action === "redirect"
+    : providerError
+      ? NextResponse.redirect(new URL(`${LOGIN_PATH}?erro=failed`, request.url), 303)
+      : decision.action === "redirect"
       ? NextResponse.redirect(new URL(decision.to, request.url))
       : NextResponse.next({ request: { headers: requestHeaders } });
   if (linkCookie) response.cookies.set(linkCookie.name, linkCookie.value, linkCookie.options);

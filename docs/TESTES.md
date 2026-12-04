@@ -19,6 +19,10 @@ Plano da #68; as lacunas viraram issues, listadas no §2.
 | **Antes do deploy** (staging, #82) | Os mesmos jobs verdes na `main`; `restore-test.sh` com o backup real, todo mês, à mão (#84) | CI + `deploy/` |
 | **Antes do lançamento** (#39) | Pentest do §4, carga do §5, revisão manual de segurança | staging |
 
+**Login social (#291).** `e2e/google-negativo-live.spec.ts` cobre os erros da volta do login com um provedor **falso**
+(`[auth.external.keycloak]` em `supabase/config.toml`, só local e CI; o servidor não o tem), sem chamar o Google: o GoTrue
+não deixa trocar o endereço do Google, então o teste troca o provedor no caminho. O que é próprio do Google fica fora.
+
 ## 2. Cobertura por risco
 
 | Risco | Já coberto | Lacuna |
