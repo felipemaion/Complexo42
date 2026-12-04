@@ -117,6 +117,8 @@ describe("scripts/staging-ci.sh despeja os logs na falha", () => {
     expect(mostra).toMatch(/--- saúde[^\n]*---/);
     const saude = mostra.slice(mostra.indexOf("--- saúde"));
     expect(saude.slice(0, saude.indexOf("echo \"---", 10))).toMatch(/\| *filtra/);
+    // Container saudável não imprime nada: nem linha em branco (visto no CI do #504).
+    expect(saude.slice(0, saude.indexOf("echo \"---", 10))).toMatch(/sed '\/\^\[\[:space:\]\]\*\$\/d'/);
   });
 
   it("banco e rest também passam pelo filtro", () => {
