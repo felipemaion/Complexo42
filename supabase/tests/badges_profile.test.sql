@@ -4,7 +4,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(25);
+select plan(26);
 
 create temp table people (name text primary key, id uuid not null unique, email text not null);
 insert into people values
@@ -104,6 +104,7 @@ select pg_temp.login('mb');
 select is((select count(*)::int from public.public_profile_badges(pg_temp.person('ma'))), 0, 'revogada não aparece');
 select pg_temp.login('ma');
 select results_eq($$ select name from public.my_badges() $$, $$ values ('Tribuna') $$, 'nem na lista do dono');
+select throws_ok($$ select public.set_my_award_prefs(array[current_setting('t.a1')::uuid], array[true]) $$, '22023', null, 'não se escolhe medalha revogada, nem a própria');
 select ok(pg_get_function_result('public.public_profile_badges(uuid)'::regprocedure) !~ 'revoked|awarded_by|shown', 'a função do perfil não devolve revogação, autor nem a escolha');
 select ok((public.export_own_data() -> 'badges') @> '[{"name": "Tribuna", "shown": false}]'::jsonb, '"Baixar meus dados" diz se a medalha está oculta');
 

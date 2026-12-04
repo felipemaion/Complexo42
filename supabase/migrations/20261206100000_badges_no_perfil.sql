@@ -50,7 +50,8 @@ as $$
 $$;
 
 -- A escolha do dono: `p_awards` na ordem desejada e `p_shown` do mesmo tamanho. Medalha própria que ficou de fora
--- (concedida depois de a tela abrir) mantém a visibilidade e vai para o fim. Id que não é de quem chama: 22023.
+-- (concedida depois de a tela abrir) mantém a visibilidade e vai para o fim. Id que não é de uma medalha ativa de quem
+-- chama: 22023.
 create function public.set_my_award_prefs(p_awards uuid[], p_shown boolean[])
 returns void
 language plpgsql
@@ -68,7 +69,7 @@ begin
      or n > 999
      or exists (select 1 from unnest(p_shown) as s where s is null)
      or (select count(distinct k) from unnest(p_awards) as k) <> n
-     or (select count(*) from public.profile_badges as a where a.profile_id = caller and a.id = any (p_awards)) <> n then
+     or (select count(*) from public.profile_badges as a where a.profile_id = caller and a.revoked_at is null and a.id = any (p_awards)) <> n then
     raise exception 'medalhas inválidas' using errcode = 'invalid_parameter_value';
   end if;
 

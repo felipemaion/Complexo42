@@ -734,7 +734,10 @@ mostra e em que ordem (`shown`, `position`; sem grant de `select`, gravadas só 
 em `/perfil/medalhas`. Todo membro ativo vê no perfil de outro membro ativo (`public_profile_badges`) as
 não revogadas e não ocultadas: nome, descrição, ícone, unidade, número, data e justificativa; nunca o
 motivo de revogação nem quem concedeu. A RLS de `profile_badges` não muda: ocultar vale para o perfil, e
-a coordenação da unidade da medalha continua vendo a concessão.
+a coordenação da unidade da medalha continua vendo a concessão. Risco baixo aceito: o número (`seq`) é
+por medalha, então quem reúne os números de uma medalha em muitos perfis nota que falta um, o que indica
+que alguma concessão está oculta, revogada ou saiu com a conta, sem dizer de quem. Se incomodar, o
+perfil deixa de mostrar o número.
 
 **Quem pode** (a regra mora só em `app.my_badge_units`): monitor ou gestor com escopo sobre a unidade
 da medalha cria, concede, revoga e vê as concedidas. Líder de equipe e coordenação de casa ficam
