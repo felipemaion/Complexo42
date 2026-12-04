@@ -776,6 +776,7 @@ export const instance = parseInstanceConfig({
     detail: {
       grantHint: "Para conceder esta medalha, busque a pessoa, abra o perfil dela e escolha a medalha.",
       findPeople: "Buscar pessoas",
+      automaticHint: "Esta medalha é automática: o sistema a concede, uma vez por pessoa, a quem teve tarefa aprovada numa missão de equipe concluída.",
       awardsTitle: "Quem recebeu",
       awardsEmpty: "Ninguém recebeu esta medalha ainda.",
       awarded: "Nº {seq}, concedida em {date}",

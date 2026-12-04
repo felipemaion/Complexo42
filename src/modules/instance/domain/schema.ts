@@ -788,6 +788,7 @@ export const instanceConfigSchema = z.strictObject({
     detail: z.strictObject({
       grantHint: text,
       findPeople: text,
+      automaticHint: text,
       awardsTitle: text,
       awardsEmpty: text,
       awarded: text,

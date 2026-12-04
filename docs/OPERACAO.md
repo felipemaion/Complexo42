@@ -1170,9 +1170,13 @@ Dois olhos, porque o servidor não consegue avisar que caiu:
 
 - **De fora**, o workflow `.github/workflows/vigia-externo.yml` (#367) roda **a cada 15 min** e confere o
   `/api/healthz` e o certificado de cada ambiente, sem conta nem serviço externo. Pega também o vigia do servidor ter
-  parado. Se algo estiver errado, o job falha e o GitHub manda e-mail **só para quem mexeu por último na linha do `cron`**,
-  não para todos os mantenedores: quem mexer nessa linha passa a receber os alertas. O horário é de melhor esforço (sob
-  carga o Actions atrasa ou pula execuções), e uma queda gera um e-mail por execução.
+  parado. Se algo estiver errado, o job falha. Como o e-mail de workflow agendado só vai a quem mexeu por último no `cron`,
+  o alerta é uma **issue** (`scripts/vigia-alerta.sh`, #85): na **2ª falha seguida** (~30 min) abre a issue com a label
+  `alerta-vigia`, ou reabre a última, atribuída a quem o `.github/CODEOWNERS` põe na linha `*`, e o GitHub notifica.
+  Enquanto a queda dura, fica quieta; quando o vigia volta a passar, comenta e fecha sozinha. O corpo leva só
+  "ambiente N" e o código HTTP, nunca o host (o repositório é público). A contagem lê a última execução concluída
+  da `main` (uma por vez, sem cancelar a em andamento): **uma execução cancelada ou pulada zera a contagem**, então
+  a falha seguinte volta a ser a 1ª. Sem conseguir ler a execução anterior, alerta já. O horário é de melhor esforço (sob carga o Actions atrasa ou pula execuções).
 - **De dentro**, o `deploy/vigia.sh` roda a cada 5 min e mede: disco ≥ 80% (`/`, onde também ficam os
   `data/logs`, e a raiz de dados do Docker), memória de cada container ≥ 90% do `mem_limit`, container `unhealthy` ou
   reiniciando, backup mais novo com mais de 26 h e certificado a menos de 15 dias. Não conseguir medir
@@ -1289,7 +1293,8 @@ tudo sai também no `journalctl`. A troca da senha do relay pede regravar o `.sm
 ### Teste (Oracle, no staging)
 
 Derrubar o app (`docker compose … stop app`) e cronometrar: o vigia externo (`gh workflow run vigia-externo` para não esperar
-o agendamento) tem de falhar e mandar o e-mail **na execução seguinte**, em até 15 min. Subir de novo e conferir que a próxima volta a verde. Para o vigia do host,
+o agendamento) tem de falhar duas vezes seguidas e, na 2ª, abrir a issue `alerta-vigia` atribuída aos mantenedores, sem
+host no corpo. Subir de novo e conferir que a próxima execução volta a verde e fecha a issue. Para o vigia do host,
 encher um disco de teste não é preciso: o `deploy/vigia.test.sh` prova a lógica no CI. No servidor, basta
 conferir no `journalctl -u complexo42-vigia@<ambiente>` que ele registra as medições e que, com `ALERTA_PARA` preenchido, o e-mail chega.
 
