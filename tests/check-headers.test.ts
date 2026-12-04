@@ -18,13 +18,14 @@ let nonceCount = 0;
 const goodCsp = () =>
   `default-src 'self'; script-src 'self' 'nonce-n${++nonceCount}' 'strict-dynamic' https://challenges.cloudflare.com; ` +
   "style-src 'self' 'unsafe-inline'; connect-src 'self'; frame-src https://challenges.cloudflare.com; object-src 'none'; " +
-  "base-uri 'self'; frame-ancestors 'none'";
+  "base-uri 'self'; frame-ancestors 'none'; form-action 'self' https://accounts.google.com";
 const goodPage = (): OutgoingHttpHeaders => ({
   "content-security-policy": goodCsp(),
   "x-content-type-options": "nosniff",
   "x-frame-options": "DENY",
   "referrer-policy": "strict-origin-when-cross-origin",
   "permissions-policy": "camera=(), microphone=(), geolocation=()",
+  "cross-origin-resource-policy": "same-origin",
 });
 const defined = (headers: OutgoingHttpHeaders) => Object.fromEntries(Object.entries(headers).filter(([, v]) => v !== undefined));
 
@@ -74,6 +75,10 @@ describe("scripts/check-headers.sh", () => {
     ["nonce fixo", () => ({ page: { ...goodPage(), "content-security-policy": goodCsp().replace(/nonce-n\d+/, "nonce-fixo") } }), /nonce se repete/],
     ["sem Permissions-Policy", () => ({ page: { ...goodPage(), "permissions-policy": undefined } }), /Permissions-Policy sem camera/],
     ["X-Frame-Options trocado", () => ({ page: { ...goodPage(), "x-frame-options": "SAMEORIGIN" } }), /x-frame-options é 'SAMEORIGIN'/],
+    // #465: form-action exatamente na cadeia do login com Google, e CORP same-origin.
+    ["CSP sem form-action", () => ({ page: { ...goodPage(), "content-security-policy": goodCsp().replace(/; form-action [^;]*/, "") } }), /form-action é ''/],
+    ["form-action largo", () => ({ page: { ...goodPage(), "content-security-policy": `${goodCsp()} https:` } }), /form-action é '.*https:'/],
+    ["sem CORP", () => ({ page: { ...goodPage(), "cross-origin-resource-policy": undefined } }), /cross-origin-resource-policy é ''/],
     ["X-Powered-By", () => ({ page: { ...goodPage(), "x-powered-by": "Next.js" } }), /X-Powered-By presente/],
     ["cookie sem HttpOnly", () => ({ cookie: "sb-pkce=abc; Path=/; SameSite=Lax" }), /cookie sb-pkce sem HttpOnly/],
     ["cookie sem SameSite", () => ({ cookie: "sb-pkce=abc; Path=/; HttpOnly" }), /cookie sb-pkce sem SameSite=Lax/],

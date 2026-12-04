@@ -36,6 +36,10 @@ else
                   "frame-ancestors 'none'" "connect-src 'self'"; do
     case "$csp" in *"$diretiva"*) ok "CSP tem $diretiva" ;; *) erro "CSP sem $diretiva" ;; esac
   done
+  # #465: form-action exatamente na cadeia do login com Google (aqui o Auth público é o próprio site).
+  acao=$(printf '%s' "$csp" | tr ';' '\n' | grep -E '^[[:space:]]*form-action' | sed 's/^[[:space:]]*//; s/[[:space:]]*$//' || true)
+  esperado="form-action 'self' https://accounts.google.com"
+  if [ "$acao" = "$esperado" ]; then ok "CSP $esperado"; else erro "CSP form-action é '$acao' (esperado \"$esperado\")"; fi
   case "$csp" in *"'unsafe-eval'"*) erro "CSP com 'unsafe-eval' (build de desenvolvimento?)" ;; *) ok "CSP sem 'unsafe-eval'" ;; esac
   scripts=$(printf '%s' "$csp" | tr ';' '\n' | grep -E '^[[:space:]]*script-src' || true)
   case "$scripts" in *"'unsafe-inline'"*) erro "script-src com 'unsafe-inline'" ;; *) ok "script-src sem 'unsafe-inline'" ;; esac
@@ -54,6 +58,7 @@ confere() { # cabeçalho valor-esperado
 confere x-content-type-options nosniff
 confere x-frame-options DENY
 confere referrer-policy strict-origin-when-cross-origin
+confere cross-origin-resource-policy same-origin
 permissoes=$(printf '%s\n' "$pagina" | valor permissions-policy)
 for p in "camera=()" "microphone=()" "geolocation=()"; do
   case "$permissoes" in *"$p"*) ok "Permissions-Policy tem $p" ;; *) erro "Permissions-Policy sem $p" ;; esac

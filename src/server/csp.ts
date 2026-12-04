@@ -12,6 +12,12 @@ export const NONCE_HEADER = "x-nonce";
 // chega a /entrar por navegação no cliente, e aí vale a CSP da página onde a pessoa estava.
 const TURNSTILE_ORIGIN = "https://challenges.cloudflare.com";
 
+// Login com Google (#465): o GoTrue manda o navegador para cá. Única origem de fora no form-action.
+const GOOGLE_AUTH_ORIGIN = "https://accounts.google.com";
+
+// Origem pura (esquema, host e porta): nada de caminho, curinga, espaço ou ';' que abra outra diretiva.
+const ORIGIN_FORMAT = /^https?:\/\/[A-Za-z0-9.-]+(:\d{1,5})?$/;
+
 // Mesmo formato que o Next aceita ao ler o nonce: nada de aspas, espaço ou ';' que abra outra diretiva.
 const NONCE_FORMAT = /^[A-Za-z0-9+/_-]+={0,2}$/;
 
@@ -19,6 +25,8 @@ export type CspOptions = {
   readonly nonce: string;
   readonly isDev: boolean;
   readonly isHttps: boolean;
+  /** Origem do Auth público (SUPABASE_PUBLIC_URL), só quando não é a do site: desenvolvimento e testes. */
+  readonly authOrigin?: string;
 };
 
 export function newNonce(): string {
@@ -30,8 +38,9 @@ export function cspHeaderName(reportOnly: boolean): string {
   return reportOnly ? CSP_REPORT_ONLY_HEADER : CSP_HEADER;
 }
 
-export function buildCsp({ nonce, isDev, isHttps }: CspOptions): string {
+export function buildCsp({ nonce, isDev, isHttps, authOrigin }: CspOptions): string {
   if (!NONCE_FORMAT.test(nonce)) throw new Error("csp_nonce_invalid");
+  if (authOrigin !== undefined && !ORIGIN_FORMAT.test(authOrigin)) throw new Error("csp_auth_origin_invalid");
   const scripts = [
     "'self'",
     `'nonce-${nonce}'`,
@@ -53,7 +62,9 @@ export function buildCsp({ nonce, isDev, isHttps }: CspOptions): string {
     "object-src 'none'",
     "base-uri 'self'",
     "frame-ancestors 'none'",
-    // Sem form-action: o login com Google responde com redirecionamento para fora, que ele bloquearia.
+    // O form-action vale também para os redirecionamentos de um envio. O botão do Google é um <form method=get>
+    // que vai a /auth/google -> <Auth público>/auth/v1/authorize -> Google (#465). Os demais são Server Actions.
+    `form-action 'self' ${authOrigin ? `${authOrigin} ` : ""}${GOOGLE_AUTH_ORIGIN}`,
     // Em http local, upgrade-insecure-requests mandaria os recursos para https e quebraria a página.
     isHttps ? "upgrade-insecure-requests" : "",
   ];
