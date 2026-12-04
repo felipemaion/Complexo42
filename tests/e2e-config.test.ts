@@ -1,11 +1,13 @@
 // Contrato do playwright.config.ts com o job "E2E com banco" (#21): a chave de serviço do
 // Supabase local fica só no processo de teste, nunca no app (R6), e o app usa a mesma
 // BLIND_INDEX_KEY que os testes usam para calcular o HMAC da lista de autorizados.
+import { readdirSync, readFileSync } from "node:fs";
+import type { PlaywrightTestConfig } from "@playwright/test";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 describe("playwright.config.ts", () => {
   let webServerEnv: Record<string, string | undefined>;
-  let projects: { name?: string; testMatch?: unknown; testIgnore?: unknown; dependencies?: string[] }[];
+  let projects: NonNullable<PlaywrightTestConfig["projects"]>;
 
   beforeAll(async () => {
     vi.stubEnv("E2E_LIVE_SERVICE_KEY", "chave-de-servico-do-teste");
@@ -35,12 +37,25 @@ describe("playwright.config.ts", () => {
     expect(webServerEnv.FIELD_ENCRYPTION_KEY).not.toBe(key);
   });
 
+  const project = (name: string) => projects.find((p) => p.name === name)!;
+
   it("o seed em volume roda sozinho, depois de todo o resto (#467)", () => {
     // 2.000 perfis no banco enchem a busca dos outros specs, e um catálogo que muda no meio quebra a segunda carga.
-    const [rest, volume] = projects;
-    expect(projects).toHaveLength(2);
-    expect(volume?.dependencies).toEqual([rest?.name]);
-    expect(volume?.testMatch).toBe("**/seed-volume-live.spec.ts");
-    expect(rest?.testIgnore).toEqual(["**/staging.spec.ts", "**/seed-volume-live.spec.ts"]);
+    expect(project("volume").dependencies).toEqual(["chromium", "janela"]);
+    expect(project("volume").testMatch).toBe("**/seed-volume-live.spec.ts");
+    expect(project("chromium").testIgnore).toContain("**/seed-volume-live.spec.ts");
+  });
+
+  it("quem abre ou fecha a janela de troca roda um arquivo por vez (#475)", () => {
+    // A janela é um estado único do banco (ADR 0016). Spec novo que mexa nela tem de entrar no projeto `janela`.
+    const touches = readdirSync("e2e").filter((file) => file.endsWith(".spec.ts") && file !== "staging.spec.ts")
+      .filter((file) => /house_transfer_window|set_house_transfer_window|a janela"/.test(readFileSync(`e2e/${file}`, "utf8")))
+      .map((file) => `**/${file}`)
+      .sort();
+    expect(touches.length).toBeGreaterThan(0);
+    expect(project("janela").testMatch).toEqual(touches);
+    expect(project("janela").workers).toBe(1);
+    expect(project("chromium").testIgnore).toEqual(expect.arrayContaining(touches));
+    expect(projects.map((p) => p.name)).toEqual(["chromium", "janela", "volume"]);
   });
 });
