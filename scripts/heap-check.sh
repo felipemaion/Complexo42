@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Heap estável sob carga (#500): roda a imagem do app com a sonda (scripts/heap-probe.cjs), faz RODADAS de N requisições a
+# Heap estável sob carga (#500): roda a imagem do app com a sonda (scripts/heap-probe.mjs), faz RODADAS de N requisições a
 # uma página logada e, depois de cada rodada, lê o heap que sobra após o GC. Reprova se o heap ainda cresce entre a 2ª e a
 # última rodada (vazamento) ou se o container morre (falta de heap). Só no Supabase LOCAL, com o volume do
 # `npm run db:seed-volume`: o problema só aparece com dados (o "Staging de mentira" tem 2 pessoas).
@@ -21,10 +21,10 @@ NOME=c42-heap-check-$$
 trap 'docker rm -f "$NOME" > /dev/null 2>&1 || true' EXIT
 
 docker run -d --name "$NOME" --restart no --cpus "$CPUS" --memory "$MEMORIA" -p "127.0.0.1:$PORTA:3000" \
-  -v "$RAIZ/scripts/heap-probe.cjs:/sonda/heap-probe.cjs:ro" \
+  -v "$RAIZ/scripts/heap-probe.mjs:/sonda/heap-probe.mjs:ro" \
   -v "$RAIZ/config/questionnaire.example.json:/q/questionnaire.json:ro" -e QUESTIONNAIRE_PATH=/q/questionnaire.json \
   --env-file "$ENV_FILE" -e "SITE_URL=http://localhost:$PORTA" \
-  "$IMAGEM" node --require /sonda/heap-probe.cjs --expose-gc server.js > /dev/null
+  "$IMAGEM" node --import /sonda/heap-probe.mjs --expose-gc server.js > /dev/null
 for _ in $(seq 1 30); do curl -fsS -o /dev/null "http://127.0.0.1:$PORTA/api/healthz" 2> /dev/null && break; sleep 1; done
 
 cookie=$(cat "$COOKIE_FILE")

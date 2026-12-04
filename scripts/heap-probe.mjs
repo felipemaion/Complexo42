@@ -1,7 +1,7 @@
 // Sonda de memória do app (#500), só para scripts/heap-check.sh, nunca no servidor. Carregada com
-// `node --require /sonda/heap-probe.cjs --expose-gc server.js`: conta requisições em voo e, quando o app fica ocioso por 2 s,
+// `node --import /sonda/heap-probe.mjs --expose-gc server.js`: conta requisições em voo e, quando o app fica ocioso por 2 s,
 // força o GC e escreve no stderr uma linha JSON com o heap que sobrou de verdade.
-const http = require("node:http");
+import http from "node:http";
 let inflight = 0;
 let started = 0;
 let finished = 0;

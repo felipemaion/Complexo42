@@ -20,7 +20,7 @@ describe("guardas de memória do app (#500)", () => {
     expect(check).toMatch(/TETO_MB=\$\{TETO_MB:-120\}/);
     expect(check).toMatch(/FOLGA_MB=\$\{FOLGA_MB:-10\}/);
     expect(check).toContain("--expose-gc");
-    expect(check).toContain("heap-probe.cjs");
+    expect(check).toContain("heap-probe.mjs");
     // A sonda não entra na imagem nem no compose do servidor.
     expect(read("deploy/docker-compose.app.yml")).not.toContain("heap-probe");
     expect(read("Dockerfile")).not.toContain("heap-probe");

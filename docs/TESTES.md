@@ -300,6 +300,13 @@ mais lento, então no servidor conte com menos.
   segunda rodada, a config atual aguentou 25 e 50 conexões, e com 512 MB, 1 CPU e `--max-old-space-size=384` o app
   morreu com 25. O heap enche rápido (a amostra por segundo não passou de ~100 MB) e as consultas de `/inicio` devolvem 1
   ou 2 linhas: a causa está no app sob carga, e a investigação é o #500.
+  **A causa (#500):** o `fetch` do Next deduplica os GETs, e cada GET do Supabase deixava a chave (com o JWT de quem
+  chamou) e uma cópia da resposta numa lista que sobrevivia à requisição. Depois de 500 páginas, ~142 MB ficavam presos
+  mesmo após o GC. O cliente Supabase agora passa um `signal` (a saída documentada do Next) e vai direto ao fetch de
+  verdade. Resultado: 87 a 91 MB depois do GC, estável em 2 mil requisições, e o dobro de páginas/s com 1 CPU (27 → 55).
+  Com a CPU saturada (1 CPU, 50 conexões), o app ainda pode morrer: o trabalho de limpeza fica na fila do event loop. A
+  proteção é limitar a concorrência na frente do Node (proxy). Para medir de novo: `scripts/heap-check.sh` (à mão, com o
+  volume); no CI, o Staging de mentira põe 25 conexões numa página logada e reprova se o app reiniciar.
   Com 1 e 2 CPUs ficou em ~24/s, porque toda a carga veio de uma só sessão; medir com muitas pessoas é o #75.
 
 **Até quantos usuários.** Hipóteses: no uso normal, 5% da base ao mesmo tempo, uma página a cada 20 s; no pico (tabela
@@ -313,8 +320,9 @@ acima), 40% da base se cadastrando em 15 min, ~10 páginas por pessoa.
 
 **O que fazer sem custo**, antes do piloto:
 
-1. App: achar a causa da queda por heap sob carga (#500) antes do piloto. Aumentar o `mem_limit`, a CPU ou o heap não
-   resolveu na medição. Limitar a fila no proxy, para o excesso receber 503, continua útil e fica com o servidor.
+1. App: a retenção por requisição foi corrigida (#500). Falta limitar a concorrência no proxy, para o excesso esperar ou
+   receber 503 em vez de acumular memória no Node; isso fica com o servidor. Não aumente a CPU do app sem esse limite:
+   com 1 CPU e 50 conexões, ele ainda morreu.
 2. `contact_access` avalia a regra três vezes; uma passada só baixaria o custo do perfil público.
 3. Guardar o pico de CPU e de memória (o vigia, ou o `sysstat`), para comparar com estes números.
 4. Backup do staging (#84).
