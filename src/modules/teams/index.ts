@@ -14,3 +14,4 @@ export {
   type TeamError,
   type TeamMember,
 } from "./server/teams";
+export { readPersonHistory, type HistoryPeriod, type HistoryResult, type LeftReason } from "./server/history";

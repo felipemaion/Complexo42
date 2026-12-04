@@ -212,6 +212,7 @@ const valid = {
     },
   },
   memberMap: { menuLink: "x", title: "x", intro: "x", rmspTitle: "x", spTitle: "x", legendTitle: "x", fewNote: "x", listSummary: "x", placeColumn: "x", bandColumn: "x", noBand: "x", source: "x", failed: "x" },
+  personHistory: { title: "x", intro: "x", linkLabel: "x", otherTeam: "x", current: "x", period: "x", reasonLabel: "x", spokespersonsLabel: "x", noSpokesperson: "x", unnamed: "x", empty: "x", failed: "x", reasons: { moved: "m", removed: "r", unknown: "u" } },
   contactView: {
     title: "t", note: "t", buttons: { whatsapp: "t", social: "t", email: "t" }, openWhatsapp: "t", socialLabel: "t",
     empty: "t", forbidden: "t", rateLimited: "t", failed: "t",

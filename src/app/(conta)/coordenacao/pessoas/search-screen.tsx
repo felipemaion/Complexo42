@@ -16,9 +16,9 @@ import type { SearchData } from "./search-data";
 const field = fieldClass();
 const button = buttonClass("secondary", "lg");
 
-type Props = { initial: SearchData; text: InstanceConfig["skills"]["search"]; teamsText: InstanceConfig["teams"] };
+type Props = { initial: SearchData; text: InstanceConfig["skills"]["search"]; teamsText: InstanceConfig["teams"]; historyLabel: string };
 
-export function PeopleSearch({ initial, text, teamsText }: Readonly<Props>) {
+export function PeopleSearch({ initial, text, teamsText, historyLabel }: Readonly<Props>) {
   const [posted, action] = useActionState(searchPeopleAction, null);
   const data = posted ?? initial;
   const { catalog, teams, municipalities, filters, q, current, result, managed } = data;
@@ -154,6 +154,9 @@ export function PeopleSearch({ initial, text, teamsText }: Readonly<Props>) {
                 <p className="text-lg">
                   {[person.municipality, person.state].filter(Boolean).join(" / ")} · {text.teamLabel}: {person.team ?? text.noTeam}
                 </p>
+                <Link href={`/coordenacao/pessoas/${person.id}/historico`} className={`${textLinkClass()} self-start text-base`} aria-label={`${historyLabel}: ${person.name ?? text.unreadableName}`}>
+                  {historyLabel}
+                </Link>
                 <SkillChips skills={person.skillIds.flatMap((id) => skillById.get(id) ?? [])} highlight={filters.skillIds} compact />
                 {filters.skillIds.length > 0 && <p className="text-base text-ink-muted">{text.inCommon.replace("{count}", String(person.commonCount))}</p>}
               </li>

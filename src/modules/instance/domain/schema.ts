@@ -413,6 +413,7 @@ export const instanceConfigSchema = z.strictObject({
   }),
   /** "Ver contato" no perfil público (#48). */
   memberMap: z.strictObject({ menuLink: text, title: text, intro: text, rmspTitle: text, spTitle: text, legendTitle: text, fewNote: text, listSummary: text, placeColumn: text, bandColumn: text, noBand: text, source: text, failed: text }),
+  personHistory: z.strictObject({ title: text, intro: text, linkLabel: text, otherTeam: text, current: text, period: text, reasonLabel: text, spokespersonsLabel: text, noSpokesperson: text, unnamed: text, empty: text, failed: text, reasons: z.strictObject({ moved: text, removed: text, unknown: text }) }),
   contactView: z.strictObject({
     title: text,
     note: text,

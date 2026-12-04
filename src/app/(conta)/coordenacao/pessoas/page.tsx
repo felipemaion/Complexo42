@@ -29,7 +29,7 @@ export default async function PeopleSearchPage({ searchParams }: Readonly<{ sear
     <PageShell width="wide">
       <h1 className="text-3xl font-bold sm:text-4xl">{text.title}</h1>
       <p className="max-w-prose text-lg text-ink-muted">{text.intro}</p>
-      <PeopleSearch key={current} initial={await loadSearch({ client, userId: user.id, filters, ...(after && { after }), current })} text={text} teamsText={instance.teams} />
+      <PeopleSearch key={current} initial={await loadSearch({ client, userId: user.id, filters, ...(after && { after }), current })} text={text} teamsText={instance.teams} historyLabel={instance.personHistory.linkLabel} />
       <Link href={COORDINATION_PATH} className={`${textLinkClass()} self-center`}>
         {text.backLink}
       </Link>

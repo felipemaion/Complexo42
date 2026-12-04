@@ -873,7 +873,32 @@ insert into matrix (actor, action, target, expected) values
   ('tech', 'team_see', 'team_a', false),
   ('tech', 'team_run', 'team_a', false),
   ('outsider', 'team_see', 'team_a', false),
-  ('team_a_mon', 'team_see', 'abc', false);
+  ('team_a_mon', 'team_see', 'abc', false),
+  -- Histórico de unidades (#69, `person_history`): só monitor ou gestor com escopo sobre alguma unidade do histórico;
+  -- o recorte por período (fora do escopo vira "outra equipe") está no team_history.test.sql.
+  ('team_a_mon', 'history', 'stu_moved', true),
+  ('mg_mgr', 'history', 'stu_moved', true),
+  ('nat_mgr', 'history', 'stu_moved', true),
+  ('abc_mgr', 'history', 'stu_a', true),
+  ('team_a_mon', 'history', 'stu_m', false),
+  ('spokes_a', 'history', 'stu_a', false),
+  ('house_mon', 'history', 'stu_ah', false),
+  ('tech', 'history', 'stu_a', false),
+  ('outsider', 'history', 'stu_a', false),
+  ('revoked_mgr', 'history', 'stu_m', false),
+  ('mon_wait', 'history', 'stu_sp', false),
+  ('stu_moved', 'history', 'stu_moved', false),
+  ('anon', 'history', 'stu_a', false);
+
+-- `person_history` responde 42501 a quem não pode; aqui vira falso.
+create function pg_temp.can_read_history(p_person uuid) returns boolean language plpgsql as $$
+begin
+  perform 1 from public.person_history(p_person);
+  return true;
+exception when insufficient_privilege then
+  return false;
+end;
+$$;
 
 create function pg_temp.check_access(p_actor text, p_action text, p_target text)
 returns boolean language plpgsql as $$
@@ -891,6 +916,7 @@ begin
     when p_action = 'contact_social' then app.can_view_contact(pg_temp.person(p_target), 'social')
     when p_action = 'contact_email' then app.can_view_contact(pg_temp.person(p_target), 'email')
     when p_action = 'manage' then app.can_manage_unit(pg_temp.unit(p_target))
+    when p_action = 'history' then pg_temp.can_read_history(pg_temp.person(p_target))
     when p_action = 'team_see' then app.can_see_team_work(pg_temp.unit(p_target))
     when p_action = 'team_run' then app.can_run_team(pg_temp.unit(p_target))
     when p_action = 'unit' then app.can_view_unit(pg_temp.unit(p_target))
