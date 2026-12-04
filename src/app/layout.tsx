@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { connection } from "next/server";
 import { instance } from "@config/instance";
+import { isTestEnvironment } from "@/server/test-environment";
 import "./globals.css";
 
 // Nome, cores e textos da instância vêm de config/ (R17, ADR 0005).
@@ -24,6 +25,11 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
     <html lang="pt-BR" style={theme}>
       {/* Fundo, texto e fonte vêm dos tokens de globals.css (#324). */}
       <body>
+        {isTestEnvironment() && (
+          <aside aria-label={instance.testEnvironment.label} className="border-b border-line bg-warning-soft px-4 py-2 text-center text-sm font-semibold text-warning">
+            {instance.testEnvironment.banner}
+          </aside>
+        )}
         {children}
       </body>
     </html>
