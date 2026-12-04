@@ -27,6 +27,10 @@ export const instance = parseInstanceConfig({
     title: "Em construção",
     message: "A plataforma está sendo preparada. Volte em breve.",
   },
+  testEnvironment: {
+    label: "Aviso do ambiente",
+    banner: "AMBIENTE DE TESTES — dados fictícios",
+  },
   waitlist: {
     signOutButton: "Sair",
     title: "Seu cadastro está em análise",
