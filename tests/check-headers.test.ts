@@ -12,6 +12,8 @@ type Site = {
   cors?: string;
   scanStatus?: number;
   authStatus?: number;
+  /** HTML de /entrar (#82: a faixa do ambiente de testes). */
+  body?: string;
 };
 
 let nonceCount = 0;
@@ -39,6 +41,8 @@ async function serve(site: Site): Promise<string> {
     if (path === "/entrar") {
       // A CSP muda a cada requisição (nonce), a não ser que o caso a fixe.
       res.writeHead(200, defined(site.page ?? goodPage()));
+      res.end(site.body ?? "<html><body><main>entrar</main></body></html>");
+      return;
     } else if (path === "/auth/google") {
       const cookie = site.cookie === undefined ? "sb-pkce=abc; Path=/; HttpOnly; SameSite=Lax" : site.cookie;
       res.writeHead(302, { location: "/auth/v1/authorize", ...(cookie ? { "set-cookie": cookie } : {}) });
@@ -113,33 +117,47 @@ describe("scripts/check-headers.sh", () => {
   });
 });
 
-// #82: o staging leva X-Robots-Tag noindex (AMBIENTE_DE_TESTES=1); a produção, nunca.
-describe("check-headers.sh: X-Robots-Tag por ambiente", () => {
+// #82: o staging leva X-Robots-Tag noindex e a faixa (AMBIENTE_DE_TESTES=1); a produção, nenhum dos dois.
+describe("check-headers.sh: X-Robots-Tag e faixa por ambiente", () => {
+  const FAIXA = '<html><body><aside aria-label="Aviso do ambiente" data-ambiente="testes">AMBIENTE DE TESTES</aside></body></html>';
   // Getter: cada requisição recebe uma CSP com nonce novo, como no servidor de verdade.
-  const noindex = (valor: string) => (): Site => ({
+  const site = (robots: string | string[] | undefined, body?: string) => (): Site => ({
     get page() {
-      return { ...goodPage(), "x-robots-tag": valor };
+      return { ...goodPage(), "x-robots-tag": robots };
     },
+    body,
   });
 
-  it("staging com noindex passa; produção sem ele passa", async () => {
-    const staging = await check(await serve(noindex("noindex, nofollow")()), "staging");
+  it("staging com noindex e a faixa passa; produção sem os dois passa", async () => {
+    const staging = await check(await serve(site("noindex, nofollow", FAIXA)()), "staging");
     expect(staging.out).not.toContain("ERRO");
     expect(staging.out).toMatch(/ok: .*noindex/);
+    expect(staging.out).toMatch(/ok: staging com a faixa/);
     expect(staging.code).toBe(0);
     server?.close();
     const producao = await check(await serve({}), "production");
     expect(producao.out).not.toContain("ERRO");
+    expect(producao.out).toMatch(/ok: produção sem a faixa/);
     expect(producao.code).toBe(0);
   });
 
+  it("noindex numa segunda linha do X-Robots-Tag também conta", async () => {
+    const staging = await check(await serve(site(["nofollow", "noindex"], FAIXA)()), "staging");
+    expect(staging.out).not.toContain("ERRO");
+    expect(staging.code).toBe(0);
+  });
+
   it.each<[string, () => Site, string, RegExp]>([
-    ["staging sem X-Robots-Tag", () => ({}), "staging", /staging sem X-Robots-Tag noindex/],
-    ["staging só com nofollow", noindex("nofollow"), "staging", /staging sem X-Robots-Tag noindex/],
-    ["produção com noindex", noindex("noindex, nofollow"), "production", /produção com X-Robots-Tag noindex/],
-    ["produção com NOINDEX maiúsculo", noindex("NOINDEX"), "production", /produção com X-Robots-Tag noindex/],
-  ])("reprova: %s", async (_nome, site, ambiente, linha) => {
-    const { code, out } = await check(await serve(site()), ambiente);
+    ["staging sem X-Robots-Tag", site(undefined, FAIXA), "staging", /staging sem X-Robots-Tag noindex/],
+    ["staging só com nofollow", site("nofollow", FAIXA), "staging", /staging sem X-Robots-Tag noindex/],
+    ["staging sem a faixa", site("noindex"), "staging", /staging sem a faixa/],
+    ["staging com a faixa só no texto, sem o atributo", site("noindex", "<aside>AMBIENTE DE TESTES</aside>"), "staging", /staging sem a faixa/],
+    ["produção com noindex", site("noindex, nofollow"), "production", /produção com X-Robots-Tag noindex/],
+    ["produção com NOINDEX maiúsculo", site("NOINDEX"), "production", /produção com X-Robots-Tag noindex/],
+    ["produção com noindex só na segunda linha", site(["nofollow", "noindex"]), "production", /produção com X-Robots-Tag noindex/],
+    ["produção com a faixa", site(undefined, FAIXA), "production", /produção com a faixa/],
+  ])("reprova: %s", async (_nome, s, ambiente, linha) => {
+    const { code, out } = await check(await serve(s()), ambiente);
     expect(out).toMatch(linha);
     expect(code).toBe(1);
   });
