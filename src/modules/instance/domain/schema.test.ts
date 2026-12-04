@@ -408,6 +408,15 @@ const valid = {
       failed: "Não deu certo agora. Tente de novo.",
     },
   },
+  badgesAdmin: {
+    menuLink: "t", title: "t", intro: "t", publicWarning: "t", listTitle: "t", empty: "t", openLink: "t", ofUnit: "t",
+    create: { title: "t", unitLabel: "t", nameLabel: "t", descriptionLabel: "t", iconLabel: "t", button: "t" },
+    icons: { estrela: { symbol: "s", label: "t" }, trofeu: { symbol: "s", label: "t" }, fogo: { symbol: "s", label: "t" }, livro: { symbol: "s", label: "t" }, megafone: { symbol: "s", label: "t" }, camera: { symbol: "s", label: "t" }, coracao: { symbol: "s", label: "t" }, escudo: { symbol: "s", label: "t" } },
+    detail: { grantHint: "t", findPeople: "t", awardsTitle: "t", awardsEmpty: "t", awarded: "t", unnamed: "t", revokeSummary: "t", revokeLabel: "t", revokeButton: "t", revokedOn: "t", truncated: "t", backLink: "t" },
+    grant: { title: "t", badgeLabel: "t", choose: "t", reasonLabel: "t", button: "t", listLink: "t", outcomes: { ok: "t", reason: "t", invalid: "t", forbidden: "t", duplicate: "t", failed: "t" } },
+    done: { created: "t", revoked: "t" },
+    errors: { invalid: "t", reason: "t", forbidden: "t", duplicate: "t", failed: "t" },
+  },
   teams: {
     menuLink: "t", title: "t", intro: "t", createTitle: "t", parentLabel: "t", nameLabel: "t", createButton: "t", listTitle: "t", empty: "t", parentsEmpty: "t", openLink: "t", inUnit: "t",
     detail: { membersTitle: "t", membersEmpty: "t", leadLabel: "t", makeLead: "t", removeLead: "t", removeButton: "t", unnamed: "t", archiveTitle: "t", archiveHint: "t", archiveButton: "t", vacancies: "t", full: "t", addHint: "t", addLink: "t", backLink: "t" },

@@ -10,14 +10,16 @@ import { decryptField } from "@/server/crypto";
 import { cardClass, PageShell } from "@/modules/ui";
 import { viewContactAction } from "./actions";
 import { resolveBadges } from "./badge-views";
+import { GrantBadge } from "./grant-badge";
 
 export const metadata: Metadata = { title: instance.publicProfile.title, robots: { index: false, follow: false } };
 
 // Perfil público (#305): foto, nome e as medalhas que o dono deixou visíveis, na ordem dele. Só para membro ativo; o banco
 // (`public_profile`) devolve o mesmo vazio para "não existe", "inativo" e "sem permissão", e a página responde o mesmo 404.
 // Contato, formação, atividade e respostas nunca passam por aqui.
-export default async function PublicProfilePage({ params }: Readonly<{ params: Promise<{ id: string }> }>) {
+export default async function PublicProfilePage({ params, searchParams }: Readonly<{ params: Promise<{ id: string }>; searchParams: Promise<{ medalha?: string }> }>) {
   const { id } = await params;
+  const { medalha } = await searchParams;
   const { user, client: authClient } = await requireUserClient();
   const client = await sessionHouseClient();
   if (!client) notFound();
@@ -66,6 +68,7 @@ export default async function PublicProfilePage({ params }: Readonly<{ params: P
           <SkillChips skills={skills} />
         </section>
       )}
+      <GrantBadge client={client} userId={user.id} profileId={person.id} outcome={medalha} />
       {access && (access.whatsapp || access.social || access.email) && (
         <div className={cardClass()}>
           <ContactButtons targetId={person.id} access={access} action={viewContactAction} text={instance.contactView} />

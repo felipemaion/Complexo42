@@ -55,6 +55,10 @@ export default async function CoordinationHome() {
       <Link href="/coordenacao/equipes" className={big}>
         {instance.teams.menuLink}
       </Link>
+      {/* Medalhas (#35): quem é monitor ou gestor cria e revoga; a concessão é no perfil da pessoa. */}
+      <Link href="/coordenacao/medalhas" className={big}>
+        {instance.badgesAdmin.menuLink}
+      </Link>
       {(questionnaire.national || questionnaire.delegate) && (
         <>
           <Link href="/coordenacao/casas/resultados" className={big}>
