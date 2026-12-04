@@ -1,3 +1,4 @@
+import AxeBuilder from "@axe-core/playwright";
 import { execFileSync } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
@@ -114,6 +115,23 @@ async function expectInert(page: Page, dialogs: string[]) {
   expect(await page.evaluate(() => (window as unknown as { __xss?: number }).__xss), "o script do payload não pode rodar").toBeUndefined();
   await expect(page.locator("img[src='x']"), "o <img> do payload não pode entrar na página").toHaveCount(0);
 }
+
+// #82: o staging se anuncia como ambiente de testes e fica fora dos buscadores. Vale o compose do deploy: sem o
+// repasse de AMBIENTE_DE_TESTES, a imagem sobe como produção.
+test("ambiente de testes: faixa na página, robots.txt que proíbe tudo e noindex no cabeçalho", async ({ page, request }) => {
+  const response = await page.goto("/entrar");
+  expect(response?.headers()["x-robots-tag"]).toBe("noindex, nofollow");
+  const banner = page.getByRole("complementary", { name: "Aviso do ambiente" });
+  await expect(banner).toHaveText("AMBIENTE DE TESTES — dados fictícios");
+  for (const colorScheme of ["light", "dark"] as const) {
+    await page.emulateMedia({ colorScheme });
+    const { violations } = await new AxeBuilder({ page }).include("aside").withTags(["wcag2a", "wcag2aa"]).analyze();
+    expect(violations.map((v) => v.id), colorScheme).toEqual([]);
+  }
+  const robots = await request.get(`${SITE}/robots.txt`, { maxRedirects: 0 });
+  expect(robots.status()).toBe(200);
+  expect(await robots.text()).toBe("User-agent: *\nDisallow: /\n");
+});
 
 // #86: o kong.yml não tem mais CORS. O Google é navegação (GET + 302), não fetch: /entrar → /auth/google →
 // <site>/auth/v1/authorize (proxy → kong → GoTrue) → accounts.google.com, sem sair para o Google. O link por e-mail

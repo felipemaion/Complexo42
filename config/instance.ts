@@ -27,6 +27,10 @@ export const instance = parseInstanceConfig({
     title: "Em construção",
     message: "A plataforma está sendo preparada. Volte em breve.",
   },
+  testEnvironment: {
+    label: "Aviso do ambiente",
+    banner: "AMBIENTE DE TESTES — dados fictícios",
+  },
   waitlist: {
     signOutButton: "Sair",
     title: "Seu cadastro está em análise",
@@ -885,6 +889,12 @@ export const instance = parseInstanceConfig({
     showAll: "Todas as tarefas",
     columnEmpty: "Nada aqui.",
     backToTeam: "Voltar à equipe",
+    colleaguesTitle: "Colegas da equipe",
+    colleaguesEmpty: "Por enquanto, só você está nesta equipe.",
+    colleaguesNote: "No perfil de cada colega aparece o contato que ele ou ela liberou para a equipe. Quem vê o seu, você escolhe em",
+    colleaguesSettings: "Quem vê meu contato",
+    colleagueLead: "líder",
+    colleagueLink: "Ver perfil e contato",
     timelineLink: "Linha do tempo",
     timelineTitle: "Linha do tempo",
     timelineEmpty: "Nada aconteceu ainda.",

@@ -40,6 +40,10 @@ else
   acao=$(printf '%s' "$csp" | tr ';' '\n' | grep -E '^[[:space:]]*form-action' | sed 's/^[[:space:]]*//; s/[[:space:]]*$//' || true)
   esperado="form-action 'self' https://accounts.google.com"
   if [ "$acao" = "$esperado" ]; then ok "CSP $esperado"; else erro "CSP form-action é '$acao' (esperado \"$esperado\")"; fi
+  # #70: frame-src exatamente o Turnstile e a lista fechada das prévias do portfólio.
+  quadros=$(printf '%s' "$csp" | tr ';' '\n' | grep -E '^[[:space:]]*frame-src' | sed 's/^[[:space:]]*//; s/[[:space:]]*$//' || true)
+  esperado="frame-src https://challenges.cloudflare.com https://www.youtube-nocookie.com"
+  if [ "$quadros" = "$esperado" ]; then ok "CSP $esperado"; else erro "CSP frame-src é '$quadros' (esperado \"$esperado\")"; fi
   case "$csp" in *"'unsafe-eval'"*) erro "CSP com 'unsafe-eval' (build de desenvolvimento?)" ;; *) ok "CSP sem 'unsafe-eval'" ;; esac
   scripts=$(printf '%s' "$csp" | tr ';' '\n' | grep -E '^[[:space:]]*script-src' || true)
   case "$scripts" in *"'unsafe-inline'"*) erro "script-src com 'unsafe-inline'" ;; *) ok "script-src sem 'unsafe-inline'" ;; esac

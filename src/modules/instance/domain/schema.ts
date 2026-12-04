@@ -60,6 +60,11 @@ export const instanceConfigSchema = z.strictObject({
     title: text,
     message: text,
   }),
+  /** Faixa do ambiente de testes (#82): só aparece com AMBIENTE_DE_TESTES=1. */
+  testEnvironment: z.strictObject({
+    label: text,
+    banner: text,
+  }),
   /** Tela de quem está na lista de espera (ADR 0008 §1): ainda não liberado pela coordenação. */
   waitlist: z.strictObject({
     title: text,
@@ -723,6 +728,12 @@ export const instanceConfigSchema = z.strictObject({
     showAll: text,
     columnEmpty: text,
     backToTeam: text,
+    colleaguesTitle: text,
+    colleaguesEmpty: text,
+    colleaguesNote: text,
+    colleaguesSettings: text,
+    colleagueLead: text,
+    colleagueLink: text,
     timelineLink: text,
     timelineTitle: text,
     timelineEmpty: text,
