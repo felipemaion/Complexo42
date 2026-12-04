@@ -56,3 +56,16 @@ describe("o termo da busca por nome ou e-mail nunca está na URL (#420)", () => 
     expect(parseSearchParams({ q: "joao", pag: "3" })).toEqual({ skillIds: [], mode: "all" });
   });
 });
+
+describe("coorte nos filtros (#519)", () => {
+  it("lê os anos marcados, ordenados e sem repetir, e devolve na URL", () => {
+    const parsed = parseSearchParams({ t: ["2023", "2021", "2023", "x", "20210"] });
+    expect(parsed.cohorts).toEqual([2021, 2023]);
+    expect(searchQueryString(parsed)).toBe("t=2021&t=2023");
+  });
+  it('"todas" vence os anos; sem coorte não há filtro', () => {
+    expect(parseSearchParams({ t: ["2021", "todas"] }).cohorts).toBe("all");
+    expect(searchQueryString({ skillIds: [], mode: "all", cohorts: "all" })).toBe("t=todas");
+    expect(parseSearchParams({ t: "abc" }).cohorts).toBeUndefined();
+  });
+});

@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { instance } from "@config/instance";
-import { listAcademyPending } from "@/modules/academy";
+import { cohortLabel, listAcademyPending } from "@/modules/academy";
 import { COORDINATION_PATH } from "@/modules/access";
 import { requireCoordinationScreen } from "@/modules/houses";
 import { academyYearBlindIndex, decryptField, encryptField } from "@/server/crypto";
@@ -57,15 +57,15 @@ export default async function AcademyQueuePage({ searchParams }: Readonly<{ sear
                   .map((entry) => (
                     <li key={entry.year} className="flex flex-wrap items-center gap-3" data-testid="academy-queue-year" data-year={entry.year}>
                       <span className="text-lg font-bold">
-                        {text.yearsLabel}: {entry.year}
+                        {text.yearsLabel}: {cohortLabel(entry.year)}
                       </span>
                       <form action={decideAcademyAction} className="flex flex-wrap gap-3">
                         <input type="hidden" name="perfil" value={item.profileId} />
                         <input type="hidden" name="ano" value={entry.year} />
-                        <button type="submit" name="decisao" value="aprovar" className={buttonClass("primary", "md")} aria-label={`${text.approveButton} ${entry.year}`}>
+                        <button type="submit" name="decisao" value="aprovar" className={buttonClass("primary", "md")} aria-label={`${text.approveButton} ${cohortLabel(entry.year)}`}>
                           {text.approveButton}
                         </button>
-                        <button type="submit" name="decisao" value="recusar" className={buttonClass("secondary", "md")} aria-label={`${text.refuseButton} ${entry.year}`}>
+                        <button type="submit" name="decisao" value="recusar" className={buttonClass("secondary", "md")} aria-label={`${text.refuseButton} ${cohortLabel(entry.year)}`}>
                           {text.refuseButton}
                         </button>
                       </form>

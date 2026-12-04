@@ -229,6 +229,7 @@ const valid = {
     medals: { details: "t", failed: "t" },
   },
   academy: {
+    cohorts: [{ year: 2020, name: "t" }],
     homeLink: "t", title: "t", intro: "t", question: "t", yes: "t", no: "t", yearsLegend: "t", yearsHint: "t", saveButton: "t", saved: "t",
     yearsStatusTitle: "t", states: { pending: "t", approved: "t", refused: "t" }, unreadable: "t", approvedCountLabel: "t", approvedCountHint: "t", errors: { invalid: "t", forbidden: "t", failed: "t" }, backLink: "t",
     queue: {
@@ -254,7 +255,7 @@ const valid = {
     catalog: { menuLink: "t", title: "t", intro: "t", done: "t", createTitle: "t", nameLabel: "t", groupLabel: "t", groupHint: "t", createButton: "t", renameGroupLabel: "t", renameGroupButton: "t", renameButton: "t", moveButton: "t", mergeLabel: "t", mergeChoose: "t", mergeButton: "t", deactivateButton: "t", reactivateButton: "t", inactive: "t", filterLabel: "t", queueLink: "t" },
     search: {
       menuLink: "t", title: "t", intro: "t", skillLabel: "t", removeSkill: "t", modeLabel: "t", modeAll: "t", modeAny: "t", stateLabel: "t", municipalityLabel: "t", municipalityAny: "t", municipalityHint: "t", teamFilterLabel: "t", teamAny: "t",
-      noTeamLabel: "t", submitButton: "t", queryLabel: "t", queryHelp: "t", found: "t", choose: "t", noResults: "t", more: "t", unreadableName: "t", inCommon: "t", teamLabel: "t", noTeam: "t",
+      noTeamLabel: "t", cohortLegend: "t", cohortHint: "t", cohortAny: "t", submitButton: "t", queryLabel: "t", queryHelp: "t", found: "t", choose: "t", noResults: "t", more: "t", unreadableName: "t", inCommon: "t", teamLabel: "t", noTeam: "t",
       errors: { forbidden: "t", invalid: "t", rate_limited: "t", timeout: "t", failed: "t" }, backLink: "t",
     },
   },

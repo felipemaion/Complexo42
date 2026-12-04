@@ -479,6 +479,12 @@ export const instanceConfigSchema = z.strictObject({
   }),
   /** Participação anterior no programa (#397): a pergunta do perfil e a fila da coordenação nacional. */
   academy: z.strictObject({
+    /** As coortes (#519): ano e nome; a lista do que se pode marcar e buscar. */
+    cohorts: z
+      .array(z.strictObject({ year: z.number().int().min(2000).max(2100), name: text.optional() }))
+      .min(1)
+      .max(40)
+      .refine((list) => new Set(list.map((c) => c.year)).size === list.length, "coorte repetida"),
     homeLink: text,
     title: text,
     intro: text,
@@ -565,6 +571,9 @@ export const instanceConfigSchema = z.strictObject({
       teamFilterLabel: text,
       teamAny: text,
       noTeamLabel: text,
+      cohortLegend: text,
+      cohortHint: text,
+      cohortAny: text,
       submitButton: text,
       queryLabel: text,
       queryHelp: text,

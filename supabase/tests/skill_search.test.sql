@@ -91,16 +91,16 @@ $$;
 -- Estrutura
 -- ---------------------------------------------------------------------------------------
 select ok(
-  not has_function_privilege('anon', 'public.search_people_by_skills(uuid[], text, text, integer, integer, uuid, boolean, integer, integer, uuid)', 'execute'),
+  not has_function_privilege('anon', 'public.search_people_by_skills(uuid[], text, text, integer, integer, uuid, boolean, integer, integer, uuid, uuid[])', 'execute'),
   'anônimo não busca'
 );
 select has_index('public', 'profile_skills', 'profile_skills_skill_id_idx', array['skill_id', 'profile_id'], 'índice (skill_id, profile_id): a busca por habilidade roda no índice');
 select has_index('public', 'audit_log', 'audit_log_actor_event_created_idx', array['actor_id', 'event', 'created_at'], 'índice do limite de buscas por hora');
 select has_index('public', 'profiles', 'profiles_active_location_idx', array['state_code', 'municipality_code'], 'índice de UF e município dos perfis ativos');
 select ok(
-  pg_get_function_result('public.search_people_by_skills(uuid[], text, text, integer, integer, uuid, boolean, integer, integer, uuid)'::regprocedure) not ilike '%whatsapp%'
-  and pg_get_function_result('public.search_people_by_skills(uuid[], text, text, integer, integer, uuid, boolean, integer, integer, uuid)'::regprocedure) not ilike '%contact%'
-  and pg_get_function_result('public.search_people_by_skills(uuid[], text, text, integer, integer, uuid, boolean, integer, integer, uuid)'::regprocedure) ilike '%display_name_enc%',
+  pg_get_function_result('public.search_people_by_skills(uuid[], text, text, integer, integer, uuid, boolean, integer, integer, uuid, uuid[])'::regprocedure) not ilike '%whatsapp%'
+  and pg_get_function_result('public.search_people_by_skills(uuid[], text, text, integer, integer, uuid, boolean, integer, integer, uuid, uuid[])'::regprocedure) not ilike '%contact%'
+  and pg_get_function_result('public.search_people_by_skills(uuid[], text, text, integer, integer, uuid, boolean, integer, integer, uuid, uuid[])'::regprocedure) ilike '%display_name_enc%',
   'a lista devolve o nome cifrado e nenhum contato (o contato é da #48, auditado)'
 );
 

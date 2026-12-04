@@ -35,15 +35,17 @@ export const defaultSearchPageSize = 20;
 export const maxSearchPageSize = 50;
 
 const input = z.strictObject({
-  skillIds: z.array(z.guid()).min(1).max(maxSearchSkills),
+  skillIds: z.array(z.guid()).max(maxSearchSkills),
   mode: z.enum(["all", "any"]),
   state: z.string().regex(/^[A-Z]{2}$/).optional(),
   municipality: z.number().int().positive().optional(),
   unit: z.guid().optional(),
   noTeam: z.boolean().optional(),
+  /** Quem a coorte pedida deixa passar (#519); vazio é ninguém, ausente é sem filtro. */
+  cohortIds: z.array(z.guid()).optional(),
   limit: z.number().int().min(1).max(maxSearchPageSize).optional(),
   after: z.strictObject({ common: z.number().int().min(0), id: z.guid() }).optional(),
-});
+}).refine((f) => f.skillIds.length > 0 || f.cohortIds !== undefined, "sem critério");
 
 const row = z.object({
   profile_id: z.string(),
@@ -148,6 +150,7 @@ export async function searchPeople(client: HouseClient, raw: unknown, decrypt: D
     p_limit: limit,
     p_after_common: filters.after?.common ?? null,
     p_after_id: filters.after?.id ?? null,
+    p_cohort: filters.cohortIds ?? null,
   });
   if (error) return { ok: false, error: errorOf(error) };
   const rows = z.array(row).safeParse(data ?? []);

@@ -1,10 +1,11 @@
 // Os dados da tela de busca de pessoas, montados no servidor: servem à página (GET, só filtros) e à server action (POST,
 // com nome ou e-mail). Tudo serializável: é o estado que volta da action, com ou sem JavaScript.
 import "server-only";
+import { academyCohortMembers } from "@/modules/academy";
 import type { HouseClient } from "@/modules/houses";
 import { readManagedTeams } from "@/modules/teams";
 import { defaultSearchPageSize, findPersonByEmail, morePeopleByName, listMunicipalities, listSearchSkills, listTeams, parsePeopleQuery, searchPeople, searchPeopleByName, searchQueryString, type MunicipalityOption, type PersonResult, type SearchCursor, type SearchError, type SearchFilters, type SearchSkill, type TeamOption } from "@/modules/skills";
-import { decryptField } from "@/server/crypto";
+import { academyYearIndexer, decryptField } from "@/server/crypto";
 
 export type Found = { ok: true; people: PersonResult[]; total?: number; nextQuery: string | null; nextPage: number | null; rest?: string[] } | { ok: false; error: SearchError };
 
@@ -20,6 +21,16 @@ export type SearchData = {
   result: Found | null;
   managed: Awaited<ReturnType<typeof readManagedTeams>> | null;
 };
+
+/** O erro da participação no programa na língua da busca. */
+const cohortError = { forbidden: "forbidden", invalid: "invalid", rate_limited: "rate_limited", failed: "failed" } as const;
+
+/** Os filtros como as buscas os recebem: a coorte vira a lista de quem passa (#519). */
+async function narrowed(client: HouseClient, kind: "skills" | "name", { cohorts, ...filters }: SearchFilters) {
+  if (!cohorts) return { ok: true as const, filters };
+  const members = await academyCohortMembers(client, kind, cohorts, { yearIndexer: academyYearIndexer });
+  return members.ok ? { ok: true as const, filters: { ...filters, cohortIds: members.ids } } : { ok: false as const, error: cohortError[members.error] };
+}
 
 /** Um campo só (#420): com `@`, e-mail exato; sem, nome (combina com os filtros); vazio, a busca por habilidade. Nulo: nada a buscar. */
 async function search({ client, filters, q, page, after, rest, total = 0 }: Request): Promise<Found | null> {
@@ -37,11 +48,15 @@ async function search({ client, filters, q, page, after, rest, total = 0 }: Requ
     return found.ok ? { ok: true, people: found.people, total: found.total, nextQuery: null, nextPage: null } : found;
   }
   if (query.kind === "name") {
-    const found = await searchPeopleByName(client, { ...filters, term: query.term, ...(page && { page }) }, decryptField);
+    const narrow = await narrowed(client, "name", filters);
+    if (!narrow.ok) return narrow;
+    const found = await searchPeopleByName(client, { ...narrow.filters, term: query.term, ...(page && { page }) }, decryptField);
     return found.ok ? { ok: true, people: found.people, total: found.total, nextQuery: null, nextPage: found.nextPage, rest: found.rest } : found;
   }
-  if (filters.skillIds.length === 0) return null;
-  const found = await searchPeople(client, { ...filters, ...(after && { after }) }, decryptField);
+  if (filters.skillIds.length === 0 && !filters.cohorts) return null;
+  const narrow = await narrowed(client, "skills", filters);
+  if (!narrow.ok) return narrow;
+  const found = await searchPeople(client, { ...narrow.filters, ...(after && { after }) }, decryptField);
   return found.ok ? { ok: true, people: found.people, nextQuery: found.next ? searchQueryString(filters, found.next) : null, nextPage: null } : found;
 }
 

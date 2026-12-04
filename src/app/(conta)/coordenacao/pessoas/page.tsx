@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { instance } from "@config/instance";
+import { academyYears, cohortLabel } from "@/modules/academy";
 import { COORDINATION_PATH, readCoordinationMenu } from "@/modules/access";
 import { sessionHouseClient } from "@/modules/houses";
 import { parseSearchParams, searchQueryString } from "@/modules/skills";
@@ -13,7 +14,7 @@ import { PeopleSearch } from "./search-screen";
 export const metadata: Metadata = { title: instance.skills.search.title };
 
 // Busca de pessoas (#23, #420): o gestor, principalmente o nacional, acha quem tem as habilidades (todas ou qualquer
-// uma), por nome ou e-mail, por UF e equipe, só dentro do escopo dele (o banco decide). Os filtros podem ficar na URL; o
+// uma), por nome ou e-mail, por UF, equipe e coorte, só dentro do escopo dele (o banco decide). Os filtros podem ficar na URL; o
 // nome ou e-mail, nunca (vai por POST). Quem não é gestor recebe 404.
 export default async function PeopleSearchPage({ searchParams }: Readonly<{ searchParams: Promise<Record<string, string | string[] | undefined>> }>) {
   const { user, client: authClient } = await requireUserClient();
@@ -29,7 +30,7 @@ export default async function PeopleSearchPage({ searchParams }: Readonly<{ sear
     <PageShell width="wide">
       <h1 className="text-3xl font-bold sm:text-4xl">{text.title}</h1>
       <p className="max-w-prose text-lg text-ink-muted">{text.intro}</p>
-      <PeopleSearch key={current} initial={await loadSearch({ client, userId: user.id, filters, ...(after && { after }), current })} text={text} teamsText={instance.teams} historyLabel={instance.personHistory.linkLabel} />
+      <PeopleSearch key={current} initial={await loadSearch({ client, userId: user.id, filters, ...(after && { after }), current })} text={text} teamsText={instance.teams} historyLabel={instance.personHistory.linkLabel} cohorts={academyYears().map((year) => ({ year, label: cohortLabel(year) }))} />
       <Link href={COORDINATION_PATH} className={`${textLinkClass()} self-center`}>
         {text.backLink}
       </Link>

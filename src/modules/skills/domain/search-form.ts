@@ -20,7 +20,7 @@ const count = (raw: string | undefined): number => (raw !== undefined && /^\d{1,
 const text = (data: FormData, key: string): string[] => data.getAll(key).filter((v): v is string => typeof v === "string");
 
 export function parseSearchForm(data: FormData): SearchForm {
-  const raw = Object.fromEntries(["h", "modo", "uf", "mun", "equipe", "sem"].map((key) => [key, text(data, key)]));
+  const raw = Object.fromEntries(["h", "modo", "uf", "mun", "equipe", "sem", "t"].map((key) => [key, text(data, key)]));
   const { after, ...filters } = parseSearchParams(raw);
   void after;
   const q = text(data, "q")[0]?.trim();

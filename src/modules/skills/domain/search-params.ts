@@ -5,10 +5,13 @@
  * nunca vai para a URL: chega por POST (search-form.ts).
  */
 export const maxSearchSkills = 5;
+export const maxSearchCohorts = 40;
 
+/** Coortes pedidas (#519): os anos marcados, ou "all" (qualquer uma). */
+export type CohortFilter = number[] | "all";
 export type SearchMode = "all" | "any";
 export type SearchCursor = { common: number; id: string };
-export type SearchFilters = { skillIds: string[]; mode: SearchMode; state?: string; municipality?: number; unit?: string; noTeam?: boolean };
+export type SearchFilters = { skillIds: string[]; mode: SearchMode; state?: string; municipality?: number; unit?: string; noTeam?: boolean; cohorts?: CohortFilter };
 export type ParsedSearch = SearchFilters & { after?: SearchCursor };
 
 type Raw = Record<string, string | string[] | undefined>;
@@ -28,6 +31,12 @@ export function parseSearchParams(raw: Raw): ParsedSearch {
   const unit = first(raw.equipe);
   if (unit !== undefined && UUID.test(unit)) parsed.unit = unit;
   if (first(raw.sem) === "1") parsed.noTeam = true;
+  const cohorts = list(raw.t);
+  if (cohorts.includes("todas")) parsed.cohorts = "all";
+  else {
+    const years = [...new Set(cohorts.filter((y) => /^\d{4}$/.test(y)).map(Number))].slice(0, maxSearchCohorts).sort((a, b) => a - b);
+    if (years.length > 0) parsed.cohorts = years;
+  }
   const common = first(raw.c);
   const id = first(raw.i);
   if (common !== undefined && /^\d{1,4}$/.test(common) && id !== undefined && UUID.test(id)) parsed.after = { common: Number(common), id };
@@ -43,6 +52,8 @@ export function searchQueryString(filters: SearchFilters, after?: SearchCursor):
   if (filters.municipality !== undefined) params.set("mun", String(filters.municipality));
   if (filters.unit) params.set("equipe", filters.unit);
   if (filters.noTeam) params.set("sem", "1");
+  if (filters.cohorts === "all") params.set("t", "todas");
+  else for (const year of filters.cohorts ?? []) params.append("t", String(year));
   if (after) {
     params.set("c", String(after.common));
     params.set("i", after.id);

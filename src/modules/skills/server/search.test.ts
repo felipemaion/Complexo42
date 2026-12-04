@@ -49,7 +49,7 @@ describe("searchPeople", () => {
     expect(calls).toEqual([
       {
         fn: "search_people_by_skills",
-        args: { p_skill_ids: [A], p_mode: "any", p_state: "SP", p_municipality: 3550308, p_district: null, p_unit: A, p_no_team: true, p_limit: 20, p_after_common: null, p_after_id: null },
+        args: { p_skill_ids: [A], p_mode: "any", p_state: "SP", p_municipality: 3550308, p_district: null, p_unit: A, p_no_team: true, p_limit: 20, p_after_common: null, p_after_id: null, p_cohort: null },
       },
     ]);
   });
@@ -136,5 +136,21 @@ describe("listas dos filtros (município da UF e equipes)", () => {
     const client: HouseClient = { rpc: () => Promise.resolve({ data: null, error: null }), from: (t) => ({ select: () => ((table = t), query) }) };
     expect(await listTeams(client)).toEqual([{ id: P1, name: "Equipe A" }]);
     expect(filters).toContainEqual(["in", "type_id", ["t1"]]);
+  });
+});
+
+describe("busca só por coorte (#519)", () => {
+  const calls: Record<string, unknown>[] = [];
+  const client = { rpc: async (_fn: string, args: Record<string, unknown>) => (calls.push(args), { data: [], error: null }) } as never;
+  const decrypt = async () => "x";
+
+  it("sem habilidade vale quando há coorte, inclusive coorte sem ninguém", async () => {
+    expect((await searchPeople(client, { skillIds: [], mode: "all", cohortIds: [] }, decrypt)).ok).toBe(true);
+    expect(calls.at(-1)).toMatchObject({ p_skill_ids: [], p_cohort: [] });
+  });
+  it("sem habilidade e sem coorte é inválida, e nem chama o banco", async () => {
+    const before = calls.length;
+    expect(await searchPeople(client, { skillIds: [], mode: "all" }, decrypt)).toEqual({ ok: false, error: "invalid" });
+    expect(calls.length).toBe(before);
   });
 });

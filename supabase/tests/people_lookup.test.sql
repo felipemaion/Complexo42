@@ -51,7 +51,7 @@ create function pg_temp.candidates(p_skills uuid[] default null, p_state text de
   select (c ->> 0)::uuid from jsonb_array_elements(public.search_people_name_candidates(p_skills, 'all', p_state)) as c
 $$;
 
-select ok(not has_function_privilege('anon', 'public.search_people_name_candidates(uuid[], text, text, integer, uuid, boolean)', 'execute'), 'anon não busca por nome');
+select ok(not has_function_privilege('anon', 'public.search_people_name_candidates(uuid[], text, text, integer, uuid, boolean, uuid[])', 'execute'), 'anon não busca por nome');
 select ok(not has_function_privilege('anon', 'public.find_person_by_email(text)', 'execute'), 'anon não busca por e-mail');
 select ok(not has_function_privilege('anon', 'public.people_cards(uuid[])', 'execute'), 'anon não lê cartões');
 
