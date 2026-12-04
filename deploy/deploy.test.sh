@@ -40,6 +40,8 @@ if [ "$1" = ps ]; then
     [ -n "${STUB_PS_APP-cid123}" ] && printf '%s\n' "${STUB_PS_APP-cid123}"
     exit "${STUB_PS_SAIDA:-0}" ;;
   esac
+  # Todos os containers do Docker (staging e producao dividem o daemon): a limpeza poupa as imagens em uso.
+  [ "$*" = "ps -aq --no-trunc" ] && { printf '%s\n' cid123 cidprod; exit "${STUB_PS_TODOS_SAIDA:-0}"; }
 fi
 # A pergunta do LABEL vem ANTES do inspect generico: sem isto a prova
 # positiva do projeto receberia a referencia da imagem anterior e falharia.
@@ -59,6 +61,16 @@ if [ "$1 $2" = "image inspect" ]; then
 fi
 [ "$1 $2" = "image ls" ] && { printf '%s\n' "${STUB_IMAGENS:-}"; exit "${STUB_IMAGE_LS:-0}"; }
 [ "$1" = rmi ] && exit "${STUB_RMI:-0}"
+# Como o Docker real: CONTAINER nao tem RepoDigests (o campo e de imagem); o template falha com rc 1.
+# Config.Image e o nome com que o container subiu (no deploy, repo@sha256:...). .Image e o ID da imagem.
+if [ "$1 $2" = "inspect -f" ]; then
+  case "$3" in
+    *RepoDigests*) echo 'template: :1:5: executing "" at <.RepoDigests>: map has no entry for key "RepoDigests"' >&2; exit 1 ;;
+    '{{.Config.Image}}') printf '%s\n' "${STUB_ANTERIOR-$ANTERIOR_PADRAO}"; exit 0 ;;
+    '{{.Image}}') [ -n "${STUB_INSPECT_IMAGEM_SAIDA:-}" ] && exit "$STUB_INSPECT_IMAGEM_SAIDA"
+                  printf '%s\n' ${STUB_EM_USO-${ID_ATUAL:-}}; exit 0 ;;
+  esac
+fi
 [ "$1 $2" = "inspect -f" ] && { printf '%s\n' "${STUB_ANTERIOR-$ANTERIOR_PADRAO}"; exit 0; }
 # #282: o processo morre na hora de aplicar -- depois de gravar, antes de o Supabase trocar.
 case "$*" in *"-p ${STUB_SUPA_PROJ:-naoexiste} "*" up -d"*)
@@ -1004,13 +1016,29 @@ roda "$DIG"; grep -q "anterior=$ANT" "$BASE/saida" && r=0 || r=1
 verifica "o log do inicio traz a anterior, nao 'nenhuma'" $r
 grep -qE ' ps -q --no-trunc .*label=com.docker.compose.project=complexo42stg-app .*label=com.docker.compose.service=app' "$STUB_CHAMADAS" && r=0 || r=1
 verifica "procura o container pelos labels de projeto e servico" $r
-grep -q "inspect -f .* cid123" "$STUB_CHAMADAS" && r=0 || r=1; verifica "e inspeciona o container achado" $r
+grep -qF "inspect -f {{.Config.Image}} cid123" "$STUB_CHAMADAS" && r=0 || r=1
+verifica "e le o Config.Image do container achado (RepoDigests e campo de imagem)" $r
 [ "$(rmis | sort)" = "$(printf 'rmi %s\nrmi %s' "$VELHA1" "$VELHA2")" ] && r=0 || r=1
 verifica "a limpeza poupa a anterior achada assim" $r
 STUB_SMOKE=falha_primeiro STUB_FALHAS=3 roda "$DIG"
 tail -1 "$LOG" | grep -q "resultado=rollback_ok=$ANT" && r=0 || r=1
 verifica "a volta atras encontra a anterior e sobe ela" $r
 grep -q "APP_IMAGEM=$ANT compose.*up -d" "$STUB_CHAMADAS" && r=0 || r=1; verifica "com APP_IMAGEM = a anterior" $r
+STUB_ANTERIOR=ghcr.io/felipemaion/complexo42:latest roda "$DIG"; verifica "container numa tag: deploy segue" $?
+grep -q "anterior=nenhuma" "$BASE/saida" && r=0 || r=1; verifica "e tag nao vira destino da volta (anterior=nenhuma)" $r
+grep -q "ALERTA: sem volta atras" "$BASE/saida" && r=0 || r=1; verifica "e avisa que nao ha volta" $r
+[ -z "$(rmis)" ] && r=0 || r=1; verifica "e a limpeza nao remove nada" $r
+STUB_PS_APP= roda "$DIG"; grep -q "ALERTA: sem volta atras: nenhum container do app rodando" "$BASE/saida" && r=0 || r=1
+verifica "zero containers: ALERTA diz por que nao ha volta" $r
+STUB_PS_APP=$'cid123\ncid456' roda "$DIG"; grep -q "ALERTA: sem volta atras: 2 containers do app rodando" "$BASE/saida" && r=0 || r=1
+verifica "dois containers: ALERTA diz por que nao ha volta" $r
+
+echo "== a limpeza poupa as imagens do app em uso por QUALQUER projeto (staging e producao no mesmo Docker)"
+STUB_EM_USO="$ID_ATUAL $VELHA1" roda "$DIG"
+[ "$(rmis)" = "rmi $VELHA2" ] && r=0 || r=1; verifica "imagem antiga em uso por outro container fica" $r
+STUB_PS_TODOS_SAIDA=1 roda "$DIG"; [ -z "$(rmis)" ] && r=0 || r=1; verifica "ps -a que falha: nada removido" $r
+STUB_INSPECT_IMAGEM_SAIDA=1 roda "$DIG"; [ -z "$(rmis)" ] && r=0 || r=1; verifica "inspect das imagens em uso que falha: nada removido" $r
+
 STUB_PS_APP= roda "$DIG"; verifica "sem container do app: deploy segue" $?
 grep -q "anterior=nenhuma" "$BASE/saida" && r=0 || r=1; verifica "e registra anterior=nenhuma" $r
 [ -z "$(rmis)" ] && r=0 || r=1; verifica "e a limpeza nao remove nada" $r
