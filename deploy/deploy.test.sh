@@ -36,6 +36,12 @@ case "$*" in
     exit "${STUB_DONO_DB_SAIDA:-0}" ;;
 esac
 [ "$1 $2" = "inspect -f" ] && { printf '%s\n' "${STUB_ANTERIOR-$ANTERIOR_PADRAO}"; exit 0; }
+# #282: o processo morre na hora de aplicar -- depois de gravar, antes de o Supabase trocar.
+case "$*" in *"-p ${STUB_SUPA_PROJ:-naoexiste} "*" up -d"*)
+  case "$*" in *--dry-run*) ;; *) [ -n "${STUB_MORRE_AO_APLICAR:-}" ] && { kill -KILL "$PPID"; exit 1; } ;; esac ;;
+esac
+# #282: o marcador ainda esta la quando o smoke roda?
+[ "$1" = run ] && [ -n "${STUB_MARCA:-}" ] && [ -f "$STUB_MARCA" ] && : > "$STUB_MARCA.visto-no-smoke"
 case "$1" in
   create) exit 0 ;;
   cp) # O compose do app que a imagem traz (preflight 3).
@@ -573,7 +579,62 @@ verifica "e devolve o kong.yml ao conteudo anterior" $r
 grep -q -- 'force-recreate kong' "$STUB_CHAMADAS" && r=0 || r=1
 verifica "e recriou o kong na devolucao tambem" $r
 
+echo "== aplicacao pendente: gravou e morreu antes de aplicar (#282)"
+PEND="$MANIF.pendente"
+iguala() { cp "$IMG/docker-compose.supabase.yml" "$IMG/kong.yml" "$SRV/"; rm -f "$MANIF" "$PEND"; roda "$DIG" > /dev/null 2>&1; }
+aplicou() { grep -qE -- '-p stgsupa .* up -d$' "$STUB_CHAMADAS"; }
+recriou_kong() { grep -q -- 'up -d --no-deps --force-recreate kong' "$STUB_CHAMADAS"; }
+iguala; [ ! -e "$PEND" ] && r=0 || r=1; verifica "estado limpo: sem marcador" $r
+
+printf 'compose p1\n' > "$IMG/docker-compose.supabase.yml"
+{ STUB_MORRE_AO_APLICAR=1 roda "$DIG"; } 2> /dev/null; [ $? -ne 0 ] && r=0 || r=1; verifica "morto ao aplicar: o deploy nao sai verde" $r
+[ "$(cat "$SRV/docker-compose.supabase.yml")" = "compose p1" ] && r=0 || r=1; verifica "o disco ficou com o arquivo novo" $r
+grep -qx 'docker-compose.supabase.yml' "$PEND" 2> /dev/null && r=0 || r=1; verifica "e ficou o marcador de aplicacao pendente" $r
+rm -f "$PEND.visto-no-smoke"
+STUB_MARCA="$PEND" roda "$DIG"; verifica "deploy seguinte, mesma imagem: sai 0" $?
+grep -q 'aplicacao PENDENTE' "$BASE/saida" && r=0 || r=1; verifica "diz que retomou a aplicacao pendente" $r
+grep -q 'dry-run' "$STUB_CHAMADAS" && aplicou && r=0 || r=1; verifica "ensaia e APLICA, mesmo com disco igual a imagem" $r
+recriou_kong && r=1 || r=0; verifica "sem recriar o kong, que nao estava pendente" $r
+[ -e "$PEND.visto-no-smoke" ] && r=0 || r=1; verifica "o marcador so sai DEPOIS do health check" $r
+[ ! -e "$PEND" ] && r=0 || r=1; verifica "e sai quando a saude responde" $r
+roda "$DIG"; grep -q 'dry-run' "$STUB_CHAMADAS" && r=1 || r=0; verifica "o deploy depois desse nao recria nada" $r
+
+printf 'kong p1\n' > "$IMG/kong.yml"
+{ STUB_MORRE_AO_APLICAR=1 roda "$DIG"; } 2> /dev/null
+grep -qx 'kong.yml' "$PEND" 2> /dev/null && r=0 || r=1; verifica "kong: morto ao recriar deixa marcador" $r
+roda "$DIG"; recriou_kong && r=0 || r=1; verifica "e o deploy seguinte recria o kong" $r
+aplicou && r=1 || r=0; verifica "sem up geral, que nao estava pendente" $r
+[ ! -e "$PEND" ] && r=0 || r=1; verifica "marcador apagado" $r
+
+# a retomada que nao fica saudavel mantem o marcador; a que fica, apaga
+printf 'compose p2\n' > "$IMG/docker-compose.supabase.yml"
+{ STUB_MORRE_AO_APLICAR=1 roda "$DIG"; } 2> /dev/null
+STUB_SMOKE=falha_sempre roda "$DIG"; [ $? -ne 0 ] && r=0 || r=1; verifica "retomada sem saude derruba o deploy" $r
+[ -e "$PEND" ] && r=0 || r=1; verifica "e o marcador FICA" $r
+STUB_ENSAIO='Container complexo42stg-db-1  Recreate' roda "$DIG"; [ $? -ne 0 ] && r=0 || r=1; verifica "retomada que tocaria o BANCO continua barrada" $r
+[ -e "$PEND" ] && r=0 || r=1; verifica "e o marcador fica para depois do humano" $r
+roda "$DIG"; verifica "a retomada seguinte, saudavel, sai 0" $?
+[ ! -e "$PEND" ] && r=0 || r=1; verifica "e limpa: pendente nao vira permanente" $r
+
+# falha que devolve tudo nao inventa pendencia
+printf 'compose p3\n' > "$IMG/docker-compose.supabase.yml"
+STUB_ENSAIO='Container complexo42stg-db-1  Recreate' roda "$DIG"
+[ ! -e "$PEND" ] && r=0 || r=1; verifica "barrado antes de aplicar e devolvido: sem marcador" $r
+STUB_UP_SUPA=1 STUB_SMOKE=ok roda "$DIG"
+[ ! -e "$PEND" ] && r=0 || r=1; verifica "up falhou, devolvido e saudavel: sem marcador" $r
+STUB_SMOKE=falha_sempre roda "$DIG"
+[ -e "$PEND" ] && r=0 || r=1; verifica "devolvido e SEM saude: marcador fica" $r
+roda "$DIG" > /dev/null 2>&1
+
 unset STUB_SUPA_PROJ
+escreve_config
+iguala
+printf 'docker-compose.supabase.yml\n' > "$PEND"; chmod 600 "$PEND"
+roda "$DIG"; verifica "sem SUPABASE_PROJETO: deploy segue com marcador antigo" $?
+{ grep -q 'dry-run' "$STUB_CHAMADAS" || [ ! -e "$PEND" ]; } && r=1 || r=0; verifica "sem aplicar nem mexer no marcador" $r
+rm -f "$PEND"; printf 'compose p4\n' > "$IMG/docker-compose.supabase.yml"; roda "$DIG" > /dev/null 2>&1
+[ ! -e "$PEND" ] && r=0 || r=1; verifica "e mudanca sem SUPABASE_PROJETO nao cria marcador" $r
+
 escreve_config
 cp "$IMG/docker-compose.supabase.yml" "$SRV/"; cp "$IMG/kong.yml" "$SRV/"
 cp "$IMG/initdb/01-extensions.sql" "$IMG/initdb/02-roles.sh" "$SRV/initdb/"

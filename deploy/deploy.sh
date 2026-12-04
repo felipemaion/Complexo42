@@ -302,13 +302,14 @@ confere "$(dirname "$REGISTRO")" "o diretorio do log" || exit 2
 confere "$INFRA_DIR" "o diretorio de infra" || exit 2
 confere "$(dirname "$MANIFESTO")" "o diretorio do manifesto de infra" || exit 2
 if [ -e "$MANIFESTO" ]; then confere "$MANIFESTO" "o manifesto de infra" || exit 2; fi
+if [ -e "$MANIFESTO.pendente" ]; then confere "$MANIFESTO.pendente" "o marcador de aplicacao pendente" || exit 2; fi
 
 # Tripwire: nenhum arquivo da lista de infra pode coincidir com um arquivo que
 # o proprio deploy le ou EXECUTA. Hoje nao coincide; a conferencia existe para
 # que acrescentar uma entrada descuidada na lista derrube o deploy em vez de
 # entregar o host. Comparacao textual, sobre os caminhos absolutos da config.
 for _rel in "${INFRA_PERMITIDA[@]}"; do
-  for _proibido in "$ENV_FILE" "$COMPOSE_APP" "$MIGRA" "$REGISTRO" "$MANIFESTO" "$CONFIG"; do
+  for _proibido in "$ENV_FILE" "$COMPOSE_APP" "$MIGRA" "$REGISTRO" "$MANIFESTO" "$MANIFESTO.pendente" "$CONFIG"; do
     [ "$INFRA_DIR/$_rel" = "$_proibido" ] && {
       log "ERRO: a lista de infra inclui um arquivo que o deploy le ou executa: $_rel"
       exit 2
@@ -474,6 +475,39 @@ grava_e_registra() { # grava_e_registra <origem> <alvo> <relativo>
   return 0
 }
 
+# ── aplicacao pendente (#282) ────────────────────────────────────────────
+# Se o deploy morre entre gravar e aplicar, o disco fica novo, os containers
+# velhos e o deploy seguinte le "tudo igual a imagem". O marcador, ao lado do
+# manifesto (diretorio so do root), diz o que ainda falta aplicar: e escrito
+# ANTES de gravar os arquivos e so sai depois do health check verde, ou quando
+# tudo foi devolvido sem nada ter sido aplicado.
+pendente() { grep -qx -- "$1" "$MANIFESTO.pendente" 2> /dev/null && echo 1 || echo 0; }
+
+marca_pendente() { # marca_pendente <compose 0|1> <kong 0|1>
+  local dir=${MANIFESTO%/*} tmp
+  if [ "$1" = 0 ] && [ "$2" = 0 ]; then
+    rm -f -- "$MANIFESTO.pendente" || { log "ERRO: nao consegui apagar o marcador de aplicacao pendente"; return 1; }
+    return 0
+  fi
+  [ -d "$dir" ] || { log "ERRO: o diretorio do manifesto nao existe: $dir"; return 1; }
+  tmp=$(mktemp "$dir/.pendente.XXXXXX") || { log "ERRO: nao consegui criar o marcador de aplicacao pendente"; return 1; }
+  { { [ "$1" = 0 ] || echo docker-compose.supabase.yml; } && { [ "$2" = 0 ] || echo kong.yml; }; } > "$tmp" \
+    && chmod 600 "$tmp" && mv -f -- "$tmp" "$MANIFESTO.pendente" \
+    || { rm -f "$tmp"; log "ERRO: falhei ao escrever o marcador de aplicacao pendente"; return 1; }
+}
+
+# Falha ANTES de aplicar: devolvidos os arquivos, o que esta pendente volta a
+# ser o que ja estava antes deste deploy. Devolucao falha deixa o marcador.
+devolve_sem_aplicar() { # devolve_sem_aplicar <tmp>
+  if restaura_infra "$1"; then
+    marca_pendente "$PENDIA_COMPOSE" "$PENDIA_KONG" || true
+  else
+    log "ALERTA: a devolucao dos arquivos tambem falhou"
+  fi
+}
+PENDIA_COMPOSE=0
+PENDIA_KONG=0
+
 # ── aplicar a infra: gravar o arquivo nao e trocar o que roda ────────────
 # Quatro vezes em 2026-11-27 a sincronia gravou e o container seguiu com o
 # conteudo antigo: DB_CONTAINER, os templates em portugues, o kong.yml do #247
@@ -635,7 +669,7 @@ aplica_no_supabase() { # aplica_no_supabase <tmp> <compose_mudou> <kong_mudou>
   # ── prova positiva, ANTES de qualquer coisa que mude estado ──
   if ! confere_projeto_do_supabase; then
     log "      Devolvendo os arquivos de infra ao conteudo anterior."
-    restaura_infra "$tmp" || log "ALERTA: a devolucao dos arquivos tambem falhou"
+    devolve_sem_aplicar "$tmp"
     registra supabase_projeto_errado "$(decorrido)"
     return 1
   fi
@@ -647,7 +681,7 @@ aplica_no_supabase() { # aplica_no_supabase <tmp> <compose_mudou> <kong_mudou>
     # dotenv, com `CHAVE=valor` dentro. Aqui vai so o NOME. No ramo de sucesso
     # a saida e a lista de containers do ensaio, que e o que se quer ler.
     ecoa_variaveis "$ensaio" ensaio
-    restaura_infra "$tmp" || log "ALERTA: a devolucao dos arquivos tambem falhou"
+    devolve_sem_aplicar "$tmp"
     registra supabase_ensaio_falhou "$(decorrido)"
     return 1
   fi
@@ -659,7 +693,7 @@ aplica_no_supabase() { # aplica_no_supabase <tmp> <compose_mudou> <kong_mudou>
   if banco_em_risco "$ensaio"; then
     log "      O deploy NAO faz isso por conta propria -- chame um humano."
     log "      Devolvendo os arquivos de infra ao conteudo anterior."
-    restaura_infra "$tmp" || log "ALERTA: a devolucao dos arquivos tambem falhou"
+    devolve_sem_aplicar "$tmp"
     registra supabase_recriaria_db "$(decorrido)"
     return 1
   fi
@@ -685,6 +719,7 @@ aplica_no_supabase() { # aplica_no_supabase <tmp> <compose_mudou> <kong_mudou>
   log "infra: conferindo saude depois de recriar"
   if segs=$(smoke); then
     log "infra: saudavel em ${segs}s depois da recriacao"
+    marca_pendente 0 0 || return 1
     return 0
   fi
   log "ERRO: depois de recriar, o app nao respondeu -- devolvendo a infra"
@@ -709,6 +744,8 @@ aplica_falhou() { # aplica_falhou <tmp> <kong_mudou>
   fi
   if smoke > /dev/null; then
     log "infra: devolvida e saudavel -- o deploy falha, o ambiente fica de pe"
+    # Os containers foram recriados com o que esta no disco: nada fica por aplicar.
+    marca_pendente 0 0 || true
     registra supabase_devolvido_ok "$(decorrido)"
   else
     log "ALERTA: nem com a infra devolvida o app responde"
@@ -776,6 +813,26 @@ sincroniza_infra_em() {
     fi
     i=$((i + 1))
   done
+
+  # O que um deploy anterior gravou e nao chegou a aplicar (#282), somado ao que
+  # este vai gravar. So com SUPABASE_PROJETO: sem ele o deploy nao aplica nada.
+  if [ -n "$SUPABASE_PROJETO" ]; then
+    PENDIA_COMPOSE=$(pendente docker-compose.supabase.yml)
+    PENDIA_KONG=$(pendente kong.yml)
+    if [ "$PENDIA_COMPOSE$PENDIA_KONG" != 00 ]; then
+      log "infra: aplicacao PENDENTE de um deploy anterior que nao terminou -- sera aplicada agora"
+      compose_mudou=$PENDIA_COMPOSE; kong_mudou=$PENDIA_KONG
+    fi
+    i=0
+    for rel in "${INFRA_PERMITIDA[@]}"; do
+      if [ "${acao[i]}" != igual ]; then
+        case "$rel" in docker-compose.supabase.yml) compose_mudou=1 ;; kong.yml) kong_mudou=1 ;; esac
+      fi
+      i=$((i + 1))
+    done
+    # ANTES de gravar: morrer no meio da gravacao tambem tem de deixar rastro.
+    if [ "$compose_mudou$kong_mudou" != 00 ]; then marca_pendente "$compose_mudou" "$kong_mudou" || return 1; fi
+  fi
 
   # ── passada 2: grava, registrando no manifesto a cada arquivo ──
   i=0
