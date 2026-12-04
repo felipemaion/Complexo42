@@ -45,11 +45,12 @@ exit 0
   chmodSync(join(dir, "gh"), 0o755);
   const resumo = join(dir, "resumo");
   writeFileSync(resumo, "ambiente 1: healthz respondeu 502\nambiente 2: certificado vale por mais de 15 dias\n");
-  const r = spawnSync("bash", ["scripts/vigia-alerta.sh", caso.falhou, resumo], {
+  const r = spawnSync("bash", ["scripts/vigia-alerta.sh", resumo], {
     encoding: "utf8",
     env: {
       ...process.env,
       PATH: `${dir}:${process.env.PATH}`,
+      VIGIA_FALHOU: caso.falhou,
       GH_REPO: "dono/repo",
       RUN_URL: "https://github.com/dono/repo/actions/runs/1",
       VIGIA_URLS: `https://${HOST}`,
@@ -75,6 +76,11 @@ describe("scripts/vigia-alerta.sh", () => {
     expect(cria(r.chamadas)).toEqual([]);
     expect(reabre(r.chamadas)).toEqual([]);
     expect(r.saida).toMatch(/::warning::.*1ª falha/);
+  });
+
+  it("a execução anterior é a da main, não a de um branch rodado à mão", () => {
+    const r = roda({ falhou: "1", anterior: "failure" });
+    expect(r.chamadas.find((l) => l.startsWith("run list"))).toMatch(/--branch main/);
   });
 
   it("2ª falha seguida: abre a issue com a label, atribuída a quem o CODEOWNERS põe em *", () => {
@@ -135,8 +141,17 @@ describe("vigia-externo.yml", () => {
   });
 
   it("o passo do alerta roda depois da conferência e o job continua vermelho na falha", () => {
-    expect(wf).toMatch(/bash scripts\/vigia-alerta\.sh "\$\{\{ steps\.confere\.outputs\.falhou \}\}"/);
     expect(wf.indexOf("bash scripts/vigia-alerta.sh")).toBeGreaterThan(wf.indexOf("id: confere"));
-    expect(wf).toMatch(/\[ "\$\{\{ steps\.confere\.outputs\.falhou \}\}" = 0 \]/);
+    expect(wf).toMatch(/run: bash scripts\/vigia-alerta\.sh "\$RUNNER_TEMP\/vigia-resumo"\n/);
+    expect(wf).toMatch(/\[ "\$VIGIA_FALHOU" = 0 \]/);
+  });
+
+  it("o falhou chega por env, nunca interpolado no script", () => {
+    expect(wf.match(/VIGIA_FALHOU: \$\{\{ steps\.confere\.outputs\.falhou \}\}/g)?.length).toBe(2);
+    for (const linha of wf.split("\n").filter((l) => /^\s*run: /.test(l))) expect(linha).not.toMatch(/\$\{\{/);
+  });
+
+  it("uma execução por vez, sem cancelar a que está em andamento (a contagem lê a anterior)", () => {
+    expect(wf).toMatch(/concurrency:\n\s+group: vigia-externo\n\s+cancel-in-progress: false\n/);
   });
 });
