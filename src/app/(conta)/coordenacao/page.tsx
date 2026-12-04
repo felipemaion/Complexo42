@@ -51,6 +51,10 @@ export default async function CoordinationHome() {
       <Link href="/coordenacao/pessoas" className={big}>
         {instance.skills.search.menuLink}
       </Link>
+      {/* Mapa dos membros (#24): só faixas por área, no escopo de quem vê; o banco decide. */}
+      <Link href="/coordenacao/mapa" className={big}>
+        {instance.memberMap.menuLink}
+      </Link>
       {/* Equipes (#28, #29): quem é monitor ou gestor cria e forma equipes; o banco confere o escopo. */}
       <Link href="/coordenacao/equipes" className={big}>
         {instance.teams.menuLink}

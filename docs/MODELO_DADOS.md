@@ -75,6 +75,7 @@ consent_acceptances (aceite do termo de consentimento, por conta e versão; exis
 missions ─< mission_steps
 missions ─< mission_runs (uma turma assume a missão) ─< step_submissions (entregas)
 team_missions ─< team_tasks; team_task_events (só INSERT), ADR 0019
+member_map_counts (contagem do dia por unidade e área, sem pessoa; #24)
 step_submissions (approved = "feito") ──> points_ledger (só INSERT)
 audit_log
 ```
@@ -754,6 +755,22 @@ demais.
 `house`), `mission_id` null, `cycle_ends_on`, `grade_enc`, `note_enc` null, `created_at`
 (avaliação dupla, ADR 0008 §3). Só INSERT; leitura por
 `app.request_evaluation_access` (gera `evaluation_viewed`).
+
+### `member_map_counts` e o mapa dos membros (#24)
+`counted_on` (date), `unit_id`, `area_kind` (`municipality` ou `district`), `area_code` (código IBGE), `people` (> 0).
+Não tem dado pessoal: é a contagem de pessoas ativas (`access_status` e `status` ativos) por unidade do vínculo aberto e
+por município do perfil; na capital, também por distrito.
+- **Como é calculada:** sem cron nem timer. A primeira chamada do dia (horário de Brasília) de `public.member_map`
+  roda `app.member_map_refresh()`, que, sob uma trava, apaga a contagem anterior e grava a do dia. As outras chamadas do
+  dia usam essa. Não fica histórico.
+- **Leitura:** RLS ligada, nenhuma política e nenhuma permissão para `anon` ou `authenticated`. Só `member_map(rmsp|sp)`
+  lê, e só para monitor ou gestor ativo. Ela devolve, para cada área do mapa, só a faixa (`< 5` (zero incluído), `5–9`,
+  `10–19`, `20–49`, `50–99`, `100–199`, `200+`, regra única em `app.member_map_band`), somando as unidades do escopo de
+  quem vê. Nunca número exato nem total, para que nem a subtração entre áreas, nem entre o município e os seus
+  distritos, nem entre dias revele uma área pequena.
+- **Desenhos:** os caminhos SVG por código IBGE ficam em `src/modules/member-map/geo/`, gerados por
+  `npm run map:generate` a partir das malhas do IBGE, que não entram no repositório. O script confere o sha256 dos
+  downloads e para se o arquivo mudar.
 
 ### `audit_log`
 `id`, `actor_id`, `event` (`contact_viewed`, `role_granted`,
