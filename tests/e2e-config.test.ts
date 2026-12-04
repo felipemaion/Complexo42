@@ -5,6 +5,13 @@ import { readdirSync, readFileSync } from "node:fs";
 import type { PlaywrightTestConfig } from "@playwright/test";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
+/** Sinais de quem mexe na janela de troca: a tabela ou a função, os botões da tela e a rota dela. */
+const WINDOW_WRITE = /house_transfer_window|(Abrir|Fechar)( a)? janela/i;
+const WINDOW_ROUTE = /coordenacao\/casas\/janela/;
+/** Abrem a tela da janela sem apertar nada: dispensados só pela rota, nunca se mostrarem sinal de escrita. */
+const ONLY_LOOKS = ["a11y.spec.ts"];
+const touchesWindow = (file: string, source: string) => WINDOW_WRITE.test(source) || (WINDOW_ROUTE.test(source) && !ONLY_LOOKS.includes(file));
+
 describe("playwright.config.ts", () => {
   let webServerEnv: Record<string, string | undefined>;
   let projects: NonNullable<PlaywrightTestConfig["projects"]>;
@@ -46,10 +53,19 @@ describe("playwright.config.ts", () => {
     expect(project("chromium").testIgnore).toContain("**/seed-volume-live.spec.ts");
   });
 
+  it("o detector da janela pega tabela, função, botões e rota", () => {
+    for (const source of ['patch("/rest/v1/house_transfer_window")', "rpc/set_house_transfer_window", 'name: "Abrir a janela"', 'name: "Fechar janela"', "name: /abrir janela/i", 'goto("/coordenacao/casas/janela")']) {
+      expect(touchesWindow("novo.spec.ts", source), source).toBe(true);
+    }
+    expect(touchesWindow("a11y.spec.ts", '"/coordenacao/casas/janela"')).toBe(false);
+    expect(touchesWindow("a11y.spec.ts", 'name: "Abrir a janela"')).toBe(true);
+    expect(touchesWindow("novo.spec.ts", 'goto("/coordenacao/casas")')).toBe(false);
+  });
+
   it("quem abre ou fecha a janela de troca roda um arquivo por vez (#475)", () => {
     // A janela é um estado único do banco (ADR 0016). Spec novo que mexa nela tem de entrar no projeto `janela`.
     const touches = readdirSync("e2e").filter((file) => file.endsWith(".spec.ts") && file !== "staging.spec.ts")
-      .filter((file) => /house_transfer_window|set_house_transfer_window|a janela"/.test(readFileSync(`e2e/${file}`, "utf8")))
+      .filter((file) => touchesWindow(file, readFileSync(`e2e/${file}`, "utf8")))
       .map((file) => `**/${file}`)
       .sort();
     expect(touches.length).toBeGreaterThan(0);
