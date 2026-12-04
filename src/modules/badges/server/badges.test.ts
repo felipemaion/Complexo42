@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { HouseClient } from "@/modules/houses";
-import { createBadge, grantBadge, readBadge, readGrantableBadges, readManagedBadges, revokeBadge } from "./badges";
+import { createBadge, grantBadge, readBadge, readGrantableBadges, readManagedBadges, readMyBadges, readProfileBadges, revokeBadge, saveAwardPrefs } from "./badges";
 
 const ROOT = "11111111-1111-4111-8111-111111111111";
 const STATE = "22222222-2222-4222-8222-222222222222";
@@ -162,5 +162,34 @@ describe("readGrantableBadges", () => {
     expect(await readGrantableBadges(fake({ ...managerOfState, profile_badges: { data: [] } }).client, ME, ME)).toEqual([]);
     expect(await readGrantableBadges(fake({ ...managerOfState, profile_badges: { error: { code: "x" } } }).client, ME, P1)).toEqual([]);
     expect(await readGrantableBadges(fake({ role_assignments: { data: [] } }).client, ME, P1)).toEqual([]);
+  });
+});
+
+describe("medalhas no perfil (#37)", () => {
+  const row = { award_id: AWARD, name: "Mutirão", description: "Ajudou", icon: "estrela", unit_name: "São Paulo", seq: 2, awarded_at: "2026-12-02T10:00:00+00:00", reason: "Organizou" };
+  const medal = { awardId: AWARD, name: "Mutirão", description: "Ajudou", icon: "estrela", unitName: "São Paulo", seq: 2, awardedAt: "2026-12-02T10:00:00+00:00", reason: "Organizou" };
+
+  it("o perfil lê só por public_profile_badges; o dono, por my_badges, com a escolha", async () => {
+    const f = fake({}, { data: [row] });
+    expect(await readProfileBadges(f.client, P1)).toEqual([medal]);
+    expect(f.rpcCalls).toEqual([{ fn: "public_profile_badges", args: { p_id: P1 } }]);
+    expect(f.reads).toEqual([]);
+    const mine = fake({}, { data: [{ ...row, shown: false }] });
+    expect(await readMyBadges(mine.client)).toEqual([{ ...medal, shown: false }]);
+    expect(mine.rpcCalls).toEqual([{ fn: "my_badges", args: {} }]);
+  });
+
+  it("falha ou resposta torta: nulo (a tela avisa, não diz que não há medalhas)", async () => {
+    expect(await readProfileBadges(fake({}, { error: { code: "x" } }).client, P1)).toBeNull();
+    expect(await readProfileBadges(fake({}, { data: [{ ...row, icon: "foguete" }] }).client, P1)).toBeNull();
+    expect(await readProfileBadges(fake({}, { data: [row] }).client, "x")).toBeNull();
+    expect(await readMyBadges(fake({}, { error: { code: "x" } }).client)).toBeNull();
+  });
+
+  it("grava o conjunto na ordem dada", async () => {
+    const f = fake();
+    expect(await saveAwardPrefs(f.client, [{ awardId: AWARD, shown: false }, { awardId: BADGE, shown: true }])).toEqual({ ok: true });
+    expect(f.rpcCalls).toEqual([{ fn: "set_my_award_prefs", args: { p_awards: [AWARD, BADGE], p_shown: [false, true] } }]);
+    expect(await saveAwardPrefs(fake({}, { error: { code: "42501" } }).client, [])).toEqual({ ok: false, error: "forbidden" });
   });
 });

@@ -622,10 +622,32 @@ erDiagram
         timestamptz revoked_at
         uuid revoked_by FK
         text revoked_reason
+        boolean shown "o dono mostra no perfil"
+        smallint position "ordem no perfil"
     }
     units ||--o{ badges : "tem"
     badges ||--o{ profile_badges : "é concedida"
     profiles ||--o{ profile_badges : "recebe"
+```
+
+### 5.8 Mapa dos membros (#24)
+
+Contagem do dia, sem pessoa: escrita só por `app.member_map_refresh()` (primeira leitura do dia) e lida só por
+`member_map`, que devolve faixas. RLS sem política e sem permissão para `anon` e `authenticated`.
+
+```mermaid
+erDiagram
+    member_map_counts {
+        date counted_on PK "o dia (Brasília); a de antes é apagada"
+        text area_kind PK "municipality ou district"
+        integer area_code PK "código IBGE"
+        uuid unit_id PK "unidade do vínculo aberto (sem FK: fotografia do dia)"
+        integer people "maior que zero; nunca sai daqui"
+    }
+    units {
+        uuid id PK
+    }
+    units ||..o{ member_map_counts : "contagem do dia"
 ```
 
 ## O que ainda não existe

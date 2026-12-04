@@ -21,7 +21,7 @@ export function parseMyDataStatus(raw: unknown): MyDataStatus | null {
 }
 
 /** Versão do formato do arquivo. Mudou um campo? Suba a versão. */
-export const exportFormatVersion = 14;
+export const exportFormatVersion = 15;
 
 const timestamp = z.string().min(1);
 
@@ -68,6 +68,9 @@ export const ownDataRowsSchema = z.object({
         awarded_at: timestamp,
         revoked_at: timestamp.nullable(),
         revoked_reason: z.string().nullable(),
+        /** A escolha do dono no perfil (#37). Ausente em export antigo: nascia visível e sem posição. */
+        shown: z.boolean().default(true),
+        position: z.number().int().nullable().default(null),
       }),
     )
     .default([]),
@@ -571,6 +574,8 @@ export async function buildOwnDataExport(input: BuildExportInput): Promise<OwnDa
       concedidaEm: b.awarded_at,
       revogadaEm: b.revoked_at,
       motivoDaRevogacao: b.revoked_reason,
+      apareceNoPerfil: b.shown,
+      posicaoNoPerfil: b.position,
     })),
     medalhasConcedidas: rows.badges_granted.map((b) => ({ medalha: b.name, concedidaEm: b.awarded_at })),
     habilidades: rows.skills.map((s) => ({ nome: s.name, grupo: s.category })),

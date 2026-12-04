@@ -75,6 +75,7 @@ consent_acceptances (aceite do termo de consentimento, por conta e versão; exis
 missions ─< mission_steps
 missions ─< mission_runs (uma turma assume a missão) ─< step_submissions (entregas)
 team_missions ─< team_tasks; team_task_events (só INSERT), ADR 0019
+member_map_counts (contagem do dia por unidade e área, sem pessoa; #24)
 step_submissions (approved = "feito") ──> points_ledger (só INSERT)
 audit_log
 ```
@@ -721,13 +722,23 @@ ligação com entregas (#30) ainda não têm coluna.
 
 `profile_badges` (concedidas): `id`, `profile_id` (cascata com a conta), `badge_id`, `seq` ("você é o
 N-ésimo"; nunca é reaproveitado), `awarded_at`, `awarded_by`, `reason` (3 a 300), `revoked_at`,
-`revoked_by`, `revoked_reason`. Uma concessão ativa por pessoa e medalha; revogar não apaga.
+`revoked_by`, `revoked_reason`, `shown`, `position`. Uma concessão ativa por pessoa e medalha; revogar não apaga.
 
 **`name`, `description`, `reason` e `revoked_reason` são texto livre, e os três primeiros são
 públicos entre os membros: não levam dado pessoal** (nome, contato, endereço, dado sensível). Toda
 tela que grave um deles (#35) avisa isso ao lado do campo. Telas (#35): `/coordenacao/medalhas` cria e revoga; a concessão é no perfil da pessoa
 (`/pessoas/[id]`), só para quem tem medalha do próprio escopo. A justificativa e o motivo vão no corpo do
 POST, nunca na URL nem em log.
+
+**No perfil (#37, ADR 0007 §3: "medalhas são visíveis").** A medalha nasce visível; o dono escolhe quais
+mostra e em que ordem (`shown`, `position`; sem grant de `select`, gravadas só por `set_my_award_prefs`),
+em `/perfil/medalhas`. Todo membro ativo vê no perfil de outro membro ativo (`public_profile_badges`) as
+não revogadas e não ocultadas: nome, descrição, ícone, unidade, número, data e justificativa; nunca o
+motivo de revogação nem quem concedeu. A RLS de `profile_badges` não muda: ocultar vale para o perfil, e
+a coordenação da unidade da medalha continua vendo a concessão. Risco baixo aceito: o número (`seq`) é
+por medalha, então quem reúne os números de uma medalha em muitos perfis nota que falta um, o que indica
+que alguma concessão está oculta, revogada ou saiu com a conta, sem dizer de quem. Se incomodar, o
+perfil deixa de mostrar o número.
 
 **Quem pode** (a regra mora só em `app.my_badge_units`): monitor ou gestor com escopo sobre a unidade
 da medalha cria, concede, revoga e vê as concedidas. Líder de equipe e coordenação de casa ficam
@@ -754,6 +765,30 @@ demais.
 `house`), `mission_id` null, `cycle_ends_on`, `grade_enc`, `note_enc` null, `created_at`
 (avaliação dupla, ADR 0008 §3). Só INSERT; leitura por
 `app.request_evaluation_access` (gera `evaluation_viewed`).
+
+### `member_map_counts` e o mapa dos membros (#24)
+`counted_on` (date), `unit_id`, `area_kind` (`municipality` ou `district`), `area_code` (código IBGE), `people` (> 0).
+Não tem dado pessoal: é a contagem de pessoas ativas (`access_status` e `status` ativos) por unidade do vínculo aberto e
+por município do perfil; na capital, também por distrito.
+- **Como é calculada:** sem cron nem timer. A primeira chamada do dia (horário de Brasília) de `public.member_map`
+  roda `app.member_map_refresh()`, que, sob uma trava, apaga a contagem anterior e grava a do dia. As outras chamadas do
+  dia usam essa. Não fica histórico.
+- **Leitura:** RLS ligada, nenhuma política e nenhuma permissão para `anon` ou `authenticated`. Só `member_map(rmsp|sp)`
+  lê, e só para monitor ou gestor ativo. Ela devolve, para cada área do mapa, só a faixa (`< 5` (zero incluído), `5–9`,
+  `10–19`, `20–49`, `50–99`, `100–199`, `200+`, regra única em `app.member_map_band`), somando as unidades do escopo de
+  quem vê. Nunca número exato nem total, para que nem a subtração entre áreas, nem entre o município e os seus
+  distritos, nem entre dias revele uma área pequena.
+- **Risco que sobra:** sondagem de limiar ao longo dos dias. Quem olha o mapa todo dia vê uma área passar de `< 5` para
+  `5–9` (ou o contrário) e sabe que, naquele dia, alguém entrou ou saiu ali, mas não quem. A contagem diária e a ausência
+  de histórico limitam isso a uma mudança por dia, e só dentro do escopo de quem vê. Registrado na revisão do #498; filtro
+  novo ou contagem mais frequente pedem rever.
+- **Só por POST:** `member_map` é `volatile` (grava a contagem) e recusa GET e HEAD (`request.method`), que ficaria em cache e
+  em log de URL.
+- **Uma pessoa, uma vez:** a conta usa o vínculo aberto de `unit_members` (no máximo um por pessoa, índice único); o de
+  casa mora em `house_members` e fica fora.
+- **Desenhos:** os caminhos SVG por código IBGE ficam em `src/modules/member-map/geo/`, gerados por
+  `npm run map:generate` a partir das malhas do IBGE, que não entram no repositório. O script confere o sha256 dos
+  downloads e para se o arquivo mudar.
 
 ### `audit_log`
 `id`, `actor_id`, `event` (`contact_viewed`, `role_granted`,
