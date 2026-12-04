@@ -154,6 +154,21 @@ test("Google pela borda: /auth/google → /auth/v1/authorize → accounts.google
   expect(google.searchParams.get("redirect_uri")).toBe(`${SITE}/auth/v1/callback`);
 });
 
+/** `connections` laços em paralelo pedindo `path` com a sessão da página até `ms` acabar; devolve os status vistos. */
+async function loadBurst(page: Page, path: string, connections: number, ms: number): Promise<Map<number, number>> {
+  const seen = new Map<number, number>();
+  const until = Date.now() + ms;
+  await Promise.all(
+    Array.from({ length: connections }, async () => {
+      while (Date.now() < until) {
+        const status = await page.request.get(path, { maxRedirects: 0, timeout: 20_000 }).then((r) => r.status(), () => 0);
+        seen.set(status, (seen.get(status) ?? 0) + 1);
+      }
+    }),
+  );
+  return seen;
+}
+
 test("banco novo: bootstrap → login → termo → questionário → casa → a coordenação autoriza e vê o resultado", async ({ browser, request, baseURL }) => {
   test.setTimeout(300_000);
   // Banco novo, ninguém pode autorizar ninguém: o operador põe o e-mail da coordenação na lista.
@@ -201,6 +216,12 @@ test("banco novo: bootstrap → login → termo → questionário → casa → a
     await coordinator.goto(path);
     await expectInert(coordinator, coordinatorDialogs);
   }
+
+  // Carga (#43): 25 conexões ao mesmo tempo, por 30 s, na página inicial logada, com os limites do compose do servidor.
+  // Com 384 MB e sem heap fixo, o Node morria por falta de heap e o restart derrubava o que estava em voo; aqui toda
+  // resposta tem de ser 200, e o scripts/staging-ci.sh confere depois que o container não reiniciou.
+  const statuses = await loadBurst(coordinator, "/inicio", 25, 30_000);
+  expect(statuses.size === 1 && statuses.has(200), `respostas sob carga: ${JSON.stringify([...statuses])}`).toBe(true);
 
   // #155: exportar, excluir e varrer de novo. Antes de excluir, o banco inteiro sem o texto em claro das duas pessoas; o
   // script devolve só `esquema.tabela.coluna` (nunca o valor), e o teste falha com esse resultado.

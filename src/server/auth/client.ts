@@ -26,12 +26,25 @@ export type AuthClientOptions = {
   headers?: Record<string, string>;
 };
 
+/** Teto de cada chamada ao Supabase: acima do `statement_timeout` do papel (8 s), para o banco responder primeiro. */
+export const SUPABASE_FETCH_TIMEOUT_MS = 15_000;
+
+/**
+ * O `fetch` do cliente Supabase fora da deduplicação do Next (#500). O Next troca o `fetch` global por um que guarda, para
+ * cada GET sem `signal`, a chave (com os cabeçalhos: o `apikey` e o JWT de quem chamou) e uma cópia da resposta, numa
+ * lista que sobrevivia à requisição: ~0,2 MB por página, até o Node morrer por falta de heap, e com tokens de várias pessoas
+ * vivos na memória. Passar um `signal` é a saída documentada do Next (a chamada vai direto ao fetch de verdade), e o
+ * timeout ainda põe teto em chamada pendurada. `cache: "no-store"`: nada de cache de dados para resposta de uma pessoa.
+ */
+export const noStoreFetch: typeof fetch = (input, init) =>
+  fetch(input, { ...init, cache: "no-store", signal: init?.signal ?? AbortSignal.timeout(SUPABASE_FETCH_TIMEOUT_MS) });
+
 export function createAuthClient({ url, anonKey, cookies, secure, headers }: AuthClientOptions) {
   return createServerClient(url, anonKey, {
     // httpOnly: nenhum script do navegador lê a sessão (não há cliente Supabase no navegador).
     cookieOptions: { name: AUTH_COOKIE_NAME, httpOnly: true, secure, sameSite: "lax", path: "/" },
     cookies,
-    ...(headers ? { global: { headers } } : {}),
+    global: { fetch: noStoreFetch, ...(headers ? { headers } : {}) },
   });
 }
 

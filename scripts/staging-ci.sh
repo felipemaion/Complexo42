@@ -223,6 +223,10 @@ monta_e_testa() {
         npx playwright test -c playwright.staging.config.ts); then
     mostra_logs; return 1
   fi
+  # A carga do E2E (#43) não pode ter derrubado o app: o restart do compose esconderia a queda (o próximo pedido já
+  # responde), então o container tem de sair daqui sem reinício e sem OOM.
+  local estado; estado=$(docker inspect -f '{{.RestartCount}} {{.State.OOMKilled}}' "$APP")
+  [ "$estado" = "0 false" ] || { echo "o app reiniciou ou foi morto por memória durante o E2E (reinícios e OOM: $estado)"; mostra_logs; return 1; }
 
   # Backup e restauração (#84), com os scripts do servidor, sobre o banco que o E2E acabou de usar.
   # O par age é DESCARTÁVEL: nasce no diretório temporário do job (apagado na limpeza), a chave
