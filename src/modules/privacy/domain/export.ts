@@ -21,7 +21,7 @@ export function parseMyDataStatus(raw: unknown): MyDataStatus | null {
 }
 
 /** Versão do formato do arquivo. Mudou um campo? Suba a versão. */
-export const exportFormatVersion = 13;
+export const exportFormatVersion = 14;
 
 const timestamp = z.string().min(1);
 
@@ -57,6 +57,22 @@ export const ownDataRowsSchema = z.object({
   profile_photo: z.object({ photo_enc: z.string(), updated_at: timestamp }).nullable(),
   /** Medalhas do perfil público (#305): tipo, posição e se aparece. Vazio se a pessoa nunca escolheu (vale o padrão). */
   badge_prefs: z.array(z.object({ badge_kind: z.string(), position: z.number().int(), shown: z.boolean() })).default([]),
+  /** Medalhas recebidas (#34), inclusive as revogadas. Vazio em export antigo. */
+  badges: z
+    .array(
+      z.object({
+        name: z.string(),
+        unit: z.string(),
+        seq: z.number().int(),
+        reason: z.string(),
+        awarded_at: timestamp,
+        revoked_at: timestamp.nullable(),
+        revoked_reason: z.string().nullable(),
+      }),
+    )
+    .default([]),
+  /** Medalhas que a pessoa concedeu (#34): só nome e data. Vazio em export antigo. */
+  badges_granted: z.array(z.object({ name: z.string(), awarded_at: timestamp })).default([]),
   /** Formação e atividade profissional (#304), cifradas; nulo se nunca informou. */
   background: z
     .object({
@@ -267,6 +283,16 @@ export type OwnDataExport = {
   termosDeConsentimento: { versao: string; aceitoEm: string }[];
   termosDoQuestionario: { versao: string; aceitoEm: string }[];
   medalhasDoPerfil: { tipo: string; posicao: number; aparece: boolean }[];
+  medalhasRecebidas: {
+    medalha: string;
+    unidade: string;
+    numero: number;
+    justificativa: string;
+    concedidaEm: string;
+    revogadaEm: string | null;
+    motivoDaRevogacao: string | null;
+  }[];
+  medalhasConcedidas: { medalha: string; concedidaEm: string }[];
   habilidades: { nome: string; grupo: string }[];
   sugestoesDeHabilidade: { nome: string; estado: string; sugeridaEm: string; decididaEm: string | null }[];
   /** Casa sugerida e totem (ADR 0014). O totem é interno: só aparece neste arquivo. */
@@ -537,6 +563,16 @@ export async function buildOwnDataExport(input: BuildExportInput): Promise<OwnDa
     termosDeConsentimento: rows.consent_acceptances.map((c) => ({ versao: c.version, aceitoEm: c.accepted_at })),
     termosDoQuestionario: rows.questionnaire_consents.map((q) => ({ versao: q.term_version, aceitoEm: q.consented_at })),
     medalhasDoPerfil: rows.badge_prefs.map((b) => ({ tipo: b.badge_kind, posicao: b.position, aparece: b.shown })),
+    medalhasRecebidas: rows.badges.map((b) => ({
+      medalha: b.name,
+      unidade: b.unit,
+      numero: b.seq,
+      justificativa: b.reason,
+      concedidaEm: b.awarded_at,
+      revogadaEm: b.revoked_at,
+      motivoDaRevogacao: b.revoked_reason,
+    })),
+    medalhasConcedidas: rows.badges_granted.map((b) => ({ medalha: b.name, concedidaEm: b.awarded_at })),
     habilidades: rows.skills.map((s) => ({ nome: s.name, grupo: s.category })),
     sugestoesDeHabilidade: rows.skill_suggestions.map((q) => ({ nome: q.name, estado: q.status, sugeridaEm: q.created_at, decididaEm: q.decided_at })),
     tarefasDeEquipe: rows.team_tasks.map((k) => ({
