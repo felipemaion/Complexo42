@@ -90,7 +90,7 @@ mostra_logs() {
   local c
   for c in $(sb ps -aq 2> /dev/null) $(docker ps -aq --filter "name=$APP" 2> /dev/null); do
     docker inspect -f '{{if .State.Health}}{{if ne .State.Health.Status "healthy"}}{{.Name}} {{.State.Health.Status}}{{range .State.Health.Log}}
-  rc={{.ExitCode}} {{.Output}}{{end}}{{end}}{{end}}' "$c" 2> /dev/null | tr -s '\n' \
+  rc={{.ExitCode}} {{.Output}}{{end}}{{end}}{{end}}' "$c" 2> /dev/null | sed '/^[[:space:]]*$/d' \
       | { IFS= read -r nome && printf '%s\n' "$nome"; tail -5; } | cut -c1-300 | filtra || true
   done
   echo "--- app (fim) ---"; docker logs --tail 60 "$APP" 2>&1 | filtra || true
