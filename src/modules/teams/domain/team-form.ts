@@ -1,11 +1,11 @@
 // Formulários de equipe (#28). Funções puras: conferem a forma antes de ir ao banco, que repete as regras
 // (`create_team`: nome de 2 a 80 letras sem caractere de controle ou invisível; `add_team_members`: até 200 pessoas).
+import { HIDDEN_CHARS } from "@/lib/hidden-chars";
+
 export type TeamNameResult = { ok: true; name: string } | { ok: false; error: "invalid" };
 export type ProfileIdsResult = { ok: true; ids: string[] } | { ok: false; error: "invalid" };
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-// Mesmo conjunto de `create_team`: controle, soft hyphen, zero-width, marcas de direção e isolates.
-const HIDDEN = /[\p{Cc}­​-‏‪-‮⁠-⁤⁦-⁩﻿]/u;
 
 export function isUuid(raw: unknown): raw is string {
   return typeof raw === "string" && UUID.test(raw);
@@ -25,7 +25,7 @@ export const maxProfilesPerRequest = 200;
 export function parseTeamName(raw: unknown): TeamNameResult {
   if (typeof raw !== "string") return { ok: false, error: "invalid" };
   const name = raw.trim();
-  if (name.length < 2 || name.length > 80 || HIDDEN.test(name)) return { ok: false, error: "invalid" };
+  if (name.length < 2 || name.length > 80 || HIDDEN_CHARS.test(name)) return { ok: false, error: "invalid" };
   return { ok: true, name };
 }
 
