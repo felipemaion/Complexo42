@@ -6,7 +6,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(23);
+select plan(25);
 
 truncate public.profile_badges, public.badges, public.questionnaire_data_grants, public.role_assignments, public.unit_members, public.house_members, public.news,
   public.team_tasks, public.team_missions, public.units;
@@ -128,6 +128,12 @@ select throws_ok($$ select public.view_contact(pg_temp.person('m2'), 'email') $$
 select is_empty($$ select 1 from public.team_roster(pg_temp.unit('eq1')) $$, 'e deixa de ler o quadro');
 select pg_temp.login('m2');
 select is(pg_temp.access('m1'), '', 'quem ficou também não vê mais o contato de quem saiu');
+-- Quem ficou: o quadro não traz mais m1 como membro (pode trazê-lo só como citado, com is_member false, ou nem trazer;
+-- aqui a tarefa aberta dele voltou para redistribuir na saída), e a lista de colegas, que usa só is_member, o tira.
+select ok(not exists (select 1 from public.team_roster(pg_temp.unit('eq1')) as r where r.profile_id = pg_temp.person('m1') and r.is_member),
+  'para quem ficou, o team_roster não traz quem saiu como membro');
+select is((select array_agg(p.name order by p.name) from public.team_roster(pg_temp.unit('eq1')) as r join people as p on p.id = r.profile_id where r.is_member),
+  array['lead', 'm2'], 'e os membros vigentes (a base da lista de colegas) não incluem quem saiu');
 
 reset role;
 select * from finish();
