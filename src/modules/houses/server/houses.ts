@@ -8,6 +8,7 @@ import { answerValues, chartAxes, QuestionnaireAnswerError, scoreQuestionnaire, 
 import { sealCompareToken } from "./compare-token";
 import type { CipherContext, HouseActionResult, HouseClient, HouseErrorCode, SubmitAnswersResult } from "../types";
 import { withDbDigest } from "@/server/db-error";
+import { lookupOwn } from "@/lib/lookup-own";
 
 /** Código do Postgres/PostgREST → motivo exibido. Qualquer outro vira `failed`. */
 const errorByCode: Record<string, HouseErrorCode> = {
@@ -40,7 +41,7 @@ export function refusalDetail(error: unknown, status: unknown): RefusalDetail {
 
 function errorCode(error: unknown): HouseErrorCode {
   const code = typeof error === "object" && error !== null ? (error as { code?: unknown }).code : undefined;
-  return (typeof code === "string" && errorByCode[code]) || "failed";
+  return lookupOwn(errorByCode, code) ?? "failed";
 }
 
 /**

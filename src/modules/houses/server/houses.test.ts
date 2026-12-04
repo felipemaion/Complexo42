@@ -38,6 +38,11 @@ function fakeClient(result: { data?: unknown; error?: unknown; status?: number }
 }
 
 describe("acceptHouse", () => {
+  it.each(["constructor", "__proto__", "toString"])("código %s vindo do banco é falha comum, não o que o Object herda (#374)", async (code) => {
+    const { client } = fakeClient({ error: { code } });
+    expect(await acceptHouse(client, { houseId: "casa-a", joinMethod: "self" }, houseIds, "termo-1")).toEqual({ ok: false, error: "failed" });
+  });
+
   it("manda ao banco só o id da casa e a forma de entrada", async () => {
     const { client, calls } = fakeClient();
     expect(await acceptHouse(client, { houseId: "casa-b", joinMethod: "questionnaire" }, houseIds, "termo-1")).toEqual({ ok: true });

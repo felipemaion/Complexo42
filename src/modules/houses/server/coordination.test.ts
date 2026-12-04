@@ -403,3 +403,10 @@ describe("setTransferWindow", () => {
     expect(await setTransferWindow(forbidden.client, { open: true })).toEqual({ ok: false, error: "forbidden" });
   });
 });
+
+describe("códigos de erro do banco (#374)", () => {
+  it.each(["constructor", "__proto__", "toString"])("%s é falha comum, não o que o Object herda", async (code) => {
+    const { client } = fake({ rpc: { error: { code } } });
+    expect(await grantQuestionnaireAccess(client, { granteeId: U1, unitId: U2 })).toEqual({ ok: false, error: "failed" });
+  });
+});

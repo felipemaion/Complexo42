@@ -6,6 +6,7 @@ import "server-only";
 import { z } from "zod";
 import type { HouseClient } from "@/modules/houses";
 import { teamMaxMembers } from "../domain/team-form";
+import { lookupOwn } from "@/lib/lookup-own";
 
 export type TeamError = "invalid" | "forbidden" | "not_member" | "failed";
 type Result<T extends object = object> = ({ ok: true } & T) | { ok: false; error: TeamError };
@@ -14,7 +15,7 @@ const errorByCode: Record<string, TeamError> = { "42501": "forbidden", "22023": 
 
 function errorOf(error: unknown): TeamError {
   const code = typeof error === "object" && error !== null ? (error as { code?: unknown }).code : undefined;
-  return (typeof code === "string" && errorByCode[code]) || "failed";
+  return lookupOwn(errorByCode, code) ?? "failed";
 }
 
 const invalid = { ok: false, error: "invalid" } as const;

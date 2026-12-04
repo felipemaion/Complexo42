@@ -5,6 +5,7 @@ import "server-only";
 import { z } from "zod";
 import type { HouseClient } from "@/modules/houses";
 import { completeBadgePrefs, isBadgeKind, type BadgeKind, type BadgePref } from "../domain/badges";
+import { lookupOwn } from "@/lib/lookup-own";
 
 type Decrypt = (value: string, context: { table: string; column: string; rowId: string }) => Promise<string>;
 
@@ -63,5 +64,5 @@ export async function saveBadgePrefs(client: HouseClient, prefs: readonly BadgeP
   const { error } = await client.rpc("set_my_badge_prefs", { p_kinds: prefs.map((p) => p.kind), p_shown: prefs.map((p) => p.shown) });
   if (!error) return { ok: true };
   const code = typeof error === "object" && error !== null ? (error as { code?: unknown }).code : undefined;
-  return { ok: false, error: (typeof code === "string" && errorByCode[code]) || "failed" };
+  return { ok: false, error: lookupOwn(errorByCode, code) ?? "failed" };
 }

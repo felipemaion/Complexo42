@@ -3,6 +3,7 @@ import { exportOwnData, isSameOrigin, MY_DATA_STATUS_PARAM, type MyDataStatus } 
 import { getAuthConfig } from "@/server/auth/config";
 import { HOME_PATH, WAITLIST_PATH } from "@/server/auth/routes";
 import { requireHolderClient } from "@/server/auth/session";
+import { lookupOwn } from "@/lib/lookup-own";
 
 // "Baixar meus dados" (#20). POST do botão da página inicial (ou de /espera, #130): devolve o JSON como anexo. Nada
 // do conteúdo vai para log ou cache (R11). Sem sessão, manda para o login. Vale sem o aceite do termo e para quem
@@ -14,7 +15,7 @@ const BACK_TARGETS: Record<string, string> = { espera: WAITLIST_PATH };
 
 function backTo(request: NextRequest, status?: MyDataStatus, back?: string): NextResponse {
   const base = getAuthConfig()?.siteUrl ?? request.url;
-  const url = new URL((back && BACK_TARGETS[back]) || HOME_PATH, base);
+  const url = new URL(lookupOwn(BACK_TARGETS, back) ?? HOME_PATH, base);
   if (status) url.searchParams.set(MY_DATA_STATUS_PARAM, status);
   // 303: o navegador volta com GET (não reenvia o POST).
   return NextResponse.redirect(url, { status: 303, headers: NO_STORE });

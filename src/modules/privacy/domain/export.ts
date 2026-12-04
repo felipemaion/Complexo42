@@ -6,6 +6,7 @@
 // que é interno ou de terceiros (o banco já não devolve): HMACs, ids de quem concedeu papel ou
 // fez a ação, colegas de unidade. Também o próprio id interno, que não diz nada à pessoa.
 import { z } from "zod";
+import { lookupOwn } from "@/lib/lookup-own";
 
 /** Rota do download (POST do botão na página inicial). */
 export const MY_DATA_PATH = "/meus-dados";
@@ -440,7 +441,7 @@ export async function buildOwnDataExport(input: BuildExportInput): Promise<OwnDa
     const anos = readable ? years.sort((a, b) => a.ano - b.ano) : null;
     return { anos, vezesAprovadas: anos === null ? null : anos.filter((entry) => entry.situacao === "aprovado").length };
   };
-  const houseName = (key: string | null) => (key === null ? null : (input.houseNames[key] ?? key));
+  const houseName = (key: string | null) => (key === null ? null : (lookupOwn(input.houseNames, key) ?? key));
   let links: string[] | null = null;
   if (c?.social_links_enc) {
     const raw = await open(c.social_links_enc, "profile_contacts", "social_links_enc");
