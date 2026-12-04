@@ -12,10 +12,12 @@ permissions:
 
 # Push novo (attempt 1) cancela o run anterior do PR. Rerun (attempt > 1) não cancela ninguém: com
 # cancel-in-progress falso ele espera o run em andamento do grupo. Antes, o rerun de um run de sha velho
-# matava o run do head (#478, 04/12).
+# matava o run do head (#478, 04/12). Limite: o grupo guarda só um run pendente, então um rerun que está
+# esperando pode ser substituído (cancelado) por outro run que chegue depois; nesse caso, refazer o rerun.
+# run_attempt é texto: compara com '1'.
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: ${{ github.run_attempt == 1 }}
+  cancel-in-progress: ${{ github.run_attempt == '1' }}
 
 jobs:
   guardrails:
@@ -85,11 +87,13 @@ jobs:
       # passo faz o apt lento aparecer aqui, e não como job "cancelled" no fim (#483, 04/12: 13,5 min no install).
       - name: Versão do Playwright
         id: playwright
-        run: echo "versao=$(node -p "require('@playwright/test/package.json').version")" >> "$GITHUB_OUTPUT"
+        run: |
+          echo "versao=$(node -p "require('@playwright/test/package.json').version")" >> "$GITHUB_OUTPUT"
+          echo "imagem=${ImageOS:?o runner não informou a ImageOS}" >> "$GITHUB_OUTPUT"
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/ms-playwright
-          key: ms-playwright-${{ runner.os }}-${{ runner.arch }}-${{ steps.playwright.outputs.versao }}
+          key: ms-playwright-${{ runner.os }}-${{ runner.arch }}-${{ steps.playwright.outputs.imagem }}-${{ steps.playwright.outputs.versao }}
       - name: Playwright (Chromium e dependências do sistema)
         timeout-minutes: 8
         run: npx playwright install --with-deps chromium
@@ -139,11 +143,13 @@ jobs:
       # passo faz o apt lento aparecer aqui, e não como job "cancelled" no fim (#483, 04/12: 13,5 min no install).
       - name: Versão do Playwright
         id: playwright
-        run: echo "versao=$(node -p "require('@playwright/test/package.json').version")" >> "$GITHUB_OUTPUT"
+        run: |
+          echo "versao=$(node -p "require('@playwright/test/package.json').version")" >> "$GITHUB_OUTPUT"
+          echo "imagem=${ImageOS:?o runner não informou a ImageOS}" >> "$GITHUB_OUTPUT"
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/ms-playwright
-          key: ms-playwright-${{ runner.os }}-${{ runner.arch }}-${{ steps.playwright.outputs.versao }}
+          key: ms-playwright-${{ runner.os }}-${{ runner.arch }}-${{ steps.playwright.outputs.imagem }}-${{ steps.playwright.outputs.versao }}
       - name: Playwright (Chromium e dependências do sistema)
         timeout-minutes: 8
         run: npx playwright install --with-deps chromium
@@ -230,11 +236,13 @@ jobs:
       # passo faz o apt lento aparecer aqui, e não como job "cancelled" no fim (#483, 04/12: 13,5 min no install).
       - name: Versão do Playwright
         id: playwright
-        run: echo "versao=$(node -p "require('@playwright/test/package.json').version")" >> "$GITHUB_OUTPUT"
+        run: |
+          echo "versao=$(node -p "require('@playwright/test/package.json').version")" >> "$GITHUB_OUTPUT"
+          echo "imagem=${ImageOS:?o runner não informou a ImageOS}" >> "$GITHUB_OUTPUT"
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/ms-playwright
-          key: ms-playwright-${{ runner.os }}-${{ runner.arch }}-${{ steps.playwright.outputs.versao }}
+          key: ms-playwright-${{ runner.os }}-${{ runner.arch }}-${{ steps.playwright.outputs.imagem }}-${{ steps.playwright.outputs.versao }}
       - name: Playwright (Chromium e dependências do sistema)
         timeout-minutes: 8
         run: npx playwright install --with-deps chromium
