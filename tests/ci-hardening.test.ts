@@ -1,6 +1,8 @@
 // Garante os critérios da #60: actions fixadas por SHA, checkout sem credencial
 // persistida e Dependabot atualizando as actions.
-import { readdirSync, readFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { chmodSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
@@ -72,16 +74,16 @@ describe("ci.yml: concorrência, timeouts e cache do Playwright", () => {
   });
 
   it("todo install do Playwright tem timeout próprio e cache do navegador pela versão do Playwright", () => {
-    const installs = [...ci.matchAll(/npx playwright install --with-deps chromium/g)];
+    const installs = [...ci.matchAll(/run: bash scripts\/playwright-chromium\.sh\n/g)];
     expect(installs.length).toBeGreaterThanOrEqual(3);
     for (const [nome, bloco] of Object.entries(jobs)) {
-      if (!bloco.includes("npx playwright install")) continue;
-      const passo = /- name: [^\n]*\n {8}timeout-minutes: (\d+)\n {8}run: npx playwright install --with-deps chromium/.exec(bloco);
+      if (!bloco.includes("playwright-chromium.sh")) continue;
+      const passo = /- name: [^\n]*\n {8}timeout-minutes: (\d+)\n {8}run: bash scripts\/playwright-chromium\.sh\n/.exec(bloco);
       expect(passo, `${nome}: passo do install com timeout-minutes`).not.toBeNull();
       expect(Number(passo?.[1]), nome).toBeLessThanOrEqual(10);
       const cache = bloco.indexOf("uses: actions/cache@");
       expect(cache, `${nome}: actions/cache`).toBeGreaterThan(-1);
-      expect(cache, nome).toBeLessThan(bloco.indexOf("npx playwright install"));
+      expect(cache, nome).toBeLessThan(bloco.indexOf("playwright-chromium.sh"));
       expect(bloco, nome).toMatch(/path: ~\/\.cache\/ms-playwright/);
       // A imagem do runner (ImageOS, ex.: ubuntu24) entra na chave: troca de ubuntu-latest não reaproveita o cache.
       expect(bloco, nome).toMatch(
@@ -90,6 +92,12 @@ describe("ci.yml: concorrência, timeouts e cache do Playwright", () => {
       expect(bloco, nome).toMatch(/imagem=\$\{ImageOS:\?/);
       expect(bloco, nome).toMatch(/require\('@playwright\/test\/package\.json'\)\.version/);
     }
+  });
+
+  it("nenhum job roda o apt do Playwright incondicionalmente (--with-deps ou install-deps direto)", () => {
+    expect(ci).not.toMatch(/--with-deps/);
+    expect(ci).not.toMatch(/playwright install-deps/);
+    expect(ci).not.toMatch(/npx playwright install/);
   });
 
   it("os jobs têm folga para o apt e o registro lentos", () => {
@@ -122,5 +130,85 @@ describe("dependabot", () => {
     ["eslint", ">=10"],
   ])("ignora %s %s, com comentário de quando rever", (dep, faixa) => {
     expect(ignora(dep)).toBe(faixa);
+  });
+});
+
+describe("scripts/playwright-chromium.sh: apt só quando falta lib, falhando fechado", () => {
+  // npx e ldd de mentira. O ldd responde conforme o arquivo de estado: ok, falta (lib "not found") ou erro (sai com 1).
+  // O install-deps de mentira conserta o estado para ok, salvo com CONSERTA=0.
+  function roda(opcoes: { estado: "ok" | "falta" | "erro"; binarios: string[]; conserta?: boolean }) {
+    const dir = mkdtempSync(join(tmpdir(), "pw-deps-"));
+    const bin = join(dir, "bin");
+    const navegadores = join(dir, "ms-playwright");
+    mkdirSync(bin);
+    for (const rel of opcoes.binarios) {
+      mkdirSync(join(navegadores, rel, ".."), { recursive: true });
+      writeFileSync(join(navegadores, rel), "");
+    }
+    const estado = join(dir, "estado");
+    const log = join(dir, "npx.log");
+    writeFileSync(estado, opcoes.estado);
+    writeFileSync(log, "");
+    writeFileSync(
+      join(bin, "npx"),
+      `#!/bin/bash\necho "$*" >> "${log}"\nif [ "$*" = "playwright install-deps chromium" ] && [ "\${CONSERTA:-1}" = 1 ]; then echo ok > "${estado}"; fi\n`,
+    );
+    writeFileSync(
+      join(bin, "ldd"),
+      `#!/bin/bash\ncase "$(cat "${estado}")" in\n  ok) echo "libc.so.6 => /lib/libc.so.6";;\n  falta) echo "libgbm.so.1 => not found";;\n  *) exit 1;;\nesac\n`,
+    );
+    chmodSync(join(bin, "npx"), 0o755);
+    chmodSync(join(bin, "ldd"), 0o755);
+    const r = spawnSync("bash", ["scripts/playwright-chromium.sh"], {
+      encoding: "utf8",
+      env: {
+        PATH: `${bin}:/usr/bin:/bin`,
+        HOME: dir,
+        PLAYWRIGHT_BROWSERS_PATH: navegadores,
+        CONSERTA: opcoes.conserta === false ? "0" : "1",
+      },
+    });
+    return { status: r.status, saida: r.stdout + r.stderr, npx: readFileSync(log, "utf8").trim().split("\n") };
+  }
+  const completos = [
+    "chromium-1255/chrome-linux64/chrome",
+    "chromium-1255/chrome-linux64/libEGL.so",
+    "chromium_headless_shell-1255/chrome-headless-shell-linux64/chrome-headless-shell",
+  ];
+
+  it("com todas as libs presentes, instala só o navegador e não chama o apt", () => {
+    const r = roda({ estado: "ok", binarios: completos });
+    expect(r.status, r.saida).toBe(0);
+    expect(r.npx).toEqual(["playwright install chromium"]);
+  });
+
+  it("lib faltando (not found) roda o install-deps e confere de novo", () => {
+    const r = roda({ estado: "falta", binarios: completos });
+    expect(r.status, r.saida).toBe(0);
+    expect(r.npx).toEqual(["playwright install chromium", "playwright install-deps chromium"]);
+  });
+
+  it("ldd com erro conta como falta: roda o install-deps", () => {
+    const r = roda({ estado: "erro", binarios: completos });
+    expect(r.status, r.saida).toBe(0);
+    expect(r.npx).toContain("playwright install-deps chromium");
+  });
+
+  it.each([
+    ["sem o headless shell", completos.filter((b) => !b.includes("headless"))],
+    ["sem o chrome", completos.filter((b) => !b.endsWith("/chrome"))],
+    ["sem nenhum binário", []],
+  ])("%s: roda o install-deps e falha, sem passar em silêncio", (_nome, binarios) => {
+    const r = roda({ estado: "ok", binarios });
+    expect(r.npx).toContain("playwright install-deps chromium");
+    expect(r.status).toBe(1);
+    expect(r.saida).toMatch(/::error::/);
+  });
+
+  it("se o install-deps não resolver, falha com ::error::", () => {
+    const r = roda({ estado: "falta", binarios: completos, conserta: false });
+    expect(r.npx).toContain("playwright install-deps chromium");
+    expect(r.status).toBe(1);
+    expect(r.saida).toMatch(/::error::/);
   });
 });
