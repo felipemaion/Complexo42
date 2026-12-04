@@ -293,7 +293,8 @@ mais lento, então no servidor conte com menos.
 
 - Banco, 500 mil perfis, `pgbench` com o dia a dia de um membro (o próprio perfil, um perfil público, `contact_access` e as
   próprias tarefas): **~50 transações/s com 0,5 CPU**, de 10 a 50 clientes (latência média de 190 ms a 980 ms, sem erro);
-  129/s com 1 CPU e 299/s com 2. O `contact_access` é 12,7 ms dos ~17 ms de cada uma.
+  129/s com 1 CPU e 299/s com 2. O `contact_access` era 12,7 ms dos ~17 ms de cada uma; numa passada só (#514), ele
+  sozinho foi de 33 para 8 ms por chamada (105 → 293 chamadas/s, 0,5 CPU, 4 clientes), com a mesma regra.
 - App (imagem de produção, 0,5 CPU e 384 MB), `/inicio` logado: **~25 páginas/s com 10 conexões** (p50 316 ms, p99 1 s).
   Com 25 conexões, cai para 12/s e o Node **morre por falta de heap** ("JavaScript heap out of memory", saída 139). O
   `restart: unless-stopped` sobe de novo, mas derruba tudo o que estava em voo. **Mais limite não resolve:** numa
@@ -326,7 +327,7 @@ acima), 40% da base se cadastrando em 15 min, ~10 páginas por pessoa.
 1. App: a retenção por requisição foi corrigida (#500). Falta limitar a concorrência no proxy, para o excesso esperar ou
    receber 503 em vez de acumular memória no Node; isso fica com o servidor. Não aumente a CPU do app sem esse limite:
    com 1 CPU e 50 conexões, ele ainda morreu.
-2. `contact_access` avalia a regra três vezes; uma passada só baixaria o custo do perfil público.
+2. Feito (#514): `contact_access` numa passada só, ~4 vezes mais barato, com pgTAP de equivalência contra a regra.
 3. Guardar o pico de CPU e de memória (o vigia, ou o `sysstat`), para comparar com estes números.
 4. Backup do staging (#84).
 
