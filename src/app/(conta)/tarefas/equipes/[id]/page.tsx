@@ -3,9 +3,10 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { instance } from "@config/instance";
 import { sessionHouseClient } from "@/modules/houses";
-import { dueAfterMission, myActions, readTeamWork, teamActions, toRedistribute, type Mission, type Person, type TeamTask, type TeamWork } from "@/modules/team-work";
+import { CONTACT_VISIBILITY_PATH } from "@/modules/profiles";
+import { colleagues, dueAfterMission, myActions, readTeamWork, teamActions, toRedistribute, type Mission, type Person, type TeamTask, type TeamWork } from "@/modules/team-work";
 import { readManagedTeams } from "@/modules/teams";
-import { missionBoardPath, TASKS_PATH, teamTimelinePath } from "@/server/auth/routes";
+import { missionBoardPath, personPath, TASKS_PATH, teamTimelinePath } from "@/server/auth/routes";
 import { requireUserClient } from "@/server/auth/session";
 import { decryptField } from "@/server/crypto";
 import { buttonClass, cardClass, noticeClass, PageShell, textLinkClass } from "@/modules/ui";
@@ -154,6 +155,43 @@ function MissionCard({ mission, team, me }: Readonly<{ mission: Mission; team: T
   );
 }
 
+// Colegas (#29): nome, a marca de líder e o link do perfil. O contato fica no perfil, onde "ver contato" só aparece para o
+// que o colega liberou para a equipe (ADR 0010, `contact_access`), e cada acesso é auditado. Aqui não vai contato nenhum.
+function Colleagues({ team, me }: Readonly<{ team: TeamWork; me: string }>) {
+  const list = colleagues(team.people, me);
+  return (
+    <section aria-labelledby="colleagues" className={cardClass()} data-testid="colleagues">
+      <h2 id="colleagues" className="text-xl font-bold">
+        {text.colleaguesTitle}
+      </h2>
+      {list.length === 0 ? (
+        <p className="text-lg text-ink-muted">{text.colleaguesEmpty}</p>
+      ) : (
+        <ul className="flex min-w-0 flex-col gap-3">
+          {list.map((c) => (
+            <li key={c.id} className="flex min-w-0 flex-col gap-1" data-testid="colleague">
+              <span className="text-lg break-words">
+                {c.name ?? text.unnamed}
+                {c.isLead && <span className="text-ink-muted"> · {text.colleagueLead}</span>}
+              </span>
+              <Link href={personPath(c.id)} className={`${textLinkClass()} self-start`} aria-label={`${text.colleagueLink}: ${c.name ?? text.unnamed}`}>
+                {text.colleagueLink}
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
+      <p className="text-base text-ink-muted">
+        {text.colleaguesNote}{" "}
+        <Link href={CONTACT_VISIBILITY_PATH} className={textLinkClass()}>
+          {text.colleaguesSettings}
+        </Link>
+        .
+      </p>
+    </section>
+  );
+}
+
 // As missões e tarefas de uma equipe (#431, ADR 0019). Quem não é membro nem coordena recebe 404. Os botões são só
 // conforto (R15): cada função do banco confere quem chama.
 export default async function TeamWorkPage({ params, searchParams }: Readonly<{ params: Promise<{ id: string }>; searchParams: Promise<{ erro?: string; ok?: string }> }>) {
@@ -166,6 +204,7 @@ export default async function TeamWorkPage({ params, searchParams }: Readonly<{ 
   if (!team) notFound();
   const unassigned = toRedistribute(team.missions.filter((m) => m.status === "open").flatMap((m) => m.tasks), user.id, team.canRun);
   const owners = team.people.filter((p) => p.isMember || p.id === user.id);
+  const isMember = team.people.some((p) => p.id === user.id && p.isMember);
   return (
     <PageShell width="form">
       <h1 className="text-3xl font-bold break-words sm:text-4xl">{team.name}</h1>
@@ -173,6 +212,7 @@ export default async function TeamWorkPage({ params, searchParams }: Readonly<{ 
       <Link href={teamTimelinePath(team.id)} className={`${textLinkClass()} self-start`}>
         {text.timelineLink}
       </Link>
+      {isMember && <Colleagues team={team} me={user.id} />}
       {unassigned.length > 0 && (
         <section aria-labelledby="unassigned" className={cardClass()} data-testid="unassigned">
           <h2 id="unassigned" className="text-xl font-bold">

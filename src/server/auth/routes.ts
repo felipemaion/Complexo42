@@ -11,6 +11,8 @@ export const teamWorkPath = (teamId: string): string => `${TASKS_PATH}/equipes/$
 export const teamTimelinePath = (teamId: string, missionId?: string): string => `${teamWorkPath(teamId)}/linha-do-tempo${missionId ? `?missao=${missionId}` : ""}`;
 /** O quadro de uma missão (#432). */
 export const missionBoardPath = (teamId: string, missionId: string): string => `${teamWorkPath(teamId)}/missoes/${missionId}`;
+/** O perfil de uma pessoa (#305), com o "ver contato" quando a regra do ADR 0010 deixa. */
+export const personPath = (personId: string): string => `/pessoas/${personId}`;
 export const CALLBACK_PATH = "/auth/callback";
 /** Início do login com Google: um GET que termina em redirect para o /auth/v1/authorize (navegação real). */
 export const GOOGLE_PATH = "/auth/google";
