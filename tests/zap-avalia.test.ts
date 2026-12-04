@@ -174,6 +174,10 @@ describe("scripts/zap-avalia.sh", () => {
 });
 
 describe("security/zap-excecoes.tsv", () => {
+  it("sem a exceção do form-action, fechada pela #465", () => {
+    expect(readFileSync("security/zap-excecoes.tsv", "utf8")).not.toMatch(/^10055-13\t/m);
+  });
+
   it("a exceção do SRI vale só para o Turnstile", () => {
     const linha = readFileSync("security/zap-excecoes.tsv", "utf8").split("\n").find((l) => l.startsWith("90003\t"));
     expect(linha?.split("\t")[1]).toContain("turnstile");

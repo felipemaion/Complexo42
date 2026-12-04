@@ -12,6 +12,18 @@ const isProviderError = (path: string, params: URLSearchParams): boolean =>
 // Proxy (antigo middleware, Next 16) do login (#9): renova a sessão no cookie e manda quem não
 // entrou para /entrar. É a checagem otimista; cada página protegida confere de novo
 // (requireUser, com o access_status) e o banco confere pela RLS. Também põe a CSP com nonce (#152).
+
+/** Origem do Auth público para o form-action (#465), só quando difere da do site (desenvolvimento e testes). */
+function authOriginForCsp(config: ReturnType<typeof getAuthConfig>): { authOrigin?: string } {
+  if (!config) return {};
+  try {
+    const auth = new URL(config.publicUrl).origin;
+    return auth !== "null" && auth !== new URL(config.siteUrl).origin ? { authOrigin: auth } : {};
+  } catch {
+    return {};
+  }
+}
+
 export async function proxy(request: NextRequest): Promise<NextResponse> {
   const config = getAuthConfig();
   const pending: CookieToSet[] = [];
@@ -60,6 +72,7 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
     nonce,
     isDev: process.env.NODE_ENV === "development",
     isHttps: (process.env.SITE_URL ?? "").startsWith("https:"),
+    ...authOriginForCsp(config),
   });
   // Cópia feita depois do setAll acima: já leva os cookies renovados da sessão. Sem os cabeçalhos de CSP
   // que o cliente mandou: o Next lê o nonce do primeiro que achar, e leria o forjado.
