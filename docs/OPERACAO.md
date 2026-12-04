@@ -691,6 +691,8 @@ processo com o **nome** da variável no log, nunca o valor.
 > **Reinstale o `deploy.sh` no servidor ANTES de implantar a primeira imagem com
 > o compose do app:** o `deploy.sh` anterior recusa a imagem ("arquivo fora da
 > lista de infra"). O novo aceita imagem antiga, só avisando que não conferiu.
+> Depois de existirem imagens com o compose do app, não reinstale um `deploy.sh`
+> anterior ao #478, porque ele recusaria essas imagens.
 >
 > **O `QUESTIONNAIRE_SIGNING_KEY` foi gerado e instalado no `secrets/env` do
 > staging em 2026-11-28**, junto com a mesma chave em `app.server_secrets`
