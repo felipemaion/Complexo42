@@ -258,11 +258,81 @@ Limit (actual time=90.038..90.042 rows=50 loops=1)  Buffers: shared hit=4126 rea
 
 O custo é montar uma vez o conjunto visível (#414); a leitura de `profiles` é inteira porque o escopo cobre quase todos.
 
-Metas ainda a validar com o stakeholder. Medir os limites dos planos gratuitos: Workers
-(requisições por dia, CPU por requisição) e Supabase (compute, conexões, e-mails do Auth,
-egress). Banco: `EXPLAIN ANALYZE` e `pg_stat_statements`. Celular: Lighthouse CI. Saída: um
-plano de capacidade ("até X usuários custa R$ 0; o primeiro limite é Y; resolver custa Z"),
-comparado ao teto de R$ 100/mês (R19).
+### Capacidade do servidor (#43)
+
+Medido em 04/12/2026. Plano: "até X usuários custa R$ 0; o primeiro limite é Y; resolver custa Z", contra o teto de
+R$ 100/mês (R19). A carga com muitos usuários de verdade, no staging, é o #75; os números abaixo são o teto otimista.
+
+**O servidor hoje** (staging, leitura do agente do servidor): ARM A1, 2 OCPU e 12 GB, dividido com 6 containers de outros
+projetos (~1 GB de RAM, CPU quase parada). Os nossos limites, em `deploy/docker-compose.*.yml`, somam 2 GB e 1,75 CPU:
+
+| Serviço | Limite | Uso em repouso |
+|---|---|---|
+| db | 768 MB, 0,5 CPU | 44 MB (23 perfis, banco de 16 MB) |
+| app | 384 MB, 0,5 CPU | 71 MB |
+| kong | 512 MB, 0,25 CPU | 216 MB |
+| auth, rest | 192 MB, 0,25 CPU cada | 22 MB e 18 MB |
+
+Disco: 114 GB livres de 193 GB. Postgres: `shared_buffers` 160 MB, `max_connections` 60. Não há histórico de pico (o
+vigia só compara o instante com 90% do limite) e o staging ainda não tem backup (#84).
+
+**Disco e memória por volume** (`db:seed-volume`, depois de `vacuum analyze`; o seed também cria tarefas e eventos de equipe):
+
+| Perfis | Banco | Postgres em repouso |
+|---|---|---|
+| 0 | 15 MB | 75 MB |
+| 2 mil | 25 MB | |
+| 50 mil | 206 MB | |
+| 500 mil | 1,87 GB (≈ 3,9 KB por pessoa, metade em índices) | 280 MB |
+
+Disco não é limite: 500 mil perfis, com WAL e duas semanas de backup, cabem em menos de 10 GB, supondo o backup como dump
+comprimido (menor que o banco; o tamanho real do arquivo não foi medido).
+
+**CPU é o limite.** Medido num Mac M4 Max, com o container preso pelo `docker update --cpus`; um núcleo Neoverse-N1 é
+mais lento, então no servidor conte com menos.
+
+- Banco, 500 mil perfis, `pgbench` com o dia a dia de um membro (o próprio perfil, um perfil público, `contact_access` e as
+  próprias tarefas): **~50 transações/s com 0,5 CPU**, de 10 a 50 clientes (latência média de 190 ms a 980 ms, sem erro);
+  129/s com 1 CPU e 299/s com 2. O `contact_access` é 12,7 ms dos ~17 ms de cada uma.
+- App (imagem de produção, 0,5 CPU e 384 MB), `/inicio` logado: **~25 páginas/s com 10 conexões** (p50 316 ms, p99 1 s).
+  Com 25 conexões, cai para 12/s e o Node **morre por falta de heap** ("JavaScript heap out of memory", saída 139): o limite
+  padrão do V8 em 384 MB é ~259 MB, e as requisições na fila acumulam memória. O `restart: unless-stopped` sobe de novo,
+  mas derruba tudo o que estava em voo. Com `--max-old-space-size=288`, aguenta 25 conexões (21/s, p99 2,7 s) e morre em 50.
+  Com 1 e 2 CPUs ficou em ~24/s, porque toda a carga veio de uma só sessão; medir com muitas pessoas é o #75.
+
+**Até quantos usuários.** Hipóteses: no uso normal, 5% da base ao mesmo tempo, uma página a cada 20 s; no pico (tabela
+acima), 40% da base se cadastrando em 15 min, ~10 páginas por pessoa.
+
+| Base | Uso normal | Pico | Cabe no servidor de hoje? |
+|---|---|---|---|
+| 2 mil (piloto) | 5 páginas/s | ~9 páginas/s | Provavelmente; a folga depende de quantas transações do banco cada página custa (não medido) |
+| 50 mil | 125 páginas/s | ~220 páginas/s | Não: falta CPU (~5 a 10 vezes o que o app tem) |
+| 500 mil | 1.250 páginas/s | — | Não num servidor só; pede outro desenho (cache, réplicas) |
+
+**O que fazer sem custo**, antes do piloto:
+
+1. App: `mem_limit` 512 MB, `NODE_OPTIONS=--max-old-space-size=384` e 1 CPU (os outros projetos quase não usam CPU).
+   Limitar a fila no proxy, para o excesso receber 503 em vez de acumular memória no Node.
+2. `contact_access` avalia a regra três vezes; uma passada só baixaria o custo do perfil público.
+3. Guardar o pico de CPU e de memória (o vigia, ou o `sysstat`), para comparar com estes números.
+4. Backup do staging (#84).
+
+**Em aberto:** quantas transações do banco custa cada página típica (`/inicio`, `/tarefas`). Sem isso, não dá para juntar as
+~25 páginas/s do app às ~50 transações/s do banco, e a folga do piloto fica sem número. Mais CPU no app não mudou as ~24
+páginas/s medidas (0,5, 1 e 2 CPUs), então o limite pode estar no banco ou na sessão única do teste; o #75 responde isso.
+
+Uma equipe gigante derrubou o banco de 768 MB (o `team_roster` de 166 mil membros, 10 chamadas juntas), mas só porque o
+seed insere direto: o banco limita a equipe a 100 pessoas (`app.team_max_members`).
+
+**Se faltar servidor** (proposta, nenhum serviço contratado; preços de referência, a conferir na data):
+
+- **Oracle, além da cota gratuita:** cada OCPU A1 custa ~US$ 0,01/h e cada GB ~US$ 0,0015/h. Mais 2 OCPU e 4 GB dão
+  ~US$ 19/mês (~R$ 105), no teto da R19.
+- **VPS ARM só nossa** (ex.: Hetzner CAX21, 4 vCPU e 8 GB, ou CAX31, 8 vCPU e 16 GB): de ~R$ 45 a ~R$ 90/mês, dentro do
+  teto. Servidor fora do Brasil é transferência internacional de dados pessoais (LGPD, art. 33): precisa de base no termo
+  (#7) antes de mudar.
+- Para 50 mil ou mais, o gargalo deixa de ser o tamanho da máquina e passa a ser o desenho (cache das páginas, réplicas do
+  app). Isso pede um ADR próprio, com os números do #75.
 
 ## 3. Scanners de segurança (#153)
 
