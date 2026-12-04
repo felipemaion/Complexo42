@@ -3,7 +3,7 @@
 // vai para log (R11).
 import "server-only";
 import { detectPhotoType } from "@/modules/profiles";
-import { loadSharp } from "@/server/sharp";
+import { loadSharp, withImageSlot } from "@/server/sharp";
 import { badgeImageLimits as limits, cropSquare, type BadgeCrop } from "../domain/badge-image";
 
 export type BadgeImageResult = { ok: true; webp: Buffer } | { ok: false; reason: "type" | "unreadable" };
@@ -17,6 +17,10 @@ const circle = Buffer.from(
 
 export async function makeBadgeImage(input: Uint8Array, crop: BadgeCrop): Promise<BadgeImageResult> {
   if (detectPhotoType(input) === null) return { ok: false, reason: "type" };
+  return withImageSlot(() => convert(input, crop));
+}
+
+async function convert(input: Uint8Array, crop: BadgeCrop): Promise<BadgeImageResult> {
   try {
     const sharp = await loadSharp();
     // Em três passos porque o sharp não encadeia dois giros: primeiro a orientação do EXIF (e a redução), depois o

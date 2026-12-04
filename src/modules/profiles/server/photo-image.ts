@@ -2,7 +2,7 @@
 // 192x256 SEM metadados (EXIF, GPS, XMP, ICC). O original vive só em memória e é descartado. Nada
 // aqui loga nem guarda a imagem (R11).
 import "server-only";
-import { loadSharp } from "@/server/sharp";
+import { loadSharp, withImageSlot } from "@/server/sharp";
 import { detectPhotoType, photoLimits } from "../domain/photo";
 
 export type ThumbnailResult = { ok: true; webp: Buffer } | { ok: false; reason: "type" | "unreadable" };
@@ -12,6 +12,10 @@ const qualities = [80, 65, 50, 35] as const;
 
 export async function makePhotoThumbnail(input: Uint8Array): Promise<ThumbnailResult> {
   if (detectPhotoType(input) === null) return { ok: false, reason: "type" };
+  return withImageSlot(() => convert(input));
+}
+
+async function convert(input: Uint8Array): Promise<ThumbnailResult> {
   try {
     const sharp = await loadSharp();
     for (const quality of qualities) {

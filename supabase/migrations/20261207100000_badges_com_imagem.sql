@@ -1,7 +1,9 @@
--- Medalhas com imagem enviada (#503). `badges.icon` (lista fechada) sai; entra `badge_images`, com a imagem que o
+-- Medalhas com imagem enviada (#503). Entra `badge_images`, que substitui o ícone de lista fechada, com a imagem que o
 -- SERVIDOR gerou (WebP 256x256 sem metadados), em base64 e cifrada com a chave do app. A cifra aqui não é por sigilo
 -- (a imagem é pública entre os membros): é o que impede gravar, direto pela API, bytes que não passaram pelo reencode.
 -- Mora no banco, como a foto (#308), porque a produção não roda o serviço `storage` (ADR 0009).
+-- Só acrescenta (expand/contract): `badges.icon` e o `create_badge` de 4 argumentos ficam, para o app anterior seguir
+-- funcionando entre a migration e a imagem nova, e numa volta atrás. A remoção é de uma migration posterior.
 
 -- ---------------------------------------------------------------------------------------
 -- 1. Tabelas
@@ -109,8 +111,6 @@ revoke execute on function public.reserve_badge_image_upload() from public, anon
 grant execute on function public.reserve_badge_image_upload() to authenticated;
 
 -- A medalha e a imagem nascem na mesma transação. O id vem do servidor porque a cifra é presa a ele (AAD).
-drop function public.create_badge(uuid, text, text, text);
-
 create function public.create_badge(p_id uuid, p_unit uuid, p_name text, p_description text, p_image_enc text)
 returns uuid
 language plpgsql
@@ -178,21 +178,20 @@ revoke execute on function public.set_badge_image(uuid, text) from public, anon;
 grant execute on function public.set_badge_image(uuid, text) to authenticated;
 
 -- ---------------------------------------------------------------------------------------
--- 4. O ícone sai; as funções do perfil passam a devolver o id da medalha (a imagem é por ele)
+-- 4. As funções do perfil passam a devolver também o id da medalha (a imagem é por ele)
 -- ---------------------------------------------------------------------------------------
+-- Mudar o retorno exige recriar; `icon` continua saindo para o app anterior.
 drop function public.my_badges();
 drop function public.public_profile_badges(uuid);
 
-alter table public.badges drop column icon;
-
 create function public.my_badges()
-returns table (award_id uuid, badge_id uuid, name text, description text, unit_name text, seq integer, awarded_at timestamptz, reason text, shown boolean)
+returns table (award_id uuid, badge_id uuid, name text, description text, icon text, unit_name text, seq integer, awarded_at timestamptz, reason text, shown boolean)
 language sql
 stable
 security definer
 set search_path = ''
 as $$
-  select a.id, b.id, b.name, b.description, u.name, a.seq, a.awarded_at, a.reason, a.shown
+  select a.id, b.id, b.name, b.description, b.icon, u.name, a.seq, a.awarded_at, a.reason, a.shown
   from public.profile_badges as a
   join public.badges as b on b.id = a.badge_id
   join public.units as u on u.id = b.scope_unit_id
@@ -203,13 +202,13 @@ as $$
 $$;
 
 create function public.public_profile_badges(p_id uuid)
-returns table (award_id uuid, badge_id uuid, name text, description text, unit_name text, seq integer, awarded_at timestamptz, reason text)
+returns table (award_id uuid, badge_id uuid, name text, description text, icon text, unit_name text, seq integer, awarded_at timestamptz, reason text)
 language sql
 stable
 security definer
 set search_path = ''
 as $$
-  select a.id, b.id, b.name, b.description, u.name, a.seq, a.awarded_at, a.reason
+  select a.id, b.id, b.name, b.description, b.icon, u.name, a.seq, a.awarded_at, a.reason
   from public.profile_badges as a
   join public.badges as b on b.id = a.badge_id
   join public.units as u on u.id = b.scope_unit_id

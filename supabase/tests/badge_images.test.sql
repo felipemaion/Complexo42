@@ -2,7 +2,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(17);
+select plan(19);
 
 create temp table people (name text primary key, id uuid not null unique, email text not null);
 insert into people values
@@ -36,7 +36,8 @@ insert into public.role_assignments (profile_id, role, unit_id) values (pg_temp.
 select ok(not exists (select 1 from unnest(array['insert', 'update', 'delete', 'truncate']) as p(v) where has_table_privilege('authenticated', 'public.badge_images', p.v)), 'ninguém escreve a imagem direto');
 select ok(not has_function_privilege('anon', 'public.set_badge_image(uuid,text)', 'execute')
   and not has_function_privilege('anon', 'public.reserve_badge_image_upload()', 'execute'), 'anon não envia');
-select hasnt_column('public', 'badges', 'icon', 'o ícone de lista fechada saiu');
+-- Expand/contract: o que o app anterior usa continua de pé.
+select has_column('public', 'badges', 'icon', 'a coluna antiga fica até a limpeza');
 
 set local role authenticated;
 select pg_temp.login('ma');
@@ -44,6 +45,8 @@ select throws_ok($$ select public.reserve_badge_image_upload() $$, '42501', null
 select pg_temp.login('reg');
 select lives_ok($$ select public.create_badge(pg_temp.b(), pg_temp.ua(), 'Mutirão', '', pg_temp.img()) $$, 'cria a medalha com a imagem');
 select is((select image_enc from public.badge_images where badge_id = pg_temp.b()), pg_temp.img(), 'a imagem nasce junto');
+select lives_ok($$ select public.create_badge(pg_temp.ua(), 'Pelo app anterior', '', 'trofeu') $$, 'a assinatura de 4 argumentos segue criando, sem imagem');
+select is((select icon from public.badges where name = 'Pelo app anterior'), 'trofeu', 'com o ícone que o app anterior mandou');
 select throws_ok($$ select public.create_badge(gen_random_uuid(), pg_temp.ua(), 'Sem imagem', '', null) $$, '22023', null, 'sem imagem não cria');
 select throws_ok($$ select public.set_badge_image(pg_temp.b(), 'UklGRabc') $$, '22023', null, 'bytes sem a cifra do servidor são recusados');
 select lives_ok($$ select public.set_badge_image(pg_temp.b(), pg_temp.img('C')) $$, 'quem gerencia troca a imagem');
