@@ -1,7 +1,8 @@
 import { createServer, type Server } from "node:http";
 import { expect, test, type BrowserContext, type Page } from "@playwright/test";
-import { instance } from "../config/instance";
-import { uniqueEmail } from "./unique-email";
+import { acceptTermIfAsked } from "./accept-term";
+import { chooseCity } from "./choose-city";
+import { uniqueEmail, uniquePhone } from "./unique-email";
 
 // Caminhos de erro do "Entrar com Google" (#291) contra um Supabase local de verdade, sem falar com o Google. O GoTrue não
 // deixa trocar o endereço do Google, então o teste troca `provider=google` por um provedor FALSO (`keycloak` em
@@ -14,6 +15,8 @@ test.describe.configure({ mode: "serial" });
 /** A porta e o caminho de `[auth.external.keycloak].url` em supabase/config.toml. */
 const FAKE_PORT = 54399;
 const FAKE_PATH = "/realms/falso";
+/** `auth.errors.failed` de config/instance.ts. */
+const FAILED = "Não foi possível entrar. Tente de novo.";
 
 type Identity = { sub: string; email: string; email_verified: boolean };
 
@@ -76,6 +79,12 @@ const comeBack = (params: Record<string, string>) => hop(`${API}/auth/v1/callbac
 
 const sessionCookies = async (context: BrowserContext) => (await context.cookies()).filter((c) => /^sb-.+-auth-token(\.\d+)?$/.test(c.name));
 
+/** O que prova que o login deu certo: há sessão e o app leva à primeira tela de quem acabou de chegar. */
+async function expectSignedIn(page: Page): Promise<void> {
+  await expect(page).toHaveURL(/\/termo(\?.*)?$/);
+  expect((await sessionCookies(page.context())).length).toBeGreaterThan(0);
+}
+
 async function expectNoSession(page: Page): Promise<void> {
   expect(await sessionCookies(page.context())).toEqual([]);
   await page.goto("/inicio");
@@ -83,8 +92,9 @@ async function expectNoSession(page: Page): Promise<void> {
 }
 
 async function expectClearFailure(page: Page): Promise<void> {
-  await expect(page).toHaveURL(/\/entrar\?erro=failed$/);
-  await expect(page.getByRole("alert").filter({ hasText: instance.auth.errors.failed })).toBeVisible();
+  // O que vier depois de `#` é do GoTrue e o navegador o carrega pelos redirecionamentos; o servidor não o recebe.
+  await expect(page).toHaveURL(/\/entrar\?erro=failed(#.*)?$/);
+  await expect(page.getByRole("alert").filter({ hasText: FAILED })).toBeVisible();
   await expectNoSession(page);
 }
 
@@ -95,10 +105,18 @@ test("e-mail fora da lista de autorizados: não entra no app, vai para a lista d
   expect(back.pathname).toBe("/auth/callback");
   expect(asked).toContain(`${FAKE_PATH}/protocol/openid-connect/userinfo`);
   await page.goto(back.toString());
-  // Existe sessão (ADR 0008 §1: é com ela que a pessoa baixa ou apaga os dados), mas nenhuma tela do app abre.
+  // Existe sessão (ADR 0008 §1: é com ela que a pessoa baixa ou apaga os dados), mas o app não abre: termo, perfil e espera.
+  await acceptTermIfAsked(page);
+  await expect(page).toHaveURL(/\/perfil$/);
+  await page.getByLabel("Seu nome").fill("Pessoa Fictícia Fora");
+  await page.getByLabel("Seu WhatsApp, com DDD").fill(uniquePhone());
+  await chooseCity(page, "Osasco");
+  await page.getByRole("button", { name: "Salvar meus dados" }).click();
   await expect(page).toHaveURL(/\/espera$/);
-  await page.goto("/inicio");
-  await expect(page).toHaveURL(/\/espera$/);
+  for (const path of ["/inicio", "/casa", "/perfil/contato"]) {
+    await page.goto(path);
+    await expect(page).toHaveURL(/\/espera$/);
+  }
 });
 
 test("cancelar na tela do provedor: volta com mensagem e sem sessão", async ({ page, context }) => {
@@ -116,11 +134,11 @@ test("cancelar na tela do provedor: volta com mensagem e sem sessão", async ({ 
 test("state forjado ou já usado: o GoTrue recusa, não chama o provedor e não nasce sessão", async ({ page, context }) => {
   const used = await start(context);
   expect((await comeBack({ state: used, code: encode(person()) })).searchParams.has("code")).toBe(true);
-  for (const state of ["state-forjado", used]) {
+  for (const [state, reason] of [["state-forjado", "bad_oauth_state"], [used, "flow_state_already_used"]] as const) {
     const calls = asked.length;
     const back = await comeBack({ state, code: encode(person()) });
     expect(back.searchParams.has("code")).toBe(false);
-    expect(back.searchParams.get("error")).toBeTruthy();
+    expect(back.searchParams.get("error_code")).toBe(reason);
     expect(asked).toHaveLength(calls);
     // Sem `state` válido o GoTrue não sabe de onde a pessoa veio: manda para o endereço do site, e o app não abre sessão.
     await page.goto(`${back.pathname}${back.search}`);
@@ -135,7 +153,7 @@ test("code reutilizado: o segundo uso não abre sessão, nem com o mesmo verific
   const back = await comeBack({ state, code: encode(person()) });
   const page = await first.newPage();
   await page.goto(back.toString());
-  await expect(page).toHaveURL(/\/espera$/);
+  await expectSignedIn(page);
   await first.close();
 
   const second = await browser.newContext();
@@ -178,7 +196,7 @@ test("redirect fora da allowlist: nem o GoTrue nem o app mandam a pessoa para fo
   const nextBack = await comeBack({ state: nextState, code: encode(person()) });
   expect(nextBack.origin).toBe(app.origin);
   await page.goto(nextBack.toString());
-  await expect(page).toHaveURL(/\/espera$/);
+  await expectSignedIn(page);
   expect(new URL(page.url()).origin).toBe(app.origin);
 });
 
