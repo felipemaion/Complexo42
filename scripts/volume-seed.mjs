@@ -361,7 +361,7 @@ commit;
  * contatos e vínculos). A trilha das missões é só-inserção: o gatilho é desligado e religado na mesma transação, o que só o
  * dono da tabela faz, e este script só roda no banco local.
  * A garantia real de que isso não alcança um servidor é a trava de só-local (`assertLocalTarget`), chamada antes pelo
- * script: não reutilize este SQL fora dele.
+ * script: não reutilize este SQL fora dele (a exceção é o spec do volume, que roda no contêiner do banco local ou do CI).
  */
 export function cleanSql() {
   return `begin;
