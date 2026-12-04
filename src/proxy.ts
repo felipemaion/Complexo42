@@ -4,6 +4,7 @@ import { getAuthConfig } from "@/server/auth/config";
 import { isExpiredSession } from "@/server/auth/errors";
 import { cookieFromQuery } from "@/server/auth/magic-link-cookie";
 import { CONFIRM_PATH, decideRoute, isPublicPath, LOGIN_PATH, needsNoStore } from "@/server/auth/routes";
+import { DISALLOW_ALL_ROBOTS, isTestEnvironment, NOINDEX } from "@/server/test-environment";
 import { buildCsp, CSP_HEADER, CSP_REPORT_ONLY_HEADER, cspHeaderName, newNonce, NONCE_HEADER } from "@/server/csp";
 
 const isProviderError = (path: string, params: URLSearchParams): boolean =>
@@ -25,6 +26,17 @@ function authOriginForCsp(config: ReturnType<typeof getAuthConfig>): { authOrigi
 }
 
 export async function proxy(request: NextRequest): Promise<NextResponse> {
+  if (!isTestEnvironment()) return handle(request);
+  // Ambiente de testes (#82): o robots.txt sai aqui, sem login, e nenhuma resposta é indexável.
+  const response =
+    request.nextUrl.pathname === "/robots.txt"
+      ? new NextResponse(DISALLOW_ALL_ROBOTS, { headers: { "Content-Type": "text/plain; charset=utf-8" } })
+      : await handle(request);
+  response.headers.set("X-Robots-Tag", NOINDEX);
+  return response;
+}
+
+async function handle(request: NextRequest): Promise<NextResponse> {
   const config = getAuthConfig();
   const pending: CookieToSet[] = [];
   const extraHeaders: Record<string, string> = {};
