@@ -13,6 +13,7 @@ type VolumeLib = {
   buildVolumePerson(index: number, catalog: Catalog, seed: number): unknown;
   catalogSql: Record<"municipalities" | "skills" | "houses" | "teams" | "districts", string>;
   cleanSql(): string;
+  teamWorkSql(): string;
 };
 const volumeScript = "../scripts/volume-seed.mjs";
 const loadVolume = () => import(volumeScript) as Promise<VolumeLib>;
@@ -57,16 +58,18 @@ async function readCatalog(): Promise<Catalog> {
 }
 
 async function load(catalog: Catalog) {
-  const { batchRanges, buildBatchSql, buildVolumePerson } = await loadVolume();
+  const { batchRanges, buildBatchSql, buildVolumePerson, teamWorkSql } = await loadVolume();
   const consentVersion = /\bversion:\s*"([A-Za-z0-9._-]{1,32})"/.exec(readFileSync(new URL("../config/consent.ts", import.meta.url), "utf8"))?.[1];
   if (!consentVersion) throw new Error("não achei a versão do termo em config/consent.ts");
   for (const [from, to] of batchRanges(COUNT, 1000)) {
     const people = Array.from({ length: to - from + 1 }, (_, k) => buildVolumePerson(from + k, catalog, 1));
     psql([], await buildBatchSql(people, { crypto, consentVersion }));
   }
+  psql([], teamWorkSql());
 }
 
 const volumeIds = "(select id from auth.users where email like 'vol-%@exemplo.invalid')";
+const volumeMissions = "id::text like '5eed0001-%'";
 function snapshot() {
   return {
     accounts: query(volumeAccounts),
@@ -76,6 +79,9 @@ function snapshot() {
     skills: query(`select count(*) from public.profile_skills where profile_id in ${volumeIds}`),
     houses: query(`select count(*) from public.house_members where profile_id in ${volumeIds}`),
     members: query(`select count(*) from public.unit_members where profile_id in ${volumeIds}`),
+    missions: query(`select count(*) from public.team_missions where ${volumeMissions}`),
+    tasks: query("select count(*) from public.team_tasks where mission_id::text like '5eed0001-%'"),
+    events: query("select count(*) from public.team_task_events where mission_id::text like '5eed0001-%'"),
   };
 }
 
@@ -113,6 +119,20 @@ test("carrega 2.000 perfis completos, cada um com 1 a 8 habilidades, casa aceita
   expect(query(`select count(*) from public.profiles where id in ${volumeIds} and municipality_code = 3550308 and district_code is null`)).toBe("0");
 });
 
+test("as equipes do volume têm missões, tarefas e trilha coerentes", async () => {
+  const counts = snapshot();
+  expect(counts.tasks).toBe(String(COUNT));
+  expect(Number(counts.missions)).toBeGreaterThanOrEqual(COUNT / 20);
+  expect(Number(counts.events)).toBeGreaterThan(COUNT);
+  // Responsável é sempre membro da equipe da tarefa.
+  expect(query("select count(*) from public.team_tasks as k where k.mission_id::text like '5eed0001-%' and k.assignee_id is not null and not exists (select 1 from public.unit_members as m where m.unit_id = k.unit_id and m.profile_id = k.assignee_id and m.left_at is null)")).toBe("0");
+  // Há missão concluída, e nenhuma delas tem tarefa em aberto.
+  expect(Number(query(`select count(*) from public.team_missions where ${volumeMissions} and status = 'completed'`))).toBeGreaterThan(0);
+  expect(query("select count(*) from public.team_tasks as k join public.team_missions as t on t.id = k.mission_id where t.id::text like '5eed0001-%' and t.status = 'completed' and k.status not in ('approved', 'cancelled')")).toBe("0");
+  // A evidência de cada tarefa aprovada está na trilha.
+  expect(query("select count(*) from public.team_tasks as k where k.mission_id::text like '5eed0001-%' and k.status = 'approved' and not exists (select 1 from public.team_task_events as e where e.task_id = k.id and e.event = 'task_approved')")).toBe("0");
+});
+
 test("rodar de novo não duplica nada", async () => {
   test.setTimeout(240_000);
   const before = snapshot();
@@ -147,5 +167,7 @@ test("a linha de base de desempenho mede as consultas nos quatro papéis e não 
 
 test("--clean apaga só o volume e deixa zero", async () => {
   psql(["-c", (await loadVolume()).cleanSql()]);
-  expect(snapshot()).toEqual({ accounts: "0", profiles: "0", contacts: "0", consents: "0", skills: "0", houses: "0", members: "0" });
+  expect(snapshot()).toEqual({ accounts: "0", profiles: "0", contacts: "0", consents: "0", skills: "0", houses: "0", members: "0", missions: "0", tasks: "0", events: "0" });
+  // A trilha volta a ser só-inserção depois da limpeza.
+  expect(query("select tgenabled from pg_trigger where tgname = 'team_task_events_append_only'")).toBe("O");
 });

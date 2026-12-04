@@ -680,6 +680,21 @@ processo com o **nome** da variável no log, nunca o valor.
 > `REQUIRED_IN_PRODUCTION` do `env.ts` (`scripts/check-env-compose.py`), para
 > as duas não divergirem em silêncio.
 >
+> **Terceiro preflight: o compose do app do servidor segue o da versão?** (#286)
+> O `docker-compose.app.yml` do servidor (`COMPOSE_APP`) é cópia instalada e **o
+> deploy não o sincroniza**. O deploy resolve com o mesmo env o arquivo do
+> servidor e o que viaja na imagem e, se diferirem, registra um `ALERTA` com os
+> caminhos — `falta no servidor: environment.NOME`, `diferente: mem_limit`, `so no
+> servidor: labels` —, **nunca os valores**. Não barra: o ambiente pode divergir de
+> propósito. Alerta que não é ajuste próprio pede atualizar o arquivo do servidor à
+> mão (com cópia de segurança) e implantar de novo. `ALERTA: o compose do app NAO
+> foi conferido` quer dizer que a imagem não o traz ou que ele não resolveu.
+> **Reinstale o `deploy.sh` no servidor ANTES de implantar a primeira imagem com
+> o compose do app:** o `deploy.sh` anterior recusa a imagem ("arquivo fora da
+> lista de infra"). O novo aceita imagem antiga, só avisando que não conferiu.
+> Depois de existirem imagens com o compose do app, não reinstale um `deploy.sh`
+> anterior ao #478, porque ele recusaria essas imagens.
+>
 > **O `QUESTIONNAIRE_SIGNING_KEY` foi gerado e instalado no `secrets/env` do
 > staging em 2026-11-28**, junto com a mesma chave em `app.server_secrets`
 > (ADR 0014 exige as duas pontas), e **entrou nas obrigatórias** (#290) quando a
@@ -1391,6 +1406,9 @@ for f in deploy.sh migra.sh bootstrap-coordenacao.sh email-hmac.mjs questionario
   printf '%-26s instalado=%s  main=%s  %s\n' "$f" "$inst" "$main" "$e"
 done
 ```
+
+> O compose do app (`COMPOSE_APP`) fica fora deste `md5`, porque pode ter ajuste
+> do ambiente: quem o confere é o próprio deploy (terceiro preflight, #286).
 
 > **Arquivo que ainda não foi instalado faz o `md5sum` falhar**, e a linha sai
 > vazia em vez de dizer o que houve. Num servidor que nunca precisou do
