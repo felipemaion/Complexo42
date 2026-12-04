@@ -105,7 +105,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { persist-credentials: false }
       - uses: supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13 # v3.2.0
-        with: { version: 3.2.0 }
+        with: { version: 3.4.0 }
       # Em segundo plano, enquanto o npm e o navegador instalam. Fica de fora só o que nenhum
       # spec usa; o Mailpit fica (os specs leem o link mágico nele). Migrations + seed na subida.
       # As portas do Supabase (54320-54329) caem na faixa efêmera do Linux (32768-60999): uma conexão de
@@ -278,7 +278,7 @@ jobs:
       - if: steps.detect.outputs.present == 'true'
         uses: supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13 # v3.2.0
         # Mesma versão da devDependency `supabase` no package.json.
-        with: { version: 3.2.0 }
+        with: { version: 3.4.0 }
       # Mesma reserva do job "E2E com banco" (#435): as portas do Supabase fora da faixa efêmera.
       - if: steps.detect.outputs.present == 'true'
         run: |
