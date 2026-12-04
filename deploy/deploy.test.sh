@@ -1007,7 +1007,7 @@ verifica "procura o container pelos labels de projeto e servico" $r
 grep -q "inspect -f .* cid123" "$STUB_CHAMADAS" && r=0 || r=1; verifica "e inspeciona o container achado" $r
 [ "$(rmis | sort)" = "$(printf 'rmi %s\nrmi %s' "$VELHA1" "$VELHA2")" ] && r=0 || r=1
 verifica "a limpeza poupa a anterior achada assim" $r
-STUB_SMOKE=falha_sempre roda "$DIG"
+STUB_SMOKE=falha_primeiro STUB_FALHAS=3 roda "$DIG"
 tail -1 "$LOG" | grep -q "resultado=rollback_ok=$ANT" && r=0 || r=1
 verifica "a volta atras encontra a anterior e sobe ela" $r
 grep -q "APP_IMAGEM=$ANT compose.*up -d" "$STUB_CHAMADAS" && r=0 || r=1; verifica "com APP_IMAGEM = a anterior" $r
