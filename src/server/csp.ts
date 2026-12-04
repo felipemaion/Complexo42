@@ -15,8 +15,9 @@ const TURNSTILE_ORIGIN = "https://challenges.cloudflare.com";
 // Login com Google (#465): o GoTrue manda o navegador para cá. Única origem de fora no form-action.
 const GOOGLE_AUTH_ORIGIN = "https://accounts.google.com";
 
-// Origem pura (esquema, host e porta): nada de caminho, curinga, espaço ou ';' que abra outra diretiva.
-const ORIGIN_FORMAT = /^https?:\/\/[A-Za-z0-9.-]+(:\d{1,5})?$/;
+// Origem pura (esquema, host e porta): nada de caminho, curinga, espaço ou ';' que abra outra diretiva. O host
+// pode ser IPv6 entre colchetes ou ter _ (nome de serviço do Docker, ex.: supabase_kong).
+const ORIGIN_FORMAT = /^https?:\/\/(\[[0-9A-Fa-f:.]+\]|[A-Za-z0-9._-]+)(:\d{1,5})?$/;
 
 // Mesmo formato que o Next aceita ao ler o nonce: nada de aspas, espaço ou ';' que abra outra diretiva.
 const NONCE_FORMAT = /^[A-Za-z0-9+/_-]+={0,2}$/;
@@ -38,9 +39,16 @@ export function cspHeaderName(reportOnly: boolean): string {
   return reportOnly ? CSP_REPORT_ONLY_HEADER : CSP_HEADER;
 }
 
-export function buildCsp({ nonce, isDev, isHttps, authOrigin }: CspOptions): string {
+export function buildCsp({ nonce, isDev, isHttps, authOrigin: pedida }: CspOptions): string {
   if (!NONCE_FORMAT.test(nonce)) throw new Error("csp_nonce_invalid");
-  if (authOrigin !== undefined && !ORIGIN_FORMAT.test(authOrigin)) throw new Error("csp_auth_origin_invalid");
+  let authOrigin = pedida;
+  if (authOrigin !== undefined && !ORIGIN_FORMAT.test(authOrigin)) {
+    // Fora de desenvolvimento, configuração errada falha alto. Em desenvolvimento, a página abre sem a origem do
+    // Auth no form-action (o login com Google fica barrado) e o erro aparece no console do servidor.
+    if (!isDev) throw new Error("csp_auth_origin_invalid");
+    console.error("csp_auth_origin_invalid: origem do Auth público ignorada no form-action", JSON.stringify(authOrigin));
+    authOrigin = undefined;
+  }
   const scripts = [
     "'self'",
     `'nonce-${nonce}'`,
