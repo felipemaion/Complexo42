@@ -1,14 +1,17 @@
 #!/usr/bin/env bash
 # Heap estável sob carga (#500): roda a imagem do app com a sonda (scripts/heap-probe.mjs), faz RODADAS de N requisições a
-# uma página logada e, depois de cada rodada, lê o heap que sobra após o GC. Reprova se o heap ainda cresce entre a 2ª e a
-# última rodada (vazamento) ou se o container morre (falta de heap). Só no Supabase LOCAL, com o volume do
+# uma página logada e, depois de cada rodada, lê o heap que sobra após o GC. A 1ª rodada é aquecimento. Reprova se a
+# MEDIANA das outras passa do teto (requisições presas), se o fim sobe em relação ao começo (vazamento) ou se o container
+# morre (falta de heap). Mediana, e não a última rodada: o GC oscila ~20 MB entre rodadas. Só no Supabase LOCAL, com o volume do
 # `npm run db:seed-volume`: o problema só aparece com dados (o "Staging de mentira" tem 2 pessoas).
 #
 # Uso: IMAGEM=<imagem> ENV_FILE=<env do app> COOKIE_FILE=<cookie da sessão de teste> scripts/heap-check.sh
-#   Opcionais: PAGINA (/inicio), N (500 por rodada), RODADAS (4), CONEXOES (25), CPUS (0.5), MEMORIA (384m),
-#   FOLGA_MB (10: quanto a última rodada pode passar o maior heap das anteriores), TETO_MB (120: heap máximo depois do GC), PORTA (3945).
-# Medido no #500, com 500 mil perfis: antes da correção, o heap depois do GC parava em ~142 MB (respostas e chaves da
-# deduplicação de fetch do Next presas); depois, em ~89 MB.
+#   Opcionais: PAGINA (/inicio), N (1000 por rodada), RODADAS (6), CONEXOES (25), CPUS (0.5), MEMORIA (384m),
+#   TETO_MB (155: mediana máxima do heap depois do GC), FOLGA_MB (30: quanto a mediana das 2 últimas rodadas pode passar a
+#   da 2ª e 3ª), PORTA (3945).
+# Calibrado no #500, com 500 mil perfis, 6 rodadas de 1000 e 25 conexões: antes da correção, 182 a 216 MB depois do GC
+# (respostas e chaves da deduplicação de fetch do Next presas; medianas 193 e 202); depois, 108 a 134 MB (medianas 114 e 131).
+# O teto de 155 fica no meio, com ~20 MB de folga para cada lado. Com menos carga as duas versões se aproximam (500 por rodada: ~100 a 120 contra ~80 a 100).
 # O ENV_FILE é o de um app de teste (chaves de teste; SUPABASE_URL apontando para o Supabase local, visto de dentro do
 # container). O COOKIE_FILE tem a linha `sb-app-auth-token=...` de uma SESSÃO DESCARTÁVEL de uma conta FICTÍCIA, criada só
 # para isto no banco local: o cookie é a sessão inteira (quem o tem entra como aquela conta). Ele só é lido de arquivo,
@@ -17,8 +20,8 @@
 set -euo pipefail
 
 : "${IMAGEM:?defina IMAGEM}" "${ENV_FILE:?defina ENV_FILE}" "${COOKIE_FILE:?defina COOKIE_FILE}"
-PAGINA=${PAGINA:-/inicio}; N=${N:-500}; RODADAS=${RODADAS:-4}; CONEXOES=${CONEXOES:-25}
-CPUS=${CPUS:-0.5}; MEMORIA=${MEMORIA:-384m}; FOLGA_MB=${FOLGA_MB:-10}; TETO_MB=${TETO_MB:-120}; PORTA=${PORTA:-3945}
+PAGINA=${PAGINA:-/inicio}; N=${N:-1000}; RODADAS=${RODADAS:-6}; CONEXOES=${CONEXOES:-25}
+CPUS=${CPUS:-0.5}; MEMORIA=${MEMORIA:-384m}; FOLGA_MB=${FOLGA_MB:-30}; TETO_MB=${TETO_MB:-155}; PORTA=${PORTA:-3945}
 RAIZ=$(cd "$(dirname "$0")/.." && pwd)
 NOME=c42-heap-check-$$
 trap 'docker rm -f "$NOME" > /dev/null 2>&1 || true' EXIT
@@ -60,17 +63,16 @@ for r in $(seq 1 "$RODADAS"); do
   echo "rodada $r: $((r * N)) requisições, heap depois do GC ${heaps[$((r - 1))]} MB"
 done
 
-ultimo=${heaps[$((RODADAS - 1))]}
-[ "$RODADAS" -ge 3 ] || { echo "ERRO: use RODADAS de 3 para cima (a 1ª é aquecimento)"; exit 2; }
+[ "$RODADAS" -ge 5 ] || { echo "ERRO: use RODADAS de 5 para cima (a 1ª é aquecimento; a subida compara começo e fim)"; exit 2; }
 for h in "${heaps[@]}"; do [ "$h" != "?" ] || { echo "ERRO: a sonda não registrou o GC"; exit 1; }; done
-# Vazamento: a última rodada passa do MAIOR heap das anteriores (o GC oscila uns MB entre rodadas; vazamento sobe sempre).
-anterior=0
-for i in $(seq 0 $((RODADAS - 2))); do [ "${heaps[$i]}" -gt "$anterior" ] && anterior=${heaps[$i]}; done
-subida=$(( ultimo - anterior ))
-if [ "$subida" -gt "$FOLGA_MB" ]; then
-  echo "ERRO: o heap da última rodada passou o maior das anteriores em ${subida} MB (folga ${FOLGA_MB} MB): vazamento"; exit 1
+mediana() { printf '%s\n' "$@" | sort -n | awk '{v[NR]=$1} END {print (NR % 2) ? v[(NR+1)/2] : int((v[NR/2] + v[NR/2+1]) / 2)}'; }
+med=$(mediana "${heaps[@]:1}")
+comeco=$(mediana "${heaps[1]}" "${heaps[2]}")
+fim=$(mediana "${heaps[$((RODADAS - 2))]}" "${heaps[$((RODADAS - 1))]}")
+if [ "$med" -gt "$TETO_MB" ]; then
+  echo "ERRO: a mediana do heap depois do GC é ${med} MB (teto ${TETO_MB} MB): algo prende dados das requisições"; exit 1
 fi
-if [ "$ultimo" -gt "$TETO_MB" ]; then
-  echo "ERRO: depois do GC sobram ${ultimo} MB de heap (teto ${TETO_MB} MB): algo prende dados das requisições"; exit 1
+if [ $(( fim - comeco )) -gt "$FOLGA_MB" ]; then
+  echo "ERRO: o heap subiu de ${comeco} para ${fim} MB entre o começo e o fim (folga ${FOLGA_MB} MB): vazamento"; exit 1
 fi
-echo "ok: heap estável (${heaps[*]} MB depois do GC, por rodada; $((RODADAS * N)) requisições, $CONEXOES conexões)"
+echo "ok: heap estável (mediana ${med} MB; ${heaps[*]} MB depois do GC, por rodada; $((RODADAS * N)) requisições, $CONEXOES conexões)"
