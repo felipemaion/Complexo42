@@ -174,6 +174,11 @@ describe("scripts/zap-avalia.sh", () => {
 });
 
 describe("security/zap-excecoes.tsv", () => {
+  it("COEP fica de fora com justificativa (Turnstile)", () => {
+    const linha = readFileSync("security/zap-excecoes.tsv", "utf8").split("\n").find((l) => l.startsWith("90004-2\t"));
+    expect(linha).toMatch(/Turnstile/);
+  });
+
   it("sem a exceção do form-action, fechada pela #465", () => {
     expect(readFileSync("security/zap-excecoes.tsv", "utf8")).not.toMatch(/^10055-13\t/m);
   });

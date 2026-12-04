@@ -497,7 +497,7 @@ PostgREST põem sozinhos (os dois liberam qualquer origem). Mudou o `kong.yml` o
 
 O que o repositório confere sozinho (`scripts/check-headers.sh <url>`, no staging
 de mentira e depois do deploy): CSP com nonce e `form-action` só na cadeia do login
-com Google (#465), `Permissions-Policy`, `Cross-Origin-Resource-Policy: same-origin`, HSTS, os
+com Google (#465), `Permissions-Policy`, `Cross-Origin-Resource-Policy` e `Cross-Origin-Opener-Policy` `same-origin` (sem COEP, pelo Turnstile), HSTS, os
 cookies (`HttpOnly`, `SameSite=Lax`, `Secure`), nenhum CORS em `/auth/v1` e
 nenhum 200 em `/.env`, `/.git`, `/wp-*` e `/phpmyadmin`. No app, os limites das
 ações sensíveis estão no banco: ver contato (pessoas por hora), exportar (5 por

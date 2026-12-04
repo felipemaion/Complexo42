@@ -45,6 +45,16 @@ describe("cabeçalhos de segurança", () => {
 
   // #465: nenhum outro site embute recurso do app (imagem, script, fonte) por <img>/<script> sem CORS. O ZAP
   // apontava o 90004. Não afeta o que o app carrega de fora (o Turnstile segue com o CORP da Cloudflare).
+  // Janela do app fora do grupo de contexto de quem a abriu (ZAP 90004-3). Iframe (Turnstile) e navegação (Google)
+  // não dependem de window.opener.
+  it("isolam a janela do app de outras origens (Cross-Origin-Opener-Policy)", async () => {
+    expect((await headersOfAllRoutes())["Cross-Origin-Opener-Policy"]).toBe("same-origin");
+  });
+
+  it("não exigem COEP: o iframe e o script do Turnstile não mandam CORP (exceção 90004-2 do ZAP)", async () => {
+    expect((await headersOfAllRoutes())["Cross-Origin-Embedder-Policy"]).toBeUndefined();
+  });
+
   it("só o próprio site carrega recursos do app (Cross-Origin-Resource-Policy)", async () => {
     expect((await headersOfAllRoutes())["Cross-Origin-Resource-Policy"]).toBe("same-origin");
   });

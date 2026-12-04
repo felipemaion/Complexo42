@@ -59,6 +59,7 @@ confere x-content-type-options nosniff
 confere x-frame-options DENY
 confere referrer-policy strict-origin-when-cross-origin
 confere cross-origin-resource-policy same-origin
+confere cross-origin-opener-policy same-origin
 permissoes=$(printf '%s\n' "$pagina" | valor permissions-policy)
 for p in "camera=()" "microphone=()" "geolocation=()"; do
   case "$permissoes" in *"$p"*) ok "Permissions-Policy tem $p" ;; *) erro "Permissions-Policy sem $p" ;; esac
