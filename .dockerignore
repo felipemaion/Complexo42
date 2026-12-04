@@ -41,10 +41,8 @@ deploy/questionario-banco.sh
 deploy/restore-test.sh
 deploy/senhas-papeis.sh
 deploy/vigia.sh
-# O compose do APP tambem fica fora: e o arquivo que o proprio deploy.sh usa
-# para subir o container. Sincroniza-lo no meio de um deploy seria trocar o
-# chao enquanto se anda nele; entra em issue propria se fizer falta.
-deploy/docker-compose.app.yml
+# O compose do APP entra, mas NAO e sincronizado: o deploy so o le para avisar
+# quando o do servidor difere (#286, SO_LEITURA_NA_IMAGEM no deploy.sh).
 docs
 scripts
 tests
