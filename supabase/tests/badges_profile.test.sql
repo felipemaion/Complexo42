@@ -15,6 +15,7 @@ insert into people values
   ('wl',    '00000000-0000-0000-0000-0000000000c5', 'wl@exemplo.org'),    -- na espera
   ('susp',  '00000000-0000-0000-0000-0000000000c6', 'susp@exemplo.org');  -- recebe e depois é suspensa
 insert into auth.users (id, email) select id, email from people;
+create function pg_temp.img(p text default 'B') returns text language sql immutable as $$ select 'v1.AAAAAAAAAAAAAAAA.' || repeat(p, 22) $$;
 create function pg_temp.person(p_name text) returns uuid language sql stable as $$ select id from people where name = p_name $$;
 create function pg_temp.login(p_name text) returns void language sql as $$
   select set_config('request.jwt.claims', json_build_object('sub', pg_temp.person(p_name), 'role', 'authenticated')::text, true);
@@ -49,8 +50,8 @@ select ok(not has_function_privilege('anon', 'public.public_profile_badges(uuid)
 
 set local role authenticated;
 select pg_temp.login('reg');
-select set_config('t.b1', public.create_badge(pg_temp.ua(), 'Mutirão', 'Ajudou', 'estrela')::text, true);
-select set_config('t.b2', public.create_badge(pg_temp.ua(), 'Tribuna', '', 'megafone')::text, true);
+select set_config('t.b1', public.create_badge(gen_random_uuid(), pg_temp.ua(), 'Mutirão', 'Ajudou', pg_temp.img())::text, true);
+select set_config('t.b2', public.create_badge(gen_random_uuid(), pg_temp.ua(), 'Tribuna', '', pg_temp.img())::text, true);
 select pg_temp.login('nat');
 select set_config('t.a1', public.grant_badge(current_setting('t.b1')::uuid, pg_temp.person('ma'), 'Organizou o mutirão')::text, true);
 select set_config('t.a2', public.grant_badge(current_setting('t.b2')::uuid, pg_temp.person('ma'), 'Falou bem')::text, true);

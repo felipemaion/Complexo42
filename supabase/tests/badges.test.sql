@@ -17,6 +17,7 @@ insert into people values
   ('lead',  '00000000-0000-0000-0000-0000000000c8', 'lead@exemplo.org'),  -- líder (member_role) na A
   ('ma2',   '00000000-0000-0000-0000-0000000000c9', 'ma2@exemplo.org');   -- outro membro da A
 insert into auth.users (id, email) select id, email from people;
+create function pg_temp.img(p text default 'B') returns text language sql immutable as $$ select 'v1.AAAAAAAAAAAAAAAA.' || repeat(p, 22) $$;
 create function pg_temp.person(p_name text) returns uuid language sql stable as $$ select id from people where name = p_name $$;
 create function pg_temp.login(p_name text) returns void language sql as $$
   select set_config('request.jwt.claims', json_build_object('sub', pg_temp.person(p_name), 'role', 'authenticated')::text, true);
@@ -99,7 +100,7 @@ select ok((select bool_and(relrowsecurity) from pg_class where oid in ('public.b
 select ok(not exists (select 1 from unnest(array['public.badges', 'public.profile_badges']) as t(n), unnest(array['insert', 'update', 'delete', 'truncate']) as p(v) where has_table_privilege('authenticated', t.n, p.v)), 'ninguém escreve direto');
 select ok(not has_column_privilege('authenticated', 'public.badges', 'created_by', 'select') and not has_column_privilege('authenticated', 'public.badges', 'last_seq', 'select'), 'autor e contador fora da leitura');
 select ok(not has_column_privilege('authenticated', 'public.profile_badges', 'awarded_by', 'select') and not has_column_privilege('authenticated', 'public.profile_badges', 'revoked_by', 'select'), 'quem concedeu e quem revogou fora da leitura');
-select ok(not has_function_privilege('anon', 'public.create_badge(uuid,text,text,text)', 'execute')
+select ok(not has_function_privilege('anon', 'public.create_badge(uuid,uuid,text,text,text)', 'execute')
   and not has_function_privilege('anon', 'public.grant_badge(uuid,uuid,text)', 'execute')
   and not has_function_privilege('anon', 'public.revoke_badge(uuid,text)', 'execute'), 'anon não cria, não concede, não revoga');
 
@@ -108,21 +109,21 @@ select ok(not has_function_privilege('anon', 'public.create_badge(uuid,text,text
 -- ---------------------------------------------------------------------------------------
 set local role authenticated;
 select pg_temp.login('ma');
-select throws_ok($$ select public.create_badge(pg_temp.ua(), 'Falar na tribuna', '', 'estrela') $$, '42501', null, 'membro comum NÃO cria');
+select throws_ok($$ select public.create_badge(gen_random_uuid(), pg_temp.ua(), 'Falar na tribuna', '', pg_temp.img()) $$, '42501', null, 'membro comum NÃO cria');
 select pg_temp.login('lead');
-select throws_ok($$ select public.create_badge(pg_temp.ua(), 'Falar na tribuna', '', 'estrela') $$, '42501', null, 'líder de equipe NÃO cria (por enquanto)');
+select throws_ok($$ select public.create_badge(gen_random_uuid(), pg_temp.ua(), 'Falar na tribuna', '', pg_temp.img()) $$, '42501', null, 'líder de equipe NÃO cria (por enquanto)');
 select pg_temp.login('reg');
-select throws_ok($$ select public.create_badge(pg_temp.ub(), 'Da irmã', '', 'estrela') $$, '42501', null, 'gestor da A NÃO cria na B');
-select throws_ok($$ select public.create_badge(pg_temp.root(), 'Nacional', '', 'estrela') $$, '42501', null, 'gestor da A NÃO cria acima');
-select throws_ok($$ select public.create_badge('00000000-0000-0000-0000-00000000ffff', 'Nada', '', 'estrela') $$, '42501', null, 'unidade inexistente responde igual a fora do escopo');
-select throws_ok($$ select public.create_badge(pg_temp.ua(), 'x', '', 'estrela') $$, '22023', null, 'nome curto');
-select throws_ok($$ select public.create_badge(pg_temp.ua(), 'Com <b>', '', 'estrela') $$, '22023', null, 'nome sem HTML');
-select throws_ok($$ select public.create_badge(pg_temp.ua(), 'Ícone', '', 'foguete') $$, '22023', null, 'ícone fora da lista');
+select throws_ok($$ select public.create_badge(gen_random_uuid(), pg_temp.ub(), 'Da irmã', '', pg_temp.img()) $$, '42501', null, 'gestor da A NÃO cria na B');
+select throws_ok($$ select public.create_badge(gen_random_uuid(), pg_temp.root(), 'Nacional', '', pg_temp.img()) $$, '42501', null, 'gestor da A NÃO cria acima');
+select throws_ok($$ select public.create_badge(gen_random_uuid(), '00000000-0000-0000-0000-00000000ffff', 'Nada', '', pg_temp.img()) $$, '42501', null, 'unidade inexistente responde igual a fora do escopo');
+select throws_ok($$ select public.create_badge(gen_random_uuid(), pg_temp.ua(), 'x', '', pg_temp.img()) $$, '22023', null, 'nome curto');
+select throws_ok($$ select public.create_badge(gen_random_uuid(), pg_temp.ua(), 'Com <b>', '', pg_temp.img()) $$, '22023', null, 'nome sem HTML');
+select throws_ok($$ select public.create_badge(gen_random_uuid(), pg_temp.ua(), 'Sem cifra', '', 'iVBORw0KGgo') $$, '22023', null, 'imagem que não passou pela cifra do servidor');
 select pg_temp.login('mon');
-select lives_ok($$ select set_config('t.badge_a', public.create_badge(pg_temp.ua(), '  Falar na tribuna ', 'Falou em plenário.', 'megafone')::text, true) $$, 'monitor da A cria na A');
-select throws_ok($$ select public.create_badge(pg_temp.ua(), 'FALAR NA TRIBUNA', '', 'estrela') $$, '23505', null, 'nome repetido na mesma unidade');
+select lives_ok($$ select set_config('t.badge_a', public.create_badge(gen_random_uuid(), pg_temp.ua(), '  Falar na tribuna ', 'Falou em plenário.', pg_temp.img())::text, true) $$, 'monitor da A cria na A');
+select throws_ok($$ select public.create_badge(gen_random_uuid(), pg_temp.ua(), 'FALAR NA TRIBUNA', '', pg_temp.img()) $$, '23505', null, 'nome repetido na mesma unidade');
 select pg_temp.login('nat');
-select lives_ok($$ select set_config('t.badge_n', public.create_badge(pg_temp.root(), 'Primeiro corte', '', 'camera')::text, true) $$, 'gestor da raiz cria a nacional');
+select lives_ok($$ select set_config('t.badge_n', public.create_badge(gen_random_uuid(), pg_temp.root(), 'Primeiro corte', '', pg_temp.img())::text, true) $$, 'gestor da raiz cria a nacional');
 
 -- ---------------------------------------------------------------------------------------
 -- Quem concede, e a quem

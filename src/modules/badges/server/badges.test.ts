@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
+import { defaultCrop } from "../domain/badge-image";
 import type { HouseClient } from "@/modules/houses";
-import { createBadge, grantBadge, readBadge, readGrantableBadges, readManagedBadges, readMyBadges, readProfileBadges, revokeBadge, saveAwardPrefs } from "./badges";
+import { createBadge, grantBadge, loadBadgeImage, replaceBadgeImage, type ImageDeps, readBadge, readGrantableBadges, readManagedBadges, readMyBadges, readProfileBadges, revokeBadge, saveAwardPrefs } from "./badges";
 
 const ROOT = "11111111-1111-4111-8111-111111111111";
 const STATE = "22222222-2222-4222-8222-222222222222";
@@ -49,10 +50,23 @@ const units = [
   { id: OTHER, name: "Rio", path: "br.rj" },
 ];
 const badgeRows = [
-  { id: BADGE, scope_unit_id: STATE, name: "Mutirão", description: "Ajudou", icon: "estrela" },
-  { id: FOREIGN, scope_unit_id: OTHER, name: "De fora", description: "", icon: "fogo" },
+  { id: BADGE, scope_unit_id: STATE, name: "Mutirão", description: "Ajudou" },
+  { id: FOREIGN, scope_unit_id: OTHER, name: "De fora", description: "" },
 ];
 const managerOfState = { role_assignments: { data: [{ unit: { id: STATE, path: "br.sp" } }] }, units: { data: units }, badges: { data: badgeRows } };
+
+const jpeg = Uint8Array.of(0xff, 0xd8, 0xff, 1);
+const webp = Buffer.from("RIFF0000WEBPdados");
+const upload = { bytes: jpeg, crop: defaultCrop };
+function deps(over: Partial<ImageDeps> = {}): ImageDeps {
+  return {
+    make: async () => ({ ok: true, webp }),
+    encrypt: async (value, context) => `cifrado:${context.rowId}:${value}`,
+    decrypt: async (value) => value.split(":")[2] ?? "",
+    log: { info: () => {}, warn: () => {}, error: () => {} },
+    ...over,
+  };
+}
 
 const errorCases = [
   ["42501", "forbidden"],
@@ -62,23 +76,26 @@ const errorCases = [
 ] as const;
 
 describe("createBadge, grantBadge e revokeBadge", () => {
-  const badge = { unitId: STATE, name: "Mutirão", description: "", icon: "estrela" };
+  const badge = { unitId: STATE, name: "Mutirão", description: "" };
+  const create = (client: HouseClient) => createBadge(client, badge, upload, deps());
 
-  it("chamam só a função do banco certa", async () => {
-    const f = fake({}, { data: BADGE });
-    expect(await createBadge(f.client, badge)).toEqual({ ok: true, id: BADGE });
+  it("chamam só a função do banco certa; a criação reserva a cota e manda a imagem cifrada, presa ao id novo", async () => {
+    const f = fake();
+    const created = await create(f.client);
+    if (!created.ok) throw new Error(created.error);
     expect(await grantBadge(f.client, { badgeId: BADGE, profileId: P1, reason: "Organizou" })).toEqual({ ok: true });
     expect(await revokeBadge(f.client, { awardId: AWARD, reason: "Engano" })).toEqual({ ok: true });
     expect(f.rpcCalls).toEqual([
-      { fn: "create_badge", args: { p_unit: STATE, p_name: "Mutirão", p_description: "", p_icon: "estrela" } },
+      { fn: "reserve_badge_image_upload", args: {} },
+      { fn: "create_badge", args: { p_id: created.id, p_unit: STATE, p_name: "Mutirão", p_description: "", p_image_enc: `cifrado:${created.id}:${webp.toString("base64")}` } },
       { fn: "grant_badge", args: { p_badge: BADGE, p_profile: P1, p_reason: "Organizou" } },
       { fn: "revoke_badge", args: { p_award: AWARD, p_reason: "Engano" } },
     ]);
   });
 
-  it("entrada inválida (sem justificativa, id torto, ícone estranho) nem chega ao banco", async () => {
+  it("entrada inválida (sem justificativa, id torto, nome curto) nem chega ao banco", async () => {
     const f = fake();
-    expect(await createBadge(f.client, { ...badge, icon: "x" })).toEqual({ ok: false, error: "invalid" });
+    expect(await createBadge(f.client, { ...badge, name: "x" }, upload, deps())).toEqual({ ok: false, error: "invalid" });
     expect(await grantBadge(f.client, { badgeId: BADGE, profileId: P1, reason: "" })).toEqual({ ok: false, error: "invalid" });
     expect(await grantBadge(f.client, { badgeId: "x", profileId: P1, reason: "Organizou" })).toEqual({ ok: false, error: "invalid" });
     expect(await revokeBadge(f.client, { awardId: AWARD, reason: "<x>" })).toEqual({ ok: false, error: "invalid" });
@@ -87,13 +104,45 @@ describe("createBadge, grantBadge e revokeBadge", () => {
 
   it.each(errorCases)("erro %s do banco vira %s, sem a mensagem", async (code, error) => {
     const f = fake({}, { error: { code, message: "segredo do banco" } });
-    expect(await createBadge(f.client, badge)).toEqual({ ok: false, error });
+    expect(await create(f.client)).toEqual({ ok: false, error });
     expect(await grantBadge(f.client, { badgeId: BADGE, profileId: P1, reason: "Organizou" })).toEqual({ ok: false, error });
     expect(await revokeBadge(f.client, { awardId: AWARD, reason: "Engano" })).toEqual({ ok: false, error });
   });
+});
 
-  it("criação sem id na resposta é falha", async () => {
-    expect(await createBadge(fake({}, { data: 1 }).client, badge)).toEqual({ ok: false, error: "failed" });
+describe("imagem da medalha (#503)", () => {
+  it("arquivo grande ou que não é imagem não gasta cota; imagem quebrada gasta (reserva antes de converter) e não grava", async () => {
+    const f = fake();
+    expect(await replaceBadgeImage(f.client, BADGE, { ...upload, bytes: new Uint8Array(2 * 1024 * 1024 + 1) }, deps())).toEqual({ ok: false, error: "large" });
+    expect(await replaceBadgeImage(f.client, BADGE, { ...upload, bytes: Uint8Array.of(1, 2, 3) }, deps())).toEqual({ ok: false, error: "type" });
+    expect(f.rpcCalls).toEqual([]);
+    expect(await replaceBadgeImage(f.client, BADGE, upload, deps({ make: async () => ({ ok: false, reason: "unreadable" }) }))).toEqual({ ok: false, error: "unreadable" });
+    expect(f.rpcCalls.map((c) => c.fn)).toEqual(["reserve_badge_image_upload"]);
+  });
+
+  it("cota estourada (PT429): nem converte", async () => {
+    let converted = false;
+    const f = fake({}, { error: { code: "PT429" } });
+    const spy = deps({ make: async () => ((converted = true), { ok: true, webp }) });
+    expect(await replaceBadgeImage(f.client, BADGE, upload, spy)).toEqual({ ok: false, error: "limit" });
+    expect(converted).toBe(false);
+  });
+
+  it("trocar manda a imagem cifrada a set_badge_image", async () => {
+    const f = fake();
+    expect(await replaceBadgeImage(f.client, BADGE, upload, deps())).toEqual({ ok: true });
+    expect(f.rpcCalls[1]).toEqual({ fn: "set_badge_image", args: { p_badge: BADGE, p_image_enc: `cifrado:${BADGE}:${webp.toString("base64")}` } });
+  });
+
+  it("leitura: medalha invisível é nulo; sem imagem ou ilegível é o desenho padrão", async () => {
+    const row = { image_enc: `cifrado:${BADGE}:${webp.toString("base64")}` };
+    const seen = { badges: { data: { id: BADGE } } };
+    expect(await loadBadgeImage(fake({ badges: { data: null } }).client, BADGE, deps())).toBeNull();
+    expect(await loadBadgeImage(fake(seen).client, "x", deps())).toBeNull();
+    expect(await loadBadgeImage(fake({ ...seen, badge_images: { data: row } }).client, BADGE, deps())).toEqual(webp);
+    expect(await loadBadgeImage(fake(seen).client, BADGE, deps())).toBe("default");
+    expect(await loadBadgeImage(fake({ ...seen, badge_images: { data: { image_enc: "cifrado:x:AAAA" } } }).client, BADGE, deps())).toBe("default");
+    await expect(loadBadgeImage(fake({ badges: { error: { code: "x" } } }).client, BADGE, deps())).rejects.toThrow("badge_read_failed");
   });
 });
 
@@ -102,7 +151,7 @@ describe("readManagedBadges", () => {
     const f = fake(managerOfState);
     expect(await readManagedBadges(f.client, ME)).toEqual({
       units: [{ id: STATE, name: "São Paulo" }],
-      badges: [{ id: BADGE, name: "Mutirão", description: "Ajudou", icon: "estrela", unitName: "São Paulo" }],
+      badges: [{ id: BADGE, name: "Mutirão", description: "Ajudou", unitName: "São Paulo" }],
     });
     expect(f.reads[0]?.filters).toContainEqual(["in", "role", ["monitor", "manager"]]);
     expect(f.reads[0]?.filters).toContainEqual(["eq", "profile_id", ME]);
@@ -166,8 +215,8 @@ describe("readGrantableBadges", () => {
 });
 
 describe("medalhas no perfil (#37)", () => {
-  const row = { award_id: AWARD, name: "Mutirão", description: "Ajudou", icon: "estrela", unit_name: "São Paulo", seq: 2, awarded_at: "2026-12-02T10:00:00+00:00", reason: "Organizou" };
-  const medal = { awardId: AWARD, name: "Mutirão", description: "Ajudou", icon: "estrela", unitName: "São Paulo", seq: 2, awardedAt: "2026-12-02T10:00:00+00:00", reason: "Organizou" };
+  const row = { award_id: AWARD, badge_id: BADGE, name: "Mutirão", description: "Ajudou", unit_name: "São Paulo", seq: 2, awarded_at: "2026-12-02T10:00:00+00:00", reason: "Organizou" };
+  const medal = { awardId: AWARD, badgeId: BADGE, name: "Mutirão", description: "Ajudou", unitName: "São Paulo", seq: 2, awardedAt: "2026-12-02T10:00:00+00:00", reason: "Organizou" };
 
   it("o perfil lê só por public_profile_badges; o dono, por my_badges, com a escolha", async () => {
     const f = fake({}, { data: [row] });
@@ -181,7 +230,7 @@ describe("medalhas no perfil (#37)", () => {
 
   it("falha ou resposta torta: nulo (a tela avisa, não diz que não há medalhas)", async () => {
     expect(await readProfileBadges(fake({}, { error: { code: "x" } }).client, P1)).toBeNull();
-    expect(await readProfileBadges(fake({}, { data: [{ ...row, icon: "foguete" }] }).client, P1)).toBeNull();
+    expect(await readProfileBadges(fake({}, { data: [{ ...row, badge_id: "x" }] }).client, P1)).toBeNull();
     expect(await readProfileBadges(fake({}, { data: [row] }).client, "x")).toBeNull();
     expect(await readMyBadges(fake({}, { error: { code: "x" } }).client)).toBeNull();
   });

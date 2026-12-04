@@ -21,6 +21,7 @@ insert into declared values
   ('access_waitlist_hmac', '', ''),
   ('audit_log', '', 'S'),
   ('badges', '', 's'),
+  ('badge_images', '', 's'),
   ('consent_acceptances', '', 'S'),
   ('contact_visibility', '', 'S'),
   ('districts', '', 'S'),
