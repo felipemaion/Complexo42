@@ -234,6 +234,63 @@ test("a líder distribui, o membro entrega, a líder aprova; a recusa volta para
   await expect(manager.getByTestId("new-mission")).toBeVisible();
 });
 
+// Colegas (#29, ADR 0010): a tela da equipe lista os colegas e leva ao perfil, onde "ver contato" mostra só o que cada um
+// liberou para a equipe. Membro de outra equipe: 404 no quadro, nome nenhum e contato recusado na chamada direta.
+test("colegas: o membro vê os colegas e só o contato liberado para a equipe; membro de outra equipe é recusado", async ({ browser }) => {
+  test.setTimeout(240_000);
+  const stamp = Date.now();
+  const root = await createPerson("colegas.raiz");
+  await makeManager(root.id, "br");
+  const ana = await createPerson("colegas.ana", PARENT_PATH, "Ana Líder");
+  const beto = await createPerson("colegas.beto", PARENT_PATH, "Beto Colega");
+  const caio = await createPerson("colegas.caio", PARENT_PATH, "Caio Membro");
+  const fora = await createPerson("colegas.fora", PARENT_PATH, "Fora Outra");
+  const team = async (name: string, members: string[]): Promise<string> => {
+    const created = await rpcAs(root, "create_team", { p_parent: await unitId(PARENT_PATH), p_name: `${name} ${stamp}` });
+    expect(created.ok).toBe(true);
+    const id = (await created.json()) as string;
+    expect((await rpcAs(root, "add_team_members", { p_team: id, p_profiles: members })).ok).toBe(true);
+    return id;
+  };
+  const teamId = await team("Equipe dos colegas", [ana.id, beto.id, caio.id]);
+  await team("Outra equipe", [fora.id]);
+  expect((await rpcAs(root, "set_team_lead", { p_team: teamId, p_profile: ana.id })).ok).toBe(true);
+  // Beto libera o e-mail para a equipe; Ana não libera nada; Fora libera o e-mail para a equipe DELE.
+  expect((await rpcAs(beto, "set_contact_visibility", { p_kind: "email", p_scope: "team" })).ok).toBe(true);
+  expect((await rpcAs(fora, "set_contact_visibility", { p_kind: "email", p_scope: "team" })).ok).toBe(true);
+  const teamUrl = `/tarefas/equipes/${teamId}`;
+
+  const member = await session(browser, caio);
+  await member.goto(teamUrl);
+  const list = member.getByTestId("colleagues");
+  await expect(list.getByTestId("colleague")).toHaveText([/Ana Líder · líder/, /Beto Colega/]);
+  await expect(list).not.toContainText("Caio Membro");
+  // A tela da equipe não carrega contato nenhum: só o link.
+  expect(await member.content()).not.toContain(beto.email);
+  await expectAccessible(member, "colegas da equipe");
+
+  await list.getByRole("link", { name: "Ver perfil e contato: Beto Colega" }).click();
+  await expect(member).toHaveURL(new RegExp(`/pessoas/${beto.id}$`));
+  await expect(member.getByRole("button", { name: "Ver e-mail" })).toBeVisible();
+  await expect(member.getByRole("button", { name: "Ver WhatsApp" })).toHaveCount(0);
+  await member.getByRole("button", { name: "Ver e-mail" }).click();
+  await expect(member.getByText(beto.email)).toBeVisible();
+  await member.goto(`/pessoas/${ana.id}`);
+  await expect(member.getByRole("heading", { name: "Ana Líder" })).toBeVisible();
+  await expect(member.getByRole("button", { name: /^Ver / })).toHaveCount(0);
+  expect((await rpcAs(caio, "view_contact", { p_target: ana.id, p_kind: "email" })).status).toBe(403);
+
+  // Membro de outra equipe: sem quadro, sem nomes e sem o contato liberado para a equipe 1; e vice-versa.
+  const outsider = await session(browser, fora);
+  expect((await outsider.goto(teamUrl))?.status()).toBe(404);
+  expect(await (await rpcAs(fora, "team_roster", { p_team: teamId })).json()).toEqual([]);
+  await outsider.goto(`/pessoas/${beto.id}`);
+  await expect(outsider.getByRole("heading", { name: "Beto Colega" })).toBeVisible();
+  await expect(outsider.getByRole("button", { name: /^Ver / })).toHaveCount(0);
+  expect((await rpcAs(fora, "view_contact", { p_target: beto.id, p_kind: "email" })).status).toBe(403);
+  expect((await rpcAs(caio, "view_contact", { p_target: fora.id, p_kind: "email" })).status).toBe(403);
+});
+
 const column = (page: Page, status: string) => page.getByTestId(`column-${status}`);
 const card = (page: Page, status: string, title: string) => column(page, status).getByTestId("board-task").filter({ hasText: title });
 
