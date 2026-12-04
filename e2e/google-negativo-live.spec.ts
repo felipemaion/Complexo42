@@ -1,5 +1,5 @@
+import { execFileSync } from "node:child_process";
 import { createServer, type Server } from "node:http";
-import { networkInterfaces } from "node:os";
 import { expect, test, type BrowserContext, type Page } from "@playwright/test";
 import { acceptTermIfAsked } from "./accept-term";
 import { chooseCity } from "./choose-city";
@@ -17,8 +17,10 @@ test.describe.configure({ mode: "serial" });
 const FAKE_PORT = 54399;
 const FAKE_PATH = "/realms/falso";
 // Só onde o contêiner do GoTrue alcança, nunca a rede da máquina: no Linux, `host.docker.internal` é o IP da bridge do
-// Docker; no Docker Desktop (sem `docker0`), as conexões chegam em 127.0.0.1.
-const FAKE_HOST = networkInterfaces().docker0?.find((net) => net.family === "IPv4")?.address ?? "127.0.0.1";
+// Docker; no Docker Desktop, as conexões chegam em 127.0.0.1. O endereço vem do Docker: o `os.networkInterfaces()` omite a
+// `docker0` enquanto nenhum contêiner está nela (o Supabase usa a própria rede).
+const bridgeGateway = () => execFileSync("docker", ["network", "inspect", "bridge", "--format", "{{(index .IPAM.Config 0).Gateway}}"], { encoding: "utf8" }).trim();
+const fakeHost = () => (process.platform === "linux" ? bridgeGateway() : "127.0.0.1");
 /** `auth.errors.failed` de config/instance.ts. */
 const FAILED = "Não foi possível entrar. Tente de novo.";
 
@@ -51,7 +53,7 @@ test.beforeAll(async () => {
       return res.writeHead(404).end();
     });
   });
-  await new Promise<void>((resolve) => fake.listen(FAKE_PORT, FAKE_HOST, resolve));
+  await new Promise<void>((resolve) => fake.listen(FAKE_PORT, fakeHost(), resolve));
 });
 test.afterAll(async () => void (await new Promise((resolve) => fake.close(resolve))));
 
@@ -106,7 +108,8 @@ test("e-mail fora da lista de autorizados: não entra no app, vai para a lista d
   const state = await start(context);
   const back = await comeBack({ state, code: encode(identity) });
   expect(back.pathname).toBe("/auth/callback");
-  expect(asked).toContain(`${FAKE_PATH}/protocol/openid-connect/userinfo`);
+  // A mensagem leva o retorno do GoTrue: se ele não alcançar o provedor falso, o motivo aparece no CI.
+  expect(asked, back.search).toContain(`${FAKE_PATH}/protocol/openid-connect/userinfo`);
   await page.goto(back.toString());
   // Existe sessão (ADR 0008 §1: é com ela que a pessoa baixa ou apaga os dados), mas o app não abre: termo, perfil e espera.
   await acceptTermIfAsked(page);
