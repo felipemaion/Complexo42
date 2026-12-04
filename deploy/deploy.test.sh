@@ -35,6 +35,17 @@ case "$*" in
     printf '%s\n' "${STUB_DONO_DB-${STUB_SUPA_PROJ:-}}"
     exit "${STUB_DONO_DB_SAIDA:-0}" ;;
 esac
+# #85: limpeza das imagens antigas. O ID de cada referencia, a lista de imagens e o rmi.
+if [ "$1 $2" = "image inspect" ]; then
+  ref="${!#}"
+  case "$ref" in
+    "$ANTERIOR_PADRAO") [ -n "${STUB_SEM_ID_ANTERIOR:-}" ] && exit 1; echo "$ID_ANTERIOR" ;;
+    *) [ -n "${STUB_SEM_ID_ATUAL:-}" ] && exit 1; echo "$ID_ATUAL" ;;
+  esac
+  exit 0
+fi
+[ "$1 $2" = "image ls" ] && { printf '%s\n' "${STUB_IMAGENS:-}"; exit "${STUB_IMAGE_LS:-0}"; }
+[ "$1" = rmi ] && exit "${STUB_RMI:-0}"
 [ "$1 $2" = "inspect -f" ] && { printf '%s\n' "${STUB_ANTERIOR-$ANTERIOR_PADRAO}"; exit 0; }
 # #282: o processo morre na hora de aplicar -- depois de gravar, antes de o Supabase trocar.
 case "$*" in *"-p ${STUB_SUPA_PROJ:-naoexiste} "*" up -d"*)
@@ -940,6 +951,42 @@ ESQUISITO=${ESQUISITO/SO_DO_SERVIDOR: segredo-do-servidor/pedaco de-segredo-solt
 STUB_CONFIG_RESOLVIDO="$ESQUISITO" STUB_CONFIG_IMAGEM="$REPO" roda "$DIG"
 grep -qF 'so no servidor: environment.?' "$BASE/saida" && r=0 || r=1; verifica "nome que nao e de variavel sai como environment.?" $r
 grep -q 'segredo-solto' "$BASE/saida" "$LOG" && r=1 || r=0; verifica "e o texto dele nao aparece" $r
+
+echo "== limpeza das imagens antigas do app (#85)"
+id() { printf 'sha256:%s' "$(printf "$1%.0s" $(seq 1 64))"; }
+export ID_ATUAL=$(id c) ID_ANTERIOR=$(id 9)
+VELHA1=$(id 1); VELHA2=$(id 2); OUTRA=$(id 3); SMOKE_ID=$(id 4)
+export STUB_IMAGENS="$ID_ATUAL ghcr.io/felipemaion/complexo42
+$ID_ANTERIOR ghcr.io/felipemaion/complexo42
+$VELHA1 ghcr.io/felipemaion/complexo42
+$VELHA2 ghcr.io/felipemaion/complexo42
+$VELHA2 ghcr.io/felipemaion/complexo42
+$OUTRA ghcr.io/felipemaion/complexo42-outro
+$SMOKE_ID docker.io/library/curl"
+rmis() { grep -E '^APP_IMAGEM=[^ ]* rmi ' "$STUB_CHAMADAS" | sed 's/^APP_IMAGEM=[^ ]* //'; }
+roda "$DIG"; verifica "deploy com limpeza sai 0" $?
+[ "$(rmis | sort)" = "$(printf 'rmi %s\nrmi %s' "$VELHA1" "$VELHA2")" ] && r=0 || r=1
+verifica "remove so as antigas do repositorio do app, uma vez cada" $r
+grep -qE " (image|system|container|volume|builder) prune" "$STUB_CHAMADAS" && r=1 || r=0
+verifica "NUNCA roda prune (global ou nao)" $r
+grep -qE " rmi .*(-f|--force)" "$STUB_CHAMADAS" && r=1 || r=0; verifica "rmi sem --force" $r
+grep -q 'limpeza: 2 imagens antigas removidas' "$BASE/saida" && r=0 || r=1; verifica "e diz quantas removeu" $r
+STUB_RMI=1 roda "$DIG"; verifica "rmi que falha (imagem em uso) nao derruba o deploy" $?
+grep -q 'limpeza: nao removi' "$BASE/saida" && r=0 || r=1; verifica "e avisa" $r
+STUB_SEM_ID_ATUAL=1 roda "$DIG"; verifica "sem o ID da imagem atual: deploy segue" $?
+[ -z "$(rmis)" ] && r=0 || r=1; verifica "e nao remove nada" $r
+STUB_SEM_ID_ANTERIOR=1 roda "$DIG"; verifica "anterior sem ID: deploy segue" $?
+[ -z "$(rmis)" ] && r=0 || r=1; verifica "e nao remove nada (a volta atras fica garantida)" $r
+STUB_IMAGE_LS=1 roda "$DIG"; verifica "lista de imagens que falha: deploy segue" $?
+[ -z "$(rmis)" ] && r=0 || r=1; verifica "e nao remove nada" $r
+STUB_IMAGENS="nao-e-id ghcr.io/felipemaion/complexo42" roda "$DIG"
+[ -z "$(rmis)" ] && r=0 || r=1; verifica "linha com ID malformado nao vira rmi" $r
+STUB_ANTERIOR= roda "$DIG"; verifica "sem imagem anterior: deploy segue" $?
+[ "$(rmis | sort)" = "$(printf 'rmi %s\nrmi %s\nrmi %s' "$VELHA1" "$VELHA2" "$ID_ANTERIOR" | sort)" ] && r=0 || r=1
+verifica "sem anterior, mantem so a atual" $r
+STUB_SMOKE=falha_sempre roda "$DIG"
+[ -z "$(rmis)" ] && r=0 || r=1; verifica "deploy que volta atras nao limpa nada" $r
+unset STUB_IMAGENS
 
 echo "== um deploy por vez"
 STUB_FLOCK=1 roda "$DIG"; [ $? = 3 ] && r=0 || r=1

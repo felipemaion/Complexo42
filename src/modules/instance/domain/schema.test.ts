@@ -8,6 +8,7 @@ const valid = {
   colors: { primary: "#000000", secondary: "#FFFFFF" },
   roleLabels: Object.fromEntries(roleKeys.map((k) => [k, `rótulo ${k}`])),
   home: { title: "Título", message: "Mensagem" },
+  testEnvironment: { label: "Aviso", banner: "Faixa" },
   waitlist: { title: "Espera", message: "Mensagem de espera", signOutButton: "Sair" },
   auth: {
     title: "t",

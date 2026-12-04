@@ -359,6 +359,38 @@ imagem_no_ar() {
 
 sobe() { APP_IMAGEM="$1" dc up -d --no-deps app; }   # sem --remove-orphans: apagaria o banco
 
+# Limpeza das imagens antigas do app (#85), depois de um deploy SAUDAVEL. Cada
+# deploy por digest deixa a imagem anterior no disco de uma VPS compartilhada.
+# Mantem a atual e a ANTERIOR (o destino da volta atras) e remove o resto do
+# NOSSO repositorio, por nome exato. Nada de `docker image prune`: ele nao filtra
+# por repositorio (so label e until), e o `-a` apagaria tambem a anterior.
+# Falha fechado: sem o ID da atual ou da anterior, nao remove nada. `rmi` sem
+# --force: imagem em uso por algum container fica. Nada aqui derruba o deploy.
+limpa_imagens() {
+  local atual anterior="" lista id removidas=0 falhas=0
+  atual=$(docker image inspect -f '{{.Id}}' "$IMAGEM_ALVO" 2> /dev/null) || atual=""
+  if [[ ! $atual =~ ^sha256:[0-9a-f]{64}$ ]]; then
+    log "limpeza: sem o ID da imagem atual -- nada removido"; return 0
+  fi
+  if [ -n "$ANTERIOR" ]; then
+    anterior=$(docker image inspect -f '{{.Id}}' "$ANTERIOR" 2> /dev/null) || anterior=""
+    if [[ ! $anterior =~ ^sha256:[0-9a-f]{64}$ ]]; then
+      log "limpeza: sem o ID da imagem anterior -- nada removido"; return 0
+    fi
+  fi
+  if ! lista=$(docker image ls --no-trunc --format '{{.ID}} {{.Repository}}' 2> /dev/null); then
+    log "limpeza: nao consegui listar as imagens -- nada removido"; return 0
+  fi
+  while IFS= read -r id; do
+    [[ $id =~ ^sha256:[0-9a-f]{64}$ ]] || continue
+    [ "$id" = "$atual" ] || [ "$id" = "$anterior" ] && continue
+    if docker rmi "$id" > /dev/null 2>&1; then removidas=$((removidas + 1)); else falhas=$((falhas + 1)); fi
+  done < <(awk -v r="$IMAGEM" '$2 == r { print $1 }' <<< "$lista" | sort -u)
+  log "limpeza: $removidas imagens antigas removidas (mantidas a atual e a anterior)"
+  [ "$falhas" = 0 ] || log "ATENCAO: limpeza: nao removi $falhas imagens antigas (em uso?)"
+  return 0
+}
+
 # ── sincronia dos arquivos de infra (ADR 0015, #186) ──
 # A imagem e a fonte do CONTEUDO. O manifesto guarda o que ESTE deploy gravou
 # da ultima vez; e ele que distingue "atualizacao legitima" de "alguem mexeu a
@@ -1205,7 +1237,9 @@ if ! sobe "$IMAGEM_ALVO"; then log "ERRO: up falhou"; volta up_falhou; fi
 
 log "5/5 smoke"
 if segs=$(smoke); then
-  log "saudavel em ${segs}s"; registra ok "$(decorrido)"; exit 0
+  log "saudavel em ${segs}s"; registra ok "$(decorrido)"
+  limpa_imagens
+  exit 0
 fi
 log "ERRO: smoke falhou"
 volta smoke_falhou
