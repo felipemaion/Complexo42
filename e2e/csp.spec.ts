@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page, type Response } from "@playwright/test";
 
 // CSP com nonce (#152) no navegador de verdade. O teste unitário (src/server/csp.test.ts) garante o
 // cabeçalho; aqui, que as páginas continuam funcionando com ele: todo <script> que o servidor manda
@@ -79,7 +79,11 @@ test.describe("CSP com nonce (#152)", () => {
   // porta que o Chrome recusa (ERR_UNSAFE_PORT), então o /auth/google responde aqui com o 302 final; a origem do
   // Auth no form-action é coberta em src/server/csp.test.ts. Mede-se o pedido que o navegador emite (o form-action
   // barra antes de emitir) e o aviso de violação no console; o destino não precisa responder.
-  async function segueOGoogleAte(page: Page, destino: string): Promise<{ emitidos: string[]; avisos: string[] }> {
+  async function segueOGoogleAte(
+    page: Page,
+    destino: string,
+    antesDeEnviar?: () => Promise<void>,
+  ): Promise<{ emitidos: string[]; avisos: string[]; resposta: Response | null }> {
     const emitidos: string[] = [];
     const avisos: string[] = [];
     page.on("request", (r) => emitidos.push(r.url()));
@@ -89,11 +93,12 @@ test.describe("CSP com nonce (#152)", () => {
     await page.route("**/auth/google?**", (route) => route.fulfill({ status: 302, headers: { location: destino } }));
     // Sem rede de fora no teste: o pedido emitido basta, e ele termina na hora.
     await page.route(/^https:\/\/(accounts\.google\.com|outro\.exemplo\.invalid)\//, (route) => route.abort());
-    await page.goto("/entrar");
+    const resposta = await page.goto("/entrar");
+    await antesDeEnviar?.();
     // Envio sem esperar a navegação: o Chromium trata accounts.google.com à parte e a navegação não termina.
     const botao = page.getByRole("button", { name: "Entrar com Google" });
     await botao.evaluate((b) => (b as HTMLButtonElement).form?.requestSubmit(b as HTMLButtonElement));
-    return { emitidos, avisos };
+    return { emitidos, avisos, resposta };
   }
 
   test("Google: o envio do formulário segue a cadeia até o Google sem violar o form-action", async ({ page }) => {
@@ -129,5 +134,26 @@ test.describe("CSP com nonce (#152)", () => {
       expect(fontes, path).toEqual([]);
     }
     expect(falhas.filter((f) => !f.includes("127.0.0.1:9"))).toEqual([]);
+  });
+
+  // COOP same-origin: o Turnstile é iframe e o Google é navegação; nenhum dos dois usa window.opener.
+  test("COOP same-origin: o Turnstile abre no iframe e o envio ao Google segue", async ({ page }) => {
+    await page.route(`${TURNSTILE}/turnstile/v0/api.js**`, (route) =>
+      route.fulfill({
+        contentType: "text/javascript",
+        body: `window.turnstile = { render(el) { const f = document.createElement("iframe");
+          f.src = "${TURNSTILE}/cdn-cgi/challenge-platform/e2e"; el.append(f); return "w1"; }, remove() {} };`,
+      }),
+    );
+    await page.route(`${TURNSTILE}/cdn-cgi/challenge-platform/**`, (route) =>
+      route.fulfill({ contentType: "text/html", body: "<p>desafio</p>" }),
+    );
+    const destino = "https://accounts.google.com/o/oauth2/auth?client_id=e2e";
+    const { emitidos, avisos, resposta } = await segueOGoogleAte(page, destino, async () => {
+      await expect(page.frameLocator("[data-turnstile] iframe").getByText("desafio")).toBeVisible();
+    });
+    expect(resposta?.headers()["cross-origin-opener-policy"]).toBe("same-origin");
+    await expect.poll(() => emitidos.includes(destino)).toBe(true);
+    expect(avisos).toEqual([]);
   });
 });
