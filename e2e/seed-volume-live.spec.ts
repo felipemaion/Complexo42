@@ -20,9 +20,9 @@ const loadVolume = () => import(volumeScript) as Promise<VolumeLib>;
 // Seeds em volume (#74) contra um Supabase local de verdade: o SQL do lote (COPY, triggers, checks e o vínculo de equipe)
 // roda no banco, e se confere o resultado por SQL. O gerador e a trava têm teste em tests/seed-volume.test.ts; aqui se prova
 // o que só o banco mostra. Roda no job "E2E com banco" (E2E_LIVE_DB_CONTAINER). Localmente:
-//   E2E_LIVE_DB_CONTAINER=$(docker ps --filter name=supabase_db_ --format '{{.Names}}' | head -n1) npm run test:e2e -- seed-volume-live
+//   E2E_LIVE_DB_CONTAINER=$(docker ps --filter name=supabase_db_ --format '{{.Names}}' | head -n1) npm run test:e2e -- seed-volume-live --no-deps
 // A cifra aqui é de forma (o formato v1.<iv>.<texto> que o check do banco exige): a cifra de verdade, com o contexto de
-// cada linha, é provada no vitest. Com `workers: 1` no CI, nada mais roda enquanto o volume está carregado, e ele é limpo.
+// cada linha, é provada no vitest. É o projeto `volume` do playwright.config.ts: nada mais roda enquanto o volume está carregado (#467), e ele é limpo.
 const DB = process.env.E2E_LIVE_DB_CONTAINER;
 test.skip(!DB, "precisa de E2E_LIVE_DB_CONTAINER (o contêiner do banco do Supabase local)");
 

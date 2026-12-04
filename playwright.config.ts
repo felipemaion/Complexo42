@@ -28,11 +28,11 @@ const testOnlySecrets = Object.fromEntries(
     .map((name) => [name, undefined]),
 ) as unknown as Record<string, string>;
 
+const VOLUME_SPEC = "**/seed-volume-live.spec.ts";
+
 export default defineConfig({
   testDir: "./e2e",
   testMatch: "**/*.spec.ts",
-  // Só roda contra o staging de mentira, pelo playwright.staging.config.ts (scripts/staging-ci.sh, #319).
-  testIgnore: "**/staging.spec.ts",
   fullyParallel: true,
   forbidOnly: isCI,
   retries: isCI ? 2 : 0,
@@ -44,7 +44,13 @@ export default defineConfig({
     trace: "retain-on-failure",
     screenshot: "only-on-failure",
   },
-  projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
+  // O seed em volume (#74) põe 2.000 perfis no banco e relê o catálogo: roda sozinho, depois de todo o resto, e limpa o
+  // que criou (#467). Para rodar só ele: `npm run test:e2e -- seed-volume-live --no-deps`.
+  // staging.spec.ts só roda contra o staging de mentira, pelo playwright.staging.config.ts (scripts/staging-ci.sh, #319).
+  projects: [
+    { name: "chromium", testIgnore: ["**/staging.spec.ts", VOLUME_SPEC], use: { ...devices["Desktop Chrome"] } },
+    { name: "volume", testMatch: VOLUME_SPEC, dependencies: ["chromium"], use: { ...devices["Desktop Chrome"] } },
+  ],
   // Build de produção, igual ao que vai para o servidor (next build + next start).
   webServer: {
     command: `npm run build && npm run start -- --hostname 127.0.0.1 --port ${PORT}`,
