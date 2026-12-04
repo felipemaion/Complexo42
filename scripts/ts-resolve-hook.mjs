@@ -9,10 +9,12 @@ const serverOnlyEmpty = pathToFileURL(
 /** Destino de um import que o Node não resolve sozinho; `null` deixa o Node decidir. */
 export function resolveTarget(specifier, parentUrl) {
   if (specifier === "server-only") return serverOnlyEmpty;
+  // Os apelidos do tsconfig que o código do app usa.
+  const alias = specifier.startsWith("@/") ? `../src/${specifier.slice(2)}` : specifier.startsWith("@config/") ? `../config/${specifier.slice(8)}` : null;
   const isRelative = specifier.startsWith("./") || specifier.startsWith("../");
-  if (!isRelative || !parentUrl?.startsWith("file:") || /\.[cm]?[jt]sx?$/.test(specifier)) return null;
+  if ((!alias && (!isRelative || !parentUrl?.startsWith("file:"))) || /\.[cm]?[jt]sx?$/.test(specifier)) return null;
   for (const suffix of [".ts", "/index.ts"]) {
-    const candidate = new URL(specifier + suffix, parentUrl);
+    const candidate = new URL((alias ?? specifier) + suffix, alias ? import.meta.url : parentUrl);
     if (existsSync(candidate)) return candidate.href;
   }
   return null;

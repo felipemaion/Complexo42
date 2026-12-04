@@ -38,7 +38,7 @@ describe("searchPeopleByName (#420)", () => {
   it("o termo NUNCA vai ao banco: só os filtros de texto puro", async () => {
     const f = fake({ search_people_name_candidates: { data: candidates } });
     await searchPeopleByName(f.client, { term: "joao", mode: "any", skillIds: [SKILL], state: "SP", noTeam: true }, decrypt);
-    expect(f.calls[0]).toEqual({ fn: "search_people_name_candidates", args: { p_skill_ids: [SKILL], p_mode: "any", p_state: "SP", p_municipality: null, p_unit: null, p_no_team: true } });
+    expect(f.calls[0]).toEqual({ fn: "search_people_name_candidates", args: { p_skill_ids: [SKILL], p_mode: "any", p_state: "SP", p_municipality: null, p_unit: null, p_no_team: true, p_cohort: null } });
     expect(JSON.stringify(f.calls)).not.toContain("joao");
   });
 

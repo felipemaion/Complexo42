@@ -1,17 +1,15 @@
 import { describe, expect, it } from "vitest";
-import { decideAcademyYear, listAcademyPending, readOwnAcademy, saveOwnAcademy, type AcademyClient } from "./academy";
+import { academyCohortMembers, indexBatch, decideAcademyYear, listAcademyPending, readOwnAcademy, saveOwnAcademy, type AcademyClient } from "./academy";
 
 const ME = "99999999-9999-4999-8999-999999999999";
 const P1 = "11111111-1111-4111-8111-111111111111";
 const P2 = "22222222-2222-4222-8222-222222222222";
-const NOW = new Date("2026-12-01T15:00:00Z");
 
 // Índice cego de mentira (estável por pessoa e ano) e cifra de mentira, reversível, que mostra o contexto (o AAD) em cada valor.
 const hm = (profileId: string, year: number) => `h(${profileId}:${year})`;
 const ctx = (profileId: string) => `profile_academy_years.year_enc.${profileId}`;
 const sealed = (profileId: string, year: number) => `enc[${ctx(profileId)}](${year})`;
 const deps = {
-  now: NOW,
   yearBlindIndex: async (profileId: string, year: number) => hm(profileId, year),
   encrypt: async (plain: string, c: { table: string; column: string; rowId: string }) => `enc[${c.table}.${c.column}.${c.rowId}](${plain})`,
   decrypt: async (value: string, c: { table: string; column: string; rowId: string }) => {
@@ -118,7 +116,7 @@ describe("saveOwnAcademy (a pessoa só diz QUAIS anos; nunca a situação)", () 
     const f = fake({ data: [] });
     expect(await saveOwnAcademy(f.client, ME, [2019], deps)).toEqual({ ok: false, error: "invalid" });
     expect(await saveOwnAcademy(f.client, ME, [2021, 2021], deps)).toEqual({ ok: false, error: "invalid" });
-    expect(await saveOwnAcademy(f.client, ME, [2026], deps)).toEqual({ ok: false, error: "invalid" });
+    expect(await saveOwnAcademy(f.client, ME, [2028], deps)).toEqual({ ok: false, error: "invalid" });
     expect(f.rpcCalls).toEqual([]);
   });
   it.each([
@@ -187,5 +185,45 @@ describe("decideAcademyYear (a decisão é por ano, e o banco protege a corrida)
     ["XX000", "failed"],
   ])("erro %s do banco vira %s", async (code, error) => {
     expect(await decideAcademyYear(fake({}, { error: { code } }).client, { profileId: P1, year: 2021, approve: true }, deps)).toEqual({ ok: false, error });
+  });
+});
+
+describe("academyCohortMembers (#519: o filtro por coorte, sem decifrar nada)", () => {
+  const approved = [[P1, hm(P1, 2021)], [P1, hm(P1, 2023)], [P2, hm(P2, 2024)]];
+  const noDecrypt = { yearIndexer: async () => hm };
+
+  it("uma coorte, várias (basta uma) e todas", async () => {
+    const ids = async (wanted: number[] | "all") => {
+      const result = await academyCohortMembers(fake({}, { data: approved }).client, wanted, noDecrypt);
+      return result.ok ? result.ids.sort() : result.error;
+    };
+    expect(await ids([2021])).toEqual([P1]);
+    expect(await ids([2023, 2024])).toEqual([P1, P2]);
+    expect(await ids([2021, 2023])).toEqual([P1]);
+    expect(await ids([2027])).toEqual([]);
+    expect(await ids("all")).toEqual([P1, P2]);
+  });
+  it("o índice de outra pessoa não casa", async () => {
+    const result = await academyCohortMembers(fake({}, { data: [[P2, hm(P1, 2021)]] }).client, [2021], noDecrypt);
+    expect(result).toEqual({ ok: true, ids: [] });
+  });
+  it("erro do banco sobe só como código; resposta torta é falha", async () => {
+    expect(await academyCohortMembers(fake({}, { error: { code: "42501" } }).client, "all", noDecrypt)).toEqual({ ok: false, error: "forbidden" });
+    expect(await academyCohortMembers(fake({}, { data: [["x"]] }).client, "all", noDecrypt)).toEqual({ ok: false, error: "failed" });
+  });
+
+  it("um ano aprovado que não está entre os pedidos não entra, mesmo pedindo quase todos", async () => {
+    const result = await academyCohortMembers(fake({}, { data: [[P1, hm(P1, 2019)]] }).client, [2020, 2021, 2022, 2023, 2024, 2025, 2026], noDecrypt);
+    expect(result).toEqual({ ok: true, ids: [] });
+  });
+  it("devolve o laço de eventos a cada lote de índices, sem perder ninguém", async () => {
+    const people = Array.from({ length: indexBatch + 1 }, (_, n) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`);
+    let pauses = 0;
+    const result = await academyCohortMembers(fake({}, { data: people.map((id) => [id, hm(id, 2022)]) }).client, [2021, 2022], {
+      yearIndexer: async () => hm,
+      pause: async () => void (pauses += 1),
+    });
+    expect(result.ok && result.ids.length).toBe(people.length);
+    expect(pauses).toBe(2);
   });
 });

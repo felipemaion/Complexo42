@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { FieldCryptoError, type FieldCryptoErrorCode } from "./errors";
 import {
   academyYearBlindIndexWith,
+  academyYearIndexerWith,
   blindIndexWith,
   decryptWith,
   emailBlindIndexWith,
@@ -205,6 +206,10 @@ describe("índice cego (HMAC-SHA256)", () => {
     expect(same).not.toBe(await blindIndexWith(k, "wa", `${A}:2021`));
     await expect(academyYearBlindIndexWith(k, "x", 2021)).rejects.toBeInstanceOf(FieldCryptoError);
     await expect(academyYearBlindIndexWith(k, A, 20.5)).rejects.toBeInstanceOf(FieldCryptoError);
+    // A versão síncrona (#519) dá exatamente o mesmo índice e recusa o mesmo.
+    const index = academyYearIndexerWith(k);
+    expect([index(A, 2021), index(B.toUpperCase(), 2022)]).toEqual([same, await academyYearBlindIndexWith(k, B, 2022)]);
+    expect(() => index("x", 2021)).toThrow(FieldCryptoError);
   });
 
   it("normaliza o e-mail (minúsculas e sem espaços nas pontas)", async () => {

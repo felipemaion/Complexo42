@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { instance } from "@config/instance";
-import { academyYears, approvedCount, readOwnAcademy } from "@/modules/academy";
+import { academyYears, approvedCount, cohortLabel, readOwnAcademy } from "@/modules/academy";
 import { sessionHouseClient } from "@/modules/houses";
 import { HOME_PATH } from "@/server/auth/routes";
 import { requireUser } from "@/server/auth/session";
@@ -14,7 +14,7 @@ export const metadata: Metadata = { title: instance.academy.title };
 const errorKeys = ["invalid", "forbidden", "failed"] as const;
 type ErrorKey = (typeof errorKeys)[number];
 
-// Participação anterior no programa (#397): pergunta opcional, anos de 2020 até o ano anterior (um por ano) e a situação da
+// Coortes do programa (#397, #519): pergunta opcional, as coortes da configuração (uma por ano) e a situação da
 // resposta (aguardando, confirmada ou não confirmada pela coordenação nacional). Fora do perfil público.
 export default async function AcademyPage({ searchParams }: Readonly<{ searchParams: Promise<{ salvo?: string; erro?: string }> }>) {
   const user = await requireUser();
@@ -59,7 +59,7 @@ export default async function AcademyPage({ searchParams }: Readonly<{ searchPar
           <ul className="flex flex-col gap-2">
             {mine.entries.map((entry) => (
               <li key={entry.year} className="text-lg" data-testid="academy-year" data-year={entry.year} data-state={entry.state}>
-                <strong>{entry.year}</strong>: {text.states[entry.state]}
+                <strong>{cohortLabel(entry.year)}</strong>: {text.states[entry.state]}
               </li>
             ))}
           </ul>
@@ -85,10 +85,10 @@ export default async function AcademyPage({ searchParams }: Readonly<{ searchPar
           <legend className="text-xl font-bold">{text.yearsLegend}</legend>
           <p className="text-base text-ink-muted">{text.yearsHint}</p>
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-            {academyYears(new Date()).map((year) => (
+            {academyYears().map((year) => (
               <label key={year} className="flex items-center gap-3 text-lg">
                 <input type="checkbox" name="anos" value={String(year)} defaultChecked={stateOf.has(year)} className="size-6 accent-primary" />
-                {year}
+                {cohortLabel(year)}
               </label>
             ))}
           </div>

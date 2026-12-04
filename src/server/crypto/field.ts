@@ -1,4 +1,5 @@
 import "server-only";
+import { createHmac, KeyObject } from "node:crypto";
 import { FieldCryptoError } from "./errors";
 import type { Keyring } from "./keys";
 
@@ -120,9 +121,22 @@ export async function whatsappBlindIndexWith(keyring: Keyring, whatsappE164: str
  * dentro da conta da pessoa sem revelar o ano. Inclui o id: o mesmo ano em duas contas dá índices diferentes (sem ligação entre elas).
  */
 export async function academyYearBlindIndexWith(keyring: Keyring, profileId: string, year: number): Promise<string> {
+  return blindIndexWith(keyring, "ay", academyYearValue(profileId, year));
+}
+
+function academyYearValue(profileId: string, year: number): string {
   if (typeof profileId !== "string" || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(profileId)) throw new FieldCryptoError("invalid_input");
   if (!Number.isInteger(year) || year < 1900 || year > 2200) throw new FieldCryptoError("invalid_input");
-  return blindIndexWith(keyring, "ay", `${profileId.toLowerCase()}:${year}`);
+  return `${profileId.toLowerCase()}:${year}`;
+}
+
+/**
+ * O mesmo índice, SÍNCRONO, para a busca por coorte (#519): são centenas de milhares de cálculos, e uma promessa por
+ * cálculo (WebCrypto) custa várias vezes mais. Quem chama faz em lotes e devolve o laço de eventos entre eles.
+ */
+export function academyYearIndexerWith(keyring: Keyring): (profileId: string, year: number) => string {
+  const key = KeyObject.from(keyring.blindIndexKey);
+  return (profileId, year) => createHmac("sha256", key).update(`ay:${academyYearValue(profileId, year)}`).digest("hex");
 }
 
 /** HMAC-SHA256(BLIND_INDEX_KEY, "em:" + e-mail normalizado) em hex: lista de autorizados (ADR 0008 §1). */

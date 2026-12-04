@@ -1,3 +1,4 @@
+import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 import { giveHouse } from "./give-house";
 import { uniqueEmail } from "./unique-email";
@@ -77,8 +78,8 @@ test("a nacional decide ano a ano: aprova 2021 e recusa 2023; a pessoa vê cada 
   await signIn(personPage, person.email);
   await personPage.goto("/perfil/participacao");
   await personPage.getByLabel("Sim", { exact: true }).check();
-  await personPage.getByLabel("2021", { exact: true }).check();
-  await personPage.getByLabel("2023", { exact: true }).check();
+  await personPage.getByLabel("2021 · 1ª Turma", { exact: true }).check();
+  await personPage.getByLabel("2023 · 3ª Turma", { exact: true }).check();
   await personPage.getByRole("button", { name: "Salvar" }).click();
   await expect(year(personPage, 2021)).toHaveAttribute("data-state", "pending");
   await expect(year(personPage, 2023)).toHaveAttribute("data-state", "pending");
@@ -89,6 +90,7 @@ test("a nacional decide ano a ano: aprova 2021 e recusa 2023; a pessoa vê cada 
   await signIn(nationalPage, national.email);
   await nationalPage.goto("/coordenacao/participacao");
   await expect(item(nationalPage, person.id)).toHaveCount(1);
+  await expect(itemYear(nationalPage, person.id, 2021)).toContainText("2021 · 1ª Turma");
   await itemYear(nationalPage, person.id, 2021).getByRole("button", { name: "Aprovar" }).click();
   await expect(itemYear(nationalPage, person.id, 2021)).toHaveCount(0);
   // Decidiu um ano; o outro continua pendente e a pessoa continua na fila.
@@ -96,6 +98,21 @@ test("a nacional decide ano a ano: aprova 2021 e recusa 2023; a pessoa vê cada 
   await itemYear(nationalPage, person.id, 2023).getByRole("button", { name: "Recusar" }).click();
   await expect(item(nationalPage, person.id)).toHaveCount(0);
 
+  // Busca por turma (#519): sozinha, só o ano confirmado conta (o recusado não), e "qualquer turma" acha também.
+  const found = nationalPage.locator(`[data-testid="person-result"][data-person-id="${person.id}"]`);
+  await nationalPage.goto("/coordenacao/pessoas");
+  await nationalPage.getByLabel("2021 · 1ª Turma", { exact: true }).check();
+  await nationalPage.getByRole("button", { name: "Buscar pessoas" }).click();
+  await expect(nationalPage).toHaveURL(/[?&]t=2021/);
+  await expect(found).toHaveCount(1);
+  const { violations } = await new AxeBuilder({ page: nationalPage }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]).analyze();
+  expect(violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`)).toEqual([]);
+  await nationalPage.goto("/coordenacao/pessoas?t=2023");
+  await expect(nationalPage.getByText("Ninguém encontrado no seu escopo com esses critérios.")).toBeVisible();
+  await nationalPage.goto("/coordenacao/pessoas?t=todas");
+  await expect(nationalPage.getByLabel("Qualquer turma")).toBeChecked();
+  // A lista é paginada e outros testes deixam gente confirmada: aqui basta a busca responder com resultado.
+  await expect(nationalPage.getByTestId("person-result").first()).toBeVisible();
   await personPage.goto("/perfil/participacao");
   await expect(year(personPage, 2021)).toHaveAttribute("data-state", "approved");
   await expect(year(personPage, 2023)).toHaveAttribute("data-state", "refused");
@@ -103,7 +120,7 @@ test("a nacional decide ano a ano: aprova 2021 e recusa 2023; a pessoa vê cada 
   await expect(personPage.getByTestId("academy-approved-count")).toHaveText("1");
 
   // Ano novo entra pendente; os anos já decididos que continuam marcados mantêm a decisão.
-  await personPage.getByLabel("2024", { exact: true }).check();
+  await personPage.getByLabel("2024 · 4ª Turma", { exact: true }).check();
   await personPage.getByRole("button", { name: "Salvar" }).click();
   await expect(year(personPage, 2024)).toHaveAttribute("data-state", "pending");
   await expect(year(personPage, 2021)).toHaveAttribute("data-state", "approved");
@@ -113,7 +130,7 @@ test("a nacional decide ano a ano: aprova 2021 e recusa 2023; a pessoa vê cada 
   await expect(itemYear(nationalPage, person.id, 2021)).toHaveCount(0);
 
   // Ano retirado sai; "Não" limpa tudo.
-  await personPage.getByLabel("2024", { exact: true }).uncheck();
+  await personPage.getByLabel("2024 · 4ª Turma", { exact: true }).uncheck();
   await personPage.getByRole("button", { name: "Salvar" }).click();
   await expect(year(personPage, 2024)).toHaveCount(0);
   await personPage.getByLabel("Não", { exact: true }).check();

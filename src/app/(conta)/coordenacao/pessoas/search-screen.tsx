@@ -16,9 +16,16 @@ import type { SearchData } from "./search-data";
 const field = fieldClass();
 const button = buttonClass("secondary", "lg");
 
-type Props = { initial: SearchData; text: InstanceConfig["skills"]["search"]; teamsText: InstanceConfig["teams"]; historyLabel: string };
+type Props = {
+  initial: SearchData;
+  text: InstanceConfig["skills"]["search"];
+  teamsText: InstanceConfig["teams"];
+  historyLabel: string;
+  /** As coortes da instância, já com o nome (#519). */
+  cohorts: { year: number; label: string }[];
+};
 
-export function PeopleSearch({ initial, text, teamsText, historyLabel }: Readonly<Props>) {
+export function PeopleSearch({ initial, text, teamsText, historyLabel, cohorts }: Readonly<Props>) {
   const [posted, action] = useActionState(searchPeopleAction, null);
   const data = posted ?? initial;
   const { catalog, teams, municipalities, filters, q, current, result, managed } = data;
@@ -91,6 +98,24 @@ export function PeopleSearch({ initial, text, teamsText, historyLabel }: Readonl
           <input type="checkbox" name="sem" value="1" defaultChecked={filters.noTeam === true} className="size-6 accent-primary" />
           {text.noTeamLabel}
         </label>
+        <fieldset className="flex flex-col gap-2" aria-describedby="people-cohort-hint">
+          <legend className="text-lg font-semibold">{text.cohortLegend}</legend>
+          <p id="people-cohort-hint" className="text-base text-ink-muted">
+            {text.cohortHint}
+          </p>
+          <label className="flex min-h-12 items-center gap-3 text-lg">
+            <input type="checkbox" name="t" value="todas" defaultChecked={filters.cohorts === "all"} className="size-6 accent-primary" />
+            {text.cohortAny}
+          </label>
+          <div className="grid gap-x-4 sm:grid-cols-2">
+            {cohorts.map((cohort) => (
+              <label key={cohort.year} className="flex min-h-12 items-center gap-3 text-lg">
+                <input type="checkbox" name="t" value={cohort.year} defaultChecked={Array.isArray(filters.cohorts) && filters.cohorts.includes(cohort.year)} className="size-6 accent-primary" />
+                {cohort.label}
+              </label>
+            ))}
+          </div>
+        </fieldset>
         <button type="submit" className={buttonClass("primary", "lg")}>
           {text.submitButton}
         </button>

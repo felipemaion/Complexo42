@@ -19,8 +19,6 @@ export type AcademyDeps = {
   decrypt(value: string, context: AcademyContext): Promise<string>;
   /** O índice cego do ano (HMAC): o mesmo ano da mesma pessoa dá sempre o mesmo valor. */
   yearBlindIndex(profileId: string, year: number): Promise<string>;
-  /** Só para os testes: o "hoje" de quem confere os anos. */
-  now?: Date;
 };
 
 export type AcademyError = "invalid" | "forbidden" | "failed";
@@ -45,7 +43,8 @@ const ownRows = z.array(z.object({ year_hmac: z.string(), year_enc: z.string(), 
 async function openYear(value: string, profileId: string, deps: AcademyDeps): Promise<number | null> {
   try {
     const year = Number(await deps.decrypt(value, yearContext(profileId)));
-    return parseAcademyForm({ participou: "sim", anos: [String(year)] }, deps.now).ok ? year : null;
+    // Coorte tirada da lista continua legível (aparece só o ano); a lista vale para o que se declara.
+    return Number.isInteger(year) && year >= 2000 && year <= 2100 ? year : null;
   } catch {
     return null;
   }
@@ -84,7 +83,7 @@ export async function saveOwnAcademy(
   years: readonly number[] | null,
   deps: AcademyDeps,
 ): Promise<{ ok: true; changed: boolean } | { ok: false; error: AcademyError }> {
-  const checked = parseAcademyForm(years === null ? { participou: "nao" } : { participou: "sim", anos: years.map(String) }, deps.now);
+  const checked = parseAcademyForm(years === null ? { participou: "nao" } : { participou: "sim", anos: years.map(String) });
   if (!checked.ok) return { ok: false, error: "invalid" };
   const current = await readOwnAcademy(client, userId, deps);
   if ("error" in current) return { ok: false, error: "failed" };
@@ -151,4 +150,59 @@ export async function decideAcademyYear(client: AcademyClient, input: unknown, d
   const { error } = await client.rpc("decide_academy", { p_profile: profileId, p_year_hmac: await deps.yearBlindIndex(profileId, year), p_approve: approve });
   if (!error) return { ok: true };
   return { ok: false, error: codeOf(error) === "P0002" ? "not_pending" : errorOf(error) };
+}
+
+const cohortRows = z.array(z.tuple([z.string(), z.string()]));
+/** Índices calculados antes de devolver o laço de eventos: poucos milissegundos por lote (#500: CPU presa derruba o app). */
+export const indexBatch = 2000;
+
+export type CohortDeps = {
+  /** O índice cego do ano em versão síncrona (o mesmo valor de `yearBlindIndex`). */
+  yearIndexer(): Promise<(profileId: string, year: number) => string>;
+  /** Só para os testes: como devolver o laço de eventos. */
+  pause?(): Promise<void>;
+};
+
+const nextTurn = () => new Promise<void>((resolve) => setImmediate(resolve));
+
+/**
+ * Quem tem coorte CONFIRMADA entre as pedidas (`"all"`: qualquer uma), no que quem chama pode ler (#519). O ano está
+ * cifrado e o índice cego é por pessoa, então o banco entrega (pessoa, índice) dos anos aprovados e aqui se calcula o
+ * índice de cada coorte pedida para cada pessoa. Nada é decifrado. Casa só quem tem um índice IGUAL ao de uma coorte
+ * pedida (nunca por exclusão: um ano que saiu da lista não entra). A resposta só serve para ESTREITAR a busca.
+ */
+export async function academyCohortMembers(
+  client: Pick<AcademyClient, "rpc">,
+  wanted: readonly number[] | "all",
+  deps: CohortDeps,
+): Promise<{ ok: true; ids: string[] } | { ok: false; error: AcademyError }> {
+  const { data, error } = await client.rpc("academy_cohort_candidates", {});
+  if (error) return { ok: false, error: errorOf(error) };
+  const rows = cohortRows.safeParse(data ?? []);
+  if (!rows.success) return { ok: false, error: "failed" };
+  const approved = new Map<string, Set<string>>();
+  for (const [profileId, hmac] of rows.data) {
+    const known = approved.get(profileId);
+    if (known) known.add(hmac);
+    else approved.set(profileId, new Set([hmac]));
+  }
+  if (wanted === "all") return { ok: true, ids: [...approved.keys()] };
+  const index = await deps.yearIndexer();
+  const pause = deps.pause ?? nextTurn;
+  const ids: string[] = [];
+  let sinceBreak = 0;
+  for (const [profileId, hmacs] of approved) {
+    for (const year of wanted) {
+      sinceBreak += 1;
+      if (hmacs.has(index(profileId, year))) {
+        ids.push(profileId);
+        break;
+      }
+    }
+    if (sinceBreak >= indexBatch) {
+      sinceBreak = 0;
+      await pause();
+    }
+  }
+  return { ok: true, ids };
 }

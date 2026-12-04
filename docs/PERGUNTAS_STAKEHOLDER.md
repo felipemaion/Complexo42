@@ -13,7 +13,7 @@
 | Repositório | Público (permite proteger a `main` no plano gratuito) | — |
 | O que é equipe (#46) | Grupo com identidade (nome, bandeira, logo) que discute, propõe e realiza ações na sua região | ADR 0006 |
 | Equipe (#46, #57) | Grupo que se comunica, propõe e realiza. **Uma equipe por pessoa**, que pode ser movida | ADR 0006 §2 |
-| Turma (#517, 04/12) | **Turma não é equipe**: é o ano de entrada na Academia (2020 Turma Piloto, 2021 1ª Turma … 2026 6ª Turma). Cada ano marcado na participação anterior na Academia (`src/modules/academy`, #397) é uma turma, confirmada pela coordenação nacional; as demais decisões estão em aberto na issue | #517 |
+| Turma (#517, 04/12) | **Turma não é equipe**: é o ano de entrada na Academia (2020 Turma Piloto, 2021 1ª Turma … 2027 7ª Turma, com inscrições abertas). A lista vem de `config/`; cada ano marcado (`src/modules/academy`, #397) é uma turma, confirmada pela coordenação nacional, e a busca de pessoas filtra por turma confirmada | #517, #519 |
 | WhatsApp (#6, #47) | Monitor vê ao clicar, com registro. **Colegas não veem**: o monitor cria o grupo de WhatsApp da equipe; o oficial fica no portal | ADR 0002 |
 | Nível entre estado e equipe (#48) | Existe (região), mas é **opcional** | ADR 0005 |
 | Mapa | Mapa de calor dos cadastrados por região | PLANEJAMENTO RF08 |

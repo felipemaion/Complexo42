@@ -298,7 +298,7 @@ erDiagram
     profiles ||--o| profile_contacts : "contato"
     profiles ||--o| profile_photos : "foto"
     profiles ||--o| profile_background : "formação e atividade"
-    profiles ||--o{ profile_academy_years : "anos da participação anterior"
+    profiles ||--o{ profile_academy_years : "turmas (um ano por linha)"
     profiles ||--o{ contact_visibility : "quem vê"
     profiles ||--o{ consent_acceptances : "aceitou o termo"
     profiles ||--o{ profile_skills : "tem"
