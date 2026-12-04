@@ -115,7 +115,12 @@ describe("scripts/check-headers.sh", () => {
 
 // #82: o staging leva X-Robots-Tag noindex (AMBIENTE_DE_TESTES=1); a produção, nunca.
 describe("check-headers.sh: X-Robots-Tag por ambiente", () => {
-  const noindex = (valor: string) => () => ({ page: { ...goodPage(), "x-robots-tag": valor } });
+  // Getter: cada requisição recebe uma CSP com nonce novo, como no servidor de verdade.
+  const noindex = (valor: string) => (): Site => ({
+    get page() {
+      return { ...goodPage(), "x-robots-tag": valor };
+    },
+  });
 
   it("staging com noindex passa; produção sem ele passa", async () => {
     const staging = await check(await serve(noindex("noindex, nofollow")()), "staging");
