@@ -295,9 +295,11 @@ mais lento, então no servidor conte com menos.
   próprias tarefas): **~50 transações/s com 0,5 CPU**, de 10 a 50 clientes (latência média de 190 ms a 980 ms, sem erro);
   129/s com 1 CPU e 299/s com 2. O `contact_access` é 12,7 ms dos ~17 ms de cada uma.
 - App (imagem de produção, 0,5 CPU e 384 MB), `/inicio` logado: **~25 páginas/s com 10 conexões** (p50 316 ms, p99 1 s).
-  Com 25 conexões, cai para 12/s e o Node **morre por falta de heap** ("JavaScript heap out of memory", saída 139): o limite
-  padrão do V8 em 384 MB é ~259 MB, e as requisições na fila acumulam memória. O `restart: unless-stopped` sobe de novo,
-  mas derruba tudo o que estava em voo. Com `--max-old-space-size=288`, aguenta 25 conexões (21/s, p99 2,7 s) e morre em 50.
+  Com 25 conexões, cai para 12/s e o Node **morre por falta de heap** ("JavaScript heap out of memory", saída 139). O
+  `restart: unless-stopped` sobe de novo, mas derruba tudo o que estava em voo. **Mais limite não resolve:** numa
+  segunda rodada, a config atual aguentou 25 e 50 conexões, e com 512 MB, 1 CPU e `--max-old-space-size=384` o app
+  morreu com 25. O heap enche rápido (a amostra por segundo não passou de ~100 MB) e as consultas de `/inicio` devolvem 1
+  ou 2 linhas: a causa está no app sob carga, e a investigação é o #500.
   Com 1 e 2 CPUs ficou em ~24/s, porque toda a carga veio de uma só sessão; medir com muitas pessoas é o #75.
 
 **Até quantos usuários.** Hipóteses: no uso normal, 5% da base ao mesmo tempo, uma página a cada 20 s; no pico (tabela
@@ -311,8 +313,8 @@ acima), 40% da base se cadastrando em 15 min, ~10 páginas por pessoa.
 
 **O que fazer sem custo**, antes do piloto:
 
-1. App: `mem_limit` 512 MB, `NODE_OPTIONS=--max-old-space-size=384` e 1 CPU (os outros projetos quase não usam CPU).
-   Limitar a fila no proxy, para o excesso receber 503 em vez de acumular memória no Node.
+1. App: achar a causa da queda por heap sob carga (#500) antes do piloto. Aumentar o `mem_limit`, a CPU ou o heap não
+   resolveu na medição. Limitar a fila no proxy, para o excesso receber 503, continua útil e fica com o servidor.
 2. `contact_access` avalia a regra três vezes; uma passada só baixaria o custo do perfil público.
 3. Guardar o pico de CPU e de memória (o vigia, ou o `sysstat`), para comparar com estes números.
 4. Backup do staging (#84).
