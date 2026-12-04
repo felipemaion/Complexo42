@@ -11,6 +11,9 @@ const securityHeaders = [
   // Nenhum outro site embute recurso do app por <img>/<script> sem CORS (#465, ZAP 90004). Não afeta o que o app
   // carrega de fora: o Turnstile segue com o cabeçalho da Cloudflare.
   { key: "Cross-Origin-Resource-Policy", value: "same-origin" },
+  // A janela do app fica fora do grupo de contexto de quem a abriu (ZAP 90004-3). O Turnstile é iframe e o login com
+  // Google é navegação: nenhum usa window.opener. COEP fica de fora: o Turnstile não manda CORP (security/zap-excecoes.tsv).
+  { key: "Cross-Origin-Opener-Policy", value: "same-origin" },
   // 180 dias, sem includeSubDomains nem preload: reversível se um subdomínio ficar sem HTTPS.
   { key: "Strict-Transport-Security", value: "max-age=15552000" },
 ] as const;
