@@ -211,6 +211,7 @@ const valid = {
       failed: "t",
     },
   },
+  memberMap: { menuLink: "x", title: "x", intro: "x", rmspTitle: "x", spTitle: "x", legendTitle: "x", fewNote: "x", listSummary: "x", placeColumn: "x", bandColumn: "x", noBand: "x", source: "x", failed: "x" },
   contactView: {
     title: "t", note: "t", buttons: { whatsapp: "t", social: "t", email: "t" }, openWhatsapp: "t", socialLabel: "t",
     empty: "t", forbidden: "t", rateLimited: "t", failed: "t",
