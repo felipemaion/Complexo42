@@ -5,7 +5,7 @@ import { execFileSync } from "node:child_process";
 import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 
 type Instancia = { uri: string; evidence?: string };
 type Alerta = { pluginid: string; alertRef?: string; alert: string; riskcode: string; count?: string; instances?: Instancia[] };
@@ -46,6 +46,15 @@ function avalia(alertas: Alerta[], excecoes: string): { codigo: number; saida: s
 const semExcecoes = "# id\tpadrão\tjustificativa\n";
 
 describe("scripts/zap-avalia.sh", () => {
+  // #52: sem jq, os testes falhavam com 127 e mensagens confusas. Pré-requisito em docs/ONBOARDING.md.
+  beforeAll(() => {
+    try {
+      execFileSync("jq", ["--version"], { stdio: "ignore" });
+    } catch {
+      throw new Error("jq ausente: o scripts/zap-avalia.sh precisa dele (apt install jq, brew install jq; ver docs/ONBOARDING.md)");
+    }
+  });
+
   it("passa só com alertas baixos e informativos", () => {
     const r = avalia(
       [

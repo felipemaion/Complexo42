@@ -15,7 +15,7 @@
     "54321": { "label": "Supabase API" },
     "54323": { "label": "Supabase Studio (dados fictícios)" }
   },
-  "postCreateCommand": "npm ci",
+  "postCreateCommand": "command -v jq > /dev/null || (sudo apt-get update && sudo apt-get install -y jq); npm ci",
   "customizations": {
     "vscode": {
       "extensions": [
