@@ -8,7 +8,7 @@ create extension if not exists pgtap with schema extensions;
 
 select plan(89);
 
-truncate public.news, public.questionnaire_data_grants, public.role_assignments, public.unit_members, public.house_members, public.team_tasks, public.team_missions, public.units;
+truncate public.profile_badges, public.badges, public.news, public.questionnaire_data_grants, public.role_assignments, public.unit_members, public.house_members, public.team_tasks, public.team_missions, public.units;
 
 -- ---------------------------------------------------------------------------------------
 -- Árvore de território

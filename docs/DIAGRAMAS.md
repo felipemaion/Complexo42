@@ -594,6 +594,40 @@ erDiagram
     profiles |o--o{ team_tasks : "responsável"
 ```
 
+### 5.7 Medalhas (#34)
+
+Escrita só por `create_badge`, `grant_badge` e `revoke_badge`.
+
+```mermaid
+erDiagram
+    badges {
+        uuid id PK
+        uuid scope_unit_id FK "unidade a que a medalha pertence"
+        uuid created_by FK "nulo se a conta saiu"
+        text name "2 a 60, único na unidade"
+        text description "até 300, pública"
+        text icon "lista fechada"
+        text rule_type "por enquanto só manual"
+        integer last_seq "último número de ordem"
+        timestamptz created_at
+    }
+    profile_badges {
+        uuid id PK
+        uuid profile_id FK "cascata com a conta"
+        uuid badge_id FK
+        integer seq "N-ésimo a receber"
+        timestamptz awarded_at
+        uuid awarded_by FK
+        text reason "3 a 300, pública"
+        timestamptz revoked_at
+        uuid revoked_by FK
+        text revoked_reason
+    }
+    units ||--o{ badges : "tem"
+    badges ||--o{ profile_badges : "é concedida"
+    profiles ||--o{ profile_badges : "recebe"
+```
+
 ## O que ainda não existe
 
 - Medalha por missão de equipe concluída (ADR 0019 §8): issue #434.
