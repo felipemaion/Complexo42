@@ -45,6 +45,13 @@ describe("job e2e-staging do deploy.yml", () => {
     expect(job).toMatch(/E2E_COMMIT_ESPERADO=/);
   });
 
+  it("deploy break-glass por tag que não é sha-: pula a checagem do commit e avisa, sem cair no commit do workflow", () => {
+    const passo = job.slice(posicao("npx playwright test") - 900);
+    expect(passo).toMatch(/\^sha-\(\[0-9a-f\]\{7,40\}\)\$/);
+    expect(passo).toMatch(/::warning::[^\n]*break-glass/);
+    expect(passo).not.toMatch(/esperado=\$GITHUB_SHA/);
+  });
+
   it("não sobe artefato nem relatório", () => {
     expect(job).not.toMatch(/upload-artifact|actions\/upload|html-report|playwright-report/);
   });
@@ -91,6 +98,11 @@ describe("e2e/staging-real.spec.ts", () => {
     expect(spec).toMatch(/challenges\.cloudflare\.com/);
     expect(spec).toMatch(/\/api\/healthz/);
     expect(spec).toMatch(/E2E_COMMIT_ESPERADO/);
+  });
+
+  it("sem commit esperado (break-glass), o healthz ainda confere o status e só a checagem do commit é pulada", () => {
+    expect(spec).not.toMatch(/E2E_COMMIT_ESPERADO \(hex/);
+    expect(spec).toMatch(/if \(COMMIT\)/);
   });
 
   it("acusa o desafio da Cloudflare em vez de passar sem ter visto a página", () => {
