@@ -307,7 +307,8 @@ mais lento, então no servidor conte com menos.
   verdade. Resultado: 87 a 91 MB depois do GC, estável em 2 mil requisições, e o dobro de páginas/s com 1 CPU (27 → 55).
   Com a CPU saturada (1 CPU, 50 conexões), o app ainda pode morrer: o trabalho de limpeza fica na fila do event loop. A
   proteção é limitar a concorrência na frente do Node (proxy). **A prova da correção é o `scripts/heap-check.sh`** (à
-  mão, com o volume): reprova a versão antiga (147 MB depois do GC) e aprova a corrigida (87 a 91 MB). No CI, o Staging de
+  mão, com o volume; 6 rodadas de 1000 páginas): a mediana do heap depois do GC foi 193 e 202 MB na versão antiga e 114 e
+  131 MB na corrigida, e o teto de 155 MB separa as duas com ~20 MB de folga para cada lado. No CI, o Staging de
   mentira põe 25 conexões numa página logada e reprova se o app reiniciar, mas é só fumaça: com 2 pessoas no banco, ele
   passa também com o fetch antigo (conferido no #505).
   Com 1 e 2 CPUs ficou em ~24/s, porque toda a carga veio de uma só sessão; medir com muitas pessoas é o #75.

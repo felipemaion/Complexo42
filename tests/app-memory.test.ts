@@ -17,8 +17,8 @@ describe("guardas de memória do app (#500)", () => {
 
   it("o heap-check reprova vazamento E heap alto depois do GC, com a sonda só no teste local", () => {
     const check = read("scripts/heap-check.sh");
-    expect(check).toMatch(/TETO_MB=\$\{TETO_MB:-120\}/);
-    expect(check).toMatch(/FOLGA_MB=\$\{FOLGA_MB:-10\}/);
+    expect(check).toMatch(/TETO_MB=\$\{TETO_MB:-155\}/);
+    expect(check).toMatch(/FOLGA_MB=\$\{FOLGA_MB:-30\}/);
     expect(check).toContain("--expose-gc");
     expect(check).toContain("heap-probe.mjs");
     // O cookie (a sessão) só por arquivo, nunca na linha de comando; carga sem dependência baixada na hora.

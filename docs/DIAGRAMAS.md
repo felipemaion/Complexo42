@@ -610,7 +610,6 @@ erDiagram
         uuid created_by FK "nulo se a conta saiu"
         text name "2 a 60, único na unidade"
         text description "até 300, pública"
-        text icon "legado: sai na limpeza (#503)"
         text rule_type "manual ou team_mission_completed"
         integer last_seq "último número de ordem"
         timestamptz created_at

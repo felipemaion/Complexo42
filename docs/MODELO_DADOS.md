@@ -714,9 +714,7 @@ Escrita só por funções; quem vê, cria, atribui, recusa, entrega e aprova est
 
 ### `badges`, `badge_images` e `profile_badges` (#34, #503, ADR 0006 §8 e ADR 0007 §3)
 `badges` (catálogo): `id`, `scope_unit_id`, `created_by` (nulo se a conta saiu), `name` (2 a 60,
-único na unidade sem diferença de caixa), `description` (até 300), `icon` (legado, substituído pela imagem;
-fica só para o app anterior e sai numa migration posterior),
-`rule_type` (`manual`, `event`, `worked_with`, `milestone`, `attendance`, `mission_completed`,
+único na unidade sem diferença de caixa), `description` (até 300), `rule_type` (`manual`, `event`, `worked_with`, `milestone`, `attendance`, `mission_completed`,
 `team_mission_completed`, `points_threshold`; só `manual` e `team_mission_completed` são criadas), `last_seq`,
 `created_at`. Outras regras automáticas, medalha de marco com nome de pessoa e história (#36, #71) e a
 ligação com entregas (#30) ainda não têm coluna.
