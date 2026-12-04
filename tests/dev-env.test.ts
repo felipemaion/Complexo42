@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { KEY_NAMES, fillTestKeys, generateKey } from "../scripts/gen-test-keys.mjs";
-import { ensureEnvFile, fillAnonKey } from "../scripts/setup.mjs";
+import { ensureEnvFile, fillAnonKey, missingTools } from "../scripts/setup.mjs";
 
 const readJson = <T>(file: string): T => JSON.parse(readFileSync(file, "utf8")) as T;
 const envExample = readFileSync(".env.example", "utf8");
@@ -153,6 +153,18 @@ describe("arquivos locais", () => {
   });
 });
 
+// #52, validado num contêiner Linux (node:22): sem jq, o npm run check falhava nos testes do ZAP.
+describe("ferramentas de linha de comando", () => {
+  it("missingTools aponta o jq ausente e diz para quê", () => {
+    expect(missingTools(() => false)).toEqual([{ cmd: "jq", why: expect.stringMatching(/ZAP/) }]);
+    expect(missingTools(() => true)).toEqual([]);
+  });
+
+  it("o ONBOARDING lista o jq nos pré-requisitos", () => {
+    expect(readFileSync("docs/ONBOARDING.md", "utf8")).toMatch(/^\| jq \|/m);
+  });
+});
+
 describe("devcontainer", () => {
   type Devcontainer = {
     image: string;
@@ -172,7 +184,11 @@ describe("devcontainer", () => {
     expect(dc.forwardPorts).toEqual(expect.arrayContaining([3000, 54321]));
   });
 
+  it("garante o jq ao criar o contêiner", () => {
+    expect(dc.postCreateCommand).toMatch(/command -v jq .*\|\| .*apt-get install -y jq/);
+  });
+
   it("instala as dependências ao criar o contêiner", () => {
-    expect(dc.postCreateCommand).toBe("npm ci");
+    expect(dc.postCreateCommand).toMatch(/(^|; )npm ci$/);
   });
 });
