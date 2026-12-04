@@ -679,6 +679,17 @@ processo com o **nome** da variável no log, nunca o valor.
 > `REQUIRED_IN_PRODUCTION` do `env.ts` (`scripts/check-env-compose.py`), para
 > as duas não divergirem em silêncio.
 >
+> **Terceiro preflight: o compose do app do servidor segue o da versão?** (#286)
+> O `docker-compose.app.yml` do servidor (`COMPOSE_APP`) é cópia instalada e **o
+> deploy não o sincroniza**. O deploy resolve com o mesmo env o arquivo do
+> servidor e o que viaja na imagem e, se diferirem, registra um `ALERTA` com os
+> caminhos — `falta no servidor: environment.NOME`, `diferente: mem_limit`, `so no
+> servidor: labels` —, **nunca os valores**. Não barra: o ambiente pode divergir de
+> propósito. Alerta que não é ajuste próprio pede atualizar o arquivo do servidor à
+> mão (com cópia de segurança) e implantar de novo. `ALERTA: o compose do app NAO
+> foi conferido` quer dizer que a imagem não o traz ou que ele não resolveu. A
+> conferência só vale depois de reinstalar o `deploy.sh` no servidor.
+>
 > **O `QUESTIONNAIRE_SIGNING_KEY` foi gerado e instalado no `secrets/env` do
 > staging em 2026-11-28**, junto com a mesma chave em `app.server_secrets`
 > (ADR 0014 exige as duas pontas), e **entrou nas obrigatórias** (#290) quando a
