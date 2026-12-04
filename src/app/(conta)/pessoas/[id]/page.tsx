@@ -1,13 +1,15 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { instance } from "@config/instance";
+import { readProfileBadges } from "@/modules/badges";
+import { MedalCard } from "@/modules/badges/components/medal-card";
 import { sessionHouseClient } from "@/modules/houses";
 import { ContactButtons, photoUrl, readContactAccess } from "@/modules/profiles";
 import { readPublicProfile } from "@/modules/public-profile";
 import { readPersonSkills, SkillChips } from "@/modules/skills";
 import { requireUserClient } from "@/server/auth/session";
 import { decryptField } from "@/server/crypto";
-import { cardClass, PageShell } from "@/modules/ui";
+import { cardClass, noticeClass, PageShell } from "@/modules/ui";
 import { viewContactAction } from "./actions";
 import { resolveBadges } from "./badge-views";
 import { GrantBadge } from "./grant-badge";
@@ -29,7 +31,7 @@ export default async function PublicProfilePage({ params, searchParams }: Readon
   const text = instance.publicProfile;
   // Habilidades (#406): só o que a RLS de `profile_skills` libera (a própria pessoa e a coordenação do escopo).
   // Para os demais volta vazio, e a seção nem aparece: não dá para distinguir "sem habilidade" de "sem permissão".
-  const [shown, skills] = await Promise.all([resolveBadges(client, person.id, person.badges), readPersonSkills(client, person.id)]);
+  const [shown, skills, medals] = await Promise.all([resolveBadges(client, person.id, person.badges), readPersonSkills(client, person.id), readProfileBadges(client, person.id)]);
   // Só mostra "ver contato" de OUTRA pessoa e só dos contatos que a regra libera (sem auditar nem ler o valor).
   const access = person.id === user.id ? null : await readContactAccess(authClient, person.id);
   return (
@@ -48,13 +50,27 @@ export default async function PublicProfilePage({ params, searchParams }: Readon
         <h2 id="perfil-publico-medalhas" className="text-2xl font-semibold">
           {text.badgesTitle}
         </h2>
-        {shown.length === 0 ? (
-          <p className="text-lg text-ink-muted">{text.noBadges}</p>
-        ) : (
+        {medals === null && (
+          <p role="alert" className={noticeClass("error")}>
+            {text.medals.failed}
+          </p>
+        )}
+        {shown.length === 0 && medals?.length === 0 && <p className="text-lg text-ink-muted">{text.noBadges}</p>}
+        {shown.length > 0 && (
           <ul className="flex flex-wrap gap-4" data-testid="public-badges">
             {shown.map((v) => (
               <li key={v.kind} data-badge-kind={v.kind}>
                 {v.node}
+              </li>
+            ))}
+          </ul>
+        )}
+        {/* Medalhas recebidas (#37): a justificativa é pública entre os membros; revogada e oculta o banco não devolve. */}
+        {medals && medals.length > 0 && (
+          <ul className="grid gap-3 sm:grid-cols-2" data-testid="public-medals">
+            {medals.map((medal) => (
+              <li key={medal.awardId} className="min-w-0" data-award-id={medal.awardId}>
+                <MedalCard medal={medal} />
               </li>
             ))}
           </ul>

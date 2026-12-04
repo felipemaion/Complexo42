@@ -5,7 +5,7 @@ import "server-only";
 import { z } from "zod";
 import type { HouseClient } from "@/modules/houses";
 import { lookupOwn } from "@/lib/lookup-own";
-import { badgeIcons, parseBadgeForm, parseReason, type BadgeIcon } from "../domain/badge-form";
+import { badgeIcons, parseBadgeForm, parseReason, type AwardPref, type BadgeIcon } from "../domain/badge-form";
 
 export type BadgeError = "invalid" | "forbidden" | "duplicate" | "failed";
 type Result<T extends object = object> = ({ ok: true } & T) | { ok: false; error: BadgeError };
@@ -172,4 +172,47 @@ export async function readGrantableBadges(client: HouseClient, userId: string, p
   if (!rows?.success) return [];
   const has = new Set(rows.data.map((row) => row.badge_id));
   return badges.filter((badge) => !has.has(badge.id));
+}
+
+const medalShape = {
+  award_id: z.guid(),
+  name: z.string(),
+  description: z.string(),
+  icon: z.enum(badgeIcons),
+  unit_name: z.string(),
+  seq: z.number(),
+  awarded_at: z.string(),
+  reason: z.string(),
+};
+
+export type Medal = { awardId: string; name: string; description: string; icon: BadgeIcon; unitName: string; seq: number; awardedAt: string; reason: string };
+
+function medalOf(row: z.infer<z.ZodObject<typeof medalShape>>): Medal {
+  const { award_id, unit_name, awarded_at, name, description, icon, seq, reason } = row;
+  return { awardId: award_id, name, description, icon, unitName: unit_name, seq, awardedAt: awarded_at, reason };
+}
+
+/**
+ * As medalhas que o perfil de uma pessoa mostra a quem está logado (#37). O banco decide tudo (`public_profile_badges`).
+ * Nulo é falha de leitura: a tela avisa, em vez de afirmar que não há medalha.
+ */
+export async function readProfileBadges(client: HouseClient, profileId: string): Promise<Medal[] | null> {
+  if (!z.guid().safeParse(profileId).success) return null;
+  const { data, error } = await client.rpc("public_profile_badges", { p_id: profileId });
+  const rows = error ? null : z.array(z.object(medalShape)).safeParse(data ?? []);
+  return rows?.success ? rows.data.map(medalOf) : null;
+}
+
+export type OwnMedal = Medal & { shown: boolean };
+
+/** As próprias medalhas ativas, na ordem do perfil, com a escolha de mostrar. Nulo é falha de leitura. */
+export async function readMyBadges(client: HouseClient): Promise<OwnMedal[] | null> {
+  const { data, error } = await client.rpc("my_badges", {});
+  const rows = error ? null : z.array(z.object({ ...medalShape, shown: z.boolean() })).safeParse(data ?? []);
+  return rows?.success ? rows.data.map((row) => ({ ...medalOf(row), shown: row.shown })) : null;
+}
+
+export async function saveAwardPrefs(client: HouseClient, prefs: readonly AwardPref[]): Promise<Result> {
+  const { error } = await client.rpc("set_my_award_prefs", { p_awards: prefs.map((p) => p.awardId), p_shown: prefs.map((p) => p.shown) });
+  return error ? { ok: false, error: errorOf(error) } : { ok: true };
 }

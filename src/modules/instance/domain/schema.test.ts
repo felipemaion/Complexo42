@@ -222,7 +222,9 @@ const valid = {
       homeLink: "t", title: "t", intro: "t", showLabel: "t", orderLabel: "t", saveButton: "t", saved: "t",
       errors: { invalid: "t", forbidden: "t", failed: "t" },
       backLink: "t",
+      medals: { title: "t", empty: "t", saveButton: "t", orderLabel: "t" },
     },
+    medals: { details: "t", failed: "t" },
   },
   academy: {
     homeLink: "t", title: "t", intro: "t", question: "t", yes: "t", no: "t", yearsLegend: "t", yearsHint: "t", saveButton: "t", saved: "t",

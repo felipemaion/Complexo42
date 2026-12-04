@@ -721,13 +721,20 @@ ligação com entregas (#30) ainda não têm coluna.
 
 `profile_badges` (concedidas): `id`, `profile_id` (cascata com a conta), `badge_id`, `seq` ("você é o
 N-ésimo"; nunca é reaproveitado), `awarded_at`, `awarded_by`, `reason` (3 a 300), `revoked_at`,
-`revoked_by`, `revoked_reason`. Uma concessão ativa por pessoa e medalha; revogar não apaga.
+`revoked_by`, `revoked_reason`, `shown`, `position`. Uma concessão ativa por pessoa e medalha; revogar não apaga.
 
 **`name`, `description`, `reason` e `revoked_reason` são texto livre, e os três primeiros são
 públicos entre os membros: não levam dado pessoal** (nome, contato, endereço, dado sensível). Toda
 tela que grave um deles (#35) avisa isso ao lado do campo. Telas (#35): `/coordenacao/medalhas` cria e revoga; a concessão é no perfil da pessoa
 (`/pessoas/[id]`), só para quem tem medalha do próprio escopo. A justificativa e o motivo vão no corpo do
 POST, nunca na URL nem em log.
+
+**No perfil (#37, ADR 0007 §3: "medalhas são visíveis").** A medalha nasce visível; o dono escolhe quais
+mostra e em que ordem (`shown`, `position`; sem grant de `select`, gravadas só por `set_my_award_prefs`),
+em `/perfil/medalhas`. Todo membro ativo vê no perfil de outro membro ativo (`public_profile_badges`) as
+não revogadas e não ocultadas: nome, descrição, ícone, unidade, número, data e justificativa; nunca o
+motivo de revogação nem quem concedeu. A RLS de `profile_badges` não muda: ocultar vale para o perfil, e
+a coordenação da unidade da medalha continua vendo a concessão.
 
 **Quem pode** (a regra mora só em `app.my_badge_units`): monitor ou gestor com escopo sobre a unidade
 da medalha cria, concede, revoga e vê as concedidas. Líder de equipe e coordenação de casa ficam

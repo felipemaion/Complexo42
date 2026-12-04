@@ -1,5 +1,5 @@
 // API pública do módulo de medalhas (#35).
-export { badgeIcons, badgeLimits, parseBadgeForm, parseReason, type BadgeIcon } from "./domain/badge-form";
+export { awardOrderField, awardShownField, badgeIcons, badgeLimits, parseAwardPrefsForm, parseBadgeForm, parseReason, type AwardPref, type BadgeIcon } from "./domain/badge-form";
 export {
   awardsShown,
   createBadge,
@@ -7,10 +7,15 @@ export {
   readBadge,
   readGrantableBadges,
   readManagedBadges,
+  readMyBadges,
+  readProfileBadges,
   revokeBadge,
+  saveAwardPrefs,
   type Award,
   type BadgeDetail,
   type BadgeError,
   type BadgeUnit,
   type ManagedBadge,
+  type Medal,
+  type OwnMedal,
 } from "./server/badges";

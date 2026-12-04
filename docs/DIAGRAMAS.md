@@ -622,6 +622,8 @@ erDiagram
         timestamptz revoked_at
         uuid revoked_by FK
         text revoked_reason
+        boolean shown "o dono mostra no perfil"
+        smallint position "ordem no perfil"
     }
     units ||--o{ badges : "tem"
     badges ||--o{ profile_badges : "é concedida"
