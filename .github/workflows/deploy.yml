@@ -220,3 +220,66 @@ jobs:
           curl -fsSL --max-time 30 "$RAW/scripts/zap-avalia.sh" -o "$RUNNER_TEMP/zap-avalia.sh"
           curl -fsSL --max-time 30 "$RAW/security/zap-excecoes.tsv" -o "$RUNNER_TEMP/zap-excecoes.tsv"
           bash "$RUNNER_TEMP/zap-avalia.sh" "$RUNNER_TEMP/zap/zap.json" "$RUNNER_TEMP/zap-excecoes.tsv"
+
+  # E2E SÓ DE LEITURA contra o staging de verdade (#82), pelo playwright.staging-real.config.ts: páginas públicas com a
+  # faixa e o noindex, robots.txt, nenhum bloqueio da CSP, o Turnstile carregando e o commit deste deploy no healthz.
+  # Sem login, formulário ou POST. Sem trace, screenshot ou artefato: o repositório é público e o host é segredo.
+  # O SITE_URL só chega ao passo do teste (nunca ao npm ci) e é mascarado antes de qualquer outro passo.
+  e2e-staging:
+    name: E2E de leitura no staging
+    needs: implantar
+    if: inputs.ambiente == 'staging'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: staging
+    permissions:
+      contents: read
+    # Um deploy novo cancela o teste do anterior: ele confere o commit e falharia contra a imagem nova.
+    concurrency:
+      group: e2e-staging
+      cancel-in-progress: true
+    steps:
+      - name: Mascara o alvo
+        env:
+          SITE_URL: ${{ secrets.SITE_URL }}
+        run: |
+          set -euo pipefail
+          [ -n "$SITE_URL" ] || { echo "::error::falta o secret SITE_URL no environment staging"; exit 1; }
+          host=${SITE_URL#*://}; host=${host%%/*}; host=${host%%:*}
+          echo "::add-mask::$SITE_URL"; echo "::add-mask::${SITE_URL%/}"; echo "::add-mask::$host"
+          case "$SITE_URL" in https://?*) ;; *) echo "::error::o secret SITE_URL tem de começar com https://"; exit 1 ;; esac
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - name: Versão do Playwright
+        id: playwright
+        run: |
+          echo "versao=$(node -p "require('@playwright/test/package.json').version")" >> "$GITHUB_OUTPUT"
+          echo "imagem=${ImageOS:?o runner não informou a ImageOS}" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: ms-playwright-${{ runner.os }}-${{ runner.arch }}-${{ steps.playwright.outputs.imagem }}-${{ steps.playwright.outputs.versao }}
+      - name: Playwright (Chromium e dependências do sistema)
+        timeout-minutes: 8
+        run: bash scripts/playwright-chromium.sh
+      - name: Páginas públicas do staging, só leitura
+        env:
+          SITE_URL: ${{ secrets.SITE_URL }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          set -euo pipefail
+          host=${SITE_URL#*://}; host=${host%%/*}; host=${host%%:*}
+          echo "::add-mask::$SITE_URL"; echo "::add-mask::${SITE_URL%/}"; echo "::add-mask::$host"
+          # A imagem implantada é a da tag sha-<hex>. Num deploy break-glass por outra tag, o commit da imagem não é o
+          # do workflow: a checagem do commit é pulada, com aviso, e o resto do teste roda igual.
+          esperado=""
+          if [[ $TAG =~ ^sha-([0-9a-f]{7,40})$ ]]; then
+            esperado=${BASH_REMATCH[1]:0:12}
+          else
+            echo "::warning::deploy break-glass pela tag $TAG: o E2E não confere o commit no healthz"
+          fi
+          export E2E_STAGING_REAL_URL="${SITE_URL%/}" E2E_COMMIT_ESPERADO="$esperado"
+          npx playwright test -c playwright.staging-real.config.ts

@@ -834,6 +834,12 @@ Para conferir: `curl -sI https://<staging>/entrar | grep -i x-robots-tag` e
 cabeçalho (todas as linhas do `X-Robots-Tag`) e a faixa no HTML de `/entrar`, pelo
 atributo `data-ambiente="testes"` do `<aside>`: reprova o staging sem `noindex` ou
 sem a faixa, e a produção com qualquer um dos dois.
+Depois de cada deploy no staging, o job `e2e-staging` do `deploy.yml` (#82) abre o staging num Chromium e confere,
+só lendo: `/`, `/entrar`, `/conta-excluida` e `/espera` com a faixa, `noindex` e nenhum bloqueio da CSP; o
+`robots.txt`; o Turnstile de verdade carregando em `/entrar`; e o commit deste deploy no `/api/healthz`
+(`e2e/staging-real.spec.ts`); no deploy break-glass por uma tag que não é `sha-`, a checagem do commit é pulada
+com aviso, sem reprovar. Sem login, formulário ou POST, e sem trace, screenshot ou artefato. Se a Cloudflare
+desafiar o runner (Bot Fight Mode), o teste falha dizendo isso, em vez de passar sem ter visto a página.
 
 Com a Cloudflare na frente, confira o `robots.txt` pelo endereço público: se a
 zona tiver `robots.txt` gerenciado, o dela aparece junto com o do app.
