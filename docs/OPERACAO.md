@@ -495,8 +495,8 @@ PostgREST põem sozinhos (os dois liberam qualquer origem). Mudou o `kong.yml` o
 
 ## Borda: Cloudflare e proxy (#86)
 
-O que o repositório confere sozinho (`scripts/check-headers.sh <url>`, no staging
-de mentira e depois do deploy): CSP com nonce e `form-action` só na cadeia do login
+O que o repositório confere sozinho (`scripts/check-headers.sh <url> <staging|production>`, no staging
+de mentira e depois do deploy): `X-Robots-Tag` com `noindex` e a faixa do ambiente de testes no staging, nenhum dos dois na produção (#82), CSP com nonce e `form-action` só na cadeia do login
 com Google (#465), `Permissions-Policy`, `Cross-Origin-Resource-Policy` e `Cross-Origin-Opener-Policy` `same-origin` (sem COEP, pelo Turnstile), HSTS, os
 cookies (`HttpOnly`, `SameSite=Lax`, `Secure`), nenhum CORS em `/auth/v1` e
 nenhum 200 em `/.env`, `/.git`, `/wp-*` e `/phpmyadmin`. No app, os limites das
@@ -830,7 +830,10 @@ página mostra a faixa "AMBIENTE DE TESTES — dados fictícios", `/robots.txt`
 proíbe tudo e as respostas do app levam `X-Robots-Tag: noindex, nofollow`
 (arquivos estáticos ficam só com o `robots.txt`). Em produção ela fica vazia.
 Para conferir: `curl -sI https://<staging>/entrar | grep -i x-robots-tag` e
-`curl -s https://<staging>/robots.txt`.
+`curl -s https://<staging>/robots.txt`. O check-headers do deploy confere o
+cabeçalho (todas as linhas do `X-Robots-Tag`) e a faixa no HTML de `/entrar`, pelo
+atributo `data-ambiente="testes"` do `<aside>`: reprova o staging sem `noindex` ou
+sem a faixa, e a produção com qualquer um dos dois.
 
 Com a Cloudflare na frente, confira o `robots.txt` pelo endereço público: se a
 zona tiver `robots.txt` gerenciado, o dela aparece junto com o do app.
@@ -1338,8 +1341,19 @@ nada.
 - Sem `docker image prune`: ele não filtra por repositório (só `label` e
   `until`), e o `-a` apagaria também a anterior. A remoção é `docker rmi <ID>`,
   sem `--force`, então imagem em uso por algum container fica.
-- Falha fechado: sem o ID da atual ou da anterior, ou sem a lista de imagens,
-  não remove nada.
+- Falha fechado: sem imagem anterior conhecida, sem o ID da atual ou da
+  anterior, ou sem a lista de imagens, não remove nada.
+- Poupa também toda imagem em uso por **qualquer** container (staging e
+  produção dividem o Docker). Sem conseguir ler quais estão em uso, não remove nada.
+- A anterior vem do container do app achado pelos **labels** do compose
+  (`com.docker.compose.project=<APP_PROJETO>`, `service=app`, `oneoff=False`),
+  exatamente um rodando, e do `.Config.Image` dele (`repo@sha256:...`, só aceito
+  se for digest do nosso repositório). Com zero ou vários containers, ou numa tag,
+  o log traz `ALERTA: sem volta atras` e o motivo. Dois defeitos deixaram a volta
+  atrás sem destino desde o #177: `docker compose ps` sem `APP_IMAGEM` falhava
+  calado, e `.RepoDigests` é campo de imagem, não de container. No primeiro deploy
+  com a limpeza, a imagem anterior foi apagada (04/12). Para conferir no servidor:
+  `docker ps --filter label=com.docker.compose.project=<APP_PROJETO> --filter label=com.docker.compose.service=app`.
 - Nada na limpeza derruba o deploy. O log diz quantas imagens removeu e avisa
   quando alguma ficou.
 
