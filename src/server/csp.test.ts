@@ -73,6 +73,28 @@ describe("CSP com nonce (#152)", () => {
     }
   });
 
+  it("origem do Auth com IPv6 entre colchetes ou host com _ (nome de serviço do Docker) é aceita", () => {
+    for (const origem of ["http://[::1]:54321", "http://[2001:db8::1]", "http://supabase_kong:8000", "https://a-b.c_d.invalid"]) {
+      expect(directives(buildCsp({ ...base, authOrigin: origem }))["form-action"], origem).toContain(origem);
+    }
+  });
+
+  it("em desenvolvimento, origem do Auth ruim não derruba a página: registra e fica só com 'self' e o Google", () => {
+    const erros: unknown[][] = [];
+    const original = console.error;
+    console.error = (...args: unknown[]) => void erros.push(args);
+    try {
+      const csp = directives(buildCsp({ ...base, isDev: true, authOrigin: "https://a.invalid; script-src *" }));
+      expect(csp["form-action"]).toEqual(["'self'", "https://accounts.google.com"]);
+      expect(csp["script-src"]).not.toContain("*");
+      expect(String(erros[0]?.[0])).toContain("csp_auth_origin_invalid");
+    } finally {
+      console.error = original;
+    }
+    // Fora de desenvolvimento continua recusando.
+    expect(() => buildCsp({ ...base, isDev: false, authOrigin: "https://a.invalid; script-src *" })).toThrow("csp_auth_origin_invalid");
+  });
+
   it("upgrade-insecure-requests só com HTTPS (em http local quebraria os recursos)", () => {
     expect(buildCsp(base)).toContain("upgrade-insecure-requests");
     expect(buildCsp({ ...base, isHttps: false })).not.toContain("upgrade-insecure-requests");
