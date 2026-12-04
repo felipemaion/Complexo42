@@ -97,8 +97,10 @@ passivo, nunca contra a produção. Antes de varrer, o job confere pelo healthz 
 recém-implantada. O spider não envia formulário e fica fora do `/auth/v1`. Não sobe artefato (o repositório é
 público): só id, risco, nome e contagem, no log e no resumo da execução. Alerta médio ou alto reprova, a não ser
 que esteja em `security/zap-excecoes.tsv` com padrão e justificativa; o padrão restringe a exceção às instâncias
-justificadas, e uma instância nova da mesma regra reprova (`scripts/zap-avalia.sh`). O restante é manual, guiado
-por esta tabela.
+justificadas, e uma instância nova da mesma regra reprova (`scripts/zap-avalia.sh`). Ao lado dele, o job
+`e2e-staging` (#82) abre as páginas públicas do staging de verdade num Chromium, só lendo, e confere faixa, `noindex`,
+`robots.txt`, CSP sem bloqueio, Turnstile e o commit no healthz (`e2e/staging-real.spec.ts`). O restante é manual,
+guiado por esta tabela.
 
 ## 5. Desempenho e capacidade
 
