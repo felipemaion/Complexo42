@@ -77,20 +77,21 @@ export async function replaceBadgeImage(client: HouseClient, badgeId: string, im
 
 /**
  * A imagem (WebP) de uma medalha, lida com o cliente de quem pede. `null`: a medalha não existe ou quem pede não pode
- * vê-la (o mesmo resultado). `"default"`: existe e não tem imagem legível, e a rota mostra o desenho padrão. Erro de
- * leitura SOBE.
+ * vê-la (o mesmo resultado). `"default"` ou `"mission"` (a automática de missão, #434): existe e não tem imagem
+ * legível, e a rota mostra o desenho padrão dela. Erro de leitura SOBE.
  */
-export async function loadBadgeImage(client: HouseClient, badgeId: string, deps: ImageDeps = imageDeps): Promise<Buffer | "default" | null> {
+export async function loadBadgeImage(client: HouseClient, badgeId: string, deps: ImageDeps = imageDeps): Promise<Buffer | "default" | "mission" | null> {
   const parsed = z.guid().safeParse(badgeId);
   if (!parsed.success) return null;
   const id = parsed.data;
-  const badge = await client.from("badges").select("id").eq("id", id).maybeSingle();
+  const badge = await client.from("badges").select("rule_type").eq("id", id).maybeSingle();
   if (badge.error) throw withDbDigest(new Error("badge_read_failed"), badge.error);
   if (!badge.data) return null;
+  const fallback = z.object({ rule_type: z.literal("team_mission_completed") }).safeParse(badge.data).success ? "mission" : "default";
   const row = await client.from("badge_images").select("image_enc").eq("badge_id", id).maybeSingle();
   if (row.error) throw withDbDigest(new Error("badge_image_read_failed"), row.error);
   const found = z.object({ image_enc: z.string() }).safeParse(row.data);
-  if (!found.success) return "default";
+  if (!found.success) return fallback;
   try {
     const webp = Buffer.from(await deps.decrypt(found.data.image_enc, aad(id)), "base64");
     if (detectPhotoType(webp) === "webp") return webp;
@@ -98,7 +99,7 @@ export async function loadBadgeImage(client: HouseClient, badgeId: string, deps:
     // Cai no aviso abaixo, sem o motivo técnico.
   }
   deps.log.warn("badge_image_decrypt_failed", { column: "image_enc" });
-  return "default";
+  return fallback;
 }
 
 export async function grantBadge(client: HouseClient, input: { badgeId: string; profileId: string; reason: string }): Promise<Result> {
@@ -117,10 +118,11 @@ export async function revokeBadge(client: HouseClient, input: { awardId: string;
 
 const roleRows = z.array(z.object({ unit: z.object({ id: z.string(), path: z.string() }) }));
 const unitRows = z.array(z.object({ id: z.string(), name: z.string(), path: z.string() }));
-const badgeRows = z.array(z.object({ id: z.string(), scope_unit_id: z.string(), name: z.string(), description: z.string() }));
+const badgeRows = z.array(z.object({ id: z.string(), scope_unit_id: z.string(), name: z.string(), description: z.string(), rule_type: z.string() }));
 
 export type BadgeUnit = { id: string; name: string };
-export type ManagedBadge = { id: string; name: string; description: string; unitName: string };
+/** `automatic`: concedida pelo sistema (#434); não se concede na mão. */
+export type ManagedBadge = { id: string; name: string; description: string; unitName: string; automatic: boolean };
 
 /**
  * Só conforto (R15): as unidades em que a pessoa é monitor ou gestor (com as de baixo, equipes incluídas) e as
@@ -143,14 +145,14 @@ export async function readManagedBadges(client: HouseClient, userId: string): Pr
   const inScope = units.data.filter((unit) => roots.some((root) => unit.path === root || unit.path.startsWith(`${root}.`)));
   const nameById = new Map(inScope.map((unit) => [unit.id, unit.name]));
   // A RLS mostra o catálogo inteiro a todo membro: o recorte do escopo é feito aqui, sem mandar a lista de unidades na URL.
-  const catalog = await client.from("badges").select("id,scope_unit_id,name,description").order("name", { ascending: true });
+  const catalog = await client.from("badges").select("id,scope_unit_id,name,description,rule_type").order("name", { ascending: true });
   const badges = catalog.error ? null : badgeRows.safeParse(catalog.data);
   if (!badges?.success) return none;
   return {
     units: inScope.map(({ id, name }) => ({ id, name })),
     badges: badges.data.flatMap((b) => {
       const unitName = nameById.get(b.scope_unit_id);
-      return unitName === undefined ? [] : [{ id: b.id, name: b.name, description: b.description, unitName }];
+      return unitName === undefined ? [] : [{ id: b.id, name: b.name, description: b.description, unitName, automatic: b.rule_type !== "manual" }];
     }),
   };
 }
@@ -243,7 +245,7 @@ export async function readGrantableBadges(client: HouseClient, userId: string, p
   const rows = held.error ? null : heldRows.safeParse(held.data);
   if (!rows?.success) return [];
   const has = new Set(rows.data.map((row) => row.badge_id));
-  return badges.filter((badge) => !has.has(badge.id));
+  return badges.filter((badge) => !badge.automatic && !has.has(badge.id));
 }
 
 const medalShape = {

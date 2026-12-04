@@ -227,6 +227,25 @@ test("a líder distribui, o membro entrega, a líder aprova; a recusa volta para
   const denied = await rpcAs(fora, "create_team_mission", { p_team: teamId, p_title: "Intrusa", p_description: null, p_owner: fora.id, p_due: "2027-01-10" });
   expect(denied.status).toBe(403);
 
+  // Resolvidas as abertas, a líder conclui: quem teve tarefa aprovada ganha a medalha automática (#434), visível a
+  // quem é de fora sem dizer a equipe nem a missão; quem recusou não ganha.
+  const open = (await (await admin(`/rest/v1/team_tasks?unit_id=eq.${teamId}&status=in.(todo,doing,delivered)&select=id`)).json()) as { id: string }[];
+  for (const { id } of open) expect((await rpcAs(ana, "cancel_team_task", { p_task: id })).ok).toBe(true);
+  await lead.goto(teamUrl);
+  await mission(lead, "Mutirão da praça").getByTestId("edit-mission").locator("summary").click();
+  await mission(lead, "Mutirão da praça").getByRole("button", { name: /^Concluir missão/ }).click();
+  await expect(lead).toHaveURL(/ok=/);
+  await outsider.goto(`/pessoas/${beto.id}`);
+  const medals = outsider.getByTestId("public-medals");
+  await expect(medals).toContainText("Missão de equipe concluída");
+  await expect(medals).not.toContainText("Mutirão");
+  const image = medals.getByRole("img", { name: /^Missão de equipe concluída/ });
+  await expect(image).toBeVisible();
+  const served = await outsider.request.get((await image.getAttribute("src")) ?? "");
+  expect([served.status(), served.headers()["content-type"]]).toEqual([200, "image/svg+xml"]);
+  await expectAccessible(outsider, "perfil com a medalha de missão");
+  expect(await (await admin(`/rest/v1/profile_badges?profile_id=eq.${caio.id}&select=id`)).json()).toEqual([]);
+
   // A coordenação, sem ser membro, conduz a equipe.
   const manager = await session(browser, root);
   await manager.goto(`/coordenacao/equipes/${teamId}`);
