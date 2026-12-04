@@ -111,6 +111,28 @@ describe("scripts/staging-ci.sh despeja os logs na falha", () => {
     expect(mostra).toMatch(/auth-1[^\n]*grep -iE/);
   });
 
+  // #457: o "container c42stg-kong-1 is unhealthy" não dizia por quê. A saída do healthcheck diz.
+  it("mostra a saída do healthcheck de quem não está saudável, pelo filtro", () => {
+    expect(mostra).toMatch(/State\.Health\.Log/);
+    expect(mostra).toMatch(/--- saúde[^\n]*---/);
+    const saude = mostra.slice(mostra.indexOf("--- saúde"));
+    expect(saude.slice(0, saude.indexOf("echo \"---", 10))).toMatch(/\| *filtra/);
+  });
+
+  it("banco e rest também passam pelo filtro", () => {
+    expect(mostra).toMatch(/docker logs[^\n]*\$DB[^\n]*\| *filtra/);
+    expect(mostra).toMatch(/docker logs[^\n]*rest-1[^\n]*\| *filtra/);
+  });
+
+  // Falha em qualquer etapa (Mailpit, migrations, proxy, contas...) despeja os logs uma vez, antes da limpeza.
+  it("falha em qualquer etapa despeja os logs uma vez, sem retry", () => {
+    expect(mostra).toMatch(/: > "\$LOGS_MOSTRADOS"/);
+    const depois = script.slice(script.indexOf("( set -e; monta_e_testa )"));
+    expect(depois).toMatch(/if \[ "\$rc" != 0 \] && \[ ! -e "\$LOGS_MOSTRADOS" \]; then[^\n]*\n[^\n]*mostra_logs/);
+    expect(depois.indexOf("mostra_logs")).toBeLessThan(depois.indexOf("exit \"$rc\""));
+    expect(script).not.toMatch(/monta_e_testa[^\n]*\|\|[^\n]*monta_e_testa/);
+  });
+
   it("a subida do Supabase mostra os logs quando falha", () => {
     expect(script).toMatch(/sb up -d --wait --wait-timeout 300 db auth rest kong \|\| \{[^}]*mostra_logs; return 1; \}/);
   });
