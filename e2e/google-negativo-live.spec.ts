@@ -1,4 +1,5 @@
 import { createServer, type Server } from "node:http";
+import { networkInterfaces } from "node:os";
 import { expect, test, type BrowserContext, type Page } from "@playwright/test";
 import { acceptTermIfAsked } from "./accept-term";
 import { chooseCity } from "./choose-city";
@@ -15,6 +16,9 @@ test.describe.configure({ mode: "serial" });
 /** A porta e o caminho de `[auth.external.keycloak].url` em supabase/config.toml. */
 const FAKE_PORT = 54399;
 const FAKE_PATH = "/realms/falso";
+// Só onde o contêiner do GoTrue alcança, nunca a rede da máquina: no Linux, `host.docker.internal` é o IP da bridge do
+// Docker; no Docker Desktop (sem `docker0`), as conexões chegam em 127.0.0.1.
+const FAKE_HOST = networkInterfaces().docker0?.find((net) => net.family === "IPv4")?.address ?? "127.0.0.1";
 /** `auth.errors.failed` de config/instance.ts. */
 const FAILED = "Não foi possível entrar. Tente de novo.";
 /** `auth.errors.google` de config/instance.ts. */
@@ -49,8 +53,7 @@ test.beforeAll(async () => {
       return res.writeHead(404).end();
     });
   });
-  // O GoTrue chama de dentro do contêiner, por host.docker.internal: só escutar em 127.0.0.1 não bastaria no Linux.
-  await new Promise<void>((resolve) => fake.listen(FAKE_PORT, "0.0.0.0", resolve));
+  await new Promise<void>((resolve) => fake.listen(FAKE_PORT, FAKE_HOST, resolve));
 });
 test.afterAll(async () => void (await new Promise((resolve) => fake.close(resolve))));
 
@@ -131,6 +134,13 @@ test("cancelar na tela do provedor: volta com mensagem e sem sessão", async ({ 
   await expectClearFailure(page);
   // O texto que veio de fora não aparece na tela.
   await expect(page.getByText("cancelado-na-tela")).toHaveCount(0);
+
+  // O mesmo erro chegando à raiz do site: frase fixa em /entrar, query fora da URL e nada do texto dela.
+  await page.goto("/?error=access_denied&error_description=cancelado-na-tela");
+  await expect(page).toHaveURL(/\/entrar\?erro=google$/);
+  await expect(page.getByRole("alert").filter({ hasText: FAILED_GOOGLE })).toBeVisible();
+  await expect(page.getByText("cancelado-na-tela")).toHaveCount(0);
+  await expectNoSession(page);
 });
 
 test("state forjado ou já usado: o GoTrue recusa, não chama o provedor e não nasce sessão", async ({ page, context }) => {
@@ -196,7 +206,8 @@ test("redirect fora da allowlist: nem o GoTrue nem o app mandam a pessoa para fo
   // `redirect_to` adulterado no caminho para o GoTrue: o code não vai para o endereço de fora.
   const state = await start(context, { redirectTo: outside });
   const back = await comeBack({ state, code: encode(person()) });
-  expect(back.hostname).toBe(app.hostname);
+  // Volta para uma origem da allowlist de supabase/config.toml: o próprio app ou o `site_url` (3000).
+  expect([app.origin, "http://127.0.0.1:3000"]).toContain(back.origin);
 
   // `next` de fora no início do login: o retorno continua no app.
   const nextState = await start(context, { next: outside });
