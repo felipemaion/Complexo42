@@ -21,8 +21,6 @@ const FAKE_PATH = "/realms/falso";
 const FAKE_HOST = networkInterfaces().docker0?.find((net) => net.family === "IPv4")?.address ?? "127.0.0.1";
 /** `auth.errors.failed` de config/instance.ts. */
 const FAILED = "Não foi possível entrar. Tente de novo.";
-/** `auth.errors.google` de config/instance.ts. */
-const FAILED_GOOGLE = "Não foi possível entrar com o Google. Tente de novo.";
 
 type Identity = { sub: string; email: string; email_verified: boolean };
 
@@ -137,8 +135,8 @@ test("cancelar na tela do provedor: volta com mensagem e sem sessão", async ({ 
 
   // O mesmo erro chegando à raiz do site: frase fixa em /entrar, query fora da URL e nada do texto dela.
   await page.goto("/?error=access_denied&error_description=cancelado-na-tela");
-  await expect(page).toHaveURL(/\/entrar\?erro=google$/);
-  await expect(page.getByRole("alert").filter({ hasText: FAILED_GOOGLE })).toBeVisible();
+  await expect(page).toHaveURL(/\/entrar\?erro=failed$/);
+  await expect(page.getByRole("alert").filter({ hasText: FAILED })).toBeVisible();
   await expect(page.getByText("cancelado-na-tela")).toHaveCount(0);
   await expectNoSession(page);
 });
@@ -156,8 +154,8 @@ test("state forjado ou já usado: o GoTrue recusa, não chama o provedor e não 
     // frase fixa, tira a query e não repete o texto dela.
     expect(back.pathname).toBe("/");
     await page.goto(`${back.pathname}${back.search}&error_description=texto-de-fora`);
-    await expect(page).toHaveURL(/\/entrar\?erro=google(#.*)?$/);
-    await expect(page.getByRole("alert").filter({ hasText: FAILED_GOOGLE })).toBeVisible();
+    await expect(page).toHaveURL(/\/entrar\?erro=failed(#.*)?$/);
+    await expect(page.getByRole("alert").filter({ hasText: FAILED })).toBeVisible();
     await expect(page.getByText("texto-de-fora")).toHaveCount(0);
     await expectNoSession(page);
   }

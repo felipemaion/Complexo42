@@ -76,7 +76,7 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
   const response = linkCookie
     ? NextResponse.redirect(new URL(CONFIRM_PATH, request.url), 303)
     : providerError
-      ? NextResponse.redirect(new URL(`${LOGIN_PATH}?erro=google`, request.url), 303)
+      ? NextResponse.redirect(new URL(`${LOGIN_PATH}?erro=failed`, request.url), 303)
       : decision.action === "redirect"
       ? NextResponse.redirect(new URL(decision.to, request.url))
       : NextResponse.next({ request: { headers: requestHeaders } });
