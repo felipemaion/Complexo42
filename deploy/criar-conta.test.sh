@@ -14,7 +14,7 @@ command -v node > /dev/null || { echo "sem node -- teste PULADO"; exit 0; }
 
 BASE=$(mktemp -d)
 PID=
-limpar() { [ -n "$PID" ] && kill "$PID" 2> /dev/null; rm -rf -- "$BASE"; return 0; }
+limpar() { [ -n "$PID" ] && { kill "$PID"; wait "$PID"; } 2> /dev/null; rm -rf -- "$BASE"; return 0; }
 trap limpar EXIT
 mkdir -p "$BASE/bin"
 
@@ -24,6 +24,8 @@ import { createServer } from "node:http";
 import { readFileSync, writeFileSync } from "node:fs";
 const base = process.argv[2];
 const server = createServer((req, res) => {
+  // Sondagem de prontidão do teste: não é um pedido do script, não se grava.
+  if (req.url === "/pronto") return void res.writeHead(204).end();
   let body = "";
   req.on("data", (c) => (body += c));
   req.on("end", () => {
@@ -35,9 +37,17 @@ const server = createServer((req, res) => {
 });
 server.listen(0, "127.0.0.1", () => writeFileSync(`${base}/porta`, String(server.address().port)));
 JS
-node "$BASE/auth.mjs" "$BASE" & PID=$!
-for _ in $(seq 1 50); do [ -s "$BASE/porta" ] && break; sleep 0.1; done
-[ -s "$BASE/porta" ] || { echo "o Auth falso não subiu"; exit 1; }
+node "$BASE/auth.mjs" "$BASE" 2> "$BASE/auth.err" & PID=$!
+erro_do_auth() { echo "--- stderr do node:"; cat "$BASE/auth.err"; }
+# Espera o Auth falso RESPONDER: em runner carregado o node demora a subir (#480). Desiste na hora se o processo morrer.
+auth_responde() { [ -s "$BASE/porta" ] && curl -fsS --max-time 2 "http://127.0.0.1:$(cat "$BASE/porta")/pronto" > /dev/null 2>&1; }
+limite=$((SECONDS + 30))
+until auth_responde; do
+  if ! kill -0 "$PID" 2> /dev/null || [ "$SECONDS" -ge "$limite" ]; then
+    echo "o Auth falso não subiu"; erro_do_auth; exit 1
+  fi
+  sleep 0.1
+done
 
 # Dublê de docker: registra a linha de comando e roda o `node ...` localmente, com o SUPABASE_URL
 # que o container do app teria (aqui, o Auth falso).
@@ -120,4 +130,5 @@ recusa "chave anon no lugar da de serviço" "ana@exemplo.org" "$BASE/anon"
 ( unset APP_CONTAINER; roda "ana@exemplo.org" "$BASE/segredos"; [ "$RC" = 2 ] ); verifica "sem APP_CONTAINER: sai 2" $?
 
 printf '\n%s acertos, %s falhas\n' "$acertos" "$falhas"
+[ "$falhas" = 0 ] || erro_do_auth
 [ "$falhas" = 0 ]
