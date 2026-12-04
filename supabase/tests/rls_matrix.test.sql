@@ -41,6 +41,7 @@ insert into declared values
   ('questionnaire_consents', '', 'S'),
   ('questionnaire_data_grants', '', 'S'),
   ('questionnaire_results', '', 's'),
+  ('member_map_counts', '', ''),
   ('role_assignments', '', 'Siu'),
   ('skill_suggestions', '', 'S'),
   ('skills', '', 'S'),

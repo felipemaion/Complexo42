@@ -303,6 +303,22 @@ export const instance = parseInstanceConfig({
     viewsUnknownPerson: "Uma pessoa que saiu da plataforma",
     viewsNote: "Aqui aparecem os 200 acessos mais recentes. A lista completa vem no arquivo de \"Baixar meus dados\".",
   },
+  // Mapa dos membros (#24): só faixas, nunca número exato.
+  memberMap: {
+    menuLink: "Mapa dos membros",
+    title: "Mapa dos membros",
+    intro: "Quantas pessoas ativas do seu escopo há em cada lugar. Para proteger quem está em lugar com pouca gente, o mapa mostra faixas, nunca o número exato, e se atualiza uma vez por dia.",
+    rmspTitle: "Região metropolitana de São Paulo",
+    spTitle: "Distritos da cidade de São Paulo",
+    legendTitle: "Pessoas",
+    fewNote: "\"< 5\" quer dizer de 0 a 4 pessoas.",
+    listSummary: "Ver em lista",
+    placeColumn: "Lugar",
+    bandColumn: "Pessoas",
+    noBand: "sem dado",
+    source: "Fonte dos mapas: IBGE, Malhas Territoriais (municípios) e Censo 2022 (distritos).",
+    failed: "Não foi possível carregar o mapa agora. Tente de novo em alguns minutos.",
+  },
   // "Ver contato" no perfil público (#48, ADR 0010): o botão só aparece a quem pode ver; cada clique é registrado.
   contactView: {
     title: "Contato",
