@@ -902,8 +902,19 @@ que faz um backup vazado não virar vazamento de dados.
 ```bash
 COMPOSE_FILE=<compose do ambiente> ENV_FILE=<segredos> \
 PROJECT_DIR=<diretório de deploy> BACKUP_DIR=<onde guardar> \
-AGE_RECIPIENT=age1... ./deploy/backup.sh
+AGE_RECIPIENT=age1... /opt/complexo42/backup.sh
 ```
+
+Instalar os três (só na produção), e de novo a cada mudança. Eles ficam juntos
+porque o `restore-test.sh --do-remoto` chama o `enviar-backup.sh` ao lado dele:
+
+```bash
+for f in backup.sh enviar-backup.sh restore-test.sh; do
+  sudo install -m 0755 "deploy/$f" "/opt/complexo42/$f"
+done
+```
+
+Rode-os com o mesmo usuário da unit abaixo, que é o dono da configuração do `rclone`.
 
 O `pg_dump` sai do container por **pipe** e entra direto no `age`: o dump em
 claro nunca toca o disco, nem em `/tmp`. O script recusa rodar se faltar
@@ -927,7 +938,7 @@ Diretórios com modo 700, arquivos 600.
 ```bash
 INITDB_DIR=<dir do deploy>/initdb REGISTRO=<dir do deploy>/data/logs/backup.log \
   MINIMOS="perfis=<n> unidades=1 casas=<n> papeis=1 municipios=5000" \
-  ./deploy/restore-test.sh <arquivo.age> <chave-privada>
+  /opt/complexo42/restore-test.sh <arquivo.age> <chave-privada>
 ```
 
 Sobe um Postgres descartável com a **mesma imagem** e o **mesmo `initdb`** do ambiente (sem os papéis
@@ -1062,7 +1073,7 @@ o Drive é a segunda cópia, não a única.
 
 ```bash
 BACKUP_DIR=<onde o backup.sh gravou> RCLONE_REMOTO=<remoto>:<pasta> \
-  ./deploy/enviar-backup.sh
+  /opt/complexo42/enviar-backup.sh
 ```
 
 Envia, **confere** (`rclone check`, de um lado só) e só então poda o destino
@@ -1086,8 +1097,8 @@ Type=oneshot
 User=<usuário do deploy>
 EnvironmentFile=<arquivo com COMPOSE_FILE, ENV_FILE, PROJECT_DIR, BACKUP_DIR,
                  AGE_RECIPIENT e RCLONE_REMOTO>
-ExecStart=<dir>/deploy/backup.sh
-ExecStart=<dir>/deploy/enviar-backup.sh
+ExecStart=/opt/complexo42/backup.sh
+ExecStart=/opt/complexo42/enviar-backup.sh
 ```
 
 ```ini
@@ -1115,7 +1126,7 @@ sai com código ≠ 0 em qualquer erro, para o `journalctl` mostrar a causa.
 #### 6. Testar a restauração a partir do Drive
 
 ```bash
-./deploy/restore-test.sh --do-remoto <chave-privada>
+INITDB_DIR=<dir do deploy>/initdb /opt/complexo42/restore-test.sh --do-remoto <chave-privada>
 ```
 
 **É este o teste que vale.** Restaurar um arquivo local prova que o dump está
@@ -1366,7 +1377,7 @@ complexo42stg01 ALL=(root) NOPASSWD: /opt/complexo42/deploy.sh --config /etc/com
 #### Script instalado no servidor não é código implantado
 
 **Mesclar não o atualiza. O deploy não o atualiza. O CI verde não diz nada
-sobre ele.** Dois arquivos deste repositório existem no servidor como **cópia
+sobre ele.** Estes arquivos do repositório existem no servidor como **cópia
 instalada**, fora do alcance do pipeline — é o preço de o deploy ser executado
 por um `sudo` de caminho fixo, que é justamente o que impede o usuário de
 deploy de reescrever o que ele mesmo executa.
@@ -1379,6 +1390,8 @@ deploy de reescrever o que ele mesmo executa.
 | `/opt/complexo42/questionario-banco.sh` | `deploy/questionario-banco.sh` | **cópia à mão, como root** (#319) |
 | `/opt/complexo42/criar-conta.sh` | `deploy/criar-conta.sh` | **cópia à mão, como root** (#332) |
 | `/opt/complexo42/vigia.sh` | `deploy/vigia.sh` | **cópia à mão, como root** (#85) |
+| `/opt/complexo42/senhas-papeis.sh` | `deploy/senhas-papeis.sh` | **cópia à mão, como root** (#95) |
+| `/opt/complexo42/backup.sh`, `enviar-backup.sh` e `restore-test.sh` | `deploy/` (mesmos nomes) | **cópia à mão, como root**, **só na produção** (#84) |
 
 E estes **só existem no servidor** — não têm origem no repositório, então para
 eles a pergunta "está igual à `main`?" não faz sentido:
@@ -1392,33 +1405,39 @@ eles a pergunta "está igual à `main`?" não faz sentido:
 
 **Conferência, sem número fixo em documentação.** Valor transcrito envelhece
 em silêncio: no dia em que um PR tocar um desses scripts, o número aqui passa
-a estar errado — e número errado numa conferência é pior que nenhum. O comando
-abaixo calcula o esperado a partir da `main` e diz **qual** dos dois lados está
-atrasado. **Cobre os sete** scripts de operador: um que ficasse fora da lista
-seria conferido por ninguém, que é exatamente como a cópia velha do `migra.sh`
-sobreviveu a três PRs.
+a estar errado — e número errado numa conferência é pior que nenhum. O laço
+abaixo (bash) calcula o esperado a partir da `main` e cobre todos os scripts da
+tabela: um que ficasse fora seria conferido por ninguém, que é exatamente como a
+cópia velha do `migra.sh` sobreviveu a três PRs.
 
 ```sh
-for f in deploy.sh migra.sh bootstrap-coordenacao.sh email-hmac.mjs questionario-banco.sh criar-conta.sh vigia.sh; do
-  inst=$(sudo md5sum "/opt/complexo42/$f" | cut -c1-12)
-  main=$(curl -fsSL "https://raw.githubusercontent.com/felipemaion/Complexo42/main/deploy/$f" | md5sum | cut -c1-12)
-  [ "$inst" = "$main" ] && e=ok || e="DESATUALIZADO"
-  printf '%-26s instalado=%s  main=%s  %s\n' "$f" "$inst" "$main" "$e"
+AMBIENTE=<staging|producao>
+ESPERADOS="deploy.sh migra.sh bootstrap-coordenacao.sh email-hmac.mjs questionario-banco.sh criar-conta.sh vigia.sh senhas-papeis.sh"
+if [ "$AMBIENTE" = producao ]; then ESPERADOS="$ESPERADOS backup.sh enviar-backup.sh restore-test.sh"; fi
+t=$(mktemp)
+for f in $ESPERADOS; do
+  inst=- main=-
+  if ! sudo test -e "/opt/complexo42/$f"; then e=AUSENTE
+  elif ! curl -fsSL "https://raw.githubusercontent.com/felipemaion/Complexo42/main/deploy/$f" > "$t"; then e="SEM MAIN"
+  else
+    inst=$(sudo md5sum "/opt/complexo42/$f" | cut -c1-12)
+    main=$(md5sum "$t" | cut -c1-12)
+    if [ "$inst" = "$main" ]; then e=ok; else e=DESATUALIZADO; fi
+  fi
+  printf '%-26s instalado=%-12s main=%-12s  %s\n' "$f" "$inst" "$main" "$e"
 done
+rm -f "$t"
 ```
+
+Só `ok` é aprovação. `AUSENTE` é legítimo apenas para `bootstrap-coordenacao.sh`
+e `email-hmac.mjs`, num servidor que nunca precisou do bootstrap. `SEM MAIN` quer
+dizer que nada foi comparado.
 
 > O compose do app (`COMPOSE_APP`) fica fora deste `md5`, porque pode ter ajuste
 > do ambiente: quem o confere é o próprio deploy (terceiro preflight, #286).
 
-> **Arquivo que ainda não foi instalado faz o `md5sum` falhar**, e a linha sai
-> vazia em vez de dizer o que houve. Num servidor que nunca precisou do
-> bootstrap, `bootstrap-coordenacao.sh` e `email-hmac.mjs` **não existem** — e
-> isso é legítimo. Ler "sem resposta" como "ok" é o erro a evitar: confira se as
-> sete linhas saíram.
-
-O modo não é o mesmo para todos: `deploy.sh`, `migra.sh`,
-`bootstrap-coordenacao.sh`, `questionario-banco.sh`, `criar-conta.sh` e `vigia.sh` são `0755` (executados); `email-hmac.mjs` é `0644`
-(lido pelo `node -e` dentro do container do app, nunca executado no host).
+O modo é `0755` para todos, menos o `email-hmac.mjs`, que é `0644` (lido pelo
+`node -e` dentro do container do app, nunca executado no host).
 
 **Isto já custou caro.** O PR que fez o `migra.sh` avisar o PostgREST para
 reler o esquema foi mesclado, o deploy rodou, o CI ficou verde — e o aviso não
@@ -1427,7 +1446,7 @@ chegou a afirmar que "o `migra.sh` viaja na imagem": **as migrations viajam na
 imagem; o script, não.** Rodar a conferência acima leva um segundo e responde
 o que nenhum check responde.
 
-> **Depois de qualquer PR que toque `deploy/deploy.sh` ou `deploy/migra.sh`:**
+> **Depois de qualquer PR que toque um desses scripts:**
 > reinstalar a cópia no servidor, com cópia de segurança antes e conferência de
 > md5 depois. Enquanto isso não acontece, a mudança **não existe** em lugar
 > nenhum que importe.
