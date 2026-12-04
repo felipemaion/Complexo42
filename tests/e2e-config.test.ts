@@ -5,6 +5,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 describe("playwright.config.ts", () => {
   let webServerEnv: Record<string, string | undefined>;
+  let projects: { name?: string; testMatch?: unknown; testIgnore?: unknown; dependencies?: string[] }[];
 
   beforeAll(async () => {
     vi.stubEnv("E2E_LIVE_SERVICE_KEY", "chave-de-servico-do-teste");
@@ -14,6 +15,7 @@ describe("playwright.config.ts", () => {
     const webServer = config.webServer;
     if (!webServer || Array.isArray(webServer)) throw new Error("webServer único esperado");
     webServerEnv = webServer.env ?? {};
+    projects = config.projects ?? [];
   });
   afterAll(() => vi.unstubAllEnvs());
 
@@ -31,5 +33,14 @@ describe("playwright.config.ts", () => {
     expect(Buffer.from(key ?? "", "base64")).toHaveLength(32);
     expect(webServerEnv.BLIND_INDEX_KEY).toBe(key);
     expect(webServerEnv.FIELD_ENCRYPTION_KEY).not.toBe(key);
+  });
+
+  it("o seed em volume roda sozinho, depois de todo o resto (#467)", () => {
+    // 2.000 perfis no banco enchem a busca dos outros specs, e um catálogo que muda no meio quebra a segunda carga.
+    const [rest, volume] = projects;
+    expect(projects).toHaveLength(2);
+    expect(volume?.dependencies).toEqual([rest?.name]);
+    expect(volume?.testMatch).toBe("**/seed-volume-live.spec.ts");
+    expect(rest?.testIgnore).toEqual(["**/staging.spec.ts", "**/seed-volume-live.spec.ts"]);
   });
 });

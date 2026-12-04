@@ -1051,9 +1051,10 @@ select throws_ok(
   '42501', null,
   'o UPDATE direto na equipe B também é negado (sem grant)'
 );
-select lives_ok(
-  $$ update public.units set name = 'Equipe A renomeada' where slug in ('team_a', 'team_b') $$,
-  'coordenador da equipe A renomeia unidades (só a sua é alcançada)'
+select throws_ok(
+  $$ update public.units set name = 'Equipe A renomeada' where slug = 'team_a' $$,
+  '42501', 'permission denied for table units',
+  'nem o coordenador da equipe A renomeia por UPDATE direto: units só é escrita por função'
 );
 select throws_ok(
   $$ update public.units set parent_id = pg_temp.unit('zl') where slug = 'team_a' $$,
@@ -1192,10 +1193,9 @@ select results_eq(
   $$ values (pg_temp.person('stu_a'), 'member'), (pg_temp.person('stu_b'), 'member') $$,
   'nenhum vínculo foi editado pela API'
 );
-select set_eq(
+select is_empty(
   $$ select slug from public.units where name = 'Equipe A renomeada' $$,
-  array['team_a'],
-  'só a equipe A foi renomeada'
+  'nenhuma unidade foi renomeada pela API'
 );
 select results_eq(
   $$ select (select revoked_at is not null from public.role_assignments

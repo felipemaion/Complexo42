@@ -88,8 +88,13 @@ engenharia social e negação de serviço. Contas: só as fictícias do seed.
 | 7 | Reteste dos achados corrigidos | O mesmo passo | Issue fecha |
 
 Roda **antes do lançamento** (#39) e de novo a cada mudança grande de auth, permissão ou proxy.
-Automatizar o ZAP baseline depois de cada deploy no staging é a #157; o restante é
-manual, guiado por esta tabela.
+O item 1 roda sozinho depois de cada deploy no staging (#157, job `zap` do `deploy.yml`): ZAP baseline, só
+passivo, nunca contra a produção. Antes de varrer, o job confere pelo healthz que o alvo é o staging com a imagem
+recém-implantada. O spider não envia formulário e fica fora do `/auth/v1`. Não sobe artefato (o repositório é
+público): só id, risco, nome e contagem, no log e no resumo da execução. Alerta médio ou alto reprova, a não ser
+que esteja em `security/zap-excecoes.tsv` com padrão e justificativa; o padrão restringe a exceção às instâncias
+justificadas, e uma instância nova da mesma regra reprova (`scripts/zap-avalia.sh`). O restante é manual, guiado
+por esta tabela.
 
 ## 5. Desempenho e capacidade
 
@@ -138,7 +143,7 @@ as contas `vol-*`. Precisa do cliente `psql` (ex.: `brew install libpq`) e do `n
 *Nunca em servidor.* O script recusa: `NODE_ENV=production`; endereço que não seja `127.0.0.1` ou `localhost`; porta que não
 seja a do banco do Supabase local (a de `supabase/config.toml`); falta de `--sim-local`; e banco que já tenha qualquer conta
 que não seja fictícia (a demo, por exemplo). O gerador e as travas têm teste (`tests/seed-volume.test.ts`) e o **SQL do lote roda no banco do CI** com 2.000 perfis
-(`e2e/seed-volume-live.spec.ts`, no job "E2E com banco": perfis completos, 1 a 8 habilidades, casa aceita, equipe aberta, rodar de
+(`e2e/seed-volume-live.spec.ts`, no job "E2E com banco", sozinho e depois do resto da suíte, #467: perfis completos, 1 a 8 habilidades, casa aceita, equipe aberta, rodar de
 novo não duplica, `--clean` deixa zero); os 50 mil e 500 mil ficam fora do CI. *Tempo e espaço* (Mac M-series, Docker,
 #411): 50 mil carregam em 12 s, e o banco vai de 15 MB a 131 MB; 500 mil carregam em 115 s, o banco fica com 1,2 GB e o
 volume Docker com 2,3 GB. O staging divide o disco do servidor com outros projetos: carga em volume, só no local.
