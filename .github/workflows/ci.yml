@@ -10,9 +10,14 @@ on:
 permissions:
   contents: read
 
+# Push novo (attempt 1) cancela o run anterior do PR. Rerun (attempt > 1) não cancela ninguém: com
+# cancel-in-progress falso ele espera o run em andamento do grupo. Antes, o rerun de um run de sha velho
+# matava o run do head (#478, 04/12). Limite: o grupo guarda só um run pendente, então um rerun que está
+# esperando pode ser substituído (cancelado) por outro run que chegue depois; nesse caso, refazer o rerun.
+# run_attempt é texto: compara com '1'.
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.run_attempt == '1' }}
 
 jobs:
   guardrails:
@@ -70,7 +75,7 @@ jobs:
   e2e:
     name: E2E (Playwright)
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { persist-credentials: false }
@@ -78,7 +83,20 @@ jobs:
         with: { node-version: 22, cache: npm }
       - run: npm ci
       # Só o Chromium, com as dependências de sistema (projeto único no playwright.config.ts).
-      - run: npx playwright install --with-deps chromium
+      # Navegador em cache pela versão do Playwright; o apt das dependências de sistema roda sempre. O timeout do
+      # passo faz o apt lento aparecer aqui, e não como job "cancelled" no fim (#483, 04/12: 13,5 min no install).
+      - name: Versão do Playwright
+        id: playwright
+        run: |
+          echo "versao=$(node -p "require('@playwright/test/package.json').version")" >> "$GITHUB_OUTPUT"
+          echo "imagem=${ImageOS:?o runner não informou a ImageOS}" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: ms-playwright-${{ runner.os }}-${{ runner.arch }}-${{ steps.playwright.outputs.imagem }}-${{ steps.playwright.outputs.versao }}
+      - name: Playwright (Chromium e dependências do sistema)
+        timeout-minutes: 8
+        run: npx playwright install --with-deps chromium
       # O webServer do Playwright roda `next build` + `next start` (build de produção).
       - run: npm run test:e2e
       - if: failure()
@@ -105,7 +123,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { persist-credentials: false }
       - uses: supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13 # v3.2.0
-        with: { version: 3.2.0 }
+        with: { version: 3.4.0 }
       # Em segundo plano, enquanto o npm e o navegador instalam. Fica de fora só o que nenhum
       # spec usa; o Mailpit fica (os specs leem o link mágico nele). Migrations + seed na subida.
       # As portas do Supabase (54320-54329) caem na faixa efêmera do Linux (32768-60999): uma conexão de
@@ -121,7 +139,20 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with: { node-version: 22, cache: npm }
       - run: npm ci
-      - run: npx playwright install --with-deps chromium
+      # Navegador em cache pela versão do Playwright; o apt das dependências de sistema roda sempre. O timeout do
+      # passo faz o apt lento aparecer aqui, e não como job "cancelled" no fim (#483, 04/12: 13,5 min no install).
+      - name: Versão do Playwright
+        id: playwright
+        run: |
+          echo "versao=$(node -p "require('@playwright/test/package.json').version")" >> "$GITHUB_OUTPUT"
+          echo "imagem=${ImageOS:?o runner não informou a ImageOS}" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: ms-playwright-${{ runner.os }}-${{ runner.arch }}-${{ steps.playwright.outputs.imagem }}-${{ steps.playwright.outputs.versao }}
+      - name: Playwright (Chromium e dependências do sistema)
+        timeout-minutes: 8
+        run: npx playwright install --with-deps chromium
       - name: Espera o Supabase e passa as chaves locais só para os testes
         run: |
           for _ in $(seq 1 120); do
@@ -201,7 +232,20 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with: { node-version: 22, cache: npm }
       - run: npm ci
-      - run: npx playwright install --with-deps chromium
+      # Navegador em cache pela versão do Playwright; o apt das dependências de sistema roda sempre. O timeout do
+      # passo faz o apt lento aparecer aqui, e não como job "cancelled" no fim (#483, 04/12: 13,5 min no install).
+      - name: Versão do Playwright
+        id: playwright
+        run: |
+          echo "versao=$(node -p "require('@playwright/test/package.json').version")" >> "$GITHUB_OUTPUT"
+          echo "imagem=${ImageOS:?o runner não informou a ImageOS}" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: ms-playwright-${{ runner.os }}-${{ runner.arch }}-${{ steps.playwright.outputs.imagem }}-${{ steps.playwright.outputs.versao }}
+      - name: Playwright (Chromium e dependências do sistema)
+        timeout-minutes: 8
+        run: npx playwright install --with-deps chromium
       - name: Espera a imagem
         run: |
           for _ in $(seq 1 120); do
@@ -232,7 +276,7 @@ jobs:
   dependencies:
     name: Dependências (npm audit)
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { persist-credentials: false }
@@ -278,7 +322,7 @@ jobs:
       - if: steps.detect.outputs.present == 'true'
         uses: supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13 # v3.2.0
         # Mesma versão da devDependency `supabase` no package.json.
-        with: { version: 3.2.0 }
+        with: { version: 3.4.0 }
       # Mesma reserva do job "E2E com banco" (#435): as portas do Supabase fora da faixa efêmera.
       - if: steps.detect.outputs.present == 'true'
         run: |
