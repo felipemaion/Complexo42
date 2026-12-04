@@ -1,7 +1,7 @@
 # ADR 0002 — Permissões hierárquicas por escopo
 
 - **Status:** Aceito (definido pelo gestor do projeto em 2026-11-09). As **regras de acesso**
-  continuam valendo; a **estrutura** (tabelas de estado/turma/equipe e `organization_id`) foi
+  continuam valendo; a **estrutura** (tabelas de estado e equipe e `organization_id`) foi
   substituída pela hierarquia genérica de unidades do
   [ADR 0005](0005-framework-e-hierarquia-generica.md).
 - **Data:** 2026-11-09
@@ -11,7 +11,7 @@
 Monitores e gestores precisam identificar habilidades, criar tarefas, validar os "feitos" e
 conceder badges. Cada um deve enxergar **só o seu pedaço**:
 
-- o **monitor** vê só a sua turma ou equipe;
+- o **monitor** vê só a sua equipe;
 - o **gestor estadual** vê só o seu estado;
 - o **gestor nacional** vê tudo.
 
@@ -22,13 +22,12 @@ conceder badges. Cada um deve enxergar **só o seu pedaço**:
 ```
 Organização (ex.: Academia)            ← ADR 0004
  └─ Estado (UF)
-     └─ Turma
-         └─ Equipe (incubadora)
-             └─ Aluno
+     └─ Equipe
+         └─ Aluno
 ```
 
 O estado do aluno é **derivado do município** que ele informa (código IBGE). Uma equipe
-pertence a uma turma, e uma turma pertence a um estado.
+pertence a um estado.
 
 ### Papéis são atribuições com escopo, não um campo do perfil
 
@@ -37,13 +36,13 @@ role_assignments(
   id, organization_id, profile_id,
   role        -- 'monitor' | 'state_manager' | 'national_manager' | 'tech_admin'
   state_code  -- obrigatório se role = state_manager
-  class_id    -- monitor de turma
+  class_id    -- monitor de equipe
   team_id     -- monitor de equipe
   granted_by, granted_at, revoked_at
 )
 ```
 
-Uma pessoa pode ter várias atribuições (ex.: monitor de duas turmas). Todo aluno é `student`
+Uma pessoa pode ter várias atribuições (ex.: monitor de duas equipes). Todo aluno é `student`
 implicitamente; não há linha para isso. O líder de equipe também não é papel: é a marca no vínculo,
 com poder só sobre as tarefas da própria equipe (ADR 0019).
 
@@ -52,7 +51,7 @@ com poder só sobre as tarefas da própria equipe (ADR 0019).
 | Papel | Escopo | Vê perfis (nome, habilidades, região) | Vê contato (WhatsApp, redes) | Cria missões | Valida feitos | Concede badges | Atribui papéis |
 |---|---|---|---|---|---|---|---|
 | Aluno | si mesmo | só o próprio (colega não vê colega, até decisão: pergunta 80) | o próprio; colegas só se ele autorizar (ADR 0010) | — | — | — | — |
-| Monitor | turmas e equipes atribuídas | alunos do escopo | do escopo, **auditado** | no escopo | no escopo | cria e concede, no escopo | — |
+| Monitor | equipes atribuídas | alunos do escopo | do escopo, **auditado** | no escopo | no escopo | cria e concede, no escopo | — |
 | Porta-voz (ADR 0007) | unidade do papel e abaixo | alunos do escopo | **não** | — | — | a sua medalha | — |
 | Coordenador de casa (ADR 0011) | casa + território | membros da casa no território | idem, **auditado** | — | — | — | — |
 | Gestor estadual | sua UF | todos da UF | da UF, **auditado** | na UF | na UF | na UF | monitor, gestor, porta-voz e coordenador de casa, abaixo |
@@ -85,7 +84,7 @@ com poder só sobre as tarefas da própria equipe (ADR 0019).
 
 ## Alternativas consideradas
 
-- **Papel como coluna em `profiles`:** não expressa "monitor da turma X", nem várias turmas.
+- **Papel como coluna em `profiles`:** não expressa "monitor da equipe X", nem várias equipes.
 - **Checagem só no servidor (sem RLS):** um único endpoint esquecido vaza tudo. Com RLS, o
   banco é a última barreira.
 

@@ -38,7 +38,7 @@
   num formulário. Por isso o cadastro e a busca por habilidade têm prioridade sobre missões
   e medalhas.
 - **Segurança definida:** dados pessoais cifrados (ADR 0003) e acesso hierárquico por escopo
-  (ADR 0002): monitor → turma/equipe; gestor estadual → UF; gestor nacional → tudo.
+  (ADR 0002): monitor → equipe; gestor estadual → UF; gestor nacional → tudo.
 
 ## 1. Visão
 
@@ -78,10 +78,10 @@ executa com **medalhas virtuais**. Tudo isso com o mínimo de dados pessoais e c
 3. **Painel da coordenação**: lista com filtros por habilidade e região, contagem por região.
 4. **Equipes**: criar equipe, adicionar e remover membros, definir líder.
 5. **Missões** (ADR 0006): catálogo de missões com etapas e pontos (ex.: escrever um projeto
-   de lei = 10, protocolar = +30); a turma assume a missão, envia as entregas, o monitor
-   valida, e os pontos vão para um livro-razão imutável. As turmas também podem **propor**
+   de lei = 10, protocolar = +30); a equipe assume a missão, envia as entregas, o monitor
+   valida, e os pontos vão para um livro-razão imutável. As equipes também podem **propor**
    missões para a sua região.
-6. **Identidade e placar**: turma com nome, lema, cores e emblema; placar de turmas por
+6. **Identidade e placar**: equipe com nome, lema, cores e emblema; placar de equipes por
    escopo e período.
 7. **Medalhas** (ADR 0006 §8 e ADR 0007 §3): a medalha leva o nome do **feito**, com a lista de
    quem a recebeu e a história de cada um; qualquer **coordenador** cria, e a medalha pertence ao nível dele (nacional, estadual, municipal, clã, equipe...), sem caminho obrigatório; a
@@ -108,8 +108,8 @@ executa com **medalhas virtuais**. Tudo isso com o mínimo de dados pessoais e c
 - Aplicativo nativo: o POC é web responsivo, que pode virar PWA.
 - Upload de fotos de missão, documentos e logos (fase 2; ver ADR 0006 §2 e §7). A miniatura do
   rosto no perfil entra (ADR 0006, revisão de 2026-11-28; #308).
-- Ranking público **individual** (o placar é só entre turmas).
-- Chat/salas internas (a discussão segue no WhatsApp da turma).
+- Ranking público **individual** (o placar é só entre equipes).
+- Chat/salas internas (a discussão segue no WhatsApp da equipe).
 - Testes de personalidade e o módulo de formação de porta-vozes (ADR 0007 §6). O questionário
   das casas (ADR 0014) é outra coisa: situa a pessoa numa casa, não avalia personalidade.
 - Importação de bases existentes: cada pessoa se cadastra do zero.
@@ -119,10 +119,10 @@ executa com **medalhas virtuais**. Tudo isso com o mínimo de dados pessoais e c
 
 | Papel | Escopo | Pode |
 |---|---|---|
-| **Aluno** | si mesmo | Editar e excluir o próprio perfil; ver suas turmas, equipes, tarefas e badges; enviar a conclusão de tarefas |
-| **Monitor** | turmas/equipes atribuídas | Ver os alunos do escopo e suas habilidades; criar tarefas; validar feitos; conceder badges |
+| **Aluno** | si mesmo | Editar e excluir o próprio perfil; ver suas equipes, tarefas e badges; enviar a conclusão de tarefas |
+| **Monitor** | equipes atribuídas | Ver os alunos do escopo e suas habilidades; criar tarefas; validar feitos; conceder badges |
 | **Coordenador de núcleo** (ADR 0013, aceito) | o seu núcleo e os subnúcleos abaixo | Ver nome, habilidades e medalhas dos membros ativos; ver contato (auditado); aprovar pedidos de entrada só no próprio núcleo; remover pessoas dele e dos subnúcleos (auditado); registrar reuniões e presença. Sem escopo territorial |
-| **Gestor estadual** | sua UF | Tudo do monitor na UF + criar turmas e equipes + nomear monitores |
+| **Gestor estadual** | sua UF | Tudo do monitor na UF + criar equipes + nomear monitores |
 | **Gestor nacional** | tudo | Tudo + catálogo de habilidades e badges + nomear gestores estaduais |
 | **Admin técnico** | sistema | Configuração e primeiro gestor nacional. **Não vê dados pessoais** |
 
@@ -145,9 +145,9 @@ dados [?].
 **Coordenação (M2)**
 - RF07: **Como gestor (principalmente o nacional), encontro pessoas por habilidade de forma
   fácil e rápida.** Exemplo: "quem sabe edição de vídeo e oratória em SP?". Combino várias
-  habilidades (todas ou qualquer uma), nível, estado, região, município e turma. A busca
+  habilidades (todas ou qualquer uma), nível, estado, região, município e equipe. A busca
   sugere habilidades enquanto digito, inclusive por sinônimo ("designer" → Design). Vejo o
-  resultado em segundos, com nome, turma, habilidades e pontos, e o contato só ao clicar
+  resultado em segundos, com nome, equipe, habilidades e pontos, e o contato só ao clicar
   (auditado). É um requisito prioritário (issue #23).
 - RF08: Como coordenador, vejo um **mapa de calor** dos alunos por município/distrito (agregado,
   sem localização precisa; regiões com menos de 5 pessoas aparecem como "< 5").

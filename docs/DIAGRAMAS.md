@@ -24,7 +24,7 @@ flowchart TB
     BR["Nacional (raiz)"] --> SP["Estado"]
     SP --> RG["Região (incubadora)"]
     RG --> EQ["Equipe"]
-    SP --> TR["Turma sem região"]
+    SP --> TR["Equipe sem região"]
   end
   subgraph C["Eixo da casa (houses, nacional)"]
     direction LR
@@ -43,7 +43,7 @@ flowchart TB
 ```
 
 - A regra de escopo é uma só: quem tem papel na unidade **U** enxerga **U e tudo abaixo**
-  (`path <@`). A região e a turma sem região são opcionais por instância.
+  (`path <@`). A região e a equipe sem região são opcionais por instância.
 - A casa não tem relação com o município. O **coordenador de casa** tem casa **e** território
   (`unit_id` + `house_key`): vê as pessoas ativas daquela casa cujo vínculo de território está
   nele ou abaixo.

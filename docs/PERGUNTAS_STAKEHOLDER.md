@@ -6,25 +6,26 @@
 |---|---|---|
 | Objetivo (#1) | Monitores e gestores identificam habilidades, criam tarefas, acompanham os feitos e dão badges | PLANEJAMENTO §0 |
 | Quem desenvolve (#39) | Alunos de TI da Academia; o gestor do projeto é o sênior e revisor | PLANEJAMENTO §0 |
-| Papéis e escopo (#5, #40) | Monitor → turma/equipe; gestor estadual → UF; gestor nacional → tudo | ADR 0002 |
+| Papéis e escopo (#5, #40) | Monitor → equipe; gestor estadual → UF; gestor nacional → tudo | ADR 0002 |
 | Proteção dos dados (#43) | Dados pessoais cifrados no banco; hash para unicidade | ADR 0003 |
 | "Feitos" (#14) | Tarefas concluídas e validadas, não texto livre | MODELO_DADOS |
 | Uso futuro | Outros usos como instâncias separadas do mesmo framework | ADR 0005 |
 | Repositório | Público (permite proteger a `main` no plano gratuito) | — |
-| O que é turma (#46) | Grupo com identidade (nome, bandeira, logo) que discute, propõe e realiza ações na sua região | ADR 0006 |
-| Turma (#46, #57) | Turma = equipe. Grupo que se comunica, propõe e realiza. **Um aluno por turma**, mas pode ser movido | ADR 0006 §2 |
-| WhatsApp (#6, #47) | Monitor vê ao clicar, com registro. **Colegas não veem**: o monitor cria o grupo de WhatsApp da turma; o oficial fica no portal | ADR 0002 |
-| Nível entre estado e turma (#48) | Existe (região), mas é **opcional** | ADR 0005 |
+| O que é equipe (#46) | Grupo com identidade (nome, bandeira, logo) que discute, propõe e realiza ações na sua região | ADR 0006 |
+| Equipe (#46, #57) | Grupo que se comunica, propõe e realiza. **Uma equipe por pessoa**, que pode ser movida | ADR 0006 §2 |
+| Turma (#517, 04/12) | **Turma não é equipe**: é o ano de entrada na Academia (2020 Turma Piloto, 2021 1ª Turma … 2026 6ª Turma). Ainda não modelada: há decisões em aberto na issue | #517 |
+| WhatsApp (#6, #47) | Monitor vê ao clicar, com registro. **Colegas não veem**: o monitor cria o grupo de WhatsApp da equipe; o oficial fica no portal | ADR 0002 |
+| Nível entre estado e equipe (#48) | Existe (região), mas é **opcional** | ADR 0005 |
 | Mapa | Mapa de calor dos cadastrados por região | PLANEJAMENTO RF08 |
-| Quem cria missões (#26, #49, #54) | Nacional ou monitor; a turma sugere. A missão mostra a origem: **Nacional** ou **Regional** | ADR 0006 §3 e §5 |
+| Quem cria missões (#26, #49, #54) | Nacional ou monitor; a equipe sugere. A missão mostra a origem: **Nacional** ou **Regional** | ADR 0006 §3 e §5 |
 | Missão individual ou em equipe (#27, #49) | Os dois tipos | ADR 0006 §3 |
 | Evidência (#28, #50) | Quem cria a missão define se exige evidência e de que tipo | ADR 0006 §3 |
 | Badges (#32, #51) | Criados pela nacional ou pelo monitor | ADR 0006 §8 |
-| Painéis (#52) | Feitos por turma, alunos sem feito há 30 dias, ranking de turmas; evolui com o uso | issue do painel |
-| Pontos (#55) | Pontuação de turma **e** individual | ADR 0006 §4 |
-| Placar (#33, #56) | Sim, para competição entre turmas | ADR 0006 §6 |
+| Painéis (#52) | Feitos por equipe, alunos sem feito há 30 dias, ranking de equipes; evolui com o uso | issue do painel |
+| Pontos (#55) | Pontuação de equipe **e** individual | ADR 0006 §4 |
+| Placar (#33, #56) | Sim, para competição entre equipes | ADR 0006 §6 |
 | Missões de saúde (#58) | O monitor decide como comprovar (sem upload de comprovante) | ADR 0006 §7 |
-| Identidade (#59) | A turma cria logo, bandeira e redes sociais próprias; o nome é definido pelo monitor ou pela nacional [?] | ADR 0006 §2 |
+| Identidade (#59) | A equipe cria logo, bandeira e redes sociais próprias; o nome é definido pelo monitor ou pela nacional [?] | ADR 0006 §2 |
 | Licença (#61) | AGPL-3.0 | LICENSE |
 | Orçamento (#36, #60) | **Custo zero.** Só planos gratuitos; qualquer custo exige aprovação explícita do gestor | ADR 0001, AGENTS R19 |
 | Ações e gamificação (#25, #31) | Missões com etapas e pontos (ex.: lei escrita + bônus por protocolar), validadas, com badges | ADR 0006 |
@@ -54,7 +55,8 @@
 63. **Porta-voz vê o WhatsApp da equipe?** Sugestão: não; o coordenador cria o grupo.
 64. **Avaliação escondida da própria pessoa:** o jurídico aceita? (LGPD art. 18, II)
 65. **Status na Academia:** guardar ano de turma e se concluiu? Sugestão: só o ano.
-66. **Placar entre turmas** continua, dado o princípio "sem corrida"? Sugestão: placar só
+    A definição de turma e as decisões em aberto estão na #517.
+66. **Placar entre equipes** continua, dado o princípio "sem corrida"? Sugestão: placar só
     por período (mês), zerando, sem acumulado histórico.
 67. **Quem é o primeiro público** do cadastro: só ex-alunos deste ano, ou também de anos
     anteriores?
@@ -142,7 +144,7 @@ pessoas de regiões diferentes, em árvore (núcleo e subnúcleos) e com cargos 
 90. ✅ *(gestor, 2026-11-24)* **A presença conta pontos**, além da medalha de presença.
 91. **Quem cria núcleos de topo e designa o primeiro coordenador?** *Padrão: o gestor da raiz.*
 92. **Para pedir um subnúcleo, é preciso ser membro do núcleo pai?** *Padrão: não.*
-93. **Núcleos entram em algum placar** (de núcleos ou de turmas)? *Padrão: não.*
+93. **Núcleos entram em algum placar** (de núcleos ou de equipes)? *Padrão: não.*
 94. [?] **Nomes oficiais das quatro dimensões e dos polos** do questionário, e o **nome dos quatro
     totens**. Hoje, provisórios no arquivo privado: Ação × Contemplação (Ação/Contemplação, decisão do Cortez), Leis × Costumes (Leis/Costumes, idem),
     Percepção (P·Prático/A·Abstrato) e Ritmo (R·Regrado/A·Adaptável). Totens
@@ -159,25 +161,25 @@ pessoas de regiões diferentes, em árvore (núcleo e subnúcleos) e com cargos 
 
 ## Novas perguntas (após as definições)
 
-46. ⛔ **O que é uma turma?** Tem monitor fixo, datas de início e fim? Um aluno pode estar em
-    mais de uma turma? Uma equipe pertence sempre a uma turma, ou pode misturar turmas?
+46. ⛔ **O que é uma equipe?** Tem monitor fixo, datas de início e fim? Um aluno pode estar em
+    mais de uma equipe?
 47. ⛔ **O monitor vê o WhatsApp dos alunos do seu escopo?** Sugestão: sim, ao clicar em
     "ver contato", com registro. **E os colegas de equipe se veem?**
-48. **Existe nível entre o estado e a turma** (região metropolitana, município)? Se houver,
+48. **Existe nível entre o estado e a equipe** (região metropolitana, município)? Se houver,
     é bom saber agora.
-49. **Quem cria tarefas para quem?** O nacional cria para todos e o monitor para a sua turma?
+49. **Quem cria tarefas para quem?** O nacional cria para todos e o monitor para a sua equipe?
     A tarefa é individual, da equipe inteira, ou ambos?
-50. **A validação de um feito exige evidência** (um link)? Quem valida: o monitor da turma?
+50. **A validação de um feito exige evidência** (um link)? Quem valida: o monitor da equipe?
 51. **Badges:** só o nacional cria badges, ou o estadual também? Monitor concede badge manual?
-52. **Acompanhamento:** que painel cada nível quer ver? (Ex.: feitos por turma, alunos sem
+52. **Acompanhamento:** que painel cada nível quer ver? (Ex.: feitos por equipe, alunos sem
     tarefa há 30 dias, ranking de equipes.)
 54. ⛔ **Quem cria missões?** Só o nacional, ou também o estadual e o monitor? Quem publica
-    as propostas das turmas?
-55. ⛔ **Pontos:** só a turma pontua, ou cada participante também (para badges
+    as propostas das equipes?
+55. ⛔ **Pontos:** só a equipe pontua, ou cada participante também (para badges
     individuais)? Há tabela de pontos de referência (ex.: protocolar = 30)?
-56. **Placar:** entre turmas de que recorte (cidade, estado, nacional)? Por mês, semestre ou
+56. **Placar:** entre equipes de que recorte (cidade, estado, nacional)? Por mês, semestre ou
     acumulado? Há prêmio fora da plataforma?
-57. **Uma pessoa pode estar em mais de uma turma?** E uma turma pode ter subequipes?
+57. **Uma pessoa pode estar em mais de uma equipe?** E uma equipe pode ter subequipes?
 58. **Doação de sangue e missões de saúde:** basta autodeclaração validada pelo monitor?
     *Guardar comprovante é dado de saúde (sensível); a sugestão é não guardar.*
 59. **Logo e bandeira:** cores + emblema de um catálogo bastam no piloto, ou o upload de

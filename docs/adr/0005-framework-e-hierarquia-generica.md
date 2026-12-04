@@ -11,7 +11,7 @@ usos, como a organização do próprio time de TI. Cada uso tem uma hierarquia d
 
 | Uso | Hierarquia |
 |---|---|
-| Academia | Nacional → Estado → [Região, opcional] → Turma (turma = equipe) |
+| Academia | Nacional → Estado → [Região, opcional] → Equipe |
 | Time de TI | Projeto → Squad |
 
 ## Decisão
@@ -27,14 +27,14 @@ banco.
   **A regra R17 do `AGENTS.md` sai.**
 - (+) A base da Academia nunca está no mesmo banco que outro uso.
 
-### 2. Hierarquia genérica de unidades (substitui as tabelas fixas estado/turma/equipe)
+### 2. Hierarquia genérica de unidades (substitui as tabelas fixas de estado e equipe)
 
 ```
 unit_types(id, key, label, level)            -- configuração da instância
-  ex.: national(0) "Nacional", state(1) "Estado", region(2) "Região" (opcional), class(3) "Turma"
+  ex.: national(0) "Nacional", state(1) "Estado", region(2) "Região" (opcional), team(3) "Equipe"
 
 units(id, type_id, parent_id, name, path ltree, state_code null, status)
-  ex.: brasil > sp > zona-leste > turma-azul   (ou brasil > sp > turma-azul, sem região)
+  ex.: brasil > sp > zona-leste > equipe-azul   (ou brasil > sp > equipe-azul, sem região)
 
 unit_members(unit_id, profile_id, member_role, joined_at)
 
@@ -49,20 +49,20 @@ As regras do ADR 0002 ficam assim:
 
 | ADR 0002 | Neste modelo |
 |---|---|
-| Monitor da turma | `monitor` em uma unidade do tipo `class` (ou `region`) |
+| Monitor da equipe | `monitor` em uma unidade do tipo `team` (ou `region`) |
 | Gestor estadual | `manager` em uma unidade do tipo `state` |
 | Gestor nacional | `manager` na unidade raiz |
 | Delegação só para baixo | Só se concede papel em unidade **descendente** da sua, e `monitor` nunca concede |
 
-**Aluno sem turma:** ao se cadastrar, ele entra automaticamente na unidade do seu estado
-(derivada do município), e o gestor estadual o enxerga até matriculá-lo numa turma.
+**Aluno sem equipe:** ao se cadastrar, ele entra automaticamente na unidade do seu estado
+(derivada do município), e o gestor estadual o enxerga até matriculá-lo numa equipe.
 
 ### 3. O que é configurável por instância
 
 Arquivo `config/instance.ts` (versionado) mais o seed da instância:
 
 - Nome, logo e cores.
-- Tipos de unidade e seus rótulos ("Turma", "Região", "Squad").
+- Tipos de unidade e seus rótulos ("Equipe", "Região", "Squad").
 - Rótulos de papel ("Monitor", "Coordenador regional").
 - Catálogo inicial de habilidades e badges.
 - Texto do termo de consentimento.

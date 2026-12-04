@@ -1,6 +1,6 @@
 -- Busca de pessoas por habilidade (issue #23): `search_people_by_skills`. Roda no banco (habilidades indexadas),
 -- respeita o escopo (`can_view_profile`; a nacional vê todos), combina habilidades com E ou OU, filtra por UF,
--- município e turma, pagina por cursor, limita a 60 buscas por hora e audita cada busca. Não devolve contato.
+-- município e equipe, pagina por cursor, limita a 60 buscas por hora e audita cada busca. Não devolve contato.
 -- O desempenho (50 mil perfis) fica em scripts/skill-search-benchmark.sql, fora do pgTAP. Pessoas fictícias.
 begin;
 create extension if not exists pgtap with schema extensions;
@@ -16,8 +16,8 @@ insert into people values
   ('root_mgr', '00000000-0000-0000-0000-0000000000f1', 'root.mgr@exemplo.org', 3550308), -- coordenação nacional
   ('sp_mgr',   '00000000-0000-0000-0000-0000000000f2', 'sp.mgr@exemplo.org',   3550308), -- gestor de SP
   ('plain',    '00000000-0000-0000-0000-0000000000f3', 'plain@exemplo.org',    3550308), -- sem papel
-  ('sp1',      '00000000-0000-0000-0000-0000000000f4', 'sp1@exemplo.org',      3550308), -- SP, na turma S
-  ('sp2',      '00000000-0000-0000-0000-0000000000f5', 'sp2@exemplo.org',      3550308), -- SP, sem turma
+  ('sp1',      '00000000-0000-0000-0000-0000000000f4', 'sp1@exemplo.org',      3550308), -- SP, na equipe S
+  ('sp2',      '00000000-0000-0000-0000-0000000000f5', 'sp2@exemplo.org',      3550308), -- SP, sem equipe
   ('mg1',      '00000000-0000-0000-0000-0000000000f6', 'mg1@exemplo.org',      3106200), -- MG
   ('sp_susp',  '00000000-0000-0000-0000-0000000000f7', 'sp.susp@exemplo.org',  3550308), -- SP, suspensa
   ('p_wait',   '00000000-0000-0000-0000-0000000000f8', 'p.wait@exemplo.org',   3550308); -- na espera
@@ -45,9 +45,9 @@ insert into public.houses (key, active) select 'g-' || id::text, true from peopl
 insert into public.house_members (profile_id, house_key, join_method, accepted_at)
 select id, 'g-' || id::text, 'self', now() from people where name <> 'p_wait' on conflict do nothing;
 
--- Uma turma (equipe) em SP; sp1 está nela, sp2 só no estado.
+-- Uma equipe (equipe) em SP; sp1 está nela, sp2 só no estado.
 insert into public.units (type_id, parent_id, slug, name, state_code, path)
-select t.id, (select u.id from public.units as u where u.path = 'br.sp'::extensions.ltree), 'team_s', 'Turma teste S', null, 'br.sp.team_s'::extensions.ltree
+select t.id, (select u.id from public.units as u where u.path = 'br.sp'::extensions.ltree), 'team_s', 'Equipe teste S', null, 'br.sp.team_s'::extensions.ltree
 from public.unit_types as t where t.key = 'team';
 create temp table team_ids (id uuid not null);
 insert into team_ids select id from public.units where slug = 'team_s';
@@ -159,12 +159,12 @@ select set_eq(
 select set_eq(
   $$ select profile_id from pg_temp.search('root_mgr', array[pg_temp.sk(1)], 'any', null, null, (select id from team_ids)) $$,
   $$ select unnest(pg_temp.ids('sp1')) $$,
-  'filtro de turma'
+  'filtro de equipe'
 );
 select set_eq(
   $$ select profile_id from pg_temp.search('root_mgr', array[pg_temp.sk(1)], 'any', null, null, null, true) $$,
   $$ select unnest(pg_temp.ids('sp2', 'mg1')) $$,
-  '"sem turma" tira quem está numa turma'
+  '"sem equipe" tira quem está numa equipe'
 );
 
 -- ---------------------------------------------------------------------------------------
