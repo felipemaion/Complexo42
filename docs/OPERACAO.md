@@ -1340,12 +1340,16 @@ nada.
   sem `--force`, então imagem em uso por algum container fica.
 - Falha fechado: sem imagem anterior conhecida, sem o ID da atual ou da
   anterior, ou sem a lista de imagens, não remove nada.
+- Poupa também toda imagem em uso por **qualquer** container (staging e
+  produção dividem o Docker). Sem conseguir ler quais estão em uso, não remove nada.
 - A anterior vem do container do app achado pelos **labels** do compose
   (`com.docker.compose.project=<APP_PROJETO>`, `service=app`, `oneoff=False`),
-  exatamente um rodando. Não por `docker compose ps`: o compose do app exige
-  `APP_IMAGEM` em todo comando, e sem ela o `ps` falhava calado. A anterior saía
-  vazia, e no primeiro deploy com a limpeza a imagem anterior foi apagada
-  (04/12). Para conferir no servidor:
+  exatamente um rodando, e do `.Config.Image` dele (`repo@sha256:...`, só aceito
+  se for digest do nosso repositório). Com zero ou vários containers, ou numa tag,
+  o log traz `ALERTA: sem volta atras` e o motivo. Dois defeitos deixaram a volta
+  atrás sem destino desde o #177: `docker compose ps` sem `APP_IMAGEM` falhava
+  calado, e `.RepoDigests` é campo de imagem, não de container. No primeiro deploy
+  com a limpeza, a imagem anterior foi apagada (04/12). Para conferir no servidor:
   `docker ps --filter label=com.docker.compose.project=<APP_PROJETO> --filter label=com.docker.compose.service=app`.
 - Nada na limpeza derruba o deploy. O log diz quantas imagens removeu e avisa
   quando alguma ficou.

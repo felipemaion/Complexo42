@@ -354,16 +354,32 @@ smoke() {
 # `image: ${APP_IMAGEM:?obrigatorio}` em todo comando, e sem APP_IMAGEM o `ps`
 # falhava calado. A ANTERIOR saia vazia, a volta atras nao tinha destino, e a
 # limpeza do #491 apagou a imagem anterior no primeiro deploy (incidente de 04/12).
-# Exatamente UM container rodando: zero ou varios, devolve vazio.
+# Exatamente UM container rodando: zero ou varios, devolve vazio, com ALERTA.
+# A referencia vem do `.Config.Image` do container -- o nome com que ele subiu,
+# que no deploy e `repo@sha256:...` (conferido no staging em 04/12). Antes lia
+# `.RepoDigests`, que e campo de IMAGEM: no container o template falha (rc 1),
+# e a volta atras nunca teve destino desde o #177. So vale se `imagem_reversivel`
+# aceitar: tag (break-glass) ou outro repositorio nao viram destino.
 imagem_no_ar() {
-  local id
-  id=$(docker ps -q --no-trunc \
+  local id n ref
+  if ! id=$(docker ps -q --no-trunc \
     --filter "label=com.docker.compose.project=$APP_PROJETO" \
     --filter "label=com.docker.compose.service=app" \
-    --filter "label=com.docker.compose.oneoff=False" 2> /dev/null) || return 0
-  [ -n "$id" ] || return 0
-  [ "$(printf '%s\n' "$id" | wc -l | tr -d ' ')" = 1 ] || return 0
-  docker inspect -f '{{if .RepoDigests}}{{index .RepoDigests 0}}{{end}}' "$id" 2> /dev/null || return 0
+    --filter "label=com.docker.compose.oneoff=False" 2> /dev/null); then
+    log "ALERTA: sem volta atras: nao consegui listar os containers do app"; return 0
+  fi
+  n=$(printf '%s' "$id" | grep -c . || true)
+  if [ "$n" != 1 ]; then
+    if [ "$n" = 0 ]; then log "ALERTA: sem volta atras: nenhum container do app rodando"
+    else log "ALERTA: sem volta atras: $n containers do app rodando, nao escolho um"; fi
+    return 0
+  fi
+  ref=$(docker inspect -f '{{.Config.Image}}' "$id" 2> /dev/null) || ref=""
+  if ! imagem_reversivel "$ref"; then
+    log "ALERTA: sem volta atras: o container do app nao subiu por digest do repositorio (${ref:-sem imagem})"
+    return 0
+  fi
+  printf '%s\n' "$ref"
 }
 
 sobe() { APP_IMAGEM="$1" dc up -d --no-deps app; }   # sem --remove-orphans: apagaria o banco
@@ -374,10 +390,12 @@ sobe() { APP_IMAGEM="$1" dc up -d --no-deps app; }   # sem --remove-orphans: apa
 # NOSSO repositorio, por nome exato. Nada de `docker image prune`: ele nao filtra
 # por repositorio (so label e until), e o `-a` apagaria tambem a anterior.
 # Falha fechado: sem o ID da atual, SEM ANTERIOR (container nao achado) ou sem o
-# ID dela, nao remove nada. No primeiro deploy nao ha o que remover alem da atual. `rmi` sem
-# --force: imagem em uso por algum container fica. Nada aqui derruba o deploy.
+# ID dela, nao remove nada. No primeiro deploy nao ha o que remover alem da atual.
+# Poupa tambem toda imagem em uso por QUALQUER container, de qualquer projeto:
+# staging e producao dividem o Docker. Sem conseguir ler quais estao em uso, nao
+# remove nada. `rmi` sem --force. Nada aqui derruba o deploy.
 limpa_imagens() {
-  local atual anterior="" lista id removidas=0 falhas=0
+  local atual anterior="" lista em_uso containers id removidas=0 falhas=0
   atual=$(docker image inspect -f '{{.Id}}' "$IMAGEM_ALVO" 2> /dev/null) || atual=""
   if [[ ! $atual =~ ^sha256:[0-9a-f]{64}$ ]]; then
     log "limpeza: sem o ID da imagem atual -- nada removido"; return 0
@@ -389,15 +407,26 @@ limpa_imagens() {
   if [[ ! $anterior =~ ^sha256:[0-9a-f]{64}$ ]]; then
     log "limpeza: sem o ID da imagem anterior -- nada removido"; return 0
   fi
+  if ! containers=$(docker ps -aq --no-trunc 2> /dev/null); then
+    log "limpeza: nao consegui listar os containers -- nada removido"; return 0
+  fi
+  em_uso=""
+  if [ -n "$containers" ]; then
+    # shellcheck disable=SC2086 # um ID por palavra
+    if ! em_uso=$(docker inspect -f '{{.Image}}' $containers 2> /dev/null); then
+      log "limpeza: nao consegui ler as imagens em uso -- nada removido"; return 0
+    fi
+  fi
   if ! lista=$(docker image ls --no-trunc --format '{{.ID}} {{.Repository}}' 2> /dev/null); then
     log "limpeza: nao consegui listar as imagens -- nada removido"; return 0
   fi
   while IFS= read -r id; do
     [[ $id =~ ^sha256:[0-9a-f]{64}$ ]] || continue
     [ "$id" = "$atual" ] || [ "$id" = "$anterior" ] && continue
+    grep -qxF -- "$id" <<< "$em_uso" && continue
     if docker rmi "$id" > /dev/null 2>&1; then removidas=$((removidas + 1)); else falhas=$((falhas + 1)); fi
   done < <(awk -v r="$IMAGEM" '$2 == r { print $1 }' <<< "$lista" | sort -u)
-  log "limpeza: $removidas imagens antigas removidas (mantidas a atual e a anterior)"
+  log "limpeza: $removidas imagens antigas removidas (mantidas a atual, a anterior e as em uso)"
   [ "$falhas" = 0 ] || log "ATENCAO: limpeza: nao removi $falhas imagens antigas (em uso?)"
   return 0
 }
