@@ -28,6 +28,8 @@ describe("ambiente de testes (AMBIENTE_DE_TESTES=1)", () => {
     expect(html).toContain(instance.testEnvironment.banner);
     expect(html.indexOf(instance.testEnvironment.banner)).toBeLessThan(html.indexOf("conteúdo"));
     expect(html).toContain(`aria-label="${instance.testEnvironment.label}"`);
+    // Atributo estável que o check-headers do deploy procura: não depende do texto nem do rótulo.
+    expect(html).toMatch(/<aside [^>]*data-ambiente="testes"/);
   });
 
   it.each(["/entrar", "/inicio", "/espera", "/foto/qualquer", "/robots.txt"])("%s leva X-Robots-Tag", async (path) => {
@@ -59,6 +61,7 @@ describe("fora do ambiente de testes", () => {
     const robots = await get("/robots.txt");
 
     expect(html).not.toContain(instance.testEnvironment.banner);
+    expect(html).not.toContain("data-ambiente");
     expect(page.headers.get("X-Robots-Tag")).toBeNull();
     expect(robots.headers.get("X-Robots-Tag")).toBeNull();
     expect(await robots.text()).not.toContain("Disallow");
