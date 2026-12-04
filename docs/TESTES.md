@@ -285,7 +285,8 @@ vigia só compara o instante com 90% do limite) e o staging ainda não tem backu
 | 50 mil | 206 MB | |
 | 500 mil | 1,87 GB (≈ 3,9 KB por pessoa, metade em índices) | 280 MB |
 
-Disco não é limite: 500 mil perfis, com WAL e duas semanas de backup, cabem em menos de 10 GB.
+Disco não é limite: 500 mil perfis, com WAL e duas semanas de backup, cabem em menos de 10 GB, supondo o backup como dump
+comprimido (menor que o banco; o tamanho real do arquivo não foi medido).
 
 **CPU é o limite.** Medido num Mac M4 Max, com o container preso pelo `docker update --cpus`; um núcleo Neoverse-N1 é
 mais lento, então no servidor conte com menos.
@@ -304,7 +305,7 @@ acima), 40% da base se cadastrando em 15 min, ~10 páginas por pessoa.
 
 | Base | Uso normal | Pico | Cabe no servidor de hoje? |
 |---|---|---|---|
-| 2 mil (piloto) | 5 páginas/s | ~9 páginas/s | Sim, no limite do app no pico; folgado com o app em 1 CPU |
+| 2 mil (piloto) | 5 páginas/s | ~9 páginas/s | Provavelmente; a folga depende de quantas transações do banco cada página custa (não medido) |
 | 50 mil | 125 páginas/s | ~220 páginas/s | Não: falta CPU (~5 a 10 vezes o que o app tem) |
 | 500 mil | 1.250 páginas/s | — | Não num servidor só; pede outro desenho (cache, réplicas) |
 
@@ -315,6 +316,10 @@ acima), 40% da base se cadastrando em 15 min, ~10 páginas por pessoa.
 2. `contact_access` avalia a regra três vezes; uma passada só baixaria o custo do perfil público.
 3. Guardar o pico de CPU e de memória (o vigia, ou o `sysstat`), para comparar com estes números.
 4. Backup do staging (#84).
+
+**Em aberto:** quantas transações do banco custa cada página típica (`/inicio`, `/tarefas`). Sem isso, não dá para juntar as
+~25 páginas/s do app às ~50 transações/s do banco, e a folga do piloto fica sem número. Mais CPU no app não mudou as ~24
+páginas/s medidas (0,5, 1 e 2 CPUs), então o limite pode estar no banco ou na sessão única do teste; o #75 responde isso.
 
 Uma equipe gigante derrubou o banco de 768 MB (o `team_roster` de 166 mil membros, 10 chamadas juntas), mas só porque o
 seed insere direto: o banco limita a equipe a 100 pessoas (`app.team_max_members`).
