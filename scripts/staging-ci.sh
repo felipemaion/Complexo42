@@ -177,7 +177,7 @@ monta_e_testa() {
   # O que o proxy publica é do runbook do servidor; aqui só se mede o kong.yml, que é do repositório.
   [ "$(curl -s -o /dev/null -w '%{http_code}' -X POST "$SITE/auth/v1/otp")" = 404 ] || { echo "o /auth/v1/otp responde de fora"; return 1; }
   etapa cabecalhos "scripts/check-headers.sh: CSP, cookies, sem CORS e varreduras (#86)"
-  bash "$RAIZ/scripts/check-headers.sh" "$SITE" || return 1
+  bash "$RAIZ/scripts/check-headers.sh" "$SITE" staging || return 1
 
   # Senhas por papel num banco que já existe (#95): o volume novo passa no --conferir; um volume
   # "antigo" (postgres com login) reprova; o --aplicar conserta; a rotação mantém o app saudável e a
