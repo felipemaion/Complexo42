@@ -914,7 +914,9 @@ for f in backup.sh enviar-backup.sh restore-test.sh; do
 done
 ```
 
-Rode-os com o mesmo usuário da unit abaixo, que é o dono da configuração do `rclone`.
+Rode-os com o mesmo usuário da unit abaixo: root, ou um usuário do grupo `docker` (o
+`backup.sh` usa `docker compose exec`, e o `docker.sock` é `root:docker`). A
+configuração do `rclone` fica no home dele.
 
 O `pg_dump` sai do container por **pipe** e entra direto no `age`: o dump em
 claro nunca toca o disco, nem em `/tmp`. O script recusa rodar se faltar
@@ -1094,7 +1096,7 @@ Diário às 03:00 em São Paulo (06:00 UTC), fora do pico.
 # /etc/systemd/system/complexo42-backup.service
 [Service]
 Type=oneshot
-User=<usuário do deploy>
+User=<root, ou usuário do grupo docker>
 EnvironmentFile=<arquivo com COMPOSE_FILE, ENV_FILE, PROJECT_DIR, BACKUP_DIR,
                  AGE_RECIPIENT e RCLONE_REMOTO>
 ExecStart=/opt/complexo42/backup.sh
@@ -1391,7 +1393,7 @@ deploy de reescrever o que ele mesmo executa.
 | `/opt/complexo42/criar-conta.sh` | `deploy/criar-conta.sh` | **cópia à mão, como root** (#332) |
 | `/opt/complexo42/vigia.sh` | `deploy/vigia.sh` | **cópia à mão, como root** (#85) |
 | `/opt/complexo42/senhas-papeis.sh` | `deploy/senhas-papeis.sh` | **cópia à mão, como root** (#95) |
-| `/opt/complexo42/backup.sh`, `enviar-backup.sh` e `restore-test.sh` | `deploy/` (mesmos nomes) | **cópia à mão, como root**, **só na produção** (#84) |
+| `/opt/complexo42/backup.sh`, `enviar-backup.sh` e `restore-test.sh` | `deploy/` (mesmos nomes) | **só na produção**: **a instalar** (a produção ainda não existe no servidor); cópia à mão, como root (#84) |
 
 E estes **só existem no servidor** — não têm origem no repositório, então para
 eles a pergunta "está igual à `main`?" não faz sentido:
@@ -1408,7 +1410,8 @@ em silêncio: no dia em que um PR tocar um desses scripts, o número aqui passa
 a estar errado — e número errado numa conferência é pior que nenhum. O laço
 abaixo (bash) calcula o esperado a partir da `main` e cobre todos os scripts da
 tabela: um que ficasse fora seria conferido por ninguém, que é exatamente como a
-cópia velha do `migra.sh` sobreviveu a três PRs.
+cópia velha do `migra.sh` sobreviveu a três PRs. Cole no terminal só as linhas
+de dentro do bloco, sem as cercas ```.
 
 ```sh
 AMBIENTE=<staging|producao>

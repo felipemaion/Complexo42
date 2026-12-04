@@ -72,5 +72,8 @@ describe("scripts de operador no servidor (OPERACAO.md)", () => {
       ["backup.sh", "enviar-backup.sh", "vigia.sh"].map((s) => `ExecStart=/opt/complexo42/${s}`).sort(),
     );
     expect(doc).not.toMatch(/\.\/deploy\/(backup|enviar-backup|restore-test)\.sh/);
+    expect(doc).toContain("User=<root, ou usuário do grupo docker>");
+    expect(secao).toContain("**a instalar** (a produção ainda não existe no servidor)");
+    expect(secao).toContain("sem as cercas ```");
   });
 });
