@@ -86,6 +86,9 @@ $$;
 
 revoke execute on function app.member_map_refresh() from public, anon, authenticated;
 
+-- `volatile` de propósito: grava a contagem do dia (não troque para `stable`). E só por POST: o PostgREST aceita GET em
+-- qualquer função (numa transação só leitura), e um GET fica em cache e em log de URL; a função recusa o GET pelo
+-- `request.method` que o PostgREST informa.
 -- O mapa: `rmsp` (os municípios da RMSP) ou `sp` (os distritos da capital). Devolve TODAS as áreas do mapa, cada uma com a
 -- sua faixa: a lista não muda com o escopo, só as faixas. Só monitor ou gestor ativo; o resto recebe 42501.
 create function public.member_map(p_map text)
@@ -99,6 +102,9 @@ declare
   day date;
   kind text;
 begin
+  if coalesce(current_setting('request.method', true), '') = 'GET' then
+    raise exception 'use POST' using errcode = 'insufficient_privilege';
+  end if;
   if (select auth.uid()) is null or not app.is_active_member() then
     raise exception 'sem permissão' using errcode = 'insufficient_privilege';
   end if;

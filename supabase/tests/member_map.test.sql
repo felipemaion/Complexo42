@@ -3,7 +3,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(30);
+select plan(34);
 
 truncate public.profile_badges, public.badges, public.questionnaire_data_grants, public.role_assignments, public.unit_members, public.house_members, public.news,
   public.team_tasks, public.team_missions, public.units, public.member_map_counts;
@@ -86,6 +86,13 @@ select ok(not has_function_privilege('authenticated', 'app.member_map_refresh()'
 select is(
   (select array_agg(a order by a) from unnest((select proargnames from pg_proc where oid = 'public.member_map(text)'::regprocedure)) as a),
   array['area_code', 'band', 'p_map'], 'a função devolve só o código da área e a faixa (nenhum número)');
+-- A função grava a contagem do dia, então é `volatile` (como `stable`, a gravação quebraria).
+select is((select provolatile from pg_proc where oid = 'public.member_map(text)'::regprocedure), 'v'::"char",
+  'member_map é volatile: grava a contagem do dia');
+-- A contagem é uma pessoa uma vez: o vínculo de casa mora em `house_members` (fora da conta) e `unit_members` tem no
+-- máximo um vínculo aberto por pessoa. Um segundo vínculo aberto é recusado pelo banco.
+select throws_ok($$ insert into public.unit_members (unit_id, profile_id) select pg_temp.unit('eq2'), pg_temp.person('a1') $$, '23505', null,
+  'um segundo vínculo aberto de unidade é recusado (a contagem não dobra)');
 select is(array[app.member_map_band(0), app.member_map_band(4), app.member_map_band(5), app.member_map_band(9), app.member_map_band(10),
   app.member_map_band(19), app.member_map_band(20), app.member_map_band(49), app.member_map_band(50), app.member_map_band(99),
   app.member_map_band(100), app.member_map_band(199), app.member_map_band(200)],
@@ -103,6 +110,10 @@ select pg_temp.login('rev');
 select throws_ok($$ select * from public.member_map('rmsp') $$, '42501', null, 'gestor com o papel retirado NÃO vê');
 select pg_temp.login('nat');
 select throws_ok($$ select * from public.member_map('br') $$, '22023', null, 'mapa que não existe é recusado');
+-- Só por POST: o PostgREST aceita GET em qualquer função, e um GET fica em cache e em log de URL.
+select set_config('request.method', 'GET', true);
+select throws_ok($$ select * from public.member_map('rmsp') $$, '42501', null, 'chamada por GET é recusada, mesmo para a nacional');
+select set_config('request.method', 'POST', true);
 select throws_ok($$ select * from public.member_map_counts $$, '42501', null, 'o select direto na tabela é recusado, mesmo para a nacional');
 
 -- ---------------------------------------------------------------------------------------
@@ -116,6 +127,11 @@ select is((select count(*)::int from public.member_map('sp')), (select count(*):
 select is(pg_temp.band('rmsp', 3550308), '10–19', 'capital: 12 contados + 4 de quem olha = "10–19"');
 select is(pg_temp.band('rmsp', 3518800), '5–9', 'Guarulhos: 6 + o monitor = "5–9"');
 select is(pg_temp.band('sp', 355030801), '5–9', 'distrito com 7: "5–9"');
+reset role;
+select is((select sum(people)::int from public.member_map_counts where area_kind = 'district' and area_code = 355030801), 7,
+  'cada pessoa conta uma vez, mesmo com vínculo de casa aceito (house_members fica fora da conta)');
+set local role authenticated;
+select pg_temp.login('nat');
 select is(pg_temp.band('sp', 355030802), '5–9', 'distrito com 5: "5–9"');
 select ok(not exists (select 1 from public.member_map('sp') where band not in ('< 5', '5–9', '10–19', '20–49', '50–99', '100–199', '200+')),
   'só faixas, nenhum número');

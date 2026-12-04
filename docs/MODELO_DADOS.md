@@ -768,6 +768,14 @@ por município do perfil; na capital, também por distrito.
   `10–19`, `20–49`, `50–99`, `100–199`, `200+`, regra única em `app.member_map_band`), somando as unidades do escopo de
   quem vê. Nunca número exato nem total, para que nem a subtração entre áreas, nem entre o município e os seus
   distritos, nem entre dias revele uma área pequena.
+- **Risco que sobra:** sondagem de limiar ao longo dos dias. Quem olha o mapa todo dia vê uma área passar de `< 5` para
+  `5–9` (ou o contrário) e sabe que, naquele dia, alguém entrou ou saiu ali, mas não quem. A contagem diária e a ausência
+  de histórico limitam isso a uma mudança por dia, e só dentro do escopo de quem vê. Registrado na revisão do #498; filtro
+  novo ou contagem mais frequente pedem rever.
+- **Só por POST:** `member_map` é `volatile` (grava a contagem) e recusa GET (`request.method`), que ficaria em cache e
+  em log de URL.
+- **Uma pessoa, uma vez:** a conta usa o vínculo aberto de `unit_members` (no máximo um por pessoa, índice único); o de
+  casa mora em `house_members` e fica fora.
 - **Desenhos:** os caminhos SVG por código IBGE ficam em `src/modules/member-map/geo/`, gerados por
   `npm run map:generate` a partir das malhas do IBGE, que não entram no repositório. O script confere o sha256 dos
   downloads e para se o arquivo mudar.

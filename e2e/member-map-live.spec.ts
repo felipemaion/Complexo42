@@ -143,6 +143,8 @@ test("a coordenação vê os dois mapas só com faixas; o membro e a leitura dir
     const direct = await asPerson(who, "/rest/v1/member_map_counts?select=*");
     expect(direct.status, "select direto em member_map_counts").not.toBe(200);
   }
+  // Só por POST: um GET deixaria a chamada em cache e em log de URL, e a função o recusa.
+  expect((await asPerson(root, "/rest/v1/rpc/member_map?p_map=rmsp")).status, "GET no member_map").toBe(403);
   // E a chamada direta da coordenação só traz código e faixa.
   const rows = (await (await asPerson(root, "/rest/v1/rpc/member_map", { method: "POST", body: JSON.stringify({ p_map: "sp" }) })).json()) as Record<string, unknown>[];
   expect(rows).toHaveLength(96);
