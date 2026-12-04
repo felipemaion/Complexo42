@@ -66,7 +66,9 @@ describe("ci.yml: concorrência, timeouts e cache do Playwright", () => {
   const timeout = (job: string) => Number(/\n {4}timeout-minutes: (\d+)/.exec(jobs[job] ?? "")?.[1]);
 
   it("só o push novo cancela o run anterior do PR; rerun espera em vez de matar o run do head", () => {
-    expect(ci).toMatch(/\nconcurrency:\n {2}group: ci-\$\{\{ github\.ref \}\}\n {2}cancel-in-progress: \$\{\{ github\.run_attempt == 1 \}\}\n/);
+    expect(ci).toMatch(/\nconcurrency:\n {2}group: ci-\$\{\{ github\.ref \}\}\n {2}cancel-in-progress: \$\{\{ github\.run_attempt == '1' \}\}\n/);
+    // O que a concorrência não resolve fica dito no comentário: um rerun pendente pode ser substituído por outro.
+    expect(ci).toMatch(/pendente[^\n]*\n#[^\n]*substitu|pendente[^\n]*substitu/);
   });
 
   it("todo install do Playwright tem timeout próprio e cache do navegador pela versão do Playwright", () => {
@@ -81,7 +83,11 @@ describe("ci.yml: concorrência, timeouts e cache do Playwright", () => {
       expect(cache, `${nome}: actions/cache`).toBeGreaterThan(-1);
       expect(cache, nome).toBeLessThan(bloco.indexOf("npx playwright install"));
       expect(bloco, nome).toMatch(/path: ~\/\.cache\/ms-playwright/);
-      expect(bloco, nome).toMatch(/key: ms-playwright-\$\{\{ runner\.os \}\}-\$\{\{ runner\.arch \}\}-\$\{\{ steps\.\w+\.outputs\.versao \}\}/);
+      // A imagem do runner (ImageOS, ex.: ubuntu24) entra na chave: troca de ubuntu-latest não reaproveita o cache.
+      expect(bloco, nome).toMatch(
+        /key: ms-playwright-\$\{\{ runner\.os \}\}-\$\{\{ runner\.arch \}\}-\$\{\{ steps\.(\w+)\.outputs\.imagem \}\}-\$\{\{ steps\.\1\.outputs\.versao \}\}/,
+      );
+      expect(bloco, nome).toMatch(/imagem=\$\{ImageOS:\?/);
       expect(bloco, nome).toMatch(/require\('@playwright\/test\/package\.json'\)\.version/);
     }
   });
