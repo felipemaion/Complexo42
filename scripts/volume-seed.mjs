@@ -360,6 +360,8 @@ commit;
  * Apaga só o que é deste seed: o trabalho das equipes do volume e as contas (o `on delete cascade` leva perfis, habilidades,
  * contatos e vínculos). A trilha das missões é só-inserção: o gatilho é desligado e religado na mesma transação, o que só o
  * dono da tabela faz, e este script só roda no banco local.
+ * A garantia real de que isso não alcança um servidor é a trava de só-local (`assertLocalTarget`), chamada antes pelo
+ * script: não reutilize este SQL fora dele.
  */
 export function cleanSql() {
   return `begin;
