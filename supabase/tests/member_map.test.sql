@@ -3,7 +3,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(34);
+select plan(35);
 
 truncate public.profile_badges, public.badges, public.questionnaire_data_grants, public.role_assignments, public.unit_members, public.house_members, public.news,
   public.team_tasks, public.team_missions, public.units, public.member_map_counts;
@@ -113,6 +113,8 @@ select throws_ok($$ select * from public.member_map('br') $$, '22023', null, 'ma
 -- Só por POST: o PostgREST aceita GET em qualquer função, e um GET fica em cache e em log de URL.
 select set_config('request.method', 'GET', true);
 select throws_ok($$ select * from public.member_map('rmsp') $$, '42501', null, 'chamada por GET é recusada, mesmo para a nacional');
+select set_config('request.method', 'HEAD', true);
+select throws_ok($$ select * from public.member_map('rmsp') $$, '42501', null, 'e por HEAD também');
 select set_config('request.method', 'POST', true);
 select throws_ok($$ select * from public.member_map_counts $$, '42501', null, 'o select direto na tabela é recusado, mesmo para a nacional');
 

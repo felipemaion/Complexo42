@@ -772,7 +772,7 @@ por município do perfil; na capital, também por distrito.
   `5–9` (ou o contrário) e sabe que, naquele dia, alguém entrou ou saiu ali, mas não quem. A contagem diária e a ausência
   de histórico limitam isso a uma mudança por dia, e só dentro do escopo de quem vê. Registrado na revisão do #498; filtro
   novo ou contagem mais frequente pedem rever.
-- **Só por POST:** `member_map` é `volatile` (grava a contagem) e recusa GET (`request.method`), que ficaria em cache e
+- **Só por POST:** `member_map` é `volatile` (grava a contagem) e recusa GET e HEAD (`request.method`), que ficaria em cache e
   em log de URL.
 - **Uma pessoa, uma vez:** a conta usa o vínculo aberto de `unit_members` (no máximo um por pessoa, índice único); o de
   casa mora em `house_members` e fica fora.
