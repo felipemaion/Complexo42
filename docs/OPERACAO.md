@@ -1338,8 +1338,15 @@ nada.
 - Sem `docker image prune`: ele não filtra por repositório (só `label` e
   `until`), e o `-a` apagaria também a anterior. A remoção é `docker rmi <ID>`,
   sem `--force`, então imagem em uso por algum container fica.
-- Falha fechado: sem o ID da atual ou da anterior, ou sem a lista de imagens,
-  não remove nada.
+- Falha fechado: sem imagem anterior conhecida, sem o ID da atual ou da
+  anterior, ou sem a lista de imagens, não remove nada.
+- A anterior vem do container do app achado pelos **labels** do compose
+  (`com.docker.compose.project=<APP_PROJETO>`, `service=app`, `oneoff=False`),
+  exatamente um rodando. Não por `docker compose ps`: o compose do app exige
+  `APP_IMAGEM` em todo comando, e sem ela o `ps` falhava calado. A anterior saía
+  vazia, e no primeiro deploy com a limpeza a imagem anterior foi apagada
+  (04/12). Para conferir no servidor:
+  `docker ps --filter label=com.docker.compose.project=<APP_PROJETO> --filter label=com.docker.compose.service=app`.
 - Nada na limpeza derruba o deploy. O log diz quantas imagens removeu e avisa
   quando alguma ficou.
 

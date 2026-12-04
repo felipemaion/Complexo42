@@ -350,10 +350,19 @@ smoke() {
 # Docker realmente tem. Sem RepoDigests -- imagem só local, nunca vinda de
 # registro -- devolve vazio, e o deploy segue sem rollback em vez de voltar
 # para algo que não sabemos o que é.
+# Pelos LABELS do compose, nao por `dc ps`: o compose do app interpola
+# `image: ${APP_IMAGEM:?obrigatorio}` em todo comando, e sem APP_IMAGEM o `ps`
+# falhava calado. A ANTERIOR saia vazia, a volta atras nao tinha destino, e a
+# limpeza do #491 apagou a imagem anterior no primeiro deploy (incidente de 04/12).
+# Exatamente UM container rodando: zero ou varios, devolve vazio.
 imagem_no_ar() {
   local id
-  id=$(dc ps -q app 2> /dev/null) || return 0
+  id=$(docker ps -q --no-trunc \
+    --filter "label=com.docker.compose.project=$APP_PROJETO" \
+    --filter "label=com.docker.compose.service=app" \
+    --filter "label=com.docker.compose.oneoff=False" 2> /dev/null) || return 0
   [ -n "$id" ] || return 0
+  [ "$(printf '%s\n' "$id" | wc -l | tr -d ' ')" = 1 ] || return 0
   docker inspect -f '{{if .RepoDigests}}{{index .RepoDigests 0}}{{end}}' "$id" 2> /dev/null || return 0
 }
 
@@ -364,7 +373,8 @@ sobe() { APP_IMAGEM="$1" dc up -d --no-deps app; }   # sem --remove-orphans: apa
 # Mantem a atual e a ANTERIOR (o destino da volta atras) e remove o resto do
 # NOSSO repositorio, por nome exato. Nada de `docker image prune`: ele nao filtra
 # por repositorio (so label e until), e o `-a` apagaria tambem a anterior.
-# Falha fechado: sem o ID da atual ou da anterior, nao remove nada. `rmi` sem
+# Falha fechado: sem o ID da atual, SEM ANTERIOR (container nao achado) ou sem o
+# ID dela, nao remove nada. No primeiro deploy nao ha o que remover alem da atual. `rmi` sem
 # --force: imagem em uso por algum container fica. Nada aqui derruba o deploy.
 limpa_imagens() {
   local atual anterior="" lista id removidas=0 falhas=0
@@ -372,11 +382,12 @@ limpa_imagens() {
   if [[ ! $atual =~ ^sha256:[0-9a-f]{64}$ ]]; then
     log "limpeza: sem o ID da imagem atual -- nada removido"; return 0
   fi
-  if [ -n "$ANTERIOR" ]; then
-    anterior=$(docker image inspect -f '{{.Id}}' "$ANTERIOR" 2> /dev/null) || anterior=""
-    if [[ ! $anterior =~ ^sha256:[0-9a-f]{64}$ ]]; then
-      log "limpeza: sem o ID da imagem anterior -- nada removido"; return 0
-    fi
+  if [ -z "$ANTERIOR" ]; then
+    log "limpeza: sem imagem anterior conhecida -- nada removido (a volta atras precisa dela)"; return 0
+  fi
+  anterior=$(docker image inspect -f '{{.Id}}' "$ANTERIOR" 2> /dev/null) || anterior=""
+  if [[ ! $anterior =~ ^sha256:[0-9a-f]{64}$ ]]; then
+    log "limpeza: sem o ID da imagem anterior -- nada removido"; return 0
   fi
   if ! lista=$(docker image ls --no-trunc --format '{{.ID}} {{.Repository}}' 2> /dev/null); then
     log "limpeza: nao consegui listar as imagens -- nada removido"; return 0
