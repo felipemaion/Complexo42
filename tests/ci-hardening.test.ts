@@ -162,6 +162,7 @@ describe("scripts/playwright-chromium.sh: apt só quando falta lib, falhando fec
     const r = spawnSync("bash", ["scripts/playwright-chromium.sh"], {
       encoding: "utf8",
       env: {
+        ...process.env,
         PATH: `${bin}:/usr/bin:/bin`,
         HOME: dir,
         PLAYWRIGHT_BROWSERS_PATH: navegadores,
