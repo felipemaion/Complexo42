@@ -136,6 +136,7 @@ insert into public.profile_badges (profile_id, badge_id, seq, reason) select per
 insert into public.team_missions (id, unit_id, title, owner_id, due_on) select row_id, unit, 'Missão', person, current_date from side;
 insert into public.team_tasks (mission_id, unit_id, title, assignee_id, due_on) select row_id, unit, 'Tarefa', person, current_date from side;
 insert into public.team_task_events (unit_id, mission_id, event, subject_id) select unit, row_id, 'mission_created', person from side;
+insert into public.member_map_counts (counted_on, unit_id, area_kind, area_code, people) select current_date, unit, 'municipality', 3550308, 5 from side;
 
 -- ---------------------------------------------------------------------------------------
 -- A declaração. Colunas: tabela; filtro da linha dentro; filtro da linha fora (nulo: sem linha de outra pessoa nem de
@@ -154,6 +155,8 @@ create temp table declared (
 );
 insert into declared (tbl, dentro, fora, aluno, porta_voz, lider, coordenacao, delegada, nacional, espera, bloqueado, anon, monitor, coord_casa) values
   ('access_allowlist', $$email_hmac = repeat('a', 64)$$, $$email_hmac = repeat('f', 64)$$, '/', '/', '/', '/', '/', '/', '/', '/', '/', '/', '/'),
+  -- Mapa dos membros (#24): contagem só pela RPC `member_map`, que devolve faixas; ninguém lê a tabela.
+  ('member_map_counts', 'unit_id = {team_a}', 'unit_id = {team_m}', '/', '/', '/', '/', '/', '/', '/', '/', '/', '/', '/'),
   ('access_waitlist_hmac', 'profile_id = {aluno}', 'profile_id = {fora}', '/', '/', '/', '/', '/', '/', '/', '/', '/', '/', '/'),
   -- MODELO_DADOS, `audit_log`, "Quem lê": evento sobre uma pessoa, só o gestor com escopo sobre ela; ela mesma só lê
   -- `house_accepted` e `questionnaire_consented`, e aqui o evento é `member_blocked`.

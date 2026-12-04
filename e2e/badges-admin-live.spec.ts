@@ -218,3 +218,56 @@ test("action enviada por quem não pode é recusada pelo banco: nada é concedid
   expect(await (await admin(`/rest/v1/badges?name=eq.${encodeURIComponent(`Intrusa ${stamp}`)}&select=id`)).json()).toEqual([]);
   await context.close();
 });
+
+// No perfil (#37): a medalha nasce visível a outro membro, com a justificativa; o dono oculta e ela some para os outros,
+// mas a coordenação da unidade continua vendo a concessão.
+test("a medalha aparece no perfil, o dono oculta e a coordenação continua vendo", async ({ browser }) => {
+  test.setTimeout(180_000);
+  const badgeName = `Perfil ${Date.now()}`;
+  const root = await createPerson("raiz3");
+  await makeManager(root.id, "br");
+  const gil = await createPerson("gil", PARENT_PATH);
+  const hugo = await createPerson("hugo", PARENT_PATH);
+  const boss = await (await browser.newContext()).newPage();
+  const owner = await (await browser.newContext()).newPage();
+  const peer = await (await browser.newContext()).newPage();
+  await signIn(boss, root.email);
+  await signIn(owner, gil.email);
+  await signIn(peer, hugo.email);
+
+  await owner.goto("/perfil/medalhas");
+  await expect(owner.getByText(/Você ainda não recebeu medalhas/)).toBeVisible();
+
+  await boss.goto("/coordenacao/medalhas");
+  await boss.getByLabel("Unidade da medalha").selectOption(await unitId(PARENT_PATH));
+  await boss.getByLabel(/^Nome da medalha/).fill(badgeName);
+  await boss.getByRole("button", { name: "Criar medalha" }).click();
+  await expect(boss.getByText("Medalha criada.")).toBeVisible();
+  const badgeId = new URL(boss.url()).pathname.split("/").pop() ?? "";
+  await boss.goto(`/pessoas/${gil.id}`);
+  await boss.getByLabel("Medalha", { exact: true }).selectOption(badgeId);
+  await boss.getByLabel(/^Justificativa/).fill("Carregou as cadeiras");
+  await boss.getByRole("button", { name: "Conceder medalha" }).click();
+  await expect(boss.getByRole("status")).toHaveText("Medalha concedida.");
+
+  await peer.goto(`/pessoas/${gil.id}`);
+  const medals = peer.getByTestId("public-medals");
+  await expect(medals).toContainText(badgeName);
+  await expect(medals).toContainText("Carregou as cadeiras");
+  await expectAccessible(peer, "perfil com medalha recebida");
+
+  await owner.goto("/perfil/medalhas");
+  await expect(owner.getByTestId("own-medal")).toContainText(badgeName);
+  await expectAccessible(owner, "minhas medalhas com recebida");
+  await owner.getByLabel(`Mostrar no meu perfil: ${badgeName}`).uncheck();
+  await owner.getByRole("button", { name: "Salvar medalhas recebidas" }).click();
+  await expect(owner.getByRole("status")).toHaveText("Medalhas salvas.");
+  await expect(owner.getByLabel(`Mostrar no meu perfil: ${badgeName}`)).not.toBeChecked();
+
+  await peer.goto(`/pessoas/${gil.id}`);
+  await expect(peer.getByText(badgeName)).toHaveCount(0);
+  await expect(peer.getByText("Carregou as cadeiras")).toHaveCount(0);
+  await boss.goto(`/coordenacao/medalhas/${badgeId}`);
+  await expect(boss.locator(`[data-testid="badge-award"][data-person-id="${gil.id}"]`)).toContainText("Carregou as cadeiras");
+  for (const page of [boss, owner, peer]) await page.context().close();
+});

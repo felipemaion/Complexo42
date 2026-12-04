@@ -211,6 +211,7 @@ const valid = {
       failed: "t",
     },
   },
+  memberMap: { menuLink: "x", title: "x", intro: "x", rmspTitle: "x", spTitle: "x", legendTitle: "x", fewNote: "x", listSummary: "x", placeColumn: "x", bandColumn: "x", noBand: "x", source: "x", failed: "x" },
   contactView: {
     title: "t", note: "t", buttons: { whatsapp: "t", social: "t", email: "t" }, openWhatsapp: "t", socialLabel: "t",
     empty: "t", forbidden: "t", rateLimited: "t", failed: "t",
@@ -222,7 +223,9 @@ const valid = {
       homeLink: "t", title: "t", intro: "t", showLabel: "t", orderLabel: "t", saveButton: "t", saved: "t",
       errors: { invalid: "t", forbidden: "t", failed: "t" },
       backLink: "t",
+      medals: { title: "t", empty: "t", saveButton: "t", orderLabel: "t" },
     },
+    medals: { details: "t", failed: "t" },
   },
   academy: {
     homeLink: "t", title: "t", intro: "t", question: "t", yes: "t", no: "t", yearsLegend: "t", yearsHint: "t", saveButton: "t", saved: "t",
