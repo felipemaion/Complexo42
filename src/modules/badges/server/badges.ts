@@ -1,16 +1,22 @@
-// Medalhas na coordenação (#35). Só composição: o cliente com o JWT de quem está logado (R14) chama `create_badge`,
-// `grant_badge` e `revoke_badge`, que decidem quem pode (`app.can_manage_badges`, R15) e gravam o audit. Só o código
-// curto do erro sobe; nome, descrição e justificativa nunca vão para o log (R11).
+// Medalhas (#35, #503). O cliente com o JWT de quem está logado (R14) chama as funções do banco, que decidem quem
+// pode (`app.can_manage_badges`, R15) e gravam o audit. A imagem é convertida em memória, cifrada com o AAD da linha
+// e gravada. Só o código curto do erro sobe; nome, descrição, justificativa e imagem nunca vão para o log (R11).
 import "server-only";
 import { z } from "zod";
 import type { HouseClient } from "@/modules/houses";
 import { lookupOwn } from "@/lib/lookup-own";
-import { badgeIcons, parseBadgeForm, parseReason, type AwardPref, type BadgeIcon } from "../domain/badge-form";
+import { detectPhotoType } from "@/modules/profiles";
+import { decryptField, encryptField } from "@/server/crypto";
+import { withDbDigest } from "@/server/db-error";
+import { log as appLog, type Logger } from "@/server/log";
+import { parseBadgeForm, parseReason, type AwardPref } from "../domain/badge-form";
+import { badgeImageLimits, type BadgeCrop } from "../domain/badge-image";
+import { makeBadgeImage } from "./badge-image";
 
-export type BadgeError = "invalid" | "forbidden" | "duplicate" | "failed";
+export type BadgeError = "invalid" | "forbidden" | "duplicate" | "failed" | "type" | "large" | "unreadable" | "limit";
 type Result<T extends object = object> = ({ ok: true } & T) | { ok: false; error: BadgeError };
 
-const errorByCode: Record<string, BadgeError> = { "42501": "forbidden", "22023": "invalid", "23505": "duplicate" };
+const errorByCode: Record<string, BadgeError> = { "42501": "forbidden", "22023": "invalid", "23505": "duplicate", PT429: "limit" };
 
 function errorOf(error: unknown): BadgeError {
   const code = typeof error === "object" && error !== null ? (error as { code?: unknown }).code : undefined;
@@ -19,14 +25,80 @@ function errorOf(error: unknown): BadgeError {
 
 const invalid = { ok: false, error: "invalid" } as const;
 
-export async function createBadge(client: HouseClient, input: { unitId: string; name: string; description: string; icon: string }): Promise<Result<{ id: string }>> {
+export type ImageDeps = { encrypt: typeof encryptField; decrypt: typeof decryptField; make: typeof makeBadgeImage; log: Logger };
+const imageDeps: ImageDeps = { encrypt: encryptField, decrypt: decryptField, make: makeBadgeImage, log: appLog };
+export type ImageUpload = { bytes: Uint8Array; crop: BadgeCrop };
+
+const aad = (badgeId: string) => ({ table: "badge_images", column: "image_enc", rowId: badgeId });
+
+/**
+ * Do envio à imagem cifrada da medalha `badgeId`. A cota (20 por hora, no banco) se paga ANTES de converter: a imagem
+ * quebrada ou pesada também a consome. O que não é JPEG, PNG ou WebP nem chega lá.
+ */
+async function sealImage(client: HouseClient, badgeId: string, image: ImageUpload, deps: ImageDeps): Promise<Result<{ sealed: string }>> {
+  if (image.bytes.length > badgeImageLimits.maxUploadBytes) return { ok: false, error: "large" };
+  if (detectPhotoType(image.bytes) === null) return { ok: false, error: "type" };
+  const reserved = await client.rpc("reserve_badge_image_upload", {});
+  if (reserved.error) return { ok: false, error: errorOf(reserved.error) };
+  const made = await deps.make(image.bytes, image.crop);
+  if (!made.ok) return { ok: false, error: made.reason };
+  try {
+    return { ok: true, sealed: await deps.encrypt(made.webp.toString("base64"), aad(badgeId)) };
+  } catch {
+    deps.log.error("badge_image_encrypt_failed");
+    return { ok: false, error: "failed" };
+  }
+}
+
+export async function createBadge(
+  client: HouseClient,
+  input: { unitId: string; name: string; description: string },
+  image: ImageUpload,
+  deps: ImageDeps = imageDeps,
+): Promise<Result<{ id: string }>> {
   const form = parseBadgeForm(input);
   if (!form.ok || !z.guid().safeParse(input.unitId).success) return invalid;
-  const { name, description, icon } = form.badge;
-  const { data, error } = await client.rpc("create_badge", { p_unit: input.unitId, p_name: name, p_description: description, p_icon: icon });
-  if (error) return { ok: false, error: errorOf(error) };
-  const id = z.guid().safeParse(data);
-  return id.success ? { ok: true, id: id.data } : { ok: false, error: "failed" };
+  // O id nasce aqui porque a cifra da imagem é presa a ele.
+  const id = crypto.randomUUID();
+  const sealed = await sealImage(client, id, image, deps);
+  if (!sealed.ok) return sealed;
+  const { name, description } = form.badge;
+  const { error } = await client.rpc("create_badge", { p_id: id, p_unit: input.unitId, p_name: name, p_description: description, p_image_enc: sealed.sealed });
+  return error ? { ok: false, error: errorOf(error) } : { ok: true, id };
+}
+
+export async function replaceBadgeImage(client: HouseClient, badgeId: string, image: ImageUpload, deps: ImageDeps = imageDeps): Promise<Result> {
+  if (!z.guid().safeParse(badgeId).success) return invalid;
+  const sealed = await sealImage(client, badgeId, image, deps);
+  if (!sealed.ok) return sealed;
+  const { error } = await client.rpc("set_badge_image", { p_badge: badgeId, p_image_enc: sealed.sealed });
+  return error ? { ok: false, error: errorOf(error) } : { ok: true };
+}
+
+/**
+ * A imagem (WebP) de uma medalha, lida com o cliente de quem pede. `null`: a medalha não existe ou quem pede não pode
+ * vê-la (o mesmo resultado). `"default"`: existe e não tem imagem legível, e a rota mostra o desenho padrão. Erro de
+ * leitura SOBE.
+ */
+export async function loadBadgeImage(client: HouseClient, badgeId: string, deps: ImageDeps = imageDeps): Promise<Buffer | "default" | null> {
+  const parsed = z.guid().safeParse(badgeId);
+  if (!parsed.success) return null;
+  const id = parsed.data;
+  const badge = await client.from("badges").select("id").eq("id", id).maybeSingle();
+  if (badge.error) throw withDbDigest(new Error("badge_read_failed"), badge.error);
+  if (!badge.data) return null;
+  const row = await client.from("badge_images").select("image_enc").eq("badge_id", id).maybeSingle();
+  if (row.error) throw withDbDigest(new Error("badge_image_read_failed"), row.error);
+  const found = z.object({ image_enc: z.string() }).safeParse(row.data);
+  if (!found.success) return "default";
+  try {
+    const webp = Buffer.from(await deps.decrypt(found.data.image_enc, aad(id)), "base64");
+    if (detectPhotoType(webp) === "webp") return webp;
+  } catch {
+    // Cai no aviso abaixo, sem o motivo técnico.
+  }
+  deps.log.warn("badge_image_decrypt_failed", { column: "image_enc" });
+  return "default";
 }
 
 export async function grantBadge(client: HouseClient, input: { badgeId: string; profileId: string; reason: string }): Promise<Result> {
@@ -45,10 +117,10 @@ export async function revokeBadge(client: HouseClient, input: { awardId: string;
 
 const roleRows = z.array(z.object({ unit: z.object({ id: z.string(), path: z.string() }) }));
 const unitRows = z.array(z.object({ id: z.string(), name: z.string(), path: z.string() }));
-const badgeRows = z.array(z.object({ id: z.string(), scope_unit_id: z.string(), name: z.string(), description: z.string(), icon: z.enum(badgeIcons) }));
+const badgeRows = z.array(z.object({ id: z.string(), scope_unit_id: z.string(), name: z.string(), description: z.string() }));
 
 export type BadgeUnit = { id: string; name: string };
-export type ManagedBadge = { id: string; name: string; description: string; icon: BadgeIcon; unitName: string };
+export type ManagedBadge = { id: string; name: string; description: string; unitName: string };
 
 /**
  * Só conforto (R15): as unidades em que a pessoa é monitor ou gestor (com as de baixo, equipes incluídas) e as
@@ -71,14 +143,14 @@ export async function readManagedBadges(client: HouseClient, userId: string): Pr
   const inScope = units.data.filter((unit) => roots.some((root) => unit.path === root || unit.path.startsWith(`${root}.`)));
   const nameById = new Map(inScope.map((unit) => [unit.id, unit.name]));
   // A RLS mostra o catálogo inteiro a todo membro: o recorte do escopo é feito aqui, sem mandar a lista de unidades na URL.
-  const catalog = await client.from("badges").select("id,scope_unit_id,name,description,icon").order("name", { ascending: true });
+  const catalog = await client.from("badges").select("id,scope_unit_id,name,description").order("name", { ascending: true });
   const badges = catalog.error ? null : badgeRows.safeParse(catalog.data);
   if (!badges?.success) return none;
   return {
     units: inScope.map(({ id, name }) => ({ id, name })),
     badges: badges.data.flatMap((b) => {
       const unitName = nameById.get(b.scope_unit_id);
-      return unitName === undefined ? [] : [{ id: b.id, name: b.name, description: b.description, icon: b.icon, unitName }];
+      return unitName === undefined ? [] : [{ id: b.id, name: b.name, description: b.description, unitName }];
     }),
   };
 }
@@ -176,20 +248,20 @@ export async function readGrantableBadges(client: HouseClient, userId: string, p
 
 const medalShape = {
   award_id: z.guid(),
+  badge_id: z.guid(),
   name: z.string(),
   description: z.string(),
-  icon: z.enum(badgeIcons),
   unit_name: z.string(),
   seq: z.number(),
   awarded_at: z.string(),
   reason: z.string(),
 };
 
-export type Medal = { awardId: string; name: string; description: string; icon: BadgeIcon; unitName: string; seq: number; awardedAt: string; reason: string };
+export type Medal = { awardId: string; badgeId: string; name: string; description: string; unitName: string; seq: number; awardedAt: string; reason: string };
 
 function medalOf(row: z.infer<z.ZodObject<typeof medalShape>>): Medal {
-  const { award_id, unit_name, awarded_at, name, description, icon, seq, reason } = row;
-  return { awardId: award_id, name, description, icon, unitName: unit_name, seq, awardedAt: awarded_at, reason };
+  const { award_id, badge_id, unit_name, awarded_at, name, description, seq, reason } = row;
+  return { awardId: award_id, badgeId: badge_id, name, description, unitName: unit_name, seq, awardedAt: awarded_at, reason };
 }
 
 /**

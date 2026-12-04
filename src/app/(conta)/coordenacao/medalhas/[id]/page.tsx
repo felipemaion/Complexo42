@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { instance } from "@config/instance";
-import { awardsShown, badgeLimits, readBadge, type Award } from "@/modules/badges";
+import { awardsShown, BADGE_IMAGE_UPLOAD_PATH, BadgeImage, BadgeImageFields, badgeLimits, readBadge, type Award } from "@/modules/badges";
 import { sessionHouseClient } from "@/modules/houses";
 import { lookupOwn } from "@/lib/lookup-own";
 import { requireUserClient } from "@/server/auth/session";
@@ -13,7 +13,7 @@ import { revokeBadgeAction } from "../actions";
 export const metadata: Metadata = { title: instance.badgesAdmin.title };
 
 const date = new Intl.DateTimeFormat("pt-BR", { dateStyle: "medium", timeZone: "America/Sao_Paulo" });
-const doneKeys = { criada: "created", revogada: "revoked" } as const;
+const doneKeys = { criada: "created", revogada: "revoked", imagem: "image" } as const;
 
 function AwardItem({ badgeId, award, isOwn }: Readonly<{ badgeId: string; award: Award; isOwn: boolean }>) {
   const text = instance.badgesAdmin.detail;
@@ -68,10 +68,8 @@ export default async function BadgePage({ params, searchParams }: Readonly<{ par
   const done = lookupOwn(doneKeys, query.ok);
   return (
     <PageShell width="form">
-      <h1 className="text-3xl font-bold break-words sm:text-4xl">
-        <span aria-hidden="true">{text.icons[badge.icon].symbol} </span>
-        {badge.name}
-      </h1>
+      <h1 className="text-3xl font-bold break-words sm:text-4xl">{badge.name}</h1>
+      <BadgeImage badgeId={badge.id} name={badge.name} />
       <p className="text-lg text-ink-muted">{text.ofUnit.replace("{unit}", badge.unitName)}</p>
       {badge.description && <p className="max-w-prose text-lg break-words">{badge.description}</p>}
       {error && (
@@ -84,6 +82,17 @@ export default async function BadgePage({ params, searchParams }: Readonly<{ par
           {text.done[done]}
         </p>
       )}
+      <details>
+        <summary className={`${textLinkClass()} cursor-pointer`}>{text.image.replaceTitle}</summary>
+        <form method="post" action={BADGE_IMAGE_UPLOAD_PATH} encType="multipart/form-data" className={`${cardClass()} mt-3`}>
+          <input type="hidden" name="medalha" value={badge.id} />
+          <p className="text-base">{text.image.replaceHint}</p>
+          <BadgeImageFields text={text.image} />
+          <button type="submit" className={buttonClass("primary", "lg")}>
+            {text.image.replaceButton}
+          </button>
+        </form>
+      </details>
       <p className="max-w-prose text-base text-ink-muted">{text.detail.grantHint}</p>
       <Link href="/coordenacao/pessoas" className={buttonClass("secondary", "md")}>
         {text.detail.findPeople}

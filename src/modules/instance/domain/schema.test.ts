@@ -413,12 +413,12 @@ const valid = {
   },
   badgesAdmin: {
     menuLink: "t", title: "t", intro: "t", publicWarning: "t", listTitle: "t", empty: "t", openLink: "t", ofUnit: "t",
-    create: { title: "t", unitLabel: "t", nameLabel: "t", descriptionLabel: "t", iconLabel: "t", button: "t" },
-    icons: { estrela: { symbol: "s", label: "t" }, trofeu: { symbol: "s", label: "t" }, fogo: { symbol: "s", label: "t" }, livro: { symbol: "s", label: "t" }, megafone: { symbol: "s", label: "t" }, camera: { symbol: "s", label: "t" }, coracao: { symbol: "s", label: "t" }, escudo: { symbol: "s", label: "t" } },
+    create: { title: "t", unitLabel: "t", nameLabel: "t", descriptionLabel: "t", button: "t" },
+    image: { chooseLabel: "t", warning: "t", previewLabel: "t", previewHint: "t", zoomLabel: "t", xLabel: "t", yLabel: "t", rotateLabel: "t", rotations: { "0": "t", "90": "t", "180": "t", "270": "t" }, shapeLabel: "t", shapes: { quadrada: "t", redonda: "t" }, replaceTitle: "t", replaceHint: "t", replaceButton: "t" },
     detail: { grantHint: "t", findPeople: "t", awardsTitle: "t", awardsEmpty: "t", awarded: "t", unnamed: "t", revokeSummary: "t", revokeLabel: "t", revokeButton: "t", revokedOn: "t", truncated: "t", backLink: "t" },
     grant: { title: "t", badgeLabel: "t", choose: "t", reasonLabel: "t", button: "t", listLink: "t", outcomes: { ok: "t", reason: "t", invalid: "t", forbidden: "t", duplicate: "t", failed: "t" } },
-    done: { created: "t", revoked: "t" },
-    errors: { invalid: "t", reason: "t", forbidden: "t", duplicate: "t", failed: "t" },
+    done: { created: "t", revoked: "t", image: "t" },
+    errors: { invalid: "t", reason: "t", forbidden: "t", duplicate: "t", failed: "t", type: "t", large: "t", unreadable: "t", limit: "t" },
   },
   teams: {
     menuLink: "t", title: "t", intro: "t", createTitle: "t", parentLabel: "t", nameLabel: "t", createButton: "t", listTitle: "t", empty: "t", parentsEmpty: "t", openLink: "t", inUnit: "t",
