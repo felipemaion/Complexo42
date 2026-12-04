@@ -23,6 +23,7 @@ import {
   nonFictionalAccountsSql,
   parseVolumeArgs,
   readDbPort,
+  teamWorkSql,
 } from "./volume-seed.mjs";
 
 function psql(db, { sql, input }) {
@@ -77,7 +78,11 @@ async function main() {
     psql(args.db, { input: await buildBatchSql(people, { crypto, consentVersion }) });
     console.log(`seed-volume: ${to}/${args.count} (${Math.round((Date.now() - started) / 1000)} s)`);
   }
-  psql(args.db, { sql: "analyze public.profiles; analyze public.profile_skills; analyze public.profile_contacts;" });
+  psql(args.db, { input: teamWorkSql() });
+  console.log(`seed-volume: missões e tarefas das equipes (${Math.round((Date.now() - started) / 1000)} s)`);
+  psql(args.db, {
+    sql: "analyze public.profiles; analyze public.profile_skills; analyze public.profile_contacts; analyze public.team_missions; analyze public.team_tasks; analyze public.team_task_events;",
+  });
   console.log(`seed-volume: ${args.count} perfis fictícios prontos (vol-1 ... vol-${args.count}@exemplo.invalid).`);
 }
 
