@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { badgeIcons, parseBadgeForm, parseReason } from "./badge-form";
+import { badgeIcons, parseAwardPrefsForm, parseBadgeForm, parseReason } from "./badge-form";
 
 describe("parseBadgeForm", () => {
   it("apara, junta as quebras de linha e aceita descrição vazia", () => {
@@ -39,5 +39,34 @@ describe("parseReason (justificativa obrigatória)", () => {
 
   it.each(["", "   ", "ok", "a".repeat(301), "<script>", "abc‮def", null, undefined, 3])("recusa %j", (raw) => {
     expect(parseReason(raw)).toBeNull();
+  });
+});
+
+describe("parseAwardPrefsForm (o que o dono mostra no perfil, #37)", () => {
+  const A = "11111111-1111-4111-8111-111111111111";
+  const B = "22222222-2222-4222-8222-222222222222";
+  const form = (fields: [string, string][]) => {
+    const data = new FormData();
+    for (const [key, value] of fields) data.append(key, value);
+    return data;
+  };
+
+  it("ordena pela posição, empata pela ordem da tela e caixa desmarcada oculta", () => {
+    expect(parseAwardPrefsForm(form([["medalha", A], [`ordem-${A}`, "2"], [`mostrar-${A}`, "on"], ["medalha", B], [`ordem-${B}`, "1"]]))).toEqual([
+      { awardId: B, shown: false },
+      { awardId: A, shown: true },
+    ]);
+    expect(parseAwardPrefsForm(form([["medalha", A], [`ordem-${A}`, "1"], ["medalha", B], [`ordem-${B}`, "1"]]))?.map((p) => p.awardId)).toEqual([A, B]);
+  });
+
+  it.each([
+    ["nenhuma medalha", []],
+    ["id torto", [["medalha", "x"], ["ordem-x", "1"]]],
+    ["medalha repetida", [["medalha", A], ["medalha", A], [`ordem-${A}`, "1"]]],
+    ["sem posição", [["medalha", A]]],
+    ["posição zero", [["medalha", A], [`ordem-${A}`, "0"]]],
+    ["posição que não é número", [["medalha", A], [`ordem-${A}`, "1e2"]]],
+  ] as [string, [string, string][]][])("recusa %s", (_case, fields) => {
+    expect(parseAwardPrefsForm(form(fields))).toBeNull();
   });
 });

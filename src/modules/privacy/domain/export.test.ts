@@ -48,7 +48,7 @@ const rows: OwnDataRows = {
     updated_at: "2026-11-19T12:30:00+00:00",
   },
   badges: [
-    { name: "Falar na tribuna", unit: "São Paulo", seq: 3, reason: "Discursou na sessão.", awarded_at: "2026-11-30T10:00:00+00:00", revoked_at: null, revoked_reason: null },
+    { name: "Falar na tribuna", unit: "São Paulo", seq: 3, reason: "Discursou na sessão.", awarded_at: "2026-11-30T10:00:00+00:00", revoked_at: null, revoked_reason: null, shown: false, position: 2 },
   ],
   badges_granted: [{ name: "Primeiro corte", awarded_at: "2026-11-30T11:00:00+00:00" }],
   team_tasks: [
@@ -165,7 +165,7 @@ const build = (over: Partial<Parameters<typeof buildOwnDataExport>[0]> = {}) =>
 describe("buildOwnDataExport", () => {
   it("traz todos os campos, decifrados, com as chaves em português", async () => {
     expect(await build()).toEqual({
-      sobre: { formato: 14, geradoEm: "2026-11-20T01:30:00.000Z", descricao: "Cópia dos seus dados." },
+      sobre: { formato: 15, geradoEm: "2026-11-20T01:30:00.000Z", descricao: "Cópia dos seus dados." },
       conta: { emailDeLogin: "maria@exemplo.org" },
       perfil: {
         nome: "Maria Aparecida",
@@ -191,7 +191,7 @@ describe("buildOwnDataExport", () => {
         { equipe: "Equipe 1", missao: "Mutirão", titulo: "Imprimir listas", descricao: null, prazo: "2026-12-10", situacao: "approved", criadaEm: "2026-11-27T10:00:00+00:00", entregueEm: "2026-11-28T10:00:00+00:00", aprovadaEm: "2026-11-29T10:00:00+00:00" },
       ],
       medalhasRecebidas: [
-        { medalha: "Falar na tribuna", unidade: "São Paulo", numero: 3, justificativa: "Discursou na sessão.", concedidaEm: "2026-11-30T10:00:00+00:00", revogadaEm: null, motivoDaRevogacao: null },
+        { medalha: "Falar na tribuna", unidade: "São Paulo", numero: 3, justificativa: "Discursou na sessão.", concedidaEm: "2026-11-30T10:00:00+00:00", revogadaEm: null, motivoDaRevogacao: null, apareceNoPerfil: false, posicaoNoPerfil: 2 },
       ],
       medalhasConcedidas: [{ medalha: "Primeiro corte", concedidaEm: "2026-11-30T11:00:00+00:00" }],
       missoesSobSuaResponsabilidade: [
@@ -362,8 +362,13 @@ describe("buildOwnDataExport", () => {
 
   it("traz as medalhas recebidas, com o número de ordem e a justificativa (#34)", async () => {
     expect((await build({ rows })).medalhasRecebidas).toEqual([
-      { medalha: "Falar na tribuna", unidade: "São Paulo", numero: 3, justificativa: "Discursou na sessão.", concedidaEm: "2026-11-30T10:00:00+00:00", revogadaEm: null, motivoDaRevogacao: null },
+      { medalha: "Falar na tribuna", unidade: "São Paulo", numero: 3, justificativa: "Discursou na sessão.", concedidaEm: "2026-11-30T10:00:00+00:00", revogadaEm: null, motivoDaRevogacao: null, apareceNoPerfil: false, posicaoNoPerfil: 2 },
     ]);
+  });
+
+  it("export sem a escolha do perfil ainda é aceito: a medalha aparece, sem posição (#37)", async () => {
+    const before = rows.badges.map((badge) => Object.fromEntries(Object.entries(badge).filter(([key]) => key !== "shown" && key !== "position")));
+    expect((await build({ rows: ownDataRowsSchema.parse({ ...rows, badges: before }) })).medalhasRecebidas[0]).toMatchObject({ apareceNoPerfil: true, posicaoNoPerfil: null });
   });
 
   it("export antigo, sem a lista de medalhas, ainda é aceito (#34)", async () => {

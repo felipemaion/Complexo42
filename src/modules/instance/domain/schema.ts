@@ -444,7 +444,11 @@ export const instanceConfigSchema = z.strictObject({
       saved: text,
       errors: z.strictObject({ invalid: text, forbidden: text, failed: text }),
       backLink: text,
+      /** Medalhas recebidas (#37): a escolha do que mostrar. */
+      medals: z.strictObject({ title: text, empty: text, saveButton: text, orderLabel: text }),
     }),
+    /** Cartão de medalha recebida (#37). `{seq}`, `{unit}` e `{date}` são trocados na tela. */
+    medals: z.strictObject({ details: text, failed: text }),
   }),
   /** Novidades da página inicial (#307): o cartão da janela de troca de casa e o rótulo do link das publicadas. */
   news: z.strictObject({

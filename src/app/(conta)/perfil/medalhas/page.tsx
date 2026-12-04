@@ -1,11 +1,13 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { instance } from "@config/instance";
+import { awardOrderField, awardShownField, readMyBadges } from "@/modules/badges";
+import { MedalCard } from "@/modules/badges/components/medal-card";
 import { sessionHouseClient } from "@/modules/houses";
 import { badgeOrderField, badgeShownField, defaultBadgePrefs, readOwnBadgePrefs } from "@/modules/public-profile";
 import { HOME_PATH } from "@/server/auth/routes";
 import { requireUser } from "@/server/auth/session";
-import { saveBadgePrefsAction } from "./actions";
+import { saveAwardPrefsAction, saveBadgePrefsAction } from "./actions";
 import { buttonClass, cardClass, fieldClass, noticeClass, PageShell, textLinkClass } from "@/modules/ui";
 
 export const metadata: Metadata = { title: instance.publicProfile.prefs.title };
@@ -17,6 +19,7 @@ export default async function BadgePrefsPage({ searchParams }: Readonly<{ search
   const text = instance.publicProfile;
   const query = await searchParams;
   const prefs = client ? await readOwnBadgePrefs(client, user.id) : [...defaultBadgePrefs];
+  const medals = client ? await readMyBadges(client) : null;
   const errorText = query.erro ? (text.prefs.errors[query.erro as keyof typeof text.prefs.errors] ?? text.prefs.errors.failed) : null;
   return (
     <PageShell width="form">
@@ -50,6 +53,46 @@ export default async function BadgePrefsPage({ searchParams }: Readonly<{ search
           {text.prefs.saveButton}
         </button>
       </form>
+      <section aria-labelledby="medalhas-recebidas" className="flex flex-col gap-3">
+        <h2 id="medalhas-recebidas" className="text-2xl font-semibold">
+          {text.prefs.medals.title}
+        </h2>
+        {medals === null ? (
+          <p role="alert" className={noticeClass("error")}>
+            {text.medals.failed}
+          </p>
+        ) : medals.length === 0 ? (
+          <p className="text-lg text-ink-muted">{text.prefs.medals.empty}</p>
+        ) : (
+          <form action={saveAwardPrefsAction} className="flex flex-col gap-3">
+            <ul className="flex flex-col gap-3">
+              {medals.map((medal, index) => (
+                <li key={medal.awardId} className={`${cardClass()} min-w-0`} data-testid="own-medal" data-award-id={medal.awardId}>
+                  <input type="hidden" name="medalha" value={medal.awardId} />
+                  <MedalCard medal={medal} />
+                  <label className="flex min-h-12 items-center gap-3 text-lg">
+                    <input type="checkbox" name={awardShownField(medal.awardId)} defaultChecked={medal.shown} className="size-6 accent-primary" />
+                    <span>
+                      {text.prefs.showLabel}
+                      <span className="sr-only">: {medal.name}</span>
+                    </span>
+                  </label>
+                  <label className="flex flex-col gap-1 text-lg font-semibold">
+                    <span>
+                      {text.prefs.medals.orderLabel}
+                      <span className="sr-only">: {medal.name}</span>
+                    </span>
+                    <input name={awardOrderField(medal.awardId)} type="number" min={1} max={999} required defaultValue={index + 1} className={fieldClass()} />
+                  </label>
+                </li>
+              ))}
+            </ul>
+            <button type="submit" className={buttonClass("primary", "lg")}>
+              {text.prefs.medals.saveButton}
+            </button>
+          </form>
+        )}
+      </section>
       <Link href={HOME_PATH} className={textLinkClass()}>
         {text.prefs.backLink}
       </Link>

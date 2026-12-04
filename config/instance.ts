@@ -424,6 +424,16 @@ export const instance = parseInstanceConfig({
       saved: "Medalhas salvas.",
       errors: { invalid: "Não entendi a escolha. Confira as posições e tente de novo.", forbidden: "Só quem está ativo escolhe as medalhas.", failed: "Não foi possível salvar agora. Tente de novo." },
       backLink: "Voltar ao perfil",
+      medals: {
+        title: "Medalhas recebidas",
+        empty: "Você ainda não recebeu medalhas. Quando a coordenação reconhecer um feito seu, ele aparece aqui.",
+        saveButton: "Salvar medalhas recebidas",
+        orderLabel: "Posição entre as recebidas",
+      },
+    },
+    medals: {
+      details: "Nº {seq}, de {unit}, em {date}",
+      failed: "Não foi possível ler as medalhas agora. Tente de novo.",
     },
   },
   // Habilidades da pessoa (#15, decisão de 28/11): sem nível, até 10, o que ela faz no dia a dia; quem não acha a sua sugere uma e a
