@@ -93,10 +93,16 @@ export default async function BadgePage({ params, searchParams }: Readonly<{ par
           </button>
         </form>
       </details>
-      <p className="max-w-prose text-base text-ink-muted">{text.detail.grantHint}</p>
-      <Link href="/coordenacao/pessoas" className={buttonClass("secondary", "md")}>
-        {text.detail.findPeople}
-      </Link>
+      {badge.automatic ? (
+        <p className="max-w-prose text-base text-ink-muted">{text.detail.automaticHint}</p>
+      ) : (
+        <>
+          <p className="max-w-prose text-base text-ink-muted">{text.detail.grantHint}</p>
+          <Link href="/coordenacao/pessoas" className={buttonClass("secondary", "md")}>
+            {text.detail.findPeople}
+          </Link>
+        </>
+      )}
       <section aria-labelledby="badge-awards" className="flex flex-col gap-3">
         <h2 id="badge-awards" className="text-xl font-bold">
           {text.detail.awardsTitle}
