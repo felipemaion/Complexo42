@@ -35,6 +35,8 @@ região era uma movimentação manual.
    - **Equipe regional:** só aceita membros cobertos pela região.
    - **Equipe estadual:** só o gestor estadual cria, com pessoas do estado todo.
    - **Equipe nacional:** só o gestor nacional cria, com pessoas do país todo.
+   - **Região ainda sem áreas** não restringe a equipe regional, até ser desenhada. Assim as regiões anteriores à
+     cobertura continuam funcionando.
 7. **Membro de equipe que troca de cidade** continua na equipe, mesmo que a cidade nova seja de outra região. A troca
    de perfil não é bloqueada. A equipe fica marcada como mista e aparece no mesmo aviso da coordenação estadual
    (item 5).
