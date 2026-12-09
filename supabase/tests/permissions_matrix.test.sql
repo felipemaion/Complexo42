@@ -981,7 +981,7 @@ grant select on fixture_houses to authenticated;
 insert into public.house_members (profile_id, house_key, join_method, accepted_at)
 select id, 'casa-t1', 'self', now() from people where name = 'team_a_mon' and not exists (select 1 from public.house_members h where h.profile_id = people.id and h.left_at is null);
 
-select plan((select count(*)::int from matrix) + 177);
+select plan((select count(*)::int from matrix) + 182);
 
 -- Nenhum id usado nos testes é nulo (#113): toda unidade e toda pessoa citada na matriz
 -- existe nas tabelas lidas como dono, e as 10 unidades da árvore foram capturadas.
@@ -2012,6 +2012,16 @@ select pg_temp.login('mg_mgr');
 select ok(not app.can_set_coverage(pg_temp.unit('abc')), 'gestor de outro estado NÃO redesenha (fora do escopo)');
 select pg_temp.login('team_a_mon');
 select ok(not app.can_set_coverage(pg_temp.unit('abc')), 'monitor NÃO redesenha');
+-- Onde se cria equipe (#528, ADR 0020 §6): estadual só o manager do estado; nacional só o da raiz.
+select pg_temp.login('sp_mgr');
+select ok(app.can_create_team_under(pg_temp.unit('sp')), 'o gestor estadual cria equipe estadual');
+select ok(not app.can_create_team_under(pg_temp.unit('br')), 'o gestor estadual NÃO cria equipe nacional');
+select pg_temp.login('root_mgr2');
+select ok(app.can_create_team_under(pg_temp.unit('br')), 'o gestor nacional cria equipe nacional');
+select pg_temp.login('sp_mgr');
+select ok(app.can_create_team_under(pg_temp.unit('abc')), 'quem coordena a região (aqui, o estadual) cria equipe nela');
+select pg_temp.login('team_a_mon');
+select ok(not app.can_create_team_under(pg_temp.unit('sp')), 'monitor de equipe NÃO cria equipe estadual');
 reset role;
 
 select * from finish();
