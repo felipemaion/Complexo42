@@ -107,7 +107,10 @@ set local role authenticated;
 select pg_temp.login('spm');
 select is((public.set_region_coverage(pg_temp.unit('rb528'), array[3547809], array[355030801], p_dry_run => true) ->> 'members_moved')::int,
   1, 'a prévia conta quem muda de região');
+reset role;
 select is(pg_temp.open_unit('p1'), pg_temp.unit('ra528'), 'a prévia não move ninguém');
+set local role authenticated;
+select pg_temp.login('spm');
 select is((select count(*)::int from public.unit_coverage where unit_id = pg_temp.unit('rb528')), 1, 'nem muda a cobertura');
 select lives_ok($$ select public.set_region_coverage(pg_temp.unit('rb528'), array[3547809], array[355030801]) $$,
   'a coordenação estadual passa o município para a outra região');
@@ -183,7 +186,8 @@ select pg_temp.login('spm');
 select lives_ok($$ select public.set_region_coverage(pg_temp.unit('ra528'), array[3547809], array[]::integer[]) $$,
   'equipe que já era mista não trava outra mudança');
 reset role;
-select is((select count(*)::int from public.audit_log where event = 'region_coverage_changed' and to_unit_id = pg_temp.unit('ra528')),
+select is((select count(*)::int from public.audit_log where event = 'region_coverage_changed' and to_unit_id = pg_temp.unit('ra528')
+           and from_unit_id is null),
   2, 'salvar a mesma lista de áreas não grava evento');
 set local role authenticated;
 select pg_temp.login('spm');
