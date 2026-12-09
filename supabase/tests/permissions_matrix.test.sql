@@ -7,7 +7,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 
-truncate public.badge_images, public.profile_badges, public.badges, public.news, public.questionnaire_data_grants, public.role_assignments, public.unit_members, public.house_members, public.team_tasks, public.team_missions, public.units;
+truncate public.badge_images, public.profile_badges, public.badges, public.news, public.questionnaire_data_grants, public.role_assignments, public.unit_members, public.house_members, public.team_tasks, public.team_missions, public.unit_coverage, public.units;
 
 -- ---------------------------------------------------------------------------------------
 -- Árvore
@@ -981,7 +981,7 @@ grant select on fixture_houses to authenticated;
 insert into public.house_members (profile_id, house_key, join_method, accepted_at)
 select id, 'casa-t1', 'self', now() from people where name = 'team_a_mon' and not exists (select 1 from public.house_members h where h.profile_id = people.id and h.left_at is null);
 
-select plan((select count(*)::int from matrix) + 172);
+select plan((select count(*)::int from matrix) + 177);
 
 -- Nenhum id usado nos testes é nulo (#113): toda unidade e toda pessoa citada na matriz
 -- existe nas tabelas lidas como dono, e as 10 unidades da árvore foram capturadas.
@@ -1998,6 +1998,20 @@ select pg_temp.login('stu_a');
 select ok(app.can_run_team(pg_temp.unit('team_a')), 'o líder conduz as missões da própria equipe');
 select ok(not app.can_run_team(pg_temp.unit('team_b')), 'o líder NÃO conduz outra equipe');
 select ok(not app.can_manage_unit(pg_temp.unit('team_a')), 'ser líder NÃO dá gestão da equipe');
+reset role;
+
+-- Cobertura das regiões (#528, ADR 0020): só o gestor do estado da região, ou acima, redesenha.
+set local role authenticated;
+select pg_temp.login('sp_mgr');
+select ok(app.can_set_coverage(pg_temp.unit('abc')), 'o gestor estadual redesenha a região do seu estado');
+select pg_temp.login('root_mgr2');  -- o manager da raiz vigente nesta altura do arquivo
+select ok(app.can_set_coverage(pg_temp.unit('abc')), 'o gestor nacional redesenha qualquer região');
+select pg_temp.login('abc_mgr');
+select ok(not app.can_set_coverage(pg_temp.unit('abc')), 'o gestor da própria região NÃO redesenha');
+select pg_temp.login('mg_mgr');
+select ok(not app.can_set_coverage(pg_temp.unit('abc')), 'gestor de outro estado NÃO redesenha (fora do escopo)');
+select pg_temp.login('team_a_mon');
+select ok(not app.can_set_coverage(pg_temp.unit('abc')), 'monitor NÃO redesenha');
 reset role;
 
 select * from finish();

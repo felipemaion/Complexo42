@@ -49,6 +49,7 @@ insert into declared values
   ('team_missions', '', 'S'),
   ('team_task_events', '', 'S'),
   ('team_tasks', '', 'S'),
+  ('unit_coverage', '', 'S'),
   ('unit_members', '', 'S'),
   ('unit_types', '', 'S'),
   ('units', '', 'S');

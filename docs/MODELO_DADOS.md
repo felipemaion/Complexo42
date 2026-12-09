@@ -370,7 +370,7 @@ exportação (`foto`, base64) e some com a conta (cascata).
 (rótulos configuráveis por instância). A interface lê o rótulo daqui (`readUnitTypeLabels`, módulo `instance`), nunca de texto fixo (R17).
 `units`: `id`, `type_id`, `parent_id`, `slug` (rótulo do nó no `path`: `a-z`, `0-9`, `_`),
 `name`, `path` (ltree, índice GiST, mantido por trigger a partir de `parent_id` e `slug`),
-`state_code` null (marca a unidade que recebe quem se cadastra no estado; única por UF), `municipality_code` null (região), `motto` null (≤ 80), `colors` (2 a 3 hex: a
+`state_code` null (marca a unidade que recebe quem se cadastra no estado; única por UF), `motto` null (≤ 80), `colors` (2 a 3 hex: a
 "bandeira"), `logo_path` null + `logo_status` (`pending`, `approved`, `rejected`),
 `public_links` (redes **da equipe**, até 5 URLs https), `starts_on`/`ends_on` null,
 `status`. Logo só PNG/JPEG/WebP ≤ 512 KB, **nunca SVG** (ADR 0006 §2).
@@ -392,6 +392,24 @@ região, equipe). Mover alguém encerra o vínculo (não apaga): é o **históri
   nem porta-voz): quem coordena a equipe antiga não descobre para onde a pessoa foi, nem liga duas
   pessoas movidas juntas pelo instante exato. Porta-voz, coordenador de casa, membro e a
   própria pessoa recebem 42501. Tela: `/coordenacao/pessoas/[uuid]/historico`.
+
+### `unit_coverage`: as áreas de cada região (ADR 0020, #528)
+`unit_id` (a região), `municipality_code`, `district_code` null (nulo: o município inteiro), `created_at`. Quem alterou fica no `audit_log`. A coordenação estadual desenha as regiões do estado marcando municípios e distritos.
+Não guarda dado pessoal.
+
+- **Uma área, uma região:** índices únicos parciais, um para o município inteiro e outro para o distrito.
+- **O distrito prevalece** (`app.covering_unit(município, distrito)`): o distrito coberto vence o município.
+  Sem distrito coberto vale o município. Sem nada, a área não tem região e a pessoa fica no estado. Se só
+  parte dos distritos de um município está coberta e a pessoa não escolheu distrito, ela fica no estado.
+- **A região** é uma unidade ativa logo abaixo de um estado, que não é equipe. Ela só cobre áreas da UF desse
+  estado (gatilho). Região com áreas não se arquiva.
+- **Quem escreve:** só `set_region_coverage(região, municípios[], distritos[])`, que grava a lista inteira
+  da região. A área que estava em outra região do estado passa para esta. Só o `manager` com escopo sobre
+  o estado da região pode chamar, ou seja, o estadual ou o nacional (`app.can_set_coverage`). O coordenador
+  da própria região não redesenha. Cada chamada grava `region_coverage_changed` no `audit_log`, só com ids
+  e contagens (`to_unit_id` e `item_count`, mais um evento com `from_unit_id` por região que perdeu áreas),
+  nunca pessoa ou texto.
+- **RLS:** lê quem coordena a região ou acima (`app.can_manage_unit`). Ninguém grava direto.
 
 ### `houses` e `house_members` (ADR 0008 §2, ADR 0011)
 `houses`: `key` (PK; o `id` da casa em `config/instance.ts`: minúsculas, números e hífens, até
