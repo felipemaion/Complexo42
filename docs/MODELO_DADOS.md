@@ -426,8 +426,10 @@ Não guarda dado pessoal.
 - **Onde a equipe fica** (ADR 0020 §6): `create_team` usa `app.can_create_team_under` (sob a raiz, só o gestor
   nacional; sob o estado, só o manager do estado; sob a região, quem a coordena). `add_team_members` usa
   `app.team_accepts`: a equipe regional só aceita quem a região cobre, a estadual quem é do estado, a nacional todos.
-  Região ainda sem áreas só exige que a pessoa seja do estado da região. A decisão sobre equipe mista só vale para o estado ou uma região que cobre
-  algum integrante. O gatilho do perfil toma a trava compartilhada do estado.
+  Região ainda sem áreas só exige que a pessoa seja do estado da região. A decisão sobre equipe mista só vale para o
+  estado ou uma região do mesmo estado que cobre algum integrante. O gatilho do perfil, `add_team_members` e
+  `remove_team_member` tomam a trava compartilhada do estado da pessoa; as duas funções a tomam antes de travar a
+  equipe, na mesma ordem da gravação, para não haver deadlock.
 
 ### `houses` e `house_members` (ADR 0008 §2, ADR 0011)
 `houses`: `key` (PK; o `id` da casa em `config/instance.ts`: minúsculas, números e hífens, até

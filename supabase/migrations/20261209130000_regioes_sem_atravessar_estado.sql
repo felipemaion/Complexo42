@@ -4,7 +4,8 @@
 --    integrante que se mudou para outro estado tornava a região de lá uma decisão válida.
 -- 2. `app.team_accepts`: a equipe de região ainda sem áreas só aceita gente do estado da região.
 -- 3. `add_team_members` e `remove_team_member` tomam a trava compartilhada do estado da pessoa, a mesma da gravação da
---    cobertura: não abrem nem fecham vínculo no meio de uma movimentação em lote.
+--    cobertura: não abrem nem fecham vínculo no meio de uma movimentação em lote. Tomam-na antes de travar a equipe, a
+--    mesma ordem da gravação (trava do estado, depois a equipe), para não haver deadlock.
 -- As funções são as vigentes (20261209120000), copiadas, com só essas mudanças.
 
 create or replace function app.team_accepts(p_team uuid, p_profile uuid)
@@ -45,6 +46,11 @@ begin
   if caller is null or p_team is null or not app.is_active_member() or not app.can_manage_unit(p_team) then
     raise exception 'sem permissão para mexer nesta equipe' using errcode = 'insufficient_privilege';
   end if;
+  -- Espera a gravação da cobertura dos estados das pessoas, se houver uma em curso (#528). Vem ANTES de travar a equipe:
+  -- a gravação segura a exclusiva e atualiza a equipe (`move_team`); na ordem inversa, as duas se esperariam (40P01).
+  -- Em ordem crescente; as compartilhadas não conflitam entre si.
+  perform pg_advisory_xact_lock_shared(hashtext('region_coverage:' || x.state_code))
+  from (select distinct p.state_code from public.profiles as p where p.id = any (p_profiles) order by 1) as x;
   -- Trava a equipe ANTES de conferir se está ativa: sem isso, um `archive_team` concorrente passa entre a checagem e a trava.
   perform 1 from public.units as u where u.id = p_team for update;
   if not exists (
@@ -61,8 +67,6 @@ begin
     profile_id := pid;
     added := false;
     perform 1 from public.profiles as p where p.id = pid for update;
-    -- Espera a gravação da cobertura do estado da pessoa, se houver uma em curso (#528).
-    perform pg_advisory_xact_lock_shared(hashtext('region_coverage:' || (select p.state_code from public.profiles as p where p.id = pid)));
 
     if pid <> caller and app.can_view_profile(pid) and app.team_accepts(p_team, pid) then
       current_unit := null;
@@ -101,6 +105,10 @@ begin
   if caller is null or p_team is null or p_profile is null or not app.is_active_member() or not app.can_manage_unit(p_team) then
     raise exception 'sem permissão para mexer nesta equipe' using errcode = 'insufficient_privilege';
   end if;
+  -- Espera a gravação da cobertura do estado da pessoa, se houver uma em curso (#528), antes de travar a equipe (ver
+  -- `add_team_members`).
+  perform pg_advisory_xact_lock_shared(hashtext('region_coverage:' || p.state_code))
+  from public.profiles as p where p.id = p_profile;
   perform 1 from public.units as u where u.id = p_team for update;
   if not exists (
     select 1 from public.units as u join public.unit_types as t on t.id = u.type_id
@@ -109,8 +117,6 @@ begin
     raise exception 'equipe inválida' using errcode = 'invalid_parameter_value';
   end if;
   perform 1 from public.profiles as p where p.id = p_profile for update;
-  -- Espera a gravação da cobertura do estado da pessoa, se houver uma em curso (#528).
-  perform pg_advisory_xact_lock_shared(hashtext('region_coverage:' || (select p.state_code from public.profiles as p where p.id = p_profile)));
   if not exists (select 1 from public.unit_members as m where m.unit_id = p_team and m.profile_id = p_profile and m.left_at is null) then
     return false;
   end if;
