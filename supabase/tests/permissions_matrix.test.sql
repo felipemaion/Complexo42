@@ -2004,7 +2004,7 @@ reset role;
 set local role authenticated;
 select pg_temp.login('sp_mgr');
 select ok(app.can_set_coverage(pg_temp.unit('abc')), 'o gestor estadual redesenha a região do seu estado');
-select pg_temp.login('nat_mgr');
+select pg_temp.login('root_mgr2');  -- o manager da raiz vigente nesta altura do arquivo
 select ok(app.can_set_coverage(pg_temp.unit('abc')), 'o gestor nacional redesenha qualquer região');
 select pg_temp.login('abc_mgr');
 select ok(not app.can_set_coverage(pg_temp.unit('abc')), 'o gestor da própria região NÃO redesenha');
