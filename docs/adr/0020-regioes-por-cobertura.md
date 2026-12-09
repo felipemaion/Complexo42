@@ -40,9 +40,13 @@ região era uma movimentação manual.
 7. **Membro de equipe que troca de cidade** continua na equipe, mesmo que a cidade nova seja de outra região. A troca
    de perfil não é bloqueada. A equipe fica marcada como mista e aparece no mesmo aviso da coordenação estadual
    (item 5).
-8. **A equipe faz parte da região de todos os integrantes.** Numa equipe estadual ou nacional, o coordenador regional e
-   os coordenadores de casa da região continuam vendo e acompanhando os membros da sua região. Como o vínculo aberto
-   passa a ser a equipe, essa visibilidade vem da área do membro (cobertura), e não só da árvore.
+8. **A equipe faz parte da região (e do estado) de todos os integrantes.** Numa equipe estadual ou nacional, quem
+   coordena a área do membro continua vendo e acompanhando o membro. A área é a região que cobre o município ou o
+   distrito dele; sem região, o estado dele. Isso vale para a coordenação da região, para o gestor estadual (que assim
+   vê o membro do seu estado numa equipe nacional) e para os coordenadores de casa no território.
+   - **Só ver e acompanhar:** perfil, contato, formação, busca de pessoas, busca por turma e leitura do `audit_log`.
+   - **Agir fica com quem coordena a equipe:** bloquear, desbloquear, decidir acesso, conceder papel, mexer no vínculo
+     de casa, delegar o questionário e dar medalha seguem só pelo vínculo aberto.
 9. **Acúmulo de funções:** a mesma pessoa pode ser gestora do estado e coordenadora de uma região do estado.
    - **Sem autoconcessão:** ninguém concede papel a si mesmo (ADR 0002), por isso o papel regional do gestor estadual
      é concedido pela coordenação nacional. Não há exceção em `app.can_grant_role`.
