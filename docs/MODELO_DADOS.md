@@ -410,6 +410,19 @@ Não guarda dado pessoal.
   e contagens (`to_unit_id` e `item_count`, mais um evento com `from_unit_id` por região que perdeu áreas),
   nunca pessoa ou texto.
 - **RLS:** lê quem coordena a região ou acima (`app.can_manage_unit`). Ninguém grava direto.
+- **Alocação** (gatilho do perfil): ao concluir o perfil e a cada troca de município ou distrito, quem está no estado
+  ou numa região vai para a unidade da sua área (região que cobre, ou o estado), com `member_moved`. Quem está em
+  equipe continua nela, mesmo que a cidade nova seja de outra região (a equipe fica mista).
+- **Mudança de cobertura** (`set_region_coverage(..., p_team_decisions, p_dry_run)`, devolve um resumo):
+  - **Trava:** uma gravação por estado de cada vez (`pg_advisory_xact_lock`). A lista igual à atual não grava nada.
+  - **Membros:** quem está no estado ou numa região vai para a unidade da sua área (`member_moved`, histórico `moved`).
+  - **Equipe regional:** se todos os membros ficam cobertos por outra unidade, a equipe passa para ela (`team_moved`:
+    `target_id` é a equipe; `from_unit_id`/`to_unit_id`, o pai antigo e o novo).
+  - **Equipe que ficaria mista:** pede decisão em `p_team_decisions` (`{equipe: unidade}`), ou a gravação é recusada
+    (`PT409`). A unidade pode ser o estado (a equipe sobe e ninguém sai) ou uma região do estado (quem não é coberto
+    por ela sai da equipe e vai para a sua área). A equipe que já era mista só aparece no aviso (`decision_required`
+    falso).
+  - **Prévia:** com `p_dry_run`, faz tudo, devolve `members_moved`, `teams_moved` e `mixed_teams` e desfaz.
 
 ### `houses` e `house_members` (ADR 0008 §2, ADR 0011)
 `houses`: `key` (PK; o `id` da casa em `config/instance.ts`: minúsculas, números e hífens, até
