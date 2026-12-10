@@ -981,7 +981,7 @@ grant select on fixture_houses to authenticated;
 insert into public.house_members (profile_id, house_key, join_method, accepted_at)
 select id, 'casa-t1', 'self', now() from people where name = 'team_a_mon' and not exists (select 1 from public.house_members h where h.profile_id = people.id and h.left_at is null);
 
-select plan((select count(*)::int from matrix) + 187);
+select plan((select count(*)::int from matrix) + 188);
 
 -- Nenhum id usado nos testes é nulo (#113): toda unidade e toda pessoa citada na matriz
 -- existe nas tabelas lidas como dono, e as 10 unidades da árvore foram capturadas.
@@ -2000,6 +2000,10 @@ select ok(not app.can_run_team(pg_temp.unit('team_b')), 'o líder NÃO conduz ou
 select ok(not app.can_manage_unit(pg_temp.unit('team_a')), 'ser líder NÃO dá gestão da equipe');
 reset role;
 
+-- O papel do ABC foi revogado mais acima: volta antes dos casos de cobertura e de área, senão o negativo do
+-- gestor da própria região rodaria sem papel e não provaria nada.
+insert into public.role_assignments (profile_id, role, unit_id) values (pg_temp.person('abc_mgr'), 'manager', pg_temp.unit('abc'));
+
 -- Cobertura das regiões (#528, ADR 0020): só o gestor do estado da região, ou acima, redesenha.
 set local role authenticated;
 select pg_temp.login('sp_mgr');
@@ -2007,6 +2011,7 @@ select ok(app.can_set_coverage(pg_temp.unit('abc')), 'o gestor estadual redesenh
 select pg_temp.login('root_mgr2');  -- o manager da raiz vigente nesta altura do arquivo
 select ok(app.can_set_coverage(pg_temp.unit('abc')), 'o gestor nacional redesenha qualquer região');
 select pg_temp.login('abc_mgr');
+select ok(app.can_manage_unit(pg_temp.unit('abc')), 'o gestor da região tem o papel de volta (o negativo abaixo vale)');
 select ok(not app.can_set_coverage(pg_temp.unit('abc')), 'o gestor da própria região NÃO redesenha');
 select pg_temp.login('mg_mgr');
 select ok(not app.can_set_coverage(pg_temp.unit('abc')), 'gestor de outro estado NÃO redesenha (fora do escopo)');
@@ -2028,8 +2033,6 @@ reset role;
 -- região ABC cobre. A coordenação do ABC vê e acompanha; não age. Outro estado não vê.
 insert into people values ('stu_area', '00000000-0000-0000-0000-0000005280c1');
 insert into public.unit_coverage (unit_id, municipality_code) values (pg_temp.unit('abc'), 3547809);
--- O papel do ABC foi revogado mais acima: volta, para o caso valer.
-insert into public.role_assignments (profile_id, role, unit_id) values (pg_temp.person('abc_mgr'), 'manager', pg_temp.unit('abc'));
 insert into auth.users (id) values (pg_temp.person('stu_area'));
 insert into public.profiles (id, display_name_enc, municipality_code, consent_version)
 values (pg_temp.person('stu_area'), 'v1.AAAAAAAAAAAAAAAA.BBBBBBBBBBBBBBBBBBBBBB', 3547809, 'v1');
