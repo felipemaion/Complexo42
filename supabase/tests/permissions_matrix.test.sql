@@ -981,7 +981,7 @@ grant select on fixture_houses to authenticated;
 insert into public.house_members (profile_id, house_key, join_method, accepted_at)
 select id, 'casa-t1', 'self', now() from people where name = 'team_a_mon' and not exists (select 1 from public.house_members h where h.profile_id = people.id and h.left_at is null);
 
-select plan((select count(*)::int from matrix) + 182);
+select plan((select count(*)::int from matrix) + 188);
 
 -- Nenhum id usado nos testes é nulo (#113): toda unidade e toda pessoa citada na matriz
 -- existe nas tabelas lidas como dono, e as 10 unidades da árvore foram capturadas.
@@ -2000,6 +2000,10 @@ select ok(not app.can_run_team(pg_temp.unit('team_b')), 'o líder NÃO conduz ou
 select ok(not app.can_manage_unit(pg_temp.unit('team_a')), 'ser líder NÃO dá gestão da equipe');
 reset role;
 
+-- O papel do ABC foi revogado mais acima: volta antes dos casos de cobertura e de área, senão o negativo do
+-- gestor da própria região rodaria sem papel e não provaria nada.
+insert into public.role_assignments (profile_id, role, unit_id) values (pg_temp.person('abc_mgr'), 'manager', pg_temp.unit('abc'));
+
 -- Cobertura das regiões (#528, ADR 0020): só o gestor do estado da região, ou acima, redesenha.
 set local role authenticated;
 select pg_temp.login('sp_mgr');
@@ -2007,6 +2011,7 @@ select ok(app.can_set_coverage(pg_temp.unit('abc')), 'o gestor estadual redesenh
 select pg_temp.login('root_mgr2');  -- o manager da raiz vigente nesta altura do arquivo
 select ok(app.can_set_coverage(pg_temp.unit('abc')), 'o gestor nacional redesenha qualquer região');
 select pg_temp.login('abc_mgr');
+select ok(app.can_manage_unit(pg_temp.unit('abc')), 'o gestor da região tem o papel de volta (o negativo abaixo vale)');
 select ok(not app.can_set_coverage(pg_temp.unit('abc')), 'o gestor da própria região NÃO redesenha');
 select pg_temp.login('mg_mgr');
 select ok(not app.can_set_coverage(pg_temp.unit('abc')), 'gestor de outro estado NÃO redesenha (fora do escopo)');
@@ -2022,6 +2027,31 @@ select pg_temp.login('sp_mgr');
 select ok(app.can_create_team_under(pg_temp.unit('abc')), 'quem coordena a região (aqui, o estadual) cria equipe nela');
 select pg_temp.login('team_a_mon');
 select ok(not app.can_create_team_under(pg_temp.unit('sp')), 'monitor de equipe NÃO cria equipe estadual');
+reset role;
+
+-- Visibilidade pela área (#528, parte 3c): `stu_area` está numa equipe estadual (sob SP) e mora no município que a
+-- região ABC cobre. A coordenação do ABC vê e acompanha; não age. Outro estado não vê.
+insert into people values ('stu_area', '00000000-0000-0000-0000-0000005280c1');
+insert into public.unit_coverage (unit_id, municipality_code) values (pg_temp.unit('abc'), 3547809);
+insert into auth.users (id) values (pg_temp.person('stu_area'));
+insert into public.profiles (id, display_name_enc, municipality_code, consent_version)
+values (pg_temp.person('stu_area'), 'v1.AAAAAAAAAAAAAAAA.BBBBBBBBBBBBBBBBBBBBBB', 3547809, 'v1');
+update public.profiles set access_status = 'active', status = 'active' where id = pg_temp.person('stu_area');
+insert into public.consent_acceptances (user_id, version) values (pg_temp.person('stu_area'), app.current_consent_version());
+insert into public.house_members (profile_id, house_key, join_method, accepted_at)
+values (pg_temp.person('stu_area'), 'casa-t1', 'self', now());
+select pg_temp.add_unit('team', 'sp', 'team_sp');
+update public.unit_members set left_at = now(), left_reason = 'moved' where profile_id = pg_temp.person('stu_area') and left_at is null;
+insert into public.unit_members (unit_id, profile_id)
+values ((select id from public.units where slug = 'team_sp'), pg_temp.person('stu_area'));
+set local role authenticated;
+select pg_temp.login('abc_mgr');
+select ok(app.can_view_profile(pg_temp.person('stu_area')), 'a coordenação do ABC vê quem está em equipe estadual na sua área');
+select ok(app.can_view_contact(pg_temp.person('stu_area'), 'whatsapp'), 'e o contato');
+select ok(not app.can_block_member(pg_temp.person('stu_area')), 'mas NÃO bloqueia (agir fica com quem coordena a equipe)');
+select pg_temp.login('mg_mgr');
+select ok(not app.can_view_profile(pg_temp.person('stu_area')), 'gestor de outro estado NÃO vê (fora do escopo)');
+select ok(not app.can_read_audit('member_moved', pg_temp.person('stu_area')), 'nem lê o rastro (fora do escopo)');
 reset role;
 
 select * from finish();

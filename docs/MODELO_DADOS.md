@@ -430,6 +430,15 @@ Não guarda dado pessoal.
   estado ou uma região do mesmo estado que cobre algum integrante. O gatilho do perfil, `add_team_members` e
   `remove_team_member` tomam a trava compartilhada do estado da pessoa; as duas funções a tomam antes de travar a
   equipe, na mesma ordem da gravação, para não haver deadlock.
+- **Visibilidade pela área** (ADR 0020 §8): quem está em equipe estadual ou nacional tem uma unidade de área,
+  `app.coverage_region_of(pessoa)` (a região que a cobre, ou o estado). Ela é o segundo caminho de escopo
+  (`app.has_area_scope_over`), ao lado do vínculo aberto, em `can_view_profile`, `visible_people` (e na RLS de
+  `profiles` e nas buscas), `can_view_contact`, `contact_access`, `can_view_background`,
+  `coordinates_house_in_territory` e `academy_cohort_candidates`. As funções em conjunto usam
+  `app.area_of_team_members()`, que só passa por quem está nessas equipes, pelo índice. Na leitura do `audit_log`
+  entra `app.follows_member` (`manages_member` mais a área). As ações não mudam: `manages_member` (bloquear,
+  desbloquear, decidir acesso, conceder papel por e-mail) e `can_manage_house_member` (que usa
+  `app.coordinates_house_by_link`) seguem só pelo vínculo.
 
 ### `houses` e `house_members` (ADR 0008 §2, ADR 0011)
 `houses`: `key` (PK; o `id` da casa em `config/instance.ts`: minúsculas, números e hífens, até
