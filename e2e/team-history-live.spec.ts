@@ -140,11 +140,11 @@ test("histórico: cada coordenação vê o próprio recorte; fora do escopo é \
     return (await res.json()) as string;
   };
   const teamA = await created(PARENT_PATH, "Equipe Antiga");
-  const teamM = await created("br.mg.central", "Equipe Atual");
+  const teamM = await created("br.sp.zona_leste", "Equipe Atual");
   const monA = await createPerson("mon-a", PARENT_PATH);
   await grant(monA.id, "monitor", teamA);
-  const mgMgr = await createPerson("mg-mgr", "br.mg.central");
-  await makeManager(mgMgr.id, "br.mg");
+  const zlMgr = await createPerson("zl-mgr", "br.sp.zona_leste");
+  await makeManager(zlMgr.id, "br.sp.zona_leste");
   const spk = await createPerson("porta-voz", PARENT_PATH, "Porta Voz Teste");
   await grant(spk.id, "spokesperson", teamA);
   const member = await createPerson("membro", PARENT_PATH);
@@ -177,7 +177,7 @@ test("histórico: cada coordenação vê o próprio recorte; fora do escopo é \
   expect(await old.content()).not.toContain(`Equipe Atual ${stamp}`);
 
   // Quem coordena a ATUAL vê só a dela: nem de onde a pessoa veio, nem o porta-voz de lá.
-  const current = await session(browser, mgMgr);
+  const current = await session(browser, zlMgr);
   await current.goto(url);
   await expect(periods(current)).toHaveCount(total);
   await expect(periods(current).and(current.locator('[data-in-scope="true"]'))).toHaveCount(1);
