@@ -67,6 +67,11 @@ select t.id, pg_temp.unit('pa528'), 'tq528', 'Equipe mista', 'x'::extensions.ltr
 from public.unit_types t where t.is_team;
 select pg_temp.put_in_team(name, pg_temp.unit('tq528')) from people where name in ('x1', 'x2', 'x3', 'x5');
 
+-- O id de SP fica guardado: quem é de outro estado não enxerga a unidade pela RLS.
+create temp table sp (id uuid not null);
+insert into sp select pg_temp.unit('SP');
+grant select on sp to authenticated;
+
 create temp table created (key text primary key, id uuid not null);
 grant select, insert on created to authenticated;
 create function pg_temp.created(p_key text) returns uuid language sql stable as $$ select id from created where key = p_key $$;
@@ -110,7 +115,7 @@ select pg_temp.login('am');
 select throws_ok($$ select public.create_region(pg_temp.unit('SP'), 'Região do regional') $$, '42501', null,
   'o coordenador regional não cria região');
 select pg_temp.login('mgm');
-select throws_ok($$ select public.create_region(pg_temp.unit('SP'), 'Região de fora') $$, '42501', null,
+select throws_ok($$ select public.create_region((select id from sp), 'Região de fora') $$, '42501', null,
   'o gestor de outro estado não cria região');
 select pg_temp.login('spm');
 select throws_ok($$ select public.create_region(pg_temp.unit('pa528'), 'Sub-região') $$, 'PT422', null,
