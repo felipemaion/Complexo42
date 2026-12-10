@@ -6,6 +6,7 @@ import "server-only";
 import { z } from "zod";
 import type { HouseClient } from "@/modules/houses";
 import { teamMaxMembers } from "../domain/team-form";
+import { canCreateTeamUnder } from "../domain/team-parents";
 import { lookupOwn } from "@/lib/lookup-own";
 
 export type TeamError = "invalid" | "forbidden" | "not_member" | "failed";
@@ -69,9 +70,11 @@ export async function archiveTeam(client: HouseClient, input: unknown): Promise<
   return error ? { ok: false, error: errorOf(error) } : { ok: true };
 }
 
-const roleRows = z.array(z.object({ unit: z.object({ id: z.string(), path: z.string() }) }));
+const roleRows = z.array(z.object({ role: z.enum(["monitor", "manager"]), unit: z.object({ id: z.string(), path: z.string() }) }));
 const typeRows = z.array(z.object({ id: z.string(), is_team: z.boolean() }));
-const unitRows = z.array(z.object({ id: z.string(), name: z.string(), path: z.string(), parent_id: z.string().nullable(), type_id: z.string() }));
+const unitRows = z.array(
+  z.object({ id: z.string(), name: z.string(), path: z.string(), parent_id: z.string().nullable(), type_id: z.string(), state_code: z.string().nullable() }),
+);
 
 export type ParentUnit = { id: string; name: string };
 export type ManagedTeam = { id: string; name: string; parentName: string | null };
@@ -83,29 +86,32 @@ async function readTeamTypeIds(client: HouseClient): Promise<Set<string> | null>
 }
 
 /**
- * Só conforto (R15): as unidades onde a pessoa pode criar equipe (a do papel de monitor ou gestor e as de baixo, fora
- * as equipes) e as equipes ativas desse escopo. `create_team` e as demais funções conferem no banco. Falha na leitura:
+ * Só conforto (R15): as unidades onde a pessoa pode criar equipe (`canCreateTeamUnder`, ADR 0020 §6; fora as equipes) e as equipes ativas desse escopo. `create_team` e as demais funções conferem no banco. Falha na leitura:
  * nada para mostrar.
  */
 export async function readManagedTeams(client: HouseClient, userId: string): Promise<{ parents: ParentUnit[]; teams: ManagedTeam[] }> {
   const none = { parents: [], teams: [] };
   const roles = await client
     .from("role_assignments")
-    .select("unit:units!inner(id,path)")
+    .select("role,unit:units!inner(id,path)")
     .eq("profile_id", userId)
     .in("role", ["monitor", "manager"])
     .is("revoked_at", null);
   const mine = roles.error ? null : roleRows.safeParse(roles.data);
   if (!mine?.success || mine.data.length === 0) return none;
   const teamTypes = await readTeamTypeIds(client);
-  const all = await client.from("units").select("id,name,path,parent_id,type_id").eq("status", "active").order("path", { ascending: true });
+  const all = await client.from("units").select("id,name,path,parent_id,type_id,state_code").eq("status", "active").order("path", { ascending: true });
   const units = all.error ? null : unitRows.safeParse(all.data);
   if (!teamTypes || !units?.success) return none;
   const roots = mine.data.map((row) => row.unit.path);
+  const scopes = mine.data.map((row) => ({ role: row.role, path: row.unit.path }));
   const inScope = units.data.filter((unit) => roots.some((root) => unit.path === root || unit.path.startsWith(`${root}.`)));
   const nameById = new Map(units.data.map((unit) => [unit.id, unit.name]));
   return {
-    parents: inScope.filter((unit) => !teamTypes.has(unit.type_id)).map(({ id, name }) => ({ id, name })),
+    parents: inScope
+      .filter((unit) => !teamTypes.has(unit.type_id))
+      .filter((unit) => canCreateTeamUnder({ path: unit.path, parentId: unit.parent_id, stateCode: unit.state_code }, scopes))
+      .map(({ id, name }) => ({ id, name })),
     teams: inScope
       .filter((unit) => teamTypes.has(unit.type_id))
       .map((unit) => ({ id: unit.id, name: unit.name, parentName: (unit.parent_id && nameById.get(unit.parent_id)) || null })),

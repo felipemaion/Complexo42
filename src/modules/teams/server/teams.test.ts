@@ -147,13 +147,13 @@ describe("removeTeamMember, setTeamLead e archiveTeam", () => {
 const unitTypes = { data: [{ id: TEAM_TYPE, is_team: true }, { id: STATE_TYPE, is_team: false }] };
 
 describe("readManagedTeams", () => {
-  const roles = { data: [{ unit: { id: PARENT, path: "br.sp" } }] };
+  const roles = { data: [{ role: "manager", unit: { id: PARENT, path: "br.sp" } }] };
   const units = {
     data: [
-      { id: PARENT, name: "São Paulo", path: "br.sp", parent_id: null, type_id: STATE_TYPE },
-      { id: TEAM, name: "Equipe Norte", path: "br.sp.equipe_norte", parent_id: PARENT, type_id: TEAM_TYPE },
-      { id: P1, name: "Outro estado", path: "br.rj", parent_id: null, type_id: STATE_TYPE },
-      { id: P2, name: "Equipe de fora", path: "br.rj.equipe", parent_id: P1, type_id: TEAM_TYPE },
+      { id: PARENT, name: "São Paulo", path: "br.sp", parent_id: P2, type_id: STATE_TYPE, state_code: "SP" },
+      { id: TEAM, name: "Equipe Norte", path: "br.sp.equipe_norte", parent_id: PARENT, type_id: TEAM_TYPE, state_code: null },
+      { id: P1, name: "Outro estado", path: "br.rj", parent_id: P2, type_id: STATE_TYPE, state_code: "RJ" },
+      { id: P2, name: "Equipe de fora", path: "br.rj.equipe", parent_id: P1, type_id: TEAM_TYPE, state_code: null },
     ],
   };
 
@@ -165,6 +165,12 @@ describe("readManagedTeams", () => {
     });
     expect(f.reads[0]).toMatchObject({ table: "role_assignments", filters: expect.arrayContaining([["eq", "profile_id", ME], ["is", "revoked_at", null]]) });
     expect(f.reads.find((r) => r.table === "units")?.filters).toEqual(expect.arrayContaining([["eq", "status", "active"]]));
+  });
+
+  it("monitor do estado não recebe o estado como pai (só o gestor cria equipe estadual, ADR 0020 §6)", async () => {
+    const monitor = { data: [{ role: "monitor", unit: { id: PARENT, path: "br.sp" } }] };
+    const f = fake({ role_assignments: monitor, unit_types: unitTypes, units });
+    expect((await readManagedTeams(f.client, ME)).parents).toEqual([]);
   });
 
   it("sem papel de monitor ou gestor, ou com erro de leitura: vazio (falha fechada)", async () => {
