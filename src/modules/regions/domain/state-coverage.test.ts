@@ -16,6 +16,7 @@ import {
   regionColors,
   stateCoverageErrorOf,
   stateCoverageRegions,
+  changedCoverageRegions,
   stateCoverageSummarySchema,
   stateRequestKey,
 } from "./state-coverage";
@@ -113,6 +114,33 @@ describe("stateCoverageRegions", () => {
 
   it("ignora a cor de uma região que não é do estado", () => {
     expect(stateCoverageRegions([NORTH], { [municipalityKey(GUARULHOS)]: EAST })).toEqual({ [NORTH]: { municipalities: [], districts: [] } });
+  });
+});
+
+describe("changedCoverageRegions", () => {
+  const baseline = { [municipalityKey(GUARULHOS)]: NORTH, [districtKey(355030801)]: EAST };
+
+  it("pintar só numa região manda só ela: as outras não são regravadas com a base da página", () => {
+    const paint = paintMunicipality(baseline, 3500105, EAST);
+    expect(changedCoverageRegions([NORTH, EAST], baseline, paint)).toEqual({
+      [EAST]: { municipalities: [3500105], districts: [355030801] },
+    });
+  });
+
+  it("área apagada ou tomada: vai a região que mudou de lista", () => {
+    const erased = paintMunicipality(baseline, GUARULHOS, null);
+    expect(changedCoverageRegions([NORTH, EAST], baseline, erased)).toEqual({ [NORTH]: { municipalities: [], districts: [] } });
+    const taken = paintMunicipality(baseline, GUARULHOS, EAST);
+    expect(changedCoverageRegions([NORTH, EAST], baseline, taken)).toEqual({
+      [NORTH]: { municipalities: [], districts: [] },
+      [EAST]: { municipalities: [GUARULHOS], districts: [355030801] },
+    });
+  });
+
+  it("nada mudou (só decisões, ou a prévia inicial): uma região com a lista atual, que o banco não regrava", () => {
+    expect(changedCoverageRegions([NORTH, EAST], baseline, baseline)).toEqual({
+      [NORTH]: { municipalities: [GUARULHOS], districts: [] },
+    });
   });
 });
 
