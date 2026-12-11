@@ -1,6 +1,8 @@
 // Áreas da região (#528): a busca pelo nome, se há o que salvar, a leitura do pedido e o erro do banco em linguagem clara.
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
+  losingRegions,
+  splitAreaMembers,
   coverageChanged,
   coverageErrorOf,
   coverageRequestKey,
@@ -129,5 +131,53 @@ describe("coverageErrorOf", () => {
     expect(coverageErrorOf({ code: "PT422", message: "team_decision_invalid" })).toBe("invalid_decision");
     expect(coverageErrorOf({ code: "PT422", message: "coverage_unit_invalid" })).toBe("failed");
     expect(coverageErrorOf({ code: "XX000" })).toBe("failed");
+  });
+});
+
+describe("losingRegions: as regiões que perdem área no pedido, como o banco calcula (#574)", () => {
+  const NORTH = "north";
+  const EAST = "east";
+  const owners = [
+    { unit: NORTH, municipality: 4109609, district: null },
+    { unit: EAST, municipality: 4106902, district: 410690205 },
+    { unit: EAST, municipality: 4106902, district: 410690210 },
+    { unit: REGION, municipality: 4100103, district: null },
+  ];
+
+  it("perde quem tinha o município inteiro ou o distrito marcado; a própria região não conta", () => {
+    expect(losingRegions(owners, REGION, { municipalities: [4109609, 4100103], districts: [] })).toEqual(new Set([NORTH]));
+    expect(losingRegions(owners, REGION, { municipalities: [], districts: [410690210] })).toEqual(new Set([EAST]));
+  });
+
+  it("como no banco: o município inteiro não tira distritos de outra região, nem um distrito tira o município inteiro", () => {
+    expect(losingRegions(owners, REGION, { municipalities: [4106902], districts: [410960905] })).toEqual(new Set());
+  });
+});
+
+describe("splitAreaMembers: a lista mostra só o que muda (#574)", () => {
+  const rows = [
+    { unit: "state", members: 4 },
+    { unit: "north", members: 0 },
+    { unit: "east", members: 7 },
+    { unit: REGION, members: 2 },
+    { unit: "west", members: 3 },
+    { unit: "south", members: 0 },
+  ];
+
+  it("esta região, as que perdem área e o estado ficam à vista; o resto vai para as outras; zeros somem", () => {
+    expect(splitAreaMembers(rows, new Set([REGION, "north", "state"]))).toEqual({
+      changing: [
+        { unit: "state", members: 4 },
+        { unit: REGION, members: 2 },
+      ],
+      others: [
+        { unit: "east", members: 7 },
+        { unit: "west", members: 3 },
+      ],
+    });
+  });
+
+  it("sem linhas: as duas listas vazias", () => {
+    expect(splitAreaMembers([], new Set([REGION]))).toEqual({ changing: [], others: [] });
   });
 });

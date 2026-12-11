@@ -1,7 +1,7 @@
 // Áreas da região no servidor (#528): a leitura da marcação e de quem coordena, e a prévia ou gravação pelo
 // `set_region_coverage`, com o nome das equipes mistas.
 import { describe, expect, it } from "vitest";
-import { readRegionArea, runCoverage } from "./coverage";
+import { readAreaOwners, readRegionArea, runCoverage } from "./coverage";
 import type { RegionsClient } from "./regions";
 
 const STATE = "5f0c8a1e-2b3d-4c5e-8f9a-0b1c2d3e4f5a";
@@ -121,5 +121,27 @@ describe("readRegionArea", () => {
       ["eq", "role", "manager"],
       ["is", "revoked_at", null],
     ]);
+  });
+});
+
+describe("readAreaOwners", () => {
+  it("lê, pela RLS, de quem é cada área das regiões pedidas (#574)", async () => {
+    const { client, reads } = fakeClient({
+      unit_coverage: [
+        { unit_id: REGION, municipality_code: 4109609, district_code: null },
+        { unit_id: MOVED, municipality_code: 4106902, district_code: 410690205 },
+      ],
+    });
+    expect(await readAreaOwners(client, [REGION, MOVED])).toEqual([
+      { unit: REGION, municipality: 4109609, district: null },
+      { unit: MOVED, municipality: 4106902, district: 410690205 },
+    ]);
+    expect(reads).toEqual([{ table: "unit_coverage", columns: "unit_id,municipality_code,district_code", filters: [["in", "unit_id", [REGION, MOVED]]] }]);
+  });
+
+  it("sem regiões, não lê nada", async () => {
+    const { client, reads } = fakeClient({});
+    expect(await readAreaOwners(client, [])).toEqual([]);
+    expect(reads).toEqual([]);
   });
 });
