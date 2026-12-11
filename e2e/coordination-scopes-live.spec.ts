@@ -116,4 +116,38 @@ test.describe("escopos da coordenação com o Supabase local", () => {
     ]);
     expect(scopes[0]!.href).toBe("/coordenacao/estadual/sp");
   });
+
+  test("coordenador de casa da região: monitoria da região pelo banco; equipe só na região (#582)", async () => {
+    const person = await activePerson();
+    created.personIds.push(person.id);
+    const [regionType] = (await (await admin("/rest/v1/unit_types?key=eq.region&select=id")).json()) as { id: string }[];
+    const sp = await unitAt("br.sp");
+    const suffix = Date.now().toString(36);
+    const region = await insert<{ id: string }>("units", { type_id: regionType!.id, parent_id: sp, slug: `casa_${suffix}`, name: `Região Casa ${suffix}`, path: "x" });
+    const other = await insert<{ id: string }>("units", { type_id: regionType!.id, parent_id: sp, slug: `outra_${suffix}`, name: `Região Outra ${suffix}`, path: "x" });
+    created.unitIds.push(region.id, other.id);
+    await insert("role_assignments", { profile_id: person.id, role: "house_coordinator", unit_id: region.id, house_key: "esparta" });
+
+    const token = await userToken(person);
+    const headers = { apikey: ANON_KEY!, Authorization: `Bearer ${token}`, "Content-Type": "application/json" };
+    const assignments = await fetch(`${API}/rest/v1/role_assignments?select=${encodeURIComponent(assignmentsSelect)}&profile_id=eq.${person.id}&revoked_at=is.null`, { headers });
+    const rows = parseScopeRows(await assignments.json(), []);
+    const labels = { national: "n", state: "e {unit}", region: "r {unit}", monitoring: "m {unit}", house: "c {house}", houseInUnit: "c {house} {unit}" };
+    expect(coordinationScopes({ ...rows!, labels, houseName: (key) => key }).map((scope) => [scope.kind, scope.unitId])).toEqual([
+      ["monitoring", region.id],
+      ["house", region.id],
+    ]);
+
+    const createTeam = (parent: string, name: string) =>
+      fetch(`${API}/rest/v1/rpc/create_team`, { method: "POST", headers, body: JSON.stringify({ p_parent: parent, p_name: name }) });
+    const inside = await createTeam(region.id, `Equipe ${suffix}`);
+    expect(inside.ok, await inside.clone().text()).toBe(true);
+    const team = (await inside.json()) as string;
+    expect((await createTeam(other.id, `Fora ${suffix}`)).ok).toBe(false);
+    expect((await createTeam(sp, `Estadual ${suffix}`)).ok).toBe(false);
+    const map = await fetch(`${API}/rest/v1/rpc/member_map`, { method: "POST", headers, body: JSON.stringify({ p_map: "rmsp" }) });
+    expect(map.ok, await map.clone().text()).toBe(true);
+    // A equipe antes da região (FK do pai).
+    expect((await admin(`/rest/v1/units?id=eq.${team}`, { method: "DELETE" })).ok).toBe(true);
+  });
 });

@@ -43,6 +43,11 @@ obrigava a pessoa a ter região antes de escolher a casa.
      concedeu (por exemplo, quando quem concedeu saiu ou excluiu a conta). A exceção vale só
      para este papel e só na raiz; os outros papéis seguem "estritamente acima".
 
+6. **Na região, o coordenador de casa é também monitor (#582, decisão do orquestrador no #540):** o
+   `house_coordinator` numa unidade do tipo `region` (a incubadora) conta como `monitor` dessa região,
+   derivado no banco (`app.effective_scopes`), sem linha nova em `role_assignments`. Segue a definição do
+   gestor: o líder da casa da incubadora atua como monitor nas equipes. No estado e na raiz, nada muda.
+
 ## Consequências
 
 - (+) A escolha da casa acontece logo no cadastro, sem esperar a coordenação definir a região.

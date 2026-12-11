@@ -41,7 +41,7 @@ insert into people values
   ('spk_a',   '00000000-0000-0000-0000-000000006906'),  -- porta-voz apoiado pela equipe A
   ('spk_old', '00000000-0000-0000-0000-000000006907'),  -- ex-porta-voz da equipe A (revogado antes de p chegar)
   ('spk_b',   '00000000-0000-0000-0000-000000006908'),  -- porta-voz apoiado pela equipe B
-  ('hc',      '00000000-0000-0000-0000-000000006909'),  -- coordenador de casa
+  ('hc',      '00000000-0000-0000-0000-000000006909'),  -- coordenador de casa no estado (sem monitoria, #582)
   ('plain',   '00000000-0000-0000-0000-00000000690a'),  -- membro da equipe A, sem papel
   ('p',       '00000000-0000-0000-0000-00000000690b'),  -- a pessoa do histórico: equipe A, depois equipe M (MG)
   ('q',       '00000000-0000-0000-0000-00000000690c'),  -- movida pelas funções do app (A → B → estado)
@@ -94,7 +94,7 @@ insert into public.role_assignments (profile_id, role, unit_id, granted_at) valu
 insert into public.role_assignments (profile_id, role, unit_id, granted_at, revoked_at) values
   (pg_temp.person('spk_old'), 'spokesperson', pg_temp.unit('eq_a'), now() - interval '90 days', now() - interval '50 days');
 insert into public.role_assignments (profile_id, role, unit_id, house_key) values
-  (pg_temp.person('hc'), 'house_coordinator', pg_temp.unit('abc'), 'h-' || pg_temp.person('plain')::text);
+  (pg_temp.person('hc'), 'house_coordinator', pg_temp.unit('sp'), 'h-' || pg_temp.person('plain')::text);
 
 -- O histórico como texto: "unidade|motivo|porta-vozes" por período, em ordem; fora do escopo, "outra equipe".
 create function pg_temp.history(p_name text) returns text language sql as $$

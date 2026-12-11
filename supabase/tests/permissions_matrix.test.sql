@@ -373,7 +373,9 @@ insert into matrix (actor, action, target, expected) values
   ('team_a_mon', 'grant_monitor', 'team_b', false),
   ('team_a_mon', 'grant_spokesperson', 'team_a', false),
   -- Coordenador da casa 1 no ABC (ADR 0011): os membros ATIVOS da casa 1, com vínculo aceito,
-  -- cujo vínculo de território está no ABC ou abaixo, de qualquer equipe
+  -- cujo vínculo de território está no ABC ou abaixo, de qualquer equipe. O ABC é região (incubadora):
+  -- ali ele é também monitor (#582) e vê como monitor (outra casa, sem aceite, quem não é de casa).
+  -- O caminho só da casa segue nos coordenadores do estado (house_sp, house_mg) e da raiz (house_nat).
   ('house_mon', 'profile', 'stu_ah', true),
   ('house_mon', 'contact', 'stu_ah', true),
   ('house_mon', 'profile', 'stu_bh', true),
@@ -381,19 +383,19 @@ insert into matrix (actor, action, target, expected) values
   -- ... mas não: outra casa no mesmo território; a mesma casa fora do território (outra
   -- região, outro estado, sem território); casa sem aceite ou encerrada; quem não é da casa;
   -- quem não está ativo
-  ('house_mon', 'profile', 'stu_ah2', false),
-  ('house_mon', 'contact', 'stu_ah2', false),
+  ('house_mon', 'profile', 'stu_ah2', true),
+  ('house_mon', 'contact', 'stu_ah2', true),
   ('house_mon', 'profile', 'stu_ch', false),
   ('house_mon', 'contact', 'stu_ch', false),
   ('house_mon', 'profile', 'stu_mh', false),
   ('house_mon', 'profile', 'stu_h', false),
   ('house_mon', 'contact', 'stu_h', false),
-  ('house_mon', 'profile', 'stu_hpend', false),
-  ('house_mon', 'contact', 'stu_hpend', false),
+  ('house_mon', 'profile', 'stu_hpend', true),
+  ('house_mon', 'contact', 'stu_hpend', true),
   ('house_mon', 'profile', 'stu_hleft', false),
   ('house_mon', 'contact', 'stu_hleft', false),
-  ('house_mon', 'profile', 'stu_a', false),
-  ('house_mon', 'contact', 'stu_a', false),
+  ('house_mon', 'profile', 'stu_a', true),
+  ('house_mon', 'contact', 'stu_a', true),
   ('house_mon', 'profile', 'stu_hsusp', false),
   ('house_mon', 'contact', 'stu_hsusp', false),
   ('house_mon', 'profile', 'stu_hwait', false),
@@ -402,8 +404,16 @@ insert into matrix (actor, action, target, expected) values
   ('house_mon', 'contact', 'stu_hmoved', false),
   -- Não tem escopo territorial: não gerencia unidade, não decide acesso, não concede nem
   -- revoga; vê a estrutura do território (abaixo e o caminho até a raiz), sem dado pessoal
-  ('house_mon', 'manage', 'abc', false),
-  ('house_mon', 'manage', 'team_a', false),
+  ('house_mon', 'manage', 'abc', true),
+  ('house_mon', 'manage', 'team_a', true),
+  -- Monitor derivado (#582): só a região. O estado, a outra região e as equipes dela não.
+  ('house_mon', 'manage', 'sp', false),
+  ('house_mon', 'manage', 'zl', false),
+  ('house_mon', 'manage', 'team_c', false),
+  ('house_mon', 'manage', 'central', false),
+  ('house_sp', 'manage', 'sp', false),
+  ('house_sp', 'manage', 'abc', false),
+  ('house_nat', 'manage', 'team_a', false),
   ('house_mon', 'unit', 'abc', true),
   ('house_mon', 'unit', 'team_a', true),
   ('house_mon', 'unit', 'sp', true),
@@ -413,15 +423,19 @@ insert into matrix (actor, action, target, expected) values
   ('house_mon', 'decide', 'wait_hpend', false),
   ('house_mon', 'grant_monitor', 'team_a', false),
   ('house_mon', 'grant_house_coordinator', 'team_a', false),
+  -- Monitor derivado (#582) não concede nada, como o monitor nomeado.
+  ('house_mon', 'grant_manager', 'team_a', false),
+  ('house_mon', 'grant_spokesperson', 'team_a', false),
+  ('house2_mon', 'grant_monitor', 'team_b', false),
   ('house_mon', 'revoke', 'team_a', false),
   ('house_mon', 'import', 'br', false),
   ('house_mon', 'audit_decision', 'stu_ah', false),
   -- Coordenador da casa 2 no mesmo território: só a casa 2
   ('house2_mon', 'profile', 'stu_ah2', true),
   ('house2_mon', 'contact', 'stu_ah2', true),
-  ('house2_mon', 'profile', 'stu_ah', false),
-  ('house2_mon', 'contact', 'stu_ah', false),
-  ('house2_mon', 'profile', 'stu_bh', false),
+  ('house2_mon', 'profile', 'stu_ah', true),
+  ('house2_mon', 'contact', 'stu_ah', true),
+  ('house2_mon', 'profile', 'stu_bh', true),
   -- Coordenador da casa 1 em SP (estadual): as regiões do estado; MG não
   ('house_sp', 'profile', 'stu_ah', true),
   ('house_sp', 'profile', 'stu_ch', true),
@@ -711,7 +725,7 @@ insert into matrix (actor, action, target, expected) values
   ('team_a_mon', 'contact_email', 'stu_a', true),
   ('team_a_mon', 'contact_social', 'stu_ah', true),
   ('house_mon', 'contact_email', 'stu_bh', true),
-  ('house_mon', 'contact_email', 'stu_ah2', false),
+  ('house_mon', 'contact_email', 'stu_ah2', true),
   ('sp_mgr', 'contact_email', 'stu_m', false),
   -- Colega de equipe: sem autorização não vê; com `team`, vê só aquele contato
   ('stu_ah', 'contact', 'stu_a', false),
@@ -869,7 +883,7 @@ insert into matrix (actor, action, target, expected) values
   ('mon_susp', 'team_run', 'team_b', false),
   ('spokes_a', 'team_see', 'team_a', false),
   ('spokes_a', 'team_run', 'team_a', false),
-  ('house_mon', 'team_see', 'team_a', false),
+  ('house_mon', 'team_see', 'team_a', true),
   ('tech', 'team_see', 'team_a', false),
   ('tech', 'team_run', 'team_a', false),
   ('outsider', 'team_see', 'team_a', false),
@@ -882,7 +896,7 @@ insert into matrix (actor, action, target, expected) values
   ('abc_mgr', 'history', 'stu_a', true),
   ('team_a_mon', 'history', 'stu_m', false),
   ('spokes_a', 'history', 'stu_a', false),
-  ('house_mon', 'history', 'stu_ah', false),
+  ('house_mon', 'history', 'stu_ah', true),
   ('tech', 'history', 'stu_a', false),
   ('outsider', 'history', 'stu_a', false),
   ('revoked_mgr', 'history', 'stu_m', false),
@@ -1527,7 +1541,11 @@ select is_empty(
   'os vínculos de quem não está ativo não foram alterados'
 );
 
--- Coordenador da casa 1 no ABC pela RLS (ADR 0011): os vínculos e perfis da casa no território
+-- Coordenador da casa 1 no ABC pela RLS (ADR 0011): os vínculos e perfis da casa no território.
+-- No ABC como região ele é também monitor (#582, parte 1). Para este bloco cobrir o caminho só da casa pela
+-- RLS, o ABC deixa de ser região até o fim dele: e a monitoria derivada some junto (o my_scopes vazio abaixo).
+insert into public.unit_types (key, label, level) values ('zona_teste', 'Zona de teste', 2);
+update public.units set type_id = (select id from public.unit_types where key = 'zona_teste') where slug = 'abc';
 set local role authenticated;
 select pg_temp.login('house_mon');
 select set_eq(
@@ -1536,7 +1554,7 @@ select set_eq(
   'coordenador da casa 1 no ABC lê os vínculos aceitos da casa 1 de quem é do ABC e está ativo (não o histórico de outra casa)'
 );
 select is_empty($$ select 1 from app.my_scopes() $$,
-  'coordenador de casa não tem escopo territorial (my_scopes vazio)');
+  'coordenador de casa fora de região não tem escopo territorial: a unidade deixou de ser região, a monitoria sumiu (#582)');
 select is_empty(
   $$ select 1 from public.house_members where house_key <> 'casa-t1' and not (profile_id = (select auth.uid()) and house_key like 'g-%') $$,
   'coordenador da casa 1 NÃO lê os vínculos da casa 2'
@@ -1803,6 +1821,8 @@ select is_empty(
                                                                'stu_hsusp', 'stu_hwait', 'stu_h')) $$,
   'outra casa, outra região, outro estado, sem aceite, sem território e quem não está ativo: nada foi encerrado'
 );
+-- O ABC volta a ser região (fim do bloco do caminho só da casa).
+update public.units set type_id = (select id from public.unit_types where key = 'region') where slug = 'abc';
 select results_eq(
   $$ select profile_id, revoked_at is not null from public.role_assignments
      where role = 'house_coordinator'

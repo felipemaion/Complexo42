@@ -53,7 +53,7 @@ const badgeRows = [
   { id: BADGE, scope_unit_id: STATE, name: "Mutirão", description: "Ajudou", rule_type: "manual" },
   { id: FOREIGN, scope_unit_id: OTHER, name: "De fora", description: "", rule_type: "manual" },
 ];
-const managerOfState = { role_assignments: { data: [{ unit: { id: STATE, path: "br.sp" } }] }, units: { data: units }, badges: { data: badgeRows } };
+const managerOfState = { role_assignments: { data: [{ role: "manager", unit: { id: STATE, path: "br.sp", type: { key: "state" } } }] }, units: { data: units }, badges: { data: badgeRows } };
 
 const jpeg = Uint8Array.of(0xff, 0xd8, 0xff, 1);
 const webp = Buffer.from("RIFF0000WEBPdados");
@@ -154,9 +154,15 @@ describe("readManagedBadges", () => {
       units: [{ id: STATE, name: "São Paulo" }],
       badges: [{ id: BADGE, name: "Mutirão", description: "Ajudou", unitName: "São Paulo", automatic: false }],
     });
-    expect(f.reads[0]?.filters).toContainEqual(["in", "role", ["monitor", "manager"]]);
+    expect(f.reads[0]?.filters).toContainEqual(["in", "role", ["monitor", "manager", "house_coordinator"]]);
     expect(f.reads[0]?.filters).toContainEqual(["eq", "profile_id", ME]);
     expect(f.reads[0]?.filters).toContainEqual(["is", "revoked_at", null]);
+  });
+
+  it("coordenador de casa: da região, vê como monitor (#582); do estado, nada", async () => {
+    const asHouse = (key: string) => ({ ...managerOfState, role_assignments: { data: [{ role: "house_coordinator", unit: { id: STATE, path: "br.sp", type: { key } } }] } });
+    expect((await readManagedBadges(fake(asHouse("region")).client, ME)).units).toEqual([{ id: STATE, name: "São Paulo" }]);
+    expect(await readManagedBadges(fake(asHouse("state")).client, ME)).toEqual({ units: [], badges: [] });
   });
 
   it("sem papel, ou com falha de leitura, não mostra nada", async () => {

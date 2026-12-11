@@ -143,7 +143,7 @@ insert into public.role_assignments (profile_id, role, unit_id)
 select '00000000-0000-0000-0000-0000000000f2', 'monitor', id from public.units where slug = 'team_x';
 insert into public.role_assignments (profile_id, role, unit_id, house_key)
 select '00000000-0000-0000-0000-0000000000c3', 'house_coordinator', id, 'casa-x'
-from public.units where slug = 'abc';
+from public.units where slug = 'sp';  -- no estado: só o caminho da casa (na região ele seria monitor, #582)
 insert into public.unit_members (unit_id, profile_id)
 select u.id, v.profile_id
 from (values

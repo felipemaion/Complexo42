@@ -122,6 +122,33 @@ describe("coordinationScopes", () => {
     ]);
   });
 
+  it("coordenador de casa da região: também a monitoria da região, uma só, sem levar a delegação (#582)", () => {
+    const scopes = scopesOf({
+      assignments: [
+        assignment("r6", "house_coordinator", regionA, { houseKey: "casa-b" }),
+        assignment("r7", "house_coordinator", regionA, { houseKey: "casa-z" }),
+        assignment("r8", "monitor", regionA),
+      ],
+      grants: [{ roleAssignmentId: "r6", revokedAt: null }],
+    });
+    expect(scopes.map((scope) => [scope.kind, scope.href, scope.hasQuestionnaireDelegation])).toEqual([
+      ["monitoring", "/coordenacao/monitoria/u-region-a", false],
+      ["house", "/coordenacao/casa/casa-b/u-region-a", true],
+    ]);
+  });
+
+  it("coordenador de casa do estado, da raiz ou de região revogada ou arquivada: sem monitoria", () => {
+    const kinds = scopesOf({
+      assignments: [
+        assignment("r4", "house_coordinator", root, { houseKey: "casa-b" }),
+        assignment("r5", "house_coordinator", sp, { houseKey: "casa-b" }),
+        assignment("r6", "house_coordinator", regionA, { houseKey: "casa-b", revokedAt: "2026-12-01T00:00:00Z" }),
+        assignment("r7", "house_coordinator", { ...regionA, isArchived: true }, { houseKey: "casa-b" }),
+      ],
+    }).map((scope) => scope.kind);
+    expect(kinds).toEqual(["house", "house"]);
+  });
+
   it("casa fora da config ou papel de casa sem casa: não vira tela (falha fechada)", () => {
     const scopes = scopesOf({
       assignments: [

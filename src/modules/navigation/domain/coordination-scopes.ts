@@ -85,26 +85,41 @@ function houseScope(row: RoleAssignmentRow, input: CoordinationScopeInput): Draf
   return { kind: "house", unitId: row.unit.id, houseKey: row.houseKey, title, href: `${BASE}/casa/${row.houseKey}/${row.unit.id}` };
 }
 
-/** Papéis fora desta lista (porta-voz até a #526, admin técnico, papel desconhecido) não têm tela. */
-function scopeOf(row: RoleAssignmentRow, input: CoordinationScopeInput): Draft | null {
-  if (row.role === "manager") return managerScope(row, input.labels);
-  if (row.role === "monitor") {
-    const title = fillText(input.labels.monitoring, { unit: row.unit.name });
-    return { kind: "monitoring", unitId: row.unit.id, houseKey: null, title, href: `${BASE}/monitoria/${row.unit.id}` };
+function monitoringScope(row: RoleAssignmentRow, labels: CoordinationScopeLabels): Draft {
+  const title = fillText(labels.monitoring, { unit: row.unit.name });
+  return { kind: "monitoring", unitId: row.unit.id, houseKey: null, title, href: `${BASE}/monitoria/${row.unit.id}` };
+}
+
+/**
+ * Papéis fora desta lista (porta-voz até a #526, admin técnico, papel desconhecido) não têm tela.
+ * O coordenador de casa de uma região é também monitor dela (#582, `app.effective_scopes` no banco).
+ */
+function scopesOf(row: RoleAssignmentRow, input: CoordinationScopeInput): Draft[] {
+  if (row.role === "manager") return [managerScope(row, input.labels)].filter((draft) => draft !== null);
+  if (row.role === "monitor") return [monitoringScope(row, input.labels)];
+  if (row.role === "house_coordinator") {
+    const house = houseScope(row, input);
+    const monitoring = row.unit.typeKey === "region" ? monitoringScope(row, input.labels) : null;
+    return [house, monitoring].filter((draft) => draft !== null);
   }
-  if (row.role === "house_coordinator") return houseScope(row, input);
-  return null;
+  return [];
 }
 
 /** As telas da coordenação de quem tem estes papéis, do escopo maior para o menor. */
 export function coordinationScopes(input: CoordinationScopeInput): CoordinationScope[] {
   const delegated = new Set(input.grants.filter((grant) => grant.revokedAt === null).map((grant) => grant.roleAssignmentId));
-  const scopes = input.assignments
-    .filter((row) => row.revokedAt === null && !row.unit.isArchived)
-    .flatMap((row) => {
-      const draft = scopeOf(row, input);
-      return draft ? [{ ...draft, hasQuestionnaireDelegation: delegated.has(row.id) }] : [];
-    });
+  // Uma tela por destino: a monitoria da região pode vir do monitor nomeado e de cada casa coordenada ali.
+  const byHref = new Map<string, CoordinationScope>();
+  for (const row of input.assignments) {
+    if (row.revokedAt !== null || row.unit.isArchived) continue;
+    for (const draft of scopesOf(row, input)) {
+      // A delegação marca só a tela do próprio papel, nunca a monitoria derivada do coordenador de casa.
+      const ownScreen = row.role !== "house_coordinator" || draft.kind === "house";
+      const hasQuestionnaireDelegation =
+        (ownScreen && delegated.has(row.id)) || (byHref.get(draft.href)?.hasQuestionnaireDelegation ?? false);
+      byHref.set(draft.href, { ...draft, hasQuestionnaireDelegation });
+    }
+  }
   const rank = (kind: CoordinationScopeKind) => coordinationScopeKinds.indexOf(kind);
-  return scopes.sort((a, b) => rank(a.kind) - rank(b.kind) || a.title.localeCompare(b.title, "pt-BR"));
+  return [...byHref.values()].sort((a, b) => rank(a.kind) - rank(b.kind) || a.title.localeCompare(b.title, "pt-BR"));
 }
