@@ -163,6 +163,7 @@ test.describe("coordenação estadual com o Supabase local", () => {
     const state = await activeMember("estadual", "br.sp");
     const page = await openSession(browser, state.email);
     await page.goto(STATES);
-    await expect(page).toHaveURL(/\/coordenacao$/);
+    // A coordenação de quem tem um papel só leva direto à tela dele (#540, PR 5).
+    await expect(page).toHaveURL(/\/coordenacao\/estadual\/sp$/);
   });
 });

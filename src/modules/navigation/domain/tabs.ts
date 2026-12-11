@@ -1,6 +1,7 @@
 // Abas fixas do cabeçalho (#540, proposta aprovada em 11/12): sempre visíveis, também no celular. Esconder a
 // aba de Coordenação é só conforto (R15): cada tela da coordenação continua perguntando ao banco.
-import type { CoordinationScope, CoordinationScopeKind } from "./coordination-scopes";
+import type { CoordinationScope } from "./coordination-scopes";
+import { screenScopes } from "./coordination-screens";
 
 export const tabKeys = ["home", "tasks", "house", "coordination", "account"] as const;
 export type TabKey = (typeof tabKeys)[number];
@@ -29,12 +30,6 @@ const SECTIONS: ReadonlyArray<readonly [string, TabKey]> = [
   ["/conta", "account"],
 ];
 
-/**
- * Papéis cuja tela a `/coordenacao` de hoje abre (a do gestor). Monitor e coordenador de casa entram
- * quando ganharem tela (#540, PRs 6 e 7b); até lá a aba os levaria de volta ao início.
- */
-const KINDS_WITH_SCREEN: ReadonlySet<CoordinationScopeKind> = new Set(["national", "state", "region"]);
-
 function normalize(pathname: string): string {
   return pathname.split(/[?#]/)[0]?.replace(/\/+$/, "") ?? "";
 }
@@ -48,7 +43,7 @@ export function activeTab(pathname: string): TabKey | null {
 
 /** A aba de Coordenação aparece só para quem tem um papel com tela. Falha na leitura (`null`) esconde. */
 export function hasCoordinationTab(scopes: readonly CoordinationScope[] | null): boolean {
-  return scopes?.some((scope) => KINDS_WITH_SCREEN.has(scope.kind)) ?? false;
+  return screenScopes(scopes).length > 0;
 }
 
 /** As abas na ordem fixa; a de Coordenação só com `hasCoordination`. */
