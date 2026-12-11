@@ -177,7 +177,9 @@ test.describe("regiões com o Supabase local", () => {
       if ((await group.getByRole("radio", { checked: true }).count()) === 0) await group.getByRole("radio").first().check();
     }
     const choice = preview.getByRole("radiogroup", { name: teamName });
-    await expect(choice.getByRole("radio")).toHaveCount(2);
+    // Opções: o estado, a Origem (região ainda sem área: a equipe pode ficar nela) e a região de teste.
+    await expect(choice.getByRole("radio")).toHaveCount(3);
+    await expect(choice.getByRole("radio", { name: `Origem ${stamp}` })).toBeVisible();
     await choice.getByRole("radio", { name: `Região de teste ${stamp}` }).check();
     // A escolha refaz a prévia (com quem sai da equipe pela decisão); o Salvar volta quando ela chega.
     await expect(save).toBeEnabled();
