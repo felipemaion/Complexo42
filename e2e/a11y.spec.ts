@@ -3,11 +3,11 @@ import { expect, test, type Browser, type Page } from "@playwright/test";
 import { giveHouse } from "./give-house";
 import { uniqueEmail } from "./unique-email";
 
-// Acessibilidade e espaço da tela (#324): WCAG 2.2 AA pelo axe, nos temas claro e escuro do sistema, no
+// Acessibilidade e espaço da tela (#324): WCAG 2.2 AA pelo axe, no tema escuro (o único, #540), no
 // celular (390 px) e no computador (1440 px), e sem rolagem horizontal. As páginas públicas rodam sempre
 // (o CI também); as logadas, com o Supabase local (ver o topo de e2e/navigation-live.spec.ts).
 const WCAG_TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
-const SCHEMES = ["light", "dark"] as const;
+const SCHEMES = ["dark"] as const;
 const WIDTHS = [390, 1440];
 
 async function expectAccessible(page: Page, where: string, scope?: string): Promise<void> {
@@ -27,7 +27,7 @@ async function expectAccessible(page: Page, where: string, scope?: string): Prom
 }
 
 for (const path of ["/", "/entrar", "/conta-excluida", "/espera", "/auth/confirmar"]) {
-  test(`${path} passa no axe nos dois temas, sem rolagem horizontal`, async ({ page }) => {
+  test(`${path} passa no axe, sem rolagem horizontal`, async ({ page }) => {
     await page.goto(path);
     await expectAccessible(page, path);
   });
@@ -75,7 +75,7 @@ test.describe("páginas logadas com o Supabase local", () => {
     return page;
   }
 
-  test("o cabeçalho das páginas logadas passa no axe nos dois temas, sem rolagem horizontal", async ({ browser }) => {
+  test("o cabeçalho das páginas logadas passa no axe, sem rolagem horizontal", async ({ browser }) => {
     test.setTimeout(120_000);
     const page = await signedInManager(browser, { hasAcceptedTerm: true });
     await page.goto("/coordenacao");
@@ -83,7 +83,7 @@ test.describe("páginas logadas com o Supabase local", () => {
     await expectAccessible(page, "cabeçalho", "header");
   });
 
-  test("o termo passa no axe nos dois temas, sem rolagem horizontal", async ({ browser, baseURL }) => {
+  test("o termo passa no axe, sem rolagem horizontal", async ({ browser, baseURL }) => {
     test.setTimeout(120_000);
     const page = await signedInManager(browser, { hasAcceptedTerm: false });
     await page.goto("/termo");
@@ -91,7 +91,7 @@ test.describe("páginas logadas com o Supabase local", () => {
     await expectAccessible(page, "/termo");
   });
 
-  test("início e casa passam no axe nos dois temas, sem rolagem horizontal", async ({ browser }) => {
+  test("início e casa passam no axe, sem rolagem horizontal", async ({ browser }) => {
     test.setTimeout(180_000);
     const page = await signedInManager(browser, { hasAcceptedTerm: true });
     for (const path of ["/inicio", "/casa"]) {
@@ -100,7 +100,7 @@ test.describe("páginas logadas com o Supabase local", () => {
     }
   });
 
-  test("o questionário (termo e pergunta respondida) passa no axe nos dois temas, sem rolagem horizontal", async ({ browser }) => {
+  test("o questionário (termo e pergunta respondida) passa no axe, sem rolagem horizontal", async ({ browser }) => {
     test.setTimeout(180_000);
     const page = await signedInManager(browser, { hasAcceptedTerm: true, hasHouse: false });
     await page.goto("/casa");
@@ -111,7 +111,7 @@ test.describe("páginas logadas com o Supabase local", () => {
     await expectAccessible(page, "/casa (pergunta)");
   });
 
-  test("perfil, contato, habilidades, senha e excluir conta passam no axe nos dois temas, sem rolagem horizontal", async ({ browser }) => {
+  test("perfil, contato, habilidades, senha e excluir conta passam no axe, sem rolagem horizontal", async ({ browser }) => {
     test.setTimeout(240_000);
     const page = await signedInManager(browser, { hasAcceptedTerm: true });
     for (const path of ["/perfil", "/perfil/contato", "/perfil/habilidades", "/senha", "/excluir-conta"]) {
@@ -120,7 +120,7 @@ test.describe("páginas logadas com o Supabase local", () => {
     }
   });
 
-  test("painel da coordenação, autorizados, bloqueio, espera e habilidades passam no axe nos dois temas, sem rolagem horizontal", async ({ browser }) => {
+  test("painel da coordenação, autorizados, bloqueio, espera e habilidades passam no axe, sem rolagem horizontal", async ({ browser }) => {
     test.setTimeout(240_000);
     const page = await signedInManager(browser, { hasAcceptedTerm: true });
     for (const path of ["/coordenacao", "/coordenacao/autorizados", "/coordenacao/bloqueio", "/coordenacao/espera", "/coordenacao/habilidades", "/coordenacao/pessoas", "/coordenacao/equipes"]) {
@@ -130,7 +130,7 @@ test.describe("páginas logadas com o Supabase local", () => {
     }
   });
 
-  test("telas das casas na coordenação passam no axe nos dois temas, sem rolagem horizontal", async ({ browser }) => {
+  test("telas das casas na coordenação passam no axe, sem rolagem horizontal", async ({ browser }) => {
     test.setTimeout(240_000);
     const page = await signedInManager(browser, { hasAcceptedTerm: true });
     for (const path of ["/coordenacao/casas/resultados", "/coordenacao/casas/analise", "/coordenacao/casas/delegacoes", "/coordenacao/casas/janela"]) {

@@ -44,27 +44,67 @@ function contrastRatio(a: string, b: string): number {
   return (light + 0.05) / (dark + 0.05);
 }
 
+const css = readFileSync(join(root, "src/app/globals.css"), "utf8");
+/** As variáveis do `:root` de globals.css; a marca (--brand-*) é a de config/, que o layout raiz grava no <html>. */
+const rootVariables = new Map<string, string>([
+  ...[...(css.match(/:root\s*\{([^}]*)\}/)?.[1] ?? "").matchAll(/(--[a-z-]+):\s*([^;]+);/g)].map((m): [string, string] => [m[1]!, m[2]!.trim()]),
+  ["--brand-primary", instance.colors.primary],
+  ["--brand-secondary", instance.colors.secondary],
+]);
+
+/** A cor #rrggbb de `--c-<name>`, seguindo os `var(…)`. Valor que não é cor fixa nem `var` faz o teste falhar. */
+function themeColor(name: string): string {
+  let value = rootVariables.get(`--c-${name}`);
+  for (let hops = 0; value?.startsWith("var(") && hops < 5; hops += 1) value = rootVariables.get(value.slice(4, -1));
+  if (!value || !/^#[0-9a-f]{6}$/i.test(value)) throw new Error(`--c-${name} não é uma cor #rrggbb em globals.css: ${value}`);
+  return value;
+}
+
 describe("tokens visuais (#324)", () => {
-  it("as cores da instância contrastam com o texto escuro dos botões e com o fundo do tema Cinema (4,5:1)", () => {
-    // Tema escuro só (Cinema, #540): --c-on-primary, --c-canvas e --c-surface de src/app/globals.css. Trocar a cor
-    // em config/ não pode quebrar o contraste dos botões, dos links e do foco.
-    const onPrimary = "#0b0d12";
-    const backgrounds = ["#0b0d12", "#12151c", "#1d222d"];
-    for (const color of [instance.colors.primary, instance.colors.secondary]) {
-      expect(contrastRatio(color, onPrimary), color).toBeGreaterThanOrEqual(4.5);
-      for (const background of backgrounds) expect(contrastRatio(color, background), `${color} sobre ${background}`).toBeGreaterThanOrEqual(4.5);
+  it("os pares de cor do tema passam no WCAG 2.2 AA: texto 4,5:1, borda de campo e foco 3:1", () => {
+    // Lê as cores de globals.css; trocar uma cor lá, ou a cor da marca em config/, não pode quebrar o contraste.
+    const backgrounds = ["canvas", "surface", "soft"].map(themeColor);
+    const pairs: [name: string, foreground: string, background: string, minimum: number][] = [
+      ...["ink", "ink-muted", "link", "primary-ink", "secondary-ink"].flatMap((name) =>
+        backgrounds.map((background): [string, string, string, number] => [name, themeColor(name), background, 4.5]),
+      ),
+      ["on-primary sobre primary", themeColor("on-primary"), themeColor("primary"), 4.5],
+      ["on-primary sobre a secundária", themeColor("on-primary"), instance.colors.secondary, 4.5],
+      ...["danger", "success", "warning"].flatMap((state) =>
+        [`${state}-soft`, "canvas", "surface"].map((background): [string, string, string, number] => [state, themeColor(state), themeColor(background), 4.5]),
+      ),
+      ...["field", "focus"].flatMap((name) => backgrounds.map((background): [string, string, string, number] => [name, themeColor(name), background, 3])),
+    ];
+    for (const [name, foreground, background, minimum] of pairs) {
+      expect(contrastRatio(foreground, background), `${name} (${foreground}) sobre ${background}`).toBeGreaterThanOrEqual(minimum);
     }
   });
 
   it("o tema Cinema é escuro e não segue o tema claro do aparelho", () => {
-    const css = readFileSync(join(root, "src/app/globals.css"), "utf8");
     expect(css).toMatch(/color-scheme:\s*dark;/);
     expect(css).not.toMatch(/prefers-color-scheme/);
   });
 
+  it("as fontes vêm do repositório, cada uma com a licença OFL: o build não depende do Google Fonts", () => {
+    const layout = readFileSync(join(root, "src/app/layout.tsx"), "utf8");
+    expect(layout).not.toMatch(/next\/font\/google/);
+    const fonts = readdirSync(join(root, "src/app/fonts"));
+    for (const [file, license] of [["atkinson-corpo.woff2", "OFL-Atkinson.txt"], ["archivo-titulos.woff2", "OFL-Archivo.txt"]]) {
+      expect(layout, file).toContain(`./fonts/${file}`);
+      expect(fonts, license).toContain(license);
+      expect(readFileSync(join(root, "src/app/fonts", license!), "utf8"), license).toMatch(/SIL Open Font License, Version 1\.1/);
+    }
+  });
+
+  it("o título em Archivo (font-display) não leva outra classe de peso, que ganharia do 800 de globals.css", () => {
+    const weight = String.raw`\bfont-(?:thin|light|normal|medium|semibold|bold|extrabold|black)\b`;
+    const mixed = new RegExp(String.raw`className="[^"]*(?:\bfont-display\b[^"]*${weight}|${weight}[^"]*\bfont-display\b)`);
+    expect(componentFiles(join(root, "src")).filter((file) => mixed.test(readFileSync(join(root, file), "utf8")))).toEqual([]);
+    expect(mixed.test('className="font-display text-2xl font-bold"')).toBe(true);
+  });
+
   it("toda variável var(--color-…) usada no código existe em globals.css", () => {
     // O alias de um nome antigo some e a cor fica vazia sem erro nenhum (revisão do #328: polo B do questionário).
-    const css = readFileSync(join(root, "src/app/globals.css"), "utf8");
     const used = new Set(
       componentFiles(join(root, "src")).flatMap((file) => [...readFileSync(join(root, file), "utf8").matchAll(/var\((--color-[a-z-]+)\)/g)].map((m) => m[1])),
     );

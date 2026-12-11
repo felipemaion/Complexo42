@@ -1267,8 +1267,8 @@ export const instance = parseInstanceConfig({
     {
       id: "esparta",
       name: "Esparta",
-      // Cor do gráfico (#201): clara e escura. Siracusa é provisória (aguarda o stakeholder).
-      color: { light: "#c0392b", dark: "#f0786b" },
+      // Cor do gráfico (#201), sobre o fundo escuro do tema. Siracusa é provisória (aguarda o stakeholder).
+      color: "#f0786b",
       description: "A Casa dos líderes e organizadores, lugar de personalidades audaciosas e arrojadas, que abrem caminhos para os grupos e organizam suas equipes.",
       activities: ["[PREENCHER] Atividade exemplo 1A", "[PREENCHER] Atividade exemplo 1B"],
       firstSteps: {
@@ -1279,8 +1279,8 @@ export const instance = parseInstanceConfig({
     {
       id: "atenas",
       name: "Atenas",
-      // Cor do gráfico (#201): clara e escura. Siracusa é provisória (aguarda o stakeholder).
-      color: { light: "#2f5fb8", dark: "#7aa8f5" },
+      // Cor do gráfico (#201), sobre o fundo escuro do tema. Siracusa é provisória (aguarda o stakeholder).
+      color: "#7aa8f5",
       description: "A Casa dos comunicadores e porta-vozes, lugar de personalidades comunicadoras e cativantes, que traduzem os conceitos com o público.",
       activities: ["[PREENCHER] Atividade exemplo 2A", "[PREENCHER] Atividade exemplo 2B"],
       firstSteps: {
@@ -1291,8 +1291,8 @@ export const instance = parseInstanceConfig({
     {
       id: "alexandria",
       name: "Alexandria",
-      // Cor do gráfico (#201): clara e escura. Siracusa é provisória (aguarda o stakeholder).
-      color: { light: "#6b2d8f", dark: "#c9a0ee" },
+      // Cor do gráfico (#201), sobre o fundo escuro do tema. Siracusa é provisória (aguarda o stakeholder).
+      color: "#c9a0ee",
       description: "A Casa dos intelectuais e criadores, lugar de personalidades brilhantes e reflexivas, que vão na fonte de conhecimento e transmitem aos demais.",
       activities: ["[PREENCHER] Atividade exemplo 3A"],
       firstSteps: {
@@ -1303,8 +1303,8 @@ export const instance = parseInstanceConfig({
     {
       id: "siracusa",
       name: "Siracusa",
-      // Cor do gráfico (#201): clara e escura. Siracusa é provisória (aguarda o stakeholder).
-      color: { light: "#1f8a52", dark: "#5ccf8f" },
+      // Cor do gráfico (#201), sobre o fundo escuro do tema. Siracusa é provisória (aguarda o stakeholder).
+      color: "#5ccf8f",
       description: "A Casa dos guardiões e articuladores, lugar de personalidades leais e acolhedoras, que cuidam das pessoas e mantêm o grupo unido por dentro.",
       activities: ["[PREENCHER] Atividade exemplo 4A"],
       firstSteps: {

@@ -584,8 +584,8 @@ const valid = {
     },
   },
   houses: [
-    { id: "a", name: "A", color: { light: "#c0392b", dark: "#f0786b" }, description: "d", activities: ["x"], firstSteps: { text: "t", videoUrls: ["https://v.example/1"] } },
-    { id: "b", name: "B", color: { light: "#2563c9", dark: "#7aa8f5" }, description: "d", activities: ["y"], firstSteps: { text: "t" } },
+    { id: "a", name: "A", color: "#f0786b", description: "d", activities: ["x"], firstSteps: { text: "t", videoUrls: ["https://v.example/1"] } },
+    { id: "b", name: "B", color: "#7aa8f5", description: "d", activities: ["y"], firstSteps: { text: "t" } },
   ],
 };
 
