@@ -1012,6 +1012,7 @@ export const instanceConfigSchema = z.strictObject({
       legendWith: text,
       legendWithout: text,
       mapHint: text,
+      mapHintTouch: text,
       pickTitle: text,
       pickHint: text,
       statusWith: text,
