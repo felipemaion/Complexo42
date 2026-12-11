@@ -88,6 +88,8 @@ test.describe("páginas logadas com o Supabase local", () => {
     expect(response?.status()).toBe(404);
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("Página não encontrada");
     await expect(page.getByText("Esta página não existe.", { exact: true })).toBeVisible();
+    // Sem o cabeçalho logado, o logo diz em que site a pessoa está (revisão do #579).
+    await expect(page.getByTestId("app-logo")).toBeVisible();
     await expectAccessible(page, "404");
   });
 
