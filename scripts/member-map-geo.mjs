@@ -7,6 +7,21 @@ export function rmspCodesFromMigration(sql) {
   return [...new Set(codes)].sort((a, b) => a - b);
 }
 
+/** Os códigos IBGE dos municípios de uma UF na migration de todos os municípios do Brasil (nome com `''` incluído). */
+export function stateMunicipalityCodesFromMigration(sql, stateCode) {
+  const row = new RegExp(`\\((\\d{7}),\\s*'(?:[^']|'')*',\\s*'${stateCode}'\\)`, "g");
+  return [...new Set([...sql.matchAll(row)].map((m) => Number(m[1])))].sort((a, b) => a - b);
+}
+
+/** Código IBGE de cada UF (dois dígitos) para a sigla que o app usa em `municipalities.state_code` (config/states.ts). */
+export const UF_BY_IBGE_CODE = Object.freeze({
+  11: "RO", 12: "AC", 13: "AM", 14: "RR", 15: "PA", 16: "AP", 17: "TO",
+  21: "MA", 22: "PI", 23: "CE", 24: "RN", 25: "PB", 26: "PE", 27: "AL", 28: "SE", 29: "BA",
+  31: "MG", 32: "ES", 33: "RJ", 35: "SP",
+  41: "PR", 42: "SC", 43: "RS",
+  50: "MS", 51: "MT", 52: "GO", 53: "DF",
+});
+
 /** Todos os anéis [lon, lat] de uma geometria Polygon ou MultiPolygon do GeoJSON. */
 export function rings(geometry) {
   if (geometry.type === "Polygon") return geometry.coordinates;
@@ -41,7 +56,7 @@ export function toSvgPaths(features, { width = 1000, codeOf }) {
   return { viewBox: `0 0 ${width} ${height}`, paths };
 }
 
-/** O módulo TypeScript gerado: viewBox, fonte e os caminhos por código IBGE. */
+/** O módulo TypeScript gerado: viewBox, fonte e os caminhos por código (número do IBGE, ou a sigla no mapa das UFs). */
 export function moduleSource({ name, source, viewBox, paths }) {
   return [
     "// GERADO por scripts/generate-member-map.mjs (#24). Não edite à mão: rode `npm run map:generate`.",
@@ -50,7 +65,7 @@ export function moduleSource({ name, source, viewBox, paths }) {
     `export const ${name} = {`,
     `  viewBox: ${JSON.stringify(viewBox)},`,
     "  areas: [",
-    ...paths.map((p) => `    { code: ${p.code}, d: ${JSON.stringify(p.d)} },`),
+    ...paths.map((p) => `    { code: ${JSON.stringify(p.code)}, d: ${JSON.stringify(p.d)} },`),
     "  ],",
     "} as const;",
     "",
