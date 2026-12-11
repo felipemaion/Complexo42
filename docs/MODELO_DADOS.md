@@ -422,7 +422,10 @@ Não guarda dado pessoal.
   `p_regions` = `{região: {municipalities: [], districts: []}}`. Grava a lista de cada região do pedido e realoca uma
   vez, numa transação só: mesma trava, mesmas regras e mesmo resumo de `set_region_coverage`, mais `regions` (quantas
   áreas cada região do pedido passa a ter). Cada região tem de ser filha do estado e o chamador tem de poder redesenhá-la
-  (`app.can_set_coverage`). Área em duas regiões do pedido, ou pedido sem região, é recusado (`PT422`).
+  (`app.can_set_coverage`). Área em duas regiões do pedido, ou pedido sem região, é recusado (`PT422`). O limite de
+  2000 áreas (`app.coverage_max_areas()`) vale por chamada: em `set_region_coverage`, para a região; em
+  `set_state_coverage`, para a soma das regiões do pedido (`PT422 coverage_area_invalid`). As regiões do pedido são
+  gravadas em ordem de id, e os eventos `region_coverage_changed` com `from_unit_id` também saem em ordem de id.
 - **RLS:** lê quem coordena a região ou acima (`app.can_manage_unit`). Ninguém grava direto.
 - **Alocação** (gatilho do perfil): ao concluir o perfil e a cada troca de município ou distrito, quem está no estado
   ou numa região vai para a unidade da sua área (região que cobre, ou o estado), com `member_moved`. Quem está em
