@@ -6,6 +6,7 @@ import {
   brazilMapCss,
   coordinationCounts,
   isStateCode,
+  livesOutside,
   parseStateCoordinatorRequest,
   parseStateRevokeRequest,
   statesHref,
@@ -63,7 +64,7 @@ describe("statesHref", () => {
 describe("coordinationCounts", () => {
   it("conta os estados com e sem alguém na coordenação", () => {
     const states = [
-      { id: STATE, code: "SP", name: "São Paulo", coordinators: [{ assignmentId: ASSIGNMENT, name: null, since: "" }] },
+      { id: STATE, code: "SP", name: "São Paulo", coordinators: [{ assignmentId: ASSIGNMENT, name: null, grantedAt: "2026-12-01T12:00:00Z", homeState: null }] },
       { id: ASSIGNMENT, code: "AC", name: "Acre", coordinators: [] },
     ];
     expect(coordinationCounts(states)).toEqual({ with: 1, without: 1 });
@@ -80,5 +81,13 @@ describe("brazilMapCss", () => {
   it("sigla inválida nunca entra no seletor", () => {
     const css = brazilMapCss("#m", ['S"]{}', "sp"], '"]x');
     expect(css).not.toContain("data-code");
+  });
+});
+
+describe("livesOutside (S4)", () => {
+  it("só quando a UF de casa é conhecida e é outra", () => {
+    expect(livesOutside("RJ", "SP")).toBe(true);
+    expect(livesOutside("SP", "SP")).toBe(false);
+    expect(livesOutside(null, "SP")).toBe(false);
   });
 });
