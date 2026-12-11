@@ -2,6 +2,8 @@
 -- elas gravam áreas, movem pessoas e equipes ou montam o resumo, e só as funções públicas (`set_region_coverage`,
 -- `set_state_coverage`), que conferem quem chama, podem usá-las. O teste trava os revokes: uma migration que recriar
 -- uma delas (drop/create) sem o revoke cai aqui. Revisão do #578.
+-- Ficam de fora, concedidas a `authenticated` de propósito: `app.can_set_coverage` e `app.covering_unit` (a RLS e a
+-- tela as usam). Por garantia geral, nenhuma função do schema app é executável por anon (pela pg_proc, sem lista).
 begin;
 create extension if not exists pgtap with schema extensions;
 
@@ -10,6 +12,9 @@ insert into internals values
   ('app.apply_region_coverage(uuid, integer[], integer[], jsonb, boolean)'),
   ('app.write_region_coverage(uuid, integer[], integer[], boolean)'),
   ('app.reallocate_state(uuid, uuid[], jsonb, boolean)'),
+  ('app.move_team(uuid, uuid, uuid, uuid)'),
+  ('app.check_team_decisions(jsonb)'),
+  ('app.area_of_team_members()'),
   ('app.state_member_moves(uuid)'),
   ('app.mixed_team_ids(uuid)'),
   ('app.regional_team_targets(uuid)'),
@@ -23,7 +28,7 @@ insert into internals values
   ('app.tg_unit_coverage_check()'),
   ('app.tg_units_archive_with_coverage()');
 
-select plan(3);
+select plan(4);
 
 select is(
   array(select sig from internals where to_regprocedure(sig) is null order by sig),
@@ -41,6 +46,13 @@ select is(
         order by sig),
   '{}'::text[],
   'anon não executa nenhuma função interna de cobertura');
+
+select is(
+  array(select p.oid::regprocedure::text from pg_proc as p join pg_namespace as n on n.oid = p.pronamespace
+        where n.nspname = 'app' and has_function_privilege('anon', p.oid, 'execute')
+        order by 1),
+  '{}'::text[],
+  'nenhuma função do schema app é executável por anon (inclusive as que ainda não estão na lista)');
 
 select * from finish();
 rollback;
