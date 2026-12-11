@@ -402,7 +402,9 @@ Não guarda dado pessoal.
   Sem distrito coberto vale o município. Sem nada, a área não tem região e a pessoa fica no estado. Se só
   parte dos distritos de um município está coberta e a pessoa não escolheu distrito, ela fica no estado.
 - **A região** é uma unidade ativa logo abaixo de um estado, que não é equipe. Ela só cobre áreas da UF desse
-  estado (gatilho). Região com áreas não se arquiva.
+  estado (gatilho). Região com áreas não se arquiva. Quem cria é `create_region(estado, nome)`, com a mesma regra de
+  `app.can_set_coverage` (o manager do estado ou o nacional). O nome tem de 2 a 80 caracteres e o slug é único no
+  estado. A criação grava `region_created` (`target_id` é a região).
 - **Quem escreve:** só `set_region_coverage(região, municípios[], distritos[])`, que grava a lista inteira
   da região. A área que estava em outra região do estado passa para esta. Só o `manager` com escopo sobre
   o estado da região pode chamar, ou seja, o estadual ou o nacional (`app.can_set_coverage`). O coordenador
@@ -422,7 +424,10 @@ Não guarda dado pessoal.
     (`PT409`). A unidade pode ser o estado (a equipe sobe e ninguém sai) ou uma região do estado (quem não é coberto
     por ela sai da equipe e vai para a sua área). A equipe que já era mista só aparece no aviso (`decision_required`
     falso).
-  - **Prévia:** com `p_dry_run`, faz tudo, devolve `members_moved`, `teams_moved` e `mixed_teams` e desfaz.
+  - **Resumo:** `members_moved`, `teams_moved`, `mixed_teams` (cada uma com `targets`, as decisões válidas: o estado
+    e as regiões do estado que cobrem algum integrante) e `region_members` (quantos membros do estado cada região
+    ativa e o próprio estado passam a ter, pela área).
+  - **Prévia:** com `p_dry_run`, faz tudo, devolve o resumo e desfaz.
 - **Onde a equipe fica** (ADR 0020 §6): `create_team` usa `app.can_create_team_under` (sob a raiz, só o gestor
   nacional; sob o estado, só o manager do estado; sob a região, quem a coordena). `add_team_members` usa
   `app.team_accepts`: a equipe regional só aceita quem a região cobre, a estadual quem é do estado, a nacional todos.

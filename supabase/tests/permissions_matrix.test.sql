@@ -981,7 +981,7 @@ grant select on fixture_houses to authenticated;
 insert into public.house_members (profile_id, house_key, join_method, accepted_at)
 select id, 'casa-t1', 'self', now() from people where name = 'team_a_mon' and not exists (select 1 from public.house_members h where h.profile_id = people.id and h.left_at is null);
 
-select plan((select count(*)::int from matrix) + 188);
+select plan((select count(*)::int from matrix) + 193);
 
 -- Nenhum id usado nos testes é nulo (#113): toda unidade e toda pessoa citada na matriz
 -- existe nas tabelas lidas como dono, e as 10 unidades da árvore foram capturadas.
@@ -2027,6 +2027,23 @@ select pg_temp.login('sp_mgr');
 select ok(app.can_create_team_under(pg_temp.unit('abc')), 'quem coordena a região (aqui, o estadual) cria equipe nela');
 select pg_temp.login('team_a_mon');
 select ok(not app.can_create_team_under(pg_temp.unit('sp')), 'monitor de equipe NÃO cria equipe estadual');
+reset role;
+
+-- Criar região (#528, PR 4a): só o manager do estado ou acima. O id de SP fica guardado antes, porque quem é de outro
+-- estado não enxerga a unidade pela RLS (e a recusa tem de ser por escopo, não por estado inexistente).
+create temp table sp_unit as select pg_temp.unit('sp') as id;
+grant select on sp_unit to authenticated;
+set local role authenticated;
+select pg_temp.login('sp_mgr');
+select lives_ok($$ select public.create_region((select id from sp_unit), 'Região da matriz') $$, 'o gestor estadual cria região no seu estado');
+select pg_temp.login('root_mgr2');
+select lives_ok($$ select public.create_region((select id from sp_unit), 'Região da nacional') $$, 'o gestor nacional cria região em qualquer estado');
+select pg_temp.login('abc_mgr');
+select throws_ok($$ select public.create_region((select id from sp_unit), 'Região do regional') $$, '42501', null, 'o coordenador regional NÃO cria região');
+select pg_temp.login('mg_mgr');
+select throws_ok($$ select public.create_region((select id from sp_unit), 'Região de fora') $$, '42501', null, 'gestor de outro estado NÃO cria região (fora do escopo)');
+select pg_temp.login('team_a_mon');
+select throws_ok($$ select public.create_region((select id from sp_unit), 'Região do monitor') $$, '42501', null, 'monitor NÃO cria região');
 reset role;
 
 -- Visibilidade pela área (#528, parte 3c): `stu_area` está numa equipe estadual (sob SP) e mora no município que a
