@@ -42,6 +42,7 @@ const summary = {
   members_moved: 2,
   members_to_state: 0,
   teams_moved: 0,
+  moved_teams: [],
   mixed_teams: [{ team: TEAM, decision_required: true, targets: [STATE, NORTH] }],
   region_members: [{ unit: NORTH, members: 2 }],
   version: VERSION,
