@@ -40,8 +40,8 @@ const logs = () => {
 
 describe("readContactRequestState", () => {
   it("chama contact_request_state com o dono e lê o estado", async () => {
-    const { client, calls } = fakeClient(() => ({ data: [{ request_id: null, state: "none", kinds: [], can_request: true }], error: null }));
-    expect(await readContactRequestState(client, OWNER)).toEqual({ state: "none", kinds: [], canRequest: true });
+    const { client, calls } = fakeClient(() => ({ data: [{ request_id: null, state: "none", kinds: [], can_request: true, retry_at: null }], error: null }));
+    expect(await readContactRequestState(client, OWNER)).toEqual({ state: "none", kinds: [], canRequest: true, retryAt: null });
     expect(calls).toEqual([{ fn: "contact_request_state", args: { p_owner: OWNER } }]);
   });
   it("erro ou id inválido: null (o cartão não aparece)", async () => {

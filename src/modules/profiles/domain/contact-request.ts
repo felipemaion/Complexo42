@@ -10,21 +10,31 @@ export const contactRequestWindowMs = 7 * 24 * 60 * 60 * 1000;
 export const contactRequestStates = ["none", "pending", "granted", "not_granted"] as const;
 export type ContactRequestStateName = (typeof contactRequestStates)[number];
 
-/** O que quem pede sabe do seu pedido a uma pessoa. */
-export type ContactRequestState = { state: ContactRequestStateName; kinds: ContactKind[]; canRequest: boolean };
+/**
+ * O que quem pede sabe do seu pedido a uma pessoa. `retryAt`: no "não liberado" ainda no prazo do próprio pedido, a partir
+ * de quando dá para pedir de novo (ISO); nos outros estados, `null`.
+ */
+export type ContactRequestState = { state: ContactRequestStateName; kinds: ContactKind[]; canRequest: boolean; retryAt: string | null };
 
 const kindList = z.array(z.enum(contactKinds));
-const stateRow = z.object({ state: z.enum(contactRequestStates), kinds: kindList, can_request: z.boolean() });
+const stateRow = z.object({
+  state: z.enum(contactRequestStates),
+  kinds: kindList,
+  can_request: z.boolean(),
+  retry_at: z.string().min(1).nullable(),
+});
 
 /** A linha de `contact_request_state`. Fora do formato: `null`, e a tela não mostra o cartão. */
 export function parseContactRequestState(raw: unknown): ContactRequestState | null {
   const row = stateRow.safeParse(Array.isArray(raw) ? raw[0] : raw);
-  return row.success ? { state: row.data.state, kinds: row.data.kinds, canRequest: row.data.can_request } : null;
+  if (!row.success) return null;
+  return { state: row.data.state, kinds: row.data.kinds, canRequest: row.data.can_request, retryAt: row.data.retry_at };
 }
 
 /** O cartão "Pedir contato" no perfil do colega. `null`: não mostra (não é colega e nunca pediu). */
 export type RequestCardView =
-  | { status: "none" | "not_granted" | "pending"; button: "request" | "again" | null }
+  | { status: "none" | "pending"; button: "request" | null }
+  | { status: "not_granted"; button: "again" | null; retryAt: string | null }
   | { status: "granted"; button: null; kinds: ContactKind[] };
 
 export function requestCardView(state: ContactRequestState): RequestCardView | null {
@@ -36,8 +46,14 @@ export function requestCardView(state: ContactRequestState): RequestCardView | n
     case "granted":
       return { status: "granted", button: null, kinds: state.kinds };
     case "not_granted":
-      return { status: "not_granted", button: state.canRequest ? "again" : null };
+      // Ainda no prazo do pedido original: sem botão, e o cartão diz a partir de quando dá para pedir de novo.
+      return state.canRequest ? { status: "not_granted", button: "again", retryAt: null } : { status: "not_granted", button: null, retryAt: state.retryAt };
   }
+}
+
+/** A data de "pode pedir de novo a partir de": dia, mês por extenso e ano, no horário de Brasília. */
+export function formatRetryDate(iso: string): string {
+  return new Intl.DateTimeFormat("pt-BR", { dateStyle: "long", timeZone: "America/Sao_Paulo" }).format(new Date(iso));
 }
 
 /** "WhatsApp, redes sociais e e-mail", sempre na ordem fixa dos tipos. */

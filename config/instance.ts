@@ -354,6 +354,7 @@ export const instance = parseInstanceConfig({
     pending: "Aguardando a pessoa. Se ela liberar, o contato aparece aqui. O pedido vale por 7 dias.",
     granted: "A pessoa liberou: {kinds}.",
     notGranted: "Não liberado.",
+    notGrantedRetry: "Não liberado. Você pode pedir de novo a partir de {date}.",
     sent: "Pronto! Seu pedido foi enviado.",
     sendFailed: "Não foi possível enviar o pedido agora. Tente de novo em alguns minutos.",
     kinds: { whatsapp: "WhatsApp", social: "redes sociais", email: "e-mail" },
@@ -362,6 +363,7 @@ export const instance = parseInstanceConfig({
     receivedIntro:
       "Colegas da sua equipe que pediram para ver seu contato. Marque o que quer liberar, ou recuse: a pessoa não fica sabendo da recusa. Um pedido sem resposta some em 7 dias.",
     receivedEmpty: "Nenhum pedido de contato agora.",
+    grantedGroup: "Contatos que você liberou ({count})",
     pendingLine: "{name} pediu para ver seu contato.",
     grantedLine: "{name} vê: {kinds}.",
     unknownPerson: "Um membro da sua equipe",

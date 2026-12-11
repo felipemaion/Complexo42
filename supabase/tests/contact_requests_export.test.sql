@@ -1,10 +1,11 @@
 -- Pedido de contato, parte 2 (#534): `request_contact(dono)` usa a equipe de quem pede, e "Baixar meus dados" leva os
 -- pedidos do lado de quem baixa, sem a outra ponta e com a recusa silenciosa para quem pediu. Pessoas fictícias, só
--- nesta transação.
+-- nesta transação. Também o `retry_at` do estado e o recusado × ignorado depois da saída da equipe (iguais no estado e no
+-- arquivo).
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(13);
+select plan(18);
 
 truncate public.badge_images, public.profile_badges, public.badges, public.news, public.questionnaire_data_grants, public.role_assignments, public.unit_members, public.house_members, public.team_tasks, public.team_missions, public.unit_coverage, public.contact_requests, public.units;
 
@@ -23,7 +24,9 @@ create temp table people (name text primary key, id uuid not null unique);
 insert into people values
   ('own',  '00000000-0000-0000-0000-00000000ce01'),  -- dono do contato
   ('req',  '00000000-0000-0000-0000-00000000ce02'),  -- colega que pede (e é recusado)
-  ('lone', '00000000-0000-0000-0000-00000000ce03');  -- sem equipe
+  ('lone', '00000000-0000-0000-0000-00000000ce03'),  -- sem equipe
+  ('oth',  '00000000-0000-0000-0000-00000000ce04'),  -- colega que é liberado e depois revogado
+  ('ign',  '00000000-0000-0000-0000-00000000ce05');  -- colega ignorado
 grant select on people to authenticated;
 create function pg_temp.person(p_name text) returns uuid language sql stable as $$
   select id from people where name = p_name
@@ -47,11 +50,13 @@ insert into public.houses (key, active) select 'g-' || id::text, true from peopl
 insert into public.house_members (profile_id, house_key, join_method, accepted_at)
 select id, 'g-' || id::text, 'self', now() from people;
 insert into public.unit_members (unit_id, profile_id)
-select u.id, p.id from public.units as u, people as p where u.slug = 'ce_team' and p.name in ('own', 'req');
+select u.id, p.id from public.units as u, people as p where u.slug = 'ce_team' and p.name in ('own', 'req', 'oth', 'ign');
 
 create temp table ids (k text primary key, id uuid);
 grant all on ids to authenticated;
 create temp table dump (k text primary key, data jsonb);
+create temp table seen (request_id uuid, state text, kinds text[], can_request boolean, retry_at timestamptz);
+grant all on seen to authenticated;
 grant all on dump to authenticated;
 
 -- ---------------------------------------------------------------------------------------
@@ -115,6 +120,53 @@ select is((select array_agg(e ->> 'status' order by e ->> 'created_at') from dum
   array['refused', 'expired'], 'o dono: a recusa e o pendente que expirou');
 select is((select count(*)::int from dump, jsonb_array_elements(data -> 'contact_requests') as e where k = 'req' and e ->> 'decided_at' is not null), 0,
   'quem pediu nunca baixa a data da decisão');
+
+
+-- ---------------------------------------------------------------------------------------
+-- retry_at: o revogado no prazo diz a partir de quando dá para pedir de novo (data do próprio pedido)
+-- ---------------------------------------------------------------------------------------
+set local role authenticated;
+select pg_temp.login('oth');
+insert into ids select 'r5', public.request_contact(pg_temp.person('own'));
+select pg_temp.login('own');
+select public.decide_contact_request((select id from ids where k = 'r5'), true, array['whatsapp']);
+select public.revoke_contact_request((select id from ids where k = 'r5'));
+select pg_temp.login('oth');
+insert into seen select * from public.contact_request_state(pg_temp.person('own'));
+reset role;
+select results_eq($$ select state, can_request, retry_at from seen $$,
+  $$ select 'not_granted'::text, false, created_at + interval '7 days' from public.contact_requests where id = (select id from ids where k = 'r5') $$,
+  'revogado no prazo: não liberado, com a data em que pode pedir de novo (pedido + 7 dias)');
+set local role authenticated;
+
+-- ---------------------------------------------------------------------------------------
+-- Recusado × ignorado, e o dono sai da equipe: o mesmo estado e o mesmo arquivo nos dois
+-- ---------------------------------------------------------------------------------------
+select pg_temp.login('req');
+insert into ids select 'r3', public.request_contact(pg_temp.person('own'));
+select pg_temp.login('ign');
+insert into ids select 'r4', public.request_contact(pg_temp.person('own'));
+select pg_temp.login('own');
+select public.decide_contact_request((select id from ids where k = 'r3'), false, null);
+reset role;
+update public.unit_members set left_at = now() where profile_id = pg_temp.person('own') and left_at is null;
+select is((select array_agg(status order by status) from public.contact_requests where id in (select id from ids where k in ('r3', 'r4'))),
+  array['revoked', 'revoked'], 'a saída encerra o recusado e o ignorado do mesmo jeito');
+set local role authenticated;
+select pg_temp.login('req');
+select results_eq($$ select state, kinds, can_request, retry_at from public.contact_request_state(pg_temp.person('own')) $$,
+  $$ values ('not_granted'::text, '{}'::text[], false, null::timestamptz) $$, 'recusado e depois a saída: não liberado, sem data');
+insert into dump select 'req2', public.export_own_data();
+select pg_temp.login('ign');
+select results_eq($$ select state, kinds, can_request, retry_at from public.contact_request_state(pg_temp.person('own')) $$,
+  $$ values ('not_granted'::text, '{}'::text[], false, null::timestamptz) $$, 'ignorado e depois a saída: exatamente o mesmo');
+insert into dump select 'ign', public.export_own_data();
+reset role;
+select is(
+  (select e - 'created_at' from dump, jsonb_array_elements(data -> 'contact_requests') as e
+   where k = 'req2' and e ->> 'created_at' = (select to_jsonb(created_at) ->> 0 from public.contact_requests where id = (select id from ids where k = 'r3'))),
+  (select e - 'created_at' from dump, jsonb_array_elements(data -> 'contact_requests') as e where k = 'ign'),
+  'no arquivo também: o recusado e o ignorado saem iguais');
 
 select * from finish();
 rollback;

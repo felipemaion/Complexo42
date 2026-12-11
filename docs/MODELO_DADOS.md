@@ -291,7 +291,9 @@ contato nem texto livre: só controla o acesso. Nada é visível por padrão. Co
   confere o vínculo aberto das duas pontas na equipe do pedido; voltar à equipe não restaura.
 - **Quem lê:** a tabela, só o dono (RLS). Quem pediu vê só `public.contact_request_state(dono)`:
   `none`, `pending` (no prazo, pendente ou recusado), `granted` (com os tipos) ou `not_granted`
-  (expirado ou revogado), e se pode pedir agora; nunca a data nem a recusa. Ninguém grava pela
+  (expirado ou revogado), se pode pedir agora e, no revogado ainda no prazo, a partir de quando
+  (`retry_at`, a data do próprio pedido + 7 dias); nunca a data da decisão nem a recusa. A lista do
+  dono recolhe os já liberados num grupo quando há pedido por decidir. Ninguém grava pela
   API: só as funções acima.
 - **Excluir a conta** apaga os pedidos (FK `cascade` nas duas pontas).
 - **Telas:** no perfil do colega (`/pessoas/[id]`), o cartão "Pedido de contato" (pedir, aguardando,

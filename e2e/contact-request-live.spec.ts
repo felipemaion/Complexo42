@@ -165,16 +165,25 @@ test("pedido de contato: pedir, liberar só o WhatsApp, ver, deixar de liberar; 
   await expect(list.getByText("Rita Recusada pediu para ver seu contato.")).toBeVisible();
   await check(ownerPage, "3-pedidos-recebidos");
   const pedro = list.getByRole("listitem").filter({ hasText: "Pedro Pede" });
-  // Liberar sem marcar nada pede para marcar.
-  await pedro.getByRole("button", { name: "Liberar" }).click();
-  await expect(list.getByRole("alert")).toHaveText("Marque ao menos um contato para liberar.");
-  await list.getByRole("listitem").filter({ hasText: "Pedro Pede" }).getByRole("checkbox", { name: "WhatsApp" }).check();
+  // "Liberar" só se habilita depois de marcar um tipo, com a dica ao lado enquanto estiver desabilitado.
+  await expect(pedro.getByRole("button", { name: "Liberar" })).toBeDisabled();
+  await expect(pedro.getByText("Marque ao menos um contato para liberar.")).toBeVisible();
+  await pedro.getByRole("checkbox", { name: "WhatsApp" }).check();
+  await expect(pedro.getByRole("button", { name: "Liberar" })).toBeEnabled();
+  await expect(pedro.getByText("Marque ao menos um contato para liberar.")).toHaveCount(0);
   await list.getByRole("listitem").filter({ hasText: "Pedro Pede" }).getByRole("button", { name: "Liberar" }).click();
   await expect(list.getByRole("status")).toHaveText("Pronto! O contato foi liberado.");
   await expect(list.getByText("Pedro Pede vê: WhatsApp.")).toBeVisible();
+  // Com pedido ainda por decidir, os já liberados ficam recolhidos num grupo.
+  await ownerPage.goto("/conta/contato");
+  const grantedGroup = list.getByTestId("granted-contact-requests");
+  await expect(grantedGroup.locator("summary")).toHaveText("Contatos que você liberou (1)");
+  await expect(list.getByText("Pedro Pede vê: WhatsApp.")).toBeHidden();
+  await check(ownerPage, "4-liberados-recolhidos");
   await list.getByRole("listitem").filter({ hasText: "Rita Recusada" }).getByRole("button", { name: "Recusar" }).click();
   await expect(list.getByRole("status")).toHaveText("Pedido recusado. A pessoa não recebe aviso.");
   await expect(list.getByText("Rita Recusada")).toHaveCount(0);
+  await expect(list.getByText("Pedro Pede vê: WhatsApp.")).toBeVisible();
   await check(ownerPage, "4-pedido-liberado");
 
   // 3. O Pedro vê só o WhatsApp; a Rita continua vendo "pedido enviado" (recusa silenciosa).
@@ -196,7 +205,8 @@ test("pedido de contato: pedir, liberar só o WhatsApp, ver, deixar de liberar; 
   await expect(list.getByRole("status")).toHaveText("Pronto! A pessoa não vê mais seu contato.");
   await askerPage.goto(profile);
   await expect(card).toHaveAttribute("data-state", "not_granted");
-  await expect(card).toContainText("Não liberado.");
+  // Ainda no prazo do pedido original: a data em que dá para pedir de novo (do próprio pedido; não revela nada).
+  await expect(card).toContainText(/Não liberado\. Você pode pedir de novo a partir de \d{1,2} de \p{L}+ de \d{4}\./u);
   await expect(askerPage.getByRole("button", { name: "Ver WhatsApp" })).toHaveCount(0);
   // O novo pedido segue o prazo do pedido original: ainda não dá para pedir de novo.
   await expect(askerPage.getByRole("button", { name: "Pedir de novo" })).toHaveCount(0);

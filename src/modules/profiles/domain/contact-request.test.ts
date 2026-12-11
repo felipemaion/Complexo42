@@ -2,6 +2,7 @@
 // formulário mandam e o que a tela mostra.
 import { describe, expect, it } from "vitest";
 import {
+  formatRetryDate,
   contactRequestWindowMs,
   describeKinds,
   isLiveReceivedRequest,
@@ -17,14 +18,20 @@ const kindsText = { whatsapp: "WhatsApp", social: "redes sociais", email: "e-mai
 
 describe("parseContactRequestState", () => {
   it("lê a linha da função do banco", () => {
-    expect(parseContactRequestState([{ request_id: ID, state: "granted", kinds: ["whatsapp"], can_request: false }])).toEqual({
+    expect(parseContactRequestState([{ request_id: ID, state: "granted", kinds: ["whatsapp"], can_request: false, retry_at: null }])).toEqual({
       state: "granted",
       kinds: ["whatsapp"],
       canRequest: false,
+      retryAt: null,
     });
   });
 
-  it.each([null, [], [{ state: "refused", kinds: [], can_request: true }], [{ state: "pending", kinds: ["telefone"], can_request: false }]])(
+  it("lê a data de pedir de novo", () => {
+    const retry = "2026-12-18T22:59:09.179409+00:00";
+    expect(parseContactRequestState([{ request_id: ID, state: "not_granted", kinds: [], can_request: false, retry_at: retry }])?.retryAt).toBe(retry);
+  });
+
+  it.each([null, [], [{ state: "refused", kinds: [], can_request: true }], [{ state: "pending", kinds: ["telefone"], can_request: false, retry_at: null }], [{ state: "pending", kinds: [], can_request: false }]])(
     "resposta fora do formato (%j) vira null: a tela esconde o cartão",
     (raw) => {
       expect(parseContactRequestState(raw)).toBeNull();
@@ -34,20 +41,31 @@ describe("parseContactRequestState", () => {
 
 describe("requestCardView", () => {
   it("não é colega e nunca pediu: sem cartão", () => {
-    expect(requestCardView({ state: "none", kinds: [], canRequest: false })).toBeNull();
+    expect(requestCardView({ state: "none", kinds: [], canRequest: false, retryAt: null })).toBeNull();
   });
   it("pode pedir: botão de pedir", () => {
-    expect(requestCardView({ state: "none", kinds: [], canRequest: true })).toEqual({ status: "none", button: "request" });
+    expect(requestCardView({ state: "none", kinds: [], canRequest: true, retryAt: null })).toEqual({ status: "none", button: "request" });
   });
   it("pendente: sem botão (recusado aparece igual, pelo banco)", () => {
-    expect(requestCardView({ state: "pending", kinds: [], canRequest: false })).toEqual({ status: "pending", button: null });
+    expect(requestCardView({ state: "pending", kinds: [], canRequest: false, retryAt: null })).toEqual({ status: "pending", button: null });
   });
   it("liberado: os tipos, sem botão", () => {
-    expect(requestCardView({ state: "granted", kinds: ["email"], canRequest: false })).toEqual({ status: "granted", button: null, kinds: ["email"] });
+    expect(requestCardView({ state: "granted", kinds: ["email"], canRequest: false, retryAt: null })).toEqual({ status: "granted", button: null, kinds: ["email"] });
   });
   it("não liberado: pedir de novo só quando o banco deixa", () => {
-    expect(requestCardView({ state: "not_granted", kinds: [], canRequest: true })).toEqual({ status: "not_granted", button: "again" });
-    expect(requestCardView({ state: "not_granted", kinds: [], canRequest: false })).toEqual({ status: "not_granted", button: null });
+    expect(requestCardView({ state: "not_granted", kinds: [], canRequest: true, retryAt: null })).toEqual({ status: "not_granted", button: "again", retryAt: null });
+    expect(requestCardView({ state: "not_granted", kinds: [], canRequest: false, retryAt: null })).toEqual({ status: "not_granted", button: null, retryAt: null });
+  });
+  it("não liberado ainda no prazo do próprio pedido: sem botão, com a data de pedir de novo", () => {
+    const retryAt = "2026-12-18T22:59:09Z";
+    expect(requestCardView({ state: "not_granted", kinds: [], canRequest: false, retryAt })).toEqual({ status: "not_granted", button: null, retryAt });
+  });
+});
+
+describe("formatRetryDate", () => {
+  it("dia, mês por extenso e ano, no horário de Brasília", () => {
+    expect(formatRetryDate("2026-12-18T22:59:09Z")).toBe("18 de dezembro de 2026");
+    expect(formatRetryDate("2026-12-19T01:00:00Z")).toBe("18 de dezembro de 2026");
   });
 });
 

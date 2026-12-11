@@ -342,3 +342,52 @@ begin
 end;
 $$;
 
+
+-- O estado de quem pediu ganha `retry_at`: no "não liberado" ainda no prazo do pedido original (revogado), a partir de
+-- quando dá para pedir de novo. A data vem do próprio pedido de quem pergunta (created_at + prazo): não diz se houve
+-- recusa nem quando o dono decidiu. Nos outros estados, nula. Muda o tipo de retorno: recria a função.
+drop function public.contact_request_state(uuid);
+create function public.contact_request_state(p_owner uuid)
+returns table (request_id uuid, state text, kinds text[], can_request boolean, retry_at timestamptz)
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
+declare
+  me uuid := (select auth.uid());
+  last public.contact_requests;
+  colleague boolean;
+  recent boolean;
+begin
+  if me is null or p_owner is null or p_owner = me or not app.is_active_member() then
+    return query select null::uuid, 'none'::text, '{}'::text[], false, null::timestamptz;
+    return;
+  end if;
+  colleague := app.is_active_profile(p_owner) and exists (
+    select 1 from public.unit_members as m
+    where m.profile_id = me and m.left_at is null
+      and app.in_open_team(me, m.unit_id) and app.in_open_team(p_owner, m.unit_id)
+  );
+  select * into last from public.contact_requests as r
+  where r.requester_id = me and r.owner_id = p_owner
+  order by r.created_at desc, r.id desc
+  limit 1;
+  if not found then
+    return query select null::uuid, 'none'::text, '{}'::text[], colleague, null::timestamptz;
+    return;
+  end if;
+  recent := last.created_at > now() - app.contact_request_window();
+  if last.status = 'granted' then
+    return query select last.id, 'granted'::text, app.contact_request_kinds(me, p_owner), false, null::timestamptz;
+  elsif last.status in ('pending', 'refused') and recent then
+    return query select last.id, 'pending'::text, '{}'::text[], false, null::timestamptz;
+  else
+    return query select last.id, 'not_granted'::text, '{}'::text[], colleague and not recent,
+      case when colleague and recent then last.created_at + app.contact_request_window() end;
+  end if;
+end;
+$$;
+
+revoke execute on function public.contact_request_state(uuid) from public, anon;
+grant execute on function public.contact_request_state(uuid) to authenticated;

@@ -429,6 +429,7 @@ export const instanceConfigSchema = z.strictObject({
     /** Com `{kinds}`. */
     granted: text,
     notGranted: text,
+    notGrantedRetry: text,
     sent: text,
     sendFailed: text,
     /** Nome de cada contato dentro das frases. */
@@ -438,6 +439,7 @@ export const instanceConfigSchema = z.strictObject({
     receivedTitle: text,
     receivedIntro: text,
     receivedEmpty: text,
+    grantedGroup: text,
     /** Com `{name}`. */
     pendingLine: text,
     /** Com `{name}` e `{kinds}`. */
