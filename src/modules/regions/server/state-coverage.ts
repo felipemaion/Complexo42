@@ -98,5 +98,6 @@ export async function runStateCoverage(client: RegionsClient, request: StateCove
   if (error) return { ok: false, error: stateCoverageErrorOf(typeof error === "object" && error !== null ? error : {}) };
   const summary = stateCoverageSummarySchema.safeParse(data);
   if (!summary.success) return { ok: false, error: "failed" };
-  return { ok: true, summary: summary.data, teams: await teamNames(client, summary.data.mixed_teams) };
+  const { mixed_teams, moved_teams } = summary.data;
+  return { ok: true, summary: summary.data, teams: await teamNames(client, [...mixed_teams, ...moved_teams]) };
 }

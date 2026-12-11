@@ -445,6 +445,16 @@ export function StateCoverageEditor({ stateId, regions, municipalities, capital,
                 ? ""
                 : text.map.previewing}
         </p>
+        {/* As equipes que mudam, pelo nome (#536). No celular a lista rola dentro do resumo fixo, sem cobrir o mapa. */}
+        {isChanged && summary && summary.summary.moved_teams.length > 0 && (
+          <ul aria-label={text.coverage.teamsMoved} className="flex max-h-32 flex-col gap-1 overflow-y-auto max-lg:max-h-16">
+            {summary.summary.moved_teams.map((move) => (
+              <li key={move.team}>
+                {`${lookupOwn(summary.teams, move.team) ?? move.team}: ${unitName(move.from)} → ${unitName(move.to)}`}
+              </li>
+            ))}
+          </ul>
+        )}
         {refused && (
           <p role="alert" className={noticeClass("error")}>
             {errorText(refused)}
