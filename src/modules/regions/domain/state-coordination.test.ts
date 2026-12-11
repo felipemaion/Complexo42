@@ -78,6 +78,11 @@ describe("brazilMapCss", () => {
     expect(css).toContain('#m path[data-code="RJ"]{');
   });
 
+  it("contorna todos os estados com a cor de campo (3:1 contra o fundo), para os sem coordenação não sumirem", () => {
+    const css = brazilMapCss("#m", [], null);
+    expect(css).toBe("#m path{stroke:var(--color-field);stroke-width:1}");
+  });
+
   it("sigla inválida nunca entra no seletor", () => {
     const css = brazilMapCss("#m", ['S"]{}', "sp"], '"]x');
     expect(css).not.toContain("data-code");

@@ -110,7 +110,7 @@ test.describe("coordenação estadual com o Supabase local", () => {
 
     // O próprio e-mail: a explicação, sem chamar o banco.
     const email = page.getByLabel("Nomear pelo e-mail da pessoa");
-    const button = page.getByRole("button", { name: "Nomear coordenação estadual" });
+    const button = page.getByRole("button", { name: "Nomear", exact: true });
     await email.fill(national.email);
     await button.click();
     await expect(page.getByRole("alert").filter({ hasText: "Você não pode nomear a si mesmo" })).toBeVisible();
@@ -125,6 +125,10 @@ test.describe("coordenação estadual com o Supabase local", () => {
 
     // O clique no mapa escolhe o mesmo estado que a lista.
     await page.locator("svg[data-map='brazil'] path[data-code='AC']").click({ force: true });
+    // Escolher pela lista o estado que já está aberto também devolve o foco ao painel.
+    await email.focus();
+    await acre.click();
+    await expect(page.getByRole("heading", { name: "Acre", level: 2 })).toBeFocused();
     // S4: quem mora em SP e coordena o Acre aparece com a etiqueta (a UF vem da linha do perfil que a RLS já mostra).
     await expect(page.getByText("Mora em outro estado (SP)")).toBeVisible();
 
@@ -134,10 +138,13 @@ test.describe("coordenação estadual com o Supabase local", () => {
     await remove.click();
     const question = page.getByRole("alert").filter({ hasText: "deixa de coordenar Acre" });
     await expect(question).toBeVisible();
+    // Abrir a confirmação limpa o "Pedido concluído" do nomear: os dois avisos não aparecem juntos.
+    await expect(page.getByRole("status").filter({ hasText: "Pedido concluído" })).toHaveCount(0);
     await capture(page, "estados-confirmar-desktop");
     await page.setViewportSize({ width: 390, height: 844 });
     const widths = await page.evaluate(() => ({ scroll: document.documentElement.scrollWidth, client: document.documentElement.clientWidth }));
     expect(widths.scroll).toBeLessThanOrEqual(widths.client);
+    await expect(page.getByText("Toque no mapa ou escolha na lista.")).toBeVisible();
     await capture(page, "estados-confirmar-celular");
     await page.getByRole("button", { name: "Cancelar" }).click();
     await expect(question).toHaveCount(0);
