@@ -5,7 +5,7 @@
 // Escolher uma decisão refaz a prévia, com debounce: escolhas seguidas viram uma chamada só (#536). Um Salvar recusado
 // limpa as decisões e refaz a prévia sozinho. Município inteiro e distritos dele não ficam marcados juntos (#536).
 // Prévia curta (#574): a decisão e o Salvar vêm antes de quem mora na área, e a lista mostra só as unidades que mudam
-// (esta região, as que perdem área e o estado); as outras ficam num <details> fechado, e as linhas com zero somem.
+// (esta região, as que perdem área e o estado), mesmo com zero; as outras ficam num <details> fechado, sem os zeros.
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import {

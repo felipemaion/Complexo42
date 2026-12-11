@@ -77,10 +77,15 @@ export function losingRegions(owners: readonly AreaOwner[], regionId: string, re
 
 type AreaMembers = { unit: string; members: number };
 
-/** Quem mora na área, sem as linhas com zero: à vista, só as unidades em `shown`; o resto vai para "Outras regiões". */
+/**
+ * Quem mora na área: à vista, as unidades em `shown`, mesmo com zero (a região que fica vazia é a notícia); o resto vai
+ * para "Outras regiões", sem as linhas com zero.
+ */
 export function splitAreaMembers<T extends AreaMembers>(rows: readonly T[], shown: ReadonlySet<string>): { changing: T[]; others: T[] } {
-  const counted = rows.filter((row) => row.members > 0);
-  return { changing: counted.filter((row) => shown.has(row.unit)), others: counted.filter((row) => !shown.has(row.unit)) };
+  return {
+    changing: rows.filter((row) => shown.has(row.unit)),
+    others: rows.filter((row) => !shown.has(row.unit) && row.members > 0),
+  };
 }
 
 /** O código do distrito começa pelo do município (sete dígitos + dois). */

@@ -167,21 +167,21 @@ describe("RegionCoverageForm: prévia curta (#574)", () => {
       value.summary.region_members = [
         { unit: STATE, members: 3 },
         { unit: REGION, members: 1 },
-        { unit: NORTH, members: 2 },
+        { unit: NORTH, members: 0 },
         { unit: WEST, members: 5 },
         { unit: EMPTY, members: 0 },
       ];
     return value;
   };
 
-  it("à vista, só esta região, a que perde área e o estado; as outras num <details> fechado; sem zeros", async () => {
+  it("à vista, só esta região, a que perde área (mesmo com zero) e o estado; as outras num <details> fechado, sem zeros", async () => {
     mount(async () => members(), vi.fn());
     fireEvent.click(screen.getByRole("button", { name: text.preview }));
     const list = await screen.findByRole("list", { name: text.livesInArea });
     expect([...list.querySelectorAll("li")].map((item) => item.textContent)).toEqual([
       "São Paulo (estado): 3",
       "Região de teste: 1",
-      "Norte: 2",
+      "Norte: 0",
     ]);
     const others = screen.getByText(text.otherRegions).closest("details");
     expect(others?.open).toBe(false);

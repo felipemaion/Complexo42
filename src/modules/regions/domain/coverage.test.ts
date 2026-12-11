@@ -164,10 +164,11 @@ describe("splitAreaMembers: a lista mostra só o que muda (#574)", () => {
     { unit: "south", members: 0 },
   ];
 
-  it("esta região, as que perdem área e o estado ficam à vista; o resto vai para as outras; zeros somem", () => {
+  it("esta região, as que perdem área e o estado ficam à vista, mesmo com zero; nas outras, o zero some", () => {
     expect(splitAreaMembers(rows, new Set([REGION, "north", "state"]))).toEqual({
       changing: [
         { unit: "state", members: 4 },
+        { unit: "north", members: 0 },
         { unit: REGION, members: 2 },
       ],
       others: [

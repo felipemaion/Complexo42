@@ -414,9 +414,9 @@ Não guarda dado pessoal.
   A página da região lista quem já a coordena e marca as áreas com busca (município inteiro ou distritos). A prévia
   (`p_dry_run`) mostra as equipes que mudam de unidade pelo nome (de → para, `moved_teams`) e, para cada equipe mista,
   só as decisões que o banco devolve em `targets`; o Salvar vem logo depois. Por último, quantos moram na área
-  (`region_members`, inclusive quem está em equipe), sem as linhas com zero: à vista só esta região, o estado e as
-  regiões que perdem área no pedido (a página lê a `unit_coverage` das regiões do estado e aplica a regra do banco); as
-  outras ficam em "Outras regiões", fechado (#574). Escolher uma decisão refaz a prévia (debounce de 400 ms: escolhas seguidas viram uma chamada).
+  (`region_members`, inclusive quem está em equipe): à vista só esta região, o estado e as regiões que perdem área no
+  pedido, mesmo com zero (a página lê a `unit_coverage` das regiões do estado e aplica a regra do banco); as outras
+  ficam em "Outras regiões", fechado e sem as linhas com zero (#574). Escolher uma decisão refaz a prévia (debounce de 400 ms: escolhas seguidas viram uma chamada).
   Marcar o município inteiro desmarca os distritos dele, e marcar um distrito tira o município inteiro. Salvar só
   habilita quando o pedido (áreas e decisões) é o da última prévia bem-sucedida; recusado (PT409, PT422), a tela limpa
   as decisões, refaz a prévia e avisa que a situação mudou.
