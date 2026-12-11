@@ -41,7 +41,7 @@ export {
   type StateCoverageSummary,
 } from "./domain/state-coverage";
 export { readStateMap, runStateCoverage, type StateMap } from "./server/state-coverage";
-export { StateMapSvg } from "./components/state-map-svg";
+export { BrazilMapSvg, StateMapSvg } from "./components/state-map-svg";
 export { StateCoverageEditor, type StateCoverageText } from "./components/state-coverage-editor";
 export {
   STATES_PATH,
@@ -52,4 +52,5 @@ export {
   statesHref,
   type StateCoordination,
 } from "./domain/state-coordination";
-export { readStateCoordination, type StateCoordinationRow } from "./server/state-coordination";
+export { readStateCoordination } from "./server/state-coordination";
+export { StateCoordinationPicker, type StateCoordinationText, type StatePickerItem } from "./components/state-coordination-picker";

@@ -1,10 +1,11 @@
 // Mapa do estado (#541), desenhado no servidor: os caminhos do IBGE vão prontos no HTML, com `data-code`, e nunca
 // entram no pacote do navegador. O editor (cliente) só pinta pelo CSS e lê o `data-code` do clique, por delegação.
-// O import é dinâmico para o desenho só carregar nesta rota.
+// O import é dinâmico para o desenho só carregar nesta rota. O mapa do Brasil (`/coordenacao/estados`) segue o mesmo
+// caminho, com a sigla da UF no `data-code`.
 import type { ReactNode } from "react";
 import { lookupOwn } from "@/lib/lookup-own";
 
-type Shape = { viewBox: string; areas: readonly { code: number; d: string }[] };
+type Shape = { viewBox: string; areas: readonly { code: number | string; d: string }[] };
 type StateShapes = { state: Shape; capital: Shape };
 
 /** O desenho de cada estado que tem mapa (gerado por `npm run map:generate`). */
@@ -15,7 +16,7 @@ const STATE_SHAPES: Readonly<Record<string, () => Promise<StateShapes>>> = {
   },
 };
 
-function MapLayer({ shape, layer }: Readonly<{ shape: Shape; layer: "state" | "capital" }>): ReactNode {
+function MapLayer({ shape, layer }: Readonly<{ shape: Shape; layer: "state" | "capital" | "brazil" }>): ReactNode {
   return (
     <svg
       viewBox={shape.viewBox}
@@ -41,4 +42,10 @@ export async function StateMapSvg({ uf }: Readonly<{ uf: string }>): Promise<Rea
       <MapLayer shape={shapes.capital} layer="capital" />
     </>
   );
+}
+
+/** Os 27 estados, cada um com a sigla da UF no `data-code`. */
+export async function BrazilMapSvg(): Promise<ReactNode> {
+  const { brazilStatesMap } = await import("@/modules/member-map");
+  return <MapLayer shape={brazilStatesMap} layer="brazil" />;
 }

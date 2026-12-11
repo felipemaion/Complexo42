@@ -100,6 +100,10 @@ describe("funções do gerador", () => {
     expect(ufOfIbgeCode(35)).toBe("SP");
     expect(ufOfIbgeCode(53)).toBe("DF");
     expect(() => ufOfIbgeCode(99)).toThrow(/UF 99/);
+    // Só chave própria do mapa: o que o Object herda não vira sigla.
+    for (const inherited of ["constructor", "__proto__", "toString"]) {
+      expect(() => ufOfIbgeCode(inherited as unknown as number)).toThrow(/sem sigla/);
+    }
   });
 
   it("acha a RMSP só nas linhas marcadas com 'rmsp'", () => {
