@@ -22,7 +22,7 @@ export default async function AccountLayout({ children }: Readonly<{ children: R
         <div className={`${pageContainerClass("wide")} flex flex-wrap items-center gap-x-4 gap-y-2 py-3`}>
           <div className="flex items-center gap-3">
             <AppLogo name={instance.name} size={40} />
-            <span aria-hidden="true" className="hidden font-display text-lg font-bold md:inline">
+            <span aria-hidden="true" className="hidden font-display text-lg md:inline">
               {instance.shortName}
             </span>
           </div>
