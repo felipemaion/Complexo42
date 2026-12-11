@@ -4,7 +4,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(14);
+select plan(15);
 
 truncate public.badge_images, public.profile_badges, public.badges, public.questionnaire_data_grants, public.role_assignments, public.unit_members, public.house_members, public.news,
   public.team_tasks, public.team_missions, public.unit_coverage, public.units;
@@ -121,6 +121,18 @@ select pg_temp.login('spm');
 select is_empty($$ select * from public.house_members_in('casa-p588', pg_temp.unit('sp')) $$, 'gestor de SP NÃO usa a lista da casa');
 select pg_temp.login('a1');
 select is_empty($$ select * from public.house_members_in('casa-p588', pg_temp.unit('abc')) $$, 'membro da casa NÃO usa a lista');
+
+-- ---------------------------------------------------------------------------------------
+-- Unidade do papel arquivada: nada
+-- ---------------------------------------------------------------------------------------
+reset role;
+update public.units set status = 'archived' where id = pg_temp.unit('sp');
+set local role authenticated;
+select pg_temp.login('hcs');
+select is_empty($$ select * from public.house_members_in('casa-p588', pg_temp.unit('sp')) $$, 'unidade do papel arquivada, NÃO lê');
+reset role;
+update public.units set status = 'active' where id = pg_temp.unit('sp');
+set local role authenticated;
 
 -- ---------------------------------------------------------------------------------------
 -- Papel revogado ou conta suspensa: nada

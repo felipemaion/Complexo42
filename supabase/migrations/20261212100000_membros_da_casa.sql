@@ -28,6 +28,7 @@ as $$
     and r.revoked_at is null
     and r.house_key = p_house
     and r.unit_id = p_unit
+    and ru.status = 'active'
     and mu.path operator(extensions.<@) ru.path
     and app.is_active_profile(hm.profile_id)
   order by hm.accepted_at, hm.profile_id;
