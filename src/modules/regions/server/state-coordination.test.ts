@@ -47,11 +47,16 @@ describe("readStateCoordination", () => {
     const { client, reads } = fakeClient({
       role_assignments: [national, { data: [{ id: ROLE, profile_id: ANA, unit_id: SP, granted_at: "2026-12-01T12:00:00Z" }] }],
       units: [{ data: [{ id: AC, name: "Acre", state_code: "AC" }, { id: SP, name: "São Paulo", state_code: "SP" }] }],
-      profiles: [{ data: [{ id: ANA, display_name_enc: "cifrado" }] }],
+      profiles: [{ data: [{ id: ANA, display_name_enc: "cifrado", state_code: "RJ" }] }],
     });
     expect(await readStateCoordination(client, ME, decrypt)).toEqual([
       { id: AC, code: "AC", name: "Acre", coordinators: [] },
-      { id: SP, code: "SP", name: "São Paulo", coordinators: [{ assignmentId: ROLE, name: "nome:cifrado", grantedAt: "2026-12-01T12:00:00Z" }] },
+      {
+        id: SP,
+        code: "SP",
+        name: "São Paulo",
+        coordinators: [{ assignmentId: ROLE, name: "nome:cifrado", grantedAt: "2026-12-01T12:00:00Z", homeState: "RJ" }],
+      },
     ]);
     const [own, managers] = reads.filter((read) => read.table === "role_assignments");
     expect(own?.filters).toEqual(
@@ -60,6 +65,25 @@ describe("readStateCoordination", () => {
     expect(managers?.filters).toEqual(
       expect.arrayContaining([["eq", "role", "manager"], ["is", "revoked_at", null], ["is", "house_key", null], ["in", "unit_id", [AC, SP]]]),
     );
+  });
+
+  it("S4: a UF de casa vem da mesma linha do perfil que dá o nome; perfil que a RLS esconde ou incompleto fica sem UF", async () => {
+    const BIA = "3c4d5e6f-7a8b-4c9d-0e1f-2a3b4c5d6e7f";
+    const { client } = fakeClient({
+      role_assignments: [
+        national,
+        {
+          data: [
+            { id: ROLE, profile_id: ANA, unit_id: SP, granted_at: "2026-12-01T12:00:00Z" },
+            { id: AC, profile_id: BIA, unit_id: SP, granted_at: "2026-12-02T12:00:00Z" },
+          ],
+        },
+      ],
+      units: [{ data: [{ id: SP, name: "São Paulo", state_code: "SP" }] }],
+      profiles: [{ data: [{ id: ANA, display_name_enc: null, state_code: null }] }],
+    });
+    const [sp] = (await readStateCoordination(client, ME, decrypt)) ?? [];
+    expect(sp?.coordinators.map((person) => person.homeState)).toEqual([null, null]);
   });
 
   it("o gestor estadual é recusado: null, sem ler estados, papéis de outros nem nomes", async () => {

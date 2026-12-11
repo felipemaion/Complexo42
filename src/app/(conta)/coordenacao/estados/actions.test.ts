@@ -11,6 +11,13 @@ type Rpc = { fn: string; args: Record<string, unknown> };
 const calls: Rpc[] = [];
 let answer: { data: unknown; error: unknown } = { data: null, error: null };
 let updatedRows: unknown[] = [];
+let stateUnits: unknown[] = [];
+const unitReads: unknown[][] = [];
+const unitChain = {
+  eq: (...args: unknown[]) => (unitReads.push(["eq", ...args]), unitChain),
+  not: (...args: unknown[]) => (unitReads.push(["not", ...args]), unitChain),
+  then: (resolve: (value: unknown) => unknown) => resolve({ data: stateUnits, error: null }),
+};
 const updateChain = {
   eq: () => updateChain,
   is: () => updateChain,
@@ -19,7 +26,7 @@ const updateChain = {
 const client = {
   auth: { getUser: async () => ({ data: { user: { id: ME, email: "Nacional@Exemplo.org" } }, error: null }) },
   rpc: async (fn: string, args: Record<string, unknown>) => (calls.push({ fn, args }), answer),
-  from: () => ({ update: () => updateChain }),
+  from: (table: string) => (table === "units" ? { select: () => unitChain } : { update: () => updateChain }),
 };
 const logged: unknown[] = [];
 
@@ -60,6 +67,8 @@ beforeEach(() => {
   logged.length = 0;
   answer = { data: null, error: null };
   updatedRows = [];
+  stateUnits = [{ id: STATE }];
+  unitReads.length = 0;
 });
 
 describe("nameStateCoordinatorAction", () => {
@@ -67,6 +76,14 @@ describe("nameStateCoordinatorAction", () => {
     const state = await nameStateCoordinatorAction({ status: "idle" }, form({ email: "Outra@Exemplo.org", estado: STATE }));
     expect(state).toEqual({ status: "done" });
     expect(calls).toEqual([{ fn: "grant_role_by_email", args: { p_email: "outra@exemplo.org", p_role: "manager", p_unit: STATE } }]);
+  });
+
+  it("S3: o uuid tem de ser um estado ativo (unidade com sigla); região, equipe ou outra unidade é recusada sem nomear", async () => {
+    stateUnits = [];
+    const state = await nameStateCoordinatorAction({ status: "idle" }, form({ email: "outra@exemplo.org", estado: STATE }));
+    expect(state).toEqual({ status: "error", error: "failed" });
+    expect(calls).toEqual([]);
+    expect(unitReads).toEqual(expect.arrayContaining([["eq", "id", STATE], ["not", "state_code", "is", null], ["eq", "status", "active"]]));
   });
 
   it("o próprio e-mail → self, sem chamar o banco", async () => {
