@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parentPath } from "./parent-path";
+import { parentPath, trailOf, trailPages } from "./parent-path";
 
 describe("parentPath", () => {
   it("a página inicial não tem página-mãe", () => {
@@ -39,5 +39,32 @@ describe("parentPath", () => {
   it("caminho fora do app logado volta ao início", () => {
     expect(parentPath("/qualquer-coisa")).toBe("/inicio");
     expect(parentPath("/")).toBe("/inicio");
+  });
+});
+
+describe("trailOf", () => {
+  it("página de primeiro nível não tem trilha: a aba já diz onde a pessoa está", () => {
+    expect(trailOf("/inicio")).toEqual([]);
+    expect(trailOf("/coordenacao")).toEqual([]);
+    expect(trailOf("/casa")).toEqual([]);
+  });
+
+  it("a trilha vai da área até a página-mãe, sem o início", () => {
+    expect(trailOf("/perfil/contato")).toEqual(["/perfil"]);
+    expect(trailOf("/coordenacao/casas/resultados/casa-b")).toEqual(["/coordenacao", "/coordenacao/casas/resultados"]);
+  });
+
+  it("as listas com página de detalhe entram na trilha do detalhe", () => {
+    expect(trailOf("/coordenacao/equipes/e-1")).toEqual(["/coordenacao", "/coordenacao/equipes"]);
+    expect(trailOf("/coordenacao/medalhas/m-1")).toEqual(["/coordenacao", "/coordenacao/medalhas"]);
+    expect(trailOf("/coordenacao/pessoas/p-1/historico")).toEqual(["/coordenacao", "/coordenacao/pessoas"]);
+    expect(trailOf("/coordenacao/habilidades/catalogo")).toEqual(["/coordenacao", "/coordenacao/habilidades"]);
+    expect(trailOf("/tarefas/equipes/e-1/linha-do-tempo")).toEqual(["/tarefas"]);
+  });
+
+  it("toda página da trilha está em trailPages, que o cabeçalho usa para dar nome a cada uma", () => {
+    for (const path of ["/coordenacao/casas/analise/casa-b", "/coordenacao/equipes/e-1", "/perfil/contato", "/tarefas/equipes/e-1"]) {
+      for (const page of trailOf(path)) expect(trailPages).toContain(page);
+    }
   });
 });

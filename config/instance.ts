@@ -60,10 +60,10 @@ export const instance = parseInstanceConfig({
     signedInTitle: "Início",
     greeting: "Olá, {name}",
     connectedAs: "Conectado como",
-    // Navegação das páginas logadas (#205).
-    navLabel: "Navegação da conta",
-    navHome: "Início",
-    navBack: "Voltar",
+    // Abas do cabeçalho e trilha da página (#540): a trilha substitui o "Voltar" do #205.
+    navLabel: "Áreas",
+    navTabs: { home: "Início", tasks: "Tarefas", house: "Minha casa", coordination: "Coordenação", account: "Conta" },
+    navTrail: "Você está em",
     confirmTitle: "Entrar",
     confirmMessage: "Toque no botão abaixo para concluir a entrada.",
     confirmButton: "Entrar",

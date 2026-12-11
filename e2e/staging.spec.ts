@@ -123,11 +123,9 @@ test("ambiente de testes: faixa na página, robots.txt que proíbe tudo e noinde
   expect(response?.headers()["x-robots-tag"]).toBe("noindex, nofollow");
   const banner = page.getByRole("complementary", { name: "Aviso do ambiente" });
   await expect(banner).toHaveText("AMBIENTE DE TESTES — dados fictícios");
-  for (const colorScheme of ["dark"] as const) {
-    await page.emulateMedia({ colorScheme });
-    const { violations } = await new AxeBuilder({ page }).include("aside").withTags(["wcag2a", "wcag2aa"]).analyze();
-    expect(violations.map((v) => v.id), colorScheme).toEqual([]);
-  }
+  await page.emulateMedia({ colorScheme: "dark" });
+  const { violations } = await new AxeBuilder({ page }).include("aside").withTags(["wcag2a", "wcag2aa"]).analyze();
+  expect(violations.map((v) => v.id)).toEqual([]);
   const robots = await request.get(`${SITE}/robots.txt`, { maxRedirects: 0 });
   expect(robots.status()).toBe(200);
   expect(await robots.text()).toBe("User-agent: *\nDisallow: /\n");

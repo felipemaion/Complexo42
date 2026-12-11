@@ -131,7 +131,7 @@ test.describe("coordenação com o Supabase local", () => {
     const manager = await activeMember("raiz", true);
     const { page } = await openSession(browser, manager.email);
     await expect(page).toHaveURL(`${baseURL}/inicio`);
-    await page.getByRole("link", { name: "Coordenação" }).click();
+    await page.getByRole("main").getByRole("link", { name: "Coordenação" }).click();
     await page.getByRole("link", { name: "Enviar lista de pessoas autorizadas" }).click();
     await expect(page).toHaveURL(`${baseURL}/coordenacao/autorizados`);
 

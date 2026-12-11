@@ -62,16 +62,33 @@ async function userToken(person: { email: string; password: string }): Promise<s
   return ((await login.json()) as { access_token: string }).access_token;
 }
 
+/** O que o teste cria e o afterAll apaga, para o banco local compartilhado não acumular regiões de teste. */
+const created: { personIds: string[]; unitIds: string[] } = { personIds: [], unitIds: [] };
+
 test.describe("escopos da coordenação com o Supabase local", () => {
   test.skip(!LIVE, "precisa do Supabase local e das chaves locais (ver o topo do arquivo)");
 
+  // A delegação e os papéis primeiro: as unidades têm FK `on delete restrict` a partir deles.
+  test.afterAll(async () => {
+    if (!LIVE) return;
+    const people = created.personIds.join(",");
+    const units = created.unitIds.join(",");
+    if (people) {
+      expect((await admin(`/rest/v1/questionnaire_data_grants?grantee_id=in.(${people})`, { method: "DELETE" })).ok).toBe(true);
+      expect((await admin(`/rest/v1/role_assignments?profile_id=in.(${people})`, { method: "DELETE" })).ok).toBe(true);
+    }
+    if (units) expect((await admin(`/rest/v1/units?id=in.(${units})`, { method: "DELETE" })).ok).toBe(true);
+  });
+
   test("as consultas do servidor, com o JWT da pessoa, viram as telas esperadas; região arquivada fica fora", async () => {
     const person = await activePerson();
+    created.personIds.push(person.id);
     const [regionType] = (await (await admin("/rest/v1/unit_types?key=eq.region&select=id")).json()) as { id: string }[];
     const sp = await unitAt("br.sp");
     const suffix = Date.now().toString(36);
     const region = await insert<{ id: string }>("units", { type_id: regionType!.id, parent_id: sp, slug: `escopos_${suffix}`, name: `Região Escopos ${suffix}`, path: "x" });
     const archived = await insert<{ id: string }>("units", { type_id: regionType!.id, parent_id: sp, slug: `arquivada_${suffix}`, name: `Região Arquivada ${suffix}`, path: "x" });
+    created.unitIds.push(region.id, archived.id);
     const stateRole = await insert<{ id: string }>("role_assignments", { profile_id: person.id, role: "manager", unit_id: sp });
     await insert("role_assignments", { profile_id: person.id, role: "monitor", unit_id: region.id });
     await insert("role_assignments", { profile_id: person.id, role: "manager", unit_id: archived.id });

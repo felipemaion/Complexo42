@@ -1,10 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { instance } from "@config/instance";
+import { themeColor } from "../../../../tests/lib/theme-colors";
 import { parseInstanceConfig } from "./schema";
 
 // Fundo do tema Cinema (#540, `--c-surface` de globals.css): o gráfico fica sobre a superfície, a mais
 // clara das duas cores de fundo, então vale também para a página.
-const background = "#12151c";
+const background = themeColor("surface");
 /**
  * Contraste mínimo da cor da casa contra o fundo. Cores de gráfico podem ficar abaixo dos 3:1 do WCAG 1.4.11
  * (a terceira casa, roxa, passa de 4,5:1); o que importa nunca depende só da cor: o nome da casa
