@@ -4,7 +4,7 @@
  */
 import { lookupOwn } from "@/lib/lookup-own";
 import { searchPlaces, type Place } from "./coverage";
-import { municipalityPaint, paintWholeMunicipality, type Brush, type Paint } from "./state-coverage";
+import { districtKey, municipalityKey, municipalityPaint, paintDistrict, paintWholeMunicipality, type Brush, type Paint } from "./state-coverage";
 
 /** Seção das áreas que ficam com a coordenação estadual; vem primeiro, porque é o que falta dividir. */
 export const NO_REGION_SECTION = "none";
@@ -40,6 +40,23 @@ export function filterAreas<T extends Place>(places: readonly T[], term: string)
 /** "Mover para": todos os municípios escolhidos inteiros na região (nulo: de volta ao estado), sem alternar. */
 export function moveMunicipalities(paint: Paint, codes: readonly number[], target: Brush): Paint {
   return codes.reduce((next, code) => paintWholeMunicipality(next, code, target), paint);
+}
+
+export type AreaRef = { kind: "municipality"; code: number } | { kind: "district"; code: number };
+
+/** O distrito pela região dele, ou pela da cidade inteira (código do município = os sete primeiros dígitos). */
+const districtOwner = (paint: Paint, code: number) =>
+  lookupOwn(paint, districtKey(code)) ?? lookupOwn(paint, municipalityKey(Math.floor(code / 100)));
+
+/**
+ * O Enter da busca: aplica o pincel e nunca alterna. Área que já está na região do pincel fica como está; com o pincel
+ * "Sem região" (nulo), a área volta ao estado. `siblings`: todos os distritos da cidade, como em `paintDistrict`.
+ */
+export function applyBrush(paint: Paint, area: AreaRef, brush: Brush, siblings: readonly number[]): Paint {
+  if (area.kind === "municipality") return paintWholeMunicipality(paint, area.code, brush);
+  const owner = districtOwner(paint, area.code);
+  if ((owner ?? null) === brush) return paint;
+  return paintDistrict(paint, area.code, brush, siblings);
 }
 
 /** Contorno no mapa das áreas que a busca achou. Os seletores usam só códigos numéricos, nunca o texto buscado. */

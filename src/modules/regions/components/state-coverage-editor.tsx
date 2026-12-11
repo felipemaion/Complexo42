@@ -5,7 +5,7 @@
 // (`StateAreaList`) é a mesma divisão, com o mesmo pincel, e a tela principal no celular. Quem decide é o banco (R15): a tela só oferece as `targets` dele.
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useMemo, useRef, useState, useTransition, type MouseEvent, type ReactNode } from "react";
-import { filterAreas, mapHighlightRules, moveMunicipalities, NO_REGION_SECTION } from "../domain/area-list";
+import { applyBrush, filterAreas, mapHighlightRules, moveMunicipalities, NO_REGION_SECTION, type AreaRef } from "../domain/area-list";
 import type { Place, TeamDecisions } from "../domain/coverage";
 import {
   districtKey,
@@ -28,7 +28,7 @@ import {
 } from "../domain/state-coverage";
 import { lookupOwn } from "@/lib/lookup-own";
 import type { InstanceConfig } from "@/modules/instance";
-import { buttonClass, cardClass, noticeClass } from "@/modules/ui";
+import { buttonClass, cardClass, fieldClass, noticeClass } from "@/modules/ui";
 import { StateAreaList } from "./state-area-list";
 
 type RegionsText = InstanceConfig["coordination"]["regions"];
@@ -248,13 +248,15 @@ export function StateCoverageEditor({ stateId, regions, municipalities, capital,
     municipality: (code: number) => change(paintMunicipality(paint, code, brush)),
     district: (code: number) => change(paintDistrict(paint, code, brush, districtCodes)),
     move: (codes: readonly number[], target: Brush) => change(moveMunicipalities(paint, codes, target)),
+    apply: (area: AreaRef) => change(applyBrush(paint, area, brush, districtCodes)),
   };
 
   const tabClass = (value: Tab) => buttonClass(tab === value ? "primary" : "secondary", "md");
   return (
     <div className="flex flex-col gap-5">
-      <p className="max-w-prose text-lg">{text.map.intro}</p>
-      <div role="group" aria-label={text.map.brushLabel} className="flex flex-wrap items-center gap-2">
+      {/* No celular, a lista vem logo: a explicação longa e a fileira de botões do pincel ficam para o computador. */}
+      <p className="max-w-prose text-lg max-lg:hidden">{text.map.intro}</p>
+      <div role="group" aria-label={text.map.brushLabel} className="flex flex-wrap items-center gap-2 max-lg:hidden">
         <span className="text-sm text-ink-muted">{text.map.brushLabel}:</span>
         {regions.map((region) => (
           <button
@@ -369,6 +371,24 @@ export function StateCoverageEditor({ stateId, regions, municipalities, capital,
             isLocked={saving}
             text={text.map}
             on={listActions}
+            brushPicker={
+              <label className="sticky top-0 z-10 flex items-center gap-2 bg-surface py-2 font-semibold lg:hidden">
+                <span aria-hidden="true" className={SWATCH} style={{ background: lookupOwn(colors, brush ?? "") }} />
+                {text.map.brushLabel}
+                <select
+                  value={brush ?? ""}
+                  onChange={(event) => setBrush(event.target.value === "" ? null : event.target.value)}
+                  className={`${fieldClass()} min-w-0 flex-1 py-2`}
+                >
+                  {regions.map((region) => (
+                    <option key={region.id} value={region.id}>
+                      {region.name}
+                    </option>
+                  ))}
+                  <option value="">{text.map.erase}</option>
+                </select>
+              </label>
+            }
           />
         </div>
       </div>
@@ -402,8 +422,12 @@ export function StateCoverageEditor({ stateId, regions, municipalities, capital,
           })}
         </section>
       )}
-      <section aria-labelledby="map-preview" className={`${cardClass()} flex flex-col gap-3`}>
-        <h3 id="map-preview" className="text-xl font-bold">
+      {/* No celular, o resumo e o Salvar ficam fixos embaixo, à vista enquanto se toca na lista. */}
+      <section
+        aria-labelledby="map-preview"
+        className={`${cardClass()} flex flex-col gap-3 max-lg:sticky max-lg:bottom-0 max-lg:z-10 max-lg:gap-2 max-lg:p-3`}
+      >
+        <h3 id="map-preview" className="text-xl font-bold max-lg:sr-only">
           {text.map.previewTitle}
         </h3>
         <p aria-live="polite">
@@ -430,7 +454,7 @@ export function StateCoverageEditor({ stateId, regions, municipalities, capital,
             {text.map.saved}
           </p>
         )}
-        <div className="flex flex-wrap gap-3">
+        <div className="grid grid-cols-2 gap-2 lg:flex lg:flex-wrap lg:gap-3">
           <button type="button" disabled={!canSave} onClick={save} className={buttonClass("primary", "lg")}>
             {text.map.save}
           </button>

@@ -2,8 +2,8 @@
 // Lista das áreas do mapa do estado (#541): a mesma divisão do mapa, em seções por região. Cada município é um chip com
 // o mesmo gesto do mapa (o pincel), a busca é uma só, e o lote move vários de uma vez. No celular é a tela principal.
 // Só apresentação e eventos: a pintura e o pedido ficam no editor e em `domain/`, e quem decide é o banco (R15).
-import { useState, type KeyboardEvent } from "react";
-import { areaSections, filterAreas, NO_REGION_SECTION, SPLIT_SECTION } from "../domain/area-list";
+import { useState, type KeyboardEvent, type ReactNode } from "react";
+import { areaSections, filterAreas, NO_REGION_SECTION, SPLIT_SECTION, type AreaRef } from "../domain/area-list";
 import type { Place } from "../domain/coverage";
 import { districtKey, municipalityKey, municipalityPaint, type Brush, type Paint } from "../domain/state-coverage";
 import { lookupOwn } from "@/lib/lookup-own";
@@ -29,18 +29,21 @@ type Props = Readonly<{
     municipality: (code: number) => void;
     district: (code: number) => void;
     move: (codes: readonly number[], target: Brush) => void;
+    /** O Enter da busca: aplica o pincel sem alternar (nunca tira a área). */
+    apply: (area: AreaRef) => void;
   }>;
+  /** O pincel do celular (um select compacto), fixo no alto, acima da busca. */
+  brushPicker: ReactNode;
 }>;
 
 const SWATCH = "inline-block h-3.5 w-3.5 shrink-0 rounded-full border border-line";
 const CHIP = "inline-flex min-h-target items-center gap-2 rounded-full border-2 px-3 py-1 text-base disabled:opacity-60";
 const fill = (text: string, count: number | string) => text.replace("{count}", String(count));
 
-export function StateAreaList({ regions, municipalities, capital, paint, brush, colors, people, term, onTerm, isLocked, text, on }: Props) {
+export function StateAreaList({ regions, municipalities, capital, paint, brush, colors, people, term, onTerm, isLocked, text, on, brushPicker }: Props) {
   const [opened, setOpened] = useState<Readonly<Record<string, boolean>>>({});
   const [isSelecting, setSelecting] = useState(false);
   const [selected, setSelected] = useState<ReadonlySet<number>>(new Set());
-  const [target, setTarget] = useState("");
   const [isCapitalOpen, setCapitalOpen] = useState(false);
 
   const isSearching = term.trim() !== "";
@@ -59,14 +62,17 @@ export function StateAreaList({ regions, municipalities, capital, paint, brush, 
     id === NO_REGION_SECTION ? text.noRegion : id === SPLIT_SECTION ? text.split : (regions.find((region) => region.id === id)?.name ?? id);
   const isCapitalExpanded = isCapitalOpen || (isSearching && !isCapitalFound && foundDistricts.length > 0);
 
-  // Enter na busca: o primeiro município achado, na ordem da tela; sem município, o primeiro distrito.
+  // Enter na busca: aplica o pincel ao primeiro município achado, na ordem da tela (sem município, ao primeiro distrito),
+  // e limpa a busca para o próximo nome. Nunca tira: errar o Enter não desfaz o que já estava certo.
   const onSearchKey = (event: KeyboardEvent<HTMLInputElement>) => {
     if (event.key !== "Enter" || !isSearching || isLocked) return;
     event.preventDefault();
     const first = sections.flatMap((section) => section.places).find((place) => found.includes(place));
-    if (first) return on.municipality(first.code);
     const district = foundDistricts[0];
-    if (district) on.district(district.code);
+    if (first) on.apply({ kind: "municipality", code: first.code });
+    else if (district) on.apply({ kind: "district", code: district.code });
+    else return;
+    onTerm("");
   };
   const toggleSelected = (code: number) => {
     const next = new Set(selected);
@@ -74,12 +80,12 @@ export function StateAreaList({ regions, municipalities, capital, paint, brush, 
     else next.add(code);
     setSelected(next);
   };
-  const move = () => {
-    on.move([...selected], target === "" ? null : target);
+  // O lote usa o pincel atual: um seletor só para a região, o mesmo do mapa e dos chips.
+  const applyToSelected = () => {
+    on.move([...selected], brush);
     setSelected(new Set());
   };
   const toggleSelecting = () => {
-    setTarget(brush ?? "");
     setSelecting(!isSelecting);
     setSelected(new Set());
   };
@@ -137,6 +143,7 @@ export function StateAreaList({ regions, municipalities, capital, paint, brush, 
         </h3>
         <p className="text-sm text-ink-muted">{text.listIntro}</p>
       </div>
+      {brushPicker}
       <label className="flex flex-col gap-1 font-semibold">
         {text.searchLabel}
         <input
@@ -163,19 +170,8 @@ export function StateAreaList({ regions, municipalities, capital, paint, brush, 
             <span aria-live="polite" className="font-semibold">
               {fill(text.selected, selected.size)}
             </span>
-            <label className="flex items-center gap-2">
-              {text.moveTo}
-              <select value={target} onChange={(event) => setTarget(event.target.value)} className={fieldClass()}>
-                <option value="">{text.noRegion}</option>
-                {regions.map((region) => (
-                  <option key={region.id} value={region.id}>
-                    {region.name}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <button type="button" disabled={selected.size === 0 || isLocked} onClick={move} className={buttonClass("primary", "md")}>
-              {text.move}
+            <button type="button" disabled={selected.size === 0 || isLocked} onClick={applyToSelected} className={buttonClass("primary", "md")}>
+              {text.apply.replace("{pincel}", sectionName(brushSection))}
             </button>
           </>
         )}

@@ -299,8 +299,8 @@ test.describe("regiões com o Supabase local", () => {
     await search.fill("Adamantina");
     await page.getByRole("button", { name: "Adamantina", exact: true }).click();
     await expect(page.getByText("2 selecionados")).toBeVisible();
-    await page.getByLabel("Mover para").selectOption({ label: regionName });
-    await page.getByRole("button", { name: "Mover", exact: true }).click();
+    // O lote usa o pincel atual (a região de teste): um seletor só.
+    await page.getByRole("button", { name: `Aplicar: ${regionName}` }).click();
     await page.getByRole("button", { name: "Terminar seleção" }).click();
     await search.fill("");
     await expect(page.getByRole("list", { name: regionName }).getByRole("button")).toHaveCount(2);
@@ -308,7 +308,13 @@ test.describe("regiões com o Supabase local", () => {
     await page.setViewportSize({ width: 390, height: 844 });
     await expect(page.getByRole("list", { name: regionName })).toBeVisible();
     await expect(map).toBeHidden();
-    await capture(page, "regioes-lista-celular");
+    // No celular: o pincel é um select compacto acima da busca, e o resumo e o Salvar ficam à vista, fixos embaixo.
+    await expect(page.getByRole("combobox", { name: "Pincel" })).toHaveValue(region);
+    await expect(page.getByRole("group", { name: "Pincel" })).toBeHidden();
+    await page.getByRole("button", { name: "Adamantina", exact: true }).scrollIntoViewIfNeeded();
+    await expect(save).toBeInViewport();
+    // Só a tela visível: é nela que o pincel (no alto) e o Salvar (embaixo) ficam fixos.
+    await capture(page, "regioes-lista-celular", false);
     await page.getByRole("button", { name: "Mapa", exact: true }).click();
     await expect(page.getByRole("button", { name: "Mapa", exact: true })).toHaveAttribute("aria-pressed", "true");
     await expect(map).toBeVisible();
@@ -330,6 +336,11 @@ test.describe("regiões com o Supabase local", () => {
     await brush(other).click();
     await other.getByLabel("Buscar município ou distrito").fill("Adamantina");
     await other.getByLabel("Buscar município ou distrito").press("Enter");
+    // Enter aplica e limpa a busca; de novo no mesmo município, não tira (só aplica o pincel).
+    await expect(other.getByLabel("Buscar município ou distrito")).toHaveValue("");
+    await other.getByLabel("Buscar município ou distrito").fill("Adamantina");
+    await other.getByLabel("Buscar município ou distrito").press("Enter");
+    await other.getByLabel("Buscar município ou distrito").fill("Adamantina");
     await expect(inRegion(other, "Adamantina")).toBeVisible();
     await other.getByRole("button", { name: "Salvar a divisão" }).click();
     await expect(other.getByRole("status").filter({ hasText: "Divisão salva." })).toBeVisible();
@@ -345,8 +356,8 @@ test.describe("regiões com o Supabase local", () => {
 });
 
 /** Captura anexada ao relatório do Playwright (as telas vão no PR, #541). */
-async function capture(page: Page, name: string): Promise<void> {
+async function capture(page: Page, name: string, fullPage = true): Promise<void> {
   const path = test.info().outputPath(`${name}.png`);
-  await page.screenshot({ path, fullPage: true });
+  await page.screenshot({ path, fullPage });
   await test.info().attach(name, { path, contentType: "image/png" });
 }
