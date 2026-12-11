@@ -74,6 +74,7 @@ export { municipalityNames, readCoordinationMenu } from "./server/coordination";
 export {
   grantRoleByEmail,
   readNames,
+  readPeople,
   readRoleGrantsScreen,
   revokeRoleAssignment,
   type RoleGrantsRow,

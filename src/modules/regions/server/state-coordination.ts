@@ -2,16 +2,16 @@
 // Só a coordenação nacional lê: para quem não é, a leitura devolve null antes de ler os estados (a RLS mostraria a um
 // gestor estadual os papéis do próprio estado; a tela é da nacional).
 // Tudo com o cliente do JWT de quem está logado (R14): a lista é o que a RLS devolve. Os nomes são decifrados aqui,
-// pelo mesmo `readNames` da tela de papéis (R13); nada de dado pessoal no log ou no erro (R11).
+// pelo `readPeople` do módulo de acesso (R13), com a UF de casa da mesma linha do perfil (S4); nada de dado pessoal no log ou no erro (R11).
 import "server-only";
 import { z } from "zod";
-import { readNames } from "@/modules/access";
+import { readPeople } from "@/modules/access";
 import { decryptField } from "@/server/crypto";
 import type { StateCoordination } from "../domain/state-coordination";
 import { rows } from "./regions";
 
 /** O cliente do JWT de quem está logado; basta o `from` (o mesmo tipo do `readNames`). */
-export type StateCoordinationClient = Parameters<typeof readNames>[0];
+export type StateCoordinationClient = Parameters<typeof readPeople>[0];
 
 const ownRows = z.array(z.object({ unit: z.object({ status: z.string(), type: z.object({ key: z.string() }) }) }));
 const stateRows = z.array(z.object({ id: z.string(), name: z.string(), state_code: z.string().regex(/^[A-Z]{2}$/) }));
@@ -64,7 +64,7 @@ export async function readStateCoordination(
     managerRows,
     "state_managers",
   );
-  const names = await readNames(
+  const people = await readPeople(
     client,
     managers.map((row) => row.profile_id),
     decrypt,
@@ -75,6 +75,19 @@ export async function readStateCoordination(
     name: state.name,
     coordinators: managers
       .filter((row) => row.unit_id === state.id)
-      .map((row) => ({ assignmentId: row.id, name: names.get(row.profile_id) ?? null, grantedAt: row.granted_at })),
+      .map((row) => {
+        const person = people.get(row.profile_id);
+        return { assignmentId: row.id, name: person?.name ?? null, grantedAt: row.granted_at, homeState: person?.homeState ?? null };
+      }),
   }));
+}
+
+/** S3: o uuid do formulário é um estado ativo (a unidade com sigla)? Região, equipe ou qualquer outra unidade: não. */
+export async function isActiveState(client: StateCoordinationClient, unitId: string): Promise<boolean> {
+  const found = await rows(
+    client.from("units").select("id").eq("id", z.guid().parse(unitId)).not("state_code", "is", null).eq("status", "active"),
+    z.array(z.object({ id: z.string() })),
+    "state_unit",
+  );
+  return found.length === 1;
 }

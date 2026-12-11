@@ -47,10 +47,11 @@ export {
   STATES_PATH,
   coordinationCounts,
   isStateCode,
+  livesOutside,
   parseStateCoordinatorRequest,
   parseStateRevokeRequest,
   statesHref,
   type StateCoordination,
 } from "./domain/state-coordination";
-export { readStateCoordination } from "./server/state-coordination";
+export { isActiveState, readStateCoordination } from "./server/state-coordination";
 export { StateCoordinationPicker, type StateCoordinationText, type StatePickerItem } from "./components/state-coordination-picker";

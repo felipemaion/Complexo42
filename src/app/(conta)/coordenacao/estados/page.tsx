@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import { instance } from "@config/instance";
 import { COORDINATION_PATH } from "@/modules/access";
 import { readCoordinationScopes } from "@/modules/navigation/server";
-import { BrazilMapSvg, StateCoordinationPicker, isStateCode, readStateCoordination, type StatePickerItem } from "@/modules/regions";
+import { BrazilMapSvg, StateCoordinationPicker, isStateCode, livesOutside, readStateCoordination, type StatePickerItem } from "@/modules/regions";
 import { noticeClass, PageShell } from "@/modules/ui";
 import { requireUserClient } from "@/server/auth/session";
 import { fill, shortDate } from "../casas/format";
@@ -33,6 +33,9 @@ export default async function StatesPage({ searchParams }: Readonly<{ searchPara
         name,
         since: fill(text.since, { data: shortDate(person.grantedAt) }),
         removeLabel: fill(text.removeLabel, { nome: name, estado: state.name }),
+        confirm: fill(text.confirmRemove, { nome: name, estado: state.name }),
+        // S4: só a UF que a RLS já mostrou junto com o nome; nenhuma leitura a mais.
+        outside: person.homeState && livesOutside(person.homeState, state.code) ? fill(text.livesOutside, { uf: person.homeState }) : null,
       };
     }),
   }));

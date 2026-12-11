@@ -30,12 +30,21 @@ test.describe("coordenação estadual com o Supabase local", () => {
   test.afterAll(async () => {
     // Os papéis dados pelo teste (pela tela ou pelo admin) saem revogados: o mapa não acumula coordenações de teste.
     for (const profile of created) {
-      await admin(`/rest/v1/role_assignments?profile_id=eq.${profile}&revoked_at=is.null`, {
+      // S5: a limpeza que falha não passa em silêncio (deixaria a nacional de teste ativa na raiz).
+      const response = await admin(`/rest/v1/role_assignments?profile_id=eq.${profile}&revoked_at=is.null`, {
         method: "PATCH",
         body: JSON.stringify({ revoked_at: new Date().toISOString() }),
       });
+      expect(response.ok).toBe(true);
     }
   });
+
+  /** Capturas para o PR e o relatório (desktop e celular), como no e2e/skills-ux-live.spec.ts. */
+  async function capture(page: Page, name: string): Promise<void> {
+    const path = test.info().outputPath(`${name}.png`);
+    await page.screenshot({ path, fullPage: true });
+    await test.info().attach(name, { path, contentType: "image/png" });
+  }
 
   async function openSession(browser: Browser, email: string): Promise<Page> {
     const link = await (await admin("/auth/v1/admin/generate_link", { method: "POST", body: JSON.stringify({ type: "magiclink", email }) })).json();
@@ -95,7 +104,9 @@ test.describe("coordenação estadual com o Supabase local", () => {
     const acre = page.getByRole("button", { name: /^Acre/ });
     await acre.click();
     await expect(acre).toHaveAttribute("aria-pressed", "true");
-    await expect(page.getByRole("heading", { name: "Acre", level: 2 })).toBeVisible();
+    // S2: o painel vem antes da lista no DOM; escolher pela lista leva o foco a ele e anuncia a escolha.
+    await expect(page.getByRole("heading", { name: "Acre", level: 2 })).toBeFocused();
+    await expect(page.locator("[aria-live='polite']").filter({ hasText: "Estado escolhido: Acre" })).toHaveCount(1);
 
     // O próprio e-mail: a explicação, sem chamar o banco.
     const email = page.getByLabel("Nomear pelo e-mail da pessoa");
@@ -114,9 +125,25 @@ test.describe("coordenação estadual com o Supabase local", () => {
 
     // O clique no mapa escolhe o mesmo estado que a lista.
     await page.locator("svg[data-map='brazil'] path[data-code='AC']").click({ force: true });
-    const remove = page.locator(`form:has(input[value="${assignment.id}"]) button`);
+    // S4: quem mora em SP e coordena o Acre aparece com a etiqueta (a UF vem da linha do perfil que a RLS já mostra).
+    await expect(page.getByText("Mora em outro estado (SP)")).toBeVisible();
+
+    // S1: Retirar só pergunta, na própria linha, quem perde o papel e em qual estado; Cancelar não retira nada.
+    const remove = page.getByRole("button", { name: /^Retirar .+ da coordenação de Acre$/ });
     await expect(remove).toBeVisible();
     await remove.click();
+    const question = page.getByRole("alert").filter({ hasText: "deixa de coordenar Acre" });
+    await expect(question).toBeVisible();
+    await capture(page, "estados-confirmar-desktop");
+    await page.setViewportSize({ width: 390, height: 844 });
+    const widths = await page.evaluate(() => ({ scroll: document.documentElement.scrollWidth, client: document.documentElement.clientWidth }));
+    expect(widths.scroll).toBeLessThanOrEqual(widths.client);
+    await capture(page, "estados-confirmar-celular");
+    await page.getByRole("button", { name: "Cancelar" }).click();
+    await expect(question).toHaveCount(0);
+    await expect(remove).toBeFocused();
+    await remove.click();
+    await page.getByRole("button", { name: "Confirmar retirada" }).click();
     await expect(page).toHaveURL(`${STATES}?uf=AC&retirado=1`);
     await expect(page.getByRole("status").filter({ hasText: "Coordenação retirada." })).toBeVisible();
     await expect(page.getByRole("heading", { name: "Acre", level: 2 })).toBeVisible();
