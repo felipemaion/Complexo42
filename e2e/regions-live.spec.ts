@@ -213,7 +213,7 @@ test.describe("regiões com o Supabase local", () => {
     await save.click();
     await expect(page.getByRole("alert").filter({ hasText: "A situação das equipes mudou desde a prévia." })).toBeVisible();
     await expect(save).toBeEnabled();
-    await expect(preview.getByRole("list", { name: "Moram na área (inclui quem está em equipe)" })).toContainText(new RegExp(`Região de teste ${stamp}: [1-9]`));
+    await expect(page.getByRole("list", { name: "Moram na área (inclui quem está em equipe)" })).toContainText(new RegExp(`Região de teste ${stamp}: [1-9]`));
     // Equipes de execuções anteriores também podem pedir decisão: ficam na primeira opção.
     for (const group of await preview.getByRole("radiogroup").all()) {
       if ((await group.getByRole("radio", { checked: true }).count()) === 0) await group.getByRole("radio").first().check();
@@ -232,6 +232,11 @@ test.describe("regiões com o Supabase local", () => {
     await capture(page, "regiao-areas-previa-desktop");
     await page.setViewportSize({ width: 390, height: 844 });
     await capture(page, "regiao-areas-previa-celular");
+    // No celular, a decisão e o Salvar cabem na primeira dobra logo depois da prévia (#574).
+    await preview.getByRole("heading", { name: "Prévia (nada foi salvo)" }).evaluate((el) => el.scrollIntoView({ block: "start" }));
+    await capture(page, "regiao-areas-previa-celular-dobra", false);
+    await expect(choice).toBeInViewport({ ratio: 1 });
+    await expect(save).toBeInViewport({ ratio: 1 });
     await page.setViewportSize({ width: 1280, height: 900 });
 
     await save.click();

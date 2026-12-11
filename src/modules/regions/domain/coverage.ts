@@ -59,6 +59,35 @@ export function searchPlaces<T extends Place>(places: readonly T[], term: string
   return places.filter((_, index) => words.every((word) => names[index]?.includes(word))).slice(0, limit);
 }
 
+/** Uma área de região hoje: o município inteiro (`district` nulo) ou um distrito dele. */
+export type AreaOwner = { unit: string; municipality: number; district: number | null };
+
+/**
+ * As outras regiões que perdem área se a região ficar com `request`: a mesma regra do banco ao gravar
+ * (`app.apply_region_coverage`): perde quem tem o município inteiro marcado, ou o distrito marcado (#574).
+ */
+export function losingRegions(owners: readonly AreaOwner[], regionId: string, request: Coverage): Set<string> {
+  const municipalities = new Set(request.municipalities);
+  const districts = new Set(request.districts);
+  const lost = owners.filter(
+    (area) => area.unit !== regionId && (area.district === null ? municipalities.has(area.municipality) : districts.has(area.district)),
+  );
+  return new Set(lost.map((area) => area.unit));
+}
+
+type AreaMembers = { unit: string; members: number };
+
+/**
+ * Quem mora na área: à vista, as unidades em `shown`, mesmo com zero (a região que fica vazia é a notícia); o resto vai
+ * para "Outras regiões", sem as linhas com zero.
+ */
+export function splitAreaMembers<T extends AreaMembers>(rows: readonly T[], shown: ReadonlySet<string>): { changing: T[]; others: T[] } {
+  return {
+    changing: rows.filter((row) => shown.has(row.unit)),
+    others: rows.filter((row) => !shown.has(row.unit) && row.members > 0),
+  };
+}
+
 /** O código do distrito começa pelo do município (sete dígitos + dois). */
 export const municipalityOfDistrict = (district: number): number => Math.floor(district / 100);
 

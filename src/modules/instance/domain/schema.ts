@@ -1078,6 +1078,7 @@ export const instanceConfigSchema = z.strictObject({
         saved: text,
         previewTitle: text,
         livesInArea: text,
+        otherRegions: text,
         membersMoved: text,
         membersToState: text,
         teamsMoved: text,

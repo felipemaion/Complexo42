@@ -4,15 +4,20 @@
 // Salvar grava o que a prévia mostrou: só habilita quando o pedido (áreas e decisões) é o da última prévia bem-sucedida.
 // Escolher uma decisão refaz a prévia, com debounce: escolhas seguidas viram uma chamada só (#536). Um Salvar recusado
 // limpa as decisões e refaz a prévia sozinho. Município inteiro e distritos dele não ficam marcados juntos (#536).
+// Prévia curta (#574): a decisão e o Salvar vêm antes de quem mora na área, e a lista mostra só as unidades que mudam
+// (esta região, as que perdem área e o estado), mesmo com zero; as outras ficam num <details> fechado, sem os zeros.
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import {
   coverageChanged,
   coverageRequestKey,
+  losingRegions,
   municipalityOfDistrict,
   searchPlaces,
+  splitAreaMembers,
   toggleDistrict,
   toggleMunicipality,
+  type AreaOwner,
   type MarkedAreas,
   type Coverage,
   type CoverageError,
@@ -30,6 +35,10 @@ type Props = {
   municipalities: Place[];
   initial: Coverage;
   coveredDistricts: Place[];
+  /** O estado da região: volta a ele quem sai da área, então ele sempre aparece entre as unidades que mudam. */
+  stateId: string;
+  /** De quem são hoje as áreas das regiões do estado: dá as regiões que perdem área no pedido (#574). */
+  owners: AreaOwner[];
   units: { id: string; name: string }[];
   text: RegionCoverageText;
   actions: {
@@ -42,7 +51,7 @@ type Props = {
 /** Quanto a prévia espera depois da última escolha de equipe: escolhas seguidas não refazem a realocação cada uma. */
 export const PREVIEW_DEBOUNCE_MS = 400;
 
-export function RegionCoverageForm({ regionId, municipalities, initial, coveredDistricts, units, text, actions }: Props) {
+export function RegionCoverageForm({ regionId, municipalities, initial, coveredDistricts, stateId, owners, units, text, actions }: Props) {
   const router = useRouter();
   const [baseline, setBaseline] = useState(initial);
   const [marked, setMarked] = useState<MarkedAreas>(() => ({
@@ -133,6 +142,8 @@ export function RegionCoverageForm({ regionId, municipalities, initial, coveredD
 
   const summary = result?.value.ok ? result.value : null;
   const isPreview = result?.kind === "preview";
+  const members = summary?.summary.region_members;
+  const lives = members ? splitAreaMembers(members, new Set([regionId, stateId, ...losingRegions(owners, regionId, current)])) : null;
   return (
     <div className="flex flex-col gap-4">
       <p className="text-lg">{text.intro}</p>
@@ -234,17 +245,6 @@ export function RegionCoverageForm({ regionId, municipalities, initial, coveredD
               </ul>
             </>
           )}
-          {/* Só a prévia traz quem mora em cada área: no Salvar, o banco não refaz essa conta (#536). */}
-          {summary.summary.region_members && (
-            <>
-              <h5 className="font-bold">{text.livesInArea}</h5>
-              <ul aria-label={text.livesInArea}>
-                {summary.summary.region_members.map((row) => (
-                  <li key={row.unit}>{`${unitName(row.unit)}: ${row.members}`}</li>
-                ))}
-              </ul>
-            </>
-          )}
           {isPreview && summary.summary.mixed_teams.length > 0 && (
             <fieldset className="flex flex-col gap-3">
               <legend className="font-bold">{text.mixedTitle}</legend>
@@ -280,6 +280,29 @@ export function RegionCoverageForm({ regionId, municipalities, initial, coveredD
           {text.save}
         </button>
       </div>
+      {/* Só a prévia traz quem mora em cada área: no Salvar, o banco não refaz essa conta (#536). */}
+      {lives && lives.changing.length + lives.others.length > 0 && (
+        <section className="flex flex-col gap-2" aria-label={text.livesInArea}>
+          <h5 className="font-bold">{text.livesInArea}</h5>
+          {lives.changing.length > 0 && (
+            <ul aria-label={text.livesInArea}>
+              {lives.changing.map((row) => (
+                <li key={row.unit}>{`${unitName(row.unit)}: ${row.members}`}</li>
+              ))}
+            </ul>
+          )}
+          {lives.others.length > 0 && (
+            <details>
+              <summary className="cursor-pointer font-semibold">{text.otherRegions}</summary>
+              <ul aria-label={text.otherRegions} className="pt-1">
+                {lives.others.map((row) => (
+                  <li key={row.unit}>{`${unitName(row.unit)}: ${row.members}`}</li>
+                ))}
+              </ul>
+            </details>
+          )}
+        </section>
+      )}
     </div>
   );
 }
