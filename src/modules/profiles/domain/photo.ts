@@ -31,8 +31,8 @@ export function detectPhotoType(bytes: Uint8Array): PhotoInputType | null {
   return null;
 }
 
-export const PHOTO_UPLOAD_PATH = "/perfil/foto";
-export const PHOTO_REMOVE_PATH = "/perfil/foto/remover";
+export const PHOTO_UPLOAD_PATH = "/conta/dados/foto";
+export const PHOTO_REMOVE_PATH = "/conta/dados/foto/remover";
 export const PHOTO_STATUS_PARAM = "foto";
 export const photoStatuses = ["ok", "removida", "tipo", "grande", "ilegivel", "limite", "erro"] as const;
 export type PhotoStatus = (typeof photoStatuses)[number];

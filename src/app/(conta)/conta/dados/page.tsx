@@ -30,7 +30,7 @@ export default async function ProfilePage({ searchParams }: Props) {
   const photoStatus = parsePhotoStatus((await searchParams)[PHOTO_STATUS_PARAM]);
   // Foto (#308): só consulta se a chave estiver ligada (desligada por padrão).
   const hasPhoto = text.photoEnabled && own !== null ? await hasOwnPhoto(client, user.id) : false;
-  // Senha opcional (ADR 0018): só para quem não entra pelo Google; a troca e a remoção ficam em /senha.
+  // Senha opcional (ADR 0018): só para quem não entra pelo Google; a troca e a remoção ficam em /conta/senha.
   const { data: authUser } = await client.auth.getUser();
   const offerPassword = !usesGoogleSignIn(authUser.user);
   // Habilidades (#406): só para quem já tem casa (o mesmo cliente da tela de escolha).
@@ -76,7 +76,7 @@ export default async function ProfilePage({ searchParams }: Props) {
             {instance.skills.viewTitle} ({skills.length})
           </h2>
           {skills.length === 0 ? <p className="text-lg text-ink-muted">{instance.skills.viewEmpty}</p> : <SkillChips skills={skills} />}
-          <Link href="/perfil/habilidades" className={buttonClass("secondary")}>
+          <Link href="/conta/habilidades" className={buttonClass("secondary")}>
             {instance.skills.editLink}
           </Link>
         </section>

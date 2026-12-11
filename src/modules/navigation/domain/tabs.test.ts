@@ -15,10 +15,10 @@ describe("activeTab", () => {
     expect(activeTab("/coordenacao/casas/resultados/casa-b")).toBe("coordination");
   });
 
-  it("as páginas da conta (perfil, senha) marcam a aba Conta", () => {
-    expect(activeTab("/perfil")).toBe("account");
-    expect(activeTab("/perfil/contato")).toBe("account");
-    expect(activeTab("/senha")).toBe("account");
+  it("a conta e as páginas dela marcam a aba Conta", () => {
+    expect(activeTab("/conta")).toBe("account");
+    expect(activeTab("/conta/dados")).toBe("account");
+    expect(activeTab("/conta/senha")).toBe("account");
   });
 
   it("não confunde prefixo de texto com seção, e ignora barra final e busca", () => {
@@ -61,7 +61,7 @@ describe("visibleTabs", () => {
       tasks: "/tarefas",
       house: "/casa",
       coordination: "/coordenacao",
-      account: "/perfil",
+      account: "/conta",
     });
   });
 });

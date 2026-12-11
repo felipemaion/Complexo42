@@ -6,7 +6,7 @@ import { getAuthConfig } from "@/server/auth/config";
 import { PROFILE_PATH } from "@/server/auth/routes";
 import { requireUserClient } from "@/server/auth/session";
 
-// Envio da foto do perfil (#308). POST do formulário de /perfil, atrás da chave `profile.photoEnabled`
+// Envio da foto do perfil (#308). POST do formulário de /conta/dados, atrás da chave `profile.photoEnabled`
 // (desligada por padrão: 404, como se a rota não existisse). Só do mesmo site; o corpo é limitado a
 // 2 MB (mais o envelope) ANTES de ler tudo; a imagem só existe em memória e vira miniatura no serviço.
 // A resposta é sempre um redirect (303) para o perfil com o resultado em `?foto=`. Nada da imagem em log (R11).

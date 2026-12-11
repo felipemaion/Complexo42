@@ -21,7 +21,7 @@ function upload(opts: { origin?: string | null; file?: Blob | null; headers?: Re
   const form = new FormData();
   if (opts.file !== null) form.set("photo", opts.file ?? new File([Uint8Array.of(0xff, 0xd8, 0xff, 1, 2, 3)], "eu.jpg", { type: "image/jpeg" }));
   const headers: Record<string, string> = { ...(opts.origin === null ? {} : { origin: opts.origin ?? ORIGIN }), ...opts.headers };
-  return new Request(`${ORIGIN}/perfil/foto`, { method: "POST", body: form, headers });
+  return new Request(`${ORIGIN}/conta/dados/foto`, { method: "POST", body: form, headers });
 }
 const locationOf = (response: Response) => new URL(response.headers.get("location") ?? "http://x/").search;
 
@@ -32,7 +32,7 @@ beforeEach(() => {
   requireUserClient.mockClear();
 });
 
-describe("POST /perfil/foto", () => {
+describe("POST /conta/dados/foto", () => {
   it("chave desligada (o padrão): 404, sem sessão, sem ler o corpo e sem chamar o serviço", async () => {
     state.enabled = false;
     const response = await POST(upload() as never);
@@ -51,7 +51,7 @@ describe("POST /perfil/foto", () => {
     const response = await POST(upload() as never);
     expect(response.status).toBe(303);
     expect(locationOf(response)).toBe("?foto=ok");
-    expect(new URL(response.headers.get("location")!).pathname).toBe("/perfil");
+    expect(new URL(response.headers.get("location")!).pathname).toBe("/conta/dados");
     expect(response.headers.get("cache-control")).toBe("private, no-store");
     const sent = savePhoto.mock.calls[0]![2] as Uint8Array;
     expect([...sent]).toEqual([0xff, 0xd8, 0xff, 1, 2, 3]);
@@ -90,7 +90,7 @@ describe("POST /perfil/foto", () => {
         controller.enqueue(new Uint8Array(256 * 1024));
       },
     });
-    const request = new Request(`${ORIGIN}/perfil/foto`, {
+    const request = new Request(`${ORIGIN}/conta/dados/foto`, {
       method: "POST",
       body,
       headers: { origin: ORIGIN, "content-type": "multipart/form-data; boundary=x" },

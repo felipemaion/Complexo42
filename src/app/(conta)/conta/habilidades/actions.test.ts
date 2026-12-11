@@ -34,30 +34,30 @@ beforeEach(() => {
 
 describe("saveSkillsAction", () => {
   it("exige a sessão e manda os ids marcados", async () => {
-    await expect(saveSkillsAction(form([["habilidade", "a"], ["habilidade", "b"]]))).rejects.toThrow("REDIRECT:/perfil/habilidades?salvo=1");
+    await expect(saveSkillsAction(form([["habilidade", "a"], ["habilidade", "b"]]))).rejects.toThrow("REDIRECT:/conta/habilidades?salvo=1");
     expect(requireUserClient).toHaveBeenCalled();
     expect(setMySkills).toHaveBeenCalledWith(client, { skillIds: ["a", "b"] });
   });
 
   it("sem nada marcado, limpa (lista vazia)", async () => {
-    await expect(saveSkillsAction(form([]))).rejects.toThrow("REDIRECT:/perfil/habilidades?salvo=1");
+    await expect(saveSkillsAction(form([]))).rejects.toThrow("REDIRECT:/conta/habilidades?salvo=1");
     expect(setMySkills).toHaveBeenCalledWith(client, { skillIds: [] });
   });
 
   it("recusa do banco volta com o motivo", async () => {
     setMySkills.mockResolvedValueOnce({ ok: false, error: "limit" } as never);
-    await expect(saveSkillsAction(form([["habilidade", "a"]]))).rejects.toThrow("REDIRECT:/perfil/habilidades?erro=limit");
+    await expect(saveSkillsAction(form([["habilidade", "a"]]))).rejects.toThrow("REDIRECT:/conta/habilidades?erro=limit");
   });
 });
 
 describe("suggestSkillAction", () => {
   it("manda o nome digitado e volta com o aviso", async () => {
-    await expect(suggestSkillAction(form([["nome", "Teatro de rua"]]))).rejects.toThrow("REDIRECT:/perfil/habilidades?sugerida=1");
+    await expect(suggestSkillAction(form([["nome", "Teatro de rua"]]))).rejects.toThrow("REDIRECT:/conta/habilidades?sugerida=1");
     expect(suggestSkill).toHaveBeenCalledWith(client, { name: "Teatro de rua" });
   });
 
   it("recusa com o motivo (limite, já existe...)", async () => {
     suggestSkill.mockResolvedValueOnce({ ok: false, error: "exists" } as never);
-    await expect(suggestSkillAction(form([["nome", "Teatro"]]))).rejects.toThrow("REDIRECT:/perfil/habilidades?erro=exists");
+    await expect(suggestSkillAction(form([["nome", "Teatro"]]))).rejects.toThrow("REDIRECT:/conta/habilidades?erro=exists");
   });
 });

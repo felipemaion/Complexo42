@@ -24,8 +24,8 @@ const DB_CONTAINER = process.env.E2E_LIVE_DB_CONTAINER;
 const LIVE = Boolean(API && SERVICE_KEY);
 
 test("sem sessão, a página da exclusão manda para o login", async ({ page, baseURL }) => {
-  await page.goto("/excluir-conta");
-  await expect(page).toHaveURL(`${baseURL}/entrar?next=%2Fexcluir-conta`);
+  await page.goto("/conta/excluir");
+  await expect(page).toHaveURL(`${baseURL}/entrar?next=%2Fconta%2Fexcluir`);
 });
 
 test("a despedida é pública e só tem texto fixo", async ({ page }) => {
@@ -60,7 +60,7 @@ test.describe("exclusão com o Supabase local", () => {
     await page.goto(`/auth/confirmar?token_hash=${link.hashed_token}&type=${link.verification_type}`);
     await page.getByRole("button", { name: "Entrar" }).click();
     await acceptTermIfAsked(page);
-    await expect(page).toHaveURL(`${baseURL}/perfil`);
+    await expect(page).toHaveURL(`${baseURL}/conta/dados`);
     await page.getByLabel("Seu nome").fill(person.name);
     await page.getByLabel("Seu WhatsApp, com DDD").fill(person.phone);
     await chooseCity(page, person.city);
@@ -87,20 +87,20 @@ test.describe("exclusão com o Supabase local", () => {
     ]);
   }
 
-  test("A exclui a conta pela página inicial; B continua", async ({ browser, baseURL }) => {
+  test("A exclui a conta pela página Conta; B continua", async ({ browser, baseURL }) => {
     test.setTimeout(120_000);
     const a = await signUp(browser, baseURL!, "a", true);
     const b = await signUp(browser, baseURL!, "b", true);
 
-    await a.goto("/inicio");
-    await a.getByRole("link", { name: "Excluir minha conta" }).click();
-    await expect(a).toHaveURL(`${baseURL}/excluir-conta`);
+    await a.goto("/conta");
+    await a.getByRole("main").getByRole("link", { name: "Excluir minha conta" }).click();
+    await expect(a).toHaveURL(`${baseURL}/conta/excluir`);
     await expect(a.getByTestId("delete-account-warnings")).toContainText("Não dá para desfazer");
 
     // Palavra errada: nada é apagado.
     await a.getByLabel(/escreva EXCLUIR/).fill("talvez");
     await a.getByRole("button", { name: "Excluir minha conta para sempre" }).click();
-    await expect(a).toHaveURL(`${baseURL}/excluir-conta?erro=confirmacao`);
+    await expect(a).toHaveURL(`${baseURL}/conta/excluir?erro=confirmacao`);
     await expect(a.getByRole("main").getByRole("alert")).toContainText("Escreva EXCLUIR");
     expect(await rows(`profiles?id=eq.${ids.a}&select=id`)).toHaveLength(1);
 
@@ -124,7 +124,7 @@ test.describe("exclusão com o Supabase local", () => {
     test.setTimeout(60_000);
     const w = await signUp(browser, baseURL!, "w", false);
     await w.getByRole("link", { name: "Excluir minha conta" }).click();
-    await expect(w).toHaveURL(`${baseURL}/excluir-conta`);
+    await expect(w).toHaveURL(`${baseURL}/conta/excluir`);
     await w.getByLabel(/escreva EXCLUIR/).fill("EXCLUIR");
     await w.getByRole("button", { name: "Excluir minha conta para sempre" }).click();
     await expect(w).toHaveURL(`${baseURL}/conta-excluida`);

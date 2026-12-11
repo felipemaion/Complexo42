@@ -69,7 +69,7 @@ export type ViewContactState =
 export type ContactView = { viewerName: string | null; kind: ContactKind; viewedAt: string };
 
 /** Tela "Quem vê meu contato". */
-export const CONTACT_VISIBILITY_PATH = "/perfil/contato";
+export const CONTACT_VISIBILITY_PATH = "/conta/contato";
 /** Parâmetro da tela que diz como foi a última gravação. */
 export const CONTACT_VISIBILITY_STATUS_PARAM = "escolha";
 export const contactVisibilityStatuses = ["salva", "erro"] as const;

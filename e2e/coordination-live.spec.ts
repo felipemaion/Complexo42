@@ -54,7 +54,7 @@ test.describe("coordenação com o Supabase local", () => {
     const person = { email: uniqueEmail(`espera.${tag}`), name: `Pessoa Espera ${tag.toUpperCase()} ${run}` };
     const { page, id } = await openSession(browser, person.email);
     await acceptTermIfAsked(page);
-    await expect(page).toHaveURL(`${baseURL}/perfil`);
+    await expect(page).toHaveURL(`${baseURL}/conta/dados`);
     await page.getByLabel("Seu nome").fill(person.name);
     await page.getByLabel("Seu WhatsApp, com DDD").fill(uniquePhone());
     await chooseCity(page, "São Paulo");

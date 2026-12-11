@@ -262,7 +262,7 @@ linha vale `none` (só a coordenação). Só o titular lê (RLS) e só ele grava
   nome cifrado de quem viu. O id de quem viu vem junto porque é o AAD da decifragem; o servidor
   decifra e a tela e o arquivo mostram só o nome. Limite conhecido: quem chama a RPC direto vê
   o id (aceito: a pessoa já tem o direito de saber quem viu). Tela "Quem vê meu contato"
-  (`/perfil/contato`).
+  (`/conta/contato`).
 
 ### `municipalities` e `districts` (referência pública, só leitura)
 `municipalities`: `code` (IBGE, 7 dígitos), `name`, `state_code`, `metro_region` (ex.: `rmsp`).
@@ -362,7 +362,7 @@ servidor chama **antes** de converter: até a imagem pesada ou quebrada consome 
 própria linha; todo membro ativo lê a de perfil ativo (`app.can_view_photo`); ninguém mais. A leitura é só pela
 rota `/foto/<id>` do servidor, com o JWT de quem pede (R14): decifra e devolve `image/webp` com
 `Cache-Control: private, no-store` e `X-Robots-Tag: noindex`; sem permissão responde 404, igual a "sem foto".
-Com `profile.photoEnabled` em `false`, o envio (`/perfil/foto`), a remoção e a leitura (`/foto/<id>`) respondem 404: nada de foto em lugar nenhum. Vai no arquivo de
+Com `profile.photoEnabled` em `false`, o envio (`/conta/dados/foto`), a remoção e a leitura (`/foto/<id>`) respondem 404: nada de foto em lugar nenhum. Vai no arquivo de
 exportação (`foto`, base64) e some com a conta (cascata).
 
 ### `unit_types`, `units` e `unit_members` (ADR 0005)
@@ -566,7 +566,7 @@ versão vigente** (`app.current_consent_version()`, definida por migration; vers
 nova + texto novo em `config/consent.ts`, e um teste confere que os dois batem) e registra
 `consent_accepted` no `audit_log`. RLS: a pessoa lê só os seus; nenhum INSERT, UPDATE ou DELETE
 pela API. `save_own_profile` recusa (42501) quem não aceitou a vigente; `requireUser` manda para
-`/termo`. `/termo`, `/meus-dados` e `/excluir-conta` funcionam sem aceite (direitos do titular).
+`/termo`. `/termo`, `/meus-dados` e `/conta/excluir` funcionam sem aceite (direitos do titular).
 A exportação inclui os aceites; a exclusão da conta os apaga em cascata.
 **Perfil anterior a esta tabela** (criado antes da migration do #11, sem linha aqui) passa pelo termo uma vez no próximo acesso; o aceite então grava a linha e atualiza o espelho. O seed local (`npm run db:seed-profiles`) grava o aceite fictício da versão vigente, lida de `config/consent.ts`.
 
@@ -737,7 +737,7 @@ limite e grava `skill_suggestion_decided` no `audit_log` (ator e alvo, sem o tex
 sem quem sugeriu.
 
 "Baixar meus dados" traz as habilidades (nome e grupo) e as sugestões da pessoa (nome, estado e datas); a
-exclusão da conta apaga as duas (cascade). A tela da pessoa é `/perfil/habilidades` (busca e marcação múltipla,
+exclusão da conta apaga as duas (cascade). A tela da pessoa é `/conta/habilidades` (busca e marcação múltipla,
 "x de 10", "Sugerir habilidade"); a fila é `/coordenacao/habilidades` (só a nacional).
 
 **Gestão do catálogo (#25).** `skills` é só de leitura pela API; só a coordenação nacional escreve, por funções que
@@ -983,8 +983,8 @@ decifra (ADR 0003) e acrescenta o e-mail de login, lido da sessão.
   conteúdo nunca vai para log (R11).
 
 ### "Excluir minha conta" (#18, LGPD art. 18, VI)
-A pessoa exclui a própria conta pelo link da página inicial (ou da tela de espera), em
-`/excluir-conta`. A exclusão é **real e imediata**: não há "conta desativada".
+A pessoa exclui a própria conta pelo link da área Conta (ou da tela de espera), em
+`/conta/excluir`. A exclusão é **real e imediata**: não há "conta desativada".
 
 - **Quem:** qualquer pessoa com sessão, inclusive quem está na espera ou ainda não preencheu o
   perfil. A página fica fora do portão de acesso de propósito. Quem está `blocked` perde a

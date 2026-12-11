@@ -18,8 +18,8 @@ const SERVICE_KEY = process.env.E2E_LIVE_SERVICE_KEY;
 const LIVE = Boolean(API && ANON_KEY && SERVICE_KEY);
 
 test("sem sessão, o formulário com as redes manda para o login", async ({ page }) => {
-  await page.goto("/perfil");
-  await expect(page).toHaveURL(/\/entrar\?next=%2Fperfil$/);
+  await page.goto("/conta/dados");
+  await expect(page).toHaveURL(/\/entrar\?next=%2Fconta%2Fdados$/);
 });
 
 test.describe("redes sociais com o Supabase local", () => {
@@ -53,7 +53,7 @@ test.describe("redes sociais com o Supabase local", () => {
   test("cadastro com links: javascript: recusado na caixa certa; links cifrados no banco", async ({ browser, baseURL }) => {
     page = await signIn(browser);
     await acceptTermIfAsked(page);
-    await expect(page).toHaveURL(`${baseURL}/perfil`);
+    await expect(page).toHaveURL(`${baseURL}/conta/dados`);
     await page.getByLabel("Seu nome").fill("Pessoa Redes");
     await page.getByLabel("Seu WhatsApp, com DDD").fill(phone);
     await chooseCity(page, "Osasco");
@@ -133,7 +133,7 @@ test.describe("redes sociais com o Supabase local", () => {
   });
 
   test("mudar só o nome mantém os links; tirar um link e o limite de 5", async ({ baseURL }) => {
-    await page.goto("/perfil");
+    await page.goto("/conta/dados");
     await expect(page.getByLabel("Link 1", { exact: true })).toHaveValue("https://instagram.com/pessoa.redes");
     await expect(page.getByLabel("Link 2", { exact: true })).toHaveValue("https://www.youtube.com/@pessoa.redes");
     // Formação e atividade voltam preenchidas (decifradas no servidor) e sobrevivem a salvar só o nome.
@@ -143,13 +143,13 @@ test.describe("redes sociais com o Supabase local", () => {
     await page.getByLabel("Seu nome").fill("Pessoa Redes Nova");
     await page.getByRole("button", { name: "Salvar meus dados" }).click();
     await expect(page).toHaveURL(`${baseURL}/inicio?salvo=1`);
-    await page.goto("/perfil");
+    await page.goto("/conta/dados");
     await expect(page.getByLabel("Sua atividade profissional (se quiser)")).toHaveValue("Professora de matemática");
     // Nível "Prefiro não dizer" apaga de propósito: o "qual?" some junto (só vale em superior e pós).
     await page.getByLabel("Sua formação (o nível mais alto)").selectOption({ label: "Prefiro não dizer" });
     await page.getByRole("button", { name: "Salvar meus dados" }).click();
     await expect(page).toHaveURL(`${baseURL}/inicio?salvo=1`);
-    await page.goto("/perfil");
+    await page.goto("/conta/dados");
     await expect(page.getByLabel("Sua formação (o nível mais alto)")).toHaveValue("");
     await expect(page.getByLabel("Qual curso ou área? (se quiser)")).toHaveValue("");
     await expect(page.getByLabel("Sua atividade profissional (se quiser)")).toHaveValue("Professora de matemática");
@@ -157,7 +157,7 @@ test.describe("redes sociais com o Supabase local", () => {
     await expect(page.getByRole("list", { name: "Suas redes sociais" }).getByRole("link")).toHaveCount(2);
 
     // Até 5 caixas: depois da 5ª, o botão de pôr mais some.
-    await page.goto("/perfil");
+    await page.goto("/conta/dados");
     const add = page.getByRole("button", { name: "Pôr mais um link" });
     for (const n of [3, 4, 5]) {
       await add.click();

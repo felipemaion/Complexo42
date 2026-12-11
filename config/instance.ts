@@ -160,7 +160,7 @@ export const instance = parseInstanceConfig({
     title: "Seus dados",
     intro: "Preencha os campos abaixo e toque em salvar. Seu nome, seu WhatsApp e suas redes ficam guardados de forma protegida.",
     nameLabel: "Seu nome completo",
-    completeNameNotice: "Complete seu nome com o sobrenome. Toque em \"Ver ou mudar meus dados\" para ajustar; o resto do app continua liberado.",
+    completeNameNotice: "Complete seu nome com o sobrenome em Conta, \"Ver ou mudar meus dados\". O resto do app continua liberado.",
     nameHint: "Nome e sobrenome, como você é conhecido. Exemplo: Maria Souza. Até 80 letras.",
     whatsappLabel: "Seu WhatsApp, com DDD",
     whatsappHint: "Só números de celular. Exemplo: (11) 91234-5678",
@@ -263,7 +263,7 @@ export const instance = parseInstanceConfig({
     title: "Excluir minha conta",
     warnings: [
       "Vamos apagar a sua conta e tudo o que guardamos sobre você: nome, WhatsApp, redes, cidade, equipe, casa e papéis.",
-      "Não dá para desfazer. Se quiser uma cópia dos seus dados, baixe antes na página inicial.",
+      "Não dá para desfazer. Se quiser uma cópia dos seus dados, baixe antes em Conta, no termo aceito.",
       "Fica só uma contagem anônima das atividades, sem nada que identifique você. As cópias de segurança são apagadas sozinhas em até 35 dias.",
     ],
     reauthMessage:
@@ -279,6 +279,14 @@ export const instance = parseInstanceConfig({
     goodbyeMessage:
       "Apagamos a sua conta e os seus dados. Obrigado por ter participado. Se quiser voltar um dia, é só se cadastrar de novo.",
     goodbyeLink: "Ir para a página inicial",
+  },
+  // A área da conta (#540): tudo o que é configuração da própria pessoa, numa lista sem nada escondido.
+  account: {
+    title: "Sua conta",
+    groups: { data: "Seus dados", privacy: "Privacidade", security: "Segurança", term: "Termo e dados", exit: "Sair e excluir" },
+    termLink: "Ler o termo e baixar meus dados",
+    termTitle: "Termo aceito",
+    termIntro: "Este é o termo que você aceitou para usar a plataforma. Você pode baixar seus dados ou excluir sua conta quando quiser.",
   },
   // "Quem vê meu contato" (#119, ADR 0010): a escolha de cada pessoa e a lista de quem viu.
   contactVisibility: {
@@ -1262,9 +1270,9 @@ export const instance = parseInstanceConfig({
       map: {
         title: "Mapa das regiões",
         intro:
-          "Escolha a região no pincel e clique nos municípios para pintar. Clicar de novo com a mesma cor tira a região. A contagem muda na hora; nada é gravado até você salvar.",
+          "Escolha a região no pincel e clique nos municípios para pintar. Clicar de novo com a mesma cor tira a região; o pincel \"Sem região\" devolve a área à coordenação estadual. A contagem muda na hora; nada é gravado até você salvar.",
         brushLabel: "Pincel",
-        erase: "Apagar",
+        erase: "Sem região",
         zoomIn: "Aproximar o mapa",
         zoomOut: "Afastar o mapa",
         zoomReset: "Ver o mapa inteiro",
@@ -1272,21 +1280,30 @@ export const instance = parseInstanceConfig({
         capitalView: "Capital por distrito",
         backToState: "Voltar aos municípios",
         paintCapital: "Pintar a capital inteira",
-        splitCapital: "Dividir por distrito",
         stateHint:
-          "Clique num município para pintar com a região do pincel. Clique na capital para dividir por distrito. Os municípios pequenos ficam mais fáceis com o zoom ou pela lista abaixo.",
+          "Clique num município para pintar com a região do pincel. Clique na capital para dividir por distrito. Os municípios pequenos ficam mais fáceis com o zoom ou pela lista.",
         capitalHint: "Clique num distrito para pintar com a região do pincel. Clicar de novo na mesma cor tira a região.",
-        legendTitle: "Regiões",
-        people: "pessoas",
+        people: "Pessoas: {count}",
         inPreview: "na prévia",
         unassigned: "Sem região: fica com a coordenação estadual",
         split: "dividido por distrito",
         noRegion: "Sem região",
         outdated:
           "Outra pessoa, ou outra aba, mudou as áreas deste estado enquanto você editava. Nada foi salvo: o mapa foi recarregado com a divisão atual. Refaça a sua mudança.",
-        listTitle: "Lista das áreas",
-        listIntro: "A mesma divisão do mapa, para teclado e leitor de tela. Mudar aqui muda o mapa, e vice-versa.",
-        searchLabel: "Buscar área",
+        listTitle: "Áreas por região",
+        listIntro: "Toque num município para pôr na região do pincel; tocar de novo tira. É a mesma divisão do mapa.",
+        searchLabel: "Buscar município ou distrito",
+        searchHint: "Enter põe o primeiro achado na região do pincel (nunca tira) e limpa a busca. Os achados ficam contornados no mapa.",
+        found: "Áreas achadas: {count}.",
+        municipalities: "Municípios: {count}",
+        districts: "Distritos",
+        selectMany: "Selecionar vários",
+        selectDone: "Terminar seleção",
+        selected: "{count} selecionados",
+        apply: "Aplicar: {pincel}",
+        viewLabel: "Ver",
+        listTab: "Lista",
+        mapTab: "Mapa",
         noMatch: "Nenhuma área com esse nome.",
         previewTitle: "Prévia antes de salvar",
         previewing: "Calculando a prévia…",

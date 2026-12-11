@@ -2,8 +2,10 @@
 
 export const LOGIN_PATH = "/entrar";
 export const HOME_PATH = "/inicio";
+/** A área da conta (#540): a lista de tudo o que é configuração da própria pessoa. */
+export const ACCOUNT_PATH = "/conta";
 /** Formulário do perfil (#12): quem ainda não tem perfil vai para cá a partir da página inicial. */
-export const PROFILE_PATH = "/perfil";
+export const PROFILE_PATH = `${ACCOUNT_PATH}/dados`;
 /** "Minhas tarefas" (#431). */
 export const TASKS_PATH = "/tarefas";
 export const teamWorkPath = (teamId: string): string => `${TASKS_PATH}/equipes/${teamId}`;
@@ -17,7 +19,7 @@ export const CALLBACK_PATH = "/auth/callback";
 /** Início do login com Google: um GET que termina em redirect para o /auth/v1/authorize (navegação real). */
 export const GOOGLE_PATH = "/auth/google";
 /** Criar, trocar ou remover a senha (ADR 0018). Exige sessão: o link de recuperação termina aqui. */
-export const PASSWORD_PATH = "/senha";
+export const PASSWORD_PATH = `${ACCOUNT_PATH}/senha`;
 /** Página intermediária do link mágico: o GET só mostra o botão; o login é um POST. */
 export const CONFIRM_PATH = "/auth/confirmar";
 /** Depois do primeiro dos dois links da troca de e-mail (#450). */

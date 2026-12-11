@@ -6,18 +6,17 @@ import { COORDINATION_PATH, readCoordinationMenu } from "@/modules/access";
 import { coordinationViewDeps, NewsSection, OwnHouse, readMemberTotems, readNewsFeed, readOwnHouseCard, sessionHouseClient } from "@/modules/houses";
 import { totemName } from "@/modules/questionnaire";
 import { log } from "@/server/log";
-import { DELETE_ACCOUNT_PATH, MY_DATA_PATH, MY_DATA_STATUS_PARAM, parseMyDataStatus } from "@/modules/privacy";
-import { CONTACT_VISIBILITY_PATH, firstName, loadOwnProfile, needsFullNameNotice, SocialLinkList } from "@/modules/profiles";
-import { PASSWORD_PATH, PROFILE_PATH, TASKS_PATH } from "@/server/auth/routes";
+import { firstName, loadOwnProfile, needsFullNameNotice, SocialLinkList } from "@/modules/profiles";
+import { PROFILE_PATH, TASKS_PATH } from "@/server/auth/routes";
 import { requireUserClient } from "@/server/auth/session";
-import { buttonClass, cardClass, noticeClass, PageShell, textLinkClass } from "@/modules/ui";
+import { buttonClass, cardClass, noticeClass, PageShell } from "@/modules/ui";
 
 export const metadata: Metadata = { title: instance.auth.signedInTitle };
 
 type Props = { searchParams: Promise<Record<string, string | string[] | undefined>> };
 
-// Página inicial de quem entrou (#9). Sem perfil ainda, vai direto para o formulário (#12). O
-// e-mail aparece só mascarado (cabeçalho e aqui), nunca inteiro.
+// Página inicial de quem entrou (#9): o dia a dia. A configuração da conta fica na aba Conta (#540). Sem perfil
+// ainda, vai direto para o formulário (#12). O e-mail aparece só mascarado (cabeçalho e aqui), nunca inteiro.
 export default async function SignedInHome({ searchParams }: Props) {
   // A página também confere (o layout e a página renderizam em paralelo); `cache` evita repetir.
   const { user, client } = await requireUserClient();
@@ -25,7 +24,6 @@ export default async function SignedInHome({ searchParams }: Props) {
   if (!own) redirect(PROFILE_PATH);
   const [params, coordination] = await Promise.all([searchParams, readCoordinationMenu(client, user.id)]);
   const saved = params.salvo === "1";
-  const myDataStatus = parseMyDataStatus(params[MY_DATA_STATUS_PARAM]);
   const text = instance.auth;
   const deps = coordinationViewDeps();
   const houseClient = await sessionHouseClient();
@@ -88,20 +86,9 @@ export default async function SignedInHome({ searchParams }: Props) {
           )}
         </div>
         <div className={cardClass()}>
-          <Link href={PROFILE_PATH} className={action}>
-            {instance.profile.editLink}
-          </Link>
           {/* Tarefas das equipes (#431). */}
           <Link href={TASKS_PATH} className={action}>
             {instance.teamWork.title}
-          </Link>
-          {/* Quem vê meu contato (#119, ADR 0010). */}
-          <Link href={CONTACT_VISIBILITY_PATH} className={action}>
-            {instance.contactVisibility.homeLink}
-          </Link>
-          {/* Habilidades (#15): o que a pessoa faz no dia a dia, sem nível, até 10. */}
-          <Link href="/perfil/habilidades" className={action}>
-            {instance.skills.homeLink}
           </Link>
           {/* Medalhas do perfil público (#305): quais aparecem e em que ordem. */}
           <Link href="/perfil/medalhas" className={action}>
@@ -110,10 +97,6 @@ export default async function SignedInHome({ searchParams }: Props) {
           {/* Participação anterior no programa (#397): opcional, a coordenação nacional confirma. */}
           <Link href="/perfil/participacao" className={action}>
             {instance.academy.homeLink}
-          </Link>
-          {/* Senha opcional para entrar sem e-mail (ADR 0018). */}
-          <Link href={PASSWORD_PATH} className={action}>
-            {instance.password.homeLink}
           </Link>
           {/* Escolha da casa de formação (#76). */}
           <Link href="/casa" className={action}>
@@ -125,24 +108,6 @@ export default async function SignedInHome({ searchParams }: Props) {
               {instance.coordination.homeLink}
             </Link>
           )}
-          {/* "Baixar meus dados" (#20): POST para o servidor montar o arquivo; nada no navegador. */}
-          <form method="post" action={MY_DATA_PATH} className="flex flex-col gap-2 border-t border-line pt-4">
-            {myDataStatus && (
-              <p role="alert" className={noticeClass("error")}>
-                {myDataStatus === "limite" ? instance.myData.rateLimited : instance.myData.failed}
-              </p>
-            )}
-            <button type="submit" aria-describedby="my-data-hint" className={action}>
-              {instance.myData.downloadButton}
-            </button>
-            <p id="my-data-hint" className="text-base text-ink-muted">
-              {instance.myData.downloadHint}
-            </p>
-          </form>
-          {/* "Excluir minha conta" (#18): a página tem o aviso e a confirmação; nada é apagado aqui. */}
-          <Link href={DELETE_ACCOUNT_PATH} className={textLinkClass()}>
-            {instance.deleteAccount.homeLink}
-          </Link>
         </div>
       </div>
     </PageShell>
