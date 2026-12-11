@@ -2,6 +2,7 @@ export { AccountNav, PageTrail } from "./components/account-nav";
 export { parentPath } from "./domain/parent-path";
 export {
   coordinationEntry,
+  isScopeScreenPath,
   screenAt,
   screenCommands,
   type CoordinationCommand,

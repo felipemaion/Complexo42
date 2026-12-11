@@ -293,6 +293,7 @@ const valid = {
     homeLink: "Ir para o início",
     reference: "Código do erro: {code}",
   },
+  notFoundPage: { title: "t", text: "t", coordinationText: "t" },
   teamWork: {
     title: "Minhas tarefas",
     mineEmpty: "Você não tem tarefas agora.",

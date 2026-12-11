@@ -1,6 +1,6 @@
 import { instance } from "@config/instance";
 import { AppLogo } from "@/modules/houses/components/house-shield";
-import { AccountNav, hasCoordinationTab, PageTrail, visibleTabs } from "@/modules/navigation";
+import { AccountNav, coordinationEntry, hasCoordinationTab, PageTrail, visibleTabs } from "@/modules/navigation";
 import { readCoordinationScopes, trailLabels } from "@/modules/navigation/server";
 import { buttonClass, pageContainerClass } from "@/modules/ui";
 import { signOut } from "@/server/auth/actions";
@@ -16,7 +16,9 @@ export default async function AccountLayout({ children }: Readonly<{ children: R
   // Sem casa a pessoa só vê a tela da casa: as abas e a trilha não levam a lugar nenhum (ADR 0017).
   const hasHouse = (await pendingHouseRedirect()) === null;
   // A aba Coordenação só com papel; falha na leitura esconde a aba (falha fechada). Só conforto (R15).
-  const tabs = hasHouse ? visibleTabs({ hasCoordination: hasCoordinationTab(await readCoordinationScopes(client, user.id)) }) : [];
+  const scopes = hasHouse ? await readCoordinationScopes(client, user.id) : null;
+  const tabs = hasHouse ? visibleTabs({ hasCoordination: hasCoordinationTab(scopes) }) : [];
+  const singleScope = coordinationEntry(scopes).kind === "direct";
   const text = instance.auth;
   return (
     <>
@@ -41,7 +43,7 @@ export default async function AccountLayout({ children }: Readonly<{ children: R
           {hasHouse && <AccountNav tabs={tabs} labels={{ nav: text.navLabel, tabs: text.navTabs }} />}
         </div>
       </header>
-      {hasHouse && <PageTrail label={text.navTrail} pageLabels={trailLabels} className={pageContainerClass("wide")} />}
+      {hasHouse && <PageTrail label={text.navTrail} pageLabels={trailLabels} hideOnScopeScreens={singleScope} className={pageContainerClass("wide")} />}
       {children}
     </>
   );

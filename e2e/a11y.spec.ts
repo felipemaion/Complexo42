@@ -80,6 +80,17 @@ test.describe("páginas logadas com o Supabase local", () => {
     await expectAccessible(page, "cabeçalho", "header");
   });
 
+  // Sem sessão o middleware leva ao login (nega por padrão); logado, o endereço que não existe dá o 404 do app.
+  test("endereço que não existe: 404 em português, no tema, e passa no axe (#540)", async ({ browser }) => {
+    test.setTimeout(120_000);
+    const page = await signedInManager(browser, { hasAcceptedTerm: true });
+    const response = await page.goto("/pagina-que-nao-existe");
+    expect(response?.status()).toBe(404);
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Página não encontrada");
+    await expect(page.getByText("Esta página não existe.", { exact: true })).toBeVisible();
+    await expectAccessible(page, "404");
+  });
+
   test("o termo passa no axe, sem rolagem horizontal", async ({ browser, baseURL }) => {
     test.setTimeout(120_000);
     const page = await signedInManager(browser, { hasAcceptedTerm: false });

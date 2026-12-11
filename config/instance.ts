@@ -912,6 +912,12 @@ export const instance = parseInstanceConfig({
   },
   // Página de erro (#429): em arquivo próprio, que o navegador pode importar sozinho.
   errorPage,
+  // Página que não existe (#540): o mesmo texto para endereço errado e para tela fora do escopo, sem dizer qual.
+  notFoundPage: {
+    title: "Página não encontrada",
+    text: "Esta página não existe.",
+    coordinationText: "Esta página não existe ou não faz parte da sua coordenação.",
+  },
   // Missões e tarefas de equipe (#431, ADR 0019). `{date}` e `{name}` são trocados na tela.
   teamWork: {
     title: "Minhas tarefas",

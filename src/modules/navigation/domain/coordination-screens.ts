@@ -32,6 +32,11 @@ export function screenAt(scopes: readonly CoordinationScope[] | null, href: stri
   return screenScopes(scopes).find((scope) => scope.href === href) ?? null;
 }
 
+/** Endereço de uma tela de escopo (a nacional, a de uma UF ou a de uma região), com ou sem barra no fim. */
+export function isScopeScreenPath(pathname: string): boolean {
+  return /^\/coordenacao\/(nacional|estadual\/[^/?#]+|regional\/[^/?#]+)\/?(?:[?#].*)?$/.test(pathname);
+}
+
 /** Os comandos de uma tela, na ordem em que aparecem. */
 export const coordinationCommands = [
   "waitlist",
