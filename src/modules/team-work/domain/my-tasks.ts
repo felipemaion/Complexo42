@@ -2,6 +2,8 @@
 export type TaskStatus = "todo" | "doing" | "delivered" | "approved" | "cancelled";
 export type TaskView = { id: string; status: TaskStatus; assigneeId: string | null; assignedBy: string | null; dueOn: string };
 export type MyAction = "start" | "deliver" | "refuse";
+/** Abertas: ainda são trabalho de quem é responsável. A entregue espera a aprovação. */
+export const OPEN_STATUSES = ["todo", "doing"] as const satisfies readonly TaskStatus[];
 
 export const refusalReasons = ["no_time", "not_my_skill", "conflict", "other"] as const;
 
@@ -35,4 +37,19 @@ export function teamActions(task: TaskView & { createdBy: string | null }, me: s
   if (!canRun) return ownCreation ? ["due", "cancel"] : [];
   if (task.status === "delivered") return task.assigneeId === me ? ["due", "cancel"] : ["approve", "return", "due", "cancel"];
   return ["reassign", "due", "cancel"];
+}
+
+export type TeamDigest<T> = { id: string; name: string; openCount: number; next: T[] };
+
+/**
+ * O resumo do Início (#540): cada equipe da pessoa com as tarefas abertas dela ali (a fazer ou fazendo), a contagem e
+ * as `max` mais próximas pelo prazo. A entregue espera a aprovação e já não é trabalho da pessoa.
+ */
+export function teamDigest<T extends TaskView & { teamId: string }>(teams: readonly { id: string; name: string }[], tasks: readonly T[], max = 3): TeamDigest<T>[] {
+  return teams.map((team) => {
+    const open = tasks
+      .filter((t) => t.teamId === team.id && (OPEN_STATUSES as readonly TaskStatus[]).includes(t.status))
+      .toSorted((a, b) => a.dueOn.localeCompare(b.dueOn));
+    return { id: team.id, name: team.name, openCount: open.length, next: open.slice(0, max) };
+  });
 }

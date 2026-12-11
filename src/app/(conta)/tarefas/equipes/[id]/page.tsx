@@ -6,7 +6,7 @@ import { sessionHouseClient } from "@/modules/houses";
 import { CONTACT_VISIBILITY_PATH } from "@/modules/profiles";
 import { colleagues, dueAfterMission, myActions, readTeamWork, teamActions, toRedistribute, type Mission, type Person, type TeamTask, type TeamWork } from "@/modules/team-work";
 import { readManagedTeams } from "@/modules/teams";
-import { missionBoardPath, personPath, TASKS_PATH, teamTimelinePath } from "@/server/auth/routes";
+import { missionBoardPath, personPath, taskAnchor, TASKS_PATH, teamTimelinePath } from "@/server/auth/routes";
 import { requireUserClient } from "@/server/auth/session";
 import { decryptField } from "@/server/crypto";
 import { buttonClass, cardClass, noticeClass, PageShell, textLinkClass } from "@/modules/ui";
@@ -55,7 +55,7 @@ function TaskCard({ task, mission, team, me }: Readonly<{ task: TeamTask; missio
   const open = mission.status === "open";
   const actions = open ? teamActions(task, me, team.canRun) : [];
   return (
-    <li className="flex min-w-0 flex-col gap-2 border-t border-line pt-3" data-testid="team-task">
+    <li id={taskAnchor(task.id)} className="flex min-w-0 flex-col gap-2 border-t border-line pt-3" data-testid="team-task">
       <h4 className="text-lg font-bold break-words">{task.title}</h4>
       {task.description && <p className="text-base break-words whitespace-pre-line">{task.description}</p>}
       <p className="text-base break-words text-ink-muted">

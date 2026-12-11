@@ -9,6 +9,9 @@ export const PROFILE_PATH = `${ACCOUNT_PATH}/dados`;
 /** "Minhas tarefas" (#431). */
 export const TASKS_PATH = "/tarefas";
 export const teamWorkPath = (teamId: string): string => `${TASKS_PATH}/equipes/${teamId}`;
+/** A tarefa na página da equipe: a âncora é o `id` do cartão dela (`taskAnchor`). */
+export const taskAnchor = (taskId: string): string => `tarefa-${taskId}`;
+export const teamTaskPath = (teamId: string, taskId: string): string => `${teamWorkPath(teamId)}#${taskAnchor(taskId)}`;
 /** A linha do tempo da equipe (#433); com `?missao=`, só a de uma missão. */
 export const teamTimelinePath = (teamId: string, missionId?: string): string => `${teamWorkPath(teamId)}/linha-do-tempo${missionId ? `?missao=${missionId}` : ""}`;
 /** O quadro de uma missão (#432). */
