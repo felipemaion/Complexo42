@@ -225,11 +225,17 @@ describe("stateCoverageSummarySchema", () => {
     const summary = {
       regions: [{ unit: NORTH, areas: 2 }],
       members_moved: 1,
+      members_to_state: 1,
       teams_moved: 0,
       mixed_teams: [{ team: TEAM, decision_required: true, targets: [STATE, NORTH] }],
       region_members: [{ unit: NORTH, members: 4 }],
       version: VERSION,
     };
     expect(stateCoverageSummarySchema.parse(summary)).toEqual(summary);
+  });
+
+  it("exige quem volta para o estado (`members_to_state`, #541): a prévia sempre mostra esse número", () => {
+    const summary = { regions: [], members_moved: 0, teams_moved: 0, mixed_teams: [], region_members: [], version: VERSION };
+    expect(stateCoverageSummarySchema.safeParse(summary).success).toBe(false);
   });
 });

@@ -132,6 +132,18 @@ test.describe("regiões com o Supabase local", () => {
     expect(joined.status).toBe(201);
   }
 
+  /** O que o teste da equipe mista cria no Paraná: arquivado no fim, mesmo com falha, para não acumular regiões de teste. */
+  let mixedLeftovers: string[] = [];
+
+  test.afterAll(async () => {
+    for (const unit of mixedLeftovers) {
+      await admin(`/rest/v1/unit_coverage?unit_id=eq.${unit}`, { method: "DELETE" });
+      const archived = await admin(`/rest/v1/units?id=eq.${unit}`, { method: "PATCH", body: JSON.stringify({ status: "archived" }) });
+      expect(archived.ok).toBe(true);
+    }
+    mixedLeftovers = [];
+  });
+
   test("a coordenação estadual marca as áreas, vê a prévia, decide a equipe mista e salva", async ({ browser }) => {
     // No Paraná: salvar as áreas realoca as equipes regionais do estado inteiro. Em SP, as equipes semeadas de br.sp.abc
     // (que os outros specs usam) se mudavam e quebravam esses specs no CI.
@@ -143,7 +155,9 @@ test.describe("regiões com o Supabase local", () => {
     expect((await admin(`/rest/v1/unit_coverage?municipality_code=eq.${GUARATUBA}`, { method: "DELETE" })).ok).toBe(true);
     const region = await newUnit("region", `Região de teste ${stamp}`, state);
     const teamName = `Equipe mista ${stamp}`;
-    const team = await newUnit("team", teamName, await newUnit("region", `Origem ${stamp}`, state));
+    const origin = await newUnit("region", `Origem ${stamp}`, state);
+    const team = await newUnit("team", teamName, origin);
+    mixedLeftovers = [team, region, origin];
     // Uma pessoa da equipe mora em Guaratuba (a região vai cobrir), a outra na capital (fica no estado): equipe mista.
     await putInTeam((await activeMember("equipe-guaratuba", undefined, GUARATUBA)).id, team);
     await putInTeam((await activeMember("equipe-curitiba", undefined, CURITIBA)).id, team);
@@ -237,71 +251,137 @@ test.describe("regiões com o Supabase local", () => {
     const page = await openSession(browser, manager.email);
     await page.goto(`${REGIONS}?estado=${state}`);
     const map = page.getByTestId("state-map");
-    const search = page.getByLabel("Buscar área");
-    const select = page.getByRole("combobox", { name: "Borá", exact: true });
+    const search = page.getByLabel("Buscar município ou distrito");
+    // A seção da região na lista: cada município é um chip, e estar nela é estar na região.
+    const inRegion = (tab: Page, name: string) => tab.getByRole("list", { name: regionName }).getByRole("button", { name, exact: true });
+    const brush = (tab: Page) => tab.getByRole("group", { name: "Pincel" }).getByRole("button", { name: regionName, exact: true });
     const save = page.getByRole("button", { name: "Salvar a divisão" });
 
     // O desenho vem do servidor, com o código do IBGE em cada área; a capital por distrito fica escondida.
     await expect(map.locator(`[data-map="state"] [data-code="${BORA}"]`)).toHaveCount(1);
     await expect(map.locator(`[data-map="capital"] path`).first()).toBeHidden();
     await search.fill("Borá");
-    const before = await select.inputValue();
-    await page.getByRole("button", { name: regionName }).click();
-    // Borá tem uns 3 px no mapa: o clique vai direto à área, e o editor o recebe por delegação.
+    await expect(page.getByText(/Áreas achadas: [1-9]/)).toBeVisible();
+    await expect(inRegion(page, "Borá")).toHaveCount(0);
+    await brush(page).click();
+    // Borá tem uns 3 px no mapa: o clique vai direto à área, e o editor o recebe por delegação. A lista acompanha.
     await map.locator(`[data-code="${BORA}"]`).dispatchEvent("click");
-    await expect(select).toHaveValue(region);
+    await expect(inRegion(page, "Borá")).toHaveAttribute("aria-pressed", "true");
     await expect(page.getByText(/Pessoas que mudam de unidade: [1-9]/)).toBeVisible();
     await expect(save).toBeEnabled();
 
     await page.getByRole("button", { name: "Desfazer mudanças" }).click();
-    await expect(select).toHaveValue(before);
+    await expect(inRegion(page, "Borá")).toHaveCount(0);
     await expect(page.getByText("Nenhuma mudança desde a última gravação.")).toBeVisible();
     await expect(save).toBeDisabled();
 
-    await select.selectOption(region);
+    // O chip tem o mesmo gesto do mapa: pinta com o pincel.
+    await page.getByRole("button", { name: "Borá", exact: true }).click();
+    await expect(inRegion(page, "Borá")).toBeVisible();
     await expect(page.getByText(/Pessoas que mudam de unidade: [1-9]/)).toBeVisible();
+    // A seção mostra só o total; o que muda aparece uma vez, no resumo da prévia (sem "+n na prévia" repetido).
+    await expect(page.getByRole("button", { name: new RegExp(`^${regionName}`) }).getByText(/Pessoas: [1-9]/)).toBeVisible();
+    await expect(page.getByText(/na prévia\)/)).toHaveCount(0);
+    // Quem coordena aparece na seção (só o nome); a região de teste não tem ninguém. Ninguém volta ao estado: sem a linha.
+    await expect(page.getByRole("button", { name: new RegExp(`^${regionName}`) }).getByText("Sem coordenação")).toBeVisible();
+    await expect(page.getByText(/Voltam para a coordenação estadual/)).toHaveCount(0);
+    await capture(page, "regioes-lista-desktop");
     await save.click();
     await expect(page.getByRole("status").filter({ hasText: "Divisão salva." })).toBeVisible();
     const [membership] = await (await admin(`/rest/v1/unit_members?profile_id=eq.${resident.id}&left_at=is.null&select=unit_id`)).json();
     expect(membership.unit_id).toBe(region);
     await page.reload();
     await search.fill("Borá");
-    await expect(select).toHaveValue(region);
+    await expect(inRegion(page, "Borá")).toBeVisible();
 
-    // A capital abre por distrito, com a mesma lista; voltar mostra os municípios de novo.
+    // A capital: os distritos abrem dentro do chip dela, e no mapa o clique nela abre a capital por distrito.
     await search.fill("São Paulo");
-    await page.getByRole("button", { name: "Dividir por distrito" }).click();
-    await expect(page.getByRole("heading", { name: /Capital por distrito/ })).toBeVisible();
+    await page.getByRole("button", { name: "Distritos · São Paulo" }).click();
+    await expect(page.getByRole("list", { name: "Distritos · São Paulo" }).getByRole("button").first()).toBeVisible();
+    await map.locator(`[data-map="state"] [data-code="3550308"]`).dispatchEvent("click");
     await expect(map.locator(`[data-map="capital"] path`).first()).toBeVisible();
     await page.getByRole("button", { name: "Voltar aos municípios" }).click();
 
+    // Tocar de novo com a mesma região tira a área.
+    await brush(page).click();
     await search.fill("Borá");
-    await select.selectOption("");
+    await inRegion(page, "Borá").click();
+    await expect(inRegion(page, "Borá")).toHaveCount(0);
+    // A região já teve área (#564): quem mora em Borá volta para o estado, e a prévia diz quantos.
+    await expect(page.getByText(/Voltam para a coordenação estadual: [1-9]/)).toBeVisible();
     await expect(save).toBeEnabled();
     await save.click();
     await expect(page.getByRole("status").filter({ hasText: "Divisão salva." })).toBeVisible();
     const covered = await (await admin(`/rest/v1/unit_coverage?unit_id=eq.${region}&select=municipality_code`)).json();
     expect(covered).toEqual([]);
 
-    // Base velha: com a prévia pronta, outra aba dá Adamantina (sem moradores) à região e salva. O Salvar desta aba é
-    // recusado, nada é gravado e o mapa volta com a divisão atual (Borá sem região, Adamantina na região). O afterAll
-    // apaga a área da região.
+    // Lote: escolher vários, em buscas diferentes, e mover de uma vez. Não é salvo: desfaz no fim.
+    await page.getByRole("button", { name: "Selecionar vários" }).click();
+    await page.getByRole("button", { name: "Borá", exact: true }).click();
+    await search.fill("Adamantina");
+    await page.getByRole("button", { name: "Adamantina", exact: true }).click();
+    await expect(page.getByText("2 selecionados")).toBeVisible();
+    // O lote usa o pincel atual (a região de teste): um seletor só.
+    await page.getByRole("button", { name: `Aplicar: ${regionName}` }).click();
+    await page.getByRole("button", { name: "Terminar seleção" }).click();
+    await search.fill("");
+    await expect(page.getByRole("list", { name: regionName }).getByRole("button")).toHaveCount(2);
+    await expect(page.getByText(/Pessoas que mudam de unidade: \d/)).toBeVisible();
+    await capture(page, "regioes-coordena-desktop");
+    await expect(page.getByText(/Pessoas que mudam de unidade: \d/)).toBeVisible();
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect(page.getByRole("list", { name: regionName })).toBeVisible();
+    await expect(map).toBeHidden();
+    // No celular: o pincel é um select compacto acima da busca, e o resumo e o Salvar ficam à vista, fixos embaixo.
+    await expect(page.getByRole("combobox", { name: "Colocando em:" })).toHaveValue(region);
+    await expect(page.getByRole("group", { name: "Pincel" })).toBeHidden();
+    await page.getByRole("button", { name: "Adamantina", exact: true }).scrollIntoViewIfNeeded();
+    await expect(save).toBeInViewport();
+    // Só a tela visível: é nela que o pincel (no alto) e o Salvar (embaixo) ficam fixos.
+    await capture(page, "regioes-lista-celular", false);
+    await page.getByRole("button", { name: "Mapa", exact: true }).click();
+    await expect(page.getByRole("button", { name: "Mapa", exact: true })).toHaveAttribute("aria-pressed", "true");
+    await expect(map).toBeVisible();
+    await expect(page.getByRole("list", { name: regionName })).toBeHidden();
+    await capture(page, "regioes-mapa-celular");
+    await page.getByRole("button", { name: "Lista", exact: true }).click();
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.getByRole("button", { name: "Desfazer mudanças" }).click();
+
+    // Base velha: com a prévia pronta, outra aba dá Adamantina (sem moradores) à região e salva, pela busca com Enter.
+    // O Salvar desta aba é recusado, nada é gravado e o mapa volta com a divisão atual (Borá sem região, Adamantina na
+    // região). O afterAll apaga a área da região.
     const ADAMANTINA = 3500105;
-    await select.selectOption(region);
+    await search.fill("Borá");
+    await page.getByRole("button", { name: "Borá", exact: true }).click();
     await expect(save).toBeEnabled();
     const other = await page.context().newPage();
     await other.goto(`${REGIONS}?estado=${state}`);
-    await other.getByLabel("Buscar área").fill("Adamantina");
-    await other.getByRole("combobox", { name: "Adamantina", exact: true }).selectOption(region);
+    await brush(other).click();
+    await other.getByLabel("Buscar município ou distrito").fill("Adamantina");
+    await other.getByLabel("Buscar município ou distrito").press("Enter");
+    // Enter aplica e limpa a busca; de novo no mesmo município, não tira (só aplica o pincel).
+    await expect(other.getByLabel("Buscar município ou distrito")).toHaveValue("");
+    await other.getByLabel("Buscar município ou distrito").fill("Adamantina");
+    await other.getByLabel("Buscar município ou distrito").press("Enter");
+    await other.getByLabel("Buscar município ou distrito").fill("Adamantina");
+    await expect(inRegion(other, "Adamantina")).toBeVisible();
     await other.getByRole("button", { name: "Salvar a divisão" }).click();
     await expect(other.getByRole("status").filter({ hasText: "Divisão salva." })).toBeVisible();
     await other.close();
     await save.click();
     await expect(page.getByRole("alert").filter({ hasText: "mudou as áreas deste estado enquanto você editava" })).toBeVisible();
-    await expect(select).toHaveValue("");
+    await expect(inRegion(page, "Borá")).toHaveCount(0);
     await search.fill("Adamantina");
-    await expect(page.getByRole("combobox", { name: "Adamantina", exact: true })).toHaveValue(region);
+    await expect(inRegion(page, "Adamantina")).toBeVisible();
     const after = await (await admin(`/rest/v1/unit_coverage?unit_id=eq.${region}&select=municipality_code`)).json();
     expect(after).toEqual([{ municipality_code: ADAMANTINA }]);
   });
 });
+
+/** Captura anexada ao relatório do Playwright (as telas vão no PR, #541). */
+async function capture(page: Page, name: string, fullPage = true): Promise<void> {
+  const path = test.info().outputPath(`${name}.png`);
+  await page.screenshot({ path, fullPage });
+  await test.info().attach(name, { path, contentType: "image/png" });
+}

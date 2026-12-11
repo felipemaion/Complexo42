@@ -373,7 +373,8 @@ exportação (`foto`, base64) e some com a conta (cascata).
 `state_code` null (marca a unidade que recebe quem se cadastra no estado; única por UF), `motto` null (≤ 80), `colors` (2 a 3 hex: a
 "bandeira"), `logo_path` null + `logo_status` (`pending`, `approved`, `rejected`),
 `public_links` (redes **da equipe**, até 5 URLs https), `starts_on`/`ends_on` null,
-`status`. Logo só PNG/JPEG/WebP ≤ 512 KB, **nunca SVG** (ADR 0006 §2).
+`status`, `coverage_first_set_at` null (região: quando ganhou a primeira área em `unit_coverage`; gravada por gatilho e
+nunca apagada, #541). Logo só PNG/JPEG/WebP ≤ 512 KB, **nunca SVG** (ADR 0006 §2).
 `unit_members`: `unit_id`, `profile_id`, `member_role` (`lead`, `member`), `joined_at`,
 `left_at` null, `left_reason` null, `ended_by` null. É o vínculo de **território** (estado,
 região, equipe). Mover alguém encerra o vínculo (não apaga): é o **histórico** da pessoa (ADR
@@ -445,22 +446,25 @@ Não guarda dado pessoal.
 - **Mudança de cobertura** (`set_region_coverage` e `set_state_coverage`, com `p_team_decisions` e `p_dry_run`, devolvem um resumo):
   - **Trava:** uma gravação por estado de cada vez (`pg_advisory_xact_lock`). A lista igual à atual não grava nada.
   - **Membros:** quem está no estado ou numa região vai para a unidade da sua área (`member_moved`, histórico `moved`).
-  - **Região não desenhada** (sem nenhuma linha em `unit_coverage`, `app.region_is_drawn`): não perde nada para o
-    estado. Quem está direto nela e não é coberto fica; a equipe dela só se move se algum integrante for coberto por
-    outra região, e quem não é coberto conta como da própria região (não do estado). Assim, o primeiro Salvar de uma
-    região não esvazia as outras regiões do estado que ainda não têm área. As equipes de região não desenhada aceitam
-    gente do estado inteiro (`app.team_accepts`).
+  - **Região que nunca teve área** (`coverage_first_set_at` nulo e sem linha em `unit_coverage`; o contrário é
+    `app.region_is_drawn`): não perde nada para o estado. Quem está direto nela e não é coberto fica; a equipe dela só
+    se move se algum integrante for coberto por outra região, e quem não é coberto conta como da própria região (não do
+    estado). Assim, o primeiro Salvar de uma região não esvazia as outras regiões do estado que ainda não têm área. As
+    equipes dessa região aceitam gente do estado inteiro (`app.team_accepts`).
+  - **Região esvaziada** (#541): a que já teve área e ficou sem nenhuma conta como desenhada. Quem está direto nela e
+    não é coberto volta para a unidade do estado, como em qualquer área sem região.
   - **Equipe regional:** se todos os membros ficam cobertos por outra unidade, a equipe passa para ela (`team_moved`:
     `target_id` é a equipe; `from_unit_id`/`to_unit_id`, o pai antigo e o novo).
   - **Equipe que ficaria mista:** pede decisão em `p_team_decisions` (`{equipe: unidade}`), ou a gravação é recusada
-    (`PT409`). A unidade pode ser o estado (a equipe sobe e ninguém sai), a própria região se ela não tem área (a
+    (`PT409`). A unidade pode ser o estado (a equipe sobe e ninguém sai), a própria região se ela nunca teve área (a
     equipe fica e ninguém sai) ou uma região do estado (quem não é coberto por ela sai da equipe e vai para a sua área). A equipe que já era mista só aparece no aviso (`decision_required`
     falso).
-  - **Resumo:** `members_moved`, `teams_moved`, `mixed_teams` (cada uma com `targets`, as decisões válidas: o estado,
-    a própria região se ela não tem área, e as regiões do estado que cobrem algum integrante) e `region_members`
+  - **Resumo:** `members_moved` (e, deles, `members_to_state`: quantos voltam para a unidade do estado), `teams_moved`, `mixed_teams` (cada uma com `targets`, as decisões válidas: o estado,
+    a própria região se ela nunca teve área, e as regiões do estado que cobrem algum integrante) e `region_members`
     (quantos membros do estado cada região ativa e o próprio estado passam a ter, pela área; quem não é coberto e está
-    numa região não desenhada, direto ou em equipe dela, conta para ela).
-  - **Prévia:** com `p_dry_run`, faz tudo, devolve o resumo e desfaz.
+    numa região que nunca teve área, direto ou em equipe dela, conta para ela).
+  - **Prévia:** com `p_dry_run`, grava as áreas e as equipes, só conta as pessoas que mudam (`app.state_member_moves`,
+    sem gravar os vínculos nem a auditoria delas), devolve o resumo e desfaz. O resumo é o mesmo do Salvar (#555).
 - **Onde a equipe fica** (ADR 0020 §6): `create_team` usa `app.can_create_team_under` (sob a raiz, só o gestor
   nacional; sob o estado, só o manager do estado; sob a região, quem a coordena). `add_team_members` usa
   `app.team_accepts`: a equipe regional só aceita quem a região cobre, a estadual quem é do estado, a nacional todos.

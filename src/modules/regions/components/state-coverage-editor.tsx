@@ -2,10 +2,11 @@
 // Mapa do estado (#541): pinta várias regiões na mesma sessão e grava tudo de uma vez. O SVG chega pronto do servidor
 // (children); aqui só se pinta pelo CSS e se trata o clique por delegação, lendo o `data-code`. A contagem vem da prévia
 // do banco (`p_dry_run`), refeita com debounce a cada mudança; o Salvar só vale para o pedido da última prévia. A lista
-// é a mesma divisão para teclado e leitor de tela. Quem decide é o banco (R15): a tela só oferece as `targets` dele.
+// (`StateAreaList`) é a mesma divisão, com o mesmo pincel, e a tela principal no celular. Quem decide é o banco (R15): a tela só oferece as `targets` dele.
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useMemo, useRef, useState, useTransition, type MouseEvent, type ReactNode } from "react";
-import { searchPlaces, type Place, type TeamDecisions } from "../domain/coverage";
+import { applyBrush, filterAreas, mapHighlightRules, moveMunicipalities, NO_REGION_SECTION, type AreaRef } from "../domain/area-list";
+import type { Place, TeamDecisions } from "../domain/coverage";
 import {
   districtKey,
   mapFillRules,
@@ -28,6 +29,7 @@ import {
 import { lookupOwn } from "@/lib/lookup-own";
 import type { InstanceConfig } from "@/modules/instance";
 import { buttonClass, cardClass, fieldClass, noticeClass } from "@/modules/ui";
+import { StateAreaList } from "./state-area-list";
 
 type RegionsText = InstanceConfig["coordination"]["regions"];
 export type StateCoverageText = {
@@ -35,6 +37,8 @@ export type StateCoverageText = {
   coverage: RegionsText["coverage"];
 };
 type View = "state" | "capital";
+/** No celular, uma coisa por vez: a lista (a principal) ou o mapa. */
+type Tab = "list" | "map";
 
 type Props = Readonly<{
   stateId: string;
@@ -42,6 +46,8 @@ type Props = Readonly<{
   municipalities: readonly Place[];
   capital: Readonly<{ code: number; districts: readonly Place[] }>;
   initial: readonly RegionCoverage[];
+  /** A linha "Coordena: …" de cada região, pronta no servidor (só nomes, nunca e-mail). */
+  coordinators: Readonly<Record<string, string>>;
   /** A versão da cobertura que o servidor leu com `initial` (`state_coverage_version`). */
   version: string;
   text: StateCoverageText;
@@ -60,7 +66,7 @@ const ZOOM_MAX = 8;
 const SPLIT_VALUE = "split";
 const SWATCH = "inline-block h-3.5 w-3.5 shrink-0 rounded-control border border-line";
 
-export function StateCoverageEditor({ stateId, regions, municipalities, capital, initial, version, text, actions, children }: Props) {
+export function StateCoverageEditor({ stateId, regions, municipalities, capital, initial, coordinators, version, text, actions, children }: Props) {
   const mapId = useId().replace(/[^a-zA-Z0-9_-]/g, "");
   const router = useRouter();
   const [baseline, setBaseline] = useState<Paint>(() => paintFromCoverage(initial));
@@ -72,6 +78,7 @@ export function StateCoverageEditor({ stateId, regions, municipalities, capital,
   const [view, setView] = useState<View>("state");
   const [zoom, setZoom] = useState(ZOOM_MIN);
   const [term, setTerm] = useState("");
+  const [tab, setTab] = useState<Tab>("list");
   /** O rótulo do hover é escrito direto no DOM: passar o mouse no mapa não re-renderiza a lista de 645 áreas. */
   const hoverLabel = useRef<HTMLParagraphElement>(null);
   const setHover = (label: string) => {
@@ -82,8 +89,6 @@ export function StateCoverageEditor({ stateId, regions, municipalities, capital,
     key: string;
     value: StateCoverageResult;
   } | null>(null);
-  /** A contagem de quando a tela abriu ou da última gravação: base do "+n na prévia". */
-  const [baseCounts, setBaseCounts] = useState<Record<string, number> | null>(null);
   const [refused, setRefused] = useState<StateCoverageError | "stale" | null>(null);
   const [saved, setSaved] = useState(false);
   const [retry, setRetry] = useState(0);
@@ -99,7 +104,6 @@ export function StateCoverageEditor({ stateId, regions, municipalities, capital,
       setPaint(fresh);
       setBaseVersion(version);
       setDecisions({});
-      setBaseCounts(null);
       setSaved(false);
     }
   }
@@ -117,7 +121,6 @@ export function StateCoverageEditor({ stateId, regions, municipalities, capital,
   const districtCodes = useMemo(() => capital.districts.map((place) => place.code), [capital.districts]);
 
   const key = stateRequestKey(paint, decisions);
-  const baselineKey = stateRequestKey(baseline);
   const isChanged = paintChanged(baseline, paint, decisions);
   const current = preview?.key === key ? preview.value : null;
   const summary = current?.ok ? current : null;
@@ -137,9 +140,6 @@ export function StateCoverageEditor({ stateId, regions, municipalities, capital,
       const value = await actions.preview(request).catch((): StateCoverageResult => ({ ok: false, error: "failed" }));
       if (latestKey.current !== key) return;
       setPreview({ key, value });
-      if (value.ok && key === baselineKey && Object.keys(decisions).length === 0) {
-        setBaseCounts(Object.fromEntries(value.summary.region_members.map((row) => [row.unit, row.members])));
-      }
     }, PREVIEW_DEBOUNCE_MS);
     return () => clearTimeout(timer);
     // `key` resume a pintura e as decisões; `retry` refaz a prévia depois de um Salvar recusado.
@@ -196,7 +196,6 @@ export function StateCoverageEditor({ stateId, regions, municipalities, capital,
         setBaseline(paint);
         setBaseVersion(value.summary.version);
         setDecisions({});
-        setBaseCounts(Object.fromEntries(value.summary.region_members.map((row) => [row.unit, row.members])));
         setSaved(true);
         return;
       }
@@ -213,19 +212,15 @@ export function StateCoverageEditor({ stateId, regions, municipalities, capital,
     });
 
   const counts = Object.fromEntries((summary?.summary.region_members ?? []).map((row) => [row.unit, row.members]));
-  const delta = (unit: string): number => {
-    const now = lookupOwn(counts, unit);
-    return baseCounts && now !== undefined ? now - (lookupOwn(baseCounts, unit) ?? 0) : 0;
-  };
   const scope = `#${mapId}`;
   const wholeCapital = lookupOwn(colors, lookupOwn(paint, municipalityKey(capital.code)));
+  const found = term.trim() === "" ? [] : filterAreas(view === "state" ? municipalities : capital.districts, term);
   const css = [
     mapFillRules(paint, colors, scope),
+    mapHighlightRules(found.map((place) => place.code), scope),
     wholeCapital ? `${scope} [data-map="capital"] path{fill:${wholeCapital}}` : "",
     `${scope} [data-map="${view === "state" ? "capital" : "state"}"]{display:none}`,
   ].join("\n");
-  const places = view === "state" ? municipalities : capital.districts;
-  const rows = term.trim() === "" ? places : searchPlaces(places, term, places.length);
   const mixed = summary?.summary.mixed_teams ?? [];
   const failure = current && !current.ok ? current.error : null;
   // A prévia também acusa a base velha: pede a base nova ao servidor.
@@ -235,27 +230,74 @@ export function StateCoverageEditor({ stateId, regions, municipalities, capital,
   const errorText = (error: StateCoverageError | "stale"): string =>
     error === "stale" ? text.coverage.stale : error === "outdated" ? text.map.outdated : text.coverage.errors[error];
 
-  const valueOf = (code: number): string => {
-    if (view === "capital") return districtOwner(code) ?? "";
-    const state = municipalityPaint(paint, code);
-    return state.kind === "region" ? state.region : state.kind === "split" ? SPLIT_VALUE : "";
+  const people = (section: string) => {
+    const unit = section === NO_REGION_SECTION ? stateId : section;
+    return lookupOwn(counts, unit);
   };
-  const pick = (code: number, value: string) => {
-    const chosen = value === "" ? null : value;
-    change(view === "state" ? paintWholeMunicipality(paint, code, chosen) : paintDistrict(paint, code, chosen, districtCodes));
+  const listActions = {
+    municipality: (code: number) => change(paintMunicipality(paint, code, brush)),
+    district: (code: number) => change(paintDistrict(paint, code, brush, districtCodes)),
+    move: (codes: readonly number[], target: Brush) => change(moveMunicipalities(paint, codes, target)),
+    apply: (area: AreaRef) => change(applyBrush(paint, area, brush, districtCodes)),
   };
 
+  const tabClass = (value: Tab) => buttonClass(tab === value ? "primary" : "secondary", "md");
   return (
     <div className="flex flex-col gap-5">
-      <p className="max-w-prose text-lg">{text.map.intro}</p>
-      <div className="flex flex-wrap items-start gap-5">
-        <section aria-label={text.map.title} className={`${cardClass()} flex min-w-0 flex-[999_1_560px] flex-col gap-3`}>
+      {/* No celular, a lista vem logo: a explicação longa e a fileira de botões do pincel ficam para o computador. */}
+      <p className="max-w-prose text-lg max-lg:hidden">{text.map.intro}</p>
+      <div role="group" aria-label={text.map.brushLabel} className="flex flex-wrap items-center gap-2 max-lg:hidden">
+        <span className="text-sm text-ink-muted">{text.map.brushLabel}:</span>
+        {regions.map((region) => (
+          <button
+            key={region.id}
+            type="button"
+            aria-pressed={brush === region.id}
+            onClick={() => setBrush(region.id)}
+            className={buttonClass(brush === region.id ? "primary" : "secondary", "md")}
+          >
+            <span aria-hidden="true" className={`${SWATCH} mr-2`} style={{ background: lookupOwn(colors, region.id) }} />
+            {region.name}
+          </button>
+        ))}
+        <button
+          type="button"
+          aria-pressed={brush === null}
+          onClick={() => setBrush(null)}
+          className={buttonClass(brush === null ? "primary" : "secondary", "md")}
+        >
+          {text.map.erase}
+        </button>
+      </div>
+      {/* No celular a lista é a tela principal e o mapa vira uma aba; no computador os dois ficam lado a lado. */}
+      <div role="group" aria-label={text.map.viewLabel} className="flex gap-2 lg:hidden">
+        <button type="button" aria-pressed={tab === "list"} onClick={() => setTab("list")} className={tabClass("list")}>
+          {text.map.listTab}
+        </button>
+        <button type="button" aria-pressed={tab === "map"} onClick={() => setTab("map")} className={tabClass("map")}>
+          {text.map.mapTab}
+        </button>
+      </div>
+      <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(340px,440px)]">
+        <section
+          aria-label={text.map.title}
+          className={`${cardClass()} min-w-0 gap-3 ${tab === "list" ? "max-lg:hidden" : ""}`}
+        >
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex flex-wrap items-center gap-2">
               {view === "capital" && (
-                <button type="button" onClick={() => setView("state")} className={buttonClass("secondary", "md")}>
-                  {text.map.backToState}
-                </button>
+                <>
+                  <button type="button" onClick={() => setView("state")} className={buttonClass("secondary", "md")}>
+                    {text.map.backToState}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => change(paintWholeMunicipality(paint, capital.code, brush))}
+                    className={buttonClass("secondary", "md")}
+                  >
+                    {text.map.paintCapital}
+                  </button>
+                </>
               )}
               <p className="font-semibold">{view === "state" ? text.map.stateView : text.map.capitalView}</p>
             </div>
@@ -288,41 +330,9 @@ export function StateCoverageEditor({ stateId, regions, municipalities, capital,
               </button>
             </div>
           </div>
-          <div role="group" aria-label={text.map.brushLabel} className="flex flex-wrap items-center gap-2">
-            <span className="text-sm text-ink-muted">{text.map.brushLabel}:</span>
-            {regions.map((region) => (
-              <button
-                key={region.id}
-                type="button"
-                aria-pressed={brush === region.id}
-                onClick={() => setBrush(region.id)}
-                className={buttonClass(brush === region.id ? "primary" : "secondary", "md")}
-              >
-                <span aria-hidden="true" className={`${SWATCH} mr-2`} style={{ background: lookupOwn(colors, region.id) }} />
-                {region.name}
-              </button>
-            ))}
-            <button
-              type="button"
-              aria-pressed={brush === null}
-              onClick={() => setBrush(null)}
-              className={buttonClass(brush === null ? "primary" : "secondary", "md")}
-            >
-              {text.map.erase}
-            </button>
-            {view === "capital" && (
-              <button
-                type="button"
-                onClick={() => change(paintWholeMunicipality(paint, capital.code, brush))}
-                className={buttonClass("secondary", "md")}
-              >
-                {text.map.paintCapital}
-              </button>
-            )}
-          </div>
           <style>{css}</style>
           <div className="max-h-[640px] overflow-auto rounded-card bg-canvas">
-            {/* O mapa é a forma rápida para quem vê; a lista abaixo é a mesma divisão para teclado e leitor de tela. */}
+            {/* O mapa é a forma rápida para quem vê; a lista ao lado é a mesma divisão, também para teclado e leitor de tela. */}
             <div
               id={mapId}
               data-testid="state-map"
@@ -337,143 +347,127 @@ export function StateCoverageEditor({ stateId, regions, municipalities, capital,
           <p ref={hoverLabel} className="min-h-6 text-sm text-ink-muted" />
           <p className="text-sm text-ink-muted">{view === "state" ? text.map.stateHint : text.map.capitalHint}</p>
         </section>
-        <aside className="flex min-w-0 flex-[1_1_320px] flex-col gap-4">
-          <section aria-labelledby="map-legend" className={`${cardClass()} flex flex-col gap-2`}>
-            <h3 id="map-legend" className="text-xl font-bold">
-              {text.map.legendTitle}
-            </h3>
-            <ul className="flex flex-col gap-2">
-              {[...regions, { id: stateId, name: text.map.unassigned }].map((unit) => (
-                <li key={unit.id} className="flex items-center gap-3">
-                  <span aria-hidden="true" className={SWATCH} style={{ background: lookupOwn(colors, unit.id) }} />
-                  <span className="flex-1 font-semibold">{unit.name}</span>
-                  <span>{`${lookupOwn(counts, unit.id) ?? "–"} ${text.map.people}`}</span>
-                  {delta(unit.id) !== 0 && (
-                    <span className="text-sm font-semibold">{`${delta(unit.id) > 0 ? "+" : "−"}${Math.abs(delta(unit.id))} ${text.map.inPreview}`}</span>
-                  )}
-                </li>
-              ))}
-            </ul>
-          </section>
-          {mixed.length > 0 && summary && (
-            <section aria-labelledby="map-mixed" className={`${noticeClass("info")} flex flex-col gap-3`}>
-              <h3 id="map-mixed" className="text-xl font-bold">
-                {text.map.mixedTitle}
-              </h3>
-              <p>{text.map.mixedIntro}</p>
-              {mixed.map((team) => {
-                const name = lookupOwn(summary.teams, team.team) ?? team.team;
-                return (
-                  <fieldset key={team.team} className="flex flex-col gap-1">
-                    <legend className="font-semibold">
-                      {team.decision_required ? `${name} (${text.coverage.decisionRequired})` : name}
-                    </legend>
-                    {team.targets.map((target) => (
-                      <label key={target} className="flex items-center gap-2">
-                        <input
-                          type="radio"
-                          name={`team-${team.team}`}
-                          checked={(lookupOwn(decisions, team.team) ?? team.decided) === target}
-                          disabled={saving}
-                          onChange={() => choose(team.team, target)}
-                        />
-                        {unitName(target)}
-                      </label>
-                    ))}
-                  </fieldset>
-                );
-              })}
-            </section>
-          )}
-          <section aria-labelledby="map-preview" className={`${cardClass()} flex flex-col gap-3`}>
-            <h3 id="map-preview" className="text-xl font-bold">
-              {text.map.previewTitle}
-            </h3>
-            <p aria-live="polite">
-              {!isChanged
-                ? text.map.noChanges
-                : summary
-                  ? `${text.coverage.membersMoved}: ${summary.summary.members_moved} · ${text.coverage.teamsMoved}: ${summary.summary.teams_moved}`
-                  : failure
-                    ? ""
-                    : text.map.previewing}
-            </p>
-            {refused && (
-              <p role="alert" className={noticeClass("error")}>
-                {errorText(refused)}
-              </p>
-            )}
-            {failure && failure !== refused && (
-              <p role="alert" className={noticeClass("error")}>
-                {errorText(failure)}
-              </p>
-            )}
-            {saved && (
-              <p role="status" className={noticeClass("success")}>
-                {text.map.saved}
-              </p>
-            )}
-            <div className="flex flex-wrap gap-3">
-              <button type="button" disabled={!canSave} onClick={save} className={buttonClass("primary", "lg")}>
-                {text.map.save}
-              </button>
-              <button type="button" disabled={!isChanged || saving} onClick={undo} className={buttonClass("secondary", "lg")}>
-                {text.map.undo}
-              </button>
-            </div>
-          </section>
-        </aside>
-      </div>
-      <section aria-labelledby="map-list" className={`${cardClass()} flex flex-col gap-3`}>
-        <div className="flex flex-wrap items-end justify-between gap-3">
-          <div>
-            <h3 id="map-list" className="text-xl font-bold">
-              {`${text.map.listTitle} · ${view === "state" ? text.map.stateView : text.map.capitalView}`}
-            </h3>
-            <p className="text-sm text-ink-muted">{text.map.listIntro}</p>
-          </div>
-          <label className="flex flex-col gap-1 font-semibold">
-            {text.map.searchLabel}
-            <input type="search" value={term} onChange={(event) => setTerm(event.target.value)} className={fieldClass()} />
-          </label>
-        </div>
-        {rows.length === 0 && <p>{text.map.noMatch}</p>}
-        <ul className="grid grid-cols-[repeat(auto-fill,minmax(280px,1fr))] gap-2">
-          {rows.map((place) => {
-            const value = valueOf(place.code);
-            const isCapital = view === "state" && place.code === capital.code;
-            return (
-              <li key={place.code} className="flex items-center gap-2 rounded-control border border-line p-2">
-                <span aria-hidden="true" className={SWATCH} style={{ background: lookupOwn(colors, value) }} />
-                <span className="min-w-0 flex-1 font-semibold">{place.name}</span>
-                {isCapital && (
-                  <button type="button" onClick={() => setView("capital")} className={buttonClass("secondary", "md")}>
-                    {text.map.splitCapital}
-                  </button>
-                )}
+        <div className={`${cardClass()} min-w-0 ${tab === "map" ? "max-lg:hidden" : ""}`}>
+          <StateAreaList
+            regions={regions}
+            municipalities={municipalities}
+            capital={capital}
+            paint={paint}
+            brush={brush}
+            colors={colors}
+            people={people}
+            coordinators={coordinators}
+            term={term}
+            onTerm={setTerm}
+            isLocked={saving}
+            text={text.map}
+            on={listActions}
+            brushPicker={
+              // Barra opaca na largura do cartão (cobre o recuo dele), acima do conteúdo que rola por baixo; o rótulo fica
+              // em cima e o select ocupa a largura toda, para o nome da região caber.
+              <label className="sticky top-0 z-20 -mx-4 flex flex-col gap-1 border-b border-line bg-surface px-4 py-2 font-semibold shadow-card sm:-mx-8 sm:px-8 lg:hidden">
+                <span className="flex items-center gap-2">
+                  <span aria-hidden="true" className={SWATCH} style={{ background: lookupOwn(colors, brush ?? "") }} />
+                  {text.map.brushMobileLabel}
+                </span>
                 <select
-                  aria-label={place.name}
-                  value={value}
-                  disabled={saving}
-                  onChange={(event) => pick(place.code, event.target.value)}
-                  className={fieldClass()}
+                  value={brush ?? ""}
+                  onChange={(event) => setBrush(event.target.value === "" ? null : event.target.value)}
+                  className={`${fieldClass()} w-full py-2`}
                 >
-                  <option value="">{text.map.noRegion}</option>
-                  {value === SPLIT_VALUE && (
-                    <option value={SPLIT_VALUE} disabled>
-                      {text.map.split}
-                    </option>
-                  )}
                   {regions.map((region) => (
                     <option key={region.id} value={region.id}>
                       {region.name}
                     </option>
                   ))}
+                  <option value="">{text.map.erase}</option>
                 </select>
-              </li>
+              </label>
+            }
+          />
+        </div>
+      </div>
+      {mixed.length > 0 && summary && (
+        <section aria-labelledby="map-mixed" className={`${noticeClass("info")} flex flex-col gap-3`}>
+          <h3 id="map-mixed" className="text-xl font-bold">
+            {text.map.mixedTitle}
+          </h3>
+          <p>{text.map.mixedIntro}</p>
+          {mixed.map((team) => {
+            const name = lookupOwn(summary.teams, team.team) ?? team.team;
+            return (
+              <fieldset key={team.team} className="flex flex-col gap-1">
+                <legend className="font-semibold">
+                  {team.decision_required ? `${name} (${text.coverage.decisionRequired})` : name}
+                </legend>
+                {team.targets.map((target) => (
+                  <label key={target} className="flex items-center gap-2">
+                    <input
+                      type="radio"
+                      name={`team-${team.team}`}
+                      checked={(lookupOwn(decisions, team.team) ?? team.decided) === target}
+                      disabled={saving}
+                      onChange={() => choose(team.team, target)}
+                    />
+                    {unitName(target)}
+                  </label>
+                ))}
+              </fieldset>
             );
           })}
-        </ul>
+        </section>
+      )}
+      {/* No celular, o resumo e o Salvar ficam fixos embaixo, à vista enquanto se toca na lista. */}
+      <section
+        aria-labelledby="map-preview"
+        className={`${cardClass()} flex flex-col gap-3 max-lg:sticky max-lg:bottom-0 max-lg:z-10 max-lg:gap-2 max-lg:p-3`}
+      >
+        <h3 id="map-preview" className="text-xl font-bold max-lg:sr-only">
+          {text.map.previewTitle}
+        </h3>
+        <p aria-live="polite">
+          {!isChanged
+            ? text.map.noChanges
+            : summary
+              ? [
+                  `${text.coverage.membersMoved}: ${summary.summary.members_moved}`,
+                  // Ninguém volta para o estado: a linha não aparece (zero não diz nada a quem está dividindo).
+                  summary.summary.members_to_state > 0 ? `${text.coverage.membersToState}: ${summary.summary.members_to_state}` : null,
+                  `${text.coverage.teamsMoved}: ${summary.summary.teams_moved}`,
+                ]
+                  .filter((line) => line !== null)
+                  .map((line) => (
+                  <span key={line} className="block">
+                    {line}
+                  </span>
+                ))
+              : failure
+                ? ""
+                : text.map.previewing}
+        </p>
+        {refused && (
+          <p role="alert" className={noticeClass("error")}>
+            {errorText(refused)}
+          </p>
+        )}
+        {failure && failure !== refused && (
+          <p role="alert" className={noticeClass("error")}>
+            {errorText(failure)}
+          </p>
+        )}
+        {saved && (
+          <p role="status" className={noticeClass("success")}>
+            {text.map.saved}
+          </p>
+        )}
+        <div className="grid grid-cols-2 gap-2 lg:flex lg:flex-wrap lg:gap-3">
+          <button type="button" disabled={!canSave} onClick={save} className={buttonClass("primary", "lg")}>
+            {text.map.save}
+          </button>
+          <button type="button" disabled={!isChanged || saving} onClick={undo} className={buttonClass("secondary", "lg")}>
+            {text.map.undo}
+          </button>
+        </div>
       </section>
     </div>
   );

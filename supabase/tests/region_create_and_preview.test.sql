@@ -2,7 +2,7 @@
 -- 1. `create_region(estado, nome)`: só o gestor com escopo sobre o estado (o estadual ou o nacional); o pai é sempre
 --    um estado; o nome é aparado e limitado; nomes iguais no mesmo estado viram slugs diferentes; grava `region_created`.
 -- 2. A prévia (`p_dry_run`) traz `region_members` (quantos membros do estado cada região e o próprio estado passariam
---    a ter, pela área) e, em cada equipe mista, `targets`: as opções de decisão válidas (o estado, a própria região
+--    a ter, pela área) e, em cada equipe mista, `targets`: as opções de decisão válidas (o estado, a própria região, se nunca teve área,
 --    quando ela não tem área, e as regiões DO ESTADO que cobrem algum integrante). Nada da prévia fica gravado.
 -- Pessoas e regiões fictícias, só nesta transação.
 begin;
@@ -170,8 +170,8 @@ select is(pg_temp.members_of(pg_temp.created('r1')), 0, 'a região nova, ainda s
 -- A fica sem área (B tomou a única): região não desenhada, então ficar em A também é opção, ao lado do estado.
 select is(
   pg_temp.mixed_targets(pg_temp.unit('tq528')),
-  array(select u from unnest(array[pg_temp.unit('SP'), pg_temp.unit('pa528'), pg_temp.unit('pb528'), pg_temp.unit('pc528')]) as u order by 1),
-  'as opções da equipe mista são o estado, a própria região (sem área) e as regiões do estado que cobrem integrantes, sem a de outro estado');
+  array(select u from unnest(array[pg_temp.unit('SP'), pg_temp.unit('pb528'), pg_temp.unit('pc528')]) as u order by 1),
+  'as opções da equipe mista são o estado e as regiões do estado que cobrem integrantes, sem a de outro estado; A, esvaziada depois de ter área, não é opção (#541)');
 
 select lives_ok(
   $$ select public.set_region_coverage(pg_temp.unit('pb528'), array[3548708, 3547809], '{}',

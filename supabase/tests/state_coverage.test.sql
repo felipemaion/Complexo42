@@ -76,7 +76,9 @@ begin
   begin
     execute p_sql;
     outcome := jsonb_build_object(
-      'areas', (select jsonb_agg(jsonb_build_array(u.slug, c.municipality_code, c.district_code) order by 1, 2, 3)
+      -- Ordem pelas colunas: `order by 1, 2, 3` dentro do agregado ordena por constantes, não pelas posições.
+      'areas', (select jsonb_agg(jsonb_build_array(u.slug, c.municipality_code, c.district_code)
+                                 order by u.slug, c.municipality_code, c.district_code nulls first)
                 from public.unit_coverage c join public.units u on u.id = c.unit_id where u.slug like 'sc541%'),
       'people', (select jsonb_object_agg(name, pg_temp.unit_of(name)) from people),
       'team', (select parent_id from public.units where slug = 'sc541t'));

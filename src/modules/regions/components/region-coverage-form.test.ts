@@ -30,6 +30,7 @@ const ok = (decided?: string): CoverageResult => ({
   summary: {
     areas: 1,
     members_moved: 1,
+    members_to_state: 0,
     teams_moved: decided === REGION ? 1 : 0,
     mixed_teams: [{ team: TEAM, decision_required: decided === undefined, ...(decided ? { decided } : {}), targets: [STATE, REGION] }],
     region_members: [{ unit: REGION, members: 1 }],
