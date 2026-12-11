@@ -28,7 +28,7 @@ type Props = {
 export function PeopleSearch({ initial, text, teamsText, historyLabel, cohorts }: Readonly<Props>) {
   const [posted, action] = useActionState(searchPeopleAction, null);
   const data = posted ?? initial;
-  const { catalog, teams, municipalities, filters, q, current, result, managed } = data;
+  const { catalog, teams, municipalities, filters, q, current, result, managed, access } = data;
   const skillById = new Map(catalog.map((skill) => [skill.id, skill]));
   // A contagem fica sempre montada, para o leitor de tela anunciar a resposta; se o botão usado sumiu (a última
   // página), o foco vai para ela em vez de se perder no começo do documento.
@@ -43,15 +43,18 @@ export function PeopleSearch({ initial, text, teamsText, historyLabel, cohorts }
     <div className="contents">
       <form action={action} className={cardClass()}>
         <input type="hidden" name="atual" value={current} />
-        <div className="flex flex-col gap-1">
-          <label htmlFor="people-query" className="text-lg font-semibold">
-            {text.queryLabel}
-          </label>
-          <input id="people-query" name="q" type="text" maxLength={254} defaultValue={q ?? ""} autoComplete="off" aria-describedby="people-query-help" className={field} />
-          <p id="people-query-help" className="text-base text-ink-muted">
-            {text.queryHelp}
-          </p>
-        </div>
+        {/* Nome ou e-mail: só o gestor (#540, PR 7b); o coordenador de casa busca por habilidade e turma. */}
+        {access.byName && (
+          <div className="flex flex-col gap-1">
+            <label htmlFor="people-query" className="text-lg font-semibold">
+              {text.queryLabel}
+            </label>
+            <input id="people-query" name="q" type="text" maxLength={254} defaultValue={q ?? ""} autoComplete="off" aria-describedby="people-query-help" className={field} />
+            <p id="people-query-help" className="text-base text-ink-muted">
+              {text.queryHelp}
+            </p>
+          </div>
+        )}
         <SkillSearchPicker skills={catalog} selected={filters.skillIds} max={maxSearchSkills} text={{ skillLabel: text.skillLabel, removeSkill: text.removeSkill }} />
         <fieldset className="flex flex-col gap-2">
           <legend className="text-lg font-semibold">{text.modeLabel}</legend>
@@ -120,7 +123,7 @@ export function PeopleSearch({ initial, text, teamsText, historyLabel, cohorts }
           {text.submitButton}
         </button>
       </form>
-      {result === null && <p className="text-lg">{text.choose}</p>}
+      {result === null && <p className="text-lg">{access.byName ? text.choose : text.chooseHouse}</p>}
       {result && !result.ok && (
         <p role="alert" className={noticeClass("error")}>
           {text.errors[result.error]}
@@ -179,9 +182,11 @@ export function PeopleSearch({ initial, text, teamsText, historyLabel, cohorts }
                 <p className="text-lg">
                   {[person.municipality, person.state].filter(Boolean).join(" / ")} · {text.teamLabel}: {person.team ?? text.noTeam}
                 </p>
-                <Link href={`/coordenacao/pessoas/${person.id}/historico`} className={`${textLinkClass()} self-start text-base`} aria-label={`${historyLabel}: ${person.name ?? text.unreadableName}`}>
-                  {historyLabel}
-                </Link>
+                {access.teamWork && (
+                  <Link href={`/coordenacao/pessoas/${person.id}/historico`} className={`${textLinkClass()} self-start text-base`} aria-label={`${historyLabel}: ${person.name ?? text.unreadableName}`}>
+                    {historyLabel}
+                  </Link>
+                )}
                 <SkillChips skills={person.skillIds.flatMap((id) => skillById.get(id) ?? [])} highlight={filters.skillIds} compact />
                 {filters.skillIds.length > 0 && <p className="text-base text-ink-muted">{text.inCommon.replace("{count}", String(person.commonCount))}</p>}
               </li>

@@ -22,19 +22,18 @@ describe("coordinationEntry", () => {
     expect(coordinationEntry(null)).toEqual({ kind: "none" });
   });
 
-  it("coordenador de casa ainda não tem tela (PR 7b); o monitor tem (PR 6)", () => {
-    expect(coordinationEntry([house])).toEqual({ kind: "none" });
-    expect(coordinationEntry([monitoring, house])).toEqual({ kind: "direct", href: monitoring.href });
+  it("coordenador de casa tem tela (PR 7b), como o monitor (PR 6)", () => {
+    expect(coordinationEntry([house])).toEqual({ kind: "direct", href: house.href });
+    // Coordenador de casa da região, que também é monitor dela (#582): as duas telas no seletor.
+    expect(coordinationEntry([house, monitoring])).toEqual({ kind: "picker", scopes: [house, monitoring] });
   });
 
   it("um escopo com tela: direto para ela, sem seletor", () => {
     expect(coordinationEntry([sp])).toEqual({ kind: "direct", href: sp.href });
-    // Um papel sem tela não conta: segue direto.
-    expect(coordinationEntry([region, house])).toEqual({ kind: "direct", href: region.href });
   });
 
   it("dois ou mais escopos com tela: o seletor, na ordem recebida", () => {
-    expect(coordinationEntry([sp, region, house])).toEqual({ kind: "picker", scopes: [sp, region] });
+    expect(coordinationEntry([sp, region, house])).toEqual({ kind: "picker", scopes: [sp, region, house] });
     // Gestor estadual que também é monitor: as duas telas no seletor.
     expect(coordinationEntry([sp, monitoring])).toEqual({ kind: "picker", scopes: [sp, monitoring] });
   });
@@ -54,14 +53,21 @@ describe("screenAt", () => {
     expect(screenAt(null, "/coordenacao/nacional")).toBeNull();
   });
 
-  it("escopo sem tela não abre pelo endereço; a monitoria abre", () => {
-    expect(screenAt([house], house.href)).toBeNull();
+  it("a casa e a monitoria abrem pelo endereço; outra casa ou outro território, não", () => {
+    expect(screenAt([house], house.href)).toBe(house);
+    expect(screenAt([house], "/coordenacao/casa/outra/u-root")).toBeNull();
+    expect(screenAt([house], "/coordenacao/casa/casa-b/outra")).toBeNull();
     expect(screenAt([monitoring], monitoring.href)).toBe(monitoring);
     expect(screenAt([monitoring], "/coordenacao/monitoria/outra")).toBeNull();
   });
 });
 
 describe("screenCommands", () => {
+  it("casa: a busca por habilidade e turma e os membros, mesmo com delegação ou com a permissão nacional", () => {
+    expect(screenCommands(house, { questionnaireNational: false })).toEqual(["peopleSearch", "houseMembers"]);
+    expect(screenCommands({ ...house, hasQuestionnaireDelegation: true }, { questionnaireNational: true })).toEqual(["peopleSearch", "houseMembers"]);
+  });
+
   it("monitoria: só equipes, medalhas e o mapa, mesmo com delegação ou com a permissão nacional", () => {
     expect(screenCommands(monitoring, { questionnaireNational: false })).toEqual(["memberMap", "teams", "badges"]);
     expect(screenCommands({ ...monitoring, hasQuestionnaireDelegation: true }, { questionnaireNational: true })).toEqual(["memberMap", "teams", "badges"]);
@@ -85,7 +91,8 @@ describe("screenCommands", () => {
   });
 
   it("nacional: tudo, e o questionário só se o banco disser que é a coordenação nacional dele", () => {
-    expect(screenCommands(national, { questionnaireNational: true })).toEqual([...coordinationCommands]);
+    // Tudo menos os membros da casa, que são da tela do coordenador de casa.
+    expect(screenCommands(national, { questionnaireNational: true })).toEqual(coordinationCommands.filter((command) => command !== "houseMembers"));
     const withoutQuestionnaire = screenCommands(national, { questionnaireNational: false });
     for (const command of ["results", "queue", "delegations", "window"]) expect(withoutQuestionnaire).not.toContain(command);
     expect(withoutQuestionnaire).toEqual(expect.arrayContaining(["states", "regions", "allowlist", "academy", "skillsQueue", "skillsCatalog"]));
@@ -94,13 +101,13 @@ describe("screenCommands", () => {
 
 describe("isScopeScreenPath", () => {
   it("as telas de escopo, com ou sem barra e busca", () => {
-    for (const path of ["/coordenacao/nacional", "/coordenacao/estadual/sp", "/coordenacao/regional/u-region/", "/coordenacao/nacional?x=1", "/coordenacao/monitoria/u-a"]) {
+    for (const path of ["/coordenacao/nacional", "/coordenacao/estadual/sp", "/coordenacao/regional/u-region/", "/coordenacao/nacional?x=1", "/coordenacao/monitoria/u-a", "/coordenacao/casa/atenas/u-a/"]) {
       expect(isScopeScreenPath(path), path).toBe(true);
     }
   });
 
   it("a entrada, as páginas de comando e o que fica abaixo de uma tela não são tela de escopo", () => {
-    for (const path of ["/coordenacao", "/coordenacao/espera", "/coordenacao/estados", "/coordenacao/estadual", "/coordenacao/regional/u/mais", "/coordenacao/nacionalx"]) {
+    for (const path of ["/coordenacao", "/coordenacao/espera", "/coordenacao/estados", "/coordenacao/estadual", "/coordenacao/regional/u/mais", "/coordenacao/nacionalx", "/coordenacao/casa/atenas", "/coordenacao/casa/atenas/u-a/membros"]) {
       expect(isScopeScreenPath(path), path).toBe(false);
     }
   });

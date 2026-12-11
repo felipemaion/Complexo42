@@ -633,6 +633,8 @@ export const instance = parseInstanceConfig({
       menuLink: "Buscar pessoas",
       title: "Buscar pessoas",
       intro: "Busque por nome, por e-mail, por habilidades ou por turma. Você só encontra quem está no seu escopo. A lista não mostra contato.",
+      // Coordenador de casa (#540, PR 7b): sem nome nem e-mail.
+      introHouse: "Busque por habilidades ou por turma. Você só encontra quem é da sua casa no seu território. A lista não mostra contato.",
       queryLabel: "Nome ou e-mail",
       queryHelp: "Parte do nome, com ou sem acento. Com @, é busca por e-mail: digite o endereço inteiro. A busca por e-mail ignora os outros filtros.",
       found: "Pessoas encontradas: {count}.",
@@ -653,6 +655,7 @@ export const instance = parseInstanceConfig({
       cohortAny: "Qualquer turma",
       submitButton: "Buscar pessoas",
       choose: "Digite um nome ou e-mail, ou escolha ao menos uma habilidade ou turma.",
+      chooseHouse: "Escolha ao menos uma habilidade ou turma.",
       noResults: "Ninguém encontrado no seu escopo com esses critérios.",
       more: "Ver mais pessoas",
       unreadableName: "(nome indisponível)",
@@ -1067,6 +1070,20 @@ export const instance = parseInstanceConfig({
       monitoring: "Monitoria · {unit}",
       house: "Coordenação da casa · {house}",
       houseInUnit: "Coordenação da casa · {house} · {unit}",
+    },
+    // Membros da casa (#540, PR 7b): só leitura; o contato fica no perfil de cada um.
+    houseMembers: {
+      menuLink: "Membros da casa",
+      title: "Membros da casa",
+      intro: "Quem está na casa neste território. Abra o perfil para ver as habilidades e o contato.",
+      count: "{count} pessoas",
+      countOne: "1 pessoa",
+      empty: "Ainda não há ninguém da casa neste território.",
+      unitLabel: "Equipe ou lugar",
+      sinceLabel: "Na casa desde",
+      unreadableName: "Nome indisponível",
+      failed: "Não deu para carregar a lista agora. Tente de novo em instantes.",
+      backLink: "Voltar para a coordenação da casa",
     },
     allowlist: {
       menuLink: "Enviar lista de pessoas autorizadas",

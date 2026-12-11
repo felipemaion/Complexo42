@@ -3,11 +3,8 @@
 // escopo. Só conforto (R15): cada comando continua perguntando ao banco o que a pessoa pode fazer.
 import type { CoordinationScope, CoordinationScopeKind } from "./coordination-scopes";
 
-/**
- * Escopos que já têm tela: a do gestor e a da monitoria (#540, PR 6). O coordenador de casa entra no mesmo PR
- * da tela dele (7b); até lá fica fora do seletor e da aba.
- */
-const KINDS_WITH_SCREEN: ReadonlySet<CoordinationScopeKind> = new Set(["national", "state", "region", "monitoring"]);
+/** Escopos que têm tela: a do gestor, a da monitoria (#540, PR 6) e a da coordenação da casa (PR 7b). */
+const KINDS_WITH_SCREEN: ReadonlySet<CoordinationScopeKind> = new Set(["national", "state", "region", "monitoring", "house"]);
 
 /** As telas que a pessoa abre hoje, na ordem dos escopos (do maior para o menor). Falha na leitura: nenhuma. */
 export function screenScopes(scopes: readonly CoordinationScope[] | null): CoordinationScope[] {
@@ -32,9 +29,9 @@ export function screenAt(scopes: readonly CoordinationScope[] | null, href: stri
   return screenScopes(scopes).find((scope) => scope.href === href) ?? null;
 }
 
-/** Endereço de uma tela de escopo (a nacional, a de uma UF ou a de uma região), com ou sem barra no fim. */
+/** Endereço de uma tela de escopo (a nacional, a de uma UF, a de uma região, a da monitoria ou a da casa), com ou sem barra no fim. */
 export function isScopeScreenPath(pathname: string): boolean {
-  return /^\/coordenacao\/(nacional|estadual\/[^/?#]+|regional\/[^/?#]+|monitoria\/[^/?#]+)\/?(?:[?#].*)?$/.test(pathname);
+  return /^\/coordenacao\/(nacional|estadual\/[^/?#]+|regional\/[^/?#]+|monitoria\/[^/?#]+|casa\/[^/?#]+\/[^/?#]+)\/?(?:[?#].*)?$/.test(pathname);
 }
 
 /** Os comandos de uma tela, na ordem em que aparecem. */
@@ -47,6 +44,7 @@ export const coordinationCommands = [
   "allowlist",
   "news",
   "peopleSearch",
+  "houseMembers",
   "memberMap",
   "teams",
   "badges",
@@ -64,6 +62,11 @@ export type CoordinationCommand = (typeof coordinationCommands)[number];
 const MANAGER: ReadonlySet<CoordinationCommand> = new Set(["waitlist", "memberBlock", "roles", "news", "peopleSearch", "memberMap", "teams", "badges"]);
 /** O monitor (#28, #29, #35, #24): equipes, medalhas e o mapa, no escopo dele. O resto é de gestor e o banco recusa. */
 const MONITOR: ReadonlySet<CoordinationCommand> = new Set(["memberMap", "teams", "badges"]);
+/**
+ * O coordenador de casa (#540, PR 7b): a busca por habilidade e turma, que o banco recorta à casa no território
+ * (`search_people_by_skills`, `academy_cohort_candidates`), e a lista dos membros (`house_members_in`). O resto o banco recusa.
+ */
+const HOUSE: ReadonlySet<CoordinationCommand> = new Set(["peopleSearch", "houseMembers"]);
 /** Só a nacional: coordenação estadual (#541), lista de autorizados, participação no programa e habilidades. */
 const NATIONAL_ONLY: ReadonlySet<CoordinationCommand> = new Set(["states", "allowlist", "academy", "skillsQueue", "skillsCatalog"]);
 /** Questionário (ADR 0014): resultados e fila para a nacional ou um delegado; delegar e a janela, só a nacional. */
@@ -82,6 +85,7 @@ export type ScreenAccess = {
  */
 export function screenCommands(scope: Pick<CoordinationScope, "kind" | "hasQuestionnaireDelegation">, access: ScreenAccess): CoordinationCommand[] {
   if (scope.kind === "monitoring") return coordinationCommands.filter((command) => MONITOR.has(command));
+  if (scope.kind === "house") return coordinationCommands.filter((command) => HOUSE.has(command));
   const national = scope.kind === "national";
   const readsQuestionnaire = national ? access.questionnaireNational : scope.hasQuestionnaireDelegation;
   return coordinationCommands.filter(

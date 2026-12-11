@@ -111,6 +111,8 @@ aberto (`unit_members`) e um vínculo de casa aberto (`house_members`), independ
 | casa 1 em `br.sp` | membros ativos da casa 1 cujo território está em SP |
 | casa 1 em `br.sp.abc` (região) | como monitor do ABC: todos os do ABC, de qualquer casa (#582) |
 
+**Membros da casa (#540, PR 7b):** `public.house_members_in(casa, unidade)` lista os membros ativos da casa, com vínculo de casa aberto e aceito e vínculo de território na unidade ou abaixo, só para quem tem o papel `house_coordinator` dessa casa **nessa** unidade. Devolve `profile_id`, o nome da unidade do vínculo e `accepted_at`; o nome da pessoa vem por `profile_names`. Nada de contato: ele fica no perfil, pelo ADR 0010.
+
 ### `access_allowlist` (ADR 0008 §1)
 `id`, `email_hmac` (único), `source` (`form`, `academy`, `manual`), `added_by`, `added_at`.
 O primeiro login compara o HMAC do e-mail e define `profiles.access_status`
