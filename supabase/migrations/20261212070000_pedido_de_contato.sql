@@ -165,7 +165,8 @@ as $$
     and app.in_open_team(r.owner_id, r.team_id);
 $$;
 
--- Encerra (revoked) os pedidos liberados e os pendentes no prazo de uma equipe, de uma pessoa ou de todos, e audita cada um.
+-- Encerra (revoked) os pedidos liberados e os não liberados no prazo (pendentes ou recusados: para quem pediu são o mesmo,
+-- e fechar só um deles revelaria a recusa) de uma equipe, de uma pessoa ou de todos, e audita cada um.
 -- Autor no audit: quem fez a mudança, se houver sessão; senão o dono do contato. O motivo diz que não foi o dono.
 create or replace function app.close_contact_requests(p_team uuid, p_profile uuid, p_reason text)
 returns void
@@ -179,7 +180,7 @@ begin
     update public.contact_requests as r
        set status = 'revoked', kinds = '{}', decided_at = now()
      where r.team_id = p_team
-       and (r.status = 'granted' or (r.status = 'pending' and r.created_at > now() - app.contact_request_window()))
+       and (r.status = 'granted' or (r.status in ('pending', 'refused') and r.created_at > now() - app.contact_request_window()))
        and (p_profile is null or p_profile in (r.requester_id, r.owner_id))
     returning r.requester_id, r.owner_id, r.team_id
   )
@@ -327,7 +328,8 @@ begin
 end;
 $$;
 
--- O dono revoga um pedido liberado (ou ainda pendente). PT422 se não é dele ou já está encerrado ou expirado.
+-- O dono revoga um pedido liberado (o pendente se recusa por `decide_contact_request`). PT422 se não é dele ou não está
+-- liberado.
 create or replace function public.revoke_contact_request(p_request uuid)
 returns void
 language plpgsql
@@ -343,8 +345,7 @@ begin
     raise exception 'sessão obrigatória' using errcode = 'insufficient_privilege';
   end if;
   select * into req from public.contact_requests as r
-  where r.id = p_request and r.owner_id = me
-    and (r.status = 'granted' or (r.status = 'pending' and r.created_at > now() - app.contact_request_window()))
+  where r.id = p_request and r.owner_id = me and r.status = 'granted'
   for update;
   if not found then
     raise exception 'contact_request_unavailable' using errcode = 'PT422';

@@ -282,10 +282,11 @@ contato nem texto livre: só controla o acesso. Nada é visível por padrão. Co
   liberado por par e equipe (índice); o pendente é único pela função.
 - **Decidir** (`public.decide_contact_request(id, liberar, tipos)`): só o dono, só pendente no
   prazo (senão `PT409`); liberar exige ao menos um tipo. **Revogar**
-  (`public.revoke_contact_request(id)`): só o dono, quando quiser; o novo pedido segue o prazo do
-  pedido original.
+  (`public.revoke_contact_request(id)`): só o dono, só o liberado (o pendente se recusa); o novo
+  pedido segue o prazo do pedido original.
 - **Sair da equipe revoga:** fechar o vínculo de equipe de qualquer das pontas, ou arquivar a
-  equipe, encerra os pedidos pendentes e liberados dela (gatilhos). A regra de leitura também
+  equipe, encerra os liberados e os não liberados no prazo (pendentes e recusados, iguais para quem
+  pediu) dela (gatilhos). A regra de leitura também
   confere o vínculo aberto das duas pontas na equipe do pedido; voltar à equipe não restaura.
 - **Quem lê:** a tabela, só o dono (RLS). Quem pediu vê só `public.contact_request_state(dono)`:
   `none`, `pending` (no prazo, pendente ou recusado), `granted` (com os tipos) ou `not_granted`

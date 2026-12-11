@@ -7,7 +7,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(71);
+select plan(76);
 
 truncate public.badge_images, public.profile_badges, public.badges, public.news, public.questionnaire_data_grants, public.role_assignments, public.unit_members, public.house_members, public.team_tasks, public.team_missions, public.unit_coverage, public.contact_requests, public.units;
 
@@ -199,6 +199,10 @@ select results_eq($$ select state, can_request from public.contact_request_state
 -- Recusa silenciosa: recusado é igual a pendente e a ignorado; expira em 7 dias
 -- ---------------------------------------------------------------------------------------
 insert into ids select 'p2', public.request_contact(pg_temp.person('own'), pg_temp.unit('cr_team_x'));
+select pg_temp.login('own');
+select throws_ok(format('select public.revoke_contact_request(%L)', pg_temp.req('p2')),
+  'PT422', 'contact_request_unavailable', 'pendente não se revoga: se recusa');
+select pg_temp.login('req');
 select pg_temp.login('third');
 insert into ids select 'ign', public.request_contact(pg_temp.person('req'), pg_temp.unit('cr_team_x'));
 select pg_temp.login('own');
@@ -293,12 +297,38 @@ select is((select status from public.contact_requests where id = pg_temp.req('p5
   'a saída do dono encerra o pedido pendente');
 
 -- ---------------------------------------------------------------------------------------
+-- Recusado × ignorado, depois a saída da equipe: o mesmo estado nos dois (a saída não revela a recusa)
+-- ---------------------------------------------------------------------------------------
+insert into public.unit_members (unit_id, profile_id) values (pg_temp.unit('cr_team_x'), pg_temp.person('own'));
+set local role authenticated;
+select pg_temp.login('own');
+insert into ids select 'rec', public.request_contact(pg_temp.person('third'), pg_temp.unit('cr_team_x'));
+select pg_temp.login('req');
+insert into ids select 'ign2', public.request_contact(pg_temp.person('third'), pg_temp.unit('cr_team_x'));
+select pg_temp.login('third');
+select lives_ok(format('select public.decide_contact_request(%L, false, null)', pg_temp.req('rec')), 'third recusa o de own');
+reset role;
+update public.unit_members set left_at = now()
+where unit_id = pg_temp.unit('cr_team_x') and profile_id = pg_temp.person('third');
+select results_eq(
+  format('select status from public.contact_requests where id in (%L, %L) order by status', pg_temp.req('rec'), pg_temp.req('ign2')),
+  $$ values ('revoked'::text), ('revoked') $$, 'a saída encerra o recusado e o ignorado do mesmo jeito');
+set local role authenticated;
+select pg_temp.login('own');
+select results_eq($$ select state, kinds, can_request from public.contact_request_state(pg_temp.person('third')) $$,
+  $$ values ('not_granted'::text, '{}'::text[], false) $$, 'recusado e depois saída: não liberado');
+select pg_temp.login('req');
+select results_eq($$ select state, kinds, can_request from public.contact_request_state(pg_temp.person('third')) $$,
+  $$ values ('not_granted'::text, '{}'::text[], false) $$, 'ignorado e depois saída: exatamente o mesmo');
+reset role;
+
+-- ---------------------------------------------------------------------------------------
 -- Auditoria: eventos com ator, alvo e equipe; nunca o contato
 -- ---------------------------------------------------------------------------------------
-select is(pg_temp.audit_count('contact_requested'), 6, 'cada pedido é auditado');
+select is(pg_temp.audit_count('contact_requested'), 8, 'cada pedido é auditado');
 select is(pg_temp.audit_count('contact_granted'), 3, 'cada liberação é auditada');
-select is(pg_temp.audit_count('contact_refused'), 1, 'a recusa é auditada');
-select is(pg_temp.audit_count('contact_revoked'), 4, 'cada revogação é auditada, inclusive a automática (o expirado não)');
+select is(pg_temp.audit_count('contact_refused'), 2, 'a recusa é auditada');
+select is(pg_temp.audit_count('contact_revoked'), 6, 'cada revogação é auditada, inclusive a automática (o expirado não)');
 select results_eq(
   $$ select actor_id, target_id, unit_id from public.audit_log
      where event = 'contact_requested' and actor_id = pg_temp.person('req') order by id limit 1 $$,
@@ -312,7 +342,7 @@ select results_eq(
 select results_eq(
   $$ select reason from public.audit_log
      where event = 'contact_revoked' and target_id in (select id from people) order by id $$,
-  $$ values ('owner'::text), ('left_team'), ('team_archived'), ('left_team') $$,
+  $$ values ('owner'::text), ('left_team'), ('team_archived'), ('left_team'), ('left_team'), ('left_team') $$,
   'a revogação diz o motivo: o dono, a saída ou o arquivamento');
 select is(
   (select count(*)::int from public.audit_log
