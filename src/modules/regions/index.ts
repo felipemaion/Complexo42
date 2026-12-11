@@ -43,6 +43,7 @@ export {
 export { readStateMap, runStateCoverage, type StateMap } from "./server/state-coverage";
 export { BrazilMapSvg, StateMapSvg } from "./components/state-map-svg";
 export { StateCoverageEditor, type StateCoverageText } from "./components/state-coverage-editor";
+export { coordinatorLine } from "./domain/area-list";
 export {
   STATES_PATH,
   coordinationCounts,

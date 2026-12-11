@@ -46,6 +46,8 @@ type Props = Readonly<{
   municipalities: readonly Place[];
   capital: Readonly<{ code: number; districts: readonly Place[] }>;
   initial: readonly RegionCoverage[];
+  /** A linha "Coordena: …" de cada região, pronta no servidor (só nomes, nunca e-mail). */
+  coordinators: Readonly<Record<string, string>>;
   /** A versão da cobertura que o servidor leu com `initial` (`state_coverage_version`). */
   version: string;
   text: StateCoverageText;
@@ -64,7 +66,7 @@ const ZOOM_MAX = 8;
 const SPLIT_VALUE = "split";
 const SWATCH = "inline-block h-3.5 w-3.5 shrink-0 rounded-control border border-line";
 
-export function StateCoverageEditor({ stateId, regions, municipalities, capital, initial, version, text, actions, children }: Props) {
+export function StateCoverageEditor({ stateId, regions, municipalities, capital, initial, coordinators, version, text, actions, children }: Props) {
   const mapId = useId().replace(/[^a-zA-Z0-9_-]/g, "");
   const router = useRouter();
   const [baseline, setBaseline] = useState<Paint>(() => paintFromCoverage(initial));
@@ -354,6 +356,7 @@ export function StateCoverageEditor({ stateId, regions, municipalities, capital,
             brush={brush}
             colors={colors}
             people={people}
+            coordinators={coordinators}
             term={term}
             onTerm={setTerm}
             isLocked={saving}
@@ -428,9 +431,12 @@ export function StateCoverageEditor({ stateId, regions, municipalities, capital,
             : summary
               ? [
                   `${text.coverage.membersMoved}: ${summary.summary.members_moved}`,
-                  `${text.coverage.membersToState}: ${summary.summary.members_to_state}`,
+                  // Ninguém volta para o estado: a linha não aparece (zero não diz nada a quem está dividindo).
+                  summary.summary.members_to_state > 0 ? `${text.coverage.membersToState}: ${summary.summary.members_to_state}` : null,
                   `${text.coverage.teamsMoved}: ${summary.summary.teams_moved}`,
-                ].map((line) => (
+                ]
+                  .filter((line) => line !== null)
+                  .map((line) => (
                   <span key={line} className="block">
                     {line}
                   </span>
