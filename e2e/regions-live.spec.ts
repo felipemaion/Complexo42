@@ -206,4 +206,81 @@ test.describe("regiões com o Supabase local", () => {
       if (tag === "regional") await expect(page.getByRole("link", { name: "Regiões do estado" })).toHaveCount(0);
     });
   }
+
+  /** O que o teste do mapa deixa no banco: a região de teste e a moradora de Borá, desfeitos no fim mesmo com falha. */
+  let mapLeftovers: { state: string; region: string; resident: string } | null = null;
+
+  test.afterAll(async () => {
+    if (!mapLeftovers) return;
+    const { state, region, resident } = mapLeftovers;
+    // Borá sem região, a moradora de volta ao estado e a região arquivada: o pincel de SP não acumula regiões de teste.
+    await admin(`/rest/v1/unit_coverage?unit_id=eq.${region}`, { method: "DELETE" });
+    await admin(`/rest/v1/unit_members?profile_id=eq.${resident}&left_at=is.null`, {
+      method: "PATCH",
+      body: JSON.stringify({ left_at: new Date().toISOString(), left_reason: "moved" }),
+    });
+    await admin("/rest/v1/unit_members", { method: "POST", body: JSON.stringify({ unit_id: state, profile_id: resident }) });
+    const archived = await admin(`/rest/v1/units?id=eq.${region}`, { method: "PATCH", body: JSON.stringify({ status: "archived" }) });
+    expect(archived.ok).toBe(true);
+  });
+
+  test("o mapa do estado pinta com o pincel e pela lista, mostra a prévia ao vivo, desfaz e salva", async ({ browser }) => {
+    // Em SP, num município sem ninguém dos outros specs e numa região nova. As regiões semeadas não têm área ("não
+    // desenhadas"), então gravar a divisão do estado não mexe nas equipes delas. Ao fim, Borá volta a ficar sem região.
+    const BORA = 3507209;
+    const state = await unitId("br.sp");
+    const regionName = `Região do mapa ${Date.now()}`;
+    const region = await newUnit("region", regionName, state);
+    const manager = await activeMember("mapa", { role: "manager", unit: "br.sp" });
+    const resident = await activeMember("bora", undefined, BORA);
+    mapLeftovers = { state, region, resident: resident.id };
+    const page = await openSession(browser, manager.email);
+    await page.goto(`${REGIONS}?estado=${state}`);
+    const map = page.getByTestId("state-map");
+    const search = page.getByLabel("Buscar área");
+    const select = page.getByRole("combobox", { name: "Borá", exact: true });
+    const save = page.getByRole("button", { name: "Salvar a divisão" });
+
+    // O desenho vem do servidor, com o código do IBGE em cada área; a capital por distrito fica escondida.
+    await expect(map.locator(`[data-map="state"] [data-code="${BORA}"]`)).toHaveCount(1);
+    await expect(map.locator(`[data-map="capital"] path`).first()).toBeHidden();
+    await search.fill("Borá");
+    const before = await select.inputValue();
+    await page.getByRole("button", { name: regionName }).click();
+    // Borá tem uns 3 px no mapa: o clique vai direto à área, e o editor o recebe por delegação.
+    await map.locator(`[data-code="${BORA}"]`).dispatchEvent("click");
+    await expect(select).toHaveValue(region);
+    await expect(page.getByText(/Pessoas que mudam de unidade: [1-9]/)).toBeVisible();
+    await expect(save).toBeEnabled();
+
+    await page.getByRole("button", { name: "Desfazer mudanças" }).click();
+    await expect(select).toHaveValue(before);
+    await expect(page.getByText("Nenhuma mudança desde a última gravação.")).toBeVisible();
+    await expect(save).toBeDisabled();
+
+    await select.selectOption(region);
+    await expect(page.getByText(/Pessoas que mudam de unidade: [1-9]/)).toBeVisible();
+    await save.click();
+    await expect(page.getByRole("status").filter({ hasText: "Divisão salva." })).toBeVisible();
+    const [membership] = await (await admin(`/rest/v1/unit_members?profile_id=eq.${resident.id}&left_at=is.null&select=unit_id`)).json();
+    expect(membership.unit_id).toBe(region);
+    await page.reload();
+    await search.fill("Borá");
+    await expect(select).toHaveValue(region);
+
+    // A capital abre por distrito, com a mesma lista; voltar mostra os municípios de novo.
+    await search.fill("São Paulo");
+    await page.getByRole("button", { name: "Dividir por distrito" }).click();
+    await expect(page.getByRole("heading", { name: /Capital por distrito/ })).toBeVisible();
+    await expect(map.locator(`[data-map="capital"] path`).first()).toBeVisible();
+    await page.getByRole("button", { name: "Voltar aos municípios" }).click();
+
+    await search.fill("Borá");
+    await select.selectOption("");
+    await expect(save).toBeEnabled();
+    await save.click();
+    await expect(page.getByRole("status").filter({ hasText: "Divisão salva." })).toBeVisible();
+    const covered = await (await admin(`/rest/v1/unit_coverage?unit_id=eq.${region}&select=municipality_code`)).json();
+    expect(covered).toEqual([]);
+  });
 });

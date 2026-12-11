@@ -34,7 +34,14 @@ vi.mock("@/server/log", () => ({
   },
 }));
 
-const { createRegionAction, nameRegionCoordinatorAction, previewCoverageAction, saveCoverageAction } = await import("./actions");
+const {
+  createRegionAction,
+  nameRegionCoordinatorAction,
+  previewCoverageAction,
+  previewStateCoverageAction,
+  saveCoverageAction,
+  saveStateCoverageAction,
+} = await import("./actions");
 
 function form(fields: Record<string, string>): FormData {
   const data = new FormData();
@@ -163,5 +170,42 @@ describe("áreas da região", () => {
   it("pedido forjado → failed, sem chamar o banco", async () => {
     expect(await saveCoverageAction({ ...request, regionId: "x" })).toEqual({ ok: false, error: "failed" });
     expect(calls).toEqual([]);
+  });
+});
+
+describe("mapa do estado", () => {
+  const request = { stateId: STATE, regions: { [REGION]: { municipalities: [3518800], districts: [] } }, decisions: {} };
+  const summary = { regions: [{ unit: REGION, areas: 1 }], members_moved: 1, teams_moved: 0, mixed_teams: [], region_members: [] };
+
+  it("prévia vai ao banco num pedido só para o estado, com p_dry_run", async () => {
+    answer = { data: summary, error: null };
+    expect(await previewStateCoverageAction(request)).toEqual({ ok: true, summary, teams: {} });
+    expect(calls).toEqual([{ fn: "set_state_coverage", args: expect.objectContaining({ p_state: STATE, p_dry_run: true }) }]);
+  });
+
+  it("salvar grava (p_dry_run falso); a área repetida (PT422) vira invalid_area, sem log", async () => {
+    answer = { data: summary, error: null };
+    expect(await saveStateCoverageAction(request)).toMatchObject({ ok: true });
+    expect(calls[0]?.args).toMatchObject({ p_dry_run: false });
+    answer = { data: null, error: { code: "PT422", message: "coverage_area_duplicated" } };
+    expect(await saveStateCoverageAction(request)).toEqual({ ok: false, error: "invalid_area" });
+    expect(logged).toEqual([]);
+  });
+
+  it("coordenador regional (42501) → forbidden", async () => {
+    answer = { data: null, error: { code: "42501", message: "forbidden" } };
+    expect(await saveStateCoverageAction(request)).toEqual({ ok: false, error: "forbidden" });
+  });
+
+  it("pedido forjado ou sem região → failed, sem chamar o banco", async () => {
+    expect(await saveStateCoverageAction({ ...request, regions: {} })).toEqual({ ok: false, error: "failed" });
+    expect(await previewStateCoverageAction({ ...request, stateId: "x" })).toEqual({ ok: false, error: "failed" });
+    expect(calls).toEqual([]);
+  });
+
+  it("erro inesperado do banco → failed e log só com o motivo", async () => {
+    answer = { data: null, error: { code: "XX000", message: "boom" } };
+    expect(await saveStateCoverageAction(request)).toEqual({ ok: false, error: "failed" });
+    expect(logged).toEqual([["state_coverage_failed", { reason: "rpc", dryRun: false }]]);
   });
 });
