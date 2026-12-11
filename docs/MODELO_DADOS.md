@@ -409,7 +409,9 @@ Não guarda dado pessoal.
   na região). Quem digita o próprio e-mail vê que a nacional faz essa nomeação; para outro e-mail a resposta é neutra.
   A página da região lista quem já a coordena e marca as áreas com busca (município inteiro ou distritos). A prévia
   (`p_dry_run`) mostra quantos moram na área de cada unidade (`region_members`, inclusive quem está em equipe) e, para
-  cada equipe mista, só as decisões que o banco devolve em `targets`. Salvar fica desativado enquanto nada mudou.
+  cada equipe mista, só as decisões que o banco devolve em `targets`. Escolher uma decisão refaz a prévia. Salvar só
+  habilita quando o pedido (áreas e decisões) é o da última prévia bem-sucedida; recusado (PT409, PT422), a tela limpa
+  as decisões, refaz a prévia e avisa que a situação mudou.
 - **Quem escreve:** só `set_region_coverage(região, municípios[], distritos[])`, que grava a lista inteira
   da região. A área que estava em outra região do estado passa para esta. Só o `manager` com escopo sobre
   o estado da região pode chamar, ou seja, o estadual ou o nacional (`app.can_set_coverage`). O coordenador

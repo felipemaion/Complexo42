@@ -56,6 +56,19 @@ export function coverageChanged(initial: Coverage, current: Coverage, decisions:
   );
 }
 
+/**
+ * A identidade do pedido (áreas e decisões), sem depender da ordem. O Salvar só vale para o pedido igual ao da última
+ * prévia: assim o que se grava é o que a pessoa viu, inclusive quem sai da equipe pela decisão.
+ */
+export function coverageRequestKey(coverage: Coverage, decisions: TeamDecisions = {}): string {
+  const sorted = (codes: readonly number[]) => [...new Set(codes)].sort((a, b) => a - b);
+  return JSON.stringify([
+    sorted(coverage.municipalities),
+    sorted(coverage.districts),
+    Object.entries(decisions).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)),
+  ]);
+}
+
 const requestSchema = z.strictObject({
   regionId: uuid,
   municipalities: z.array(code),

@@ -147,6 +147,19 @@ describe("áreas da região", () => {
     expect(logged).toEqual([]);
   });
 
+  it("decisão fora das targets (PT422 team_decision_invalid) → invalid_decision, sem log", async () => {
+    answer = { data: null, error: { code: "PT422", message: "team_decision_invalid" } };
+    expect(await saveCoverageAction(request)).toEqual({ ok: false, error: "invalid_decision" });
+    expect(logged).toEqual([]);
+  });
+
+  it("quem não coordena o estado (42501) → forbidden, na prévia e ao salvar", async () => {
+    answer = { data: null, error: { code: "42501", message: "forbidden" } };
+    expect(await previewCoverageAction(request)).toEqual({ ok: false, error: "forbidden" });
+    expect(await saveCoverageAction(request)).toEqual({ ok: false, error: "forbidden" });
+    expect(logged).toEqual([]);
+  });
+
   it("pedido forjado → failed, sem chamar o banco", async () => {
     expect(await saveCoverageAction({ ...request, regionId: "x" })).toEqual({ ok: false, error: "failed" });
     expect(calls).toEqual([]);

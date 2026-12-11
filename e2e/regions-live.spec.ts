@@ -5,6 +5,8 @@ import { uniqueEmail } from "./unique-email";
 // Regiões do estado (#528), contra o Supabase local: a coordenação estadual cria uma região e nomeia quem a coordena; o
 // próprio e-mail recebe a explicação de que a nacional nomeia; monitor e coordenador regional não abrem a tela. Sem
 // Supabase (o CI sem banco): só a proteção da rota. Para rodar com o banco, ver o topo de e2e/coordination-live.spec.ts.
+// ATENÇÃO: o teste das áreas apaga e regrava a cobertura de municípios de SP (Santo André). Rode só num stack isolado,
+// nunca no Supabase local compartilhado.
 const API = process.env.E2E_LIVE_SUPABASE_URL;
 const SERVICE_KEY = process.env.E2E_LIVE_SERVICE_KEY ?? process.env.E2E_LIVE_SERVICE_ROLE_KEY;
 const LIVE = Boolean(API && process.env.E2E_LIVE_ANON_KEY && SERVICE_KEY);
@@ -135,7 +137,7 @@ test.describe("regiões com o Supabase local", () => {
     const stamp = Date.now();
     // Santo André começa sem região (o stack é reusado entre execuções): só assim a equipe vira mista agora.
     expect((await admin(`/rest/v1/unit_coverage?municipality_code=eq.${SANTO_ANDRE}`, { method: "DELETE" })).ok).toBe(true);
-    const region = await newUnit("region", `Região ABC ${stamp}`, state);
+    const region = await newUnit("region", `Região de teste ${stamp}`, state);
     const teamName = `Equipe mista ${stamp}`;
     const team = await newUnit("team", teamName, await newUnit("region", `Origem ${stamp}`, state));
     // Uma pessoa da equipe mora em Santo André (a região vai cobrir), a outra na capital (fica no estado): equipe mista.
@@ -155,22 +157,26 @@ test.describe("regiões com o Supabase local", () => {
     // Fecha os distritos (um deles também se chama Santo André) e marca o município inteiro.
     await page.getByRole("button", { name: "Distritos · Santo André" }).click();
     await page.getByRole("checkbox", { name: "Santo André", exact: true }).check();
-    await expect(save).toBeEnabled();
-
-    // Sem decidir a equipe mista, o banco recusa (PT409) e a tela explica.
-    await save.click();
-    await expect(page.getByRole("alert").filter({ hasText: "Veja a prévia e escolha onde cada uma fica." })).toBeVisible();
-
+    // Salvar grava o que a prévia mostrou: sem prévia, não habilita.
+    await expect(save).toBeDisabled();
     await page.getByRole("button", { name: "Ver prévia" }).click();
     const preview = page.getByRole("region", { name: "Prévia (nada foi salvo)" });
-    await expect(preview.getByRole("list", { name: "Moram na área (inclui quem está em equipe)" })).toContainText(new RegExp(`Região ABC ${stamp}: [1-9]`));
+    await expect(save).toBeEnabled();
+
+    // Sem decidir a equipe mista, o banco recusa (PT409): a tela avisa que a situação mudou e refaz a prévia sozinha.
+    await save.click();
+    await expect(page.getByRole("alert").filter({ hasText: "A situação das equipes mudou desde a prévia." })).toBeVisible();
+    await expect(save).toBeEnabled();
+    await expect(preview.getByRole("list", { name: "Moram na área (inclui quem está em equipe)" })).toContainText(new RegExp(`Região de teste ${stamp}: [1-9]`));
     // Equipes de execuções anteriores também podem pedir decisão: ficam na primeira opção.
     for (const group of await preview.getByRole("radiogroup").all()) {
       if ((await group.getByRole("radio", { checked: true }).count()) === 0) await group.getByRole("radio").first().check();
     }
     const choice = preview.getByRole("radiogroup", { name: teamName });
     await expect(choice.getByRole("radio")).toHaveCount(2);
-    await choice.getByRole("radio", { name: `Região ABC ${stamp}` }).check();
+    await choice.getByRole("radio", { name: `Região de teste ${stamp}` }).check();
+    // A escolha refaz a prévia (com quem sai da equipe pela decisão); o Salvar volta quando ela chega.
+    await expect(save).toBeEnabled();
 
     await save.click();
     await expect(page.getByRole("status").filter({ hasText: "Áreas salvas." })).toBeVisible();

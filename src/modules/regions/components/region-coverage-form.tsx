@@ -1,12 +1,16 @@
 "use client";
 // Áreas da região (#528): busca e marca municípios inteiros ou distritos, mostra a prévia do banco e grava. Só
 // apresentação: a regra e a decisão das equipes mistas são do banco (R15); a tela oferece só as `targets` que ele devolve.
+// Salvar grava o que a prévia mostrou: só habilita quando o pedido (áreas e decisões) é o da última prévia bem-sucedida.
+// Escolher uma decisão refaz a prévia; um Salvar recusado limpa as decisões e refaz a prévia sozinho.
 import { useRouter } from "next/navigation";
 import { useMemo, useState, useTransition } from "react";
 import {
   coverageChanged,
+  coverageRequestKey,
   searchPlaces,
   type Coverage,
+  type CoverageError,
   type CoverageResult,
   type Place,
   type TeamDecisions,
@@ -42,17 +46,24 @@ export function RegionCoverageForm({ regionId, municipalities, initial, coveredD
   const [open, setOpen] = useState<{ code: number; list: Place[] } | null>(null);
   const [result, setResult] = useState<{ kind: "preview" | "saved"; value: CoverageResult } | null>(null);
   const [decisions, setDecisions] = useState<TeamDecisions>({});
+  /** A chave do pedido da última prévia bem-sucedida; nula: não há prévia que valha. */
+  const [previewed, setPreviewed] = useState<string | null>(null);
+  /** Por que o Salvar foi recusado: a situação mudou (decisões) ou outro erro. A prévia é refeita em seguida. */
+  const [refused, setRefused] = useState<CoverageError | "stale" | null>(null);
   const [pending, start] = useTransition();
   const names = useMemo(() => new Map(municipalities.map((m) => [m.code, m.name])), [municipalities]);
   const unitName = (id: string) => units.find((u) => u.id === id)?.name ?? id;
   const current: Coverage = { municipalities: [...munis], districts: [...dists.keys()] };
   const changed = coverageChanged(baseline, current, decisions);
+  const canSave = changed && previewed === coverageRequestKey(current, decisions);
   const matches = searchPlaces(municipalities, term);
 
   // Mudou a marcação: a prévia e as decisões de antes não valem mais.
   const touch = () => {
     setResult(null);
     setDecisions({});
+    setPreviewed(null);
+    setRefused(null);
   };
   const toggleMuni = (code: number) => {
     const next = new Set(munis);
@@ -70,15 +81,38 @@ export function RegionCoverageForm({ regionId, municipalities, initial, coveredD
     if (open?.code === code) setOpen(null);
     else start(async () => setOpen({ code, list: await actions.districts(code) }));
   };
-  const run = (kind: "preview" | "saved") =>
+  const preview = async (chosen: TeamDecisions) => {
+    setPreviewed(null);
+    const value = await actions.preview({ regionId, ...current, decisions: chosen });
+    setResult({ kind: "preview", value });
+    if (value.ok) setPreviewed(coverageRequestKey(current, chosen));
+  };
+  const runPreview = (chosen: TeamDecisions = decisions) =>
     start(async () => {
-      const value = await (kind === "preview" ? actions.preview : actions.save)({ regionId, ...current, decisions });
-      setResult({ kind, value });
-      if (kind === "saved" && value.ok) {
+      setRefused(null);
+      await preview(chosen);
+    });
+  const choose = (team: string, target: string) => {
+    const next = { ...decisions, [team]: target };
+    setDecisions(next);
+    runPreview(next);
+  };
+  const save = () =>
+    start(async () => {
+      setRefused(null);
+      const value = await actions.save({ regionId, ...current, decisions });
+      if (value.ok) {
+        setResult({ kind: "saved", value });
         setBaseline(current);
         setDecisions({});
+        setPreviewed(null);
         router.refresh();
+        return;
       }
+      // Recusado: as decisões podem não valer mais (PT409, PT422 invalid_decision). Limpa e refaz a prévia.
+      setRefused(value.error === "decision_required" || value.error === "invalid_decision" ? "stale" : value.error);
+      setDecisions({});
+      await preview({});
     });
 
   const summary = result?.value.ok ? result.value : null;
@@ -150,7 +184,12 @@ export function RegionCoverageForm({ regionId, municipalities, initial, coveredD
           </li>
         ))}
       </ul>
-      {result && !result.value.ok && (
+      {refused && (
+        <p role="alert" className={noticeClass("error")}>
+          {refused === "stale" ? text.stale : text.errors[refused]}
+        </p>
+      )}
+      {result && !result.value.ok && result.value.error !== refused && (
         <p role="alert" className={noticeClass("error")}>
           {text.errors[result.value.error]}
         </p>
@@ -184,7 +223,8 @@ export function RegionCoverageForm({ regionId, municipalities, initial, coveredD
                           type="radio"
                           name={`team-${team.team}`}
                           checked={(decisions[team.team] ?? team.decided) === target}
-                          onChange={() => setDecisions({ ...decisions, [team.team]: target })}
+                          disabled={pending}
+                          onChange={() => choose(team.team, target)}
                         />
                         {unitName(target)}
                       </label>
@@ -197,10 +237,10 @@ export function RegionCoverageForm({ regionId, municipalities, initial, coveredD
         </section>
       )}
       <div className="flex flex-wrap gap-3">
-        <button type="button" disabled={pending} onClick={() => run("preview")} className={buttonClass("secondary", "lg")}>
+        <button type="button" disabled={pending} onClick={() => runPreview()} className={buttonClass("secondary", "lg")}>
           {text.preview}
         </button>
-        <button type="button" disabled={pending || !changed} onClick={() => run("saved")} className={buttonClass("primary", "lg")}>
+        <button type="button" disabled={pending || !canSave} onClick={save} className={buttonClass("primary", "lg")}>
           {text.save}
         </button>
       </div>

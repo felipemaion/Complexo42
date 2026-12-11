@@ -20,6 +20,7 @@ export { createRegion, readRegionsScreen, type RegionItem, type RegionsScreen } 
 export { RegionCoordinatorForm, type RegionCoordinatorText } from "./components/region-coordinator-form";
 export {
   coverageChanged,
+  coverageRequestKey,
   coverageErrors,
   parseCoverageRequest,
   searchPlaces,

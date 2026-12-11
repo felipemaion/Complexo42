@@ -577,6 +577,7 @@ const valid = {
         mixedTitle: "t",
         decisionRequired: "t",
         errors: { forbidden: "t", decision_required: "t", invalid_area: "t", invalid_decision: "t", failed: "t" },
+        stale: "t",
       },
       createErrors: { invalid_name: "t", forbidden: "t", failed: "t" },
     },

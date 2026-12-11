@@ -1210,6 +1210,7 @@ export const instance = parseInstanceConfig({
           invalid_decision: "As equipes mudaram desde a prévia. Veja a prévia de novo e escolha outra vez.",
           failed: "Não foi possível concluir agora. Nada foi alterado: tente de novo em alguns minutos.",
         },
+        stale: "A situação das equipes mudou desde a prévia. As escolhas foram limpas e a prévia foi refeita: confira e escolha de novo.",
       },
       createErrors: {
         invalid_name: "O nome deve ter de 2 a 80 caracteres.",

@@ -1,6 +1,6 @@
 // Áreas da região (#528): a busca pelo nome, se há o que salvar, a leitura do pedido e o erro do banco em linguagem clara.
 import { describe, expect, it } from "vitest";
-import { coverageChanged, coverageErrorOf, parseCoverageRequest, searchPlaces } from "./coverage";
+import { coverageChanged, coverageErrorOf, coverageRequestKey, parseCoverageRequest, searchPlaces } from "./coverage";
 
 const REGION = "1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d";
 const TEAM = "5f0c8a1e-2b3d-4c5e-8f9a-0b1c2d3e4f5a";
@@ -33,6 +33,23 @@ describe("coverageChanged", () => {
     expect(coverageChanged(initial, { municipalities: [1], districts: [10] })).toBe(true);
     expect(coverageChanged(initial, { municipalities: [1, 2], districts: [10, 11] })).toBe(true);
     expect(coverageChanged(initial, initial, { [TEAM]: REGION })).toBe(true);
+  });
+});
+
+describe("coverageRequestKey", () => {
+  const OTHER = "0b6f2d4e-3c1a-4f8e-9d2b-7a5c6e1f0a93";
+
+  it("o mesmo pedido em outra ordem tem a mesma chave", () => {
+    expect(coverageRequestKey({ municipalities: [2, 1], districts: [11, 10] }, { [TEAM]: REGION, [OTHER]: REGION })).toBe(
+      coverageRequestKey({ municipalities: [1, 2], districts: [10, 11] }, { [OTHER]: REGION, [TEAM]: REGION }),
+    );
+  });
+
+  it("outra área ou outra decisão mudam a chave", () => {
+    const base = coverageRequestKey({ municipalities: [1], districts: [] }, { [TEAM]: REGION });
+    expect(coverageRequestKey({ municipalities: [1, 2], districts: [] }, { [TEAM]: REGION })).not.toBe(base);
+    expect(coverageRequestKey({ municipalities: [1], districts: [] }, { [TEAM]: OTHER })).not.toBe(base);
+    expect(coverageRequestKey({ municipalities: [1], districts: [] })).not.toBe(base);
   });
 });
 

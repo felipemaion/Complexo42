@@ -1034,6 +1034,7 @@ export const instanceConfigSchema = z.strictObject({
         mixedTitle: text,
         decisionRequired: text,
         errors: z.strictObject({ forbidden: text, decision_required: text, invalid_area: text, invalid_decision: text, failed: text }),
+        stale: text,
       }),
       createErrors: z.strictObject({ invalid_name: text, forbidden: text, failed: text }),
     }),
