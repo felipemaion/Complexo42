@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { isScopeScreenPath } from "../domain/coordination-screens";
 import { pageTrail } from "../domain/parent-path";
 import { activeTab, type Tab, type TabKey } from "../domain/tabs";
 
@@ -46,6 +47,11 @@ type TrailProps = {
   readonly label: string;
   /** Nome de cada página que pode entrar na trilha (`trailLabels`, do servidor). */
   readonly pageLabels: Readonly<Record<string, string>>;
+  /**
+   * Quem tem um escopo só entra direto na tela dele: ali a trilha "Coordenação" voltaria à mesma tela, então some
+   * (o mesmo critério do "Trocar de coordenação"). Nas páginas de comando ela fica e leva de volta à tela.
+   */
+  readonly hideOnScopeScreens?: boolean;
   readonly className?: string;
 };
 
@@ -54,8 +60,10 @@ type TrailProps = {
  * funciona também em quem abriu a página por link direto; a página atual fecha a trilha, em texto e com
  * `aria-current="page"`. Página de primeiro nível não tem trilha: a aba já diz onde a pessoa está.
  */
-export function PageTrail({ label, pageLabels, className = "" }: TrailProps) {
-  const { parents, current } = pageTrail(usePathname());
+export function PageTrail({ label, pageLabels, hideOnScopeScreens = false, className = "" }: TrailProps) {
+  const pathname = usePathname();
+  const { parents, current } = pageTrail(pathname);
+  if (hideOnScopeScreens && isScopeScreenPath(pathname)) return null;
   const named = parents.filter((page) => pageLabels[page] !== undefined);
   if (named.length === 0) return null;
   const currentLabel = current === null ? undefined : pageLabels[current];
