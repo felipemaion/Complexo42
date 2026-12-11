@@ -405,6 +405,8 @@ Não guarda dado pessoal.
   estado (gatilho). Região com áreas não se arquiva. Quem cria é `create_region(estado, nome)`, com a mesma regra de
   `app.can_set_coverage` (o manager do estado ou o nacional). O nome tem de 2 a 80 caracteres e o slug é único no
   estado. A criação grava `region_created` (`target_id` é a região).
+  A tela é `/coordenacao/regioes`: cria a região e nomeia quem a coordena pelo `grant_role_by_email` (papel `manager`
+  na região). Quem digita o próprio e-mail vê que a nacional faz essa nomeação; para outro e-mail a resposta é neutra.
 - **Quem escreve:** só `set_region_coverage(região, municípios[], distritos[])`, que grava a lista inteira
   da região. A área que estava em outra região do estado passa para esta. Só o `manager` com escopo sobre
   o estado da região pode chamar, ou seja, o estadual ou o nacional (`app.can_set_coverage`). O coordenador
