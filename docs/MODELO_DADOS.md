@@ -415,8 +415,8 @@ Não guarda dado pessoal.
   (`p_dry_run`) mostra as equipes que mudam de unidade pelo nome (de → para, `moved_teams`) e, para cada equipe mista,
   só as decisões que o banco devolve em `targets`; o Salvar vem logo depois. Por último, quantos moram na área
   (`region_members`, inclusive quem está em equipe): à vista só esta região, o estado e as regiões que perdem área no
-  pedido, mesmo com zero (a página lê a `unit_coverage` das regiões do estado e aplica a regra do banco); as outras
-  ficam em "Outras regiões", fechado e sem as linhas com zero (#574). Escolher uma decisão refaz a prévia (debounce de 400 ms: escolhas seguidas viram uma chamada).
+  pedido, mesmo com zero (`losing_units` do resumo, #576); as outras ficam em "Outras regiões", fechado e sem as linhas
+  com zero (#574). Escolher uma decisão refaz a prévia (debounce de 400 ms: escolhas seguidas viram uma chamada).
   Marcar o município inteiro desmarca os distritos dele, e marcar um distrito tira o município inteiro. Salvar só
   habilita quando o pedido (áreas e decisões) é o da última prévia bem-sucedida; recusado (PT409, PT422), a tela limpa
   as decisões, refaz a prévia e avisa que a situação mudou.
@@ -469,7 +469,8 @@ Não guarda dado pessoal.
     (`PT409`). A unidade pode ser o estado (a equipe sobe e ninguém sai), a própria região se ela nunca teve área (a
     equipe fica e ninguém sai) ou uma região do estado (quem não é coberto por ela sai da equipe e vai para a sua área). A equipe que já era mista só aparece no aviso (`decision_required`
     falso).
-  - **Resumo:** `members_moved` (e, deles, `members_to_state`: quantos voltam para a unidade do estado), `teams_moved`,
+  - **Resumo:** em `set_region_coverage`, `losing_units` (as outras regiões que perdem área no pedido: as do laço que
+    audita a perda em `app.write_region_coverage`, #576); `members_moved` (e, deles, `members_to_state`: quantos voltam para a unidade do estado), `teams_moved`,
     `moved_teams` (`[{team, from, to}]`, as equipes que mudam de unidade), `mixed_teams` (cada uma com `targets`, as
     decisões válidas: o estado, a própria região se ela nunca teve área, e as regiões do estado que cobrem algum
     integrante) e, só na prévia, `region_members` (quantos membros do estado cada região ativa e o próprio estado passam
