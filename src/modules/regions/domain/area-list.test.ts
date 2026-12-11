@@ -88,4 +88,14 @@ describe("applyBrush (Enter na busca)", () => {
     expect(applyBrush(once, { kind: "district", code: 355030801 }, null, districts)).toEqual({});
     expect(applyBrush({}, { kind: "district", code: 355030801 }, null, districts)).toEqual({});
   });
+
+  it("distrito: a cidade dele vem dos sete primeiros dígitos; a cidade inteira de outro município não conta", () => {
+    // 355030801 → 3550308 (a capital); 350950201 → 3509502 (outro município), que não está pintado.
+    const capitalWhole = { [municipalityKey(CAPITAL)]: NORTH };
+    expect(applyBrush(capitalWhole, { kind: "district", code: 355030801 }, NORTH, districts)).toBe(capitalWhole);
+    expect(applyBrush(capitalWhole, { kind: "district", code: 350950201 }, NORTH, [350950201])).toEqual({
+      ...capitalWhole,
+      [districtKey(350950201)]: NORTH,
+    });
+  });
 });
