@@ -24,11 +24,8 @@ const houseSchema = z.strictObject({
    */
   id: slug.max(63),
   name: text,
-  /**
-   * Cor da casa no gráfico de aranha (#201): uma para o tema claro e outra, mais clara, para o
-   * escuro (CSS `light-dark()`); cada uma com contraste de pelo menos 3:1 sobre o fundo do tema.
-   */
-  color: z.strictObject({ light: hexColor, dark: hexColor }),
+  /** Cor da casa no gráfico de aranha (#201), legível sobre o fundo escuro do tema (#540). */
+  color: hexColor,
   /** Descrição curta exibida na escolha da casa. */
   description: text,
   /**

@@ -12,7 +12,6 @@ import { proxy } from "@/proxy";
 
 vi.mock("next/server", async (original) => ({ ...(await original<typeof import("next/server")>()), connection: async () => {} }));
 // O next/font só funciona no build do Next: aqui, cada fonte vira só o nome da variável CSS.
-vi.mock("next/font/google", () => ({ Atkinson_Hyperlegible_Next: (options: { variable: string }) => ({ variable: options.variable }) }));
 vi.mock("next/font/local", () => ({ default: (options: { variable: string }) => ({ variable: options.variable }) }));
 
 const read = (...path: string[]) => readFileSync(join(process.cwd(), ...path), "utf8");

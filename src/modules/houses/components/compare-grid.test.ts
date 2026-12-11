@@ -37,14 +37,14 @@ describe("CompareHouseGrid", () => {
     const selected = card(html, b.id);
     expect(selected).toContain('aria-pressed="true"');
     expect(selected).toMatch(/border-width:4px/);
-    expect(selected).toContain(b.color.light);
+    expect(selected).toContain(b.color);
     expect(selected).toMatch(/background-color:color-mix\(/);
     expect(selected).toContain('data-testid="compare-check"');
     expect(selected).toContain(t.selectedBadge);
     const other = card(html, a.id);
     expect(other).toContain('aria-pressed="false"');
     expect(other).toMatch(/border-width:2px/);
-    expect(other).not.toContain(a.color.light);
+    expect(other).not.toContain(a.color);
     expect(other).not.toContain("background-color");
     expect(other).not.toContain('data-testid="compare-check"');
     expect(html.match(/data-testid="compare-check"/g)).toHaveLength(1);
@@ -95,11 +95,11 @@ describe("CompareHouseGrid: casa atual, nome, chips e clique (follow-up do #273)
     const html = render({ currentId: a.id, selectedId: b.id });
     const current = card(html, a.id);
     expect(current).toMatch(/border-width:2px/);
-    expect(current).toMatch(/border-color:color-mix\([^)]*light-dark\(/);
-    expect(current).toContain(a.color.light);
+    expect(current).toMatch(/border-color:color-mix\(in srgb, #[0-9a-f]{6} 55%/);
+    expect(current).toContain(a.color);
     expect(current).not.toContain("background-color");
     expect(card(html, b.id)).toMatch(/border-width:4px/);
-    expect(card(html, c.id)).not.toContain(c.color.light);
+    expect(card(html, c.id)).not.toContain(c.color);
     expect(card(html, c.id)).not.toContain("color-mix");
   });
 
@@ -139,10 +139,9 @@ describe("CompareHouseGrid: casa atual, nome, chips e clique (follow-up do #273)
     expect(off.every((button) => button.props.disabled === true)).toBe(true);
   });
 
-  it("a marca ✓ tem contraste de pelo menos 3:1 (elemento gráfico) sobre a cor de cada casa, nos dois temas", () => {
+  it("a marca ✓ (na cor da superfície) tem contraste de pelo menos 3:1 (elemento gráfico) sobre a cor de cada casa", () => {
     for (const house of houses) {
-      expect(contrast("#ffffff", house.color.light), `${house.id} claro`).toBeGreaterThanOrEqual(3);
-      expect(contrast("#000000", house.color.dark), `${house.id} escuro`).toBeGreaterThanOrEqual(3);
+      expect(contrast("#12151c", house.color), house.id).toBeGreaterThanOrEqual(3);
     }
   });
 });

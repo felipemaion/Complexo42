@@ -1,5 +1,5 @@
 // Gráfico de aranha com as zonas das casas (#201): zonas, nomes, legenda com a casa da pessoa e
-// cores que acompanham o tema (light-dark), na visão da pessoa e na da coordenação.
+// cor de cada casa, na visão da pessoa e na da coordenação.
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
@@ -13,10 +13,10 @@ const allAxes = [...houseAxes, axis("totem1", 10), axis("totem2", -20)];
 const houses: ChartHouses = {
   byPoles: { aa: "casa-1", ab: "casa-2", ba: "casa-3", bb: "casa-4" },
   houses: [
-    { id: "casa-1", name: "Casa Um", color: { light: "#c0392b", dark: "#f0786b" } },
-    { id: "casa-2", name: "Casa Dois", color: { light: "#2563c9", dark: "#7aa8f5" } },
-    { id: "casa-3", name: "Casa Três", color: { light: "#1f8a52", dark: "#5ccf8f" } },
-    { id: "casa-4", name: "Casa Quatro", color: { light: "#b07d12", dark: "#e6b84a" } },
+    { id: "casa-1", name: "Casa Um", color: "#f0786b" },
+    { id: "casa-2", name: "Casa Dois", color: "#7aa8f5" },
+    { id: "casa-3", name: "Casa Três", color: "#5ccf8f" },
+    { id: "casa-4", name: "Casa Quatro", color: "#e6b84a" },
   ],
   currentHouseId: "casa-2",
   currentLabel: "sua casa",
@@ -46,7 +46,7 @@ describe("SpiderChart com as zonas das casas", () => {
   it("os nomes das casas são desenhados por último, por cima de tudo, com fundo opaco e borda na cor da casa", () => {
     const html = render(houseAxes, houses);
     expect(html.indexOf('data-testid="house-zone-label"')).toBeGreaterThan(html.lastIndexOf("<circle"));
-    expect(html.match(/data-testid="house-zone-label"><rect[^>]*fill:var\(--c-surface\);stroke:light-dark\(/g)).toHaveLength(4);
+    expect(html.match(/data-testid="house-zone-label"><rect[^>]*fill:var\(--c-surface\);stroke:#[0-9a-f]{6}/g)).toHaveLength(4);
   });
 
   it("o nome da casa é texto normal do tema (currentColor); a cor da casa fica só na borda e na zona", () => {
@@ -55,12 +55,12 @@ describe("SpiderChart com as zonas das casas", () => {
     expect(labels).toHaveLength(4);
     for (const label of labels) {
       expect(label).toMatch(/<text[^>]*fill="currentColor"/);
-      expect(label.match(/light-dark\(/g)).toHaveLength(1); // só a borda do retângulo
+      expect(label.match(/#[0-9a-f]{6}/g)).toHaveLength(1); // só a borda do retângulo
     }
   });
 
-  it("a cor muda com o tema: light-dark() com a cor clara e a escura da casa", () => {
-    expect(render(houseAxes, houses)).toContain("light-dark(#c0392b, #f0786b)");
+  it("usa a cor da casa da config", () => {
+    expect(render(houseAxes, houses)).toContain("#f0786b");
   });
 
   it("segue o mapa dos polos: a zona (a,a) é a da casa mapeada em aa", () => {
