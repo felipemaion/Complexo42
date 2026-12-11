@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { dueAfterMission, myActions, toRedistribute } from "./my-tasks";
+import { dueAfterMission, myActions, teamDigest, toRedistribute, type TeamDigest } from "./my-tasks";
 
-const task = (over: Partial<Parameters<typeof myActions>[0]> = {}) => ({
-  id: "t", status: "todo" as const, assigneeId: "eu", assignedBy: "lider", dueOn: "2026-12-10", ...over,
+const task = (over: Partial<Parameters<typeof myActions>[0] & { teamId: string }> = {}) => ({
+  id: "t", status: "todo" as const, assigneeId: "eu", assignedBy: "lider", dueOn: "2026-12-10", teamId: "e1", ...over,
 });
 
 describe("myActions (só conforto: o banco decide)", () => {
@@ -31,4 +31,23 @@ describe("dueAfterMission", () => {
     expect(dueAfterMission("2026-12-11", "2026-12-10")).toBe(true);
     expect(dueAfterMission("2026-12-10", "2026-12-10")).toBe(false);
   });
+});
+
+describe("teamDigest", () => {
+  const teams = [{ id: "e1", name: "Praça" }, { id: "e2", name: "Sarau" }];
+  const tasks = [
+    task({ id: "c", dueOn: "2026-12-20", teamId: "e1" }),
+    task({ id: "a", dueOn: "2026-12-05", teamId: "e1", status: "doing" }),
+    task({ id: "d", dueOn: "2026-12-25", teamId: "e1" }),
+    task({ id: "b", dueOn: "2026-12-10", teamId: "e1" }),
+    task({ id: "x", dueOn: "2026-12-01", teamId: "e1", status: "delivered" }),
+    task({ id: "y", dueOn: "2026-12-01", teamId: "e1", status: "approved" }),
+    task({ id: "z", dueOn: "2026-12-01", teamId: "fora" }),
+  ];
+  const [praca, sarau] = teamDigest(teams, tasks) as [TeamDigest<ReturnType<typeof task>>, TeamDigest<ReturnType<typeof task>>];
+
+  it("conta só as abertas (a fazer e fazendo) de cada equipe", () => expect(praca.openCount).toBe(4));
+  it("mostra as três mais próximas pelo prazo", () => expect(praca.next.map((t) => t.id)).toEqual(["a", "b", "c"]));
+  it("equipe sem tarefa aberta continua na lista, com zero", () => expect(sarau).toEqual({ id: "e2", name: "Sarau", openCount: 0, next: [] }));
+  it("tarefa de equipe que não é da pessoa fica de fora", () => expect(teamDigest([], tasks)).toEqual([]));
 });
