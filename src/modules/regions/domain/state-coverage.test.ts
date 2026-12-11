@@ -204,8 +204,7 @@ describe("parseStateCoverageRequest", () => {
   });
 
   it("sem a versão da base, ou com versão fora do formato (md5): failed", () => {
-    const { version: _version, ...withoutVersion } = request;
-    expect(parseStateCoverageRequest(withoutVersion)).toEqual({ ok: false, error: "failed" });
+    expect(parseStateCoverageRequest({ ...request, version: undefined })).toEqual({ ok: false, error: "failed" });
     expect(parseStateCoverageRequest({ ...request, version: "velha" })).toEqual({ ok: false, error: "failed" });
   });
 });

@@ -416,20 +416,28 @@ Não guarda dado pessoal.
   Apagar, a capital dividida por distrito, zoom e uma lista com busca que muda junto com o mapa. Cada mudança refaz a
   prévia de `set_state_coverage` com todas as regiões do estado (debounce de 500 ms); Salvar grava tudo numa chamada
   e Desfazer volta à última gravação. O desenho sai pronto do servidor; o navegador só recebe as cores e o clique.
+  O pedido leva a versão da base que a página leu (`state_coverage_version`, lida antes das áreas). Se outra aba ou
+  pessoa mudou o estado, a prévia ou o Salvar é recusado (`PT409 coverage_stale`), a tela avisa e recarrega a base.
 - **Quem escreve:** só `set_region_coverage(região, municípios[], distritos[])`, que grava a lista inteira
   da região. A área que estava em outra região do estado passa para esta. Só o `manager` com escopo sobre
   o estado da região pode chamar, ou seja, o estadual ou o nacional (`app.can_set_coverage`). O coordenador
   da própria região não redesenha. Cada chamada grava `region_coverage_changed` no `audit_log`, só com ids
   e contagens (`to_unit_id` e `item_count`, mais um evento com `from_unit_id` por região que perdeu áreas),
   nunca pessoa ou texto.
-- **Várias regiões de uma vez** (#541, o mapa do estado): `set_state_coverage(estado, regiões, decisões, prévia)`, com
+- **Várias regiões de uma vez** (#541, o mapa do estado): `set_state_coverage(estado, regiões, versão, decisões, prévia)`, com
   `p_regions` = `{região: {municipalities: [], districts: []}}`. Grava a lista de cada região do pedido e realoca uma
   vez, numa transação só: mesma trava, mesmas regras e mesmo resumo de `set_region_coverage`, mais `regions` (quantas
   áreas cada região do pedido passa a ter). Cada região tem de ser filha do estado e o chamador tem de poder redesenhá-la
   (`app.can_set_coverage`). Área em duas regiões do pedido, ou pedido sem região, é recusado (`PT422`). O limite de
   2000 áreas (`app.coverage_max_areas()`) vale por chamada: em `set_region_coverage`, para a região; em
   `set_state_coverage`, para a soma das regiões do pedido (`PT422 coverage_area_invalid`). As regiões do pedido são
-  gravadas em ordem de id, e os eventos `region_coverage_changed` com `from_unit_id` também saem em ordem de id.
+  gravadas em ordem de id. Os eventos `region_coverage_changed` com `from_unit_id` saem da foto de antes da gravação,
+  um por par (região que ganha, região que perde), em ordem de id: a troca de áreas entre duas regiões do pedido
+  registra os dois lados.
+  - **Base velha:** `p_expected_version` é a versão da cobertura do estado (`state_coverage_version(estado)`, um md5 de
+    todas as áreas da UF e de quem as cobre; só o `manager` do estado ou acima a lê). Com a trava tomada, se a versão de
+    agora for outra, a chamada é recusada (`PT409 coverage_stale`), inclusive na prévia. O resumo traz `version`, a da
+    base depois da chamada; a tela a adota só depois de salvar.
 - **RLS:** lê quem coordena a região ou acima (`app.can_manage_unit`). Ninguém grava direto.
 - **Alocação** (gatilho do perfil): ao concluir o perfil e a cada troca de município ou distrito, quem está no estado
   ou numa região vai para a unidade da sua área (região que cobre, ou o estado), com `member_moved`. Quem está em

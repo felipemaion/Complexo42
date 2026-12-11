@@ -282,5 +282,26 @@ test.describe("regiões com o Supabase local", () => {
     await expect(page.getByRole("status").filter({ hasText: "Divisão salva." })).toBeVisible();
     const covered = await (await admin(`/rest/v1/unit_coverage?unit_id=eq.${region}&select=municipality_code`)).json();
     expect(covered).toEqual([]);
+
+    // Base velha: com a prévia pronta, outra aba dá Adamantina (sem moradores) à região e salva. O Salvar desta aba é
+    // recusado, nada é gravado e o mapa volta com a divisão atual (Borá sem região, Adamantina na região). O afterAll
+    // apaga a área da região.
+    const ADAMANTINA = 3500105;
+    await select.selectOption(region);
+    await expect(save).toBeEnabled();
+    const other = await page.context().newPage();
+    await other.goto(`${REGIONS}?estado=${state}`);
+    await other.getByLabel("Buscar área").fill("Adamantina");
+    await other.getByRole("combobox", { name: "Adamantina", exact: true }).selectOption(region);
+    await other.getByRole("button", { name: "Salvar a divisão" }).click();
+    await expect(other.getByRole("status").filter({ hasText: "Divisão salva." })).toBeVisible();
+    await other.close();
+    await save.click();
+    await expect(page.getByRole("alert").filter({ hasText: "mudou as áreas deste estado enquanto você editava" })).toBeVisible();
+    await expect(select).toHaveValue("");
+    await search.fill("Adamantina");
+    await expect(page.getByRole("combobox", { name: "Adamantina", exact: true })).toHaveValue(region);
+    const after = await (await admin(`/rest/v1/unit_coverage?unit_id=eq.${region}&select=municipality_code`)).json();
+    expect(after).toEqual([{ municipality_code: ADAMANTINA }]);
   });
 });

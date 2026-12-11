@@ -1062,6 +1062,7 @@ export const instanceConfigSchema = z.strictObject({
         unassigned: text,
         split: text,
         noRegion: text,
+        outdated: text,
         listTitle: text,
         listIntro: text,
         searchLabel: text,

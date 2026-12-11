@@ -168,6 +168,8 @@ const requestSchema = z.strictObject({
     .record(uuid, z.strictObject({ municipalities: z.array(code), districts: z.array(code) }))
     .refine((regions) => Object.keys(regions).length > 0),
   decisions: z.record(uuid, uuid),
+  /** A versão da base que a tela leu (`state_coverage_version`): o banco recusa (PT409) se o estado mudou desde então. */
+  version: z.string().regex(/^[0-9a-f]{32}$/),
 });
 export type StateCoverageRequest = z.infer<typeof requestSchema>;
 
@@ -186,17 +188,25 @@ export function parseStateCoverageRequest(
   return { ok: true, request: { ...parsed.data, regions } };
 }
 
-/** As recusas próprias do pedido do estado (área repetida, região de fora); o resto como em `set_region_coverage`. */
-export function stateCoverageErrorOf(error: { code?: unknown; message?: unknown }): CoverageError {
+/** As recusas do mapa do estado: as de `set_region_coverage` e a base velha (`outdated`, outra aba ou pessoa salvou). */
+export type StateCoverageError = CoverageError | "outdated";
+
+/** As recusas próprias do pedido do estado (área repetida, região de fora, base velha); o resto como em `set_region_coverage`. */
+export function stateCoverageErrorOf(error: { code?: unknown; message?: unknown }): StateCoverageError {
   const isStateRefusal = error.message === "coverage_area_duplicated" || error.message === "coverage_unit_invalid";
   if (error.code === "PT422" && isStateRefusal) return "invalid_area";
+  if (error.code === "PT409" && error.message === "coverage_stale") return "outdated";
   return coverageErrorOf(error);
 }
 
 export const stateCoverageSummarySchema = coverageSummarySchema
   .omit({ areas: true })
-  .extend({ regions: z.array(z.object({ unit: z.string(), areas: z.number().int() })) });
+  .extend({
+    regions: z.array(z.object({ unit: z.string(), areas: z.number().int() })),
+    /** A versão da base depois da chamada; a tela só a adota depois de salvar (a da prévia é a de antes). */
+    version: z.string(),
+  });
 export type StateCoverageSummary = z.infer<typeof stateCoverageSummarySchema>;
 export type StateCoverageResult =
   | { ok: true; summary: StateCoverageSummary; teams: Record<string, string> }
-  | { ok: false; error: CoverageError };
+  | { ok: false; error: StateCoverageError };

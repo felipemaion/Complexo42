@@ -601,6 +601,7 @@ const valid = {
         unassigned: "t",
         split: "t",
         noRegion: "t",
+        outdated: "t",
         listTitle: "t",
         listIntro: "t",
         searchLabel: "t",
