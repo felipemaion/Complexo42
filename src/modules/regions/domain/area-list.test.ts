@@ -111,9 +111,13 @@ describe("coordinatorLine", () => {
   it("sem ninguém: 'Sem coordenação'", () => {
     expect(coordinatorLine([], text)).toBe("Sem coordenação");
   });
-  it("até dois nomes, na ordem; sem nome no perfil vira o texto próprio", () => {
+  it("até dois nomes, na ordem; quem não tem nome no perfil entra no '+N'", () => {
     expect(coordinatorLine(["Ana"], text)).toBe("Coordena: Ana");
-    expect(coordinatorLine(["Ana", null], text)).toBe("Coordena: Ana, (sem nome no perfil)");
+    expect(coordinatorLine(["Ana", null], text)).toBe("Coordena: Ana +1");
+  });
+  it("os nomes conhecidos vêm antes dos nulos, na ordem de nomeação entre eles", () => {
+    expect(coordinatorLine([null, null, "Ana"], text)).toBe("Coordena: Ana +2");
+    expect(coordinatorLine([null, "Bia", null, "Ana", "Caio"], text)).toBe("Coordena: Bia, Ana +3");
   });
   it("mais de dois: os dois primeiros e '+N'", () => {
     expect(coordinatorLine(["Ana", "Bia", "Caio", "Davi"], text)).toBe("Coordena: Ana, Bia +2");
