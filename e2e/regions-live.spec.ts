@@ -268,6 +268,9 @@ test.describe("regiões com o Supabase local", () => {
     // A seção mostra só o total; o que muda aparece uma vez, no resumo da prévia (sem "+n na prévia" repetido).
     await expect(page.getByRole("button", { name: new RegExp(`^${regionName}`) }).getByText(/Pessoas: [1-9]/)).toBeVisible();
     await expect(page.getByText(/na prévia\)/)).toHaveCount(0);
+    // Quem coordena aparece na seção (só o nome); a região de teste não tem ninguém. Ninguém volta ao estado: sem a linha.
+    await expect(page.getByRole("button", { name: new RegExp(`^${regionName}`) }).getByText("Sem coordenação")).toBeVisible();
+    await expect(page.getByText(/Voltam para a coordenação estadual/)).toHaveCount(0);
     await capture(page, "regioes-lista-desktop");
     await save.click();
     await expect(page.getByRole("status").filter({ hasText: "Divisão salva." })).toBeVisible();
@@ -290,6 +293,8 @@ test.describe("regiões com o Supabase local", () => {
     await search.fill("Borá");
     await inRegion(page, "Borá").click();
     await expect(inRegion(page, "Borá")).toHaveCount(0);
+    // A região já teve área (#564): quem mora em Borá volta para o estado, e a prévia diz quantos.
+    await expect(page.getByText(/Voltam para a coordenação estadual: [1-9]/)).toBeVisible();
     await expect(save).toBeEnabled();
     await save.click();
     await expect(page.getByRole("status").filter({ hasText: "Divisão salva." })).toBeVisible();
@@ -307,6 +312,8 @@ test.describe("regiões com o Supabase local", () => {
     await page.getByRole("button", { name: "Terminar seleção" }).click();
     await search.fill("");
     await expect(page.getByRole("list", { name: regionName }).getByRole("button")).toHaveCount(2);
+    await expect(page.getByText(/Pessoas que mudam de unidade: \d/)).toBeVisible();
+    await capture(page, "regioes-coordena-desktop");
     await expect(page.getByText(/Pessoas que mudam de unidade: \d/)).toBeVisible();
     await page.setViewportSize({ width: 390, height: 844 });
     await expect(page.getByRole("list", { name: regionName })).toBeVisible();
