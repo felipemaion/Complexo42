@@ -1,6 +1,6 @@
 // Lista das áreas do mapa do estado (#541): seções por região, busca, lote e destaque no mapa. Funções puras.
 import { describe, expect, it } from "vitest";
-import { applyBrush, areaSections, filterAreas, mapHighlightRules, moveMunicipalities, NO_REGION_SECTION, SPLIT_SECTION } from "./area-list";
+import { applyBrush, areaSections, coordinatorLine, filterAreas, mapHighlightRules, moveMunicipalities, NO_REGION_SECTION, SPLIT_SECTION } from "./area-list";
 import { districtKey, municipalityKey } from "./state-coverage";
 
 const NORTH = "1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d";
@@ -97,5 +97,19 @@ describe("applyBrush (Enter na busca)", () => {
       ...capitalWhole,
       [districtKey(350950201)]: NORTH,
     });
+  });
+});
+
+describe("coordinatorLine", () => {
+  const text = { label: "Coordena: {nomes}", none: "Sem coordenação", noName: "(sem nome no perfil)", more: "+{count}" };
+  it("sem ninguém: 'Sem coordenação'", () => {
+    expect(coordinatorLine([], text)).toBe("Sem coordenação");
+  });
+  it("até dois nomes, na ordem; sem nome no perfil vira o texto próprio", () => {
+    expect(coordinatorLine(["Ana"], text)).toBe("Coordena: Ana");
+    expect(coordinatorLine(["Ana", null], text)).toBe("Coordena: Ana, (sem nome no perfil)");
+  });
+  it("mais de dois: os dois primeiros e '+N'", () => {
+    expect(coordinatorLine(["Ana", "Bia", "Caio", "Davi"], text)).toBe("Coordena: Ana, Bia +2");
   });
 });

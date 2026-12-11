@@ -8,6 +8,7 @@ import {
   RegionCoordinatorForm,
   RegionCoverageForm,
   StateCoverageEditor,
+  coordinatorLine,
   StateMapSvg,
   createRegionErrors,
   readRegionArea,
@@ -75,6 +76,17 @@ export default async function RegionsPage({ searchParams }: Readonly<{ searchPar
                 municipalities={map.municipalities}
                 capital={map.capital}
                 initial={map.regions}
+                coordinators={Object.fromEntries(
+                  Object.entries(map.coordinators).map(([id, names]) => [
+                    id,
+                    coordinatorLine(names, {
+                      label: text.map.coordinates,
+                      none: text.map.noCoordinator,
+                      noName: text.noName,
+                      more: text.map.moreCoordinators,
+                    }),
+                  ]),
+                )}
                 version={map.version}
                 text={{ map: text.map, coverage: text.coverage }}
                 actions={{ preview: previewStateCoverageAction, save: saveStateCoverageAction }}

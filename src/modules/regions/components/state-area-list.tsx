@@ -21,6 +21,8 @@ type Props = Readonly<{
   colors: Readonly<Record<string, string>>;
   /** Quantas pessoas a seção tem pela divisão na tela (a prévia); "Sem região" usa a do estado. O que muda fica na prévia. */
   people: (section: string) => number | undefined;
+  /** A linha "Coordena: …" de cada região (pronta no servidor); "Sem região" e a dividida não têm. */
+  coordinators: Readonly<Record<string, string>>;
   term: string;
   onTerm: (term: string) => void;
   isLocked: boolean;
@@ -42,7 +44,22 @@ const STICKY_MARGIN = "max-lg:scroll-mt-28 max-lg:scroll-mb-44";
 const CHIP = `inline-flex min-h-target items-center gap-2 rounded-full border-2 px-3 py-1 text-base disabled:opacity-60 ${STICKY_MARGIN}`;
 const fill = (text: string, count: number | string) => text.replace("{count}", String(count));
 
-export function StateAreaList({ regions, municipalities, capital, paint, brush, colors, people, term, onTerm, isLocked, text, on, brushPicker }: Props) {
+export function StateAreaList({
+  regions,
+  municipalities,
+  capital,
+  paint,
+  brush,
+  colors,
+  people,
+  coordinators,
+  term,
+  onTerm,
+  isLocked,
+  text,
+  on,
+  brushPicker,
+}: Props) {
   const [opened, setOpened] = useState<Readonly<Record<string, boolean>>>({});
   const [isSelecting, setSelecting] = useState(false);
   const [selected, setSelected] = useState<ReadonlySet<number>>(new Set());
@@ -193,6 +210,9 @@ export function StateAreaList({ regions, municipalities, capital, paint, brush, 
               >
                 <span aria-hidden="true" className={SWATCH} style={{ background: lookupOwn(colors, section.id) }} />
                 <span className="flex-1 font-semibold">{sectionName(section.id)}</span>
+                {lookupOwn(coordinators, section.id) !== undefined && (
+                  <span className="w-full text-sm">{lookupOwn(coordinators, section.id)}</span>
+                )}
                 <span className="w-full text-sm text-ink-muted">
                   {fill(text.municipalities, section.places.length)}
                   {section.id !== SPLIT_SECTION && ` · ${fill(text.people, count ?? "–")}`}

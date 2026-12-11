@@ -59,6 +59,21 @@ export function applyBrush(paint: Paint, area: AreaRef, brush: Brush, siblings: 
   return paintDistrict(paint, area.code, brush, siblings);
 }
 
+/** Quantos nomes a linha "Coordena:" mostra antes do "+N": a seção continua cabendo numa linha no celular. */
+const COORDINATORS_SHOWN = 2;
+
+/** A linha de quem coordena a região: "Sem coordenação", até dois nomes e "+N" para os outros. */
+export function coordinatorLine(
+  names: readonly (string | null)[],
+  text: Readonly<{ label: string; none: string; noName: string; more: string }>,
+): string {
+  if (names.length === 0) return text.none;
+  const shown = names.slice(0, COORDINATORS_SHOWN).map((name) => name ?? text.noName).join(", ");
+  const rest = names.length - COORDINATORS_SHOWN;
+  const line = text.label.replace("{nomes}", shown);
+  return rest > 0 ? `${line} ${text.more.replace("{count}", String(rest))}` : line;
+}
+
 /** Contorno no mapa das áreas que a busca achou. Os seletores usam só códigos numéricos, nunca o texto buscado. */
 export function mapHighlightRules(codes: readonly number[], scope: string): string {
   if (codes.length === 0) return "";

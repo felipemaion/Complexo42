@@ -23,20 +23,28 @@ const holderRows = z.array(z.object({ profile_id: z.string() }));
 const nameRows = z.array(z.object({ id: z.string(), display_name_enc: z.string().nullable() }));
 const teamRows = z.array(z.object({ id: z.string(), name: z.string() }));
 
-/** Nome decifrado no servidor (R13); ilegível ou sem nome: nulo, e a tela mostra "sem nome". */
-async function readNames(client: RegionsClient, ids: readonly string[], decrypt: Decrypt): Promise<(string | null)[]> {
-  if (ids.length === 0) return [];
+/**
+ * Nome de cada perfil que a RLS devolve, decifrado no servidor (R13); ilegível ou sem nome: nulo, e a tela mostra
+ * "sem nome". Só o nome: nunca e-mail.
+ */
+export async function readNameMap(client: RegionsClient, ids: readonly string[], decrypt: Decrypt): Promise<Map<string, string | null>> {
+  if (ids.length === 0) return new Map();
   const found = await rows(client.from("profiles").select("id,display_name_enc").in("id", [...new Set(ids)]), nameRows, "profiles");
-  return Promise.all(
-    found.map(async (row) => {
-      if (row.display_name_enc === null) return null;
+  const names = await Promise.all(
+    found.map(async (row): Promise<[string, string | null]> => {
+      if (row.display_name_enc === null) return [row.id, null];
       try {
-        return await decrypt(row.display_name_enc, { table: "profiles", column: "display_name_enc", rowId: row.id });
+        return [row.id, await decrypt(row.display_name_enc, { table: "profiles", column: "display_name_enc", rowId: row.id })];
       } catch {
-        return null;
+        return [row.id, null];
       }
     }),
   );
+  return new Map(names);
+}
+
+async function readNames(client: RegionsClient, ids: readonly string[], decrypt: Decrypt): Promise<(string | null)[]> {
+  return [...(await readNameMap(client, ids, decrypt)).values()];
 }
 
 /** Os municípios do estado, as áreas marcadas na região (com o nome dos distritos) e quem já a coordena. */
