@@ -420,21 +420,27 @@ Não guarda dado pessoal.
 - **Mudança de cobertura** (`set_region_coverage(..., p_team_decisions, p_dry_run)`, devolve um resumo):
   - **Trava:** uma gravação por estado de cada vez (`pg_advisory_xact_lock`). A lista igual à atual não grava nada.
   - **Membros:** quem está no estado ou numa região vai para a unidade da sua área (`member_moved`, histórico `moved`).
+  - **Região não desenhada** (sem nenhuma linha em `unit_coverage`, `app.region_is_drawn`): não perde nada para o
+    estado. Quem está direto nela e não é coberto fica; a equipe dela só se move se algum integrante for coberto por
+    outra região, e quem não é coberto conta como da própria região (não do estado). Assim, o primeiro Salvar de uma
+    região não esvazia as outras regiões do estado que ainda não têm área. As equipes de região não desenhada aceitam
+    gente do estado inteiro (`app.team_accepts`).
   - **Equipe regional:** se todos os membros ficam cobertos por outra unidade, a equipe passa para ela (`team_moved`:
     `target_id` é a equipe; `from_unit_id`/`to_unit_id`, o pai antigo e o novo).
   - **Equipe que ficaria mista:** pede decisão em `p_team_decisions` (`{equipe: unidade}`), ou a gravação é recusada
-    (`PT409`). A unidade pode ser o estado (a equipe sobe e ninguém sai) ou uma região do estado (quem não é coberto
-    por ela sai da equipe e vai para a sua área). A equipe que já era mista só aparece no aviso (`decision_required`
+    (`PT409`). A unidade pode ser o estado (a equipe sobe e ninguém sai), a própria região se ela não tem área (a
+    equipe fica e ninguém sai) ou uma região do estado (quem não é coberto por ela sai da equipe e vai para a sua área). A equipe que já era mista só aparece no aviso (`decision_required`
     falso).
-  - **Resumo:** `members_moved`, `teams_moved`, `mixed_teams` (cada uma com `targets`, as decisões válidas: o estado
-    e as regiões do estado que cobrem algum integrante) e `region_members` (quantos membros do estado cada região
-    ativa e o próprio estado passam a ter, pela área).
+  - **Resumo:** `members_moved`, `teams_moved`, `mixed_teams` (cada uma com `targets`, as decisões válidas: o estado,
+    a própria região se ela não tem área, e as regiões do estado que cobrem algum integrante) e `region_members`
+    (quantos membros do estado cada região ativa e o próprio estado passam a ter, pela área; quem não é coberto e está
+    numa região não desenhada, direto ou em equipe dela, conta para ela).
   - **Prévia:** com `p_dry_run`, faz tudo, devolve o resumo e desfaz.
 - **Onde a equipe fica** (ADR 0020 §6): `create_team` usa `app.can_create_team_under` (sob a raiz, só o gestor
   nacional; sob o estado, só o manager do estado; sob a região, quem a coordena). `add_team_members` usa
   `app.team_accepts`: a equipe regional só aceita quem a região cobre, a estadual quem é do estado, a nacional todos.
   Região ainda sem áreas só exige que a pessoa seja do estado da região. A decisão sobre equipe mista só vale para o
-  estado ou uma região do mesmo estado que cobre algum integrante. O gatilho do perfil, `add_team_members` e
+  estado, a própria região (se ela não tem área) ou uma região do mesmo estado que cobre algum integrante. O gatilho do perfil, `add_team_members` e
   `remove_team_member` tomam a trava compartilhada do estado da pessoa; as duas funções a tomam antes de travar a
   equipe, na mesma ordem da gravação, para não haver deadlock.
 - **Visibilidade pela área** (ADR 0020 §8): quem está em equipe estadual ou nacional tem uma unidade de área,
