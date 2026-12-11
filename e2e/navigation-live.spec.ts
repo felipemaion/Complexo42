@@ -1,5 +1,4 @@
 import { expect, test, type Page } from "@playwright/test";
-import { instance } from "../config/instance";
 import { giveHouse } from "./give-house";
 import { uniqueEmail } from "./unique-email";
 
@@ -13,7 +12,14 @@ import { uniqueEmail } from "./unique-email";
 const API = process.env.E2E_LIVE_SUPABASE_URL;
 const SERVICE_KEY = process.env.E2E_LIVE_SERVICE_KEY ?? process.env.E2E_LIVE_SERVICE_ROLE_KEY;
 const LIVE = Boolean(API && process.env.E2E_LIVE_ANON_KEY && SERVICE_KEY);
-const text = instance.auth;
+// Os textos de config/instance.ts (o Playwright não carrega a config, que puxa módulo só do servidor).
+const text = {
+  navLabel: "Áreas",
+  navTrail: "Você está em",
+  navTabs: { home: "Início", tasks: "Tarefas", house: "Minha casa", coordination: "Coordenação", account: "Conta" },
+};
+const PROFILE_TITLE = "Seus dados";
+const COORDINATION_TITLE = "Coordenação";
 
 test("sem sessão, as páginas logadas mandam para o login", async ({ page }) => {
   for (const path of ["/casa", "/perfil", "/coordenacao/casas/resultados"]) {
@@ -83,7 +89,7 @@ test.describe("navegação com o Supabase local", () => {
     await expect(page.getByTestId("trail")).toHaveCount(0);
     await page.goto("/perfil/contato");
     await expect(tabNames(page).filter({ hasText: account })).toHaveAttribute("aria-current", "true");
-    await page.getByRole("navigation", { name: text.navTrail }).getByRole("link", { name: instance.profile.title }).click();
+    await page.getByRole("navigation", { name: text.navTrail }).getByRole("link", { name: PROFILE_TITLE }).click();
     await expect(page).toHaveURL(`${baseURL}/perfil`);
   });
 
@@ -95,8 +101,8 @@ test.describe("navegação com o Supabase local", () => {
     await page.goto("/coordenacao/casas/resultados");
     await expect(tabNames(page).filter({ hasText: coordination })).toHaveAttribute("aria-current", "true");
     const trail = page.getByRole("navigation", { name: text.navTrail });
-    await expect(trail.getByRole("link")).toHaveText([instance.coordination.title]);
-    await trail.getByRole("link", { name: instance.coordination.title }).click();
+    await expect(trail.getByRole("link")).toHaveText([COORDINATION_TITLE]);
+    await trail.getByRole("link", { name: COORDINATION_TITLE }).click();
     await expect(page).toHaveURL(`${baseURL}/coordenacao`);
     await expect(tabNames(page).filter({ hasText: coordination })).toHaveAttribute("aria-current", "page");
     await tabNames(page).filter({ hasText: home }).click();
