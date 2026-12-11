@@ -8,6 +8,7 @@ const STATE = "5f0c8a1e-2b3d-4c5e-8f9a-0b1c2d3e4f5a";
 const NORTH = "1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d";
 const EAST = "2b3c4d5e-6f7a-4b8c-9d0e-1f2a3b4c5d6e";
 const TEAM = "6a1d9b2f-3c4e-4d6f-9a0b-1c2d3e4f5a6b";
+const VERSION = "0123456789abcdef0123456789abcdef";
 
 type Read = { table: string; filters: unknown[][] };
 
@@ -34,13 +35,14 @@ function fakeClient(tables: Record<string, unknown>, rpc: { data: unknown; error
   return { client: client as unknown as RegionsClient, reads, calls };
 }
 
-const request = { stateId: STATE, regions: { [NORTH]: { municipalities: [3518800], districts: [] } }, decisions: {} };
+const request = { stateId: STATE, regions: { [NORTH]: { municipalities: [3518800], districts: [] } }, decisions: {}, version: VERSION };
 const summary = {
   regions: [{ unit: NORTH, areas: 1 }],
   members_moved: 2,
   teams_moved: 0,
   mixed_teams: [{ team: TEAM, decision_required: true, targets: [STATE, NORTH] }],
   region_members: [{ unit: NORTH, members: 2 }],
+  version: VERSION,
 };
 
 describe("runStateCoverage", () => {
@@ -48,7 +50,7 @@ describe("runStateCoverage", () => {
     const { client, calls } = fakeClient({ units: [{ id: TEAM, name: "Equipe Exemplo" }] }, { data: summary, error: null });
     const result = await runStateCoverage(client, request, true);
     expect(calls).toEqual([
-      { fn: "set_state_coverage", args: { p_state: STATE, p_regions: request.regions, p_team_decisions: {}, p_dry_run: true } },
+      { fn: "set_state_coverage", args: { p_state: STATE, p_regions: request.regions, p_expected_version: VERSION, p_team_decisions: {}, p_dry_run: true } },
     ]);
     expect(result).toEqual({ ok: true, summary, teams: { [TEAM]: "Equipe Exemplo" } });
   });
@@ -60,6 +62,11 @@ describe("runStateCoverage", () => {
     expect(await runStateCoverage(forbidden.client, request, false)).toEqual({ ok: false, error: "forbidden" });
   });
 
+  it("base velha (PT409 coverage_stale) → outdated", async () => {
+    const { client } = fakeClient({}, { data: null, error: { code: "PT409", message: "coverage_stale" } });
+    expect(await runStateCoverage(client, request, false)).toEqual({ ok: false, error: "outdated" });
+  });
+
   it("resumo fora do formato → failed", async () => {
     const { client } = fakeClient({}, { data: { areas: 1 }, error: null });
     expect(await runStateCoverage(client, request, true)).toEqual({ ok: false, error: "failed" });
@@ -68,7 +75,7 @@ describe("runStateCoverage", () => {
 
 describe("readStateMap", () => {
   it("estado com mapa: municípios, distritos da capital e as áreas de cada região", async () => {
-    const { client, reads } = fakeClient({
+    const { client, reads, calls } = fakeClient({
       units: [{ state_code: "SP" }],
       municipalities: [{ code: 3518800, name: "Guarulhos" }],
       districts: [{ code: 355030801, name: "Água Rasa" }],
@@ -76,7 +83,7 @@ describe("readStateMap", () => {
         { unit_id: NORTH, municipality_code: 3518800, district_code: null },
         { unit_id: EAST, municipality_code: 3550308, district_code: 355030801 },
       ],
-    });
+    }, { data: VERSION, error: null });
     const map = await readStateMap(client, STATE, [NORTH, EAST]);
     expect(map).toEqual({
       uf: "SP",
@@ -86,7 +93,9 @@ describe("readStateMap", () => {
         { id: NORTH, municipalities: [3518800], districts: [] },
         { id: EAST, municipalities: [], districts: [355030801] },
       ],
+      version: VERSION,
     });
+    expect(calls).toEqual([{ fn: "state_coverage_version", args: { p_state: STATE } }]);
     expect(reads.find((read) => read.table === "unit_coverage")?.filters).toEqual([["in", "unit_id", [NORTH, EAST]]]);
   });
 

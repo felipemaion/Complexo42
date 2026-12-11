@@ -10,7 +10,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(37);
+select plan(38);
 
 -- A e B: regiões de SP. A já cobre Santo André e São Bernardo; B ainda não tem área. Z: região de MG.
 insert into public.units (type_id, parent_id, slug, name, path)
@@ -302,8 +302,9 @@ select lives_ok(
          jsonb_build_object((select b from ids)::text, jsonb_build_object('municipalities', jsonb_build_array(3534401)))),
   'com a versão de agora, grava');
 select set_config('test.v1', pg_temp.v(), true);
-select public.set_state_coverage((select sp from ids),
-  jsonb_build_object((select b from ids)::text, jsonb_build_object('municipalities', jsonb_build_array(3534401))), pg_temp.v());
+select is(public.set_state_coverage((select sp from ids),
+  jsonb_build_object((select b from ids)::text, jsonb_build_object('municipalities', jsonb_build_array(3534401))), pg_temp.v()) ->> 'version',
+  current_setting('test.v1'), 'o resumo traz a versão da base depois da chamada (a tela a usa no próximo Salvar)');
 select is(pg_temp.v(), current_setting('test.v1'), 'um pedido que não muda nada não muda a versão');
 reset role;
 
