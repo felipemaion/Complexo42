@@ -11,7 +11,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(44);
+select plan(45);
 
 -- A e B: regiões de SP. A já cobre Santo André e São Bernardo; B ainda não tem área. Z: região de MG.
 insert into public.units (type_id, parent_id, slug, name, path)
@@ -326,6 +326,14 @@ select unit_id, municipality_code, district_code from sp_coverage
 order by municipality_code desc, district_code desc nulls last, unit_id desc;
 select is(app.state_coverage_version_of('SP'), current_setting('test.v2'),
   'as mesmas linhas reinseridas em outra ordem dão a mesma versão');
+-- E a versão é o md5 montado à mão com o formato documentado: `unidade:município:distrito` (distrito 0 quando é o
+-- município inteiro), separados por vírgula, em ordem de município, distrito e unidade. A ordem vem do formato, não
+-- da ordem física das linhas.
+select is(app.state_coverage_version_of('SP'),
+  md5((select string_agg(unit_id::text || ':' || municipality_code || ':' || coalesce(district_code, 0), ','
+                         order by municipality_code, coalesce(district_code, 0), unit_id)
+       from sp_coverage)),
+  'a versão é o md5 montado à mão das linhas em ordem de município, distrito e unidade');
 
 set local role authenticated;
 select pg_temp.login('spm');
