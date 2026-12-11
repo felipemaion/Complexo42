@@ -275,7 +275,8 @@ no pedido), `status` (`pending`, `granted`, `refused`, `revoked`), `kinds` (os t
 contato nem texto livre: só controla o acesso. Nada é visível por padrão. Convive com
 `contact_visibility`: o `scope` libera para a equipe toda; o pedido, para uma pessoa só.
 - **Pedir** (`public.request_contact(dono, equipe)`): as duas pontas ativas e com vínculo aberto
-  na mesma equipe ativa, e não a si mesmo (senão `PT422`, sem dizer por quê).
+  na mesma equipe ativa, e não a si mesmo (senão `PT422`, sem dizer por quê). A tela usa
+  `public.request_contact(dono)`, que pega a equipe aberta de quem pede (só há uma).
 - **Recusa silenciosa** (revisão do #585): todo pedido não liberado **expira 7 dias depois de
   feito**. Até lá, pedir de novo dá `PT409`, esteja ele pendente, recusado ou revogado; para quem
   pediu, recusado aparece como pendente. Recusar, ignorar e esperar são iguais para ele. Um
@@ -290,9 +291,14 @@ contato nem texto livre: só controla o acesso. Nada é visível por padrão. Co
   confere o vínculo aberto das duas pontas na equipe do pedido; voltar à equipe não restaura.
 - **Quem lê:** a tabela, só o dono (RLS). Quem pediu vê só `public.contact_request_state(dono)`:
   `none`, `pending` (no prazo, pendente ou recusado), `granted` (com os tipos) ou `not_granted`
-  (expirado ou revogado), e se pode pedir agora; nunca a data nem a recusa. Ninguém grava pela
+  (expirado ou revogado), se pode pedir agora e, no revogado ainda no prazo, a partir de quando
+  (`retry_at`, a data do próprio pedido + 7 dias); nunca a data da decisão nem a recusa. A lista do
+  dono recolhe os já liberados num grupo quando há pedido por decidir. Ninguém grava pela
   API: só as funções acima.
 - **Excluir a conta** apaga os pedidos (FK `cascade` nas duas pontas).
+- **Telas:** no perfil do colega (`/pessoas/[id]`), o cartão "Pedido de contato" (pedir, aguardando,
+  liberado com os tipos, não liberado); em "Quem vê meu contato" (`/conta/contato`), os pedidos
+  recebidos no prazo e os liberados, com liberar (marcando os tipos), recusar e deixar de liberar.
 
 ### `municipalities` e `districts` (referência pública, só leitura)
 `municipalities`: `code` (IBGE, 7 dígitos), `name`, `state_code`, `metro_region` (ex.: `rmsp`).
@@ -1026,13 +1032,16 @@ lê só as linhas de `auth.uid()` (perfil, contato, vínculos de território e d
 encerrados, aceites do termo do questionário, o resultado do questionário (casa, **totem** e **notas por eixo**, cifrados e decifrados pelo servidor; formato 9 do arquivo), as medalhas recebidas e o nome e a data das que concedeu (#34; formato 14), os pedidos de
 análise (com as respostas, se abertos, idem), as concessões de acesso que recebeu, papéis (com a casa do coordenador de casa),
 eventos do `audit_log` cujo alvo é a pessoa (as trocas de casa, `house_changed`, da pessoa ou da coordenação; **sem** `locked_until`, que não existe mais), os `house_accepted` e `questionnaire_consented` que
-ela fez (#132) e quem acessou o contato dela) e devolve os valores ainda cifrados. O servidor
+ela fez (#132), quem acessou o contato dela e os pedidos de contato que fez ou recebeu (#534)) e devolve os valores ainda cifrados. O servidor
 decifra (ADR 0003) e acrescenta o e-mail de login, lido da sessão.
 
 - **Fica de fora:** `whatsapp_hmac`, os HMACs de e-mail (lista e espera), ids de terceiros
   (`granted_by`, `actor_id`), colegas de unidade e o próprio id interno. Dos vínculos e papéis
   vão só o nome e o tipo da unidade; da casa, o nome da config (ou a chave, se saiu da config). De quem acessou o contato (ADR 0010, #119) vão o nome,
-  o tipo do contato e quando, nunca o id.
+  o tipo do contato e quando, nunca o id. Dos pedidos de contato (#534) vão o lado (pediu ou
+  recebeu), a situação, os tipos e as datas do próprio lado; a outra ponta aparece só como
+  "membro da equipe", sem id nem nome. Quem pediu vê a situação da tela (pendente, liberado ou não
+  liberado) e nunca a data da decisão; os eventos de pedido não entram nos registros da auditoria.
 - **Auditoria e limite:** cada exportação grava `data_exported` (ator e alvo = a pessoa, sem
   dado pessoal); a 6ª na mesma hora é recusada (erro 54000). O contador é o próprio
   `audit_log`, que só aceita inserções.

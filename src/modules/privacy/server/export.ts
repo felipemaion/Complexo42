@@ -51,6 +51,7 @@ export async function exportOwnData(
     generatedAt: at,
     description: instance.myData.fileDescription,
     houseNames: Object.fromEntries(instance.houses.map((h) => [h.id, h.name])),
+    contactRequestOtherSide: instance.myData.contactRequestOtherSide,
     decrypt: deps.decrypt,
     onDecryptError: (column) => deps.log.warn("data_export_decrypt_failed", { column }),
   });

@@ -1,0 +1,393 @@
+-- Tela do pedido de contato (#534, parte 2).
+--   1. `public.request_contact(dono)`: a tela não sabe a equipe; como cada pessoa tem um só vínculo de equipe aberto
+--      (`unit_members_one_open_per_profile`), o banco usa o de quem pede e segue pela função de dois argumentos.
+--   2. "Baixar meus dados" (decisões do orquestrador de 11/12, registradas na #534): entram os pedidos em que a pessoa
+--      é dona ou quem pediu, do lado dela, com a recusa silenciosa para quem pediu; a outra ponta não vai. Os eventos de pedido saem de `audit_events`, que
+--      levaria a recusa e a data a quem pediu. `export_own_data` é a vigente (20261208300000_historico_de_equipes.sql),
+--      copiada inteira, com só essas duas mudanças.
+
+create or replace function public.request_contact(p_owner uuid)
+returns uuid
+language plpgsql
+volatile
+security definer
+set search_path = ''
+as $$
+declare
+  team uuid;
+begin
+  select m.unit_id into team
+  from public.unit_members as m
+  join public.units as u on u.id = m.unit_id
+  join public.unit_types as t on t.id = u.type_id
+  where m.profile_id = (select auth.uid()) and m.left_at is null and u.status = 'active' and t.is_team
+  limit 1;
+  -- Sem equipe: a de dois argumentos recusa com o mesmo erro de "não é colega".
+  return public.request_contact(p_owner, team);
+end;
+$$;
+
+revoke execute on function public.request_contact(uuid) from public, anon;
+grant execute on function public.request_contact(uuid) to authenticated;
+
+create or replace function public.export_own_data()
+returns jsonb
+language plpgsql
+volatile
+security definer
+set search_path = ''
+as $$
+declare
+  caller uuid := (select auth.uid());
+  max_per_hour constant integer := 5;
+begin
+  if caller is null then
+    raise exception 'sessão obrigatória' using errcode = 'insufficient_privilege';
+  end if;
+
+  perform pg_advisory_xact_lock(hashtextextended('export_own_data:' || caller::text, 0));
+  if (
+    select count(*) from public.audit_log as a
+    where a.actor_id = caller
+      and a.event = 'data_exported'
+      and a.created_at > now() - interval '1 hour'
+  ) >= max_per_hour then
+    raise exception 'limite de exportações por hora atingido'
+      using errcode = 'program_limit_exceeded';
+  end if;
+
+  insert into public.audit_log (actor_id, event, target_id)
+  values (caller, 'data_exported', caller);
+
+  return jsonb_build_object(
+    'profile', (
+      select jsonb_build_object(
+        'display_name_enc', p.display_name_enc,
+        'municipality_code', p.municipality_code,
+        'municipality_name', m.name,
+        'state_code', p.state_code,
+        'district_code', p.district_code,
+        'district_name', d.name,
+        'neighborhood_enc', p.neighborhood_enc,
+        'status', p.status,
+        'access_status', p.access_status,
+        'consent_version', p.consent_version,
+        'consent_at', p.consent_at,
+        'profile_completed_at', p.profile_completed_at,
+        'created_at', p.created_at,
+        'updated_at', p.updated_at
+      )
+      from public.profiles as p
+      left join public.municipalities as m on m.code = p.municipality_code
+      left join public.districts as d on d.code = p.district_code
+      where p.id = caller
+    ),
+    'contact', (
+      select jsonb_build_object(
+        'whatsapp_enc', c.whatsapp_enc,
+        'social_links_enc', c.social_links_enc,
+        'updated_at', c.updated_at
+      )
+      from public.profile_contacts as c
+      where c.profile_id = caller
+    ),
+    'profile_photo', (
+      select jsonb_build_object('photo_enc', f.photo_enc, 'updated_at', f.updated_at)
+      from public.profile_photos as f
+      where f.profile_id = caller
+    ),
+    'background', (
+      select jsonb_build_object(
+        'education_level_enc', b.education_level_enc,
+        'education_detail_enc', b.education_detail_enc,
+        'occupation_enc', b.occupation_enc,
+        'updated_at', b.updated_at
+      )
+      from public.profile_background as b
+      where b.profile_id = caller
+    ),
+    'academy_years', coalesce((
+      select jsonb_agg(jsonb_build_object(
+        'year_enc', y.year_enc,
+        'state', y.state,
+        'declared_at', y.declared_at,
+        'decided_at', y.decided_at
+      ) order by y.declared_at, y.year_hmac)
+      from public.profile_academy_years as y
+      where y.profile_id = caller
+    ), '[]'::jsonb),
+    'memberships', coalesce((
+      select jsonb_agg(jsonb_build_object(
+        'unit_name', u.name,
+        'unit_type', t.label,
+        'member_role', um.member_role,
+        'joined_at', um.joined_at,
+        'left_at', um.left_at,
+        'left_reason', um.left_reason
+      ) order by um.joined_at, um.id)
+      from public.unit_members as um
+      join public.units as u on u.id = um.unit_id
+      join public.unit_types as t on t.id = u.type_id
+      where um.profile_id = caller
+    ), '[]'::jsonb),
+    'house_memberships', coalesce((
+      select jsonb_agg(jsonb_build_object(
+        'house_key', h.house_key,
+        'join_method', h.join_method,
+        'consent_version', h.consent_version,
+        'joined_at', h.joined_at,
+        'accepted_at', h.accepted_at,
+        'left_at', h.left_at
+      ) order by h.joined_at, h.id)
+      from public.house_members as h
+      where h.profile_id = caller
+    ), '[]'::jsonb),
+    'questionnaire_consents', coalesce((
+      select jsonb_agg(jsonb_build_object(
+        'term_version', q.term_version,
+        'consented_at', q.consented_at
+      ) order by q.consented_at, q.term_version)
+      from public.questionnaire_consents as q
+      where q.profile_id = caller
+    ), '[]'::jsonb),
+    'consent_acceptances', coalesce((
+      select jsonb_agg(jsonb_build_object(
+        'version', c.version,
+        'accepted_at', c.accepted_at
+      ) order by c.accepted_at, c.version)
+      from public.consent_acceptances as c
+      where c.user_id = caller
+    ), '[]'::jsonb),
+    'roles', coalesce((
+      select jsonb_agg(jsonb_build_object(
+        'role', r.role,
+        'unit_name', u.name,
+        'unit_type', t.label,
+        'house_key', r.house_key,
+        'granted_at', r.granted_at,
+        'revoked_at', r.revoked_at
+      ) order by r.granted_at, r.id)
+      from public.role_assignments as r
+      join public.units as u on u.id = r.unit_id
+      join public.unit_types as t on t.id = u.type_id
+      where r.profile_id = caller
+    ), '[]'::jsonb),
+    'questionnaire_result', (
+      select jsonb_build_object(
+        'house_key', r.house_key,
+        'totem_enc', r.totem_enc,
+        'totem_state', r.totem_state,
+        'scores_enc', r.scores_enc,
+        'answers_enc', r.answers_enc,
+        'term_version', r.term_version,
+        'source', r.source,
+        'created_at', r.created_at
+      )
+      from public.questionnaire_results as r
+      where r.profile_id = caller
+    ),
+    'house_analysis_requests', coalesce((
+      select jsonb_agg(jsonb_build_object(
+        'status', q.status,
+        'resolution', q.resolution,
+        'term_version', q.term_version,
+        'kind', q.kind,
+        'tied_axes', q.tied_axes,
+        'answers_enc', q.answers_enc,
+        'created_at', q.created_at,
+        'resolved_at', q.resolved_at
+      ) order by q.created_at, q.id)
+      from public.house_analysis_requests as q
+      where q.profile_id = caller
+    ), '[]'::jsonb),
+    'questionnaire_access_grants', coalesce((
+      select jsonb_agg(jsonb_build_object(
+        'unit_name', u.name,
+        'unit_type', t.label,
+        'granted_at', g.granted_at,
+        'revoked_at', g.revoked_at
+      ) order by g.granted_at, g.id)
+      from public.questionnaire_data_grants as g
+      join public.units as u on u.id = g.unit_id
+      join public.unit_types as t on t.id = u.type_id
+      where g.grantee_id = caller
+    ), '[]'::jsonb),
+    'skills', coalesce((
+      select jsonb_agg(jsonb_build_object('name', s.name, 'category', s.category) order by s.name)
+      from public.profile_skills as ps
+      join public.skills as s on s.id = ps.skill_id
+      where ps.profile_id = caller
+    ), '[]'::jsonb),
+    'skill_suggestions', coalesce((
+      select jsonb_agg(jsonb_build_object(
+        'name', q.name,
+        'status', q.status,
+        'created_at', q.created_at,
+        'decided_at', q.decided_at
+      ) order by q.created_at, q.id)
+      from public.skill_suggestions as q
+      where q.profile_id = caller
+    ), '[]'::jsonb),
+    'audit_events', coalesce((
+      select jsonb_agg(jsonb_build_object(
+        'event', a.event,
+        'reason', a.reason,
+        'term_version', a.term_version,
+        'house_key', a.house_key,
+        'created_at', a.created_at
+      ) order by a.created_at, a.id)
+      from public.audit_log as a
+      where (a.target_id = caller
+             or (a.actor_id = caller and a.event in ('house_accepted', 'questionnaire_consented', 'consent_accepted')))
+        -- Os pedidos de contato vão em `contact_requests`, do lado de cada um: aqui a recusa e a data dela
+        -- chegariam a quem pediu (#534).
+        and a.event not in ('contact_requested', 'contact_granted', 'contact_refused', 'contact_revoked')
+    ), '[]'::jsonb),
+    'contact_views', coalesce((
+      select jsonb_agg(jsonb_build_object(
+        'viewer_id', a.actor_id,
+        'viewer_name_enc', p.display_name_enc,
+        'kind', a.reason,
+        'viewed_at', a.created_at
+      ) order by a.created_at, a.id)
+      from public.audit_log as a
+      left join public.profiles as p on p.id = a.actor_id
+      where a.target_id = caller
+        and a.event = 'contact_viewed'
+    ), '[]'::jsonb),
+    -- Pedidos de contato (#534): do lado de quem baixa. A outra ponta não vai (nem id nem nome). Quem pediu vê o
+    -- mesmo da tela (recusa silenciosa): pendente (no prazo, pendente ou recusado), liberado (com os tipos) ou não
+    -- liberado, e só a data do pedido. O dono vê a situação (o pendente fora do prazo como expirado) e as duas datas.
+    'contact_requests', coalesce((
+      select jsonb_agg(x.item order by x.created_at, x.id)
+      from (
+        select r.id, r.created_at, jsonb_build_object(
+          'side', 'owner',
+          'status', case when r.status = 'pending' and r.created_at <= now() - app.contact_request_window()
+                         then 'expired' else r.status end,
+          'kinds', to_jsonb(r.kinds),
+          'created_at', r.created_at,
+          'decided_at', r.decided_at
+        ) as item
+        from public.contact_requests as r
+        where r.owner_id = caller
+        union all
+        select r.id, r.created_at, jsonb_build_object(
+          'side', 'requester',
+          'status', case when r.status = 'granted' then 'granted'
+                         when r.status in ('pending', 'refused') and r.created_at > now() - app.contact_request_window()
+                           then 'pending'
+                         else 'not_granted' end,
+          'kinds', to_jsonb(case when r.status = 'granted' then r.kinds else '{}'::text[] end),
+          'created_at', r.created_at,
+          'decided_at', null
+        )
+        from public.contact_requests as r
+        where r.requester_id = caller
+      ) as x
+    ), '[]'::jsonb),
+    'badge_prefs', coalesce((
+      select jsonb_agg(jsonb_build_object('badge_kind', b.badge_kind, 'position', b.position, 'shown', b.shown) order by b.position)
+      from public.profile_badge_prefs as b
+      where b.profile_id = caller
+    ), '[]'::jsonb),
+    'team_tasks', coalesce((
+      select jsonb_agg(jsonb_build_object(
+        'team', u.name, 'mission', t.title, 'title', k.title, 'description', k.description, 'due_on', k.due_on,
+        'status', k.status, 'created_at', k.created_at, 'delivered_at', k.delivered_at, 'approved_at', k.approved_at
+      ) order by k.created_at, k.id)
+      from public.team_tasks as k
+      join public.team_missions as t on t.id = k.mission_id
+      join public.units as u on u.id = k.unit_id
+      where k.assignee_id = caller
+    ), '[]'::jsonb),
+    'team_missions', coalesce((
+      select jsonb_agg(jsonb_build_object(
+        'team', u.name, 'title', t.title, 'description', t.description, 'due_on', t.due_on, 'status', t.status,
+        'created_at', t.created_at, 'closed_at', t.closed_at
+      ) order by t.created_at, t.id)
+      from public.team_missions as t
+      join public.units as u on u.id = t.unit_id
+      where t.owner_id = caller
+    ), '[]'::jsonb),
+    'team_events', coalesce((
+      select jsonb_agg(jsonb_build_object(
+        'team', u.name, 'event', e.event, 'by_you', e.actor_id is not distinct from caller,
+        'about_you', e.subject_id is not distinct from caller, 'old_due_on', e.old_due_on, 'new_due_on', e.new_due_on,
+        'refusal_reason', case when e.subject_id = caller then e.refusal_reason end, 'created_at', e.created_at
+      ) order by e.created_at, e.id)
+      from public.team_task_events as e
+      left join public.units as u on u.id = e.unit_id
+      where e.actor_id = caller or e.subject_id = caller
+    ), '[]'::jsonb),
+    -- Medalhas recebidas (#34), inclusive as revogadas.
+    'badges', coalesce((
+      select jsonb_agg(jsonb_build_object(
+        'name', b.name, 'unit', u.name, 'seq', a.seq, 'reason', a.reason, 'awarded_at', a.awarded_at,
+        'revoked_at', a.revoked_at, 'revoked_reason', a.revoked_reason, 'shown', a.shown, 'position', a.position
+      ) order by a.awarded_at, a.id)
+      from public.profile_badges as a
+      join public.badges as b on b.id = a.badge_id
+      join public.units as u on u.id = b.scope_unit_id
+      where a.profile_id = caller
+    ), '[]'::jsonb),
+    -- Medalhas que a pessoa concedeu: só o nome da medalha e a data, sem ids nem quem recebeu.
+    'badges_granted', coalesce((
+      select jsonb_agg(jsonb_build_object('name', b.name, 'awarded_at', a.awarded_at) order by a.awarded_at, a.id)
+      from public.profile_badges as a
+      join public.badges as b on b.id = a.badge_id
+      where a.awarded_by = caller
+    ), '[]'::jsonb)
+  );
+end;
+$$;
+
+
+-- O estado de quem pediu ganha `retry_at`: no "não liberado" ainda no prazo do pedido original (revogado), a partir de
+-- quando dá para pedir de novo. A data vem do próprio pedido de quem pergunta (created_at + prazo): não diz se houve
+-- recusa nem quando o dono decidiu. Nos outros estados, nula. Muda o tipo de retorno: recria a função.
+drop function public.contact_request_state(uuid);
+create function public.contact_request_state(p_owner uuid)
+returns table (request_id uuid, state text, kinds text[], can_request boolean, retry_at timestamptz)
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
+declare
+  me uuid := (select auth.uid());
+  last public.contact_requests;
+  colleague boolean;
+  recent boolean;
+begin
+  if me is null or p_owner is null or p_owner = me or not app.is_active_member() then
+    return query select null::uuid, 'none'::text, '{}'::text[], false, null::timestamptz;
+    return;
+  end if;
+  colleague := app.is_active_profile(p_owner) and exists (
+    select 1 from public.unit_members as m
+    where m.profile_id = me and m.left_at is null
+      and app.in_open_team(me, m.unit_id) and app.in_open_team(p_owner, m.unit_id)
+  );
+  select * into last from public.contact_requests as r
+  where r.requester_id = me and r.owner_id = p_owner
+  order by r.created_at desc, r.id desc
+  limit 1;
+  if not found then
+    return query select null::uuid, 'none'::text, '{}'::text[], colleague, null::timestamptz;
+    return;
+  end if;
+  recent := last.created_at > now() - app.contact_request_window();
+  if last.status = 'granted' then
+    return query select last.id, 'granted'::text, app.contact_request_kinds(me, p_owner), false, null::timestamptz;
+  elsif last.status in ('pending', 'refused') and recent then
+    return query select last.id, 'pending'::text, '{}'::text[], false, null::timestamptz;
+  else
+    return query select last.id, 'not_granted'::text, '{}'::text[], colleague and not recent,
+      case when colleague and recent then last.created_at + app.contact_request_window() end;
+  end if;
+end;
+$$;
+
+revoke execute on function public.contact_request_state(uuid) from public, anon;
+grant execute on function public.contact_request_state(uuid) to authenticated;

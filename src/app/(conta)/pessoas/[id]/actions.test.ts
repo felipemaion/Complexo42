@@ -4,14 +4,22 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 type Outcome = { status: "ok"; contact: Record<string, unknown> } | { status: "forbidden" | "rate_limited" | "failed" };
 const viewMemberContact = vi.fn<(client: unknown, target: string, kind: string) => Promise<Outcome>>();
 const requireUserClient = vi.fn(async () => ({ user: { id: "u1" }, client: { marker: "jwt-client" } }));
+const requestContact = vi.fn<(client: unknown, owner: string) => Promise<{ status: string }>>();
+const redirect = vi.fn((url: string) => {
+  throw new Error(`redirect:${url}`);
+});
 
 vi.mock("@/modules/profiles", async () => ({
   ...(await vi.importActual<object>("@/modules/profiles/domain/contact")),
+  ...(await vi.importActual<object>("@/modules/profiles/domain/contact-request")),
   viewMemberContact,
+  requestContact,
 }));
 vi.mock("@/server/auth/session", () => ({ requireUserClient }));
+vi.mock("next/navigation", () => ({ redirect }));
+vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 
-const { viewContactAction } = await import("./actions");
+const { viewContactAction, requestContactAction } = await import("./actions");
 
 const TARGET = "5a4b3c2d-1e0f-4a9b-8c7d-6e5f4a3b2c1d";
 const IDLE = { status: "idle" } as const;
@@ -46,4 +54,28 @@ describe("viewContactAction", () => {
       expect(viewMemberContact).not.toHaveBeenCalled();
     },
   );
+});
+
+describe("requestContactAction (#534)", () => {
+  beforeEach(() => {
+    requestContact.mockReset();
+    redirect.mockClear();
+  });
+
+  it.each([
+    ["sent", `/pessoas/${TARGET}?contato=pedido`],
+    ["failed", `/pessoas/${TARGET}?contato=erro`],
+    ["unavailable", `/pessoas/${TARGET}?contato=erro`],
+    // Já havia pedido no prazo (pendente ou recusado sem a pessoa saber): sem aviso nenhum, o cartão mostra o estado.
+    ["exists", `/pessoas/${TARGET}`],
+  ])("%s volta ao perfil em %s", async (status, url) => {
+    requestContact.mockResolvedValue({ status });
+    await expect(requestContactAction(form({ alvo: TARGET }))).rejects.toThrow(`redirect:${url}`);
+    expect(requestContact).toHaveBeenCalledWith({ marker: "jwt-client" }, TARGET);
+  });
+
+  it("alvo inválido nem chama o banco", async () => {
+    await expect(requestContactAction(form({ alvo: "x" }))).rejects.toThrow("redirect:/inicio");
+    expect(requestContact).not.toHaveBeenCalled();
+  });
 });

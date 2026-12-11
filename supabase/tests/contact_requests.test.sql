@@ -219,8 +219,8 @@ select results_eq($$ select state, kinds, can_request from public.contact_reques
 select is(
   (select array_agg(n order by n) from pg_proc as p, unnest(p.proargnames) as n
    where p.oid = 'public.contact_request_state(uuid)'::regprocedure and n <> 'p_owner'),
-  array['can_request', 'kinds', 'request_id', 'state'],
-  'o estado devolve só id, estado, tipos e se pode pedir: nem a data nem o status interno');
+  array['can_request', 'kinds', 'request_id', 'retry_at', 'state'],
+  'o estado devolve só id, estado, tipos, se pode pedir e quando (a data do próprio pedido): nem a decisão nem o status interno');
 reset role;
 update public.contact_requests set created_at = now() - interval '8 days' where id in (pg_temp.req('p2'), pg_temp.req('ign'));
 set local role authenticated;
