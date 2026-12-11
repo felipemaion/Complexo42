@@ -372,13 +372,17 @@ export function StateCoverageEditor({ stateId, regions, municipalities, capital,
             text={text.map}
             on={listActions}
             brushPicker={
-              <label className="sticky top-0 z-10 flex items-center gap-2 bg-surface py-2 font-semibold lg:hidden">
-                <span aria-hidden="true" className={SWATCH} style={{ background: lookupOwn(colors, brush ?? "") }} />
-                {text.map.brushLabel}
+              // Barra opaca na largura do cartão (cobre o recuo dele), acima do conteúdo que rola por baixo; o rótulo fica
+              // em cima e o select ocupa a largura toda, para o nome da região caber.
+              <label className="sticky top-0 z-20 -mx-4 flex flex-col gap-1 border-b border-line bg-surface px-4 py-2 font-semibold shadow-card sm:-mx-8 sm:px-8 lg:hidden">
+                <span className="flex items-center gap-2">
+                  <span aria-hidden="true" className={SWATCH} style={{ background: lookupOwn(colors, brush ?? "") }} />
+                  {text.map.brushMobileLabel}
+                </span>
                 <select
                   value={brush ?? ""}
                   onChange={(event) => setBrush(event.target.value === "" ? null : event.target.value)}
-                  className={`${fieldClass()} min-w-0 flex-1 py-2`}
+                  className={`${fieldClass()} w-full py-2`}
                 >
                   {regions.map((region) => (
                     <option key={region.id} value={region.id}>

@@ -55,8 +55,8 @@ export function StateCoordinationPicker({ states, initialCode, text, actions, ch
   const panelTitle = useRef<HTMLHeadingElement>(null);
   const focusPanel = useRef(false);
   const [announcement, setAnnouncement] = useState("");
-  /** Trocar a chave recomeça o formulário de nomear: abrir uma confirmação de retirada limpa o "Pedido concluído". */
-  const [nameFormRun, setNameFormRun] = useState(0);
+  /** Conta as confirmações de retirada abertas: cada uma esconde o aviso que o Nomear mostrava naquele momento. */
+  const [confirmsOpened, setConfirmsOpened] = useState(0);
   const selected = states.find((state) => state.code === code) ?? null;
   const counts = coordinationCounts(states);
   const covered = states.filter((state) => state.coordinators.length > 0).map((state) => state.code);
@@ -132,12 +132,12 @@ export function StateCoordinationPicker({ states, initialCode, text, actions, ch
                     person={person}
                     code={selected.code}
                     revoke={actions.revoke}
-                    onConfirm={() => setNameFormRun((run) => run + 1)}
+                    onOpenConfirm={() => setConfirmsOpened((count) => count + 1)}
                     text={text}
                   />
                 ))}
               </ul>
-              <NameForm key={`${selected.code}-${nameFormRun}`} stateId={selected.id} action={actions.name} text={text} />
+              <NameForm key={selected.code} stateId={selected.id} action={actions.name} dismissals={confirmsOpened} text={text} />
             </>
           ) : (
             <>
@@ -185,9 +185,9 @@ function CoordinatorRow({
   person,
   code,
   revoke,
-  onConfirm,
+  onOpenConfirm,
   text,
-}: Readonly<{ person: StatePickerPerson; code: string; revoke: Props["actions"]["revoke"]; onConfirm: () => void; text: StateCoordinationText }>) {
+}: Readonly<{ person: StatePickerPerson; code: string; revoke: Props["actions"]["revoke"]; onOpenConfirm: () => void; text: StateCoordinationText }>) {
   const [confirming, setConfirming] = useState(false);
   const cancelButton = useRef<HTMLButtonElement>(null);
   const removeButton = useRef<HTMLButtonElement>(null);
@@ -210,7 +210,7 @@ function CoordinatorRow({
         {!confirming && (
           <button type="button" ref={removeButton} aria-label={person.removeLabel} onClick={() => {
               setConfirming(true);
-              onConfirm();
+              onOpenConfirm();
             }}
             className={buttonClass("danger", "md")}
           >
@@ -237,16 +237,32 @@ function CoordinatorRow({
   );
 }
 
-function NameForm({ stateId, action, text }: Readonly<{ stateId: string; action: Props["actions"]["name"]; text: StateCoordinationText }>) {
+/**
+ * Abrir uma confirmação de retirada (`dismissals` muda) esconde o aviso que estava na tela, sem recomeçar o formulário:
+ * um Nomear ainda em voo mantém a resposta, que chega depois como um estado novo e aparece normalmente.
+ */
+function NameForm({
+  stateId,
+  action,
+  dismissals,
+  text,
+}: Readonly<{ stateId: string; action: Props["actions"]["name"]; dismissals: number; text: StateCoordinationText }>) {
   const [state, formAction, pending] = useActionState(action, { status: "idle" });
+  const [seenDismissals, setSeenDismissals] = useState(dismissals);
+  const [dismissed, setDismissed] = useState<CoordinatorState | null>(null);
+  if (dismissals !== seenDismissals) {
+    setSeenDismissals(dismissals);
+    setDismissed(state);
+  }
+  const isShown = state !== dismissed;
   return (
     <form action={formAction} className="flex flex-col gap-3">
-      {state.status === "done" && (
+      {isShown && state.status === "done" && (
         <p role="status" className={noticeClass("success")}>
           {text.done}
         </p>
       )}
-      {state.status === "error" && (
+      {isShown && state.status === "error" && (
         <p role="alert" className={noticeClass("error")}>
           {text.errors[state.error]}
         </p>

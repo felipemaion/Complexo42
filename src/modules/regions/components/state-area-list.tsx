@@ -37,7 +37,9 @@ type Props = Readonly<{
 }>;
 
 const SWATCH = "inline-block h-3.5 w-3.5 shrink-0 rounded-full border border-line";
-const CHIP = "inline-flex min-h-target items-center gap-2 rounded-full border-2 px-3 py-1 text-base disabled:opacity-60";
+/** No celular, o foco e a rolagem não param embaixo das barras fixas: o pincel no alto e a prévia embaixo. */
+const STICKY_MARGIN = "max-lg:scroll-mt-28 max-lg:scroll-mb-44";
+const CHIP = `inline-flex min-h-target items-center gap-2 rounded-full border-2 px-3 py-1 text-base disabled:opacity-60 ${STICKY_MARGIN}`;
 const fill = (text: string, count: number | string) => text.replace("{count}", String(count));
 
 export function StateAreaList({ regions, municipalities, capital, paint, brush, colors, people, term, onTerm, isLocked, text, on, brushPicker }: Props) {
@@ -187,7 +189,7 @@ export function StateAreaList({ regions, municipalities, capital, paint, brush, 
                 aria-expanded={isOpen(section.id)}
                 aria-controls={listId}
                 onClick={() => setOpened({ ...opened, [section.id]: !isOpen(section.id) })}
-                className="flex min-h-target flex-wrap items-center gap-x-3 gap-y-1 p-3 text-left"
+                className={`flex min-h-target flex-wrap items-center gap-x-3 gap-y-1 p-3 text-left ${STICKY_MARGIN}`}
               >
                 <span aria-hidden="true" className={SWATCH} style={{ background: lookupOwn(colors, section.id) }} />
                 <span className="flex-1 font-semibold">{sectionName(section.id)}</span>

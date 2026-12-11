@@ -1086,6 +1086,7 @@ export const instanceConfigSchema = z.strictObject({
         title: text,
         intro: text,
         brushLabel: text,
+        brushMobileLabel: text,
         erase: text,
         zoomIn: text,
         zoomOut: text,

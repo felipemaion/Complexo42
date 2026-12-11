@@ -309,7 +309,7 @@ test.describe("regiões com o Supabase local", () => {
     await expect(page.getByRole("list", { name: regionName })).toBeVisible();
     await expect(map).toBeHidden();
     // No celular: o pincel é um select compacto acima da busca, e o resumo e o Salvar ficam à vista, fixos embaixo.
-    await expect(page.getByRole("combobox", { name: "Pincel" })).toHaveValue(region);
+    await expect(page.getByRole("combobox", { name: "Colocando em:" })).toHaveValue(region);
     await expect(page.getByRole("group", { name: "Pincel" })).toBeHidden();
     await page.getByRole("button", { name: "Adamantina", exact: true }).scrollIntoViewIfNeeded();
     await expect(save).toBeInViewport();
