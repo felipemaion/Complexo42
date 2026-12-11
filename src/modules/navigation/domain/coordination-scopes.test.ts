@@ -12,10 +12,10 @@ const labels = {
   houseInUnit: "Coordenação da casa · {house} · {unit}",
 };
 
-const root = { id: "u-root", name: "Nacional", typeKey: "national", stateCode: null };
-const sp = { id: "u-sp", name: "São Paulo", typeKey: "state", stateCode: "SP" };
-const regionA = { id: "u-region-a", name: "Região A", typeKey: "region", stateCode: null };
-const team = { id: "u-team", name: "Equipe A1", typeKey: "team", stateCode: null };
+const root = { id: "u-root", name: "Nacional", typeKey: "national", stateCode: null, isArchived: false };
+const sp = { id: "u-sp", name: "São Paulo", typeKey: "state", stateCode: "SP", isArchived: false };
+const regionA = { id: "u-region-a", name: "Região A", typeKey: "region", stateCode: null, isArchived: false };
+const team = { id: "u-team", name: "Equipe A1", typeKey: "team", stateCode: null, isArchived: false };
 
 function assignment(id: string, role: string, unit: RoleAssignmentRow["unit"], extra: Partial<RoleAssignmentRow> = {}): RoleAssignmentRow {
   return { id, role, houseKey: null, revokedAt: null, unit, ...extra };
@@ -89,6 +89,18 @@ describe("coordinationScopes", () => {
       grants: [{ roleAssignmentId: "r1", revokedAt: null }],
     });
     expect(revokedRole).toEqual([]);
+  });
+
+  it("unidade arquivada não ganha tela, em nenhum papel", () => {
+    const archived = { ...regionA, isArchived: true };
+    const scopes = scopesOf({
+      assignments: [
+        assignment("r2", "manager", archived),
+        assignment("r3", "monitor", archived),
+        assignment("r4", "house_coordinator", archived, { houseKey: "casa-b" }),
+      ],
+    });
+    expect(scopes).toEqual([]);
   });
 
   it("monitor ganha a monitoria da unidade", () => {
