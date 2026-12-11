@@ -101,7 +101,13 @@ describe("applyBrush (Enter na busca)", () => {
 });
 
 describe("coordinatorLine", () => {
-  const text = { label: "Coordena: {nomes}", none: "Sem coordenação", noName: "(sem nome no perfil)", more: "+{count}" };
+  const text = {
+    label: "Coordena: {nomes}",
+    none: "Sem coordenação",
+    noName: "(sem nome no perfil)",
+    more: "+{count}",
+    unnamed: "Coordena: {count} pessoas",
+  };
   it("sem ninguém: 'Sem coordenação'", () => {
     expect(coordinatorLine([], text)).toBe("Sem coordenação");
   });
@@ -111,5 +117,9 @@ describe("coordinatorLine", () => {
   });
   it("mais de dois: os dois primeiros e '+N'", () => {
     expect(coordinatorLine(["Ana", "Bia", "Caio", "Davi"], text)).toBe("Coordena: Ana, Bia +2");
+  });
+  it("ninguém com nome visível: só a contagem, em vez de repetir '(sem nome no perfil)'", () => {
+    expect(coordinatorLine([null, null, null], text)).toBe("Coordena: 3 pessoas");
+    expect(coordinatorLine([null], text)).toBe("Coordena: (sem nome no perfil)");
   });
 });
