@@ -14,7 +14,7 @@ export const regionNameLengthChars = { min: 2, max: 80 } as const;
 
 export type StateUnit = { id: string; name: string; path: string };
 
-export const createRegionErrors = ["invalid_name", "forbidden", "failed"] as const;
+export const createRegionErrors = ["invalid_name", "name_taken", "forbidden", "failed"] as const;
 export type CreateRegionError = (typeof createRegionErrors)[number];
 
 /** `self`: a pessoa digitou o próprio e-mail. O banco recusa de forma neutra; a tela só explica o caminho (#528). */

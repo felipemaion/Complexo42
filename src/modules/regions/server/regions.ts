@@ -61,7 +61,8 @@ export async function readRegionsScreen(
 }
 
 /**
- * Cria a região abaixo do estado. 42501 → forbidden; PT422 `region_name_invalid` → invalid_name. O outro PT422
+ * Cria a região abaixo do estado. 42501 → forbidden; PT422 `region_name_invalid` → invalid_name; PT409
+ * `region_name_taken` (outra região do estado com o mesmo nome, #536) → name_taken. O outro PT422
  * (`region_parent_invalid`: o estado foi arquivado entre a leitura e o envio) é `failed`, não "nome inválido".
  */
 export async function createRegion(
@@ -72,6 +73,7 @@ export async function createRegion(
   if (error) {
     const { code, message } = typeof error === "object" && error !== null ? (error as { code?: unknown; message?: unknown }) : {};
     if (code === "42501") return { ok: false, error: "forbidden" };
+    if (code === "PT409" && message === "region_name_taken") return { ok: false, error: "name_taken" };
     return { ok: false, error: code === "PT422" && message === "region_name_invalid" ? "invalid_name" : "failed" };
   }
   const id = z.guid().safeParse(data);

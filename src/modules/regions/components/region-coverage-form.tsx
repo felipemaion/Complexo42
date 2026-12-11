@@ -208,12 +208,17 @@ export function RegionCoverageForm({ regionId, municipalities, initial, coveredD
             {summary.summary.members_to_state > 0 && ` (${text.membersToState}: ${summary.summary.members_to_state})`}
             {` · ${text.teamsMoved}: ${summary.summary.teams_moved}`}
           </p>
-          <h5 className="font-bold">{text.livesInArea}</h5>
-          <ul aria-label={text.livesInArea}>
-            {summary.summary.region_members.map((row) => (
-              <li key={row.unit}>{`${unitName(row.unit)}: ${row.members}`}</li>
-            ))}
-          </ul>
+          {/* Só a prévia traz quem mora em cada área: no Salvar, o banco não refaz essa conta (#536). */}
+          {summary.summary.region_members && (
+            <>
+              <h5 className="font-bold">{text.livesInArea}</h5>
+              <ul aria-label={text.livesInArea}>
+                {summary.summary.region_members.map((row) => (
+                  <li key={row.unit}>{`${unitName(row.unit)}: ${row.members}`}</li>
+                ))}
+              </ul>
+            </>
+          )}
           {isPreview && summary.summary.mixed_teams.length > 0 && (
             <fieldset className="flex flex-col gap-3">
               <legend className="font-bold">{text.mixedTitle}</legend>

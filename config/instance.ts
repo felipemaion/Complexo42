@@ -1261,7 +1261,8 @@ export const instance = parseInstanceConfig({
         errors: {
           forbidden: "Só a coordenação do estado, ou a nacional, muda as áreas das regiões.",
           decision_required: "Há equipe com integrantes em mais de uma área. Veja a prévia e escolha onde cada uma fica.",
-          invalid_area: "Alguma área não é deste estado, ou passou do limite de áreas por região.",
+          invalid_area:
+            "Alguma área não é deste estado, foi marcada junto com o município inteiro dela, ou passou do limite de áreas por região.",
           invalid_decision: "As equipes mudaram desde a prévia. Veja a prévia de novo e escolha outra vez.",
           failed: "Não foi possível concluir agora. Nada foi alterado: tente de novo em alguns minutos.",
         },
@@ -1321,6 +1322,7 @@ export const instance = parseInstanceConfig({
       },
       createErrors: {
         invalid_name: "O nome deve ter de 2 a 80 caracteres.",
+        name_taken: "Já existe uma região com esse nome neste estado. Escolha outro nome.",
         forbidden: "Só a coordenação do estado, ou a nacional, cria região aqui.",
         failed: "Não foi possível criar agora. Nada foi alterado: tente de novo em alguns minutos.",
       },
