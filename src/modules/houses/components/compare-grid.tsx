@@ -16,7 +16,6 @@ type Props = {
   onSelect(houseId: string): void;
 };
 
-const colorOf = (color: HouseView["color"]) => `light-dark(${color.light}, ${color.dark})`;
 // Bordas e o ✓ pelos tokens de globals.css (#324): borda de campo (3:1 com o fundo) e texto sobre a cor da casa.
 const neutralBorder = "var(--c-field)";
 const chip = "rounded-full border border-field px-2 py-0.5 text-sm font-semibold";
@@ -26,7 +25,7 @@ export function CompareHouseGrid({ houses, suggestedId, currentId, selectedId, t
     <ul className="grid grid-cols-2 gap-3 lg:grid-cols-4">
       {houses.map((house) => {
         const isSelected = house.id === selectedId;
-        const color = colorOf(house.color);
+        const color = house.color;
         // Com outra casa selecionada, a atual leva uma borda leve (2 px, cor da casa esmaecida) para continuar identificável.
         const isCurrentIdle = house.id === currentId && !isSelected;
         return (
