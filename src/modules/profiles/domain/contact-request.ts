@@ -51,9 +51,30 @@ export function requestCardView(state: ContactRequestState): RequestCardView | n
   }
 }
 
-/** A data de "pode pedir de novo a partir de": dia, mês por extenso e ano, no horário de Brasília. */
+const saoPauloParts = new Intl.DateTimeFormat("en-US", {
+  timeZone: "America/Sao_Paulo",
+  year: "numeric",
+  month: "numeric",
+  day: "numeric",
+  hour: "numeric",
+  minute: "numeric",
+  second: "numeric",
+  hourCycle: "h23",
+});
+const longDate = new Intl.DateTimeFormat("pt-BR", { dateStyle: "long", timeZone: "UTC" });
+
+/**
+ * A data de "pode pedir de novo a partir de": dia, mês por extenso e ano, no horário de Brasília. `retry_at` é a hora do
+ * pedido + 7 dias; para "a partir de <dia>" valer o dia inteiro, uma hora que não seja 00:00 em Brasília vai para o dia
+ * seguinte (pedido às 19h59 do dia 11 → pode pedir de novo às 19h59 do dia 18 → "a partir de 19 de dezembro").
+ */
 export function formatRetryDate(iso: string): string {
-  return new Intl.DateTimeFormat("pt-BR", { dateStyle: "long", timeZone: "America/Sao_Paulo" }).format(new Date(iso));
+  const instant = new Date(iso);
+  const parts = saoPauloParts.formatToParts(instant);
+  const part = (type: Intl.DateTimeFormatPartTypes): number => Number(parts.find((p) => p.type === type)?.value ?? 0);
+  const midnight = part("hour") === 0 && part("minute") === 0 && part("second") === 0 && instant.getUTCMilliseconds() === 0;
+  const day = Date.UTC(part("year"), part("month") - 1, part("day") + (midnight ? 0 : 1));
+  return longDate.format(new Date(day));
 }
 
 /** "WhatsApp, redes sociais e e-mail", sempre na ordem fixa dos tipos. */
