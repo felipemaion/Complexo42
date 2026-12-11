@@ -39,6 +39,7 @@ const request = { stateId: STATE, regions: { [NORTH]: { municipalities: [3518800
 const summary = {
   regions: [{ unit: NORTH, areas: 1 }],
   members_moved: 2,
+  members_to_state: 0,
   teams_moved: 0,
   mixed_teams: [{ team: TEAM, decision_required: true, targets: [STATE, NORTH] }],
   region_members: [{ unit: NORTH, members: 2 }],

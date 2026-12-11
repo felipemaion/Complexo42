@@ -37,6 +37,7 @@ function fakeClient(tables: Record<string, unknown>, rpc: { data: unknown; error
 const summary = {
   areas: 2,
   members_moved: 3,
+  members_to_state: 1,
   teams_moved: 1,
   mixed_teams: [{ team: TEAM, decision_required: true, targets: [STATE, REGION] }],
   region_members: [{ unit: STATE, members: 4 }, { unit: REGION, members: 7 }],

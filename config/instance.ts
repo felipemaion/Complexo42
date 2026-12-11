@@ -1254,6 +1254,7 @@ export const instance = parseInstanceConfig({
         previewTitle: "Prévia (nada foi salvo)",
         livesInArea: "Moram na área (inclui quem está em equipe)",
         membersMoved: "Pessoas que mudam de unidade",
+        membersToState: "Voltam para a coordenação estadual",
         teamsMoved: "Equipes que mudam de unidade",
         mixedTitle: "Equipes com integrantes em mais de uma área: escolha onde cada uma fica",
         decisionRequired: "precisa de decisão",

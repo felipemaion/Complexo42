@@ -434,7 +434,7 @@ export function StateCoverageEditor({ stateId, regions, municipalities, capital,
           {!isChanged
             ? text.map.noChanges
             : summary
-              ? `${text.coverage.membersMoved}: ${summary.summary.members_moved} · ${text.coverage.teamsMoved}: ${summary.summary.teams_moved}`
+              ? `${text.coverage.membersMoved}: ${summary.summary.members_moved} (${text.coverage.membersToState}: ${summary.summary.members_to_state}) · ${text.coverage.teamsMoved}: ${summary.summary.teams_moved}`
               : failure
                 ? ""
                 : text.map.previewing}

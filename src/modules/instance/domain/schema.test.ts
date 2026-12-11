@@ -610,6 +610,7 @@ const valid = {
         previewTitle: "t",
         livesInArea: "t",
         membersMoved: "t",
+        membersToState: "t",
         teamsMoved: "t",
         mixedTitle: "t",
         decisionRequired: "t",
