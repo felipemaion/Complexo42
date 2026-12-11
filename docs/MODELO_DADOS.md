@@ -413,12 +413,15 @@ Não guarda dado pessoal.
   na região). Quem digita o próprio e-mail vê que a nacional faz essa nomeação; para outro e-mail a resposta é neutra.
   A página da região lista quem já a coordena e marca as áreas com busca (município inteiro ou distritos). A prévia
   (`p_dry_run`) mostra quantos moram na área de cada unidade (`region_members`, inclusive quem está em equipe) e, para
-  cada equipe mista, só as decisões que o banco devolve em `targets`. Escolher uma decisão refaz a prévia. Salvar só
+  cada equipe mista, só as decisões que o banco devolve em `targets`, e as equipes que mudam de unidade pelo nome (de →
+  para, `moved_teams`). Escolher uma decisão refaz a prévia (debounce de 400 ms: escolhas seguidas viram uma chamada).
+  Marcar o município inteiro desmarca os distritos dele, e marcar um distrito tira o município inteiro. Salvar só
   habilita quando o pedido (áreas e decisões) é o da última prévia bem-sucedida; recusado (PT409, PT422), a tela limpa
   as decisões, refaz a prévia e avisa que a situação mudou.
   No estado com mapa desenhado (hoje SP), a página do estado tem o **mapa das regiões** (#541): pincel por região e
   Apagar, a capital dividida por distrito, zoom e uma lista com busca que muda junto com o mapa. Cada mudança refaz a
-  prévia de `set_state_coverage` com todas as regiões do estado (debounce de 500 ms); Salvar grava tudo numa chamada
+  prévia de `set_state_coverage` com todas as regiões do estado (debounce de 500 ms), com as equipes que mudam pelo
+  nome; Salvar grava tudo numa chamada
   e Desfazer volta à última gravação. O desenho sai pronto do servidor; o navegador só recebe as cores e o clique.
   O pedido leva a versão da base que a página leu (`state_coverage_version`, lida antes das áreas). Se outra aba ou
   pessoa mudou o estado, a prévia ou o Salvar é recusado (`PT409 coverage_stale`), a tela avisa e recarrega a base.
