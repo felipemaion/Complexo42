@@ -79,6 +79,7 @@ describe("readStateMap", () => {
     });
     const map = await readStateMap(client, STATE, [NORTH, EAST]);
     expect(map).toEqual({
+      uf: "SP",
       municipalities: [{ code: 3518800, name: "Guarulhos" }],
       capital: { code: 3550308, districts: [{ code: 355030801, name: "Água Rasa" }] },
       regions: [

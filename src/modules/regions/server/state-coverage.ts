@@ -2,6 +2,7 @@
 // `set_state_coverage`, que recusa quem não pode mudar a área de alguma região do pedido. Só o código curto do erro sobe (R11).
 import "server-only";
 import { z } from "zod";
+import { lookupOwn } from "@/lib/lookup-own";
 import type { Place } from "../domain/coverage";
 import {
   STATE_CAPITALS,
@@ -14,7 +15,7 @@ import {
 import { teamNames } from "./coverage";
 import { rows, type RegionsClient } from "./regions";
 
-export type StateMap = { municipalities: Place[]; capital: { code: number; districts: Place[] }; regions: RegionCoverage[] };
+export type StateMap = { uf: string; municipalities: Place[]; capital: { code: number; districts: Place[] }; regions: RegionCoverage[] };
 
 const places = z.array(z.object({ code: z.number().int(), name: z.string() }));
 const stateCode = z.tuple([z.object({ state_code: z.string() })]);
@@ -25,7 +26,7 @@ const coverageRows = z.array(
 /** Os municípios do estado, os distritos da capital e as áreas de cada região. Estado sem mapa desenhado: nulo. */
 export async function readStateMap(client: RegionsClient, stateId: string, regionIds: readonly string[]): Promise<StateMap | null> {
   const [{ state_code }] = await rows(client.from("units").select("state_code").eq("id", stateId), stateCode, "state_code");
-  const capital = STATE_CAPITALS[state_code];
+  const capital = lookupOwn(STATE_CAPITALS, state_code);
   if (capital === undefined) return null;
   const [municipalities, districts, covered] = await Promise.all([
     rows(client.from("municipalities").select("code,name").eq("state_code", state_code).order("name", { ascending: true }), places, "municipalities"),
@@ -42,7 +43,7 @@ export async function readStateMap(client: RegionsClient, stateId: string, regio
       districts: mine.flatMap((row) => (row.district_code === null ? [] : [row.district_code])),
     };
   });
-  return { municipalities, capital: { code: capital, districts }, regions };
+  return { uf: state_code, municipalities, capital: { code: capital, districts }, regions };
 }
 
 /** Prévia (`p_dry_run`, nada fica gravado) ou gravação de todas as regiões numa transação. */

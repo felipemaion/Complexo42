@@ -33,3 +33,13 @@ export {
 } from "./domain/coverage";
 export { listDistricts, readRegionArea, runCoverage, type RegionArea } from "./server/coverage";
 export { RegionCoverageForm, type RegionCoverageText } from "./components/region-coverage-form";
+export {
+  parseStateCoverageRequest,
+  type Paint,
+  type RegionCoverage,
+  type StateCoverageResult,
+  type StateCoverageSummary,
+} from "./domain/state-coverage";
+export { readStateMap, runStateCoverage, type StateMap } from "./server/state-coverage";
+export { StateMapSvg } from "./components/state-map-svg";
+export { StateCoverageEditor, type StateCoverageText } from "./components/state-coverage-editor";

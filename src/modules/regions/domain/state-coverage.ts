@@ -4,6 +4,7 @@
  * **Quem decide é o banco (R15):** escopo, área do estado, área repetida e as decisões das equipes mistas.
  */
 import { z } from "zod";
+import { lookupOwn } from "@/lib/lookup-own";
 import { coverageErrorOf, coverageSummarySchema, type CoverageError, type TeamDecisions } from "./coverage";
 
 /** Área pintada → região. A chave diz o tipo: `m:<município>` ou `d:<distrito>`; sem chave, a área fica com o estado. */
@@ -36,17 +37,17 @@ const codeOf = (key: string) => Number(key.slice(MUNICIPALITY.length));
 const isDistrictOf = (key: string, municipality: number) => key.startsWith(DISTRICT) && municipalityOf(codeOf(key)) === municipality;
 
 export function paintFromCoverage(regions: readonly RegionCoverage[]): Paint {
-  const paint: Record<string, string> = {};
-  for (const region of regions) {
-    for (const code of region.municipalities) paint[municipalityKey(code)] = region.id;
-    for (const code of region.districts) paint[districtKey(code)] = region.id;
-  }
-  return paint;
+  return Object.fromEntries(
+    regions.flatMap((region) => [
+      ...region.municipalities.map((code) => [municipalityKey(code), region.id]),
+      ...region.districts.map((code) => [districtKey(code), region.id]),
+    ]),
+  );
 }
 
 /** Pinta uma área; a mesma cor de novo, ou o Apagar, tira a região. */
 function toggle(paint: Record<string, string>, key: string, brush: Brush): void {
-  if (brush === null || paint[key] === brush) delete paint[key];
+  if (brush === null || lookupOwn(paint, key) === brush) delete paint[key];
   else paint[key] = brush;
 }
 
@@ -65,7 +66,7 @@ export function paintMunicipality(paint: Paint, code: number, brush: Brush): Pai
 export function paintDistrict(paint: Paint, code: number, brush: Brush, siblings: readonly number[]): Paint {
   const next = { ...paint };
   const whole = municipalityKey(municipalityOf(code));
-  const region = next[whole];
+  const region = lookupOwn(next, whole);
   if (region !== undefined) {
     delete next[whole];
     for (const sibling of siblings) next[districtKey(sibling)] = region;
@@ -83,7 +84,7 @@ export function paintWholeMunicipality(paint: Paint, code: number, brush: Brush)
 }
 
 export function municipalityPaint(paint: Paint, code: number): MunicipalityPaint {
-  const region = paint[municipalityKey(code)];
+  const region = lookupOwn(paint, municipalityKey(code));
   if (region !== undefined) return { kind: "region", region };
   return Object.keys(paint).some((key) => isDistrictOf(key, code)) ? { kind: "split" } : { kind: "none" };
 }
@@ -95,7 +96,7 @@ export function stateCoverageRegions(
 ): Record<string, { municipalities: number[]; districts: number[] }> {
   const regions = Object.fromEntries(regionIds.map((id) => [id, { municipalities: [] as number[], districts: [] as number[] }]));
   for (const [key, region] of Object.entries(paint)) {
-    const target = regions[region];
+    const target = lookupOwn(regions, region);
     if (!target) continue;
     (key.startsWith(MUNICIPALITY) ? target.municipalities : target.districts).push(codeOf(key));
   }
@@ -115,7 +116,7 @@ export function paintChanged(initial: Paint, current: Paint, decisions: TeamDeci
 }
 
 export function regionColors(regionIds: readonly string[]): Record<string, string> {
-  return Object.fromEntries(regionIds.map((id, index) => [id, REGION_COLORS[index % REGION_COLORS.length]]));
+  return Object.fromEntries(regionIds.map((id, index): [string, string] => [id, REGION_COLORS[index % REGION_COLORS.length] ?? SPLIT_FILL]));
 }
 
 /**
@@ -127,7 +128,7 @@ export function mapFillRules(paint: Paint, colors: Readonly<Record<string, strin
   const add = (fill: string, code: number) => groups.set(fill, [...(groups.get(fill) ?? []), code]);
   const split = new Set<number>();
   for (const [key, region] of Object.entries(paint)) {
-    const fill = colors[region];
+    const fill = lookupOwn(colors, region);
     if (fill === undefined) continue;
     add(fill, codeOf(key));
     if (key.startsWith(DISTRICT)) split.add(municipalityOf(codeOf(key)));

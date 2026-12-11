@@ -13,12 +13,15 @@ import {
   parseCoordinatorRequest,
   parseCoverageRequest,
   parseCreateRegionRequest,
+  parseStateCoverageRequest,
   regionsErrorHref,
   regionsHref,
   runCoverage,
+  runStateCoverage,
   type CoordinatorState,
   type CoverageResult,
   type Place,
+  type StateCoverageResult,
 } from "@/modules/regions";
 import { sessionHouseClient } from "@/modules/houses";
 import { HOME_PATH } from "@/server/auth/routes";
@@ -99,6 +102,33 @@ async function coverage(raw: unknown, dryRun: boolean): Promise<CoverageResult> 
     return result;
   } catch {
     log.error("region_coverage_failed", { reason: "read", dryRun });
+    return { ok: false, error: "failed" };
+  }
+}
+
+/** Mapa do estado (#541): a prévia ao vivo de todas as regiões de uma vez (`p_dry_run`); nada fica gravado. */
+export async function previewStateCoverageAction(raw: unknown): Promise<StateCoverageResult> {
+  return stateCoverage(raw, true);
+}
+
+/** Grava a divisão do estado inteira numa transação; equipe mista sem decisão volta como `decision_required` (PT409). */
+export async function saveStateCoverageAction(raw: unknown): Promise<StateCoverageResult> {
+  const result = await stateCoverage(raw, false);
+  if (result.ok) revalidatePath(REGIONS_PATH);
+  return result;
+}
+
+async function stateCoverage(raw: unknown, dryRun: boolean): Promise<StateCoverageResult> {
+  const client = await sessionHouseClient();
+  if (!client) return { ok: false, error: "forbidden" };
+  const parsed = parseStateCoverageRequest(raw);
+  if (!parsed.ok) return parsed;
+  try {
+    const result = await runStateCoverage(client, parsed.request, dryRun);
+    if (!result.ok && result.error === "failed") log.error("state_coverage_failed", { reason: "rpc", dryRun });
+    return result;
+  } catch {
+    log.error("state_coverage_failed", { reason: "read", dryRun });
     return { ok: false, error: "failed" };
   }
 }
