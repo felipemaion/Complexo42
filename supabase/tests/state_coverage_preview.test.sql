@@ -6,7 +6,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(5);
+select plan(7);
 
 -- A cobre Santo André; B, São Bernardo; E, Diadema (vai ser esvaziada); N nunca tem área.
 insert into public.units (type_id, parent_id, slug, name, path)
@@ -71,6 +71,10 @@ create temp table result (kind text primary key, summary jsonb);
 grant select on req to authenticated;
 grant select, insert on result to authenticated;
 
+-- Quantas linhas há em `audit_log` e `unit_members` antes da prévia: depois dela, tem de ser o mesmo (#555).
+create temp table counts as
+select (select count(*) from public.audit_log) as audit, (select count(*) from public.unit_members) as links;
+
 select set_config('request.jwt.claims', json_build_object('sub', pg_temp.person('spm'), 'role', 'authenticated')::text, true);
 set local role authenticated;
 insert into result
@@ -78,6 +82,11 @@ select 'preview', public.set_state_coverage(r.sp, r.regions, public.state_covera
 from req as r;
 reset role;
 
+select is((select (select count(*) from public.audit_log) - c.audit from counts as c), 0::bigint,
+  'a prévia não grava nada em audit_log');
+select is((select (select count(*) from public.unit_members) - c.links from counts as c), 0::bigint,
+  'a prévia não grava nada em unit_members');
+-- (e, por consequência, ninguém muda de unidade)
 select is(pg_temp.unit_of('b1'), pg_temp.unit('pv555b'), 'a prévia não move ninguém');
 select is(pg_temp.unit_of('m2'), pg_temp.unit('pv555m'), 'a prévia não tira ninguém da equipe');
 
