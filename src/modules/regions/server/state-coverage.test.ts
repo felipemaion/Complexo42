@@ -25,6 +25,7 @@ function fakeClient(tables: Record<string, unknown>, rpc: { data: unknown; error
         const chain = {
           eq: (...args: unknown[]) => (read.filters.push(["eq", ...args]), chain),
           in: (...args: unknown[]) => (read.filters.push(["in", ...args]), chain),
+          is: (...args: unknown[]) => (read.filters.push(["is", ...args]), chain),
           order: () => chain,
           then: (resolve: (value: unknown) => unknown) => resolve({ data: tables[table] ?? [], error: null }),
         };
@@ -84,8 +85,17 @@ describe("readStateMap", () => {
         { unit_id: NORTH, municipality_code: 3518800, district_code: null },
         { unit_id: EAST, municipality_code: 3550308, district_code: 355030801 },
       ],
+      role_assignments: [
+        { unit_id: NORTH, profile_id: "p1" },
+        { unit_id: NORTH, profile_id: "p2" },
+      ],
+      profiles: [
+        { id: "p1", display_name_enc: "enc:Ana" },
+        { id: "p2", display_name_enc: null },
+      ],
     }, { data: VERSION, error: null });
-    const map = await readStateMap(client, STATE, [NORTH, EAST]);
+    const decrypt = async (value: string) => value.replace("enc:", "");
+    const map = await readStateMap(client, STATE, [NORTH, EAST], decrypt);
     expect(map).toEqual({
       uf: "SP",
       municipalities: [{ code: 3518800, name: "Guarulhos" }],
@@ -94,8 +104,15 @@ describe("readStateMap", () => {
         { id: NORTH, municipalities: [3518800], districts: [] },
         { id: EAST, municipalities: [], districts: [355030801] },
       ],
+      // Quem coordena cada região, lido pela RLS como na tela da região: só o nome (nulo: sem nome no perfil).
+      coordinators: { [NORTH]: ["Ana", null], [EAST]: [] },
       version: VERSION,
     });
+    expect(reads.find((read) => read.table === "role_assignments")?.filters).toEqual([
+      ["in", "unit_id", [NORTH, EAST]],
+      ["eq", "role", "manager"],
+      ["is", "revoked_at", null],
+    ]);
     expect(calls).toEqual([{ fn: "state_coverage_version", args: { p_state: STATE } }]);
     expect(reads.find((read) => read.table === "unit_coverage")?.filters).toEqual([["in", "unit_id", [NORTH, EAST]]]);
   });
