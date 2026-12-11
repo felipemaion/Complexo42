@@ -989,6 +989,29 @@ export const instanceConfigSchema = z.strictObject({
         failed: text,
       }),
     }),
+    /** Regiões do estado (#528): criar região e nomear o coordenador (resposta neutra para o e-mail de outra pessoa). */
+    regions: z.strictObject({
+      menuLink: text,
+      title: text,
+      intro: text,
+      noStates: text,
+      statesTitle: text,
+      regionsTitle: text,
+      noRegions: text,
+      createTitle: text,
+      nameLabel: text,
+      createButton: text,
+      createdNotice: text,
+      backToRegions: text,
+      coordinatorTitle: text,
+      coordinator: z.strictObject({
+        emailLabel: text,
+        button: text,
+        done: text,
+        errors: z.strictObject({ invalid_email: text, self: text, forbidden: text, rate_limited: text, failed: text }),
+      }),
+      createErrors: z.strictObject({ invalid_name: text, forbidden: text, failed: text }),
+    }),
   }),
   houses: z
     .array(houseSchema)

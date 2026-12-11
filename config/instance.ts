@@ -1152,6 +1152,39 @@ export const instance = parseInstanceConfig({
         failed: "Não foi possível concluir agora. Nada foi alterado: tente de novo em alguns minutos.",
       },
     },
+    // Regiões da coordenação estadual (#528, ADR 0020): criar região, nomear o coordenador e marcar as áreas.
+    regions: {
+      menuLink: "Regiões do estado",
+      title: "Regiões do estado",
+      intro: "Crie as regiões do estado, nomeie quem coordena cada uma e escolha os municípios e distritos que ela cobre.",
+      noStates: "Você não coordena nenhum estado.",
+      statesTitle: "Estado",
+      regionsTitle: "Regiões",
+      noRegions: "Este estado ainda não tem regiões.",
+      createTitle: "Criar região",
+      nameLabel: "Nome da região",
+      createButton: "Criar região",
+      createdNotice: "Região criada.",
+      backToRegions: "Voltar às regiões",
+      coordinatorTitle: "Coordenação da região",
+      coordinator: {
+        emailLabel: "E-mail de login de quem vai coordenar",
+        button: "Nomear coordenador",
+        done: "Pedido concluído. Se o e-mail é de alguém ativo na sua área, a pessoa já coordena a região.",
+        errors: {
+          invalid_email: "Digite um e-mail válido.",
+          self: "Você não pode nomear a si mesmo. Quem coordena o estado recebe a coordenação de uma região da coordenação nacional.",
+          forbidden: "Você não pode fazer essa mudança.",
+          rate_limited: "Muitas tentativas em pouco tempo. Tente de novo mais tarde.",
+          failed: "Não foi possível concluir agora. Nada foi alterado: tente de novo em alguns minutos.",
+        },
+      },
+      createErrors: {
+        invalid_name: "O nome deve ter de 2 a 80 caracteres.",
+        forbidden: "Só a coordenação do estado, ou a nacional, cria região aqui.",
+        failed: "Não foi possível criar agora. Nada foi alterado: tente de novo em alguns minutos.",
+      },
+    },
     // Papéis por escopo (#22, ADR 0002): só para baixo e dentro da própria área.
     roles: {
       menuLink: "Papéis da coordenação",

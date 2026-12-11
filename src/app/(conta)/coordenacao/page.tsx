@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { instance } from "@config/instance";
 import { ALLOWLIST_UPLOAD_PATH, MEMBER_BLOCK_PATH, ROLE_GRANTS_PATH, WAITLIST_QUEUE_PATH, readCoordinationMenu } from "@/modules/access";
 import { readCoordinationLinks } from "@/modules/houses";
+import { REGIONS_PATH } from "@/modules/regions";
 import { HOME_PATH } from "@/server/auth/routes";
 import { requireUserClient } from "@/server/auth/session";
 import { buttonClass, cardClass, PageShell, textLinkClass } from "@/modules/ui";
@@ -37,6 +38,9 @@ export default async function CoordinationHome() {
       {/* Papéis por escopo (#22): o banco decide quem pode dar e retirar; a tela é só atalho. */}
       <Link href={ROLE_GRANTS_PATH} className={big}>
         {text.roles.menuLink}
+      </Link>
+      <Link href={REGIONS_PATH} className={big}>
+        {instance.coordination.regions.menuLink}
       </Link>
       {menu.allowlist && (
         <Link href={ALLOWLIST_UPLOAD_PATH} className={big}>
