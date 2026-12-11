@@ -8,8 +8,8 @@ export function parseBand(value: unknown): MapBand | null {
   return MAP_BANDS.find((band) => band === value) ?? null;
 }
 
-// Cor de cada faixa: a cor principal do tema misturada ao fundo, do mais claro ao mais forte. Segue o tema claro e o
-// escuro sozinha. A faixa também vai no texto (título da área, legenda e lista), então a cor nunca é a única pista.
+// Cor de cada faixa: a cor principal do tema misturada ao fundo, do mais claro ao mais forte. A faixa
+// também vai no texto (título da área, legenda e lista), então a cor nunca é a única pista.
 const STRENGTH = [6, 20, 34, 48, 62, 78, 94];
 
 export function bandFill(band: MapBand | null): string {
