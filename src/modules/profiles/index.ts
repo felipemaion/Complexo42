@@ -107,3 +107,29 @@ export {
 } from "./domain/photo";
 export { hasOwnPhoto, loadPhoto, readBodyCapped, removeOwnPhoto, savePhoto, type PhotoDeps, type SavePhotoResult } from "./server/photo";
 export { PhotoSection } from "./components/photo-section";
+export {
+  CONTACT_REQUEST_OUTCOME_PARAM,
+  REQUEST_SENT_PARAM,
+  contactRequestOutcomes,
+  contactRequestWindowMs,
+  describeKinds,
+  parseContactRequestDecision,
+  parseContactRequestOutcome,
+  parseRequestSentOutcome,
+  requestCardView,
+  requestSentOutcomes,
+  type ContactRequestDecision,
+  type ContactRequestOutcome,
+  type ContactRequestState,
+  type ReceivedRequest,
+  type RequestCardView,
+  type RequestSentOutcome,
+} from "./domain/contact-request";
+export {
+  decideContactRequest,
+  listReceivedContactRequests,
+  readContactRequestState,
+  requestContact,
+  revokeContactRequest,
+} from "./server/contact-requests";
+export { ContactRequestCard, ReceivedContactRequests, type ContactRequestText } from "./components/contact-request";

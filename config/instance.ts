@@ -255,6 +255,7 @@ export const instance = parseInstanceConfig({
     failed: "Não foi possível gerar o arquivo agora. Tente de novo em alguns minutos.",
     fileDescription:
       "Cópia dos dados que a plataforma guarda sobre você (Lei Geral de Proteção de Dados, art. 18). Nome e WhatsApp ficam cifrados no banco e foram decifrados só para gerar este arquivo.",
+    contactRequestOtherSide: "Membro da equipe",
   },
   // "Excluir minha conta" (#18, LGPD art. 18, VI). A palavra da confirmação é CONFIRMATION_WORD
   // (src/modules/privacy): os textos que a citam precisam usar a mesma.
@@ -342,6 +343,39 @@ export const instance = parseInstanceConfig({
     empty: "Nenhum vínculo registrado.",
     failed: "Não foi possível carregar o histórico agora. Tente de novo em alguns minutos.",
     reasons: { moved: "foi para outra unidade", removed: "a coordenação tirou da equipe", unknown: "motivo não registrado" },
+  },
+  // Pedido de contato entre colegas de equipe (#534): pedir no perfil do colega; liberar, recusar e revogar em
+  // "Quem vê meu contato". Recusa silenciosa: quem pediu não fica sabendo; o pedido sem resposta vale 7 dias.
+  contactRequest: {
+    title: "Pedido de contato",
+    intro: "Quer falar com essa pessoa? Peça para ver o contato dela. Ela escolhe se libera e o quê.",
+    requestButton: "Pedir contato",
+    requestAgainButton: "Pedir de novo",
+    pending: "Aguardando a pessoa. Se ela liberar, o contato aparece aqui. O pedido vale por 7 dias.",
+    granted: "A pessoa liberou: {kinds}.",
+    notGranted: "Não liberado.",
+    sent: "Pronto! Seu pedido foi enviado.",
+    sendFailed: "Não foi possível enviar o pedido agora. Tente de novo em alguns minutos.",
+    kinds: { whatsapp: "WhatsApp", social: "redes sociais", email: "e-mail" },
+    and: "e",
+    receivedTitle: "Pedidos de contato",
+    receivedIntro:
+      "Colegas da sua equipe que pediram para ver seu contato. Marque o que quer liberar, ou recuse: a pessoa não fica sabendo da recusa. Um pedido sem resposta some em 7 dias.",
+    receivedEmpty: "Nenhum pedido de contato agora.",
+    pendingLine: "{name} pediu para ver seu contato.",
+    grantedLine: "{name} vê: {kinds}.",
+    unknownPerson: "Um membro da sua equipe",
+    kindsLegend: "O que liberar para {name}",
+    grantButton: "Liberar",
+    refuseButton: "Recusar",
+    revokeButton: "Deixar de liberar",
+    outcomes: {
+      liberado: "Pronto! O contato foi liberado.",
+      recusado: "Pedido recusado. A pessoa não recebe aviso.",
+      revogado: "Pronto! A pessoa não vê mais seu contato.",
+      "sem-tipo": "Marque ao menos um contato para liberar.",
+      erro: "Não foi possível salvar agora. O pedido pode ter expirado. Tente de novo em alguns minutos.",
+    },
   },
   // "Ver contato" no perfil público (#48, ADR 0010): o botão só aparece a quem pode ver; cada clique é registrado.
   contactView: {

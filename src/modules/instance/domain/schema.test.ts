@@ -127,7 +127,7 @@ const valid = {
     tooManyAttempts: "t",
     failed: "t",
   },
-  myData: { downloadButton: "t", downloadHint: "t", rateLimited: "t", failed: "t", fileDescription: "t" },
+  myData: { downloadButton: "t", downloadHint: "t", rateLimited: "t", failed: "t", fileDescription: "t", contactRequestOtherSide: "t" },
   deleteAccount: {
     homeLink: "t",
     title: "t",
@@ -218,6 +218,13 @@ const valid = {
   },
   memberMap: { menuLink: "x", title: "x", intro: "x", rmspTitle: "x", spTitle: "x", legendTitle: "x", fewNote: "x", listSummary: "x", placeColumn: "x", bandColumn: "x", noBand: "x", source: "x", failed: "x" },
   personHistory: { title: "x", intro: "x", linkLabel: "x", otherTeam: "x", current: "x", period: "x", reasonLabel: "x", spokespersonsLabel: "x", noSpokesperson: "x", unnamed: "x", empty: "x", failed: "x", reasons: { moved: "m", removed: "r", unknown: "u" } },
+  contactRequest: {
+    title: "t", intro: "t", requestButton: "t", requestAgainButton: "t", pending: "t", granted: "t", notGranted: "t", sent: "t",
+    sendFailed: "t", kinds: { whatsapp: "t", social: "t", email: "t" }, and: "e", receivedTitle: "t", receivedIntro: "t",
+    receivedEmpty: "t", pendingLine: "t", grantedLine: "t", unknownPerson: "t", kindsLegend: "t", grantButton: "t",
+    refuseButton: "t", revokeButton: "t",
+    outcomes: { liberado: "t", recusado: "t", revogado: "t", "sem-tipo": "t", erro: "t" },
+  },
   contactView: {
     title: "t", note: "t", buttons: { whatsapp: "t", social: "t", email: "t" }, openWhatsapp: "t", socialLabel: "t",
     empty: "t", forbidden: "t", rateLimited: "t", failed: "t",
