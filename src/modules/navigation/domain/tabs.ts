@@ -6,13 +6,13 @@ export const tabKeys = ["home", "tasks", "house", "coordination", "account"] as 
 export type TabKey = (typeof tabKeys)[number];
 export type Tab = { readonly key: TabKey; readonly href: string };
 
-/** A entrada de cada área. A Conta aponta para o perfil até a área `/conta` existir (#540, PR 3). */
+/** A entrada de cada área. */
 const TAB_HREF: Readonly<Record<TabKey, string>> = {
   home: "/inicio",
   tasks: "/tarefas",
   house: "/casa",
   coordination: "/coordenacao",
-  account: "/perfil",
+  account: "/conta",
 };
 
 /** As seções de cada aba: a rota e as páginas abaixo dela marcam a aba. */
@@ -21,8 +21,7 @@ const SECTIONS: ReadonlyArray<readonly [string, TabKey]> = [
   ["/tarefas", "tasks"],
   ["/casa", "house"],
   ["/coordenacao", "coordination"],
-  ["/perfil", "account"],
-  ["/senha", "account"],
+  ["/conta", "account"],
 ];
 
 /**

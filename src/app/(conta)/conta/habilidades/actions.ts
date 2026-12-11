@@ -8,7 +8,7 @@ import { setMySkills, suggestSkill } from "@/modules/skills";
 import { requireUserClient } from "@/server/auth/session";
 import { log } from "@/server/log";
 
-const SKILLS_PATH = "/perfil/habilidades";
+const SKILLS_PATH = "/conta/habilidades";
 
 export async function saveSkillsAction(formData: FormData): Promise<void> {
   await requireUserClient();

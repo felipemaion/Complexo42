@@ -42,7 +42,7 @@ alternativa e para recuperar a senha. O Auth é o GoTrue v2.198 auto-hospedado.
    alcançasse `/recover` ou `/otp` direto poderia distinguir endereços pelo 429, mas esses
    caminhos agora respondem 404 de fora, e no app o 429 vira a mesma mensagem neutra.
 4. **Telas:** `/entrar` ganha o campo de senha ao lado do e-mail e os botões "Entrar com senha",
-   "Receber link por e-mail" e "Esqueci a senha". A página `/senha` (opcional no perfil e em "Meus
+   "Receber link por e-mail" e "Esqueci a senha". A página `/conta/senha` (opcional no perfil e em "Meus
    dados") cria, troca e remove a senha, só para quem não tem o provedor Google. Nada de senha em
    log, URL, analytics ou cookie além do cookie de sessão do Auth.
 5. **Reautenticação:** `GOTRUE_SECURITY_UPDATE_PASSWORD_REQUIRE_REAUTHENTICATION=true` (sessão com
@@ -55,7 +55,7 @@ alternativa e para recuperar a senha. O Auth é o GoTrue v2.198 auto-hospedado.
 7. **Google não define senha:** além da checagem no app, `/auth/v1/user` (PUT) vem fechado de fora,
    então uma conta Google não consegue definir senha chamando o Auth direto com o próprio JWT. Só o
    app define, e ele recusa conta com o provedor Google.
-8. **Recuperação e os portões:** o link termina em `/senha`. Só quem passou pelo termo e pela casa
+8. **Recuperação e os portões:** o link termina em `/conta/senha`. Só quem passou pelo termo e pela casa
    cria senha (o perfil exige as duas), então a recuperação não cai nesses portões; lista de espera
    e bloqueio valem e são finais.
 9. **Remover a senha** troca por uma senha aleatória de 32 bytes que ninguém vê: o GoTrue não

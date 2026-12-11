@@ -33,11 +33,22 @@ const nextConfig: NextConfig = {
       { source: "/auth/confirmar", headers: [{ key: "Referrer-Policy", value: "strict-origin" }] },
     ];
   },
+  // A área da conta (#540): os endereços antigos levam aos novos (308, a busca vai junto). `/perfil` casa exato: as
+  // medalhas e a participação ainda moram abaixo dele.
+  async redirects() {
+    return [
+      { source: "/perfil", destination: "/conta/dados", permanent: true },
+      { source: "/perfil/contato", destination: "/conta/contato", permanent: true },
+      { source: "/perfil/habilidades", destination: "/conta/habilidades", permanent: true },
+      { source: "/senha", destination: "/conta/senha", permanent: true },
+      { source: "/excluir-conta", destination: "/conta/excluir", permanent: true },
+    ];
+  },
   // Foto do perfil (#308): o sharp carrega o binario da plataforma (@img/sharp-*) em tempo de execucao, e o
   // rastreio do `standalone` nao o enxerga sozinho. So as rotas de envio convertem imagem (o sharp e importado sob
   // demanda em src/server/sharp.ts), entao so elas levam o binario; a da imagem de medalha tambem (#503).
   outputFileTracingIncludes: {
-    "/perfil/foto": ["./node_modules/sharp/**/*", "./node_modules/@img/**/*"],
+    "/conta/dados/foto": ["./node_modules/sharp/**/*", "./node_modules/@img/**/*"],
     "/coordenacao/medalhas/imagem": ["./node_modules/sharp/**/*", "./node_modules/@img/**/*"],
   },
   experimental: {
