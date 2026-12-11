@@ -435,6 +435,7 @@ const valid = {
     intro: "t",
     backLink: "t",
     homeBackLink: "t",
+    scopes: { national: "t", state: "t", region: "t", monitoring: "t", house: "t", houseInUnit: "t" },
     allowlist: {
       menuLink: "t",
       title: "t",

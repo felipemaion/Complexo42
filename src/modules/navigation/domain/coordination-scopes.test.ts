@@ -6,7 +6,7 @@ import { coordinationScopes, type CoordinationScopeInput, type RoleAssignmentRow
 const labels = {
   national: "Coordenação nacional",
   state: "Coordenação estadual · {unit}",
-  region: "Incubadora regional · {unit}",
+  region: "Coordenação regional · {unit}",
   monitoring: "Monitoria · {unit}",
   house: "Coordenação da casa · {house}",
   houseInUnit: "Coordenação da casa · {house} · {unit}",
@@ -53,7 +53,7 @@ describe("coordinationScopes", () => {
     const scopes = scopesOf({ assignments: [assignment("r2", "manager", regionA), assignment("r1", "manager", sp)] });
     expect(scopes.map((scope) => [scope.kind, scope.title, scope.href])).toEqual([
       ["state", "Coordenação estadual · SP", "/coordenacao/estadual/sp"],
-      ["region", "Incubadora regional · Região A", "/coordenacao/regional/u-region-a"],
+      ["region", "Coordenação regional · Região A", "/coordenacao/regional/u-region-a"],
     ]);
   });
 

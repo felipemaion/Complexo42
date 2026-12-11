@@ -1,6 +1,7 @@
 // Escopos da coordenação (#540): cada papel ativo × unidade de quem está logado vira uma tela, com
 // título e rota. Só conforto (R15): esconder ou mostrar uma tela não protege nada; cada tela continua
 // perguntando ao banco (`app.can_*`). Regra pura: as linhas lidas e os rótulos entram por parâmetro.
+import { lookupOwn } from "@/lib/lookup-own";
 import { fillText } from "@/modules/access";
 
 /** O tipo de tela. A ordem é a da lista: do escopo maior para o menor. */
@@ -53,7 +54,7 @@ type Draft = Omit<CoordinationScope, "hasQuestionnaireDelegation">;
 
 function managerScope(row: RoleAssignmentRow, labels: CoordinationScopeLabels): Draft | null {
   const { unit } = row;
-  const kind = Object.hasOwn(managerKindOfUnitType, unit.typeKey) ? managerKindOfUnitType[unit.typeKey] : undefined;
+  const kind = lookupOwn(managerKindOfUnitType, unit.typeKey);
   if (kind === "national") return { kind, unitId: unit.id, houseKey: null, title: labels.national, href: `${BASE}/nacional` };
   if (kind === "state" && unit.stateCode) {
     const title = fillText(labels.state, { unit: unit.stateCode });
