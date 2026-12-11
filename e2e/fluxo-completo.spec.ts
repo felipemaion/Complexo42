@@ -151,7 +151,7 @@ test("pessoa autorizada: link mágico → perfil → casa → contato → meus d
   await page.getByRole("button", { name: "[PREENCHER] Atividade exemplo 2A" }).click();
   await expect(page.getByTestId("house-name")).toHaveText("Atenas");
   await page.getByRole("button", { name: "Aceitar" }).click();
-  await expect(page.getByText("Sua casa", { exact: true })).toBeVisible();
+  await expect(page.getByRole("main").getByText("Minha casa", { exact: true })).toBeVisible();
 
   // Só então o perfil (#12): "Continuar" leva à página inicial, que manda quem não tem perfil ao formulário.
   await page.getByTestId("continue-link").click();
@@ -163,9 +163,9 @@ test("pessoa autorizada: link mágico → perfil → casa → contato → meus d
   await page.getByRole("button", { name: "Salvar meus dados" }).click();
   await expect(page).toHaveURL(`${baseURL}/inicio?salvo=1`);
   await expect(page.getByRole("main").getByRole("status")).toBeVisible();
-  // Saudação com o primeiro nome e, com a casa aceita, o link "Sua casa" (#324).
+  // Saudação com o primeiro nome e, com a casa aceita, a aba "Minha casa" (#324, #540): a Início não repete as abas.
   await expect(page.getByTestId("home-greeting")).toHaveText("Olá, Pessoa");
-  await expect(page.getByRole("link", { name: "Sua casa", exact: true })).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "Áreas" }).getByRole("link", { name: "Minha casa", exact: true })).toBeVisible();
   // O id da conta, pelo Auth (gerar um link novo depois do login não muda a sessão aberta).
   const { id } = await (await admin("/auth/v1/admin/generate_link", { method: "POST", body: JSON.stringify({ type: "magiclink", email: person.email }) })).json();
   expect(await rows(`profiles?id=eq.${id}&select=access_status`)).toEqual([{ access_status: "active" }]);
@@ -184,7 +184,7 @@ test("pessoa autorizada: link mágico → perfil → casa → contato → meus d
   await expect(whatsapp.getByRole("button", { name: "Minha equipe e minha casa", exact: true })).toHaveAttribute("aria-pressed", "true");
 
   // Baixar meus dados (#20): o arquivo tem tudo o que ela fez acima, decifrado.
-  await page.goto("/conta/termo");
+  await page.goto("/conta");
   const [file] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Baixar meus dados" }).click()]);
   const chunks: Buffer[] = [];
   for await (const chunk of await file.createReadStream()) chunks.push(chunk as Buffer);

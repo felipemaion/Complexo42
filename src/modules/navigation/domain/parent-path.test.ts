@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parentPath, trailOf, trailPages } from "./parent-path";
+import { pageTrail, parentPath, trailOf, trailPages } from "./parent-path";
 
 describe("parentPath", () => {
   it("a página inicial não tem página-mãe", () => {
@@ -10,6 +10,8 @@ describe("parentPath", () => {
     expect(parentPath("/casa")).toBe("/inicio");
     expect(parentPath("/conta")).toBe("/inicio");
     expect(parentPath("/coordenacao")).toBe("/inicio");
+    expect(parentPath("/medalhas")).toBe("/inicio");
+    expect(parentPath("/participacao")).toBe("/inicio");
   });
 
   it("as páginas da conta voltam à conta", () => {
@@ -68,6 +70,23 @@ describe("trailOf", () => {
     for (const path of ["/coordenacao/casas/analise/casa-b", "/coordenacao/equipes/e-1", "/conta/contato", "/tarefas/equipes/e-1"]) {
       for (const page of trailOf(path)) expect(trailPages).toContain(page);
     }
+  });
+});
+
+describe("pageTrail", () => {
+  it("a página atual fecha a trilha, depois das mães", () => {
+    expect(pageTrail("/conta/contato")).toEqual({ parents: ["/conta"], current: "/conta/contato" });
+    expect(pageTrail("/coordenacao/casas/resultados/?aba=1")).toEqual({ parents: ["/coordenacao"], current: "/coordenacao/casas/resultados" });
+  });
+
+  it("numa rota com id, só as mães: o nome do detalhe não está na tabela", () => {
+    expect(pageTrail("/coordenacao/equipes/e-1")).toEqual({ parents: ["/coordenacao", "/coordenacao/equipes"], current: null });
+    expect(pageTrail("/tarefas/equipes/e-1")).toEqual({ parents: ["/tarefas"], current: null });
+  });
+
+  it("página de primeiro nível fica sem mães, e o cabeçalho não mostra trilha", () => {
+    expect(pageTrail("/medalhas").parents).toEqual([]);
+    expect(pageTrail("/casa").parents).toEqual([]);
   });
 });
 

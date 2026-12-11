@@ -21,6 +21,11 @@ describe("activeTab", () => {
     expect(activeTab("/conta/senha")).toBe("account");
   });
 
+  it("medalhas e participação marcam o Início, que tem os atalhos para elas (revisão do #557)", () => {
+    expect(activeTab("/medalhas")).toBe("home");
+    expect(activeTab("/participacao?salvo=1")).toBe("home");
+  });
+
   it("não confunde prefixo de texto com seção, e ignora barra final e busca", () => {
     expect(activeTab("/casas")).toBeNull();
     expect(activeTab("/tarefas/?aba=1")).toBe("tasks");

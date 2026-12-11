@@ -196,10 +196,8 @@ const valid = {
       expectUnavailable: "t", loading: "t", confirmButton: "t", backButton: "t",
     },
     submitting: "t",
-    ownHouseLink: "t",
     inviteMessage: "t",
     acceptedTitle: "t",
-    homeLink: "t",
     rateLimitedWait: "{minutes}",
     consentStoredNotice: "t",
     transferClosedNotice: "t",
@@ -437,7 +435,6 @@ const valid = {
     errors: { invalid: "t", forbidden: "t", not_member: "t", failed: "t" },
   },
   coordination: {
-    homeLink: "t",
     title: "t",
     intro: "t",
     backLink: "t",

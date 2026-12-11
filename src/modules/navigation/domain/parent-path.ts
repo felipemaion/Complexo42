@@ -10,6 +10,8 @@ const HOME = "/inicio";
 const PARENT_OF: Readonly<Record<string, string>> = {
   "/casa": HOME,
   "/tarefas": HOME,
+  "/medalhas": HOME,
+  "/participacao": HOME,
   "/conta": HOME,
   "/conta/dados": "/conta",
   "/conta/contato": "/conta",
@@ -63,4 +65,14 @@ export function trailOf(pathname: string): string[] {
   const trail: string[] = [];
   for (let parent = parentPath(pathname); parent !== null && parent !== HOME; parent = parentPath(parent)) trail.unshift(parent);
   return trail;
+}
+
+/**
+ * A trilha inteira (revisão do #550): as páginas acima e, por último, a página atual, para o leitor de tela
+ * anunciar onde a pessoa está. A atual entra só se for uma página da tabela; numa rota com id (o detalhe de
+ * uma equipe), o nome viria do banco, então a trilha fica só com as mães.
+ */
+export function pageTrail(pathname: string): { readonly parents: string[]; readonly current: string | null } {
+  const path = normalize(pathname);
+  return { parents: trailOf(path), current: lookupOwn(PARENT_OF, path) !== undefined ? path : null };
 }

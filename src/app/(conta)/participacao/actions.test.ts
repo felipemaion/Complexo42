@@ -33,21 +33,21 @@ beforeEach(() => saveOwnAcademy.mockClear());
 
 describe("saveAcademyAction", () => {
   it('"sim" com anos válidos grava com o cliente da sessão e volta com o aviso', async () => {
-    await expect(saveAcademyAction(form("sim", ["2021", "2023"]))).rejects.toThrow("REDIRECT:/perfil/participacao?salvo=1");
+    await expect(saveAcademyAction(form("sim", ["2021", "2023"]))).rejects.toThrow("REDIRECT:/participacao?salvo=1");
     expect(saveOwnAcademy).toHaveBeenCalledWith(houseClient, "u1", [2021, 2023], expect.anything());
   });
   it('"não" limpa', async () => {
-    await expect(saveAcademyAction(form("nao"))).rejects.toThrow("REDIRECT:/perfil/participacao?salvo=1");
+    await expect(saveAcademyAction(form("nao"))).rejects.toThrow("REDIRECT:/participacao?salvo=1");
     expect(saveOwnAcademy).toHaveBeenCalledWith(houseClient, "u1", null, expect.anything());
   });
   it("formulário fora da regra volta com erro, sem chamar o servidor", async () => {
-    await expect(saveAcademyAction(form("sim", []))).rejects.toThrow("REDIRECT:/perfil/participacao?erro=invalid");
-    await expect(saveAcademyAction(form(null))).rejects.toThrow("REDIRECT:/perfil/participacao?erro=invalid");
-    await expect(saveAcademyAction(form("sim", ["1999"]))).rejects.toThrow("REDIRECT:/perfil/participacao?erro=invalid");
+    await expect(saveAcademyAction(form("sim", []))).rejects.toThrow("REDIRECT:/participacao?erro=invalid");
+    await expect(saveAcademyAction(form(null))).rejects.toThrow("REDIRECT:/participacao?erro=invalid");
+    await expect(saveAcademyAction(form("sim", ["1999"]))).rejects.toThrow("REDIRECT:/participacao?erro=invalid");
     expect(saveOwnAcademy).not.toHaveBeenCalled();
   });
   it("recusa do servidor volta com o motivo curto", async () => {
     saveOwnAcademy.mockResolvedValueOnce({ ok: false, error: "forbidden" });
-    await expect(saveAcademyAction(form("sim", ["2021"]))).rejects.toThrow("REDIRECT:/perfil/participacao?erro=forbidden");
+    await expect(saveAcademyAction(form("sim", ["2021"]))).rejects.toThrow("REDIRECT:/participacao?erro=forbidden");
   });
 });
