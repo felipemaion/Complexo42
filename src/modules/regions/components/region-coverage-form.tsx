@@ -11,13 +11,11 @@ import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import {
   coverageChanged,
   coverageRequestKey,
-  losingRegions,
   municipalityOfDistrict,
   searchPlaces,
   splitAreaMembers,
   toggleDistrict,
   toggleMunicipality,
-  type AreaOwner,
   type MarkedAreas,
   type Coverage,
   type CoverageError,
@@ -37,8 +35,6 @@ type Props = {
   coveredDistricts: Place[];
   /** O estado da região: volta a ele quem sai da área, então ele sempre aparece entre as unidades que mudam. */
   stateId: string;
-  /** De quem são hoje as áreas das regiões do estado: dá as regiões que perdem área no pedido (#574). */
-  owners: AreaOwner[];
   units: { id: string; name: string }[];
   text: RegionCoverageText;
   actions: {
@@ -51,7 +47,7 @@ type Props = {
 /** Quanto a prévia espera depois da última escolha de equipe: escolhas seguidas não refazem a realocação cada uma. */
 export const PREVIEW_DEBOUNCE_MS = 400;
 
-export function RegionCoverageForm({ regionId, municipalities, initial, coveredDistricts, stateId, owners, units, text, actions }: Props) {
+export function RegionCoverageForm({ regionId, municipalities, initial, coveredDistricts, stateId, units, text, actions }: Props) {
   const router = useRouter();
   const [baseline, setBaseline] = useState(initial);
   const [marked, setMarked] = useState<MarkedAreas>(() => ({
@@ -143,7 +139,8 @@ export function RegionCoverageForm({ regionId, municipalities, initial, coveredD
   const summary = result?.value.ok ? result.value : null;
   const isPreview = result?.kind === "preview";
   const members = summary?.summary.region_members;
-  const lives = members ? splitAreaMembers(members, new Set([regionId, stateId, ...losingRegions(owners, regionId, current)])) : null;
+  // As regiões que perdem área vêm do banco, no resumo (#576).
+  const lives = members && summary ? splitAreaMembers(members, new Set([regionId, stateId, ...summary.summary.losing_units])) : null;
   return (
     <div className="flex flex-col gap-4">
       <p className="text-lg">{text.intro}</p>

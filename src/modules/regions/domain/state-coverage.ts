@@ -200,7 +200,7 @@ export function stateCoverageErrorOf(error: { code?: unknown; message?: unknown 
 }
 
 export const stateCoverageSummarySchema = coverageSummarySchema
-  .omit({ areas: true })
+  .omit({ areas: true, losing_units: true })
   .extend({
     regions: z.array(z.object({ unit: z.string(), areas: z.number().int() })),
     /** A versão da base depois da chamada; a tela só a adota depois de salvar (a da prévia é a de antes). */

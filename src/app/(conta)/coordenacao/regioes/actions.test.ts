@@ -146,7 +146,7 @@ describe("createRegionAction", () => {
 
 describe("áreas da região", () => {
   const request = { regionId: REGION, municipalities: [3550308], districts: [], decisions: {} };
-  const summary = { areas: 1, members_moved: 0, members_to_state: 0, teams_moved: 0, moved_teams: [], mixed_teams: [], region_members: [{ unit: REGION, members: 2 }] };
+  const summary = { areas: 1, members_moved: 0, members_to_state: 0, teams_moved: 0, moved_teams: [], mixed_teams: [], losing_units: [], region_members: [{ unit: REGION, members: 2 }] };
 
   it("prévia vai ao banco com p_dry_run", async () => {
     answer = { data: summary, error: null };
