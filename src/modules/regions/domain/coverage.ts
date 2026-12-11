@@ -25,8 +25,8 @@ export const coverageSummarySchema = z.object({
   mixed_teams: z.array(
     z.object({ team: z.string(), decision_required: z.boolean(), decided: z.string().optional(), targets: z.array(z.string()) }),
   ),
-  /** Quantos membros do estado moram na área de cada unidade, inclusive quem está em equipe. */
-  region_members: z.array(z.object({ unit: z.string(), members: z.number().int() })),
+  /** Quantos membros do estado moram na área de cada unidade, inclusive quem está em equipe. Só na prévia (#536). */
+  region_members: z.array(z.object({ unit: z.string(), members: z.number().int() })).optional(),
 });
 export type CoverageSummary = z.infer<typeof coverageSummarySchema>;
 /** O que a prévia ou a gravação devolvem à tela: o resumo e o nome das equipes mistas. */
@@ -91,7 +91,8 @@ export function parseCoverageRequest(raw: unknown): { ok: true; request: Coverag
 export function coverageErrorOf(error: { code?: unknown; message?: unknown }): CoverageError {
   if (error.code === "42501") return "forbidden";
   if (error.code === "PT409") return "decision_required";
-  if (error.code === "PT422" && error.message === "coverage_area_invalid") return "invalid_area";
+  const isAreaRefusal = error.message === "coverage_area_invalid" || error.message === "coverage_area_overlap";
+  if (error.code === "PT422" && isAreaRefusal) return "invalid_area";
   if (error.code === "PT422" && error.message === "team_decision_invalid") return "invalid_decision";
   return "failed";
 }

@@ -662,7 +662,7 @@ const valid = {
         undo: "t",
         saved: "t",
       },
-      createErrors: { invalid_name: "t", forbidden: "t", failed: "t" },
+      createErrors: { invalid_name: "t", name_taken: "t", forbidden: "t", failed: "t" },
     },
   },
   houses: [

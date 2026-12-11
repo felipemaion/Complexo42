@@ -72,6 +72,7 @@ describe("coverageErrorOf", () => {
     expect(coverageErrorOf({ code: "42501" })).toBe("forbidden");
     expect(coverageErrorOf({ code: "PT409", message: "mixed_team_decision_required" })).toBe("decision_required");
     expect(coverageErrorOf({ code: "PT422", message: "coverage_area_invalid" })).toBe("invalid_area");
+    expect(coverageErrorOf({ code: "PT422", message: "coverage_area_overlap" })).toBe("invalid_area");
     expect(coverageErrorOf({ code: "PT422", message: "team_decision_invalid" })).toBe("invalid_decision");
     expect(coverageErrorOf({ code: "PT422", message: "coverage_unit_invalid" })).toBe("failed");
     expect(coverageErrorOf({ code: "XX000" })).toBe("failed");

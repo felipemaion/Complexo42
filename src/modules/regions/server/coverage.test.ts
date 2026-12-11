@@ -62,6 +62,13 @@ describe("runCoverage", () => {
     expect(await runCoverage(client, request, false)).toEqual({ ok: false, error: "decision_required" });
   });
 
+  it("Salvar: o resumo vem sem region_members (só a prévia o calcula, #536)", async () => {
+    const saved: Record<string, unknown> = { ...summary };
+    delete saved.region_members;
+    const { client } = fakeClient({ units: [{ id: TEAM, name: "Equipe Leste" }] }, { data: saved, error: null });
+    expect(await runCoverage(client, request, false)).toEqual({ ok: true, summary: saved, teams: { [TEAM]: "Equipe Leste" } });
+  });
+
   it("resumo fora do formato → failed", async () => {
     const { client } = fakeClient({}, { data: { areas: "x" }, error: null });
     expect(await runCoverage(client, request, true)).toEqual({ ok: false, error: "failed" });

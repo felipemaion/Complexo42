@@ -80,6 +80,18 @@ describe("RegionCoverageForm: Salvar = o que a prévia mostrou", () => {
     expect(save).toHaveBeenCalledWith(request({ [TEAM]: REGION }));
   });
 
+  it("o Salvar vem sem region_members (#536): mostra o resultado sem a lista de quem mora na área", async () => {
+    const saved = ok();
+    if (saved.ok) delete saved.summary.region_members;
+    mount(async () => ok(), async () => saved);
+    fireEvent.click(screen.getByRole("button", { name: text.preview }));
+    await screen.findByRole("list", { name: text.livesInArea });
+    await waitFor(() => expect(saveButton()).toHaveProperty("disabled", false));
+    fireEvent.click(saveButton());
+    await screen.findByText(text.saved);
+    expect(screen.queryByRole("list", { name: text.livesInArea })).toBeNull();
+  });
+
   it("prévia recusada não habilita o Salvar", async () => {
     mount(async () => ({ ok: false, error: "failed" }), vi.fn());
     fireEvent.click(screen.getByRole("button", { name: text.preview }));
