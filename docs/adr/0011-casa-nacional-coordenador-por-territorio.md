@@ -32,7 +32,7 @@ obrigava a pessoa a ter região antes de escolher a casa.
      SP. O de Esparta no ABC vê só os do ABC.
    - **Quantos:** pode haver vários por casa e por território.
    - **Contato:** ele conta como "coordenação do escopo" no ADR 0010 só para os membros da sua
-     casa, dentro do seu território.
+     casa, dentro do seu território. Na região, vale a ampliação do item 6.
 4. **A coordenação territorial não muda:** `monitor` e `manager` de uma unidade veem todos dessa
    unidade e abaixo, de qualquer casa.
 5. **Quem concede:** o papel de coordenador de casa é concedido pelas mesmas regras do ADR
@@ -43,10 +43,14 @@ obrigava a pessoa a ter região antes de escolher a casa.
      concedeu (por exemplo, quando quem concedeu saiu ou excluiu a conta). A exceção vale só
      para este papel e só na raiz; os outros papéis seguem "estritamente acima".
 
-6. **Na região, o coordenador de casa é também monitor (#582, decisão do orquestrador no #540):** o
-   `house_coordinator` numa unidade do tipo `region` (a incubadora) conta como `monitor` dessa região,
-   derivado no banco (`app.effective_scopes`), sem linha nova em `role_assignments`. Segue a definição do
-   gestor: o líder da casa da incubadora atua como monitor nas equipes. No estado e na raiz, nada muda.
+6. **Na região, o coordenador de casa é também monitor (#582; decisão do gestor em 2026-12-12):** o
+   `house_coordinator` numa unidade do tipo `region` (a incubadora) conta como `monitor` da **região
+   inteira**, derivado no banco (`app.effective_scopes`), sem linha nova em `role_assignments`. O
+   acesso é o mesmo de um monitor nomeado: todos os membros da região, de qualquer casa,
+   **inclusive os contatos** (ADR 0010). O líder da casa da incubadora atua como monitor nas
+   equipes. Não ganha nada de gestor (equipes estaduais ou regionais, espera, bloqueio, papéis).
+   A alternativa de limitar a monitoria às equipes da sua casa foi descartada. No estado e na
+   raiz, nada muda.
 
 ## Consequências
 
