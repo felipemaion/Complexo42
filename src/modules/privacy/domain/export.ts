@@ -21,7 +21,7 @@ export function parseMyDataStatus(raw: unknown): MyDataStatus | null {
 }
 
 /** Versão do formato do arquivo. Mudou um campo? Suba a versão. */
-export const exportFormatVersion = 15;
+export const exportFormatVersion = 16;
 
 const timestamp = z.string().min(1);
 
@@ -229,6 +229,16 @@ export const ownDataRowsSchema = z.object({
       viewed_at: timestamp,
     }),
   ),
+  /** Pedidos de contato (#534), do lado de quem baixa; a outra ponta não vem do banco. */
+  contact_requests: z.array(
+    z.object({
+      side: z.enum(["owner", "requester"]),
+      status: z.string(),
+      kinds: z.array(z.string()),
+      created_at: timestamp,
+      decided_at: timestamp.nullable(),
+    }),
+  ),
 });
 
 export type OwnDataRows = z.output<typeof ownDataRowsSchema>;
@@ -370,6 +380,18 @@ export type OwnDataExport = {
    * ou o nome não decifra), qual contato e quando. Nunca o id de quem viu.
    */
   quemViuSeuContato: { quem: string | null; contato: string; em: string }[];
+  /**
+   * Pedidos de contato (#534): os que a pessoa fez e os que recebeu. A outra ponta aparece só como "membro da equipe",
+   * sem id nem nome. Quem pediu vê a situação da tela (pendente, liberado ou não liberado) e nunca a data da decisão.
+   */
+  pedidosDeContato: {
+    lado: "voce_pediu" | "pediram_a_voce";
+    outraPessoa: string;
+    situacao: string;
+    tipos: string[];
+    pedidoEm: string;
+    decididoEm: string | null;
+  }[];
 };
 
 export type BuildExportInput = {
@@ -383,6 +405,8 @@ export type BuildExportInput = {
   description: string;
   /** Nome de cada casa pela chave (vem de config/, R17). */
   houseNames: Readonly<Record<string, string>>;
+  /** Como a outra ponta de um pedido de contato aparece (vem de config/, R17). */
+  contactRequestOtherSide: string;
   decrypt: DecryptFn;
   /** Chamado com o nome da coluna (nunca o valor) quando um campo não decifra. */
   onDecryptError?: (column: string, error: unknown) => void;
@@ -632,6 +656,14 @@ export async function buildOwnDataExport(input: BuildExportInput): Promise<OwnDa
         em: v.viewed_at,
       })),
     ),
+    pedidosDeContato: rows.contact_requests.map((r) => ({
+      lado: r.side === "requester" ? "voce_pediu" : "pediram_a_voce",
+      outraPessoa: input.contactRequestOtherSide,
+      situacao: r.status,
+      tipos: r.kinds,
+      pedidoEm: r.created_at,
+      decididoEm: r.side === "requester" ? null : r.decided_at,
+    })),
   };
 }
 

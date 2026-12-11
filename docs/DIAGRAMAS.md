@@ -266,6 +266,16 @@ erDiagram
         text scope
         timestamptz updated_at
     }
+    contact_requests {
+        uuid id PK
+        uuid requester_id FK
+        uuid owner_id FK
+        uuid team_id FK
+        text status
+        text_array kinds
+        timestamptz created_at
+        timestamptz decided_at
+    }
     skills {
         uuid id PK
         text name
@@ -300,6 +310,8 @@ erDiagram
     profiles ||--o| profile_background : "formação e atividade"
     profiles ||--o{ profile_academy_years : "turmas (um ano por linha)"
     profiles ||--o{ contact_visibility : "quem vê"
+    profiles ||--o{ contact_requests : "pede contato"
+    profiles ||--o{ contact_requests : "libera o contato"
     profiles ||--o{ consent_acceptances : "aceitou o termo"
     profiles ||--o{ profile_skills : "tem"
     profiles ||--o{ skill_suggestions : "sugere"
@@ -360,6 +372,7 @@ erDiagram
     unit_types ||--o{ units : "tipo"
     units |o--o{ units : "pai"
     units ||--o{ unit_members : "membros"
+    units ||--o{ contact_requests : "equipe do pedido"
     profiles ||--o{ unit_members : "vínculo de unidade"
     profiles ||--o{ role_assignments : "papéis"
     units ||--o{ role_assignments : "alcance"
