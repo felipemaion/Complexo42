@@ -633,7 +633,6 @@ const valid = {
         stateHint: "t",
         capitalHint: "t",
         people: "t",
-        inPreview: "t",
         unassigned: "t",
         split: "t",
         noRegion: "t",

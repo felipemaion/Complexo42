@@ -87,8 +87,6 @@ export function StateCoverageEditor({ stateId, regions, municipalities, capital,
     key: string;
     value: StateCoverageResult;
   } | null>(null);
-  /** A contagem de quando a tela abriu ou da última gravação: base do "+n na prévia". */
-  const [baseCounts, setBaseCounts] = useState<Record<string, number> | null>(null);
   const [refused, setRefused] = useState<StateCoverageError | "stale" | null>(null);
   const [saved, setSaved] = useState(false);
   const [retry, setRetry] = useState(0);
@@ -104,7 +102,6 @@ export function StateCoverageEditor({ stateId, regions, municipalities, capital,
       setPaint(fresh);
       setBaseVersion(version);
       setDecisions({});
-      setBaseCounts(null);
       setSaved(false);
     }
   }
@@ -122,7 +119,6 @@ export function StateCoverageEditor({ stateId, regions, municipalities, capital,
   const districtCodes = useMemo(() => capital.districts.map((place) => place.code), [capital.districts]);
 
   const key = stateRequestKey(paint, decisions);
-  const baselineKey = stateRequestKey(baseline);
   const isChanged = paintChanged(baseline, paint, decisions);
   const current = preview?.key === key ? preview.value : null;
   const summary = current?.ok ? current : null;
@@ -142,9 +138,6 @@ export function StateCoverageEditor({ stateId, regions, municipalities, capital,
       const value = await actions.preview(request).catch((): StateCoverageResult => ({ ok: false, error: "failed" }));
       if (latestKey.current !== key) return;
       setPreview({ key, value });
-      if (value.ok && key === baselineKey && Object.keys(decisions).length === 0) {
-        setBaseCounts(Object.fromEntries(value.summary.region_members.map((row) => [row.unit, row.members])));
-      }
     }, PREVIEW_DEBOUNCE_MS);
     return () => clearTimeout(timer);
     // `key` resume a pintura e as decisões; `retry` refaz a prévia depois de um Salvar recusado.
@@ -201,7 +194,6 @@ export function StateCoverageEditor({ stateId, regions, municipalities, capital,
         setBaseline(paint);
         setBaseVersion(value.summary.version);
         setDecisions({});
-        setBaseCounts(Object.fromEntries(value.summary.region_members.map((row) => [row.unit, row.members])));
         setSaved(true);
         return;
       }
@@ -218,10 +210,6 @@ export function StateCoverageEditor({ stateId, regions, municipalities, capital,
     });
 
   const counts = Object.fromEntries((summary?.summary.region_members ?? []).map((row) => [row.unit, row.members]));
-  const delta = (unit: string): number => {
-    const now = lookupOwn(counts, unit);
-    return baseCounts && now !== undefined ? now - (lookupOwn(baseCounts, unit) ?? 0) : 0;
-  };
   const scope = `#${mapId}`;
   const wholeCapital = lookupOwn(colors, lookupOwn(paint, municipalityKey(capital.code)));
   const found = term.trim() === "" ? [] : filterAreas(view === "state" ? municipalities : capital.districts, term);
@@ -242,7 +230,7 @@ export function StateCoverageEditor({ stateId, regions, municipalities, capital,
 
   const people = (section: string) => {
     const unit = section === NO_REGION_SECTION ? stateId : section;
-    return { count: lookupOwn(counts, unit), delta: delta(unit) };
+    return lookupOwn(counts, unit);
   };
   const listActions = {
     municipality: (code: number) => change(paintMunicipality(paint, code, brush)),
@@ -438,7 +426,15 @@ export function StateCoverageEditor({ stateId, regions, municipalities, capital,
           {!isChanged
             ? text.map.noChanges
             : summary
-              ? `${text.coverage.membersMoved}: ${summary.summary.members_moved} (${text.coverage.membersToState}: ${summary.summary.members_to_state}) · ${text.coverage.teamsMoved}: ${summary.summary.teams_moved}`
+              ? [
+                  `${text.coverage.membersMoved}: ${summary.summary.members_moved}`,
+                  `${text.coverage.membersToState}: ${summary.summary.members_to_state}`,
+                  `${text.coverage.teamsMoved}: ${summary.summary.teams_moved}`,
+                ].map((line) => (
+                  <span key={line} className="block">
+                    {line}
+                  </span>
+                ))
               : failure
                 ? ""
                 : text.map.previewing}
