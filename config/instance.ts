@@ -1250,6 +1250,7 @@ export const instance = parseInstanceConfig({
         saved: "Áreas salvas.",
         previewTitle: "Prévia (nada foi salvo)",
         livesInArea: "Moram na área (inclui quem está em equipe)",
+        otherRegions: "Outras regiões",
         membersMoved: "Pessoas que mudam de unidade",
         membersToState: "Voltam para a coordenação estadual",
         teamsMoved: "Equipes que mudam de unidade",

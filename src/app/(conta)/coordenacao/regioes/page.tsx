@@ -11,6 +11,7 @@ import {
   coordinatorLine,
   StateMapSvg,
   createRegionErrors,
+  readAreaOwners,
   readRegionArea,
   readRegionsScreen,
   readStateMap,
@@ -46,7 +47,10 @@ export default async function RegionsPage({ searchParams }: Readonly<{ searchPar
   const text = instance.coordination.regions;
   const { state, region } = screen;
   const createError = createRegionErrors.find((code) => code === query.erro);
-  const area = state && region ? await readRegionArea(client, state.id, region.id) : null;
+  const [area, owners] =
+    state && region
+      ? await Promise.all([readRegionArea(client, state.id, region.id), readAreaOwners(client, screen.regions.map((item) => item.id))])
+      : [null, []];
   // O mapa (#541) só no estado com regiões e com desenho; o resto do país segue pela lista de cada região.
   const regionIds = screen.regions.map((item) => item.id);
   const map = state && !region && regionIds.length > 0 ? await readStateMap(client, state.id, regionIds) : null;
@@ -171,6 +175,8 @@ export default async function RegionsPage({ searchParams }: Readonly<{ searchPar
                   municipalities={area.municipalities}
                   initial={area.coverage}
                   coveredDistricts={area.coveredDistricts}
+                  stateId={state.id}
+                  owners={owners}
                   units={[state, ...screen.regions]}
                   text={text.coverage}
                   actions={{ preview: previewCoverageAction, save: saveCoverageAction, districts: districtsAction }}
