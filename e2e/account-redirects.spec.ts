@@ -1,11 +1,13 @@
 import { expect, test } from "@playwright/test";
 
-// #540, PR 3: as páginas de conta mudaram para /conta. O endereço antigo (link salvo, e-mail antigo) leva ao novo
+// #540, PRs 3 e 3b: as páginas de conta mudaram para /conta; medalhas e participação, para a raiz. O endereço antigo (link salvo, e-mail antigo) leva ao novo
 // com redirecionamento permanente (308), mantendo a busca. Vem do next.config.ts, antes do proxy: vale sem sessão.
 const MOVED: ReadonlyArray<readonly [string, string]> = [
   ["/perfil", "/conta/dados"],
   ["/perfil/contato", "/conta/contato"],
   ["/perfil/habilidades", "/conta/habilidades"],
+  ["/perfil/medalhas", "/medalhas"],
+  ["/perfil/participacao", "/participacao"],
   ["/senha", "/conta/senha"],
   ["/excluir-conta", "/conta/excluir"],
 ];

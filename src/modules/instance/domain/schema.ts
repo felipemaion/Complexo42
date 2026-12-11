@@ -384,10 +384,6 @@ export const instanceConfigSchema = z.strictObject({
     submitting: text,
     /** Tela de quem já aceitou a casa. */
     acceptedTitle: text,
-    /** Link da página inicial para a escolha da casa. */
-    homeLink: text,
-    /** O mesmo link para quem já tem a casa aceita (#324): leva à página da própria casa. */
-    ownHouseLink: text,
     /** Na página da pessoa, sem casa nem resultado (#203): convite para fazer o questionário. */
     inviteMessage: text,
     /** Limite de renovação com o tempo restante conhecido (#199); `{minutes}` é trocado na tela. */
@@ -868,7 +864,6 @@ export const instanceConfigSchema = z.strictObject({
    * `{count}`, `{lines}`, `{date}`, `{city}`, `{state}` e `{name}` são trocados na tela.
    */
   coordination: z.strictObject({
-    homeLink: text,
     title: text,
     intro: text,
     backLink: text,

@@ -9,7 +9,7 @@ import { parseBadgeForm, saveBadgePrefs } from "@/modules/public-profile";
 import { requireUserClient } from "@/server/auth/session";
 import { log } from "@/server/log";
 
-const BADGES_PATH = "/perfil/medalhas";
+const BADGES_PATH = "/medalhas";
 
 export async function saveBadgePrefsAction(formData: FormData): Promise<void> {
   await requireUserClient();

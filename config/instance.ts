@@ -283,10 +283,10 @@ export const instance = parseInstanceConfig({
   // A área da conta (#540): tudo o que é configuração da própria pessoa, numa lista sem nada escondido.
   account: {
     title: "Sua conta",
-    groups: { data: "Seus dados", privacy: "Privacidade", security: "Segurança", term: "Termo e dados", exit: "Sair e excluir" },
-    termLink: "Ler o termo e baixar meus dados",
+    groups: { data: "Seus dados", privacy: "Privacidade", security: "Segurança", term: "Termo e dados", exit: "Excluir conta" },
+    termLink: "Ler o termo",
     termTitle: "Termo aceito",
-    termIntro: "Este é o termo que você aceitou para usar a plataforma. Você pode baixar seus dados ou excluir sua conta quando quiser.",
+    termIntro: "Este é o termo que você aceitou para usar a plataforma. Para baixar seus dados ou excluir sua conta, use Sua conta.",
   },
   // "Quem vê meu contato" (#119, ADR 0010): a escolha de cada pessoa e a lista de quem viu.
   contactVisibility: {
@@ -406,9 +406,7 @@ export const instance = parseInstanceConfig({
       backButton: "Voltar à casa sugerida",
     },
     submitting: "Calculando o seu resultado...",
-    acceptedTitle: "Sua casa",
-    homeLink: "Escolher sua casa",
-    ownHouseLink: "Sua casa",
+    acceptedTitle: "Minha casa",
     inviteMessage: "Você ainda não tem uma casa. Responda ao questionário para descobrir a sua.",
     rateLimitedWait: "Você acabou de enviar as suas respostas. Espere {minutes} min antes de tentar de novo, ou escolha a casa direto.",
     consentStoredNotice:
@@ -1041,7 +1039,6 @@ export const instance = parseInstanceConfig({
     },
   },
   coordination: {
-    homeLink: "Coordenação",
     title: "Coordenação",
     intro: "Escolha o que você quer fazer.",
     backLink: "Voltar para a coordenação",
