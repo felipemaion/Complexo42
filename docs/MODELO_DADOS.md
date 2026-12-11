@@ -275,18 +275,22 @@ no pedido), `status` (`pending`, `granted`, `refused`, `revoked`), `kinds` (os t
 contato nem texto livre: só controla o acesso. Nada é visível por padrão. Convive com
 `contact_visibility`: o `scope` libera para a equipe toda; o pedido, para uma pessoa só.
 - **Pedir** (`public.request_contact(dono, equipe)`): as duas pontas ativas e com vínculo aberto
-  na mesma equipe ativa, e não a si mesmo (senão `PT422`, sem dizer por quê). Um pedido
-  `pending` ou `granted` por par e equipe (`PT409`). Recusado só pode ser refeito **7 dias** depois
-  da recusa (`PT429`). Revogado pode ser refeito na hora.
-- **Decidir** (`public.decide_contact_request(id, liberar, tipos)`): só o dono, só pendente;
-  liberar exige ao menos um tipo. **Revogar** (`public.revoke_contact_request(id)`): só o dono,
-  quando quiser.
+  na mesma equipe ativa, e não a si mesmo (senão `PT422`, sem dizer por quê).
+- **Recusa silenciosa** (revisão do #585): todo pedido não liberado **expira 7 dias depois de
+  feito**. Até lá, pedir de novo dá `PT409`, esteja ele pendente, recusado ou revogado; para quem
+  pediu, recusado aparece como pendente. Recusar, ignorar e esperar são iguais para ele. Um
+  liberado por par e equipe (índice); o pendente é único pela função.
+- **Decidir** (`public.decide_contact_request(id, liberar, tipos)`): só o dono, só pendente no
+  prazo (senão `PT409`); liberar exige ao menos um tipo. **Revogar**
+  (`public.revoke_contact_request(id)`): só o dono, quando quiser; o novo pedido segue o prazo do
+  pedido original.
 - **Sair da equipe revoga:** fechar o vínculo de equipe de qualquer das pontas, ou arquivar a
   equipe, encerra os pedidos pendentes e liberados dela (gatilhos). A regra de leitura também
   confere o vínculo aberto das duas pontas na equipe do pedido; voltar à equipe não restaura.
 - **Quem lê:** a tabela, só o dono (RLS). Quem pediu vê só `public.contact_request_state(dono)`:
-  `none`, `pending`, `granted` (com os tipos) ou `not_granted` (recusado ou revogado, sem dizer
-  qual nem quando), e se pode pedir agora. Ninguém grava pela API: só as funções acima.
+  `none`, `pending` (no prazo, pendente ou recusado), `granted` (com os tipos) ou `not_granted`
+  (expirado ou revogado), e se pode pedir agora; nunca a data nem a recusa. Ninguém grava pela
+  API: só as funções acima.
 - **Excluir a conta** apaga os pedidos (FK `cascade` nas duas pontas).
 
 ### `municipalities` e `districts` (referência pública, só leitura)
@@ -990,6 +994,7 @@ Pedido de contato (#534): `contact_requested` (ator = quem pediu, alvo = o dono)
 `contact_granted`, `contact_refused` e `contact_revoked` (ator = o dono, alvo = quem pediu), todos com a
 equipe em `unit_id`; nunca o contato nem os tipos. `contact_revoked` leva o motivo: `owner`, `left_team` ou
 `team_archived`; na revogação automática o ator é quem fez a mudança (ou o dono, sem sessão).
+A coordenação **não** lê esses quatro eventos (`app.can_read_audit`).
 Em `house_analysis_requested`, ator e alvo são a pessoa; em `house_analysis_resolved`, o ator é a
 coordenação nacional e o alvo é a pessoa. Nenhum dos dois leva as respostas, o totem nem a casa.
 **Leem a coordenação nacional e quem ela delegou sobre aquela pessoa**: o gestor territorial comum

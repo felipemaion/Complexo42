@@ -1,12 +1,13 @@
 -- Pedido de contato entre colegas de equipe (#534; decisões de 10/12 na #526 e de 11/12 na #534): o colega pede, o
 -- dono libera (escolhendo os tipos) ou recusa, e pode revogar; sair da equipe ou arquivá-la revoga. Nada é visível
--- por padrão. Quem pediu vê só "não liberado" (nem "recusado" nem a data); recusado só pode ser refeito depois de 7
--- dias. A auditoria registra pedido, liberação, recusa e revogação, nunca o contato. Pessoas fictícias, só nesta
--- transação.
+-- por padrão. Recusa silenciosa (revisão do #585): para quem pediu, recusado continua "pendente"; todo pedido não
+-- liberado expira 7 dias depois de feito, e só então pode ser refeito; recusar, ignorar e esperar são iguais para ele.
+-- A auditoria registra pedido, liberação, recusa e revogação, nunca o contato, e a coordenação não lê esses eventos.
+-- Pessoas fictícias, só nesta transação.
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(64);
+select plan(71);
 
 truncate public.badge_images, public.profile_badges, public.badges, public.news, public.questionnaire_data_grants, public.role_assignments, public.unit_members, public.house_members, public.team_tasks, public.team_missions, public.unit_coverage, public.contact_requests, public.units;
 
@@ -40,7 +41,8 @@ insert into people values
   ('third', '00000000-0000-0000-0000-00000000c5a3'),  -- outro colega da equipe X
   ('out',   '00000000-0000-0000-0000-00000000c5a4'),  -- de outra equipe (Z)
   ('y1',    '00000000-0000-0000-0000-00000000c5a5'),  -- equipe Y (a que será arquivada)
-  ('y2',    '00000000-0000-0000-0000-00000000c5a6');  -- equipe Y
+  ('y2',    '00000000-0000-0000-0000-00000000c5a6'),  -- equipe Y
+  ('mgr',   '00000000-0000-0000-0000-00000000c5a7');  -- gestor do estado (coordenação de todos acima)
 grant select on people, unit_ids to authenticated;
 create function pg_temp.person(p_name text) returns uuid language sql stable as $$
   select id from people where name = p_name
@@ -69,6 +71,7 @@ insert into public.unit_members (unit_id, profile_id) values
   (pg_temp.unit('cr_team_y'), pg_temp.person('y2')),
   (pg_temp.unit('cr_team_x'), pg_temp.person('third')),
   (pg_temp.unit('cr_team_z'), pg_temp.person('out'));
+insert into public.role_assignments (profile_id, role, unit_id) values (pg_temp.person('mgr'), 'manager', pg_temp.unit('cr_sp'));
 -- Membro de verdade exige a casa aceita (ADR 0017): cada pessoa ganha uma casa só dela (sem colegas de casa).
 insert into public.houses (key, active) select 'g-' || id::text, true from people on conflict do nothing;
 insert into public.house_members (profile_id, house_key, join_method, accepted_at)
@@ -158,7 +161,7 @@ select throws_ok(format('select public.decide_contact_request(%L, true, array[''
 select lives_ok(format('select public.decide_contact_request(%L, true, array[''whatsapp''])', pg_temp.req('p1')),
   'o dono libera só o WhatsApp');
 select throws_ok(format('select public.decide_contact_request(%L, false, null)', pg_temp.req('p1')),
-  'PT409', 'contact_request_decided', 'pedido já decidido não se decide de novo');
+  'PT409', 'contact_request_closed', 'pedido já decidido não se decide de novo');
 select ok(not app.can_view_contact(pg_temp.person('req'), 'whatsapp'), 'a liberação vale numa direção só');
 select pg_temp.login('req');
 select ok(app.can_view_contact(pg_temp.person('own'), 'whatsapp'), 'liberado: vê o WhatsApp');
@@ -175,38 +178,57 @@ select throws_ok(format('select public.revoke_contact_request(%L)', pg_temp.req(
   'PT422', 'contact_request_unavailable', 'terceiro não revoga');
 
 -- ---------------------------------------------------------------------------------------
--- Revogação pelo dono
+-- Revogação pelo dono: "não liberado", e o novo pedido segue o prazo do pedido original
 -- ---------------------------------------------------------------------------------------
 select pg_temp.login('own');
 select lives_ok(format('select public.revoke_contact_request(%L)', pg_temp.req('p1')), 'o dono revoga');
 select pg_temp.login('req');
 select ok(not app.can_view_contact(pg_temp.person('own'), 'whatsapp'), 'revogado: some');
 select results_eq($$ select state, kinds, can_request from public.contact_request_state(pg_temp.person('own')) $$,
-  $$ values ('not_granted'::text, '{}'::text[], true) $$, 'revogado: quem pediu vê não liberado e pode pedir de novo');
+  $$ values ('not_granted'::text, '{}'::text[], false) $$, 'revogado: não liberado, sem pedir de novo dentro do prazo');
+select throws_ok($$ select public.request_contact(pg_temp.person('own'), pg_temp.unit('cr_team_x')) $$, 'PT409',
+  'contact_request_exists', 'revogado: pedir de novo dentro do prazo dá o mesmo PT409');
+reset role;
+update public.contact_requests set created_at = now() - interval '8 days' where id = pg_temp.req('p1');
+set local role authenticated;
+select pg_temp.login('req');
+select results_eq($$ select state, can_request from public.contact_request_state(pg_temp.person('own')) $$,
+  $$ values ('not_granted'::text, true) $$, 'revogado: passados 7 dias do pedido original, pode pedir de novo');
 
 -- ---------------------------------------------------------------------------------------
--- Recusa: "não liberado" para quem pediu; refazer só depois de 7 dias
+-- Recusa silenciosa: recusado é igual a pendente e a ignorado; expira em 7 dias
 -- ---------------------------------------------------------------------------------------
 insert into ids select 'p2', public.request_contact(pg_temp.person('own'), pg_temp.unit('cr_team_x'));
+select pg_temp.login('third');
+insert into ids select 'ign', public.request_contact(pg_temp.person('req'), pg_temp.unit('cr_team_x'));
 select pg_temp.login('own');
 select lives_ok(format('select public.decide_contact_request(%L, false, null)', pg_temp.req('p2')), 'o dono recusa');
 select pg_temp.login('req');
 select ok(not app.can_view_contact(pg_temp.person('own'), 'whatsapp'), 'recusado não libera');
-select results_eq($$ select state, can_request from public.contact_request_state(pg_temp.person('own')) $$,
-  $$ values ('not_granted'::text, false) $$, 'recusado: quem pediu vê não liberado, sem poder pedir ainda');
+select results_eq($$ select state, kinds, can_request from public.contact_request_state(pg_temp.person('own')) $$,
+  $$ values ('pending'::text, '{}'::text[], false) $$, 'recusado: quem pediu continua vendo pendente');
+select throws_ok($$ select public.request_contact(pg_temp.person('own'), pg_temp.unit('cr_team_x')) $$, 'PT409',
+  'contact_request_exists', 'recusado: pedir de novo dá o mesmo PT409 do pendente');
+select pg_temp.login('third');
+select results_eq($$ select state, kinds, can_request from public.contact_request_state(pg_temp.person('req')) $$,
+  $$ values ('pending'::text, '{}'::text[], false) $$, 'ignorado: exatamente o mesmo estado do recusado');
 select is(
   (select array_agg(n order by n) from pg_proc as p, unnest(p.proargnames) as n
    where p.oid = 'public.contact_request_state(uuid)'::regprocedure and n <> 'p_owner'),
   array['can_request', 'kinds', 'request_id', 'state'],
   'o estado devolve só id, estado, tipos e se pode pedir: nem a data nem o status interno');
-select throws_ok($$ select public.request_contact(pg_temp.person('own'), pg_temp.unit('cr_team_x')) $$, 'PT429',
-  'contact_request_too_soon', 'recusado não se refaz antes de 7 dias');
 reset role;
-update public.contact_requests set decided_at = now() - interval '8 days' where id = pg_temp.req('p2');
+update public.contact_requests set created_at = now() - interval '8 days' where id in (pg_temp.req('p2'), pg_temp.req('ign'));
 set local role authenticated;
 select pg_temp.login('req');
 select results_eq($$ select state, can_request from public.contact_request_state(pg_temp.person('own')) $$,
-  $$ values ('not_granted'::text, true) $$, 'depois de 7 dias pode pedir de novo');
+  $$ values ('not_granted'::text, true) $$, 'recusado: 7 dias depois do pedido, não liberado e pode pedir de novo');
+select throws_ok(format('select public.decide_contact_request(%L, true, array[''email''])', pg_temp.req('ign')),
+  'PT409', 'contact_request_closed', 'pedido expirado não se libera mais');
+select pg_temp.login('third');
+select results_eq($$ select state, can_request from public.contact_request_state(pg_temp.person('req')) $$,
+  $$ values ('not_granted'::text, true) $$, 'ignorado: 7 dias depois, o mesmo estado do recusado');
+select pg_temp.login('req');
 insert into ids select 'p3', public.request_contact(pg_temp.person('own'), pg_temp.unit('cr_team_x'));
 select isnt(pg_temp.req('p3'), null, '... e pede');
 
@@ -273,10 +295,10 @@ select is((select status from public.contact_requests where id = pg_temp.req('p5
 -- ---------------------------------------------------------------------------------------
 -- Auditoria: eventos com ator, alvo e equipe; nunca o contato
 -- ---------------------------------------------------------------------------------------
-select is(pg_temp.audit_count('contact_requested'), 5, 'cada pedido é auditado');
+select is(pg_temp.audit_count('contact_requested'), 6, 'cada pedido é auditado');
 select is(pg_temp.audit_count('contact_granted'), 3, 'cada liberação é auditada');
 select is(pg_temp.audit_count('contact_refused'), 1, 'a recusa é auditada');
-select is(pg_temp.audit_count('contact_revoked'), 4, 'cada revogação é auditada, inclusive a automática');
+select is(pg_temp.audit_count('contact_revoked'), 4, 'cada revogação é auditada, inclusive a automática (o expirado não)');
 select results_eq(
   $$ select actor_id, target_id, unit_id from public.audit_log
      where event = 'contact_requested' and actor_id = pg_temp.person('req') order by id limit 1 $$,
@@ -302,6 +324,17 @@ select is(
   0, 'os eventos de pedido não guardam o contato nem outro dado');
 select throws_ok($$ insert into public.audit_log (actor_id, event, target_id) values (null, 'contact_requested', null) $$,
   '23514', null, 'evento de pedido exige a equipe');
+
+-- A coordenação não lê os eventos de pedido (só a trilha comum, como o bloqueio).
+insert into public.audit_log (event, target_id) values ('member_blocked', pg_temp.person('req'));
+set local role authenticated;
+select pg_temp.login('mgr');
+select is((select count(*)::int from public.audit_log where target_id = pg_temp.person('req') and event = 'member_blocked'), 1,
+  'o gestor lê a trilha comum de quem está no escopo');
+select is((select count(*)::int from public.audit_log
+           where event in ('contact_requested', 'contact_granted', 'contact_refused', 'contact_revoked')), 0,
+  'o gestor não lê quem pediu, liberou, recusou ou revogou contato');
+reset role;
 
 -- ---------------------------------------------------------------------------------------
 -- Excluir o perfil apaga os pedidos dele

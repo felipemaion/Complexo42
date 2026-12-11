@@ -8,6 +8,7 @@ create extension if not exists pgtap with schema extensions;
 create temp table internals (sig text primary key);
 insert into internals values
   ('app.in_open_team(uuid, uuid)'),
+  ('app.contact_request_window()'),
   ('app.contact_request_kinds(uuid, uuid)'),
   ('app.close_contact_requests(uuid, uuid, text)'),
   ('app.tg_contact_requests_on_leave()'),

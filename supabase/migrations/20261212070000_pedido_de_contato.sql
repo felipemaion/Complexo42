@@ -3,13 +3,17 @@
 --   1. Um membro pede para ver o contato de outro membro da MESMA equipe (aberta); o dono libera ou recusa. Nada é
 --      visível por padrão. O pedido convive com o `scope` de `contact_visibility` (que libera para a equipe toda).
 --   2. A liberação é por tipo (WhatsApp, redes, e-mail): o dono escolhe ao liberar; ao menos um.
---   3. Recusado só pode ser refeito 7 dias depois da recusa (por qualquer equipe). No máximo um pedido pendente ou
---      liberado por par e equipe. Quem pediu vê só "não liberado" (sem "recusado" e sem data): ele não lê a tabela,
---      só `public.contact_request_state`. O dono pode revogar quando quiser.
+--   3. RECUSA SILENCIOSA (revisão do #585): para quem pediu, recusado continua "pendente", e pedir de novo dá o
+--      mesmo PT409. Todo pedido não liberado EXPIRA 7 dias depois de `created_at`; aí quem pediu vê "não liberado" e
+--      pode pedir de novo. Recusar, ignorar e esperar ficam indistinguíveis. A revogação pelo dono também aparece
+--      como "não liberado", e o novo pedido segue o mesmo prazo, contado do pedido original. Quem pediu não lê a
+--      tabela: só `public.contact_request_state`. Um pedido liberado por par e equipe (índice); o pendente é único
+--      pela função (o prazo depende da hora, que não cabe num índice).
 --   4. Sair da equipe (ou ela ser arquivada) revoga: gatilhos encerram os pedidos, e `app.can_view_contact` confere
 --      de novo o vínculo aberto das duas pontas na equipe do pedido.
 --   5. Auditoria: `contact_requested`, `contact_granted`, `contact_refused`, `contact_revoked` (com o motivo:
---      `owner`, `left_team`, `team_archived`), com ator, alvo e a equipe em `unit_id`; nunca o contato.
+--      `owner`, `left_team`, `team_archived`), com ator, alvo e a equipe em `unit_id`; nunca o contato. A
+--      coordenação NÃO lê esses eventos (`app.can_read_audit`): não precisa saber quem recusou o contato de quem.
 -- Nenhum dado pessoal novo: a tabela só controla o acesso.
 
 -- ---------------------------------------------------------------------------------------
@@ -36,9 +40,9 @@ comment on table public.contact_requests is
   'Pedido de contato entre colegas de equipe (#534): quem pede, a quem, a equipe, o estado e os tipos liberados. '
   'Sem contato e sem texto livre.';
 
-create unique index contact_requests_one_open
+create unique index contact_requests_one_granted
   on public.contact_requests (requester_id, owner_id, team_id)
-  where status in ('pending', 'granted');
+  where status = 'granted';
 create index contact_requests_requester_idx on public.contact_requests (requester_id, owner_id, status);
 create index contact_requests_owner_idx on public.contact_requests (owner_id, status);
 create index contact_requests_team_idx on public.contact_requests (team_id);
@@ -133,6 +137,16 @@ as $$
     );
 $$;
 
+-- O prazo de um pedido não liberado (recusa silenciosa): 7 dias depois de feito.
+create or replace function app.contact_request_window()
+returns interval
+language sql
+immutable
+set search_path = ''
+as $$
+  select interval '7 days';
+$$;
+
 -- Os tipos de contato que `viewer` pode ver de `target` por pedido liberado, com as duas pontas ainda na equipe.
 create or replace function app.contact_request_kinds(viewer uuid, target uuid)
 returns text[]
@@ -151,7 +165,7 @@ as $$
     and app.in_open_team(r.owner_id, r.team_id);
 $$;
 
--- Encerra (revoked) os pedidos pendentes e liberados de uma equipe, de uma pessoa ou de todos, e audita cada um.
+-- Encerra (revoked) os pedidos liberados e os pendentes no prazo de uma equipe, de uma pessoa ou de todos, e audita cada um.
 -- Autor no audit: quem fez a mudança, se houver sessão; senão o dono do contato. O motivo diz que não foi o dono.
 create or replace function app.close_contact_requests(p_team uuid, p_profile uuid, p_reason text)
 returns void
@@ -165,7 +179,7 @@ begin
     update public.contact_requests as r
        set status = 'revoked', kinds = '{}', decided_at = now()
      where r.team_id = p_team
-       and r.status in ('pending', 'granted')
+       and (r.status = 'granted' or (r.status = 'pending' and r.created_at > now() - app.contact_request_window()))
        and (p_profile is null or p_profile in (r.requester_id, r.owner_id))
     returning r.requester_id, r.owner_id, r.team_id
   )
@@ -218,6 +232,7 @@ create trigger units_close_contact_requests
   for each row execute function app.tg_contact_requests_on_archive();
 
 revoke execute on function app.in_open_team(uuid, uuid) from public, anon, authenticated;
+revoke execute on function app.contact_request_window() from public, anon, authenticated;
 revoke execute on function app.contact_request_kinds(uuid, uuid) from public, anon, authenticated;
 revoke execute on function app.close_contact_requests(uuid, uuid, text) from public, anon, authenticated;
 revoke execute on function app.tg_contact_requests_on_leave() from public, anon, authenticated;
@@ -228,8 +243,8 @@ revoke execute on function app.tg_contact_requests_on_archive() from public, ano
 -- ---------------------------------------------------------------------------------------
 -- Pede o contato. Erros por código, sem dizer nada de quem não é colega:
 --   PT422 contact_request_unavailable: não é colega na equipe, a si mesmo, alguém inativo;
---   PT409 contact_request_exists: já há pedido pendente ou liberado do par nessa equipe;
---   PT429 contact_request_too_soon: o dono recusou um pedido do par há menos de 7 dias.
+--   PT409 contact_request_exists: o último pedido do par está liberado, ou foi feito há menos de 7 dias (pendente,
+--     recusado ou revogado: a mesma resposta, para a recusa não aparecer).
 create or replace function public.request_contact(p_owner uuid, p_team uuid)
 returns uuid
 language plpgsql
@@ -254,16 +269,10 @@ begin
   perform pg_advisory_xact_lock(hashtextextended('contact_request:' || me::text || ':' || p_owner::text, 0));
   if exists (
     select 1 from public.contact_requests as r
-    where r.requester_id = me and r.owner_id = p_owner and r.team_id = p_team and r.status in ('pending', 'granted')
+    where r.requester_id = me and r.owner_id = p_owner
+      and (r.status = 'granted' or r.created_at > now() - app.contact_request_window())
   ) then
     raise exception 'contact_request_exists' using errcode = 'PT409';
-  end if;
-  if exists (
-    select 1 from public.contact_requests as r
-    where r.requester_id = me and r.owner_id = p_owner and r.status = 'refused'
-      and r.decided_at > now() - interval '7 days'
-  ) then
-    raise exception 'contact_request_too_soon' using errcode = 'PT429';
   end if;
 
   insert into public.contact_requests (requester_id, owner_id, team_id)
@@ -277,7 +286,7 @@ $$;
 
 -- O dono libera (com os tipos) ou recusa um pedido pendente.
 --   PT422 contact_request_unavailable: o pedido não existe ou não é de quem chama;
---   PT409 contact_request_decided: já foi decidido;
+--   PT409 contact_request_closed: já foi decidido ou expirou (7 dias depois de feito);
 --   PT422 contact_kinds_required: liberar sem tipo, ou com tipo inválido.
 create or replace function public.decide_contact_request(p_request uuid, p_grant boolean, p_kinds text[])
 returns void
@@ -298,8 +307,8 @@ begin
   if not found or p_grant is null or not app.is_active_member() then
     raise exception 'contact_request_unavailable' using errcode = 'PT422';
   end if;
-  if req.status <> 'pending' then
-    raise exception 'contact_request_decided' using errcode = 'PT409';
+  if req.status <> 'pending' or req.created_at <= now() - app.contact_request_window() then
+    raise exception 'contact_request_closed' using errcode = 'PT409';
   end if;
 
   if p_grant then
@@ -318,7 +327,7 @@ begin
 end;
 $$;
 
--- O dono revoga um pedido liberado (ou ainda pendente). PT422 se não é dele ou já está encerrado.
+-- O dono revoga um pedido liberado (ou ainda pendente). PT422 se não é dele ou já está encerrado ou expirado.
 create or replace function public.revoke_contact_request(p_request uuid)
 returns void
 language plpgsql
@@ -334,7 +343,8 @@ begin
     raise exception 'sessão obrigatória' using errcode = 'insufficient_privilege';
   end if;
   select * into req from public.contact_requests as r
-  where r.id = p_request and r.owner_id = me and r.status in ('pending', 'granted')
+  where r.id = p_request and r.owner_id = me
+    and (r.status = 'granted' or (r.status = 'pending' and r.created_at > now() - app.contact_request_window()))
   for update;
   if not found then
     raise exception 'contact_request_unavailable' using errcode = 'PT422';
@@ -345,9 +355,13 @@ begin
 end;
 $$;
 
--- O que quem pede vê do seu pedido a `p_owner`: `none` (nunca pediu ou só pedidos de equipe que não é mais comum),
--- `pending`, `granted` (com os tipos) ou `not_granted` (recusado ou revogado, sem distinguir nem dar a data).
--- `can_request`: dividem uma equipe aberta sem pedido aberto nela, e não há recusa nos últimos 7 dias.
+-- O que quem pede vê do seu último pedido a `p_owner` (recusa silenciosa):
+--   `none`: nunca pediu;
+--   `granted` (com os tipos): liberado, e os dois ainda na equipe do pedido;
+--   `pending`: feito há menos de 7 dias e não liberado (pendente, recusado ou revogado nesse prazo: igual para quem
+--     pediu, exceto a revogação, que ele já sabia liberada);
+--   `not_granted`: expirou sem liberação, ou foi revogado.
+-- `can_request`: são colegas de equipe agora e `request_contact` aceitaria.
 create or replace function public.contact_request_state(p_owner uuid)
 returns table (request_id uuid, state text, kinds text[], can_request boolean)
 language plpgsql
@@ -357,48 +371,35 @@ set search_path = ''
 as $$
 declare
   me uuid := (select auth.uid());
+  last public.contact_requests;
+  colleague boolean;
+  recent boolean;
 begin
   if me is null or p_owner is null or p_owner = me or not app.is_active_member() then
     return query select null::uuid, 'none'::text, '{}'::text[], false;
     return;
   end if;
-  return query
-  with mine as (
-    select r.id, r.team_id, r.status, r.kinds, coalesce(r.decided_at, r.created_at) as at
-    from public.contact_requests as r
-    where r.requester_id = me and r.owner_id = p_owner
-  ),
-  live as (
-    select m.* from mine as m
-    where m.status in ('pending', 'granted')
-      and app.in_open_team(me, m.team_id) and app.in_open_team(p_owner, m.team_id)
-  ),
-  chosen as (
-    select l.id, l.status as state, l.kinds from live as l
-    order by (l.status = 'granted') desc, l.at desc
-    limit 1
-  ),
-  last_closed as (
-    select m.id from mine as m
-    where m.status in ('refused', 'revoked')
-    order by m.at desc
-    limit 1
-  )
-  select
-    coalesce((select c.id from chosen as c), (select l.id from last_closed as l)),
-    coalesce((select c.state from chosen as c),
-             case when exists (select 1 from last_closed) then 'not_granted' else 'none' end),
-    coalesce((select app.contact_request_kinds(me, p_owner) where exists (select 1 from chosen as c where c.state = 'granted')),
-             '{}'::text[]),
-    app.is_active_profile(p_owner)
-      and not exists (select 1 from live)
-      and not exists (select 1 from mine as m where m.status = 'refused' and m.at > now() - interval '7 days')
-      and exists (
-        select 1
-        from public.unit_members as m
-        where m.profile_id = me and m.left_at is null
-          and app.in_open_team(me, m.unit_id) and app.in_open_team(p_owner, m.unit_id)
-      );
+  colleague := app.is_active_profile(p_owner) and exists (
+    select 1 from public.unit_members as m
+    where m.profile_id = me and m.left_at is null
+      and app.in_open_team(me, m.unit_id) and app.in_open_team(p_owner, m.unit_id)
+  );
+  select * into last from public.contact_requests as r
+  where r.requester_id = me and r.owner_id = p_owner
+  order by r.created_at desc, r.id desc
+  limit 1;
+  if not found then
+    return query select null::uuid, 'none'::text, '{}'::text[], colleague;
+    return;
+  end if;
+  recent := last.created_at > now() - app.contact_request_window();
+  if last.status = 'granted' then
+    return query select last.id, 'granted'::text, app.contact_request_kinds(me, p_owner), false;
+  elsif last.status in ('pending', 'refused') and recent then
+    return query select last.id, 'pending'::text, '{}'::text[], false;
+  else
+    return query select last.id, 'not_granted'::text, '{}'::text[], colleague and not recent;
+  end if;
 end;
 $$;
 
@@ -515,3 +516,54 @@ begin
     (v_email = 'team' and team) or (v_email = 'team_house' and (team or house)) or 'email' = any (granted);
 end;
 $$;
+
+-- ---------------------------------------------------------------------------------------
+-- 6. Quem lê a auditoria: a vigente (20261209140000_visibilidade_pela_area.sql), sem os eventos de pedido de contato
+--    para a coordenação (revisão do #585). Ninguém mais os lê pela API; ficam para a pessoa no próprio arquivo.
+-- ---------------------------------------------------------------------------------------
+create or replace function app.can_read_audit(event text, target uuid, actor uuid default null, house text default null)
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select (
+      app.is_onboarding_member()
+      and (
+        (event in ('house_accepted', 'questionnaire_consented') and actor is not null and actor = (select auth.uid()))
+        or (event = 'house_changed' and target = (select auth.uid()))
+      )
+    )
+    or (
+      app.is_active_member()
+      and (
+        (event = 'allowlist_imported' and app.manages_root())
+        or (event in ('house_window_opened', 'house_window_closed') and app.manages_root())
+        or (event in ('house_analysis_requested', 'house_analysis_resolved') and app.manages_root())
+        or (
+          event in ('house_analysis_requested', 'house_analysis_resolved')
+          and target is not null
+          and app.has_questionnaire_delegation_over(target)
+        )
+        or (event in ('questionnaire_access_granted', 'questionnaire_access_revoked', 'questionnaire_result_viewed') and app.manages_root())
+        or (
+          target is not null
+          and event not in ('house_analysis_requested', 'house_analysis_resolved',
+                            'questionnaire_access_granted', 'questionnaire_access_revoked',
+                            'questionnaire_result_viewed',
+                            -- Pedido de contato (#534): a coordenação não sabe quem pediu, liberou ou recusou.
+                            'contact_requested', 'contact_granted', 'contact_refused', 'contact_revoked')
+          and app.follows_member(target)
+        )
+        or (
+          event = 'house_accepted'
+          and target is not null
+          and house is not null
+          and house = app.open_house_of(target)
+          and app.is_house_coordinator_of((select auth.uid()), target)
+        )
+      )
+    );
+$$;
+
