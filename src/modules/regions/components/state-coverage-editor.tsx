@@ -3,7 +3,6 @@
 // (children); aqui só se pinta pelo CSS e se trata o clique por delegação, lendo o `data-code`. A contagem vem da prévia
 // do banco (`p_dry_run`), refeita com debounce a cada mudança; o Salvar só vale para o pedido da última prévia. A lista
 // é a mesma divisão para teclado e leitor de tela. Quem decide é o banco (R15): a tela só oferece as `targets` dele.
-import { useRouter } from "next/navigation";
 import { useEffect, useId, useMemo, useRef, useState, useTransition, type MouseEvent, type ReactNode } from "react";
 import { searchPlaces, type CoverageError, type Place, type TeamDecisions } from "../domain/coverage";
 import {
@@ -17,7 +16,7 @@ import {
   paintMunicipality,
   paintWholeMunicipality,
   regionColors,
-  stateCoverageRegions,
+  changedCoverageRegions,
   stateRequestKey,
   type Brush,
   type Paint,
@@ -58,7 +57,6 @@ const SPLIT_VALUE = "split";
 const SWATCH = "inline-block h-3.5 w-3.5 shrink-0 rounded-control border border-line";
 
 export function StateCoverageEditor({ stateId, regions, municipalities, capital, initial, text, actions, children }: Props) {
-  const router = useRouter();
   const mapId = useId().replace(/[^a-zA-Z0-9_-]/g, "");
   const [baseline, setBaseline] = useState<Paint>(() => paintFromCoverage(initial));
   const [paint, setPaint] = useState<Paint>(baseline);
@@ -66,7 +64,11 @@ export function StateCoverageEditor({ stateId, regions, municipalities, capital,
   const [view, setView] = useState<View>("state");
   const [zoom, setZoom] = useState(ZOOM_MIN);
   const [term, setTerm] = useState("");
-  const [hover, setHover] = useState("");
+  /** O rótulo do hover é escrito direto no DOM: passar o mouse no mapa não re-renderiza a lista de 645 áreas. */
+  const hoverLabel = useRef<HTMLParagraphElement>(null);
+  const setHover = (label: string) => {
+    if (hoverLabel.current) hoverLabel.current.textContent = label;
+  };
   const [decisions, setDecisions] = useState<TeamDecisions>({});
   const [preview, setPreview] = useState<{
     key: string;
@@ -104,11 +106,12 @@ export function StateCoverageEditor({ stateId, regions, municipalities, capital,
     latestKey.current = key;
     const request = {
       stateId,
-      regions: stateCoverageRegions(regionIds, paint),
+      regions: changedCoverageRegions(regionIds, baseline, paint),
       decisions,
     };
     const timer = setTimeout(async () => {
-      const value = await actions.preview(request);
+      // Falha de rede: mostra o erro em vez de ficar em "Calculando…"; o Salvar segue desabilitado.
+      const value = await actions.preview(request).catch((): StateCoverageResult => ({ ok: false, error: "failed" }));
       if (latestKey.current !== key) return;
       setPreview({ key, value });
       if (value.ok && key === baselineKey && Object.keys(decisions).length === 0) {
@@ -120,7 +123,9 @@ export function StateCoverageEditor({ stateId, regions, municipalities, capital,
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key, retry]);
 
+  // Enquanto salva, a edição fica travada: o que se grava é o que a prévia mostrou, e nada se perde no fim.
   const change = (next: Paint) => {
+    if (saving) return;
     setPaint(next);
     setDecisions({});
     setRefused(null);
@@ -151,14 +156,16 @@ export function StateCoverageEditor({ stateId, regions, municipalities, capital,
     const label = owner === undefined ? text.map.noRegion : owner === SPLIT_VALUE ? text.map.split : regionName(owner);
     setHover(`${names.get(String(code)) ?? code} · ${label}`);
   };
-  const choose = (team: string, target: string) => setDecisions({ ...decisions, [team]: target });
+  const choose = (team: string, target: string) => {
+    if (!saving) setDecisions({ ...decisions, [team]: target });
+  };
   const undo = () => change(baseline);
   const save = () =>
     startSave(async () => {
       setRefused(null);
       const value = await actions.save({
         stateId,
-        regions: stateCoverageRegions(regionIds, paint),
+        regions: changedCoverageRegions(regionIds, baseline, paint),
         decisions,
       });
       if (value.ok) {
@@ -166,7 +173,6 @@ export function StateCoverageEditor({ stateId, regions, municipalities, capital,
         setDecisions({});
         setBaseCounts(Object.fromEntries(value.summary.region_members.map((row) => [row.unit, row.members])));
         setSaved(true);
-        router.refresh();
         return;
       }
       // Recusado: as decisões podem não valer mais (PT409, PT422 invalid_decision). Limpa e refaz a prévia.
@@ -291,7 +297,7 @@ export function StateCoverageEditor({ stateId, regions, municipalities, capital,
               {children}
             </div>
           </div>
-          <p className="min-h-6 text-sm text-ink-muted">{hover}</p>
+          <p ref={hoverLabel} className="min-h-6 text-sm text-ink-muted" />
           <p className="text-sm text-ink-muted">{view === "state" ? text.map.stateHint : text.map.capitalHint}</p>
         </section>
         <aside className="flex min-w-0 flex-[1_1_320px] flex-col gap-4">
@@ -331,6 +337,7 @@ export function StateCoverageEditor({ stateId, regions, municipalities, capital,
                           type="radio"
                           name={`team-${team.team}`}
                           checked={(lookupOwn(decisions, team.team) ?? team.decided) === target}
+                          disabled={saving}
                           onChange={() => choose(team.team, target)}
                         />
                         {unitName(target)}
@@ -410,6 +417,7 @@ export function StateCoverageEditor({ stateId, regions, municipalities, capital,
                 <select
                   aria-label={place.name}
                   value={value}
+                  disabled={saving}
                   onChange={(event) => pick(place.code, event.target.value)}
                   className={fieldClass()}
                 >

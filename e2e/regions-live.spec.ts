@@ -207,6 +207,23 @@ test.describe("regiões com o Supabase local", () => {
     });
   }
 
+  /** O que o teste do mapa deixa no banco: a região de teste e a moradora de Borá, desfeitos no fim mesmo com falha. */
+  let mapLeftovers: { state: string; region: string; resident: string } | null = null;
+
+  test.afterAll(async () => {
+    if (!mapLeftovers) return;
+    const { state, region, resident } = mapLeftovers;
+    // Borá sem região, a moradora de volta ao estado e a região arquivada: o pincel de SP não acumula regiões de teste.
+    await admin(`/rest/v1/unit_coverage?unit_id=eq.${region}`, { method: "DELETE" });
+    await admin(`/rest/v1/unit_members?profile_id=eq.${resident}&left_at=is.null`, {
+      method: "PATCH",
+      body: JSON.stringify({ left_at: new Date().toISOString(), left_reason: "moved" }),
+    });
+    await admin("/rest/v1/unit_members", { method: "POST", body: JSON.stringify({ unit_id: state, profile_id: resident }) });
+    const archived = await admin(`/rest/v1/units?id=eq.${region}`, { method: "PATCH", body: JSON.stringify({ status: "archived" }) });
+    expect(archived.ok).toBe(true);
+  });
+
   test("o mapa do estado pinta com o pincel e pela lista, mostra a prévia ao vivo, desfaz e salva", async ({ browser }) => {
     // Em SP, num município sem ninguém dos outros specs e numa região nova. As regiões semeadas não têm área ("não
     // desenhadas"), então gravar a divisão do estado não mexe nas equipes delas. Ao fim, Borá volta a ficar sem região.
@@ -216,6 +233,7 @@ test.describe("regiões com o Supabase local", () => {
     const region = await newUnit("region", regionName, state);
     const manager = await activeMember("mapa", { role: "manager", unit: "br.sp" });
     const resident = await activeMember("bora", undefined, BORA);
+    mapLeftovers = { state, region, resident: resident.id };
     const page = await openSession(browser, manager.email);
     await page.goto(`${REGIONS}?estado=${state}`);
     const map = page.getByTestId("state-map");

@@ -19,9 +19,9 @@ export const STATE_CAPITALS: Readonly<Record<string, number>> = { SP: 3550308 };
 
 /**
  * Uma cor por região, na ordem da lista, voltando ao começo depois da última. Escolhidas para se distinguirem entre si
- * e do fundo escuro do tema (#540); o município dividido por distrito fica com `SPLIT_FILL`.
+ * e do fundo escuro e do dourado do tema (#540); o município dividido por distrito fica com `SPLIT_FILL`.
  */
-export const REGION_COLORS = ["#4e9af1", "#f2a900", "#3fb68b", "#e0637a", "#a78bfa", "#f97316", "#22d3ee", "#cddc39"] as const;
+export const REGION_COLORS = ["#4e9af1", "#ec4899", "#3fb68b", "#e0637a", "#a78bfa", "#f97316", "#22d3ee", "#cddc39"] as const;
 /** Município dividido entre regiões por distrito: a cor de cada parte só aparece no zoom da capital. */
 export const SPLIT_FILL = "#8a94a6";
 
@@ -101,6 +101,27 @@ export function stateCoverageRegions(
     (key.startsWith(MUNICIPALITY) ? target.municipalities : target.districts).push(codeOf(key));
   }
   return regions;
+}
+
+type CoverageLists = Record<string, { municipalities: number[]; districts: number[] }>;
+const sameList = (a: readonly number[], b: readonly number[]) => a.length === b.length && a.every((code, index) => code === b[index]);
+
+/**
+ * O `p_regions` do Salvar e da prévia: só as regiões cuja lista mudou desde a base. Assim o pedido não regrava, com a
+ * base de quando a página abriu, as regiões que a pessoa não mexeu (e que outra aba ou pessoa pode ter mudado). A área
+ * tomada de outra região sai dela no banco; a área apagada muda a lista da região que a tinha. Sem região mudada (só
+ * decisões, ou a prévia inicial), vai a primeira com a lista atual: o banco exige uma, e lista igual não é regravada.
+ */
+export function changedCoverageRegions(regionIds: readonly string[], baseline: Paint, paint: Paint): CoverageLists {
+  const before = stateCoverageRegions(regionIds, baseline);
+  const after = stateCoverageRegions(regionIds, paint);
+  const sorted = (codes: readonly number[]) => [...codes].sort((a, b) => a - b);
+  const changed = Object.entries(after).filter(([id, lists]) => {
+    const old = lookupOwn(before, id);
+    return !old || !sameList(sorted(old.municipalities), sorted(lists.municipalities)) || !sameList(sorted(old.districts), sorted(lists.districts));
+  });
+  const [first] = Object.entries(after);
+  return Object.fromEntries(changed.length > 0 ? changed : first ? [first] : []);
 }
 
 const byKey = ([a]: [string, unknown], [b]: [string, unknown]) => (a < b ? -1 : a > b ? 1 : 0);
