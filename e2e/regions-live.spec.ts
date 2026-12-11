@@ -5,8 +5,9 @@ import { uniqueEmail } from "./unique-email";
 // Regiões do estado (#528), contra o Supabase local: a coordenação estadual cria uma região e nomeia quem a coordena; o
 // próprio e-mail recebe a explicação de que a nacional nomeia; monitor e coordenador regional não abrem a tela. Sem
 // Supabase (o CI sem banco): só a proteção da rota. Para rodar com o banco, ver o topo de e2e/coordination-live.spec.ts.
-// ATENÇÃO: o teste das áreas apaga e regrava a cobertura de Ubatuba (SP). Rode só num stack isolado,
-// nunca no Supabase local compartilhado.
+// ATENÇÃO: o teste das áreas apaga e regrava a cobertura de Guaratuba e, ao salvar, o banco realoca TODAS as equipes
+// regionais do Paraná pela área. Por isso ele fica no PR, que nenhum outro spec usa. Rode só num stack isolado, nunca
+// no Supabase local compartilhado.
 const API = process.env.E2E_LIVE_SUPABASE_URL;
 const SERVICE_KEY = process.env.E2E_LIVE_SERVICE_KEY ?? process.env.E2E_LIVE_SERVICE_ROLE_KEY;
 const LIVE = Boolean(API && process.env.E2E_LIVE_ANON_KEY && SERVICE_KEY);
@@ -43,7 +44,7 @@ test.describe("regiões com o Supabase local", () => {
     return page;
   }
 
-  /** Pessoa ativa em São Paulo (entra na unidade do estado), já com o aceite do termo v1. */
+  /** Pessoa ativa (por padrão em São Paulo; entra na unidade do estado do município), já com o aceite do termo v1. */
   async function activeMember(
     tag: string,
     role?: { role: "manager" | "monitor"; unit: string },
@@ -132,33 +133,34 @@ test.describe("regiões com o Supabase local", () => {
   }
 
   test("a coordenação estadual marca as áreas, vê a prévia, decide a equipe mista e salva", async ({ browser }) => {
-    // Ubatuba fica fora da Grande SP: nem o volume semeado nem outro spec põe gente lá. Com um município do ABC, as
-    // equipes semeadas de br.sp.abc iam para a região do teste e quebravam os outros specs no CI.
-    const UBATUBA = 3555406;
-    const state = await unitId("br.sp");
+    // No Paraná: salvar as áreas realoca as equipes regionais do estado inteiro. Em SP, as equipes semeadas de br.sp.abc
+    // (que os outros specs usam) se mudavam e quebravam esses specs no CI.
+    const GUARATUBA = 4109609;
+    const CURITIBA = 4106902;
+    const state = await unitId("br.pr");
     const stamp = Date.now();
-    // Ubatuba começa sem região (o stack é reusado entre execuções): só assim a equipe vira mista agora.
-    expect((await admin(`/rest/v1/unit_coverage?municipality_code=eq.${UBATUBA}`, { method: "DELETE" })).ok).toBe(true);
+    // Guaratuba começa sem região (o stack é reusado entre execuções): só assim a equipe vira mista agora.
+    expect((await admin(`/rest/v1/unit_coverage?municipality_code=eq.${GUARATUBA}`, { method: "DELETE" })).ok).toBe(true);
     const region = await newUnit("region", `Região de teste ${stamp}`, state);
     const teamName = `Equipe mista ${stamp}`;
     const team = await newUnit("team", teamName, await newUnit("region", `Origem ${stamp}`, state));
-    // Uma pessoa da equipe mora em Ubatuba (a região vai cobrir), a outra na capital (fica no estado): equipe mista.
-    await putInTeam((await activeMember("equipe-ubatuba", undefined, UBATUBA)).id, team);
-    await putInTeam((await activeMember("equipe-capital")).id, team);
+    // Uma pessoa da equipe mora em Guaratuba (a região vai cobrir), a outra na capital (fica no estado): equipe mista.
+    await putInTeam((await activeMember("equipe-guaratuba", undefined, GUARATUBA)).id, team);
+    await putInTeam((await activeMember("equipe-curitiba", undefined, CURITIBA)).id, team);
 
-    const manager = await activeMember("areas", { role: "manager", unit: "br.sp" });
+    const manager = await activeMember("areas", { role: "manager", unit: "br.pr" }, CURITIBA);
     const page = await openSession(browser, manager.email);
     await page.goto(`${REGIONS}?estado=${state}&regiao=${region}`);
     await expect(page.getByText("Ninguém coordena esta região ainda.")).toBeVisible();
     const save = page.getByRole("button", { name: "Salvar áreas" });
     await expect(save).toBeDisabled();
 
-    await page.getByLabel("Buscar município").fill("ubatuba");
-    await page.getByRole("button", { name: "Distritos · Ubatuba" }).click();
-    await expect(page.getByRole("list", { name: "Distritos · Ubatuba" }).getByRole("checkbox", { name: "Ubatuba" })).toBeVisible();
-    // Fecha os distritos (o único também se chama Ubatuba) e marca o município inteiro.
-    await page.getByRole("button", { name: "Distritos · Ubatuba" }).click();
-    await page.getByRole("checkbox", { name: "Ubatuba", exact: true }).check();
+    await page.getByLabel("Buscar município").fill("guaratuba");
+    await page.getByRole("button", { name: "Distritos · Guaratuba" }).click();
+    await expect(page.getByRole("list", { name: "Distritos · Guaratuba" }).getByText("Pedra Branca do Araraquara")).toBeVisible();
+    // Fecha os distritos (um deles também se chama Guaratuba) e marca o município inteiro.
+    await page.getByRole("button", { name: "Distritos · Guaratuba" }).click();
+    await page.getByRole("checkbox", { name: "Guaratuba", exact: true }).check();
     // Salvar grava o que a prévia mostrou: sem prévia, não habilita.
     await expect(save).toBeDisabled();
     await page.getByRole("button", { name: "Ver prévia" }).click();
@@ -184,7 +186,7 @@ test.describe("regiões com o Supabase local", () => {
     await expect(page.getByRole("status").filter({ hasText: "Áreas salvas." })).toBeVisible();
     await expect(save).toBeDisabled();
     const coverage = await (await admin(`/rest/v1/unit_coverage?unit_id=eq.${region}&select=municipality_code,district_code`)).json();
-    expect(coverage).toEqual([{ municipality_code: UBATUBA, district_code: null }]);
+    expect(coverage).toEqual([{ municipality_code: GUARATUBA, district_code: null }]);
     const [moved] = await (await admin(`/rest/v1/units?id=eq.${team}&select=parent_id`)).json();
     expect(moved.parent_id).toBe(region);
   });
