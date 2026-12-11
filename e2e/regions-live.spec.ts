@@ -191,10 +191,18 @@ test.describe("regiões com o Supabase local", () => {
 
     await page.getByLabel("Buscar município").fill("guaratuba");
     await page.getByRole("button", { name: "Distritos · Guaratuba" }).click();
-    await expect(page.getByRole("list", { name: "Distritos · Guaratuba" }).getByText("Pedra Branca do Araraquara")).toBeVisible();
-    // Fecha os distritos (um deles também se chama Guaratuba) e marca o município inteiro.
+    const districts = page.getByRole("list", { name: "Distritos · Guaratuba" });
+    await expect(districts.getByText("Pedra Branca do Araraquara")).toBeVisible();
+    await districts.getByRole("checkbox", { name: "Pedra Branca do Araraquara" }).check();
+    // Fecha os distritos (um deles também se chama Guaratuba) e marca o município inteiro: ele leva os distritos, e o
+    // distrito marcado antes sai sozinho (o banco recusa os dois juntos, #536).
     await page.getByRole("button", { name: "Distritos · Guaratuba" }).click();
     await page.getByRole("checkbox", { name: "Guaratuba", exact: true }).check();
+    const marked = page.getByRole("list", { name: "Áreas marcadas" });
+    await expect(marked.getByRole("listitem")).toHaveText(["Guaratuba (município inteiro)Tirar"]);
+    await page.getByRole("button", { name: "Distritos · Guaratuba" }).click();
+    await expect(districts.getByRole("checkbox", { name: "Pedra Branca do Araraquara" })).not.toBeChecked();
+    await page.getByRole("button", { name: "Distritos · Guaratuba" }).click();
     // Salvar grava o que a prévia mostrou: sem prévia, não habilita.
     await expect(save).toBeDisabled();
     await page.getByRole("button", { name: "Ver prévia" }).click();
@@ -217,6 +225,14 @@ test.describe("regiões com o Supabase local", () => {
     await choice.getByRole("radio", { name: `Região de teste ${stamp}` }).check();
     // A escolha refaz a prévia (com quem sai da equipe pela decisão); o Salvar volta quando ela chega.
     await expect(save).toBeEnabled();
+    // A prévia diz quais equipes mudam, pelo nome, de onde e para onde (#536).
+    await expect(preview.getByRole("list", { name: "Equipes que mudam de unidade" })).toContainText(
+      `${teamName}: Origem ${stamp} → Região de teste ${stamp}`,
+    );
+    await capture(page, "regiao-areas-previa-desktop");
+    await page.setViewportSize({ width: 390, height: 844 });
+    await capture(page, "regiao-areas-previa-celular");
+    await page.setViewportSize({ width: 1280, height: 900 });
 
     await save.click();
     await expect(page.getByRole("status").filter({ hasText: "Áreas salvas." })).toBeVisible();
