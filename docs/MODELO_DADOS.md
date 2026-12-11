@@ -418,11 +418,16 @@ Não guarda dado pessoal.
   da própria região não redesenha. Cada chamada grava `region_coverage_changed` no `audit_log`, só com ids
   e contagens (`to_unit_id` e `item_count`, mais um evento com `from_unit_id` por região que perdeu áreas),
   nunca pessoa ou texto.
+- **Várias regiões de uma vez** (#541, o mapa do estado): `set_state_coverage(estado, regiões, decisões, prévia)`, com
+  `p_regions` = `{região: {municipalities: [], districts: []}}`. Grava a lista de cada região do pedido e realoca uma
+  vez, numa transação só: mesma trava, mesmas regras e mesmo resumo de `set_region_coverage`, mais `regions` (quantas
+  áreas cada região do pedido passa a ter). Cada região tem de ser filha do estado e o chamador tem de poder redesenhá-la
+  (`app.can_set_coverage`). Área em duas regiões do pedido, ou pedido sem região, é recusado (`PT422`).
 - **RLS:** lê quem coordena a região ou acima (`app.can_manage_unit`). Ninguém grava direto.
 - **Alocação** (gatilho do perfil): ao concluir o perfil e a cada troca de município ou distrito, quem está no estado
   ou numa região vai para a unidade da sua área (região que cobre, ou o estado), com `member_moved`. Quem está em
   equipe continua nela, mesmo que a cidade nova seja de outra região (a equipe fica mista).
-- **Mudança de cobertura** (`set_region_coverage(..., p_team_decisions, p_dry_run)`, devolve um resumo):
+- **Mudança de cobertura** (`set_region_coverage` e `set_state_coverage`, com `p_team_decisions` e `p_dry_run`, devolvem um resumo):
   - **Trava:** uma gravação por estado de cada vez (`pg_advisory_xact_lock`). A lista igual à atual não grava nada.
   - **Membros:** quem está no estado ou numa região vai para a unidade da sua área (`member_moved`, histórico `moved`).
   - **Região não desenhada** (sem nenhuma linha em `unit_coverage`, `app.region_is_drawn`): não perde nada para o
