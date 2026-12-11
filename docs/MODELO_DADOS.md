@@ -412,6 +412,10 @@ Não guarda dado pessoal.
   cada equipe mista, só as decisões que o banco devolve em `targets`. Escolher uma decisão refaz a prévia. Salvar só
   habilita quando o pedido (áreas e decisões) é o da última prévia bem-sucedida; recusado (PT409, PT422), a tela limpa
   as decisões, refaz a prévia e avisa que a situação mudou.
+  No estado com mapa desenhado (hoje SP), a página do estado tem o **mapa das regiões** (#541): pincel por região e
+  Apagar, a capital dividida por distrito, zoom e uma lista com busca que muda junto com o mapa. Cada mudança refaz a
+  prévia de `set_state_coverage` com todas as regiões do estado (debounce de 500 ms); Salvar grava tudo numa chamada
+  e Desfazer volta à última gravação. O desenho sai pronto do servidor; o navegador só recebe as cores e o clique.
 - **Quem escreve:** só `set_region_coverage(região, municípios[], distritos[])`, que grava a lista inteira
   da região. A área que estava em outra região do estado passa para esta. Só o `manager` com escopo sobre
   o estado da região pode chamar, ou seja, o estadual ou o nacional (`app.can_set_coverage`). O coordenador
