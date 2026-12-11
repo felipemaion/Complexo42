@@ -58,11 +58,15 @@ export function coordinationCounts(states: readonly StateCoordination[]): { with
   return { with: covered, without: states.length - covered };
 }
 
-/** O CSS do mapa: os estados com coordenação pintados e o escolhido contornado. Sigla inválida nunca entra no seletor. */
+/**
+ * O CSS do mapa: todo estado contornado com a cor de campo (4,9:1 contra o cartão; a borda padrão some no tema escuro),
+ * os com coordenação pintados e o escolhido com contorno grosso. Sigla inválida nunca entra no seletor.
+ */
 export function brazilMapCss(scope: string, covered: readonly string[], selected: string | null): string {
   const path = (code: string) => `${scope} path[data-code="${code}"]`;
   const codes = covered.filter(isStateCode);
   return [
+    `${scope} path{stroke:var(--color-field);stroke-width:1}`,
     codes.length > 0 ? `${codes.map(path).join(",")}{fill:var(--color-primary)}` : "",
     isStateCode(selected) ? `${path(selected)}{stroke:var(--color-ink);stroke-width:3}` : "",
   ]

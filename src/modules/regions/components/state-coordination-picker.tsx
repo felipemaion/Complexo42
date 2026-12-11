@@ -14,6 +14,7 @@ export type StateCoordinationText = {
   legendWith: string;
   legendWithout: string;
   mapHint: string;
+  mapHintTouch: string;
   pickTitle: string;
   pickHint: string;
   statusWith: string;
@@ -54,6 +55,8 @@ export function StateCoordinationPicker({ states, initialCode, text, actions, ch
   const panelTitle = useRef<HTMLHeadingElement>(null);
   const focusPanel = useRef(false);
   const [announcement, setAnnouncement] = useState("");
+  /** Trocar a chave recomeça o formulário de nomear: abrir uma confirmação de retirada limpa o "Pedido concluído". */
+  const [nameFormRun, setNameFormRun] = useState(0);
   const selected = states.find((state) => state.code === code) ?? null;
   const counts = coordinationCounts(states);
   const covered = states.filter((state) => state.coordinators.length > 0).map((state) => state.code);
@@ -65,7 +68,9 @@ export function StateCoordinationPicker({ states, initialCode, text, actions, ch
   };
   /** S2: pela lista, o foco vai ao título do painel (que fica antes no DOM) e a escolha é anunciada. */
   const chooseFromList = (state: StatePickerItem) => {
-    focusPanel.current = true;
+    // O mesmo estado não muda o `code` (o efeito não roda): o foco vai direto, sem deixar o pedido pendente.
+    if (state.code === code) panelTitle.current?.focus();
+    else focusPanel.current = true;
     setCode(state.code);
     setAnnouncement(text.chosen.replace("{estado}", state.name).replace("{situacao}", status(state)));
   };
@@ -96,7 +101,7 @@ export function StateCoordinationPicker({ states, initialCode, text, actions, ch
                 {text.legendWith.replace("{n}", String(counts.with))}
               </span>
               <span className="flex items-center gap-2">
-                <span aria-hidden="true" className={`${SWATCH} border border-line bg-soft`} />
+                <span aria-hidden="true" className={`${SWATCH} border border-field bg-soft`} />
                 {text.legendWithout.replace("{n}", String(counts.without))}
               </span>
             </div>
@@ -107,7 +112,10 @@ export function StateCoordinationPicker({ states, initialCode, text, actions, ch
           <div id={mapId} className="mx-auto w-full max-w-2xl" onClick={onMapClick} onMouseOver={onMapHover} onMouseLeave={onMapHover}>
             {children}
           </div>
-          <p className="text-sm text-ink-muted">{text.mapHint}</p>
+          <p className="text-sm text-ink-muted">
+            <span className="sm:hidden">{text.mapHintTouch}</span>
+            <span className="max-sm:hidden">{text.mapHint}</span>
+          </p>
         </section>
 
         <aside className={`${cardClass()} flex min-w-0 flex-[1_1_320px] flex-col gap-3`} aria-labelledby={`${mapId}-uf`}>
@@ -119,10 +127,17 @@ export function StateCoordinationPicker({ states, initialCode, text, actions, ch
               <p className="text-ink-muted">{status(selected)}</p>
               <ul className="flex flex-col gap-2">
                 {selected.coordinators.map((person) => (
-                  <CoordinatorRow key={person.assignmentId} person={person} code={selected.code} revoke={actions.revoke} text={text} />
+                  <CoordinatorRow
+                    key={person.assignmentId}
+                    person={person}
+                    code={selected.code}
+                    revoke={actions.revoke}
+                    onConfirm={() => setNameFormRun((run) => run + 1)}
+                    text={text}
+                  />
                 ))}
               </ul>
-              <NameForm key={selected.code} stateId={selected.id} action={actions.name} text={text} />
+              <NameForm key={`${selected.code}-${nameFormRun}`} stateId={selected.id} action={actions.name} text={text} />
             </>
           ) : (
             <>
@@ -148,7 +163,7 @@ export function StateCoordinationPicker({ states, initialCode, text, actions, ch
                 onClick={() => chooseFromList(state)}
                 className="flex w-full items-center gap-3 rounded-control border border-line px-3 py-2 text-left aria-pressed:border-primary aria-pressed:bg-soft"
               >
-                <span aria-hidden="true" className={`${SWATCH} ${state.coordinators.length > 0 ? "bg-primary" : "border border-line bg-soft"}`} />
+                <span aria-hidden="true" className={`${SWATCH} ${state.coordinators.length > 0 ? "bg-primary" : "border border-field bg-soft"}`} />
                 <span className="flex flex-1 flex-col">
                   <span className="font-semibold">{state.name}</span>
                   <span className="text-sm text-ink-muted">{status(state)}</span>
@@ -170,8 +185,9 @@ function CoordinatorRow({
   person,
   code,
   revoke,
+  onConfirm,
   text,
-}: Readonly<{ person: StatePickerPerson; code: string; revoke: Props["actions"]["revoke"]; text: StateCoordinationText }>) {
+}: Readonly<{ person: StatePickerPerson; code: string; revoke: Props["actions"]["revoke"]; onConfirm: () => void; text: StateCoordinationText }>) {
   const [confirming, setConfirming] = useState(false);
   const cancelButton = useRef<HTMLButtonElement>(null);
   const removeButton = useRef<HTMLButtonElement>(null);
@@ -192,7 +208,12 @@ function CoordinatorRow({
           {person.outside && <span className="text-sm font-semibold text-ink-muted">{person.outside}</span>}
         </span>
         {!confirming && (
-          <button type="button" ref={removeButton} aria-label={person.removeLabel} onClick={() => setConfirming(true)} className={buttonClass("danger", "md")}>
+          <button type="button" ref={removeButton} aria-label={person.removeLabel} onClick={() => {
+              setConfirming(true);
+              onConfirm();
+            }}
+            className={buttonClass("danger", "md")}
+          >
             {text.remove}
           </button>
         )}

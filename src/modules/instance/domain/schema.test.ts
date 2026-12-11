@@ -541,6 +541,7 @@ const valid = {
       legendWith: "t",
       legendWithout: "t",
       mapHint: "t",
+      mapHintTouch: "t",
       pickTitle: "t",
       pickHint: "t",
       statusWith: "t",
