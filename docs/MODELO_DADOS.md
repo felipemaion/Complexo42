@@ -109,7 +109,7 @@ aberto (`unit_members`) e um vínculo de casa aberto (`house_members`), independ
 |---|---|
 | casa 1 em `br` | membros ativos da casa 1, com casa aceita, de todo o país |
 | casa 1 em `br.sp` | membros ativos da casa 1 cujo território está em SP |
-| casa 1 em `br.sp.abc` (região) | como monitor do ABC: todos os do ABC, de qualquer casa (#582) |
+| casa 1 em `br.sp.abc` (região) | como monitor do ABC: todos os do ABC, de qualquer casa, inclusive os contatos (#582) |
 
 **Membros da casa (#540, PR 7b):** `public.house_members_in(casa, unidade)` lista os membros ativos da casa, com vínculo de casa aberto e aceito e vínculo de território na unidade ou abaixo, só para quem tem o papel `house_coordinator` dessa casa **nessa** unidade. Devolve `profile_id`, o nome da unidade do vínculo e `accepted_at`; o nome da pessoa vem por `profile_names`. Nada de contato: ele fica no perfil, pelo ADR 0010.
 
@@ -238,7 +238,8 @@ linha vale `none` (só a coordenação). Só o titular lê (RLS) e só ele grava
 
 - **`app.can_view_contact(alvo, tipo)`** permite ao titular; à coordenação do escopo (monitor
   ou manager com papel na unidade do vínculo de território aberto do alvo, ou acima dela; e o
-  coordenador da casa do alvo, dentro do seu território, ADR 0011); e ao colega, se a escolha do
+  coordenador da casa do alvo, dentro do seu território, ADR 0011; o coordenador de casa de uma
+  região conta como monitor dela e vê o de todos da região, ADR 0011 §6); e ao colega, se a escolha do
   alvo para aquele contato deixar: `team` exige vínculo aberto na **mesma equipe**;
   `team_house`, na mesma equipe ou na **mesma casa no mesmo território** (abaixo). Quem chama e o
   alvo precisam estar ativos. Porta-voz e admin técnico não entram.
