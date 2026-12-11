@@ -620,6 +620,7 @@ const valid = {
         title: "t",
         intro: "t",
         brushLabel: "t",
+        brushMobileLabel: "t",
         erase: "t",
         zoomIn: "t",
         zoomOut: "t",

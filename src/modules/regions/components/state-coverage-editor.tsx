@@ -374,7 +374,7 @@ export function StateCoverageEditor({ stateId, regions, municipalities, capital,
             brushPicker={
               <label className="sticky top-0 z-10 flex items-center gap-2 bg-surface py-2 font-semibold lg:hidden">
                 <span aria-hidden="true" className={SWATCH} style={{ background: lookupOwn(colors, brush ?? "") }} />
-                {text.map.brushLabel}
+                {text.map.brushMobileLabel}
                 <select
                   value={brush ?? ""}
                   onChange={(event) => setBrush(event.target.value === "" ? null : event.target.value)}

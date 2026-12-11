@@ -1272,6 +1272,7 @@ export const instance = parseInstanceConfig({
         intro:
           "Escolha a região no pincel e clique nos municípios para pintar. Clicar de novo com a mesma cor tira a região; o pincel \"Sem região\" devolve a área à coordenação estadual. A contagem muda na hora; nada é gravado até você salvar.",
         brushLabel: "Pincel",
+        brushMobileLabel: "Colocando em:",
         erase: "Sem região",
         zoomIn: "Aproximar o mapa",
         zoomOut: "Afastar o mapa",
