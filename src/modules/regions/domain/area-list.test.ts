@@ -1,6 +1,6 @@
 // Lista das áreas do mapa do estado (#541): seções por região, busca, lote e destaque no mapa. Funções puras.
 import { describe, expect, it } from "vitest";
-import { areaSections, filterAreas, mapHighlightRules, moveMunicipalities, NO_REGION_SECTION, SPLIT_SECTION } from "./area-list";
+import { applyBrush, areaSections, filterAreas, mapHighlightRules, moveMunicipalities, NO_REGION_SECTION, SPLIT_SECTION } from "./area-list";
 import { districtKey, municipalityKey } from "./state-coverage";
 
 const NORTH = "1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d";
@@ -68,5 +68,24 @@ describe("mapHighlightRules", () => {
       '#m [data-code="3507209"],#m [data-code="3500105"]{stroke:currentColor;stroke-width:2.5}',
     );
     expect(mapHighlightRules([], "#m")).toBe("");
+  });
+});
+
+describe("applyBrush (Enter na busca)", () => {
+  const districts = [355030801, 355030802];
+  it("município: põe na região do pincel e, se já está nela, não tira", () => {
+    const once = applyBrush({}, { kind: "municipality", code: 3507209 }, NORTH, districts);
+    expect(once).toEqual({ [municipalityKey(3507209)]: NORTH });
+    expect(applyBrush(once, { kind: "municipality", code: 3507209 }, NORTH, districts)).toEqual(once);
+  });
+
+  it("distrito: pinta, não tira quando já é da região (nem pela cidade inteira) e o 'Sem região' tira", () => {
+    const once = applyBrush({}, { kind: "district", code: 355030801 }, NORTH, districts);
+    expect(once).toEqual({ [districtKey(355030801)]: NORTH });
+    expect(applyBrush(once, { kind: "district", code: 355030801 }, NORTH, districts)).toEqual(once);
+    const whole = { [municipalityKey(CAPITAL)]: NORTH };
+    expect(applyBrush(whole, { kind: "district", code: 355030802 }, NORTH, districts)).toEqual(whole);
+    expect(applyBrush(once, { kind: "district", code: 355030801 }, null, districts)).toEqual({});
+    expect(applyBrush({}, { kind: "district", code: 355030801 }, null, districts)).toEqual({});
   });
 });
