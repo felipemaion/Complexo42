@@ -18,3 +18,17 @@ export {
 } from "./domain/regions";
 export { createRegion, readRegionsScreen, type RegionItem, type RegionsScreen } from "./server/regions";
 export { RegionCoordinatorForm, type RegionCoordinatorText } from "./components/region-coordinator-form";
+export {
+  coverageChanged,
+  coverageErrors,
+  parseCoverageRequest,
+  searchPlaces,
+  type Coverage,
+  type CoverageError,
+  type CoverageResult,
+  type CoverageSummary,
+  type Place,
+  type TeamDecisions,
+} from "./domain/coverage";
+export { listDistricts, readRegionArea, runCoverage, type RegionArea } from "./server/coverage";
+export { RegionCoverageForm, type RegionCoverageText } from "./components/region-coverage-form";

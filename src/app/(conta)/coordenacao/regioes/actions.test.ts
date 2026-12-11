@@ -34,7 +34,7 @@ vi.mock("@/server/log", () => ({
   },
 }));
 
-const { createRegionAction, nameRegionCoordinatorAction } = await import("./actions");
+const { createRegionAction, nameRegionCoordinatorAction, previewCoverageAction, saveCoverageAction } = await import("./actions");
 
 function form(fields: Record<string, string>): FormData {
   const data = new FormData();
@@ -126,6 +126,29 @@ describe("createRegionAction", () => {
   it("nome curto → erro=invalid_name, sem chamar o banco", async () => {
     const url = await redirectOf(() => createRegionAction(form({ estado: STATE, nome: "x" })));
     expect(url).toBe(`/coordenacao/regioes?estado=${STATE}&erro=invalid_name`);
+    expect(calls).toEqual([]);
+  });
+});
+
+describe("áreas da região", () => {
+  const request = { regionId: REGION, municipalities: [3550308], districts: [], decisions: {} };
+  const summary = { areas: 1, members_moved: 0, teams_moved: 0, mixed_teams: [], region_members: [{ unit: REGION, members: 2 }] };
+
+  it("prévia vai ao banco com p_dry_run", async () => {
+    answer = { data: summary, error: null };
+    expect(await previewCoverageAction(request)).toEqual({ ok: true, summary, teams: {} });
+    expect(calls).toEqual([{ fn: "set_region_coverage", args: expect.objectContaining({ p_region: REGION, p_dry_run: true }) }]);
+  });
+
+  it("salvar sem decidir a equipe mista (PT409) → decision_required, sem log", async () => {
+    answer = { data: null, error: { code: "PT409", message: "mixed_team_decision_required" } };
+    expect(await saveCoverageAction(request)).toEqual({ ok: false, error: "decision_required" });
+    expect(calls[0]?.args).toMatchObject({ p_dry_run: false });
+    expect(logged).toEqual([]);
+  });
+
+  it("pedido forjado → failed, sem chamar o banco", async () => {
+    expect(await saveCoverageAction({ ...request, regionId: "x" })).toEqual({ ok: false, error: "failed" });
     expect(calls).toEqual([]);
   });
 });

@@ -3,11 +3,20 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { instance } from "@config/instance";
 import { COORDINATION_PATH } from "@/modules/access";
-import { REGION_FIELDS, RegionCoordinatorForm, createRegionErrors, readRegionsScreen, regionNameLengthChars, regionsHref } from "@/modules/regions";
+import {
+  REGION_FIELDS,
+  RegionCoordinatorForm,
+  RegionCoverageForm,
+  createRegionErrors,
+  readRegionArea,
+  readRegionsScreen,
+  regionNameLengthChars,
+  regionsHref,
+} from "@/modules/regions";
 import { buttonClass, cardClass, fieldClass, noticeClass, PageShell, textLinkClass } from "@/modules/ui";
 import { sessionHouseClient } from "@/modules/houses";
 import { requireUserClient } from "@/server/auth/session";
-import { createRegionAction, nameRegionCoordinatorAction } from "./actions";
+import { createRegionAction, districtsAction, nameRegionCoordinatorAction, previewCoverageAction, saveCoverageAction } from "./actions";
 
 export const metadata: Metadata = { title: instance.coordination.regions.title };
 
@@ -25,6 +34,7 @@ export default async function RegionsPage({ searchParams }: Readonly<{ searchPar
   const text = instance.coordination.regions;
   const { state, region } = screen;
   const createError = createRegionErrors.find((code) => code === query.erro);
+  const area = state && region ? await readRegionArea(client, state.id, region.id) : null;
   return (
     <PageShell width="wide">
       <h1 className="text-3xl font-bold sm:text-4xl">{text.title}</h1>
@@ -92,10 +102,36 @@ export default async function RegionsPage({ searchParams }: Readonly<{ searchPar
             <h3 id="coordinator-title" className="text-xl font-bold">
               {text.coordinatorTitle}
             </h3>
+            {/* Quem já coordena (lido pela RLS): confirma o pedido neutro sem dizer nada de quem não foi nomeado. */}
+            {area && area.coordinators.length === 0 ? (
+              <p className="text-lg">{text.noCoordinators}</p>
+            ) : (
+              <ul aria-label={text.coordinatorsList} className="flex flex-col gap-1 text-lg">
+                {area?.coordinators.map((name, index) => <li key={index}>{name ?? text.noName}</li>)}
+              </ul>
+            )}
             <div className={cardClass()}>
               <RegionCoordinatorForm action={nameRegionCoordinatorAction} regionId={region.id} text={text.coordinator} />
             </div>
           </section>
+          {area && (
+            <section className="flex flex-col gap-3" aria-labelledby="coverage-title">
+              <h3 id="coverage-title" className="text-xl font-bold">
+                {text.coverageTitle}
+              </h3>
+              <div className={cardClass()}>
+                <RegionCoverageForm
+                  regionId={region.id}
+                  municipalities={area.municipalities}
+                  initial={area.coverage}
+                  coveredDistricts={area.coveredDistricts}
+                  units={[state, ...screen.regions]}
+                  text={text.coverage}
+                  actions={{ preview: previewCoverageAction, save: saveCoverageAction, districts: districtsAction }}
+                />
+              </div>
+            </section>
+          )}
           <Link href={regionsHref(state.id)} className={`${textLinkClass()} self-center`}>
             {text.backToRegions}
           </Link>

@@ -9,11 +9,16 @@ import {
   REGION_FIELDS,
   createRegion,
   isOwnEmail,
+  listDistricts,
   parseCoordinatorRequest,
+  parseCoverageRequest,
   parseCreateRegionRequest,
   regionsErrorHref,
   regionsHref,
+  runCoverage,
   type CoordinatorState,
+  type CoverageResult,
+  type Place,
 } from "@/modules/regions";
 import { sessionHouseClient } from "@/modules/houses";
 import { HOME_PATH } from "@/server/auth/routes";
@@ -57,4 +62,43 @@ export async function nameRegionCoordinatorAction(_state: CoordinatorState, form
     return { status: "error", error: "failed" };
   }
   return { status: "done" };
+}
+
+/** Prévia das áreas (`p_dry_run`): nada fica gravado. O pedido vem do form cliente e é relido aqui. */
+export async function previewCoverageAction(raw: unknown): Promise<CoverageResult> {
+  return coverage(raw, true);
+}
+
+/** Grava as áreas e move quem mora nelas; equipe mista sem decisão volta como `decision_required` (PT409). */
+export async function saveCoverageAction(raw: unknown): Promise<CoverageResult> {
+  const result = await coverage(raw, false);
+  if (result.ok) revalidatePath(REGIONS_PATH);
+  return result;
+}
+
+/** Os distritos de um município; erro: lista vazia e um log sem dado pessoal. */
+export async function districtsAction(municipality: number): Promise<Place[]> {
+  const client = await sessionHouseClient();
+  if (!client) return [];
+  try {
+    return await listDistricts(client, municipality);
+  } catch {
+    log.warn("region_districts_failed", { reason: "read" });
+    return [];
+  }
+}
+
+async function coverage(raw: unknown, dryRun: boolean): Promise<CoverageResult> {
+  const client = await sessionHouseClient();
+  if (!client) return { ok: false, error: "forbidden" };
+  const parsed = parseCoverageRequest(raw);
+  if (!parsed.ok) return parsed;
+  try {
+    const result = await runCoverage(client, parsed.request, dryRun);
+    if (!result.ok && result.error === "failed") log.error("region_coverage_failed", { reason: "rpc", dryRun });
+    return result;
+  } catch {
+    log.error("region_coverage_failed", { reason: "read", dryRun });
+    return { ok: false, error: "failed" };
+  }
 }

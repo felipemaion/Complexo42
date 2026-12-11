@@ -16,7 +16,7 @@ const stateRows = z.array(z.object({ id: z.string(), name: z.string(), path: z.s
 const regionRows = z.array(z.object({ id: z.string(), name: z.string() }));
 
 /** Lê e confere o formato; erro do banco ou formato inesperado é falha visível (nunca lista vazia silenciosa). */
-async function rows<T>(query: PromiseLike<{ data: unknown; error: unknown }>, schema: z.ZodType<T>, what: string): Promise<T> {
+export async function rows<T>(query: PromiseLike<{ data: unknown; error: unknown }>, schema: z.ZodType<T>, what: string): Promise<T> {
   const { data, error } = await query;
   if (error) throw withDbDigest(new Error(`regions_read_failed:${what}`), error);
   const parsed = schema.safeParse(data ?? []);

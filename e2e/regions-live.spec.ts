@@ -42,7 +42,11 @@ test.describe("regiões com o Supabase local", () => {
   }
 
   /** Pessoa ativa em São Paulo (entra na unidade do estado), já com o aceite do termo v1. */
-  async function activeMember(tag: string, role?: { role: "manager" | "monitor"; unit: string }): Promise<{ email: string; id: string }> {
+  async function activeMember(
+    tag: string,
+    role?: { role: "manager" | "monitor"; unit: string },
+    municipality = SAO_PAULO,
+  ): Promise<{ email: string; id: string }> {
     const email = uniqueEmail(`regioes.${tag}`);
     const user = await (await admin("/auth/v1/admin/users", { method: "POST", body: JSON.stringify({ email, email_confirm: true }) })).json();
     const profile = await admin("/rest/v1/profiles", {
@@ -51,7 +55,7 @@ test.describe("regiões com o Supabase local", () => {
       body: JSON.stringify({
         id: user.id,
         display_name_enc: "v1.AAAAAAAAAAAAAAAA.BBBBBBBBBBBBBBBBBBBBBB",
-        municipality_code: SAO_PAULO,
+        municipality_code: municipality,
         consent_version: "v1",
         access_status: "active",
         status: "active",
@@ -98,6 +102,83 @@ test.describe("regiões com o Supabase local", () => {
     const region = new URL(page.url()).searchParams.get("regiao");
     const roles = await (await admin(`/rest/v1/role_assignments?profile_id=eq.${other.id}&unit_id=eq.${region}&role=eq.manager&revoked_at=is.null&select=id`)).json();
     expect(roles).toHaveLength(1);
+    // A página da região lista quem já a coordena: confirma o pedido neutro.
+    await page.reload();
+    await expect(page.getByRole("list", { name: "Quem coordena esta região" }).getByRole("listitem")).toHaveCount(1);
+  });
+
+  /** Cria a unidade direto (a criação pela tela já foi testada acima); o gatilho monta o caminho. */
+  async function newUnit(kind: "region" | "team", name: string, parent: string): Promise<string> {
+    const [type] = await (await admin(`/rest/v1/unit_types?key=eq.${kind}&select=id`)).json();
+    const slug = `e2e${kind}${crypto.randomUUID().replaceAll("-", "").slice(0, 12)}`;
+    const created = await admin("/rest/v1/units", {
+      method: "POST",
+      headers: { Prefer: "return=representation" },
+      body: JSON.stringify({ type_id: type.id, parent_id: parent, slug, name, path: "x" }),
+    });
+    expect(created.status).toBe(201);
+    return (await created.json())[0].id;
+  }
+
+  async function putInTeam(profileId: string, team: string): Promise<void> {
+    await admin(`/rest/v1/unit_members?profile_id=eq.${profileId}&left_at=is.null`, {
+      method: "PATCH",
+      body: JSON.stringify({ left_at: new Date().toISOString(), left_reason: "moved" }),
+    });
+    const joined = await admin("/rest/v1/unit_members", { method: "POST", body: JSON.stringify({ unit_id: team, profile_id: profileId }) });
+    expect(joined.status).toBe(201);
+  }
+
+  test("a coordenação estadual marca as áreas, vê a prévia, decide a equipe mista e salva", async ({ browser }) => {
+    const SANTO_ANDRE = 3547809;
+    const state = await unitId("br.sp");
+    const stamp = Date.now();
+    // Santo André começa sem região (o stack é reusado entre execuções): só assim a equipe vira mista agora.
+    expect((await admin(`/rest/v1/unit_coverage?municipality_code=eq.${SANTO_ANDRE}`, { method: "DELETE" })).ok).toBe(true);
+    const region = await newUnit("region", `Região ABC ${stamp}`, state);
+    const teamName = `Equipe mista ${stamp}`;
+    const team = await newUnit("team", teamName, await newUnit("region", `Origem ${stamp}`, state));
+    // Uma pessoa da equipe mora em Santo André (a região vai cobrir), a outra na capital (fica no estado): equipe mista.
+    await putInTeam((await activeMember("equipe-abc", undefined, SANTO_ANDRE)).id, team);
+    await putInTeam((await activeMember("equipe-capital")).id, team);
+
+    const manager = await activeMember("areas", { role: "manager", unit: "br.sp" });
+    const page = await openSession(browser, manager.email);
+    await page.goto(`${REGIONS}?estado=${state}&regiao=${region}`);
+    await expect(page.getByText("Ninguém coordena esta região ainda.")).toBeVisible();
+    const save = page.getByRole("button", { name: "Salvar áreas" });
+    await expect(save).toBeDisabled();
+
+    await page.getByLabel("Buscar município").fill("santo andre");
+    await page.getByRole("button", { name: "Distritos · Santo André" }).click();
+    await expect(page.getByRole("list", { name: "Distritos · Santo André" }).getByText("Paranapiacaba")).toBeVisible();
+    // Fecha os distritos (um deles também se chama Santo André) e marca o município inteiro.
+    await page.getByRole("button", { name: "Distritos · Santo André" }).click();
+    await page.getByRole("checkbox", { name: "Santo André", exact: true }).check();
+    await expect(save).toBeEnabled();
+
+    // Sem decidir a equipe mista, o banco recusa (PT409) e a tela explica.
+    await save.click();
+    await expect(page.getByRole("alert").filter({ hasText: "Veja a prévia e escolha onde cada uma fica." })).toBeVisible();
+
+    await page.getByRole("button", { name: "Ver prévia" }).click();
+    const preview = page.getByRole("region", { name: "Prévia (nada foi salvo)" });
+    await expect(preview.getByRole("list", { name: "Moram na área (inclui quem está em equipe)" })).toContainText(new RegExp(`Região ABC ${stamp}: [1-9]`));
+    // Equipes de execuções anteriores também podem pedir decisão: ficam na primeira opção.
+    for (const group of await preview.getByRole("radiogroup").all()) {
+      if ((await group.getByRole("radio", { checked: true }).count()) === 0) await group.getByRole("radio").first().check();
+    }
+    const choice = preview.getByRole("radiogroup", { name: teamName });
+    await expect(choice.getByRole("radio")).toHaveCount(2);
+    await choice.getByRole("radio", { name: `Região ABC ${stamp}` }).check();
+
+    await save.click();
+    await expect(page.getByRole("status").filter({ hasText: "Áreas salvas." })).toBeVisible();
+    await expect(save).toBeDisabled();
+    const coverage = await (await admin(`/rest/v1/unit_coverage?unit_id=eq.${region}&select=municipality_code,district_code`)).json();
+    expect(coverage).toEqual([{ municipality_code: SANTO_ANDRE, district_code: null }]);
+    const [moved] = await (await admin(`/rest/v1/units?id=eq.${team}&select=parent_id`)).json();
+    expect(moved.parent_id).toBe(region);
   });
 
   // O monitor não tem a coordenação (vai ao início); o regional tem, mas sem o atalho de regiões.
