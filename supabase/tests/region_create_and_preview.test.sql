@@ -1,6 +1,7 @@
 -- Tela da coordenação estadual (#528, PR 4a): criar região e a prévia da cobertura.
 -- 1. `create_region(estado, nome)`: só o gestor com escopo sobre o estado (o estadual ou o nacional); o pai é sempre
---    um estado; o nome é aparado e limitado; nomes iguais no mesmo estado viram slugs diferentes; grava `region_created`.
+--    um estado; o nome é aparado e limitado; nomes que dão o mesmo slug viram slugs diferentes; grava `region_created`.
+--    O nome repetido (PT409) está em region_adjustments.test.sql (#536).
 -- 2. A prévia (`p_dry_run`) traz `region_members` (quantos membros do estado cada região e o próprio estado passariam
 --    a ter, pela área) e, em cada equipe mista, `targets`: as opções de decisão válidas (o estado, a própria região, se nunca teve área,
 --    quando ela não tem área, e as regiões DO ESTADO que cobrem algum integrante). Nada da prévia fica gravado.
@@ -83,7 +84,7 @@ set local role authenticated;
 
 select pg_temp.login('spm');
 insert into created select 'r1', public.create_region(pg_temp.unit('SP'), '  Região nova  ');
-insert into created select 'r2', public.create_region(pg_temp.unit('SP'), 'Região nova');
+insert into created select 'r2', public.create_region(pg_temp.unit('SP'), 'Região nova!');
 select pg_temp.login('nat');
 insert into created select 'r3', public.create_region(pg_temp.unit('SP'), 'Região da nacional');
 
@@ -98,7 +99,7 @@ select ok(
 select isnt(
   (select u.path::text from public.units u where u.id = pg_temp.created('r1')),
   (select u.path::text from public.units u where u.id = pg_temp.created('r2')),
-  'dois nomes iguais no mesmo estado viram caminhos diferentes');
+  'dois nomes com o mesmo slug no mesmo estado viram caminhos diferentes');
 select ok(
   (select u.parent_id = pg_temp.unit('SP') from public.units u where u.id = pg_temp.created('r3')),
   'o gestor nacional também cria região no estado');
@@ -163,7 +164,12 @@ $$;
 select is(pg_temp.members_of(pg_temp.unit('pb528')), 3, 'na prévia, B passaria a ter os três membros das suas áreas');
 select is(pg_temp.members_of(pg_temp.unit('pa528')), 0, 'e A ficaria sem ninguém');
 select is(pg_temp.members_of(pg_temp.unit('pc528')), 1, 'C, que não muda, continua com o seu');
-select ok(pg_temp.members_of(pg_temp.unit('SP')) is not null, 'o próprio estado aparece na contagem');
+select is(pg_temp.members_of(pg_temp.unit('SP')),
+  (select count(distinct p.id)::integer from public.profiles p
+   join public.unit_members m on m.profile_id = p.id and m.left_at is null where p.state_code = 'SP')
+  - (select sum((e ->> 'members')::integer)::integer from preview, jsonb_array_elements(summary -> 'region_members') as e
+     where (e ->> 'unit')::uuid <> pg_temp.unit('SP')),
+  'o próprio estado fica com os membros de SP que nenhuma região leva (a conta fecha com o total do estado)');
 select ok(pg_temp.members_of(pg_temp.unit('pm528')) is null, 'região de outro estado não aparece na contagem');
 select is(pg_temp.members_of(pg_temp.created('r1')), 0, 'a região nova, ainda sem áreas, aparece com zero');
 

@@ -124,6 +124,13 @@ describe("createRegionAction", () => {
     );
   });
 
+  it("nome repetido no estado (PT409 region_name_taken) → erro=name_taken", async () => {
+    answer = { data: null, error: { code: "PT409", message: "region_name_taken" } };
+    expect(await redirectOf(() => createRegionAction(form({ estado: STATE, nome: "Região nova" })))).toBe(
+      `/coordenacao/regioes?estado=${STATE}&erro=name_taken`,
+    );
+  });
+
   it("pedido sem estado → URL válida com erro=failed, sem chamar o banco", async () => {
     const url = await redirectOf(() => createRegionAction(form({ nome: "Região nova" })));
     expect(url).toBe("/coordenacao/regioes?erro=failed");

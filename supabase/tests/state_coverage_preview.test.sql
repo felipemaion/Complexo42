@@ -1,4 +1,6 @@
--- Prévia do mapa do estado (#555): a prévia conta quem muda sem gravar, e o resumo dela é o mesmo do Salvar.
+-- Prévia do mapa do estado (#555): a prévia conta quem muda sem gravar, e o resumo dela é o mesmo do Salvar, menos
+-- `region_members`, que só a prévia calcula (#536: no Salvar ele varreria a UF inteira à toa). `moved_teams` (#536) diz
+-- quais equipes mudam de região, de onde e para onde, nos dois.
 -- O cenário passa por todos os caminhos da realocação: troca de áreas entre duas regiões, quem está no estado, região
 -- esvaziada (volta ao estado, `members_to_state`), região que nunca teve área (fica nela), equipe que muda de região
 -- sozinha e equipe mista com decisão (quem não é coberto pela região escolhida sai da equipe).
@@ -6,7 +8,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(5);
+select plan(8);
 
 -- A cobre Santo André; B, São Bernardo; E, Diadema (vai ser esvaziada); N nunca tem área.
 insert into public.units (type_id, parent_id, slug, name, path)
@@ -87,8 +89,15 @@ select 'save', public.set_state_coverage(r.sp, r.regions, public.state_coverage_
 from req as r;
 reset role;
 
-select is((select summary from result where kind = 'preview'), (select summary from result where kind = 'save'),
-  'a prévia e o Salvar dão o mesmo resumo, campo a campo');
+select is((select summary - 'region_members' from result where kind = 'preview'), (select summary from result where kind = 'save'),
+  'a prévia e o Salvar dão o mesmo resumo, campo a campo, fora region_members');
+select ok((select summary ? 'region_members' from result where kind = 'preview'), 'a prévia traz region_members');
+select ok((select not summary ? 'region_members' from result where kind = 'save'), 'o Salvar não calcula region_members');
+select is(
+  (select jsonb_agg(e order by e ->> 'team') from result, jsonb_array_elements(summary -> 'moved_teams') as e where kind = 'save'),
+  (select jsonb_agg(jsonb_build_object('team', u.id, 'from', pg_temp.unit('pv555a'), 'to', pg_temp.unit('pv555b')) order by u.id::text)
+   from public.units u where u.slug in ('pv555t', 'pv555m')),
+  'moved_teams: T (sozinha) e M (pela decisão) saem de A para B');
 select is((select jsonb_build_object('members_moved', summary -> 'members_moved', 'members_to_state', summary -> 'members_to_state',
                                      'teams_moved', summary -> 'teams_moved')
            from result where kind = 'save'),
