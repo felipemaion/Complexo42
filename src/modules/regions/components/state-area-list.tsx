@@ -38,7 +38,7 @@ type Props = Readonly<{
 
 const SWATCH = "inline-block h-3.5 w-3.5 shrink-0 rounded-full border border-line";
 /** No celular, o foco e a rolagem não param embaixo das barras fixas: o pincel no alto e a prévia embaixo. */
-const STICKY_MARGIN = "max-lg:scroll-mt-20 max-lg:scroll-mb-44";
+const STICKY_MARGIN = "max-lg:scroll-mt-28 max-lg:scroll-mb-44";
 const CHIP = `inline-flex min-h-target items-center gap-2 rounded-full border-2 px-3 py-1 text-base disabled:opacity-60 ${STICKY_MARGIN}`;
 const fill = (text: string, count: number | string) => text.replace("{count}", String(count));
 
