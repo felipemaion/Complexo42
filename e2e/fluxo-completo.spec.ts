@@ -184,7 +184,7 @@ test("pessoa autorizada: link mágico → perfil → casa → contato → meus d
   await expect(whatsapp.getByRole("button", { name: "Minha equipe e minha casa", exact: true })).toHaveAttribute("aria-pressed", "true");
 
   // Baixar meus dados (#20): o arquivo tem tudo o que ela fez acima, decifrado.
-  await page.goto("/conta/termo");
+  await page.goto("/conta");
   const [file] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Baixar meus dados" }).click()]);
   const chunks: Buffer[] = [];
   for await (const chunk of await file.createReadStream()) chunks.push(chunk as Buffer);
