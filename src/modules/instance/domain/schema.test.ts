@@ -611,6 +611,7 @@ const valid = {
         saved: "t",
         previewTitle: "t",
         livesInArea: "t",
+        otherRegions: "t",
         membersMoved: "t",
         membersToState: "t",
         teamsMoved: "t",

@@ -31,7 +31,7 @@ export {
   type Place,
   type TeamDecisions,
 } from "./domain/coverage";
-export { listDistricts, readRegionArea, runCoverage, type RegionArea } from "./server/coverage";
+export { listDistricts, readAreaOwners, readRegionArea, runCoverage, type RegionArea } from "./server/coverage";
 export { RegionCoverageForm, type RegionCoverageText } from "./components/region-coverage-form";
 export {
   parseStateCoverageRequest,
