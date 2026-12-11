@@ -19,6 +19,8 @@ const code = z.number().int().positive();
 export const coverageSummarySchema = z.object({
   areas: z.number().int(),
   members_moved: z.number().int(),
+  /** Dos que mudam, quantos voltam para a unidade do estado (área sem região, ou região esvaziada, #541). */
+  members_to_state: z.number().int(),
   teams_moved: z.number().int(),
   mixed_teams: z.array(
     z.object({ team: z.string(), decision_required: z.boolean(), decided: z.string().optional(), targets: z.array(z.string()) }),

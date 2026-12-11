@@ -202,7 +202,7 @@ export function RegionCoverageForm({ regionId, municipalities, initial, coveredD
       {summary && (
         <section className="flex flex-col gap-3" aria-label={isPreview ? text.previewTitle : text.saved}>
           {isPreview && <h4 className="text-lg font-bold">{text.previewTitle}</h4>}
-          <p>{`${text.membersMoved}: ${summary.summary.members_moved} · ${text.teamsMoved}: ${summary.summary.teams_moved}`}</p>
+          <p>{`${text.membersMoved}: ${summary.summary.members_moved} (${text.membersToState}: ${summary.summary.members_to_state}) · ${text.teamsMoved}: ${summary.summary.teams_moved}`}</p>
           <h5 className="font-bold">{text.livesInArea}</h5>
           <ul aria-label={text.livesInArea}>
             {summary.summary.region_members.map((row) => (
