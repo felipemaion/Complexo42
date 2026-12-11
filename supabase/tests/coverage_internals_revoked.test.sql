@@ -18,6 +18,7 @@ insert into internals values
   ('app.coverage_region_of(uuid)'),
   ('app.coverage_state_of(uuid)'),
   ('app.state_coverage_version_of(character)'),
+  ('app.coverage_max_areas()'),
   ('app.mark_coverage_first_set()'),
   ('app.tg_unit_coverage_check()'),
   ('app.tg_units_archive_with_coverage()');
