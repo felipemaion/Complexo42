@@ -1,0 +1,180 @@
+/**
+ * Mapa do estado (#541): várias regiões pintadas na mesma sessão e gravadas de uma vez por `set_state_coverage`.
+ * Funções puras: o pincel (município inteiro ou distrito), o pedido único, a chave da prévia e as cores do mapa.
+ * **Quem decide é o banco (R15):** escopo, área do estado, área repetida e as decisões das equipes mistas.
+ */
+import { z } from "zod";
+import { coverageErrorOf, coverageSummarySchema, type CoverageError, type TeamDecisions } from "./coverage";
+
+/** Área pintada → região. A chave diz o tipo: `m:<município>` ou `d:<distrito>`; sem chave, a área fica com o estado. */
+export type Paint = Readonly<Record<string, string>>;
+/** O pincel: uma região, ou nulo para o Apagar. */
+export type Brush = string | null;
+export type RegionCoverage = { id: string; municipalities: readonly number[]; districts: readonly number[] };
+export type MunicipalityPaint = { kind: "region"; region: string } | { kind: "split" } | { kind: "none" };
+
+/** Capital de cada estado que tem mapa: ela se divide por distrito no zoom (IBGE; só SP tem mapa por enquanto). */
+export const STATE_CAPITALS: Readonly<Record<string, number>> = { SP: 3550308 };
+
+/**
+ * Uma cor por região, na ordem da lista, voltando ao começo depois da última. Escolhidas para se distinguirem entre si
+ * e do fundo escuro do tema (#540); o município dividido por distrito fica com `SPLIT_FILL`.
+ */
+export const REGION_COLORS = ["#4e9af1", "#f2a900", "#3fb68b", "#e0637a", "#a78bfa", "#f97316", "#22d3ee", "#cddc39"] as const;
+/** Município dividido entre regiões por distrito: a cor de cada parte só aparece no zoom da capital. */
+export const SPLIT_FILL = "#8a94a6";
+
+const MUNICIPALITY = "m:";
+const DISTRICT = "d:";
+/** O código do distrito começa pelo do município (sete dígitos + dois). */
+const DISTRICT_SUFFIX = 100;
+
+export const municipalityKey = (code: number): string => `${MUNICIPALITY}${code}`;
+export const districtKey = (code: number): string => `${DISTRICT}${code}`;
+const municipalityOf = (district: number) => Math.floor(district / DISTRICT_SUFFIX);
+const codeOf = (key: string) => Number(key.slice(MUNICIPALITY.length));
+const isDistrictOf = (key: string, municipality: number) => key.startsWith(DISTRICT) && municipalityOf(codeOf(key)) === municipality;
+
+export function paintFromCoverage(regions: readonly RegionCoverage[]): Paint {
+  const paint: Record<string, string> = {};
+  for (const region of regions) {
+    for (const code of region.municipalities) paint[municipalityKey(code)] = region.id;
+    for (const code of region.districts) paint[districtKey(code)] = region.id;
+  }
+  return paint;
+}
+
+/** Pinta uma área; a mesma cor de novo, ou o Apagar, tira a região. */
+function toggle(paint: Record<string, string>, key: string, brush: Brush): void {
+  if (brush === null || paint[key] === brush) delete paint[key];
+  else paint[key] = brush;
+}
+
+function withoutDistrictsOf(paint: Paint, municipality: number): Record<string, string> {
+  return Object.fromEntries(Object.entries(paint).filter(([key]) => !isDistrictOf(key, municipality)));
+}
+
+/** O município inteiro com o pincel; pintar o município desfaz a divisão por distrito. */
+export function paintMunicipality(paint: Paint, code: number, brush: Brush): Paint {
+  const next = withoutDistrictsOf(paint, code);
+  toggle(next, municipalityKey(code), brush);
+  return next;
+}
+
+/** Um distrito. Se a cidade estava inteira numa região, os outros distritos ficam com ela (`siblings`: todos). */
+export function paintDistrict(paint: Paint, code: number, brush: Brush, siblings: readonly number[]): Paint {
+  const next = { ...paint };
+  const whole = municipalityKey(municipalityOf(code));
+  const region = next[whole];
+  if (region !== undefined) {
+    delete next[whole];
+    for (const sibling of siblings) next[districtKey(sibling)] = region;
+  }
+  toggle(next, districtKey(code), brush);
+  return next;
+}
+
+/** "Pintar a capital inteira": sem alternar; com o Apagar, a cidade toda volta para o estado. */
+export function paintWholeMunicipality(paint: Paint, code: number, brush: Brush): Paint {
+  const next = withoutDistrictsOf(paint, code);
+  if (brush === null) delete next[municipalityKey(code)];
+  else next[municipalityKey(code)] = brush;
+  return next;
+}
+
+export function municipalityPaint(paint: Paint, code: number): MunicipalityPaint {
+  const region = paint[municipalityKey(code)];
+  if (region !== undefined) return { kind: "region", region };
+  return Object.keys(paint).some((key) => isDistrictOf(key, code)) ? { kind: "split" } : { kind: "none" };
+}
+
+/** O `p_regions` do pedido: toda região do estado, inclusive a que ficou sem área (assim ela perde as que tinha). */
+export function stateCoverageRegions(
+  regionIds: readonly string[],
+  paint: Paint,
+): Record<string, { municipalities: number[]; districts: number[] }> {
+  const regions = Object.fromEntries(regionIds.map((id) => [id, { municipalities: [] as number[], districts: [] as number[] }]));
+  for (const [key, region] of Object.entries(paint)) {
+    const target = regions[region];
+    if (!target) continue;
+    (key.startsWith(MUNICIPALITY) ? target.municipalities : target.districts).push(codeOf(key));
+  }
+  return regions;
+}
+
+const byKey = ([a]: [string, unknown], [b]: [string, unknown]) => (a < b ? -1 : a > b ? 1 : 0);
+
+/** A identidade do pedido (pintura e decisões), sem depender da ordem: o Salvar só vale para o pedido da última prévia. */
+export function stateRequestKey(paint: Paint, decisions: TeamDecisions = {}): string {
+  return JSON.stringify([Object.entries(paint).sort(byKey), Object.entries(decisions).sort(byKey)]);
+}
+
+/** Há o que gravar: alguma área trocou de região ou alguma equipe mista recebeu decisão. */
+export function paintChanged(initial: Paint, current: Paint, decisions: TeamDecisions = {}): boolean {
+  return stateRequestKey(initial) !== stateRequestKey(current) || Object.keys(decisions).length > 0;
+}
+
+export function regionColors(regionIds: readonly string[]): Record<string, string> {
+  return Object.fromEntries(regionIds.map((id, index) => [id, REGION_COLORS[index % REGION_COLORS.length]]));
+}
+
+/**
+ * As regras de cor do mapa, uma por cor, para o `<style>` do cliente: o SVG vem pronto do servidor e só a cor muda.
+ * Os seletores usam só códigos numéricos e cores da paleta, nunca texto de fora.
+ */
+export function mapFillRules(paint: Paint, colors: Readonly<Record<string, string>>, scope: string): string {
+  const groups = new Map<string, number[]>();
+  const add = (fill: string, code: number) => groups.set(fill, [...(groups.get(fill) ?? []), code]);
+  const split = new Set<number>();
+  for (const [key, region] of Object.entries(paint)) {
+    const fill = colors[region];
+    if (fill === undefined) continue;
+    add(fill, codeOf(key));
+    if (key.startsWith(DISTRICT)) split.add(municipalityOf(codeOf(key)));
+  }
+  for (const code of split) add(SPLIT_FILL, code);
+  return [...groups].map(([fill, codes]) => `${codes.map((code) => `${scope} [data-code="${code}"]`).join(",")}{fill:${fill}}`).join("\n");
+}
+
+const uuid = z.uuid();
+const code = z.number().int().positive();
+const unique = (codes: readonly number[]) => [...new Set(codes)];
+
+const requestSchema = z.strictObject({
+  stateId: uuid,
+  regions: z
+    .record(uuid, z.strictObject({ municipalities: z.array(code), districts: z.array(code) }))
+    .refine((regions) => Object.keys(regions).length > 0),
+  decisions: z.record(uuid, uuid),
+});
+export type StateCoverageRequest = z.infer<typeof requestSchema>;
+
+/** O pedido vem do navegador: só ids e códigos, sem repetição. Formato estranho ou pedido sem região → failed. */
+export function parseStateCoverageRequest(
+  raw: unknown,
+): { ok: true; request: StateCoverageRequest } | { ok: false; error: CoverageError } {
+  const parsed = requestSchema.safeParse(raw);
+  if (!parsed.success) return { ok: false, error: "failed" };
+  const regions = Object.fromEntries(
+    Object.entries(parsed.data.regions).map(([id, areas]) => [
+      id,
+      { municipalities: unique(areas.municipalities), districts: unique(areas.districts) },
+    ]),
+  );
+  return { ok: true, request: { ...parsed.data, regions } };
+}
+
+/** As recusas próprias do pedido do estado (área repetida, região de fora); o resto como em `set_region_coverage`. */
+export function stateCoverageErrorOf(error: { code?: unknown; message?: unknown }): CoverageError {
+  const isStateRefusal = error.message === "coverage_area_duplicated" || error.message === "coverage_unit_invalid";
+  if (error.code === "PT422" && isStateRefusal) return "invalid_area";
+  return coverageErrorOf(error);
+}
+
+export const stateCoverageSummarySchema = coverageSummarySchema
+  .omit({ areas: true })
+  .extend({ regions: z.array(z.object({ unit: z.string(), areas: z.number().int() })) });
+export type StateCoverageSummary = z.infer<typeof stateCoverageSummarySchema>;
+export type StateCoverageResult =
+  | { ok: true; summary: StateCoverageSummary; teams: Record<string, string> }
+  | { ok: false; error: CoverageError };
