@@ -2,19 +2,24 @@
 // título e rota. Só conforto (R15): esconder ou mostrar uma tela não protege nada; cada tela continua
 // perguntando ao banco (`app.can_*`). Regra pura: as linhas lidas e os rótulos entram por parâmetro.
 import { lookupOwn } from "@/lib/lookup-own";
-import { fillText } from "@/modules/access";
 
 /** O tipo de tela. A ordem é a da lista: do escopo maior para o menor. */
 export const coordinationScopeKinds = ["national", "state", "region", "monitoring", "house"] as const;
 export type CoordinationScopeKind = (typeof coordinationScopeKinds)[number];
 
-/** Um papel de `role_assignments`, com a unidade dele (`unit_types.key` em `typeKey`). */
+/** Um papel de `role_assignments`, com a unidade dele (`unit_types.key` em `typeKey`; arquivada: `units.status`). */
 export type RoleAssignmentRow = {
   readonly id: string;
   readonly role: string;
   readonly houseKey: string | null;
   readonly revokedAt: string | null;
-  readonly unit: { readonly id: string; readonly name: string; readonly typeKey: string; readonly stateCode: string | null };
+  readonly unit: {
+    readonly id: string;
+    readonly name: string;
+    readonly typeKey: string;
+    readonly stateCode: string | null;
+    readonly isArchived: boolean;
+  };
 };
 
 /** Uma delegação do questionário (`questionnaire_data_grants`), amarrada ao papel de gestor (ADR 0014). */
@@ -42,6 +47,11 @@ export type CoordinationScopeInput = {
 };
 
 const BASE = "/coordenacao";
+
+/** Troca `{chave}` pelos valores. Local para o domínio não puxar o index de outro módulo (que tem código do servidor). */
+function fillText(template: string, values: Readonly<Record<string, string>>): string {
+  return Object.entries(values).reduce((text, [key, value]) => text.replaceAll(`{${key}}`, value), template);
+}
 
 /** Tipos de unidade com tela de gestor (`unit_types.key`, migration da estrutura da instância). */
 const managerKindOfUnitType: Readonly<Record<string, CoordinationScopeKind>> = {
@@ -90,7 +100,7 @@ function scopeOf(row: RoleAssignmentRow, input: CoordinationScopeInput): Draft |
 export function coordinationScopes(input: CoordinationScopeInput): CoordinationScope[] {
   const delegated = new Set(input.grants.filter((grant) => grant.revokedAt === null).map((grant) => grant.roleAssignmentId));
   const scopes = input.assignments
-    .filter((row) => row.revokedAt === null)
+    .filter((row) => row.revokedAt === null && !row.unit.isArchived)
     .flatMap((row) => {
       const draft = scopeOf(row, input);
       return draft ? [{ ...draft, hasQuestionnaireDelegation: delegated.has(row.id) }] : [];
