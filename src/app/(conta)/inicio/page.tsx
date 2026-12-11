@@ -4,18 +4,20 @@ import { redirect } from "next/navigation";
 import { instance } from "@config/instance";
 import { coordinationViewDeps, NewsSection, OwnHouse, readMemberTotems, readNewsFeed, readOwnHouseCard, sessionHouseClient } from "@/modules/houses";
 import { totemName } from "@/modules/questionnaire";
+import { readMyTasks, readMyTeams, teamDigest } from "@/modules/team-work";
 import { log } from "@/server/log";
 import { firstName, loadOwnProfile, needsFullNameNotice, SocialLinkList } from "@/modules/profiles";
 import { PROFILE_PATH } from "@/server/auth/routes";
 import { requireUserClient } from "@/server/auth/session";
 import { buttonClass, cardClass, noticeClass, PageShell } from "@/modules/ui";
+import { HomeTeams } from "./teams";
 
 export const metadata: Metadata = { title: instance.auth.signedInTitle };
 
 type Props = { searchParams: Promise<Record<string, string | string[] | undefined>> };
 
-// Página inicial de quem entrou (#9): o dia a dia. A configuração da conta fica na aba Conta, e Tarefas, Casa e
-// Coordenação têm aba própria (#540): aqui ficam só os atalhos sem aba. Sem perfil ainda, vai direto para o
+// Página inicial de quem entrou (#9): o dia a dia, com as equipes e as tarefas abertas primeiro (#540). A configuração
+// da conta fica na aba Conta, e Tarefas, Casa e Coordenação têm aba própria: aqui ficam só os atalhos sem aba. Sem perfil ainda, vai direto para o
 // formulário (#12). O e-mail mascarado fica só no cabeçalho.
 export default async function SignedInHome({ searchParams }: Props) {
   // A página também confere (o layout e a página renderizam em paralelo); `cache` evita repetir.
@@ -28,7 +30,11 @@ export default async function SignedInHome({ searchParams }: Props) {
   const deps = coordinationViewDeps();
   const houseClient = await sessionHouseClient();
   // Novidades (#307): as publicadas para o nível da pessoa e o cartão da janela de troca, quando aberta.
-  const newsFeed = houseClient ? await readNewsFeed(houseClient) : [];
+  const [newsFeed, myTasks, myTeams] = houseClient
+    ? await Promise.all([readNewsFeed(houseClient), readMyTasks(houseClient, user.id), readMyTeams(houseClient, user.id)])
+    : [[], null, null];
+  // Sem a leitura das tarefas ou das equipes, o bloco avisa a falha em vez de dizer que não há equipe.
+  const teams = myTasks && myTeams ? teamDigest(myTeams, myTasks) : null;
   const houseCard = houseClient && await readOwnHouseCard(houseClient, user.id, { crypto: deps.crypto, questionnaire: deps.questionnaire, houseIds: instance.houses.map((house) => house.id) });
   // O totem da própria pessoa (#303): lido pela função do banco e decifrado aqui, no servidor. Se falhar, a página abre sem a medalha.
   const totemCode = houseCard && houseCard.kind === "house" && houseClient
@@ -58,6 +64,7 @@ export default async function SignedInHome({ searchParams }: Props) {
           {instance.profile.completeNameNotice}
         </p>
       )}
+      <HomeTeams teams={teams} />
       <NewsSection entries={newsFeed} text={instance.news} />
       {/* No computador, a casa à esquerda e as ações à direita (#324); no celular, uma coluna. */}
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_22rem] lg:items-start">

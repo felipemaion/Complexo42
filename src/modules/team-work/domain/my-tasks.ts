@@ -36,3 +36,18 @@ export function teamActions(task: TaskView & { createdBy: string | null }, me: s
   if (task.status === "delivered") return task.assigneeId === me ? ["due", "cancel"] : ["approve", "return", "due", "cancel"];
   return ["reassign", "due", "cancel"];
 }
+
+export type TeamDigest<T> = { id: string; name: string; openCount: number; next: T[] };
+
+/**
+ * O resumo do Início (#540): cada equipe da pessoa com as tarefas abertas dela ali (a fazer ou fazendo), a contagem e
+ * as `max` mais próximas pelo prazo. A entregue espera a aprovação e já não é trabalho da pessoa.
+ */
+export function teamDigest<T extends TaskView & { teamId: string }>(teams: readonly { id: string; name: string }[], tasks: readonly T[], max = 3): TeamDigest<T>[] {
+  return teams.map((team) => {
+    const open = tasks
+      .filter((t) => t.teamId === team.id && (t.status === "todo" || t.status === "doing"))
+      .toSorted((a, b) => a.dueOn.localeCompare(b.dueOn));
+    return { id: team.id, name: team.name, openCount: open.length, next: open.slice(0, max) };
+  });
+}

@@ -918,6 +918,11 @@ export const instance = parseInstanceConfig({
     mineEmpty: "Você não tem tarefas agora.",
     teamsTitle: "Minhas equipes",
     teamsEmpty: "Você ainda não está em uma equipe.",
+    // Resumo do Início (#540): as tarefas abertas da pessoa em cada equipe.
+    homeOpen: "{count} tarefas abertas com você",
+    homeOpenOne: "1 tarefa aberta com você",
+    homeNoneOpen: "Nenhuma tarefa aberta com você nesta equipe.",
+    homeMore: "Ver as {count} tarefas na equipe",
     teamLink: "Missões e tarefas",
     missionsTitle: "Missões",
     missionsEmpty: "Nenhuma missão ainda.",

@@ -432,3 +432,36 @@ async function missionId(teamId: string): Promise<string> {
   const [row] = await (await admin(`/rest/v1/team_missions?unit_id=eq.${teamId}&select=id`)).json();
   return row.id;
 }
+
+test("o Início mostra as equipes com as tarefas abertas e leva à tarefa em um clique; sem equipe, uma frase (#540)", async ({ browser }) => {
+  test.setTimeout(180_000);
+  const root = await createPerson("raiz-inicio");
+  await makeManager(root.id, "br");
+  const ana = await createPerson("ana-inicio", PARENT_PATH);
+  const sozinha = await createPerson("sozinha-inicio", PARENT_PATH);
+  const name = `Equipe do início ${Date.now()}`;
+  const teamId = (await (await rpcAs(root, "create_team", { p_parent: await unitId(PARENT_PATH), p_name: name })).json()) as string;
+  expect((await rpcAs(root, "add_team_members", { p_team: teamId, p_profiles: [ana.id] })).ok).toBe(true);
+  const missionUuid = (await (await rpcAs(root, "create_team_mission", { p_team: teamId, p_title: "Feira", p_description: null, p_owner: root.id, p_due: "2027-04-10" })).json()) as string;
+  for (const [title, due] of [["Montar a banca", "2027-04-03"], ["Trazer as mesas", "2027-04-01"], ["Fazer os cartazes", "2027-04-05"], ["Guardar o troco", "2027-04-08"]]) {
+    expect((await rpcAs(root, "create_team_task", { p_mission: missionUuid, p_title: title, p_description: null, p_assignee: ana.id, p_due: due })).ok).toBe(true);
+  }
+
+  const page = await session(browser, ana);
+  await page.goto("/inicio");
+  const block = page.getByTestId("home-teams");
+  await expect(block.getByRole("heading", { name })).toBeVisible();
+  await expect(block).toContainText("4 tarefas abertas com você");
+  // As três mais próximas pelo prazo; a quarta fica no link da equipe.
+  await expect(block.getByTestId("home-task")).toHaveText([/Trazer as mesas/, /Montar a banca/, /Fazer os cartazes/]);
+  await expect(block.getByRole("link", { name: "Ver as 4 tarefas na equipe" })).toBeVisible();
+  await expectAccessible(page, "início com equipe");
+  await block.getByRole("link", { name: "Trazer as mesas" }).click();
+  await expect(page).toHaveURL(new RegExp(`/tarefas/equipes/${teamId}$`));
+  await expect(task(page, "Trazer as mesas")).toBeVisible();
+
+  const alone = await session(browser, sozinha);
+  await alone.goto("/inicio");
+  await expect(alone.getByTestId("home-teams")).toContainText("Você ainda não está em uma equipe.");
+  await expect(alone.getByTestId("home-teams").getByRole("link")).toHaveCount(0);
+});

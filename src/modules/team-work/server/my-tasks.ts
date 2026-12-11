@@ -12,16 +12,17 @@ const rows = z.array(
     assignee_id: z.string().nullable(),
     assigned_by: z.string().nullable(),
     due_on: z.string(),
+    unit_id: z.string(),
     mission: z.object({ title: z.string(), due_on: z.string() }),
   }),
 );
 
-export type MyTask = TaskView & { title: string; missionTitle: string; missionDueOn: string };
+export type MyTask = TaskView & { teamId: string; title: string; missionTitle: string; missionDueOn: string };
 
 export async function readMyTasks(client: HouseClient, userId: string): Promise<MyTask[] | null> {
   const { data, error } = await client
     .from("team_tasks")
-    .select("id,title,status,assignee_id,assigned_by,due_on,mission:team_missions!inner(title,due_on)")
+    .select("id,title,status,assignee_id,assigned_by,due_on,unit_id,mission:team_missions!inner(title,due_on)")
     .eq("assignee_id", userId)
     .neq("status", "cancelled")
     .order("due_on", { ascending: true })
@@ -30,6 +31,6 @@ export async function readMyTasks(client: HouseClient, userId: string): Promise<
   if (!parsed?.success) return null;
   return parsed.data.map((r) => ({
     id: r.id, title: r.title, status: r.status, assigneeId: r.assignee_id, assignedBy: r.assigned_by,
-    dueOn: r.due_on, missionTitle: r.mission.title, missionDueOn: r.mission.due_on,
+    dueOn: r.due_on, teamId: r.unit_id, missionTitle: r.mission.title, missionDueOn: r.mission.due_on,
   }));
 }
