@@ -6,11 +6,12 @@
 -- - A auditoria grava as regiões que perderam área numa ordem estável (por id da região).
 -- - O pedido leva a versão da cobertura do estado (`state_coverage_version`): base velha é recusada com PT409.
 -- - A auditoria do pedido do estado diz de onde veio cada área, mesmo numa troca entre duas regiões.
+-- - A versão não depende da ordem física das linhas; versão nula é base velha (PT409).
 -- Pessoas e regiões fictícias, só nesta transação.
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(38);
+select plan(44);
 
 -- A e B: regiões de SP. A já cobre Santo André e São Bernardo; B ainda não tem área. Z: região de MG.
 insert into public.units (type_id, parent_id, slug, name, path)
@@ -307,6 +308,51 @@ select is(public.set_state_coverage((select sp from ids),
   current_setting('test.v1'), 'o resumo traz a versão da base depois da chamada (a tela a usa no próximo Salvar)');
 select is(pg_temp.v(), current_setting('test.v1'), 'um pedido que não muda nada não muda a versão');
 reset role;
+
+-- ---------------------------------------------------------------------------------------
+-- 8. A versão é estável e não aceita pedido sem versão
+-- ---------------------------------------------------------------------------------------
+-- As mesmas linhas de SP, apagadas e reinseridas na ordem inversa (outro id e outra ordem física): a mesma versão.
+select set_config('test.v2', app.state_coverage_version_of('SP'), true);
+create temp table sp_coverage as
+select c.unit_id, c.municipality_code, c.district_code
+from public.unit_coverage as c join public.municipalities as m on m.code = c.municipality_code
+where m.state_code = 'SP';
+select ok((select count(*) from sp_coverage) > 1, 'SP tem mais de uma área para reordenar');
+delete from public.unit_coverage as c using public.municipalities as m
+where m.code = c.municipality_code and m.state_code = 'SP';
+insert into public.unit_coverage (unit_id, municipality_code, district_code)
+select unit_id, municipality_code, district_code from sp_coverage
+order by municipality_code desc, district_code desc nulls last, unit_id desc;
+select is(app.state_coverage_version_of('SP'), current_setting('test.v2'),
+  'as mesmas linhas reinseridas em outra ordem dão a mesma versão');
+
+set local role authenticated;
+select pg_temp.login('spm');
+select throws_ok(
+  format($$ select public.set_state_coverage(%L, %L, null) $$, (select sp from ids),
+         jsonb_build_object((select b from ids)::text, jsonb_build_object('municipalities', jsonb_build_array(3534401)))),
+  'PT409', 'coverage_stale', 'Salvar sem versão (nula): recusado como base velha');
+select throws_ok(
+  format($$ select public.set_state_coverage(%L, %L, null, '{}', true) $$, (select sp from ids),
+         jsonb_build_object((select b from ids)::text, jsonb_build_object('municipalities', jsonb_build_array(3534401)))),
+  'PT409', 'coverage_stale', 'a prévia sem versão (nula) também');
+reset role;
+
+-- A mesma área repetida na lista de uma região conta uma vez no "de onde veio" (Osasco sai de B para A).
+create temp table audit_mark3 as select coalesce(max(id), 0) as id from public.audit_log;
+set local role authenticated;
+select pg_temp.login('spm');
+select lives_ok(
+  format($$ select public.set_state_coverage(%L, %L, pg_temp.v()) $$, (select sp from ids),
+         jsonb_build_object((select a from ids)::text, jsonb_build_object('municipalities', jsonb_build_array(3534401, 3534401)))),
+  'A pede Osasco duas vezes na mesma lista');
+reset role;
+select is(
+  array(select from_unit_id::text || '>' || to_unit_id::text || ':' || item_count from public.audit_log
+        where id > (select id from audit_mark3) and event = 'region_coverage_changed' and from_unit_id is not null),
+  array[(select b from ids)::text || '>' || (select a from ids)::text || ':1'],
+  'área repetida no pedido: um evento, com uma área');
 
 select * from finish();
 rollback;
