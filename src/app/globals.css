@@ -5,60 +5,36 @@
  * só aqui. Componentes usam as classes geradas (bg-surface, text-ink, rounded-control, max-w-form…),
  * nunca cor ou fonte fixa (tests/design-tokens.test.ts confere).
  *
- * As cores da marca vêm de config/instance.ts (R17): o layout raiz grava --brand-primary e
- * --brand-secondary no <html>. Os neutros e os de estado valem para qualquer instância. Claro e
- * escuro seguem o sistema; todo texto passa de 4,5:1 e bordas de campo e foco de 3:1 (WCAG 2.2 AA).
+ * Tema "Cinema" (preto e dourado, escolhido em 20/11 e trazido para a main na #540): só escuro, para
+ * qualquer aparelho. As cores da marca vêm de config/ (R17): o layout raiz grava --brand-primary e
+ * --brand-secondary no <html>. Todo texto passa de 4,5:1 e bordas de campo e foco de 3:1 (WCAG 2.2 AA).
  */
 :root {
-  color-scheme: light dark;
-  --brand-primary: #1f4e79;
-  --brand-secondary: #f2a900;
+  color-scheme: dark;
+  --brand-primary: #d4a537;
+  --brand-secondary: #f2c14e;
 
-  --c-canvas: #f4f6f9;
-  --c-surface: #ffffff;
-  --c-soft: #e9edf2;
-  --c-ink: #141922;
-  --c-ink-muted: #4a5464;
-  --c-line: #d3d9e1;
-  --c-field: #6b7584;
+  --c-canvas: #0b0d12;
+  --c-surface: #12151c;
+  --c-soft: #1d222d;
+  --c-ink: #f2efe6;
+  --c-ink-muted: #b3ad9e;
+  --c-line: #2a2f3a;
+  --c-field: #7d8494;
   --c-primary: var(--brand-primary);
-  --c-on-primary: #ffffff;
-  /* Tons da marca para traço e texto sobre o fundo (círculos da escala, polos do gráfico): no claro, a
-     secundária escurecida chega a 4,5:1; no escuro, a primária clareada. */
+  --c-on-primary: #0b0d12;
+  /* Tons da marca para traço e texto sobre o fundo (links, círculos da escala, polos do gráfico). */
   --c-primary-ink: var(--brand-primary);
-  --c-secondary-ink: color-mix(in oklab, var(--brand-secondary) 65%, black);
+  --c-secondary-ink: var(--brand-secondary);
   --c-link: var(--c-primary-ink);
-  --c-focus: var(--brand-primary);
+  --c-focus: var(--brand-secondary);
 
-  --c-danger: #a4251c;
-  --c-danger-soft: #fdecea;
-  --c-success: #1c6236;
-  --c-success-soft: #e6f3ea;
-  --c-warning: #6e4a00;
-  --c-warning-soft: #fff3d1;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --c-canvas: #0e1116;
-    --c-surface: #161a21;
-    --c-soft: #1f252e;
-    --c-ink: #eef1f5;
-    --c-ink-muted: #aab3c1;
-    --c-line: #2d3440;
-    --c-field: #7f8898;
-    /* A marca escura não contrasta com o fundo escuro: links, foco e traços usam um tom claro dela. */
-    --c-primary-ink: color-mix(in oklab, var(--brand-primary) 40%, white);
-    --c-secondary-ink: var(--brand-secondary);
-    --c-focus: var(--brand-secondary);
-
-    --c-danger: #ff9b92;
-    --c-danger-soft: #2c1513;
-    --c-success: #6fd69a;
-    --c-success-soft: #10261a;
-    --c-warning: #f5c860;
-    --c-warning-soft: #2a2310;
-  }
+  --c-danger: #ff8a80;
+  --c-danger-soft: #2a1416;
+  --c-success: #5fd494;
+  --c-success-soft: #11291b;
+  --c-warning: #f2c14e;
+  --c-warning-soft: #2a2412;
 }
 
 @theme inline {
@@ -84,9 +60,10 @@
 }
 
 @theme {
-  /* Fontes: trocar aqui troca o app inteiro. Hoje, a do sistema (zero download, zero custo). */
-  --font-sans: ui-sans-serif, system-ui, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-  --font-display: var(--font-sans);
+  /* Fontes: trocar aqui troca o app inteiro. Servidas pelo próprio app (next/font, layout raiz), sem custo.
+     Corpo: Atkinson Hyperlegible Next (leitura com baixa visão). Títulos: Archivo estreita em caixa alta. */
+  --font-sans: var(--font-body), ui-sans-serif, system-ui, "Segoe UI", Roboto, Arial, sans-serif;
+  --font-display: var(--font-title), var(--font-sans);
 
   /* Larguras por tipo de página (PageShell): formulário e texto, conteúdo, painel/lista e o site. */
   --container-form: 40rem;
@@ -121,9 +98,21 @@
   h1,
   h2,
   h3 {
-    @apply font-display;
     text-wrap: balance;
     line-height: 1.2;
+  }
+
+  /* Assinatura "Cinema" (#540): o título da página e o nome do app em Archivo estreita, caixa alta. O
+     arquivo da letra só tem caixa alta, peso 700–900 e largura 62–90% (layout raiz); fora disso, cai na
+     letra do corpo. */
+  h1,
+  .font-display {
+    font-family: var(--font-display);
+    font-weight: 800;
+    font-stretch: 70%;
+    text-transform: uppercase;
+    letter-spacing: -0.005em;
+    line-height: 1.05;
   }
 
   a {

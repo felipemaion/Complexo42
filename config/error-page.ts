@@ -1,6 +1,7 @@
 // Textos e cores das páginas de erro (#429, R17). Ficam à parte porque as fronteiras de erro rodam no navegador, e a
 // `global-error` precisa deles mesmo quando o layout raiz falhou: este arquivo não pode importar nada.
-export const brandColors = { primary: "#1f4e79", secondary: "#f2a900" };
+// Tema Cinema (#540): dourado sobre preto.
+export const brandColors = { primary: "#d4a537", secondary: "#f2c14e" };
 
 /** `{code}` é o código do erro, para quem for pedir ajuda. */
 export const errorPage = {
