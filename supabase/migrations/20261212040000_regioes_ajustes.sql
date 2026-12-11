@@ -2,7 +2,7 @@
 --
 -- 1. `public.create_region`: nome repetido entre as regiões ativas do estado é PT409 `region_name_taken` (comparado por
 --    `app.norm_text`: espaços, caixa e acentos). O NBSP (e os outros espaços sem quebra) vira espaço antes de aparar;
---    os caracteres invisíveis recusados ficam escritos como \uXXXX. A trava do estado passa a `for no key update`
+--    os caracteres de fora do ASCII ficam como escapes E'\uXXXX' no fonte. A trava do estado passa a `for no key update`
 --    (serializa duas criações sem bloquear quem só referencia o estado). Sai o `is_active_member` repetido
 --    (`has_scope_over` já o exige).
 -- 2. `app.write_region_coverage`: município inteiro junto com distrito dele na mesma região é PT422
@@ -25,7 +25,7 @@ as $$
 declare
   caller uuid := (select auth.uid());
   -- NBSP, espaço de algarismo e NBSP estreito contam como espaço.
-  clean text := btrim(regexp_replace(p_name, '[   ]', ' ', 'g'));
+  clean text := btrim(regexp_replace(p_name, E'[\u00A0\u2007\u202F]', ' ', 'g'));
   state_path extensions.ltree;
   region_type uuid;
   new_id uuid;
@@ -40,7 +40,7 @@ begin
   end if;
   -- Controle, hífen suave, larguras zero e marcas de direção, separador de palavra e invisíveis, isolamentos, BOM.
   if clean is null or char_length(clean) not between 2 and 80
-     or clean ~ '[[:cntrl:]­​-‏‪-‮⁠-⁤⁦-⁩﻿]' then
+     or clean ~ E'[[:cntrl:]\u00AD\u200B-\u200F\u202A-\u202E\u2060-\u2064\u2066-\u2069\uFEFF]' then
     raise exception 'region_name_invalid' using errcode = 'PT422';
   end if;
   select t.id into region_type from public.unit_types as t where t.key = 'region';
