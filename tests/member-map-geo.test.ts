@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { moduleSource, rmspCodesFromMigration, stateMunicipalityCodesFromMigration, toSvgPaths, UF_BY_IBGE_CODE } from "../scripts/member-map-geo.mjs";
+import { moduleSource, rmspCodesFromMigration, stateMunicipalityCodesFromMigration, toSvgPaths, UF_BY_IBGE_CODE, ufOfIbgeCode } from "../scripts/member-map-geo.mjs";
 import { states } from "../config/states";
 import { brazilStatesMap } from "../src/modules/member-map/geo/brazil-states";
 import { rmspMap } from "../src/modules/member-map/geo/rmsp";
@@ -94,6 +94,12 @@ describe("funções do gerador", () => {
     const siglas = Object.values(UF_BY_IBGE_CODE);
     expect(new Set(siglas).size).toBe(27);
     expect([...siglas].sort()).toEqual(states.map((s) => s.code).sort());
+  });
+
+  it("o gerador para com erro se uma UF do IBGE não tem sigla no app (#541), em vez de gravar o estado sem código", () => {
+    expect(ufOfIbgeCode(35)).toBe("SP");
+    expect(ufOfIbgeCode(53)).toBe("DF");
+    expect(() => ufOfIbgeCode(99)).toThrow(/UF 99/);
   });
 
   it("acha a RMSP só nas linhas marcadas com 'rmsp'", () => {

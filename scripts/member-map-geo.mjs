@@ -22,6 +22,13 @@ export const UF_BY_IBGE_CODE = Object.freeze({
   50: "MS", 51: "MT", 52: "GO", 53: "DF",
 });
 
+/** A sigla da UF pelo código do IBGE; código sem sigla para o gerador (um estado sem `code` não seria clicável). */
+export function ufOfIbgeCode(code) {
+  const uf = UF_BY_IBGE_CODE[code];
+  if (uf === undefined) throw new Error(`UF ${code} do IBGE sem sigla em UF_BY_IBGE_CODE`);
+  return uf;
+}
+
 /** Todos os anéis [lon, lat] de uma geometria Polygon ou MultiPolygon do GeoJSON. */
 export function rings(geometry) {
   if (geometry.type === "Polygon") return geometry.coordinates;

@@ -18,7 +18,7 @@ import { createHash } from "node:crypto";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { moduleSource, rmspCodesFromMigration, stateMunicipalityCodesFromMigration, toSvgPaths, UF_BY_IBGE_CODE } from "./member-map-geo.mjs";
+import { moduleSource, rmspCodesFromMigration, stateMunicipalityCodesFromMigration, toSvgPaths, ufOfIbgeCode } from "./member-map-geo.mjs";
 
 const SOURCES = {
   spMunicipalities: {
@@ -96,7 +96,7 @@ try {
     ["sp-state.ts", "spStateMap", `IBGE, API de malhas v3 (municípios de SP, qualidade intermediária, simplificada), consultada em ${CONSULTED}`,
       toSvgPaths(spState, { codeOf: (f) => Number(f.properties.codarea) })],
     ["brazil-states.ts", "brazilStatesMap", `IBGE, API de malhas v3 (Brasil por UF, qualidade mínima), consultada em ${CONSULTED}`,
-      { ...brazilPaths, paths: brazilPaths.paths.map((p) => ({ ...p, code: UF_BY_IBGE_CODE[p.code] })) }],
+      { ...brazilPaths, paths: brazilPaths.paths.map((p) => ({ ...p, code: ufOfIbgeCode(p.code) })) }],
   ];
   for (const [file, name, source, { viewBox, paths }] of outputs) {
     const text = moduleSource({ name, source, viewBox, paths });

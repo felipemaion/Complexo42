@@ -76,8 +76,8 @@ async function rows<T>(query: PromiseLike<{ data: unknown; error: unknown }>, sc
   return parsed.data;
 }
 
-/** Nomes decifrados no servidor (R13). Perfil que a RLS não mostra, sem nome ou que não decifra: nulo. */
-async function readNames(client: CoordinationClient, ids: readonly string[], decrypt: Decrypt): Promise<Map<string, string | null>> {
+/** Nomes decifrados no servidor (R13). Perfil que a RLS não mostra, sem nome ou que não decifra: nulo. Também a usa a coordenação estadual (#541). */
+export async function readNames(client: CoordinationClient, ids: readonly string[], decrypt: Decrypt): Promise<Map<string, string | null>> {
   const unique = [...new Set(ids)];
   if (unique.length === 0) return new Map();
   const found = await rows(client.from("profiles").select("id,display_name_enc").in("id", unique), nameRows, "profiles");
