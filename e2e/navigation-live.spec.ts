@@ -1,10 +1,11 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
+import { instance } from "../config/instance";
 import { giveHouse } from "./give-house";
 import { uniqueEmail } from "./unique-email";
 
-// Navegação de volta das páginas logadas (#205). Sem Supabase (o CI) não há o que abrir: todas
-// exigem sessão. Com o Supabase local, pessoa ativa e gestora da raiz abrem cada página por link
-// direto (sem histórico) e voltam ao início só com os links do cabeçalho. Para rodar (stack local
+// Abas e trilha das páginas logadas (#540, antes o "Voltar" do #205). Sem Supabase (o CI sem banco) não
+// há o que abrir: todas exigem sessão. Com o Supabase local, participante e gestora da raiz abrem as
+// páginas por link direto (sem histórico) e andam só com as abas e a trilha do cabeçalho. Para rodar (stack local
 // de pé, `site_url` do supabase/config.toml apontando para a porta do E2E):
 //   E2E_LIVE_SUPABASE_URL=<API_URL> E2E_LIVE_ANON_KEY=<ANON_KEY> \
 //   E2E_LIVE_SERVICE_KEY=<SERVICE_ROLE_KEY do `supabase status`> npm run test:e2e -- e2e/navigation-live.spec.ts
@@ -12,6 +13,7 @@ import { uniqueEmail } from "./unique-email";
 const API = process.env.E2E_LIVE_SUPABASE_URL;
 const SERVICE_KEY = process.env.E2E_LIVE_SERVICE_KEY ?? process.env.E2E_LIVE_SERVICE_ROLE_KEY;
 const LIVE = Boolean(API && process.env.E2E_LIVE_ANON_KEY && SERVICE_KEY);
+const text = instance.auth;
 
 test("sem sessão, as páginas logadas mandam para o login", async ({ page }) => {
   for (const path of ["/casa", "/perfil", "/coordenacao/casas/resultados"]) {
@@ -31,8 +33,8 @@ test.describe("navegação com o Supabase local", () => {
       headers: { apikey: SERVICE_KEY!, Authorization: `Bearer ${SERVICE_KEY}`, "Content-Type": "application/json", ...init.headers },
     });
 
-  /** Gestora da raiz, ativa e com o termo aceito; entra pelo link mágico num navegador novo. */
-  async function signedInManager(browser: import("@playwright/test").Browser) {
+  /** Pessoa ativa, com casa e o termo aceito (gestora da raiz se `isManager`); entra pelo link mágico num navegador novo. */
+  async function signedIn(browser: import("@playwright/test").Browser, { isManager }: { isManager: boolean }) {
     const email = uniqueEmail("nav");
     const user = await (await admin("/auth/v1/admin/users", { method: "POST", body: JSON.stringify({ email, email_confirm: true }) })).json();
     const created = await admin("/rest/v1/profiles", {
@@ -51,9 +53,11 @@ test.describe("navegação com o Supabase local", () => {
     await giveHouse(admin, user.id);
     const consent = await admin("/rest/v1/consent_acceptances", { method: "POST", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ user_id: user.id, version: "v1" }) });
     expect(consent.status).toBe(201);
-    const [unit] = await (await admin("/rest/v1/units?parent_id=is.null&select=id")).json();
-    const role = await admin("/rest/v1/role_assignments", { method: "POST", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ profile_id: user.id, role: "manager", unit_id: unit.id }) });
-    expect(role.status).toBe(201);
+    if (isManager) {
+      const [unit] = await (await admin("/rest/v1/units?parent_id=is.null&select=id")).json();
+      const role = await admin("/rest/v1/role_assignments", { method: "POST", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ profile_id: user.id, role: "manager", unit_id: unit.id }) });
+      expect(role.status).toBe(201);
+    }
     const link = await (await admin("/auth/v1/admin/generate_link", { method: "POST", body: JSON.stringify({ type: "magiclink", email }) })).json();
     const page = await (await browser.newContext()).newPage();
     await page.goto(`/auth/confirmar?token_hash=${link.hashed_token}&type=${link.verification_type}`);
@@ -62,29 +66,40 @@ test.describe("navegação com o Supabase local", () => {
     return page;
   }
 
-  test("de /casa, /perfil e da coordenação dá para voltar ao início, mesmo por link direto", async ({ browser, baseURL }) => {
-    const page = await signedInManager(browser);
+  const tabNames = (page: Page) => page.getByRole("navigation", { name: text.navLabel }).getByRole("link");
+
+  test("participante sem papel: as abas fixas sem a Coordenação, e a aba atual marcada", async ({ browser, baseURL }) => {
+    const page = await signedIn(browser, { isManager: false });
     await expect(page).toHaveURL(`${baseURL}/inicio`);
-    const nav = page.getByRole("navigation", { name: "Navegação da conta" });
-    // Na página inicial há "Início", mas não há "Voltar".
-    await expect(nav.getByRole("link", { name: "Início" })).toBeVisible();
-    await expect(nav.getByRole("link", { name: "Voltar" })).toHaveCount(0);
+    const { home, tasks, house, account } = text.navTabs;
+    await expect(tabNames(page)).toHaveText([home, tasks, house, account]);
+    await expect(tabNames(page).filter({ hasText: home })).toHaveAttribute("aria-current", "page");
 
-    for (const path of ["/casa", "/perfil"]) {
-      await page.goto(path);
-      await nav.getByRole("link", { name: "Voltar" }).click();
-      await expect(page).toHaveURL(`${baseURL}/inicio`);
-    }
+    await tabNames(page).filter({ hasText: house }).click();
+    await expect(page).toHaveURL(`${baseURL}/casa`);
+    await expect(tabNames(page).filter({ hasText: house })).toHaveAttribute("aria-current", "page");
+    await expect(tabNames(page).filter({ hasText: home })).not.toHaveAttribute("aria-current");
+    // Página de primeiro nível não tem trilha; a de dentro da Conta tem, e leva de volta por link real.
+    await expect(page.getByTestId("trail")).toHaveCount(0);
+    await page.goto("/perfil/contato");
+    await expect(tabNames(page).filter({ hasText: account })).toHaveAttribute("aria-current", "true");
+    await page.getByRole("navigation", { name: text.navTrail }).getByRole("link", { name: instance.profile.title }).click();
+    await expect(page).toHaveURL(`${baseURL}/perfil`);
+  });
 
-    // Coordenação: cada "Voltar" sobe um nível; "Início" salta direto.
+  test("gestora: a aba Coordenação aparece e a trilha sobe da página de dentro, mesmo por link direto", async ({ browser, baseURL }) => {
+    const page = await signedIn(browser, { isManager: true });
+    const { home, tasks, house, coordination, account } = text.navTabs;
+    await expect(tabNames(page)).toHaveText([home, tasks, house, coordination, account]);
+
     await page.goto("/coordenacao/casas/resultados");
-    await nav.getByRole("link", { name: "Voltar" }).click();
+    await expect(tabNames(page).filter({ hasText: coordination })).toHaveAttribute("aria-current", "true");
+    const trail = page.getByRole("navigation", { name: text.navTrail });
+    await expect(trail.getByRole("link")).toHaveText([instance.coordination.title]);
+    await trail.getByRole("link", { name: instance.coordination.title }).click();
     await expect(page).toHaveURL(`${baseURL}/coordenacao`);
-    await nav.getByRole("link", { name: "Voltar" }).click();
-    await expect(page).toHaveURL(`${baseURL}/inicio`);
-
-    await page.goto("/coordenacao/espera");
-    await nav.getByRole("link", { name: "Início" }).click();
+    await expect(tabNames(page).filter({ hasText: coordination })).toHaveAttribute("aria-current", "page");
+    await tabNames(page).filter({ hasText: home }).click();
     await expect(page).toHaveURL(`${baseURL}/inicio`);
   });
 });

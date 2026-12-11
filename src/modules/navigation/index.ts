@@ -1,5 +1,6 @@
-export { AccountNav } from "./components/account-nav";
+export { AccountNav, PageTrail } from "./components/account-nav";
 export { parentPath } from "./domain/parent-path";
+export { hasCoordinationTab, tabKeys, visibleTabs, type Tab, type TabKey } from "./domain/tabs";
 export {
   coordinationScopeKinds,
   type CoordinationScope,
