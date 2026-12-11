@@ -271,7 +271,7 @@ test("a medalha aparece no perfil, o dono oculta e a coordenação continua vend
   await signIn(owner, gil.email);
   await signIn(peer, hugo.email);
 
-  await owner.goto("/perfil/medalhas");
+  await owner.goto("/medalhas");
   await expect(owner.getByText(/Você ainda não recebeu medalhas/)).toBeVisible();
 
   await boss.goto("/coordenacao/medalhas");
@@ -295,7 +295,7 @@ test("a medalha aparece no perfil, o dono oculta e a coordenação continua vend
   expect((await peer.request.get(`/medalha/${badgeId}`)).status()).toBe(200);
   await expectAccessible(peer, "perfil com medalha recebida");
 
-  await owner.goto("/perfil/medalhas");
+  await owner.goto("/medalhas");
   await expect(owner.getByTestId("own-medal")).toContainText(badgeName);
   await expectAccessible(owner, "minhas medalhas com recebida");
   await owner.getByLabel(`Mostrar no meu perfil: ${badgeName}`).uncheck();

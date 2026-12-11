@@ -165,7 +165,7 @@ test("a líder distribui, o membro entrega, a líder aprova; a recusa volta para
   // O membro: vê em "Minhas tarefas", inicia e entrega; cria tarefa só para si e não conduz a missão.
   const member = await session(browser, beto);
   await member.goto("/inicio");
-  await member.getByRole("link", { name: "Minhas tarefas" }).click();
+  await member.getByRole("navigation", { name: "Áreas" }).getByRole("link", { name: "Tarefas" }).click();
   await expect(mine(member, "Levar os sacos")).toContainText("A fazer");
   await expectAccessible(member, "minhas tarefas");
   await mine(member, "Levar os sacos").getByRole("button", { name: /^Iniciar/ }).click();

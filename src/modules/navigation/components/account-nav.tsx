@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { trailOf } from "../domain/parent-path";
+import { pageTrail } from "../domain/parent-path";
 import { activeTab, type Tab, type TabKey } from "../domain/tabs";
 
 type Props = {
@@ -50,21 +50,32 @@ type TrailProps = {
 };
 
 /**
- * Trilha da página (#540), calculada pela rota: substitui o "Voltar" do #205. Links reais, então
- * funciona também em quem abriu a página por link direto. Página de primeiro nível não tem trilha.
+ * Trilha da página (#540), calculada pela rota: substitui o "Voltar" do #205. As mães são links reais, então
+ * funciona também em quem abriu a página por link direto; a página atual fecha a trilha, em texto e com
+ * `aria-current="page"`. Página de primeiro nível não tem trilha: a aba já diz onde a pessoa está.
  */
 export function PageTrail({ label, pageLabels, className = "" }: TrailProps) {
-  const trail = trailOf(usePathname()).filter((page) => pageLabels[page] !== undefined);
-  if (trail.length === 0) return null;
+  const { parents, current } = pageTrail(usePathname());
+  const named = parents.filter((page) => pageLabels[page] !== undefined);
+  if (named.length === 0) return null;
+  const currentLabel = current === null ? undefined : pageLabels[current];
   return (
     <nav aria-label={label} className={`${className} pt-4 text-sm`} data-testid="trail">
       <ol className="flex flex-wrap items-center gap-x-2">
-        {trail.map((page, index) => (
+        {named.map((page, index) => (
           <li key={page} className="flex items-center gap-x-2">
             {index > 0 && <span aria-hidden="true">›</span>}
             <Link href={page}>{pageLabels[page]}</Link>
           </li>
         ))}
+        {currentLabel !== undefined && (
+          <li className="flex items-center gap-x-2">
+            <span aria-hidden="true">›</span>
+            <span aria-current="page" className="text-ink-muted">
+              {currentLabel}
+            </span>
+          </li>
+        )}
       </ol>
     </nav>
   );

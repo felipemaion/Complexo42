@@ -21,6 +21,38 @@ const hardcodedStyle = new RegExp(
   ].join("|"),
 );
 
+/** Classe de peso do Tailwind: ao lado de `font-display`, ganharia do 800 de globals.css. */
+const weightClass = /\bfont-(?:thin|light|normal|medium|semibold|bold|extrabold|black)\b/;
+
+/**
+ * O texto de cada lista de classes: `className="…"`, a expressão inteira de `className={…}` (template, condição,
+ * chamada) e os argumentos de `cn(…)`/`clsx(…)` fora do JSX. Lê até fechar as chaves ou parênteses, então uma
+ * aspa no meio (`${x ? "font-bold" : ""}`) não corta a leitura.
+ */
+function classExpressions(source: string): string[] {
+  const found: string[] = [];
+  const closing: Record<string, string> = { "{": "}", "(": ")" };
+  for (const match of source.matchAll(/className="([^"]*)"|className=\{|\b(?:cn|clsx)\(/g)) {
+    if (match[1] !== undefined) {
+      found.push(match[1]);
+      continue;
+    }
+    const open = match[0].at(-1)!;
+    let depth = 0;
+    let end = match.index + match[0].length - 1;
+    for (; end < source.length; end++) {
+      if (source[end] === open) depth++;
+      else if (source[end] === closing[open] && --depth === 0) break;
+    }
+    found.push(source.slice(match.index + match[0].length, end));
+  }
+  return found;
+}
+
+function mixesDisplayWeight(source: string): boolean {
+  return classExpressions(source).some((classes) => /\bfont-display\b/.test(classes) && weightClass.test(classes));
+}
+
 function componentFiles(dir: string): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
     const path = join(dir, entry.name);
@@ -84,12 +116,23 @@ describe("tokens visuais (#324)", () => {
   });
 
   it("o título em Archivo (font-display) não leva outra classe de peso, que ganharia do 800 de globals.css", () => {
-    const weight = String.raw`\bfont-(?:thin|light|normal|medium|semibold|bold|extrabold|black)\b`;
-    // className="…" e className={`…`} (template string), com a classe de peso antes ou depois.
-    const mixed = new RegExp(String.raw`className=(?:"|\{\x60)[^"\x60]*(?:\bfont-display\b[^"\x60]*${weight}|${weight}[^"\x60]*\bfont-display\b)`);
-    expect(componentFiles(join(root, "src")).filter((file) => mixed.test(readFileSync(join(root, file), "utf8")))).toEqual([]);
-    expect(mixed.test('className="font-display text-2xl font-bold"')).toBe(true);
-    expect(mixed.test("className={`font-bold ${size} font-display`}")).toBe(true);
+    const offenders = componentFiles(join(root, "src")).filter((file) => mixesDisplayWeight(readFileSync(join(root, file), "utf8")));
+    expect(offenders).toEqual([]);
+  });
+
+  it("a varredura de peso lê a expressão inteira: string, template com condição, cn() e clsx() (revisão do #550, S4)", () => {
+    for (const bad of [
+      'className="font-display text-2xl font-bold"',
+      "className={`font-bold ${size} font-display`}",
+      'className={`font-display ${isBig ? "font-bold" : ""}`}',
+      'className={cn("font-display", isBig && "font-semibold")}',
+      'const title = clsx("font-medium", { "font-display": isTitle });',
+    ]) {
+      expect(mixesDisplayWeight(bad), bad).toBe(true);
+    }
+    for (const ok of ['className="font-display text-2xl"', 'className={`font-display ${size}`} />\n<p className="font-bold">x</p>']) {
+      expect(mixesDisplayWeight(ok), ok).toBe(false);
+    }
   });
 
   it("toda variável var(--color-…) usada no código existe em globals.css", () => {

@@ -89,8 +89,17 @@ test.describe("navegação com o Supabase local", () => {
     await expect(page.getByTestId("trail")).toHaveCount(0);
     await page.goto("/conta/contato");
     await expect(tabNames(page).filter({ hasText: account })).toHaveAttribute("aria-current", "true");
-    await page.getByRole("navigation", { name: text.navTrail }).getByRole("link", { name: ACCOUNT_TITLE }).click();
+    // A página atual fecha a trilha, em texto (revisão do #550): o leitor de tela diz onde a pessoa está.
+    const trail = page.getByRole("navigation", { name: text.navTrail });
+    await expect(trail.locator('[aria-current="page"]')).toHaveText("Quem vê meu contato");
+    await trail.getByRole("link", { name: ACCOUNT_TITLE }).click();
     await expect(page).toHaveURL(`${baseURL}/conta`);
+    // Medalhas e participação ficam no Início (revisão do #557): a aba marca a área, sem trilha de primeiro nível.
+    for (const path of ["/medalhas", "/participacao"]) {
+      await page.goto(path);
+      await expect(tabNames(page).filter({ hasText: home })).toHaveAttribute("aria-current", "true");
+      await expect(page.getByTestId("trail")).toHaveCount(0);
+    }
   });
 
   test("gestora: a aba Coordenação aparece e a trilha sobe da página de dentro, mesmo por link direto", async ({ browser, baseURL }) => {

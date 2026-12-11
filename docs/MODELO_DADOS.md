@@ -867,7 +867,7 @@ POST, nunca na URL nem em log.
 
 **No perfil (#37, ADR 0007 §3: "medalhas são visíveis").** A medalha nasce visível; o dono escolhe quais
 mostra e em que ordem (`shown`, `position`; sem grant de `select`, gravadas só por `set_my_award_prefs`),
-em `/perfil/medalhas`. Todo membro ativo vê no perfil de outro membro ativo (`public_profile_badges`) as
+em `/medalhas`. Todo membro ativo vê no perfil de outro membro ativo (`public_profile_badges`) as
 não revogadas e não ocultadas: nome, descrição, imagem, unidade, número, data e justificativa; nunca o
 motivo de revogação nem quem concedeu. A RLS de `profile_badges` não muda: ocultar vale para o perfil, e
 a coordenação da unidade da medalha continua vendo a concessão. Risco baixo aceito: o número (`seq`) é

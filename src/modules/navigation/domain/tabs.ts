@@ -15,9 +15,14 @@ const TAB_HREF: Readonly<Record<TabKey, string>> = {
   account: "/conta",
 };
 
-/** As seções de cada aba: a rota e as páginas abaixo dela marcam a aba. */
+/**
+ * As seções de cada aba: a rota e as páginas abaixo dela marcam a aba. Medalhas e participação não são
+ * configuração da conta: ficam no Início, que tem os atalhos para elas.
+ */
 const SECTIONS: ReadonlyArray<readonly [string, TabKey]> = [
   ["/inicio", "home"],
+  ["/medalhas", "home"],
+  ["/participacao", "home"],
   ["/tarefas", "tasks"],
   ["/casa", "house"],
   ["/coordenacao", "coordination"],

@@ -44,12 +44,12 @@ describe("POST /meus-dados", () => {
     expect(home.headers.get("location")).toBe("http://127.0.0.1:3000/inicio?dados=erro");
   });
 
-  it("pedido vindo da página do termo na conta volta para ela com o aviso", async () => {
+  it("pedido vindo da Conta volta para ela com o aviso", async () => {
     exportOwnData.mockResolvedValueOnce({ status: "rate_limited" } as never);
     const form = new FormData();
-    form.set("volta", "termo");
+    form.set("volta", "conta");
     const response = await POST(new Request("http://127.0.0.1:3000/meus-dados", { method: "POST", headers: { origin: "http://127.0.0.1:3000" }, body: form }) as never);
-    expect(response.headers.get("location")).toBe("http://127.0.0.1:3000/conta/termo?dados=limite");
+    expect(response.headers.get("location")).toBe("http://127.0.0.1:3000/conta?dados=limite");
   });
 
   it("`Origin: null` com Sec-Fetch-Site same-origin baixa (o navegador após o link de login); sem o cabeçalho, 403", async () => {

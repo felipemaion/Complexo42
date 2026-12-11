@@ -10,7 +10,7 @@ import { requireUserClient } from "@/server/auth/session";
 import { academyYearBlindIndex, decryptField, encryptField } from "@/server/crypto";
 import { log } from "@/server/log";
 
-const ACADEMY_PATH = "/perfil/participacao";
+const ACADEMY_PATH = "/participacao";
 
 export async function saveAcademyAction(formData: FormData): Promise<void> {
   const { user } = await requireUserClient();

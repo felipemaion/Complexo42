@@ -33,13 +33,15 @@ const nextConfig: NextConfig = {
       { source: "/auth/confirmar", headers: [{ key: "Referrer-Policy", value: "strict-origin" }] },
     ];
   },
-  // A área da conta (#540): os endereços antigos levam aos novos (308, a busca vai junto). `/perfil` casa exato: as
-  // medalhas e a participação ainda moram abaixo dele.
+  // A área da conta (#540): os endereços antigos levam aos novos (308, a busca vai junto). O 308 fica no cache do
+  // navegador sem prazo: nenhum destes endereços pode voltar a ser página (quem já passou por ele nunca a veria).
   async redirects() {
     return [
       { source: "/perfil", destination: "/conta/dados", permanent: true },
       { source: "/perfil/contato", destination: "/conta/contato", permanent: true },
       { source: "/perfil/habilidades", destination: "/conta/habilidades", permanent: true },
+      { source: "/perfil/medalhas", destination: "/medalhas", permanent: true },
+      { source: "/perfil/participacao", destination: "/participacao", permanent: true },
       { source: "/senha", destination: "/conta/senha", permanent: true },
       { source: "/excluir-conta", destination: "/conta/excluir", permanent: true },
     ];

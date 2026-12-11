@@ -81,7 +81,7 @@ async function joinThroughQuestionnaire(page: Page, request: APIRequestContext, 
   // O resultado é pontuado, cifrado e assinado no app e conferido no banco (pgcrypto em `extensions`).
   await expect(page.getByText("Sugerimos esta casa para você")).toBeVisible();
   await page.getByRole("button", { name: "Aceitar" }).click();
-  await expect(page.getByText("Sua casa", { exact: true })).toBeVisible();
+  await expect(page.getByRole("main").getByText("Minha casa", { exact: true })).toBeVisible();
 
   await page.getByTestId("continue-link").click();
   await expect(page).toHaveURL(`${baseURL}/conta/dados`);
@@ -231,7 +231,7 @@ test("banco novo: bootstrap → login → termo → questionário → casa → a
   scan();
 
   // "Baixar meus dados": o arquivo da 2ª pessoa traz o nome dela (decifrado só na resposta), e nada da coordenação.
-  await member.goto("/conta/termo");
+  await member.goto("/conta");
   const [file] = await Promise.all([member.waitForEvent("download"), member.getByRole("button", { name: "Baixar meus dados" }).click()]);
   const chunks: Buffer[] = [];
   for await (const chunk of await file.createReadStream()) chunks.push(chunk as Buffer);

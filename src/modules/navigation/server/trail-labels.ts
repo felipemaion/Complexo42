@@ -5,6 +5,8 @@ import { instance } from "@config/instance";
 export const trailLabels: Readonly<Record<string, string>> = {
   "/casa": instance.houseSelection.title,
   "/tarefas": instance.teamWork.title,
+  "/medalhas": instance.publicProfile.prefs.title,
+  "/participacao": instance.academy.title,
   "/conta": instance.account.title,
   "/conta/dados": instance.profile.title,
   "/conta/contato": instance.contactVisibility.title,
