@@ -45,10 +45,21 @@ function contrastRatio(a: string, b: string): number {
 }
 
 describe("tokens visuais (#324)", () => {
-  it("a cor principal da instância contrasta com o texto branco dos botões e com o fundo claro (4,5:1)", () => {
-    // --c-on-primary e --c-surface de src/app/globals.css: trocar a cor em config/ não pode quebrar o contraste.
-    expect(contrastRatio(instance.colors.primary, "#ffffff")).toBeGreaterThanOrEqual(4.5);
-    expect(contrastRatio(instance.colors.primary, "#f4f6f9")).toBeGreaterThanOrEqual(4.5);
+  it("as cores da instância contrastam com o texto escuro dos botões e com o fundo do tema Cinema (4,5:1)", () => {
+    // Tema escuro só (Cinema, #540): --c-on-primary, --c-canvas e --c-surface de src/app/globals.css. Trocar a cor
+    // em config/ não pode quebrar o contraste dos botões, dos links e do foco.
+    const onPrimary = "#0b0d12";
+    const backgrounds = ["#0b0d12", "#12151c", "#1d222d"];
+    for (const color of [instance.colors.primary, instance.colors.secondary]) {
+      expect(contrastRatio(color, onPrimary), color).toBeGreaterThanOrEqual(4.5);
+      for (const background of backgrounds) expect(contrastRatio(color, background), `${color} sobre ${background}`).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+
+  it("o tema Cinema é escuro e não segue o tema claro do aparelho", () => {
+    const css = readFileSync(join(root, "src/app/globals.css"), "utf8");
+    expect(css).toMatch(/color-scheme:\s*dark;/);
+    expect(css).not.toMatch(/prefers-color-scheme/);
   });
 
   it("toda variável var(--color-…) usada no código existe em globals.css", () => {
