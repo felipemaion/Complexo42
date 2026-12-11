@@ -84,6 +84,7 @@ export default async function RegionsPage({ searchParams }: Readonly<{ searchPar
                       none: text.map.noCoordinator,
                       noName: text.noName,
                       more: text.map.moreCoordinators,
+                      unnamed: text.map.unnamedCoordinators,
                     }),
                   ]),
                 )}

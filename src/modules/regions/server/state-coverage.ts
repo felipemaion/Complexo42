@@ -59,7 +59,14 @@ export async function readStateMap(
     regionIds.length === 0
       ? Promise.resolve([])
       : rows(
-          client.from("role_assignments").select("unit_id,profile_id").in("unit_id", [...regionIds]).eq("role", "manager").is("revoked_at", null),
+          client
+            .from("role_assignments")
+            .select("unit_id,profile_id")
+            .in("unit_id", [...regionIds])
+            .eq("role", "manager")
+            .is("revoked_at", null)
+            // Ordem estável: quem foi nomeado primeiro aparece primeiro.
+            .order("granted_at", { ascending: true }),
           holderRows,
           "coordinators",
         ),

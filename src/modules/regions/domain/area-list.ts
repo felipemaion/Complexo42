@@ -62,12 +62,18 @@ export function applyBrush(paint: Paint, area: AreaRef, brush: Brush, siblings: 
 /** Quantos nomes a linha "Coordena:" mostra antes do "+N": a seção continua cabendo numa linha no celular. */
 const COORDINATORS_SHOWN = 2;
 
-/** A linha de quem coordena a região: "Sem coordenação", até dois nomes e "+N" para os outros. */
+/**
+ * A linha de quem coordena a região: "Sem coordenação", até dois nomes e "+N" para os outros. Se nenhum dos nomes
+ * mostrados existe, só a contagem ("Coordena: 3 pessoas"), em vez de repetir "(sem nome no perfil)".
+ */
 export function coordinatorLine(
   names: readonly (string | null)[],
-  text: Readonly<{ label: string; none: string; noName: string; more: string }>,
+  text: Readonly<{ label: string; none: string; noName: string; more: string; unnamed: string }>,
 ): string {
   if (names.length === 0) return text.none;
+  if (names.length > 1 && names.slice(0, COORDINATORS_SHOWN).every((name) => name === null)) {
+    return text.unnamed.replace("{count}", String(names.length));
+  }
   const shown = names.slice(0, COORDINATORS_SHOWN).map((name) => name ?? text.noName).join(", ");
   const rest = names.length - COORDINATORS_SHOWN;
   const line = text.label.replace("{nomes}", shown);

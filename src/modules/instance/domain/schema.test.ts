@@ -625,6 +625,7 @@ const valid = {
         coordinates: "t",
         noCoordinator: "t",
         moreCoordinators: "t",
+        unnamedCoordinators: "t",
         erase: "t",
         zoomIn: "t",
         zoomOut: "t",

@@ -1277,6 +1277,7 @@ export const instance = parseInstanceConfig({
         coordinates: "Coordena: {nomes}",
         noCoordinator: "Sem coordenação",
         moreCoordinators: "+{count}",
+        unnamedCoordinators: "Coordena: {count} pessoas",
         erase: "Sem região",
         zoomIn: "Aproximar o mapa",
         zoomOut: "Afastar o mapa",
