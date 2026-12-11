@@ -111,9 +111,13 @@ select throws_ok($$ select public.create_region(pg_temp.unit('sp'), 'Região nov
 select ok(not app.can_decide_access(pg_temp.person('w1')), 'NÃO decide a fila de espera');
 select is((select count(*) from public.list_waitlist(50, null, null)), 0::bigint, 'NÃO vê a fila de espera');
 select ok(not app.can_block_member(pg_temp.person('a1')), 'NÃO bloqueia membro');
-select ok(not app.can_grant_role('monitor', pg_temp.unit('eq1'), pg_temp.person('a1'))
-          and not app.can_grant_role('house_coordinator', pg_temp.unit('eq1'), pg_temp.person('a1')),
-  'NÃO concede papel');
+select is(
+  array[app.can_grant_role('monitor', pg_temp.unit('eq1'), pg_temp.person('a1')),
+        app.can_grant_role('manager', pg_temp.unit('eq1'), pg_temp.person('a1')),
+        app.can_grant_role('spokesperson', pg_temp.unit('eq1'), pg_temp.person('a1')),
+        app.can_grant_role('house_coordinator', pg_temp.unit('eq1'), pg_temp.person('a1'))],
+  array[false, false, false, false],
+  'can_grant_role = false: NÃO concede monitor, gestor, porta-voz nem coordenador de casa');
 select is_empty($$ select 1 from public.role_assignments where unit_id not in (pg_temp.unit('abc'), pg_temp.unit('eq1'), pg_temp.unit('eq2')) $$,
   'NÃO lê papel fora da região');
 select lives_ok($$ select * from public.member_map('rmsp') $$, 'abre o mapa dos membros');

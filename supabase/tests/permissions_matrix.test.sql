@@ -423,6 +423,10 @@ insert into matrix (actor, action, target, expected) values
   ('house_mon', 'decide', 'wait_hpend', false),
   ('house_mon', 'grant_monitor', 'team_a', false),
   ('house_mon', 'grant_house_coordinator', 'team_a', false),
+  -- Monitor derivado (#582) não concede nada, como o monitor nomeado.
+  ('house_mon', 'grant_manager', 'team_a', false),
+  ('house_mon', 'grant_spokesperson', 'team_a', false),
+  ('house2_mon', 'grant_monitor', 'team_b', false),
   ('house_mon', 'revoke', 'team_a', false),
   ('house_mon', 'import', 'br', false),
   ('house_mon', 'audit_decision', 'stu_ah', false),
