@@ -8,12 +8,14 @@ describe("parentPath", () => {
 
   it("páginas de primeiro nível voltam ao início", () => {
     expect(parentPath("/casa")).toBe("/inicio");
-    expect(parentPath("/perfil")).toBe("/inicio");
+    expect(parentPath("/conta")).toBe("/inicio");
     expect(parentPath("/coordenacao")).toBe("/inicio");
   });
 
-  it("o contato do perfil volta ao perfil", () => {
-    expect(parentPath("/perfil/contato")).toBe("/perfil");
+  it("as páginas da conta voltam à conta", () => {
+    for (const path of ["/conta/dados", "/conta/contato", "/conta/habilidades", "/conta/senha", "/conta/termo"]) {
+      expect(parentPath(path)).toBe("/conta");
+    }
   });
 
   it("a cadeia da coordenação sobe um nível por vez, sem parar em página que não existe", () => {
@@ -50,7 +52,7 @@ describe("trailOf", () => {
   });
 
   it("a trilha vai da área até a página-mãe, sem o início", () => {
-    expect(trailOf("/perfil/contato")).toEqual(["/perfil"]);
+    expect(trailOf("/conta/contato")).toEqual(["/conta"]);
     expect(trailOf("/coordenacao/casas/resultados/casa-b")).toEqual(["/coordenacao", "/coordenacao/casas/resultados"]);
   });
 
@@ -63,8 +65,15 @@ describe("trailOf", () => {
   });
 
   it("toda página da trilha está em trailPages, que o cabeçalho usa para dar nome a cada uma", () => {
-    for (const path of ["/coordenacao/casas/analise/casa-b", "/coordenacao/equipes/e-1", "/perfil/contato", "/tarefas/equipes/e-1"]) {
+    for (const path of ["/coordenacao/casas/analise/casa-b", "/coordenacao/equipes/e-1", "/conta/contato", "/tarefas/equipes/e-1"]) {
       for (const page of trailOf(path)) expect(trailPages).toContain(page);
     }
+  });
+});
+
+describe("tabela de páginas-mãe", () => {
+  // Uma mãe fora da tabela sumiria da trilha sem aviso (sem nome em trailLabels) e cortaria a cadeia.
+  it("toda mãe é o início ou uma página da tabela", () => {
+    for (const page of trailPages) expect(["/inicio", ...trailPages]).toContain(parentPath(page));
   });
 });

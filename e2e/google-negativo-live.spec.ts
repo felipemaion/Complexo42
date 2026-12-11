@@ -119,13 +119,13 @@ test("e-mail fora da lista de autorizados: não entra no app, vai para a lista d
   await page.goto(back.toString());
   // Existe sessão (ADR 0008 §1: é com ela que a pessoa baixa ou apaga os dados), mas o app não abre: termo, perfil e espera.
   await acceptTermIfAsked(page);
-  await expect(page).toHaveURL(/\/perfil$/);
+  await expect(page).toHaveURL(/\/conta\/dados$/);
   await page.getByLabel("Seu nome").fill("Pessoa Fictícia Fora");
   await page.getByLabel("Seu WhatsApp, com DDD").fill(uniquePhone());
   await chooseCity(page, "Osasco");
   await page.getByRole("button", { name: "Salvar meus dados" }).click();
   await expect(page).toHaveURL(/\/espera$/);
-  for (const path of ["/inicio", "/casa", "/perfil/contato"]) {
+  for (const path of ["/inicio", "/casa", "/conta/contato"]) {
     await page.goto(path);
     await expect(page).toHaveURL(/\/espera$/);
   }

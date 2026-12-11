@@ -84,7 +84,7 @@ async function joinThroughQuestionnaire(page: Page, request: APIRequestContext, 
   await expect(page.getByText("Sua casa", { exact: true })).toBeVisible();
 
   await page.getByTestId("continue-link").click();
-  await expect(page).toHaveURL(`${baseURL}/perfil`);
+  await expect(page).toHaveURL(`${baseURL}/conta/dados`);
   await page.getByLabel("Seu nome").fill(name);
   // Devolve o trecho do WhatsApp digitado (9 + 8 dígitos): a varredura de dados em claro o procura no banco (#155).
   const phone = uniquePhone();
@@ -231,7 +231,7 @@ test("banco novo: bootstrap → login → termo → questionário → casa → a
   scan();
 
   // "Baixar meus dados": o arquivo da 2ª pessoa traz o nome dela (decifrado só na resposta), e nada da coordenação.
-  await member.goto("/inicio");
+  await member.goto("/conta/termo");
   const [file] = await Promise.all([member.waitForEvent("download"), member.getByRole("button", { name: "Baixar meus dados" }).click()]);
   const chunks: Buffer[] = [];
   for await (const chunk of await file.createReadStream()) chunks.push(chunk as Buffer);
@@ -243,7 +243,7 @@ test("banco novo: bootstrap → login → termo → questionário → casa → a
   for (const other of [coordinatorEmail, "Coordenação Staging", coordinatorWhatsapp]) expect(exported).not.toContain(other);
 
   // "Excluir minha conta": a 2ª pessoa se exclui pela interface (login de menos de 10 minutos, a palavra EXCLUIR).
-  await member.goto("/excluir-conta");
+  await member.goto("/conta/excluir");
   await member.getByLabel(/escreva EXCLUIR/).fill("EXCLUIR");
   await member.getByRole("button", { name: "Excluir minha conta para sempre" }).click();
   await expect(member).toHaveURL(`${baseURL}/conta-excluida`);

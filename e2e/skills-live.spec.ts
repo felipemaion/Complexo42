@@ -62,9 +62,9 @@ const savedSkills = async (profileId: string): Promise<string[]> =>
 test("a pessoa marca habilidades (sem nível), o contador para em 10 e a busca ignora acento", async ({ page }) => {
   const person = await createPerson("marca");
   await signIn(page, person.email);
-  await page.goto("/inicio");
-  await page.getByRole("link", { name: "Minhas habilidades" }).click();
-  await expect(page).toHaveURL(/\/perfil\/habilidades$/);
+  await page.goto("/conta");
+  await page.getByRole("main").getByRole("link", { name: "Minhas habilidades" }).click();
+  await expect(page).toHaveURL(/\/conta\/habilidades$/);
   await expect(page.getByTestId("skills-counter")).toContainText("0 de 10");
   // Nenhum campo de nível: só marcar.
   await expect(page.getByRole("combobox")).toHaveCount(0);
@@ -99,7 +99,7 @@ test("sugerir uma habilidade nova; a coordenação nacional aprova e ela entra n
   const personContext = await browser.newContext();
   const personPage = await personContext.newPage();
   await signIn(personPage, person.email);
-  await personPage.goto("/perfil/habilidades");
+  await personPage.goto("/conta/habilidades");
   await personPage.getByLabel("Nome da habilidade").fill(name);
   await personPage.getByRole("button", { name: "Sugerir habilidade" }).click();
   await expect(personPage.getByText("Sugestão enviada")).toBeVisible();
@@ -126,7 +126,7 @@ test("sugerir uma habilidade nova; a coordenação nacional aprova e ela entra n
   const [skill] = (await (await admin(`/rest/v1/skills?name=eq.${encodeURIComponent(name)}&select=id,category,active`)).json()) as { id: string; category: string; active: boolean }[];
   expect(skill).toMatchObject({ category: "Ofícios", active: true });
   expect(await savedSkills(person.id)).toContain(skill!.id);
-  await personPage.goto("/perfil/habilidades");
+  await personPage.goto("/conta/habilidades");
   await expect(personPage.getByTestId("my-suggestion").first()).toContainText("aprovada");
   await personContext.close();
 });

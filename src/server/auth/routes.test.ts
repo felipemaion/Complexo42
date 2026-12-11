@@ -49,7 +49,7 @@ describe("decideRoute (#9)", () => {
     expect(isPublicPath("/entrarx")).toBe(false);
     expect(isPublicPath("/auth/callback/extra")).toBe(false);
     // A página da exclusão (#18) exige sessão; só a despedida é pública.
-    expect(isPublicPath("/excluir-conta")).toBe(false);
+    expect(isPublicPath("/conta/excluir")).toBe(false);
   });
 });
 

@@ -45,28 +45,28 @@ describe("deleteAccountAction", () => {
 
   it("login antigo: volta pedindo para entrar de novo, sem encerrar a sessão", async () => {
     deleteOwnAccount.mockResolvedValue({ status: "reauth_required" });
-    await expect(deleteAccountAction(form("EXCLUIR"))).rejects.toThrow("redirect:/excluir-conta?erro=reautenticar");
+    await expect(deleteAccountAction(form("EXCLUIR"))).rejects.toThrow("redirect:/conta/excluir?erro=reautenticar");
     expect(endSession).not.toHaveBeenCalled();
   });
 
   it("palavra errada e falha: voltam com o motivo, sem encerrar a sessão nem repetir o que foi digitado", async () => {
     deleteOwnAccount.mockResolvedValue({ status: "invalid_confirmation" });
-    await expect(deleteAccountAction(form("talvez"))).rejects.toThrow(/^redirect:\/excluir-conta\?erro=confirmacao$/);
+    await expect(deleteAccountAction(form("talvez"))).rejects.toThrow(/^redirect:\/conta\/excluir\?erro=confirmacao$/);
     deleteOwnAccount.mockResolvedValue({ status: "failed" });
-    await expect(deleteAccountAction(form("EXCLUIR"))).rejects.toThrow(/^redirect:\/excluir-conta\?erro=falhou$/);
+    await expect(deleteAccountAction(form("EXCLUIR"))).rejects.toThrow(/^redirect:\/conta\/excluir\?erro=falhou$/);
     expect(endSession).not.toHaveBeenCalled();
   });
 });
 
 describe("reauthenticateAction", () => {
   it("sai e vai ao login, que volta para a exclusão", async () => {
-    await expect(reauthenticateAction()).rejects.toThrow("redirect:/entrar?next=%2Fexcluir-conta");
+    await expect(reauthenticateAction()).rejects.toThrow("redirect:/entrar?next=%2Fconta%2Fexcluir");
     expect(endSession).toHaveBeenCalledOnce();
   });
 
   it("se encerrar a sessão falhar, vai ao login do mesmo jeito", async () => {
     endSession.mockRejectedValueOnce(new Error("gotrue_down"));
-    await expect(reauthenticateAction()).rejects.toThrow("redirect:/entrar?next=%2Fexcluir-conta");
+    await expect(reauthenticateAction()).rejects.toThrow("redirect:/entrar?next=%2Fconta%2Fexcluir");
   });
 });
 

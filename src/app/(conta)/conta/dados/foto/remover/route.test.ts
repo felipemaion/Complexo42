@@ -15,7 +15,7 @@ vi.mock("@/server/auth/session", () => ({ requireUserClient: () => requireUserCl
 const { POST } = await import("./route");
 const ORIGIN = "http://127.0.0.1:3000";
 const post = (origin: string | null = ORIGIN) =>
-  new Request(`${ORIGIN}/perfil/foto/remover`, { method: "POST", headers: origin ? { origin } : {} });
+  new Request(`${ORIGIN}/conta/dados/foto/remover`, { method: "POST", headers: origin ? { origin } : {} });
 const search = (response: Response) => new URL(response.headers.get("location") ?? "http://x/").search;
 
 beforeEach(() => {
@@ -25,7 +25,7 @@ beforeEach(() => {
   requireUserClient.mockClear();
 });
 
-describe("POST /perfil/foto/remover", () => {
+describe("POST /conta/dados/foto/remover", () => {
   it("chave desligada: 404 sem sessão e sem tocar no banco", async () => {
     state.enabled = false;
     expect((await POST(post() as never)).status).toBe(404);
