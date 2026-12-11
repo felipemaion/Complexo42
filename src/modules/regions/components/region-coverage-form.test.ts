@@ -30,8 +30,7 @@ const units = [
   { id: WEST, name: "Oeste" },
   { id: EMPTY, name: "Vazia" },
 ];
-/** Santo André é do Norte hoje: marcá-la tira área dele. */
-const owners = [{ unit: NORTH, municipality: SANTO_ANDRE, district: null }];
+
 
 const ok = (decided?: string): CoverageResult => ({
   ok: true,
@@ -42,6 +41,7 @@ const ok = (decided?: string): CoverageResult => ({
     teams_moved: decided === REGION ? 1 : 0,
     moved_teams: decided === REGION ? [{ team: TEAM, from: STATE, to: REGION }] : [],
     mixed_teams: [{ team: TEAM, decision_required: decided === undefined, ...(decided ? { decided } : {}), targets: [STATE, REGION] }],
+    losing_units: [],
     region_members: [{ unit: REGION, members: 1 }],
   },
   teams: { [TEAM]: "Equipe mista" },
@@ -55,7 +55,6 @@ function mount(preview: (raw: unknown) => Promise<CoverageResult>, save: (raw: u
       initial: { municipalities: [], districts: [] },
       coveredDistricts: [],
       stateId: STATE,
-      owners,
       units,
       text,
       actions: { preview, save, districts: async () => [] },
@@ -163,6 +162,7 @@ describe("RegionCoverageForm: Salvar = o que a prévia mostrou", () => {
 describe("RegionCoverageForm: prévia curta (#574)", () => {
   const members = (): CoverageResult => {
     const value = ok();
+    if (value.ok) value.summary.losing_units = [NORTH];
     if (value.ok)
       value.summary.region_members = [
         { unit: STATE, members: 3 },

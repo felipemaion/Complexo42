@@ -5,7 +5,6 @@ import { z } from "zod";
 import { decryptField } from "@/server/crypto";
 import {
   coverageErrorOf,
-  type AreaOwner,
   coverageSummarySchema,
   type Coverage,
   type CoverageRequest,
@@ -71,18 +70,6 @@ export async function readRegionArea(client: RegionsClient, stateId: string, reg
     coveredDistricts,
     coordinators,
   };
-}
-
-const ownerRows = z.array(z.object({ unit_id: z.string(), municipality_code: z.number().int(), district_code: z.number().int().nullable() }));
-
-/**
- * De quem é cada área hoje, entre as regiões pedidas (as do estado): a tela calcula quais perdem área no pedido (#574).
- * A RLS de `unit_coverage` já deixa quem coordena o estado ler; o mapa do estado faz a mesma leitura.
- */
-export async function readAreaOwners(client: RegionsClient, regionIds: readonly string[]): Promise<AreaOwner[]> {
-  if (regionIds.length === 0) return [];
-  const found = await rows(client.from("unit_coverage").select("unit_id,municipality_code,district_code").in("unit_id", [...regionIds]), ownerRows, "coverage");
-  return found.map((row) => ({ unit: row.unit_id, municipality: row.municipality_code, district: row.district_code }));
 }
 
 /** Os distritos de um município (para dividir a cidade entre regiões). */

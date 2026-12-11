@@ -27,6 +27,8 @@ export const coverageSummarySchema = z.object({
   mixed_teams: z.array(
     z.object({ team: z.string(), decision_required: z.boolean(), decided: z.string().optional(), targets: z.array(z.string()) }),
   ),
+  /** As outras regiões que perdem área no pedido (#576): a tela as mostra à vista na lista de quem mora na área. */
+  losing_units: z.array(z.string()),
   /** Quantos membros do estado moram na área de cada unidade, inclusive quem está em equipe. Só na prévia (#536). */
   region_members: z.array(z.object({ unit: z.string(), members: z.number().int() })).optional(),
 });
@@ -57,22 +59,6 @@ export function searchPlaces<T extends Place>(places: readonly T[], term: string
   if (words.length === 0) return [];
   const names = foldedNamesOf(places);
   return places.filter((_, index) => words.every((word) => names[index]?.includes(word))).slice(0, limit);
-}
-
-/** Uma área de região hoje: o município inteiro (`district` nulo) ou um distrito dele. */
-export type AreaOwner = { unit: string; municipality: number; district: number | null };
-
-/**
- * As outras regiões que perdem área se a região ficar com `request`: a mesma regra do banco ao gravar
- * (`app.apply_region_coverage`): perde quem tem o município inteiro marcado, ou o distrito marcado (#574).
- */
-export function losingRegions(owners: readonly AreaOwner[], regionId: string, request: Coverage): Set<string> {
-  const municipalities = new Set(request.municipalities);
-  const districts = new Set(request.districts);
-  const lost = owners.filter(
-    (area) => area.unit !== regionId && (area.district === null ? municipalities.has(area.municipality) : districts.has(area.district)),
-  );
-  return new Set(lost.map((area) => area.unit));
 }
 
 type AreaMembers = { unit: string; members: number };
