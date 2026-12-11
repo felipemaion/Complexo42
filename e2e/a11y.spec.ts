@@ -7,22 +7,19 @@ import { uniqueEmail } from "./unique-email";
 // celular (390 px) e no computador (1440 px), e sem rolagem horizontal. As páginas públicas rodam sempre
 // (o CI também); as logadas, com o Supabase local (ver o topo de e2e/navigation-live.spec.ts).
 const WCAG_TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
-const SCHEMES = ["dark"] as const;
 const WIDTHS = [390, 1440];
 
 async function expectAccessible(page: Page, where: string, scope?: string): Promise<void> {
-  for (const colorScheme of SCHEMES) {
-    await page.emulateMedia({ colorScheme, reducedMotion: "reduce" });
-    for (const width of WIDTHS) {
-      await page.setViewportSize({ width, height: 900 });
-      const label = `${where} (${colorScheme}, ${width}px)`;
-      const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
-      expect(overflow, `rolagem horizontal em ${label}`).toBeLessThanOrEqual(0);
-      // O widget anti-robô (Turnstile, #116) é da Cloudflare, num iframe: fora do nosso alcance.
-      const builder = new AxeBuilder({ page }).withTags(WCAG_TAGS).exclude("iframe");
-      const { violations } = await (scope ? builder.include(scope) : builder).analyze();
-      expect(violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`), label).toEqual([]);
-    }
+  await page.emulateMedia({ colorScheme: "dark", reducedMotion: "reduce" });
+  for (const width of WIDTHS) {
+    await page.setViewportSize({ width, height: 900 });
+    const label = `${where} (${width}px)`;
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    expect(overflow, `rolagem horizontal em ${label}`).toBeLessThanOrEqual(0);
+    // O widget anti-robô (Turnstile, #116) é da Cloudflare, num iframe: fora do nosso alcance.
+    const builder = new AxeBuilder({ page }).withTags(WCAG_TAGS).exclude("iframe");
+    const { violations } = await (scope ? builder.include(scope) : builder).analyze();
+    expect(violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`), label).toEqual([]);
   }
 }
 

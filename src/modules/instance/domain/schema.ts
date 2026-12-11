@@ -91,9 +91,11 @@ export const instanceConfigSchema = z.strictObject({
     greeting: text.refine((v) => v.includes("{name}"), "use {name}"),
     /** Rótulo antes do e-mail mascarado de quem está logado (ex.: "Conectado como"). */
     connectedAs: text,
+    /** Nome da lista de abas do cabeçalho, para o leitor de tela (#540). */
     navLabel: text,
-    navHome: text,
-    navBack: text,
+    navTabs: z.strictObject({ home: text, tasks: text, house: text, coordination: text, account: text }),
+    /** Nome da trilha da página ("Você está em"), para o leitor de tela. */
+    navTrail: text,
     /** Página intermediária do link mágico: o login só acontece no clique (POST). */
     confirmTitle: text,
     confirmMessage: text,
