@@ -26,7 +26,7 @@ function fakeClient(tables: Record<string, unknown>, rpc: { data: unknown; error
           eq: (...args: unknown[]) => (read.filters.push(["eq", ...args]), chain),
           in: (...args: unknown[]) => (read.filters.push(["in", ...args]), chain),
           is: (...args: unknown[]) => (read.filters.push(["is", ...args]), chain),
-          order: () => chain,
+          order: (...args: unknown[]) => (read.filters.push(["order", ...args]), chain),
           then: (resolve: (value: unknown) => unknown) => resolve({ data: tables[table] ?? [], error: null }),
         };
         return chain;
@@ -112,6 +112,8 @@ describe("readStateMap", () => {
       ["in", "unit_id", [NORTH, EAST]],
       ["eq", "role", "manager"],
       ["is", "revoked_at", null],
+      // Ordem estável: quem foi nomeado primeiro aparece primeiro (e os "+N" são os mais recentes).
+      ["order", "granted_at", { ascending: true }],
     ]);
     expect(calls).toEqual([{ fn: "state_coverage_version", args: { p_state: STATE } }]);
     expect(reads.find((read) => read.table === "unit_coverage")?.filters).toEqual([["in", "unit_id", [NORTH, EAST]]]);

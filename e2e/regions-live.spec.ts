@@ -132,6 +132,18 @@ test.describe("regiões com o Supabase local", () => {
     expect(joined.status).toBe(201);
   }
 
+  /** O que o teste da equipe mista cria no Paraná: arquivado no fim, mesmo com falha, para não acumular regiões de teste. */
+  let mixedLeftovers: string[] = [];
+
+  test.afterAll(async () => {
+    for (const unit of mixedLeftovers) {
+      await admin(`/rest/v1/unit_coverage?unit_id=eq.${unit}`, { method: "DELETE" });
+      const archived = await admin(`/rest/v1/units?id=eq.${unit}`, { method: "PATCH", body: JSON.stringify({ status: "archived" }) });
+      expect(archived.ok).toBe(true);
+    }
+    mixedLeftovers = [];
+  });
+
   test("a coordenação estadual marca as áreas, vê a prévia, decide a equipe mista e salva", async ({ browser }) => {
     // No Paraná: salvar as áreas realoca as equipes regionais do estado inteiro. Em SP, as equipes semeadas de br.sp.abc
     // (que os outros specs usam) se mudavam e quebravam esses specs no CI.
@@ -143,7 +155,9 @@ test.describe("regiões com o Supabase local", () => {
     expect((await admin(`/rest/v1/unit_coverage?municipality_code=eq.${GUARATUBA}`, { method: "DELETE" })).ok).toBe(true);
     const region = await newUnit("region", `Região de teste ${stamp}`, state);
     const teamName = `Equipe mista ${stamp}`;
-    const team = await newUnit("team", teamName, await newUnit("region", `Origem ${stamp}`, state));
+    const origin = await newUnit("region", `Origem ${stamp}`, state);
+    const team = await newUnit("team", teamName, origin);
+    mixedLeftovers = [team, region, origin];
     // Uma pessoa da equipe mora em Guaratuba (a região vai cobrir), a outra na capital (fica no estado): equipe mista.
     await putInTeam((await activeMember("equipe-guaratuba", undefined, GUARATUBA)).id, team);
     await putInTeam((await activeMember("equipe-curitiba", undefined, CURITIBA)).id, team);

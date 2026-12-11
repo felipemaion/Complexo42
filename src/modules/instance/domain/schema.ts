@@ -1090,6 +1090,7 @@ export const instanceConfigSchema = z.strictObject({
         coordinates: text,
         noCoordinator: text,
         moreCoordinators: text,
+        unnamedCoordinators: text,
         erase: text,
         zoomIn: text,
         zoomOut: text,

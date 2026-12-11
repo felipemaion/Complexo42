@@ -101,15 +101,29 @@ describe("applyBrush (Enter na busca)", () => {
 });
 
 describe("coordinatorLine", () => {
-  const text = { label: "Coordena: {nomes}", none: "Sem coordenação", noName: "(sem nome no perfil)", more: "+{count}" };
+  const text = {
+    label: "Coordena: {nomes}",
+    none: "Sem coordenação",
+    noName: "(sem nome no perfil)",
+    more: "+{count}",
+    unnamed: "Coordena: {count} pessoas",
+  };
   it("sem ninguém: 'Sem coordenação'", () => {
     expect(coordinatorLine([], text)).toBe("Sem coordenação");
   });
-  it("até dois nomes, na ordem; sem nome no perfil vira o texto próprio", () => {
+  it("até dois nomes, na ordem; quem não tem nome no perfil entra no '+N'", () => {
     expect(coordinatorLine(["Ana"], text)).toBe("Coordena: Ana");
-    expect(coordinatorLine(["Ana", null], text)).toBe("Coordena: Ana, (sem nome no perfil)");
+    expect(coordinatorLine(["Ana", null], text)).toBe("Coordena: Ana +1");
+  });
+  it("os nomes conhecidos vêm antes dos nulos, na ordem de nomeação entre eles", () => {
+    expect(coordinatorLine([null, null, "Ana"], text)).toBe("Coordena: Ana +2");
+    expect(coordinatorLine([null, "Bia", null, "Ana", "Caio"], text)).toBe("Coordena: Bia, Ana +3");
   });
   it("mais de dois: os dois primeiros e '+N'", () => {
     expect(coordinatorLine(["Ana", "Bia", "Caio", "Davi"], text)).toBe("Coordena: Ana, Bia +2");
+  });
+  it("ninguém com nome visível: só a contagem, em vez de repetir '(sem nome no perfil)'", () => {
+    expect(coordinatorLine([null, null, null], text)).toBe("Coordena: 3 pessoas");
+    expect(coordinatorLine([null], text)).toBe("Coordena: (sem nome no perfil)");
   });
 });
