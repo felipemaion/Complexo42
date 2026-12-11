@@ -3,8 +3,7 @@
 -- `set_state_coverage`), que conferem quem chama, podem usá-las. O teste trava os revokes: uma migration que recriar
 -- uma delas (drop/create) sem o revoke cai aqui. Revisão do #578.
 -- Ficam de fora, concedidas a `authenticated` de propósito: `app.can_set_coverage` e `app.covering_unit` (a RLS e a
--- tela as usam). Por garantia geral, nenhuma função do schema app é executável por anon (pela pg_proc, sem lista),
--- exceto `app.is_encrypted_value`: só confere o formato do valor cifrado (regex, imutável, não lê tabela nem decifra).
+-- tela as usam). Por garantia geral, nenhuma função do schema app é executável por anon (pela pg_proc, sem lista).
 begin;
 create extension if not exists pgtap with schema extensions;
 
@@ -51,7 +50,6 @@ select is(
 select is(
   array(select p.oid::regprocedure::text from pg_proc as p join pg_namespace as n on n.oid = p.pronamespace
         where n.nspname = 'app' and has_function_privilege('anon', p.oid, 'execute')
-          and p.oid <> 'app.is_encrypted_value(text, integer)'::regprocedure
         order by 1),
   '{}'::text[],
   'nenhuma função do schema app é executável por anon (inclusive as que ainda não estão na lista)');
