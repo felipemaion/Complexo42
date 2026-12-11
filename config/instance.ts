@@ -1415,6 +1415,8 @@ export const instance = parseInstanceConfig({
   houses: [
     {
       id: "esparta",
+      // Papel que a casa cumpre na equipe (#526); a migration 20261212110000 grava o mesmo em `houses.team_role`.
+      teamRole: "lead",
       name: "Esparta",
       // Cor do gráfico (#201), sobre o fundo escuro do tema. Siracusa é provisória (aguarda o stakeholder).
       color: "#f0786b",
@@ -1427,6 +1429,8 @@ export const instance = parseInstanceConfig({
     },
     {
       id: "atenas",
+      // Papel que a casa cumpre na equipe (#526); a migration 20261212110000 grava o mesmo em `houses.team_role`.
+      teamRole: "spokesperson",
       name: "Atenas",
       // Cor do gráfico (#201), sobre o fundo escuro do tema. Siracusa é provisória (aguarda o stakeholder).
       color: "#7aa8f5",
@@ -1439,6 +1443,8 @@ export const instance = parseInstanceConfig({
     },
     {
       id: "alexandria",
+      // Papel que a casa cumpre na equipe (#526); a migration 20261212110000 grava o mesmo em `houses.team_role`.
+      teamRole: "researcher",
       name: "Alexandria",
       // Cor do gráfico (#201), sobre o fundo escuro do tema. Siracusa é provisória (aguarda o stakeholder).
       color: "#c9a0ee",
@@ -1451,6 +1457,8 @@ export const instance = parseInstanceConfig({
     },
     {
       id: "siracusa",
+      // Papel que a casa cumpre na equipe (#526); a migration 20261212110000 grava o mesmo em `houses.team_role`.
+      teamRole: "mediator",
       name: "Siracusa",
       // Cor do gráfico (#201), sobre o fundo escuro do tema. Siracusa é provisória (aguarda o stakeholder).
       color: "#5ccf8f",

@@ -24,6 +24,11 @@ const houseSchema = z.strictObject({
    */
   id: slug.max(63),
   name: text,
+  /**
+   * Papel que a casa cumpre na equipe (#526): coordenador (`lead`), porta-voz (`spokesperson`), pesquisador
+   * (`researcher`) ou mediador (`mediator`). Sem o campo, quem é da casa é militante. Coordenador e porta-voz: uma casa só.
+   */
+  teamRole: z.enum(["lead", "spokesperson", "researcher", "mediator"]).optional(),
   /** Cor da casa no gráfico de aranha (#201), legível sobre o fundo escuro do tema (#540). */
   color: hexColor,
   /** Descrição curta exibida na escolha da casa. */
@@ -1181,7 +1186,14 @@ export const instanceConfigSchema = z.strictObject({
     .superRefine((houses, ctx) => {
       const seen = new Set<string>();
       const activities = new Set<string>();
+      const singleRoles = new Set<string>();
       houses.forEach((house, index) => {
+        if (house.teamRole === "lead" || house.teamRole === "spokesperson") {
+          if (singleRoles.has(house.teamRole)) {
+            ctx.addIssue({ code: "custom", message: "coordenador e porta-voz são de uma casa só", path: [index, "teamRole"] });
+          }
+          singleRoles.add(house.teamRole);
+        }
         if (seen.has(house.id)) {
           ctx.addIssue({ code: "custom", message: "id de casa repetido", path: [index, "id"] });
         }

@@ -63,7 +63,7 @@ flowchart TB
   MR["manager da raiz (nacional)"] -- "concede, em unidade abaixo" --> MG["manager de unidade"]
   MR -- "exceção: na raiz" --> HCN["house_coordinator nacional"]
   MG -- "concede, em unidade estritamente abaixo" --> MO["monitor (coordenador da equipe)"]
-  MG --> SPK["spokesperson (porta-voz do ciclo)"]
+  MG --> SPK["spokesperson (porta-voz da equipe)"]
   MG --> HC["house_coordinator (casa + território)"]
 ```
 
