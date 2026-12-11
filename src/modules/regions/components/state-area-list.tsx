@@ -19,8 +19,8 @@ type Props = Readonly<{
   paint: Paint;
   brush: Brush;
   colors: Readonly<Record<string, string>>;
-  /** A contagem da prévia de cada seção e a variação desde a base; "Sem região" usa a do estado. */
-  people: (section: string) => { count: number | undefined; delta: number };
+  /** Quantas pessoas a seção tem pela divisão na tela (a prévia); "Sem região" usa a do estado. O que muda fica na prévia. */
+  people: (section: string) => number | undefined;
   term: string;
   onTerm: (term: string) => void;
   isLocked: boolean;
@@ -180,7 +180,7 @@ export function StateAreaList({ regions, municipalities, capital, paint, brush, 
       </div>
       <div className="flex flex-col gap-2 lg:max-h-[70vh] lg:overflow-auto">
         {sections.map((section) => {
-          const { count, delta } = people(section.id);
+          const count = people(section.id);
           const listId = `map-list-${section.id}`;
           return (
             <div key={section.id} className="flex flex-col rounded-card border border-line">
@@ -196,7 +196,6 @@ export function StateAreaList({ regions, municipalities, capital, paint, brush, 
                 <span className="w-full text-sm text-ink-muted">
                   {fill(text.municipalities, section.places.length)}
                   {section.id !== SPLIT_SECTION && ` · ${fill(text.people, count ?? "–")}`}
-                  {delta !== 0 && ` (${delta > 0 ? "+" : "−"}${Math.abs(delta)} ${text.inPreview})`}
                 </span>
               </button>
               {isOpen(section.id) && (

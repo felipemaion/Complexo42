@@ -1286,7 +1286,6 @@ export const instance = parseInstanceConfig({
           "Clique num município para pintar com a região do pincel. Clique na capital para dividir por distrito. Os municípios pequenos ficam mais fáceis com o zoom ou pela lista.",
         capitalHint: "Clique num distrito para pintar com a região do pincel. Clicar de novo na mesma cor tira a região.",
         people: "Pessoas: {count}",
-        inPreview: "na prévia",
         unassigned: "Sem região: fica com a coordenação estadual",
         split: "dividido por distrito",
         noRegion: "Sem região",
