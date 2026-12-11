@@ -30,7 +30,7 @@ const uuid = z.uuid();
 /** O mesmo teto de e-mail da tela de papéis (RFC 5321). Este módulo vai ao navegador: não importa o `access`, que é do servidor. */
 const emailSchema = z.email().max(254);
 
-function normalizeEmail(raw: string): string | null {
+export function normalizeEmail(raw: string): string | null {
   const parsed = emailSchema.safeParse(raw.trim().toLowerCase());
   return parsed.success ? parsed.data : null;
 }
