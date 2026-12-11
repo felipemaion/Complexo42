@@ -45,6 +45,7 @@ export default async function HouseMembersPage({ params }: Readonly<{ params: Pr
               <li key={member.id} className="flex flex-col gap-1 py-3">
                 <Link href={`/pessoas/${member.id}`} className={`${textLinkClass()} self-start text-lg`}>
                   {member.name ?? text.unreadableName}
+                  {member.id === user.id && ` ${text.you}`}
                 </Link>
                 <p className="text-base text-ink-muted">
                   {text.unitLabel}: {member.unit} · {text.sinceLabel} {shortDate(member.since)}

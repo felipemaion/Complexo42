@@ -898,6 +898,7 @@ export const instanceConfigSchema = z.strictObject({
       unitLabel: text,
       sinceLabel: text,
       unreadableName: text,
+      you: text,
       failed: text,
       backLink: text,
     }),

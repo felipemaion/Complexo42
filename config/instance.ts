@@ -1082,6 +1082,7 @@ export const instance = parseInstanceConfig({
       unitLabel: "Equipe ou lugar",
       sinceLabel: "Na casa desde",
       unreadableName: "Nome indisponível",
+      you: "(você)",
       failed: "Não deu para carregar a lista agora. Tente de novo em instantes.",
       backLink: "Voltar para a coordenação da casa",
     },

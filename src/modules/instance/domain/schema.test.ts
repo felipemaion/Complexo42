@@ -448,7 +448,7 @@ const valid = {
     pickerIntro: "t",
     switchLink: "t",
     scopes: { national: "t", state: "t", region: "t", monitoring: "t", house: "t", houseInUnit: "t" },
-    houseMembers: { menuLink: "t", title: "t", intro: "t", count: "t", countOne: "t", empty: "t", unitLabel: "t", sinceLabel: "t", unreadableName: "t", failed: "t", backLink: "t" },
+    houseMembers: { menuLink: "t", title: "t", intro: "t", count: "t", countOne: "t", empty: "t", unitLabel: "t", sinceLabel: "t", unreadableName: "t", you: "t", failed: "t", backLink: "t" },
     allowlist: {
       menuLink: "t",
       title: "t",
