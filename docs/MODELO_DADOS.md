@@ -403,9 +403,12 @@ Não guarda dado pessoal.
   Sem distrito coberto vale o município. Sem nada, a área não tem região e a pessoa fica no estado. Se só
   parte dos distritos de um município está coberta e a pessoa não escolheu distrito, ela fica no estado.
 - **A região** é uma unidade ativa logo abaixo de um estado, que não é equipe. Ela só cobre áreas da UF desse
-  estado (gatilho). Região com áreas não se arquiva. Quem cria é `create_region(estado, nome)`, com a mesma regra de
-  `app.can_set_coverage` (o manager do estado ou o nacional). O nome tem de 2 a 80 caracteres e o slug é único no
-  estado. A criação grava `region_created` (`target_id` é a região).
+  estado (gatilho). Região com áreas não se arquiva (`PT422 region_has_coverage`), nem com gente (vínculo aberto,
+  `PT409 region_has_members`) ou equipe ativa (`PT409 region_has_teams`): primeiro se movem as pessoas e as equipes.
+  Quem cria é `create_region(estado, nome)`, com a mesma regra de `app.can_set_coverage` (o manager do estado ou o
+  nacional). O nome tem de 2 a 80 caracteres, sem caractere invisível (o NBSP conta como espaço), e não repete o de
+  outra região ativa do estado, comparado sem caixa, acentos e espaços repetidos (`PT409 region_name_taken`). O slug
+  é único no estado. A criação grava `region_created` (`target_id` é a região).
   A tela é `/coordenacao/regioes`: cria a região e nomeia quem a coordena pelo `grant_role_by_email` (papel `manager`
   na região). Quem digita o próprio e-mail vê que a nacional faz essa nomeação; para outro e-mail a resposta é neutra.
   A página da região lista quem já a coordena e marca as áreas com busca (município inteiro ou distritos). A prévia
@@ -431,7 +434,9 @@ Não guarda dado pessoal.
   áreas cada região do pedido passa a ter). Cada região tem de ser filha do estado e o chamador tem de poder redesenhá-la
   (`app.can_set_coverage`). Área em duas regiões do pedido, ou pedido sem região, é recusado (`PT422`). O limite de
   2000 áreas (`app.coverage_max_areas()`) vale por chamada: em `set_region_coverage`, para a região; em
-  `set_state_coverage`, para a soma das regiões do pedido (`PT422 coverage_area_invalid`). As regiões do pedido são
+  `set_state_coverage`, para a soma das regiões do pedido (`PT422 coverage_area_invalid`). O município inteiro junto
+  com distrito dele na mesma região é recusado nas duas (`PT422 coverage_area_overlap`); em regiões diferentes vale (o
+  distrito prevalece). As regiões do pedido são
   gravadas em ordem de id. Os eventos `region_coverage_changed` com `from_unit_id` saem da foto de antes da gravação,
   um por par (região que ganha, região que perde), em ordem de id: a troca de áreas entre duas regiões do pedido
   registra os dois lados.
@@ -459,12 +464,14 @@ Não guarda dado pessoal.
     (`PT409`). A unidade pode ser o estado (a equipe sobe e ninguém sai), a própria região se ela nunca teve área (a
     equipe fica e ninguém sai) ou uma região do estado (quem não é coberto por ela sai da equipe e vai para a sua área). A equipe que já era mista só aparece no aviso (`decision_required`
     falso).
-  - **Resumo:** `members_moved` (e, deles, `members_to_state`: quantos voltam para a unidade do estado), `teams_moved`, `mixed_teams` (cada uma com `targets`, as decisões válidas: o estado,
-    a própria região se ela nunca teve área, e as regiões do estado que cobrem algum integrante) e `region_members`
-    (quantos membros do estado cada região ativa e o próprio estado passam a ter, pela área; quem não é coberto e está
-    numa região que nunca teve área, direto ou em equipe dela, conta para ela).
+  - **Resumo:** `members_moved` (e, deles, `members_to_state`: quantos voltam para a unidade do estado), `teams_moved`,
+    `moved_teams` (`[{team, from, to}]`, as equipes que mudam de unidade), `mixed_teams` (cada uma com `targets`, as
+    decisões válidas: o estado, a própria região se ela nunca teve área, e as regiões do estado que cobrem algum
+    integrante) e, só na prévia, `region_members` (quantos membros do estado cada região ativa e o próprio estado passam
+    a ter, pela área; quem não é coberto e está numa região que nunca teve área, direto ou em equipe dela, conta para ela).
   - **Prévia:** com `p_dry_run`, grava as áreas e as equipes, só conta as pessoas que mudam (`app.state_member_moves`,
-    sem gravar os vínculos nem a auditoria delas), devolve o resumo e desfaz. O resumo é o mesmo do Salvar (#555).
+    sem gravar os vínculos nem a auditoria delas), devolve o resumo e desfaz. O resumo é o do Salvar, mais
+    `region_members` (#555, #536).
 - **Onde a equipe fica** (ADR 0020 §6): `create_team` usa `app.can_create_team_under` (sob a raiz, só o gestor
   nacional; sob o estado, só o manager do estado; sob a região, quem a coordena). `add_team_members` usa
   `app.team_accepts`: a equipe regional só aceita quem a região cobre, a estadual quem é do estado, a nacional todos.
