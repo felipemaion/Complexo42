@@ -265,6 +265,9 @@ test.describe("regiões com o Supabase local", () => {
     await page.getByRole("button", { name: "Borá", exact: true }).click();
     await expect(inRegion(page, "Borá")).toBeVisible();
     await expect(page.getByText(/Pessoas que mudam de unidade: [1-9]/)).toBeVisible();
+    // A seção mostra só o total; o que muda aparece uma vez, no resumo da prévia (sem "+n na prévia" repetido).
+    await expect(page.getByRole("button", { name: new RegExp(`^${regionName}`) }).getByText(/Pessoas: [1-9]/)).toBeVisible();
+    await expect(page.getByText(/na prévia\)/)).toHaveCount(0);
     await capture(page, "regioes-lista-desktop");
     await save.click();
     await expect(page.getByRole("status").filter({ hasText: "Divisão salva." })).toBeVisible();
