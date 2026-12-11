@@ -675,6 +675,9 @@ vale na unidade **e em todas abaixo dela**. Um papel ativo por pessoa, papel, un
 - **Tela `/coordenacao/papeis` (#22):** o gestor dá o papel por essa função, vê os papéis de território que pode revogar
   (abaixo da sua unidade ou concedidos por ele, lidos pela RLS) e revoga pelo `UPDATE` de `revoked_at`, que a política
   `role_assignments_revoke` (`app.can_revoke_role`) filtra.
+- **Tela `/coordenacao/estados` (#541):** só a coordenação nacional. O mapa do Brasil mostra quais estados (unidades com
+  `state_code`) têm `manager` ativo fora de casa; ela nomeia a coordenação estadual pelo mesmo `grant_role_by_email`
+  (papel `manager` na unidade do estado, resposta neutra) e retira pelo mesmo `UPDATE` de `revoked_at`.
 
 - **`house_coordinator` (ADR 0011):** vê as pessoas **ativas** da casa `house_key`, com vínculo
   de casa aberto e aceito, cujo vínculo de território está em `unit_id` ou abaixo; conta como
