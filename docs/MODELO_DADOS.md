@@ -463,7 +463,8 @@ Não guarda dado pessoal.
     a própria região se ela nunca teve área, e as regiões do estado que cobrem algum integrante) e `region_members`
     (quantos membros do estado cada região ativa e o próprio estado passam a ter, pela área; quem não é coberto e está
     numa região que nunca teve área, direto ou em equipe dela, conta para ela).
-  - **Prévia:** com `p_dry_run`, faz tudo, devolve o resumo e desfaz.
+  - **Prévia:** com `p_dry_run`, grava as áreas e as equipes, só conta as pessoas que mudam (`app.state_member_moves`,
+    sem gravar os vínculos nem a auditoria delas), devolve o resumo e desfaz. O resumo é o mesmo do Salvar (#555).
 - **Onde a equipe fica** (ADR 0020 §6): `create_team` usa `app.can_create_team_under` (sob a raiz, só o gestor
   nacional; sob o estado, só o manager do estado; sob a região, quem a coordena). `add_team_members` usa
   `app.team_accepts`: a equipe regional só aceita quem a região cobre, a estadual quem é do estado, a nacional todos.
