@@ -2,6 +2,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import { describe, expect, it } from "vitest";
 import { instance } from "@config/instance";
+import { globalsCss, themeColor } from "./lib/theme-colors";
 
 // Cores e fontes só pelos tokens de src/app/globals.css (#324): trocar a paleta ou a fonte é mexer num
 // arquivo. Este teste barra, nos componentes (.tsx), a paleta crua do Tailwind (bg-red-700, text-white…),
@@ -44,21 +45,7 @@ function contrastRatio(a: string, b: string): number {
   return (light + 0.05) / (dark + 0.05);
 }
 
-const css = readFileSync(join(root, "src/app/globals.css"), "utf8");
-/** As variáveis do `:root` de globals.css; a marca (--brand-*) é a de config/, que o layout raiz grava no <html>. */
-const rootVariables = new Map<string, string>([
-  ...[...(css.match(/:root\s*\{([^}]*)\}/)?.[1] ?? "").matchAll(/(--[a-z-]+):\s*([^;]+);/g)].map((m): [string, string] => [m[1]!, m[2]!.trim()]),
-  ["--brand-primary", instance.colors.primary],
-  ["--brand-secondary", instance.colors.secondary],
-]);
-
-/** A cor #rrggbb de `--c-<name>`, seguindo os `var(…)`. Valor que não é cor fixa nem `var` faz o teste falhar. */
-function themeColor(name: string): string {
-  let value = rootVariables.get(`--c-${name}`);
-  for (let hops = 0; value?.startsWith("var(") && hops < 5; hops += 1) value = rootVariables.get(value.slice(4, -1));
-  if (!value || !/^#[0-9a-f]{6}$/i.test(value)) throw new Error(`--c-${name} não é uma cor #rrggbb em globals.css: ${value}`);
-  return value;
-}
+const css = globalsCss;
 
 describe("tokens visuais (#324)", () => {
   it("os pares de cor do tema passam no WCAG 2.2 AA: texto 4,5:1, borda de campo e foco 3:1", () => {
@@ -98,9 +85,11 @@ describe("tokens visuais (#324)", () => {
 
   it("o título em Archivo (font-display) não leva outra classe de peso, que ganharia do 800 de globals.css", () => {
     const weight = String.raw`\bfont-(?:thin|light|normal|medium|semibold|bold|extrabold|black)\b`;
-    const mixed = new RegExp(String.raw`className="[^"]*(?:\bfont-display\b[^"]*${weight}|${weight}[^"]*\bfont-display\b)`);
+    // className="…" e className={`…`} (template string), com a classe de peso antes ou depois.
+    const mixed = new RegExp(String.raw`className=(?:"|\{\x60)[^"\x60]*(?:\bfont-display\b[^"\x60]*${weight}|${weight}[^"\x60]*\bfont-display\b)`);
     expect(componentFiles(join(root, "src")).filter((file) => mixed.test(readFileSync(join(root, file), "utf8")))).toEqual([]);
     expect(mixed.test('className="font-display text-2xl font-bold"')).toBe(true);
+    expect(mixed.test("className={`font-bold ${size} font-display`}")).toBe(true);
   });
 
   it("toda variável var(--color-…) usada no código existe em globals.css", () => {

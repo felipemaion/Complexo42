@@ -2,6 +2,7 @@ import { createElement, isValidElement, type ReactElement, type ReactNode } from
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { instance } from "@config/instance";
+import { themeColor } from "../../../../tests/lib/theme-colors";
 import { CompareHouseGrid } from "./compare-grid";
 import { HouseShield } from "./house-shield";
 
@@ -141,7 +142,7 @@ describe("CompareHouseGrid: casa atual, nome, chips e clique (follow-up do #273)
 
   it("a marca ✓ (na cor da superfície) tem contraste de pelo menos 3:1 (elemento gráfico) sobre a cor de cada casa", () => {
     for (const house of houses) {
-      expect(contrast("#12151c", house.color), house.id).toBeGreaterThanOrEqual(3);
+      expect(contrast(themeColor("surface"), house.color), house.id).toBeGreaterThanOrEqual(3);
     }
   });
 });
