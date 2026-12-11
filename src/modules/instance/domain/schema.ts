@@ -874,6 +874,8 @@ export const instanceConfigSchema = z.strictObject({
     intro: text,
     backLink: text,
     homeBackLink: text,
+    pickerIntro: text,
+    switchLink: text,
     scopes: z.strictObject({
       national: text,
       state: text,
@@ -1007,6 +1009,7 @@ export const instanceConfigSchema = z.strictObject({
     }),
     /** Coordenação estadual pelo mapa do Brasil (#541): só a nacional nomeia e retira (resposta neutra ao nomear). */
     states: z.strictObject({
+      menuLink: text,
       title: text,
       intro: text,
       mapLabel: text,

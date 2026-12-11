@@ -111,9 +111,10 @@ test.describe("navegação com o Supabase local", () => {
     await expect(tabNames(page).filter({ hasText: coordination })).toHaveAttribute("aria-current", "true");
     const trail = page.getByRole("navigation", { name: text.navTrail });
     await expect(trail.getByRole("link")).toHaveText([COORDINATION_TITLE]);
+    // Com um papel só (a nacional), a entrada da coordenação leva direto à tela dele (#540, PR 5).
     await trail.getByRole("link", { name: COORDINATION_TITLE }).click();
-    await expect(page).toHaveURL(`${baseURL}/coordenacao`);
-    await expect(tabNames(page).filter({ hasText: coordination })).toHaveAttribute("aria-current", "page");
+    await expect(page).toHaveURL(`${baseURL}/coordenacao/nacional`);
+    await expect(tabNames(page).filter({ hasText: coordination })).toHaveAttribute("aria-current", "true");
     await tabNames(page).filter({ hasText: home }).click();
     await expect(page).toHaveURL(`${baseURL}/inicio`);
   });

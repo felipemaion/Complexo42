@@ -466,6 +466,8 @@ test("o Início mostra as equipes com as tarefas abertas e leva à tarefa em um 
 
   const alone = await session(browser, sozinha);
   await alone.goto("/inicio");
+  // Sem equipe, o título fica no singular, como o de quem tem uma.
+  await expect(alone.getByTestId("home-teams").getByRole("heading", { name: "Minha equipe", exact: true })).toBeVisible();
   await expect(alone.getByTestId("home-teams")).toContainText("Você ainda não está em uma equipe.");
   await expect(alone.getByTestId("home-teams").getByRole("link")).toHaveCount(0);
 });
