@@ -31,9 +31,9 @@ export default async function RegionsPage({ searchParams }: Readonly<{ searchPar
       <p className="max-w-prose text-lg text-ink-muted">{text.intro}</p>
       {screen.states.length > 1 && (
         <nav aria-label={text.statesTitle} className="flex flex-wrap gap-3">
-          {screen.states.map((state) => (
-            <Link key={state.id} href={regionsHref(state.id)} aria-current={state.id === state?.id ? "page" : undefined} className={textLinkClass()}>
-              {state.name}
+          {screen.states.map((item) => (
+            <Link key={item.id} href={regionsHref(item.id)} aria-current={item.id === state?.id ? "page" : undefined} className={textLinkClass()}>
+              {item.name}
             </Link>
           ))}
         </nav>
@@ -71,7 +71,7 @@ export default async function RegionsPage({ searchParams }: Readonly<{ searchPar
               <input type="hidden" name={REGION_FIELDS.state} value={state.id} />
               <label className="flex flex-col gap-2 text-lg font-semibold">
                 {text.nameLabel}
-                <input name={REGION_FIELDS.name} required minLength={regionNameLengthChars.min} maxLength={regionNameLengthChars.max} className={fieldClass()} />
+                <input name={REGION_FIELDS.name} required minLength={regionNameLengthChars.min} className={fieldClass()} />
               </label>
               <button type="submit" className={buttonClass("primary", "lg")}>
                 {text.createButton}

@@ -60,15 +60,19 @@ export async function readRegionsScreen(
   return { states, state, regions: list, region: list.find((item) => item.id === params.regionId) ?? null };
 }
 
-/** Cria a região abaixo do estado. 42501 → forbidden; PT422 (nome ou estado inválido) → invalid_name. */
+/**
+ * Cria a região abaixo do estado. 42501 → forbidden; PT422 `region_name_invalid` → invalid_name. O outro PT422
+ * (`region_parent_invalid`: o estado foi arquivado entre a leitura e o envio) é `failed`, não "nome inválido".
+ */
 export async function createRegion(
   client: RegionsClient,
   request: { stateId: string; name: string },
 ): Promise<{ ok: true; id: string } | { ok: false; error: CreateRegionError }> {
   const { data, error } = await client.rpc("create_region", { p_state: request.stateId, p_name: request.name });
   if (error) {
-    const code = typeof error === "object" && error !== null ? (error as { code?: unknown }).code : undefined;
-    return { ok: false, error: code === "42501" ? "forbidden" : code === "PT422" ? "invalid_name" : "failed" };
+    const { code, message } = typeof error === "object" && error !== null ? (error as { code?: unknown; message?: unknown }) : {};
+    if (code === "42501") return { ok: false, error: "forbidden" };
+    return { ok: false, error: code === "PT422" && message === "region_name_invalid" ? "invalid_name" : "failed" };
   }
   const id = z.guid().safeParse(data);
   return id.success ? { ok: true, id: id.data } : { ok: false, error: "failed" };

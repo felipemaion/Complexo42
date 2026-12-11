@@ -100,15 +100,17 @@ test.describe("regiões com o Supabase local", () => {
     expect(roles).toHaveLength(1);
   });
 
-  for (const [tag, role] of [
-    ["monitor", { role: "monitor", unit: "br.sp" }],
-    ["regional", { role: "manager", unit: "br.sp.abc" }],
+  // O monitor não tem a coordenação (vai ao início); o regional tem, mas sem o atalho de regiões.
+  for (const [tag, role, landing] of [
+    ["monitor", { role: "monitor", unit: "br.sp" }, /\/inicio$/],
+    ["regional", { role: "manager", unit: "br.sp.abc" }, /\/coordenacao$/],
   ] as const) {
     test(`o ${tag} não abre a tela de regiões`, async ({ browser }) => {
       const person = await activeMember(tag, role);
       const page = await openSession(browser, person.email);
       await page.goto(REGIONS);
-      await expect(page).not.toHaveURL(new RegExp(`${REGIONS}`));
+      await expect(page).toHaveURL(landing);
+      if (tag === "regional") await expect(page.getByRole("link", { name: "Regiões do estado" })).toHaveCount(0);
     });
   }
 });

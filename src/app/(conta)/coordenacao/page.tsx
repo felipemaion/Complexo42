@@ -39,9 +39,12 @@ export default async function CoordinationHome() {
       <Link href={ROLE_GRANTS_PATH} className={big}>
         {text.roles.menuLink}
       </Link>
-      <Link href={REGIONS_PATH} className={big}>
-        {instance.coordination.regions.menuLink}
-      </Link>
+      {/* Regiões (#528): só gestor de estado ou da nacional; `create_region` recusa os outros. */}
+      {menu.regions && (
+        <Link href={REGIONS_PATH} className={big}>
+          {instance.coordination.regions.menuLink}
+        </Link>
+      )}
       {menu.allowlist && (
         <Link href={ALLOWLIST_UPLOAD_PATH} className={big}>
           {text.allowlist.menuLink}

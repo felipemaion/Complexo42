@@ -11,6 +11,7 @@ import {
   isOwnEmail,
   parseCoordinatorRequest,
   parseCreateRegionRequest,
+  regionsErrorHref,
   regionsHref,
   type CoordinatorState,
 } from "@/modules/regions";
@@ -25,12 +26,11 @@ export async function createRegionAction(formData: FormData): Promise<void> {
   if (!client) redirect(HOME_PATH);
   const parsed = parseCreateRegionRequest(formData);
   const stateParam = formData.get(REGION_FIELDS.state);
-  const back = typeof stateParam === "string" ? regionsHref(stateParam) : REGIONS_PATH;
-  if (!parsed.ok) redirect(`${back}&erro=${parsed.error}`);
+  if (!parsed.ok) redirect(regionsErrorHref(stateParam, parsed.error));
   const result = await createRegion(client, parsed.request);
   if (!result.ok) {
     log.warn("region_create_refused", { reason: result.error });
-    redirect(`${back}&erro=${result.error}`);
+    redirect(regionsErrorHref(stateParam, result.error));
   }
   revalidatePath(REGIONS_PATH);
   redirect(`${regionsHref(parsed.request.stateId, result.id)}&criada=1`);

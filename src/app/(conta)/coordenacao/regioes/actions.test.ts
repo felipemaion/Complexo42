@@ -71,10 +71,17 @@ describe("nameRegionCoordinatorAction", () => {
     expect(calls).toEqual([{ fn: "grant_role_by_email", args: { p_email: "outra@exemplo.org", p_role: "manager", p_unit: REGION } }]);
   });
 
-  it("recusa do banco (42501) → forbidden, sem e-mail no log", async () => {
+  it("recusa do banco (42501) → forbidden", async () => {
     answer = { data: null, error: { code: "42501", message: "x" } };
     const state = await nameRegionCoordinatorAction({ status: "idle" }, form({ email: "outra@exemplo.org", regiao: REGION }));
     expect(state).toEqual({ status: "error", error: "forbidden" });
+  });
+
+  it("erro inesperado → failed, loga só o código, sem o e-mail", async () => {
+    answer = { data: null, error: { code: "XX000", message: "outra@exemplo.org" } };
+    const state = await nameRegionCoordinatorAction({ status: "idle" }, form({ email: "outra@exemplo.org", regiao: REGION }));
+    expect(state).toEqual({ status: "error", error: "failed" });
+    expect(logged).toHaveLength(1);
     expect(JSON.stringify(logged)).not.toContain("exemplo.org");
   });
 
@@ -97,6 +104,23 @@ describe("createRegionAction", () => {
     answer = { data: null, error: { code: "42501", message: "forbidden" } };
     const url = await redirectOf(() => createRegionAction(form({ estado: STATE, nome: "Região nova" })));
     expect(url).toBe(`/coordenacao/regioes?estado=${STATE}&erro=forbidden`);
+  });
+
+  it("PT422 do nome → invalid_name; PT422 do estado (arquivado no meio) → failed", async () => {
+    answer = { data: null, error: { code: "PT422", message: "region_name_invalid" } };
+    expect(await redirectOf(() => createRegionAction(form({ estado: STATE, nome: "Região nova" })))).toBe(
+      `/coordenacao/regioes?estado=${STATE}&erro=invalid_name`,
+    );
+    answer = { data: null, error: { code: "PT422", message: "region_parent_invalid" } };
+    expect(await redirectOf(() => createRegionAction(form({ estado: STATE, nome: "Região nova" })))).toBe(
+      `/coordenacao/regioes?estado=${STATE}&erro=failed`,
+    );
+  });
+
+  it("pedido sem estado → URL válida com erro=failed, sem chamar o banco", async () => {
+    const url = await redirectOf(() => createRegionAction(form({ nome: "Região nova" })));
+    expect(url).toBe("/coordenacao/regioes?erro=failed");
+    expect(calls).toEqual([]);
   });
 
   it("nome curto → erro=invalid_name, sem chamar o banco", async () => {

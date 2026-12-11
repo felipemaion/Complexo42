@@ -7,6 +7,8 @@ import {
   isOwnEmail,
   parseCoordinatorRequest,
   parseCreateRegionRequest,
+  regionNameLength,
+  regionsErrorHref,
   regionsHref,
 } from "./regions";
 
@@ -44,6 +46,28 @@ describe("regionsHref", () => {
   it("leva o estado e, se houver, a região na URL (só ids, nada pessoal)", () => {
     expect(regionsHref(STATE)).toBe(`${REGIONS_PATH}?estado=${STATE}`);
     expect(regionsHref(STATE, REGION)).toBe(`${REGIONS_PATH}?estado=${STATE}&regiao=${REGION}`);
+  });
+});
+
+describe("regionsErrorHref", () => {
+  it("volta ao estado com o código do erro", () => {
+    expect(regionsErrorHref(STATE, "forbidden")).toBe(`${REGIONS_PATH}?estado=${STATE}&erro=forbidden`);
+  });
+
+  it("sem estado no pedido, a URL continua válida", () => {
+    expect(regionsErrorHref(null, "failed")).toBe(`${REGIONS_PATH}?erro=failed`);
+  });
+});
+
+describe("regionNameLength", () => {
+  it("conta code points como o char_length do banco", () => {
+    expect(regionNameLength("Zona 🌳")).toBe(6);
+    expect("Zona 🌳".length).toBe(7);
+  });
+
+  it("80 emojis cabem no limite (o .length daria 160)", () => {
+    const parsed = parseCreateRegionRequest(form({ [REGION_FIELDS.state]: STATE, [REGION_FIELDS.name]: "🌳".repeat(80) }));
+    expect(parsed.ok).toBe(true);
   });
 });
 

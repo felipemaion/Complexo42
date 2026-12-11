@@ -40,10 +40,23 @@ export function coverageStates(states: readonly StateUnit[], managerPaths: reado
   return states.filter((state) => managerPaths.some((root) => state.path === root || state.path.startsWith(`${root}.`)));
 }
 
+/** Tamanho em code points, como o `char_length` do banco (um emoji conta 1, não 2). */
+export function regionNameLength(name: string): number {
+  return [...name].length;
+}
+
 /** Só ids na URL (nada de dado pessoal). */
 export function regionsHref(stateId: string, regionId?: string): string {
   const params = new URLSearchParams({ [REGION_FIELDS.state]: stateId });
   if (regionId) params.set(REGION_FIELDS.region, regionId);
+  return `${REGIONS_PATH}?${params.toString()}`;
+}
+
+/** Volta à tela com o código do erro; o estado só se veio no pedido (sem ele, a URL continua válida). */
+export function regionsErrorHref(stateId: unknown, error: CreateRegionError): string {
+  const params = new URLSearchParams();
+  if (typeof stateId === "string" && stateId) params.set(REGION_FIELDS.state, stateId);
+  params.set("erro", error);
   return `${REGIONS_PATH}?${params.toString()}`;
 }
 
@@ -54,7 +67,8 @@ export function parseCreateRegionRequest(
   if (!stateId.success) return { ok: false, error: "failed" };
   const raw = form.get(REGION_FIELDS.name);
   const name = typeof raw === "string" ? raw.trim() : "";
-  if (name.length < regionNameLengthChars.min || name.length > regionNameLengthChars.max) return { ok: false, error: "invalid_name" };
+  const length = regionNameLength(name);
+  if (length < regionNameLengthChars.min || length > regionNameLengthChars.max) return { ok: false, error: "invalid_name" };
   return { ok: true, request: { stateId: stateId.data, name } };
 }
 
