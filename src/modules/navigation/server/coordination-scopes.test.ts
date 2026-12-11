@@ -1,7 +1,8 @@
 // Leitura dos escopos da coordenação (#540): os próprios papéis ativos e as delegações, com o JWT de
 // quem está logado (R14). Falha na leitura devolve `null`, e quem chama esconde a coordenação.
 import { describe, expect, it } from "vitest";
-import { readCoordinationScopes, type ScopesClient } from "./coordination-scopes";
+// Pela entrada do servidor do módulo (`@/modules/navigation/server`), fora do index.ts do módulo.
+import { readCoordinationScopes, type ScopesClient } from ".";
 
 const ME = "0b6f2d4e-3c1a-4f8e-9d2b-7a5c6e1f0a93";
 type Result = { data: unknown; error: unknown };
@@ -32,7 +33,7 @@ const spRow = {
   role: "manager",
   house_key: null,
   revoked_at: null,
-  unit: { id: "u-sp", name: "São Paulo", state_code: "SP", type: { key: "state" } },
+  unit: { id: "u-sp", name: "São Paulo", state_code: "SP", status: "active", type: { key: "state" } },
 };
 
 describe("readCoordinationScopes", () => {
@@ -46,6 +47,14 @@ describe("readCoordinationScopes", () => {
       ["role_assignments", [["eq", "profile_id", ME], ["is", "revoked_at", null]]],
       ["questionnaire_data_grants", [["eq", "grantee_id", ME], ["is", "revoked_at", null]]],
     ]);
+  });
+
+  it("região arquivada (status da unidade) não vira tela", async () => {
+    const { client } = fakeClient({
+      role_assignments: { data: [{ ...spRow, unit: { ...spRow.unit, status: "archived" } }], error: null },
+      questionnaire_data_grants: { data: [], error: null },
+    });
+    expect(await readCoordinationScopes(client, ME)).toEqual([]);
   });
 
   it("monta as telas com os títulos da config e marca a delegação", async () => {
@@ -78,9 +87,9 @@ describe("readCoordinationScopes", () => {
     expect(await readCoordinationScopes(oddGrants.client, ME)).toBeNull();
   });
 
-  it("id de quem chama inválido: recusa antes de consultar", async () => {
+  it("id de quem chama inválido: null, sem consultar", async () => {
     const { client, seen } = fakeClient({});
-    await expect(readCoordinationScopes(client, "não-é-uuid")).rejects.toThrow();
+    expect(await readCoordinationScopes(client, "não-é-uuid")).toBeNull();
     expect(seen).toEqual([]);
   });
 });
