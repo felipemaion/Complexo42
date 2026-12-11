@@ -37,13 +37,13 @@ describe("activeTab", () => {
 });
 
 describe("hasCoordinationTab", () => {
-  it("o coordenador nacional, estadual ou regional vê a aba", () => {
-    for (const kind of ["national", "state", "region"] as const) expect(hasCoordinationTab([scope(kind)])).toBe(true);
+  it("o coordenador nacional, estadual ou regional e o monitor (#540, PR 6) veem a aba", () => {
+    for (const kind of ["national", "state", "region", "monitoring"] as const) expect(hasCoordinationTab([scope(kind)])).toBe(true);
   });
 
-  it("sem papel, ou só com papel que ainda não tem tela (monitor, casa), a aba some", () => {
+  it("sem papel, ou só com papel que ainda não tem tela (coordenador de casa), a aba some", () => {
     expect(hasCoordinationTab([])).toBe(false);
-    expect(hasCoordinationTab([scope("monitoring"), scope("house")])).toBe(false);
+    expect(hasCoordinationTab([scope("house")])).toBe(false);
   });
 
   it("falha ao ler os papéis (null) esconde a aba", () => {

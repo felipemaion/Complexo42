@@ -36,8 +36,8 @@ async function unitAt(path: string): Promise<string> {
 /** O que o teste cria e o afterAll apaga, para o banco local compartilhado não acumular regiões de teste. */
 const created: { personIds: string[]; unitIds: string[] } = { personIds: [], unitIds: [] };
 
-/** Pessoa ativa, com casa e termo, gestora em cada unidade de `units`, já logada. */
-async function managerOf(browser: Browser, units: readonly string[]): Promise<Page> {
+/** Pessoa ativa, com casa e termo, gestora em cada unidade de `units` (e monitora nas de `monitorOf`), já logada. */
+async function managerOf(browser: Browser, units: readonly string[], monitorOf: readonly string[] = []): Promise<Page> {
   const email = uniqueEmail("telas-coord");
   const user = (await (await admin("/auth/v1/admin/users", { method: "POST", body: JSON.stringify({ email, email_confirm: true }) })).json()) as { id: string };
   created.personIds.push(user.id);
@@ -52,6 +52,7 @@ async function managerOf(browser: Browser, units: readonly string[]): Promise<Pa
   await giveHouse(admin, user.id);
   await insert("consent_acceptances", { user_id: user.id, version: "v1" });
   for (const unit of units) await insert("role_assignments", { profile_id: user.id, role: "manager", unit_id: unit });
+  for (const unit of monitorOf) await insert("role_assignments", { profile_id: user.id, role: "monitor", unit_id: unit });
   const link = await (await admin("/auth/v1/admin/generate_link", { method: "POST", body: JSON.stringify({ type: "magiclink", email }) })).json();
   const page = await (await browser.newContext()).newPage();
   await page.goto(`/auth/confirmar?token_hash=${link.hashed_token}&type=${link.verification_type}`);
@@ -168,5 +169,34 @@ test.describe("coordenação por escopo com o Supabase local", () => {
     await expect(page).toHaveURL(`${baseURL}/coordenacao`);
     await picker.filter({ hasText: "Coordenação estadual" }).click();
     await expect(page).toHaveURL(`${baseURL}/coordenacao/estadual/sp`);
+  });
+
+  test("monitor: a aba aparece e leva à monitoria, só com equipes, medalhas e o mapa; fora do escopo, 404", async ({ browser, baseURL }) => {
+    test.setTimeout(120_000);
+    const page = await managerOf(browser, [], [region.id]);
+    await page.getByRole("navigation", { name: "Áreas" }).getByRole("link", { name: "Coordenação" }).click();
+    await expect(page).toHaveURL(`${baseURL}/coordenacao/monitoria/${region.id}`);
+    await expect(heading(page)).toHaveText(`Monitoria · ${region.name}`);
+    await expect(commands(page)).toHaveText(["Mapa dos membros", "Equipes", "Medalhas"]);
+    await expect(page.getByTestId("trail")).toHaveCount(0);
+    await expectAccessible(page, "/coordenacao/monitoria");
+    // Os atalhos abrem: o banco aceita o monitor nessas telas.
+    await commands(page).filter({ hasText: "Equipes" }).click();
+    await expect(page).toHaveURL(`${baseURL}/coordenacao/equipes`);
+    for (const outside of ["/coordenacao/monitoria/outra", `/coordenacao/regional/${region.id}`, "/coordenacao/estadual/sp"]) {
+      expect((await page.goto(outside))?.status(), outside).toBe(404);
+    }
+  });
+
+  test("gestor estadual que também é monitor: o seletor mostra as duas telas", async ({ browser, baseURL }) => {
+    test.setTimeout(120_000);
+    const page = await managerOf(browser, [await unitAt("br.sp")], [region.id]);
+    await page.goto("/coordenacao");
+    await expect(page).toHaveURL(`${baseURL}/coordenacao`);
+    const picker = page.getByTestId("coordination-picker").getByRole("link");
+    await expect(picker).toHaveText(["Coordenação estadual · SP", `Monitoria · ${region.name}`]);
+    await picker.filter({ hasText: "Monitoria" }).click();
+    await expect(page).toHaveURL(`${baseURL}/coordenacao/monitoria/${region.id}`);
+    await expect(page.getByRole("link", { name: "Trocar de coordenação" })).toBeVisible();
   });
 });
