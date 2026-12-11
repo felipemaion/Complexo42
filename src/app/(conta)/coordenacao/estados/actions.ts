@@ -5,7 +5,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { AccessError, grantRoleByEmail, revokeRoleAssignment } from "@/modules/access";
-import { STATES_PATH, isOwnEmail, parseStateCoordinatorRequest, parseStateRevokeRequest, statesHref, type CoordinatorState } from "@/modules/regions";
+import { STATES_PATH, isActiveState, isOwnEmail, parseStateCoordinatorRequest, parseStateRevokeRequest, statesHref, type CoordinatorState } from "@/modules/regions";
 import { requireUserClient } from "@/server/auth/session";
 import { log } from "@/server/log";
 
@@ -17,6 +17,8 @@ export async function nameStateCoordinatorAction(_state: CoordinatorState, formD
   const { data } = await client.auth.getUser();
   if (isOwnEmail(parsed.request.email, data.user?.email)) return { status: "error", error: "self" };
   try {
+    // S3: só um estado ativo; um formulário forjado com o uuid de região ou equipe não vira "coordenação estadual".
+    if (!(await isActiveState(client, parsed.request.stateId))) return { status: "error", error: "failed" };
     await grantRoleByEmail(client, { email: parsed.request.email, role: "manager", unitId: parsed.request.stateId });
   } catch (err) {
     if (err instanceof AccessError && (err.code === "forbidden" || err.code === "rate_limited")) {

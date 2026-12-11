@@ -7,8 +7,8 @@ import { normalizeEmail, type CoordinatorError } from "./regions";
 export const STATES_PATH = "/coordenacao/estados";
 export const STATE_COORDINATION_FIELDS = { state: "estado", email: "email", assignment: "atribuicao", code: "uf" } as const;
 
-/** `grantedAt` em ISO, como vem do banco; a tela formata a data. */
-export type StateCoordinator = { assignmentId: string; name: string | null; grantedAt: string };
+/** `grantedAt` em ISO, como vem do banco; a tela formata a data. `homeState`: a UF do perfil, se a RLS a mostra. */
+export type StateCoordinator = { assignmentId: string; name: string | null; grantedAt: string; homeState: string | null };
 export type StateCoordination = { id: string; code: string; name: string; coordinators: StateCoordinator[] };
 
 type FormFields = { get(name: string): unknown };
@@ -19,6 +19,11 @@ const uuid = z.uuid();
 /** Sigla de UF: a única coisa do mapa que entra num seletor CSS ou na URL. */
 export function isStateCode(value: unknown): value is string {
   return typeof value === "string" && STATE_CODE.test(value);
+}
+
+/** S4: a etiqueta "mora em outro estado" só aparece quando a UF de casa é conhecida e é outra. */
+export function livesOutside(homeState: string | null, code: string): boolean {
+  return homeState !== null && homeState !== code;
 }
 
 export function parseStateCoordinatorRequest(

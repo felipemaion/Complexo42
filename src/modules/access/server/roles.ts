@@ -76,23 +76,40 @@ async function rows<T>(query: PromiseLike<{ data: unknown; error: unknown }>, sc
   return parsed.data;
 }
 
-/** Nomes decifrados no servidor (R13). Perfil que a RLS não mostra, sem nome ou que não decifra: nulo. Também a usa a coordenação estadual (#541). */
+const personRows = z.array(z.object({ id: z.string(), display_name_enc: z.string().nullable(), state_code: z.string().nullable() }));
+
+async function decryptName(row: { id: string; display_name_enc: string | null }, decrypt: Decrypt): Promise<string | null> {
+  if (row.display_name_enc === null) return null;
+  try {
+    return await decrypt(row.display_name_enc, { table: "profiles", column: "display_name_enc", rowId: row.id });
+  } catch {
+    // Nome ilegível não derruba a tela: a linha aparece com o texto de "sem nome".
+    return null;
+  }
+}
+
+/** Nomes decifrados no servidor (R13). Perfil que a RLS não mostra, sem nome ou que não decifra: nulo. */
 export async function readNames(client: CoordinationClient, ids: readonly string[], decrypt: Decrypt): Promise<Map<string, string | null>> {
   const unique = [...new Set(ids)];
   if (unique.length === 0) return new Map();
   const found = await rows(client.from("profiles").select("id,display_name_enc").in("id", unique), nameRows, "profiles");
-  const names = await Promise.all(
-    found.map(async (row): Promise<[string, string | null]> => {
-      if (row.display_name_enc === null) return [row.id, null];
-      try {
-        return [row.id, await decrypt(row.display_name_enc, { table: "profiles", column: "display_name_enc", rowId: row.id })];
-      } catch {
-        // Nome ilegível não derruba a tela: a linha aparece com o texto de "sem nome".
-        return [row.id, null];
-      }
-    }),
+  return new Map(await Promise.all(found.map(async (row): Promise<[string, string | null]> => [row.id, await decryptName(row, decrypt)])));
+}
+
+export type PersonSummary = { name: string | null; homeState: string | null };
+
+/**
+ * O nome e a UF de casa, da mesma linha do perfil e sob a mesma RLS (a coordenação estadual, #541, mostra "mora em
+ * outro estado"). Perfil que a RLS não mostra não volta; a UF é nula em perfil incompleto.
+ */
+export async function readPeople(client: CoordinationClient, ids: readonly string[], decrypt: Decrypt): Promise<Map<string, PersonSummary>> {
+  const unique = [...new Set(ids)];
+  if (unique.length === 0) return new Map();
+  const found = await rows(client.from("profiles").select("id,display_name_enc,state_code").in("id", unique), personRows, "profiles");
+  const people = await Promise.all(
+    found.map(async (row): Promise<[string, PersonSummary]> => [row.id, { name: await decryptName(row, decrypt), homeState: row.state_code }]),
   );
-  return new Map(names);
+  return new Map(people);
 }
 
 /**
