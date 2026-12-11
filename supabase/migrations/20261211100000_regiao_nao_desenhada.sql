@@ -2,9 +2,10 @@
 -- As equipes delas subiam para o estado (e não voltavam) e as pessoas diretas também subiam.
 --
 -- Uma região sem nenhuma linha em `unit_coverage` é "não desenhada". Na realocação de `app.apply_region_coverage`:
--- 1. Equipe sob região não desenhada: o estado não é target. Quem não é coberto conta como da própria região da
---    equipe, então ela só se move se algum integrante for coberto por outra região (todos cobertos pela mesma: muda;
---    parte coberta: equipe mista, a decisão é entre a própria região e as que cobrem). Todos descobertos: fica.
+-- 1. Equipe sob região não desenhada: quem não é coberto conta como da própria região da equipe (não do estado), então
+--    ela só se move se algum integrante for coberto por outra região (todos cobertos pela mesma: muda). Todos
+--    descobertos: fica. Parte coberta: equipe mista; as opções são o estado, a própria região e as que cobrem. Escolher
+--    o estado ou a própria região não tira ninguém da equipe.
 -- 2. Pessoa direto numa região não desenhada vai para `coalesce(cobertura, unidade atual)`, não para o estado.
 -- 3. `targets[]` (opções da prévia) e `region_members` seguem a mesma regra. A prévia (`p_dry_run`) usa a mesma função.
 
@@ -130,18 +131,19 @@ begin
     handled := handled || team.team_id;
     decision := (p_team_decisions ->> team.team_id::text)::uuid;
     -- As decisões válidas, com a mesma regra da checagem abaixo: o estado ou uma região DO ESTADO que cobre integrante.
-    -- Região não desenhada: o estado não é opção (a equipe fica na própria região ou vai para a que cobre integrante).
+    -- Quem não é coberto conta como do estado, ou da própria região quando ela não está desenhada. O estado continua
+    -- opção nos dois casos (a equipe sobe e ninguém sai); na região não desenhada, ficar nela também é opção.
     fallback := case when app.region_is_drawn(team.parent_id) then state_unit else team.parent_id end;
     options := to_jsonb(array(
-      select distinct x from unnest(fallback || team.targets) as x
-      where x = fallback or app.coverage_state_of(x) is not distinct from region_uf
+      select distinct x from unnest(array[state_unit, fallback] || team.targets) as x
+      where x = state_unit or x = fallback or app.coverage_state_of(x) is not distinct from region_uf
       order by 1));
 
     if decision is not null then
       -- Decisão só para equipe mista, e só para o estado ou uma região DO ESTADO que cobre algum integrante (senão esvaziaria
       -- a equipe, ou a levaria para outro estado quando uma integrante se mudou).
       if cardinality(team.targets) < 2
-         or not (decision = fallback
+         or not (decision = state_unit or decision = fallback
                  or (decision = any (team.targets) and app.coverage_state_of(decision) is not distinct from region_uf)) then
         raise exception 'team_decision_invalid' using errcode = 'PT422';
       end if;
@@ -149,7 +151,8 @@ begin
         perform app.move_team(team.team_id, team.parent_id, decision, caller);
         teams_moved := teams_moved + 1;
       end if;
-      if decision <> fallback then
+      -- Ficar no estado ou na própria região (não desenhada) não tira ninguém da equipe.
+      if decision not in (state_unit, fallback) then
         with leaving as (
           select m.id as link_id, m.profile_id,
                  coalesce(app.covering_unit(p.municipality_code, p.district_code), fallback) as to_unit
