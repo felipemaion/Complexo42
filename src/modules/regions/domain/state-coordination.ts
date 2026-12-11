@@ -7,7 +7,8 @@ import { normalizeEmail, type CoordinatorError } from "./regions";
 export const STATES_PATH = "/coordenacao/estados";
 export const STATE_COORDINATION_FIELDS = { state: "estado", email: "email", assignment: "atribuicao", code: "uf" } as const;
 
-export type StateCoordinator = { assignmentId: string; name: string | null; since: string };
+/** `grantedAt` em ISO, como vem do banco; a tela formata a data. */
+export type StateCoordinator = { assignmentId: string; name: string | null; grantedAt: string };
 export type StateCoordination = { id: string; code: string; name: string; coordinators: StateCoordinator[] };
 
 type FormFields = { get(name: string): unknown };

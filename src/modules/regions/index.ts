@@ -52,5 +52,5 @@ export {
   statesHref,
   type StateCoordination,
 } from "./domain/state-coordination";
-export { readStateCoordination, type StateCoordinationRow } from "./server/state-coordination";
+export { readStateCoordination } from "./server/state-coordination";
 export { StateCoordinationPicker, type StateCoordinationText, type StatePickerItem } from "./components/state-coordination-picker";

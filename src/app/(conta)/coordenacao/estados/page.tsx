@@ -13,21 +13,23 @@ export const metadata: Metadata = { title: instance.coordination.states.title };
 
 type Query = { uf?: string; retirado?: string; erro?: string };
 
-// Coordenação estadual pelo mapa do Brasil (#541). Só a coordenação nacional vê a tela; esconder é conforto:
-// `grant_role_by_email` e a RLS de `role_assignments` recusam quem não pode (R15).
+// Coordenação estadual pelo mapa do Brasil (#541). Só a coordenação nacional vê a tela, por duas travas: o escopo
+// nacional da navegação, antes de ler, e a própria leitura, que devolve null a quem não é nacional. Nomear e retirar
+// continuam decididos pelo banco: `grant_role_by_email` e a RLS de `role_assignments` (R15).
 export default async function StatesPage({ searchParams }: Readonly<{ searchParams: Promise<Query> }>) {
   const { client, user } = await requireUserClient();
   const scopes = await readCoordinationScopes(client, user.id);
   if (!scopes?.some((scope) => scope.kind === "national")) redirect(COORDINATION_PATH);
   const query = await searchParams;
   const text = instance.coordination.states;
-  const rows = await readStateCoordination(client);
+  const rows = await readStateCoordination(client, user.id);
+  if (!rows) redirect(COORDINATION_PATH);
   const states: StatePickerItem[] = rows.map((state) => ({
     ...state,
     coordinators: state.coordinators.map((person) => {
       const name = person.name ?? text.noName;
       return {
-        assignmentId: person.assignmentId,
+        ...person,
         name,
         since: fill(text.since, { data: shortDate(person.grantedAt) }),
         removeLabel: fill(text.removeLabel, { nome: name, estado: state.name }),

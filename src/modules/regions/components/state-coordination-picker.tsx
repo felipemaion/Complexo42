@@ -26,8 +26,8 @@ export type StateCoordinationText = {
   errors: Record<CoordinatorError, string>;
 };
 
-/** Cada pessoa já com os textos prontos no servidor (nome, "desde {data}" e o rótulo do Retirar). */
-export type StatePickerItem = Omit<StateCoordination, "coordinators"> & { coordinators: (StateCoordinator & { removeLabel: string })[] };
+/** Cada pessoa com os textos prontos no servidor: o nome, "desde {data}" (`since`) e o rótulo do Retirar. */
+export type StatePickerItem = Omit<StateCoordination, "coordinators"> & { coordinators: (StateCoordinator & { since: string; removeLabel: string })[] };
 
 type Props = {
   states: readonly StatePickerItem[];
