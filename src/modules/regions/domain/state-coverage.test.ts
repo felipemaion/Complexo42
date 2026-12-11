@@ -25,6 +25,8 @@ const NORTH = "1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d";
 const EAST = "2b3c4d5e-6f7a-4b8c-9d0e-1f2a3b4c5d6e";
 const STATE = "3c4d5e6f-7a8b-4c9d-8e1f-2a3b4c5d6e7f";
 const TEAM = "5f0c8a1e-2b3d-4c5e-8f9a-0b1c2d3e4f5a";
+/** A versão da cobertura do estado (`state_coverage_version`): um md5. */
+const VERSION = "0123456789abcdef0123456789abcdef";
 const CAPITAL = 3550308;
 const CAPITAL_DISTRICTS = [355030801, 355030802, 355030803];
 const GUARULHOS = 3518800;
@@ -186,6 +188,7 @@ describe("parseStateCoverageRequest", () => {
     stateId: STATE,
     regions: { [NORTH]: { municipalities: [GUARULHOS, GUARULHOS], districts: [] } },
     decisions: { [TEAM]: STATE },
+    version: VERSION,
   };
 
   it("aceita ids e códigos, sem repetição", () => {
@@ -199,6 +202,11 @@ describe("parseStateCoverageRequest", () => {
     expect(parseStateCoverageRequest({ ...request, regions: {} })).toEqual({ ok: false, error: "failed" });
     expect(parseStateCoverageRequest({ ...request, regions: { [NORTH]: { municipalities: [-1], districts: [] } } })).toEqual({ ok: false, error: "failed" });
   });
+
+  it("sem a versão da base, ou com versão fora do formato (md5): failed", () => {
+    expect(parseStateCoverageRequest({ ...request, version: undefined })).toEqual({ ok: false, error: "failed" });
+    expect(parseStateCoverageRequest({ ...request, version: "velha" })).toEqual({ ok: false, error: "failed" });
+  });
 });
 
 describe("stateCoverageErrorOf", () => {
@@ -206,6 +214,7 @@ describe("stateCoverageErrorOf", () => {
     expect(stateCoverageErrorOf({ code: "PT422", message: "coverage_area_duplicated" })).toBe("invalid_area");
     expect(stateCoverageErrorOf({ code: "PT422", message: "coverage_unit_invalid" })).toBe("invalid_area");
     expect(stateCoverageErrorOf({ code: "PT409" })).toBe("decision_required");
+    expect(stateCoverageErrorOf({ code: "PT409", message: "coverage_stale" })).toBe("outdated");
     expect(stateCoverageErrorOf({ code: "42501" })).toBe("forbidden");
     expect(stateCoverageErrorOf({ code: "XX000" })).toBe("failed");
   });
@@ -219,6 +228,7 @@ describe("stateCoverageSummarySchema", () => {
       teams_moved: 0,
       mixed_teams: [{ team: TEAM, decision_required: true, targets: [STATE, NORTH] }],
       region_members: [{ unit: NORTH, members: 4 }],
+      version: VERSION,
     };
     expect(stateCoverageSummarySchema.parse(summary)).toEqual(summary);
   });

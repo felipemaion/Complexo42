@@ -1246,6 +1246,8 @@ export const instance = parseInstanceConfig({
         unassigned: "Sem região: fica com a coordenação estadual",
         split: "dividido por distrito",
         noRegion: "Sem região",
+        outdated:
+          "Outra pessoa, ou outra aba, mudou as áreas deste estado enquanto você editava. Nada foi salvo: o mapa foi recarregado com a divisão atual. Refaça a sua mudança.",
         listTitle: "Lista das áreas",
         listIntro: "A mesma divisão do mapa, para teclado e leitor de tela. Mudar aqui muda o mapa, e vice-versa.",
         searchLabel: "Buscar área",

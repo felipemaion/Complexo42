@@ -981,7 +981,7 @@ grant select on fixture_houses to authenticated;
 insert into public.house_members (profile_id, house_key, join_method, accepted_at)
 select id, 'casa-t1', 'self', now() from people where name = 'team_a_mon' and not exists (select 1 from public.house_members h where h.profile_id = people.id and h.left_at is null);
 
-select plan((select count(*)::int from matrix) + 198);
+select plan((select count(*)::int from matrix) + 202);
 
 -- Nenhum id usado nos testes é nulo (#113): toda unidade e toda pessoa citada na matriz
 -- existe nas tabelas lidas como dono, e as 10 unidades da árvore foram capturadas.
@@ -2052,7 +2052,8 @@ create temp table abc_unit as select pg_temp.unit('abc') as id;
 grant select on abc_unit to authenticated;
 create function pg_temp.state_coverage_preview() returns jsonb language sql as $$
   select public.set_state_coverage((select id from sp_unit),
-    jsonb_build_object((select id from abc_unit)::text, jsonb_build_object('municipalities', '[]'::jsonb)), '{}', true)
+    jsonb_build_object((select id from abc_unit)::text, jsonb_build_object('municipalities', '[]'::jsonb)),
+    public.state_coverage_version((select id from sp_unit)), '{}', true)
 $$;
 set local role authenticated;
 select pg_temp.login('sp_mgr');
@@ -2065,6 +2066,15 @@ select pg_temp.login('mg_mgr');
 select throws_ok($$ select pg_temp.state_coverage_preview() $$, '42501', null, 'gestor de outro estado NÃO redesenha (fora do escopo)');
 select pg_temp.login('team_a_mon');
 select throws_ok($$ select pg_temp.state_coverage_preview() $$, '42501', null, 'monitor NÃO redesenha o estado');
+-- A versão da cobertura do estado (o Salvar do mapa a devolve): só quem redesenha o estado a lê.
+select pg_temp.login('sp_mgr');
+select lives_ok($$ select public.state_coverage_version((select id from sp_unit)) $$, 'o gestor estadual lê a versão da cobertura do seu estado');
+select pg_temp.login('abc_mgr');
+select throws_ok($$ select public.state_coverage_version((select id from sp_unit)) $$, '42501', null, 'o coordenador regional NÃO lê a versão do estado');
+select pg_temp.login('mg_mgr');
+select throws_ok($$ select public.state_coverage_version((select id from sp_unit)) $$, '42501', null, 'gestor de outro estado NÃO lê a versão');
+select pg_temp.login('team_a_mon');
+select throws_ok($$ select public.state_coverage_version((select id from sp_unit)) $$, '42501', null, 'monitor NÃO lê a versão do estado');
 reset role;
 
 -- Visibilidade pela área (#528, parte 3c): `stu_area` está numa equipe estadual (sob SP) e mora no município que a

@@ -3,8 +3,9 @@
 // (children); aqui só se pinta pelo CSS e se trata o clique por delegação, lendo o `data-code`. A contagem vem da prévia
 // do banco (`p_dry_run`), refeita com debounce a cada mudança; o Salvar só vale para o pedido da última prévia. A lista
 // é a mesma divisão para teclado e leitor de tela. Quem decide é o banco (R15): a tela só oferece as `targets` dele.
+import { useRouter } from "next/navigation";
 import { useEffect, useId, useMemo, useRef, useState, useTransition, type MouseEvent, type ReactNode } from "react";
-import { searchPlaces, type CoverageError, type Place, type TeamDecisions } from "../domain/coverage";
+import { searchPlaces, type Place, type TeamDecisions } from "../domain/coverage";
 import {
   districtKey,
   mapFillRules,
@@ -21,6 +22,7 @@ import {
   type Brush,
   type Paint,
   type RegionCoverage,
+  type StateCoverageError,
   type StateCoverageResult,
 } from "../domain/state-coverage";
 import { lookupOwn } from "@/lib/lookup-own";
@@ -40,6 +42,8 @@ type Props = Readonly<{
   municipalities: readonly Place[];
   capital: Readonly<{ code: number; districts: readonly Place[] }>;
   initial: readonly RegionCoverage[];
+  /** A versão da cobertura que o servidor leu com `initial` (`state_coverage_version`). */
+  version: string;
   text: StateCoverageText;
   actions: Readonly<{
     preview: (raw: unknown) => Promise<StateCoverageResult>;
@@ -56,10 +60,14 @@ const ZOOM_MAX = 8;
 const SPLIT_VALUE = "split";
 const SWATCH = "inline-block h-3.5 w-3.5 shrink-0 rounded-control border border-line";
 
-export function StateCoverageEditor({ stateId, regions, municipalities, capital, initial, text, actions, children }: Props) {
+export function StateCoverageEditor({ stateId, regions, municipalities, capital, initial, version, text, actions, children }: Props) {
   const mapId = useId().replace(/[^a-zA-Z0-9_-]/g, "");
+  const router = useRouter();
   const [baseline, setBaseline] = useState<Paint>(() => paintFromCoverage(initial));
   const [paint, setPaint] = useState<Paint>(baseline);
+  /** A versão da base com que se pinta: a do servidor, ou a que o último Salvar devolveu. */
+  const [baseVersion, setBaseVersion] = useState(version);
+  const [seenVersion, setSeenVersion] = useState(version);
   const [brush, setBrush] = useState<Brush>(regions[0]?.id ?? null);
   const [view, setView] = useState<View>("state");
   const [zoom, setZoom] = useState(ZOOM_MIN);
@@ -76,11 +84,25 @@ export function StateCoverageEditor({ stateId, regions, municipalities, capital,
   } | null>(null);
   /** A contagem de quando a tela abriu ou da última gravação: base do "+n na prévia". */
   const [baseCounts, setBaseCounts] = useState<Record<string, number> | null>(null);
-  const [refused, setRefused] = useState<CoverageError | "stale" | null>(null);
+  const [refused, setRefused] = useState<StateCoverageError | "stale" | null>(null);
   const [saved, setSaved] = useState(false);
   const [retry, setRetry] = useState(0);
   const [saving, startSave] = useTransition();
   const latestKey = useRef("");
+
+  // O servidor releu a base (depois de um Salvar ou da recusa por base velha): se ela não é a desta tela, recomeça dela.
+  if (version !== seenVersion) {
+    setSeenVersion(version);
+    if (version !== baseVersion) {
+      const fresh = paintFromCoverage(initial);
+      setBaseline(fresh);
+      setPaint(fresh);
+      setBaseVersion(version);
+      setDecisions({});
+      setBaseCounts(null);
+      setSaved(false);
+    }
+  }
 
   const regionIds = useMemo(() => regions.map((region) => region.id), [regions]);
   const colors = useMemo(() => regionColors(regionIds), [regionIds]);
@@ -108,6 +130,7 @@ export function StateCoverageEditor({ stateId, regions, municipalities, capital,
       stateId,
       regions: changedCoverageRegions(regionIds, baseline, paint),
       decisions,
+      version: baseVersion,
     };
     const timer = setTimeout(async () => {
       // Falha de rede: mostra o erro em vez de ficar em "Calculando…"; o Salvar segue desabilitado.
@@ -121,7 +144,7 @@ export function StateCoverageEditor({ stateId, regions, municipalities, capital,
     return () => clearTimeout(timer);
     // `key` resume a pintura e as decisões; `retry` refaz a prévia depois de um Salvar recusado.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key, retry]);
+  }, [key, retry, baseVersion]);
 
   // Enquanto salva, a edição fica travada: o que se grava é o que a prévia mostrou, e nada se perde no fim.
   const change = (next: Paint) => {
@@ -167,12 +190,20 @@ export function StateCoverageEditor({ stateId, regions, municipalities, capital,
         stateId,
         regions: changedCoverageRegions(regionIds, baseline, paint),
         decisions,
+        version: baseVersion,
       });
       if (value.ok) {
         setBaseline(paint);
+        setBaseVersion(value.summary.version);
         setDecisions({});
         setBaseCounts(Object.fromEntries(value.summary.region_members.map((row) => [row.unit, row.members])));
         setSaved(true);
+        return;
+      }
+      // Base velha: outra aba ou pessoa salvou. Avisa e pede ao servidor a base nova (a tela recomeça dela).
+      if (value.error === "outdated") {
+        setRefused("outdated");
+        router.refresh();
         return;
       }
       // Recusado: as decisões podem não valer mais (PT409, PT422 invalid_decision). Limpa e refaz a prévia.
@@ -197,6 +228,12 @@ export function StateCoverageEditor({ stateId, regions, municipalities, capital,
   const rows = term.trim() === "" ? places : searchPlaces(places, term, places.length);
   const mixed = summary?.summary.mixed_teams ?? [];
   const failure = current && !current.ok ? current.error : null;
+  // A prévia também acusa a base velha: pede a base nova ao servidor.
+  useEffect(() => {
+    if (failure === "outdated") router.refresh();
+  }, [failure, router]);
+  const errorText = (error: StateCoverageError | "stale"): string =>
+    error === "stale" ? text.coverage.stale : error === "outdated" ? text.map.outdated : text.coverage.errors[error];
 
   const valueOf = (code: number): string => {
     if (view === "capital") return districtOwner(code) ?? "";
@@ -363,12 +400,12 @@ export function StateCoverageEditor({ stateId, regions, municipalities, capital,
             </p>
             {refused && (
               <p role="alert" className={noticeClass("error")}>
-                {refused === "stale" ? text.coverage.stale : text.coverage.errors[refused]}
+                {errorText(refused)}
               </p>
             )}
             {failure && failure !== refused && (
               <p role="alert" className={noticeClass("error")}>
-                {text.coverage.errors[failure]}
+                {errorText(failure)}
               </p>
             )}
             {saved && (

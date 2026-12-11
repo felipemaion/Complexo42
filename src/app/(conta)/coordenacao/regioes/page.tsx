@@ -75,6 +75,7 @@ export default async function RegionsPage({ searchParams }: Readonly<{ searchPar
                 municipalities={map.municipalities}
                 capital={map.capital}
                 initial={map.regions}
+                version={map.version}
                 text={{ map: text.map, coverage: text.coverage }}
                 actions={{ preview: previewStateCoverageAction, save: saveStateCoverageAction }}
               >

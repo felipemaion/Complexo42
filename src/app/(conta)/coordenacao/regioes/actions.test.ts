@@ -174,8 +174,9 @@ describe("áreas da região", () => {
 });
 
 describe("mapa do estado", () => {
-  const request = { stateId: STATE, regions: { [REGION]: { municipalities: [3518800], districts: [] } }, decisions: {} };
-  const summary = { regions: [{ unit: REGION, areas: 1 }], members_moved: 1, teams_moved: 0, mixed_teams: [], region_members: [] };
+  const version = "0123456789abcdef0123456789abcdef";
+  const request = { stateId: STATE, regions: { [REGION]: { municipalities: [3518800], districts: [] } }, decisions: {}, version };
+  const summary = { regions: [{ unit: REGION, areas: 1 }], members_moved: 1, teams_moved: 0, mixed_teams: [], region_members: [], version };
 
   it("prévia vai ao banco num pedido só para o estado, com p_dry_run", async () => {
     answer = { data: summary, error: null };
@@ -195,6 +196,13 @@ describe("mapa do estado", () => {
   it("coordenador regional (42501) → forbidden", async () => {
     answer = { data: null, error: { code: "42501", message: "forbidden" } };
     expect(await saveStateCoverageAction(request)).toEqual({ ok: false, error: "forbidden" });
+  });
+
+  it("base velha (PT409 coverage_stale) → outdated, com a versão da tela no pedido e sem log", async () => {
+    answer = { data: null, error: { code: "PT409", message: "coverage_stale" } };
+    expect(await saveStateCoverageAction(request)).toEqual({ ok: false, error: "outdated" });
+    expect(calls[0]?.args).toMatchObject({ p_expected_version: version });
+    expect(logged).toEqual([]);
   });
 
   it("pedido forjado ou sem região → failed, sem chamar o banco", async () => {
