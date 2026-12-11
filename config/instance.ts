@@ -1038,6 +1038,16 @@ export const instance = parseInstanceConfig({
     intro: "Escolha o que você quer fazer.",
     backLink: "Voltar para a coordenação",
     homeBackLink: "Voltar para o início",
+    // Título de cada tela da coordenação por papel e escopo (#540). {unit}: a UF no estado, o nome da
+    // unidade no resto; {house}: o nome da casa.
+    scopes: {
+      national: "Coordenação nacional",
+      state: "Coordenação estadual · {unit}",
+      region: "Incubadora regional · {unit}",
+      monitoring: "Monitoria · {unit}",
+      house: "Coordenação da casa · {house}",
+      houseInUnit: "Coordenação da casa · {house} · {unit}",
+    },
     allowlist: {
       menuLink: "Enviar lista de pessoas autorizadas",
       title: "Lista de pessoas autorizadas",

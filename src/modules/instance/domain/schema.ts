@@ -866,6 +866,14 @@ export const instanceConfigSchema = z.strictObject({
     intro: text,
     backLink: text,
     homeBackLink: text,
+    scopes: z.strictObject({
+      national: text,
+      state: text,
+      region: text,
+      monitoring: text,
+      house: text,
+      houseInUnit: text,
+    }),
     allowlist: z.strictObject({
       menuLink: text,
       title: text,
