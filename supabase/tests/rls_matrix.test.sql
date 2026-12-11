@@ -24,6 +24,7 @@ insert into declared values
   ('badge_images', '', 's'),
   ('consent_acceptances', '', 'S'),
   ('contact_visibility', '', 'S'),
+  ('contact_requests', '', 'S'),
   ('districts', '', 'S'),
   ('house_analysis_requests', '', 'S'),
   ('house_members', '', 'Su'),

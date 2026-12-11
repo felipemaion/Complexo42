@@ -17,13 +17,13 @@
 | Formação acadêmica (#304): nível mais alto, em **lista fechada** (fundamental, médio, superior incompleto, superior completo, pós-graduação), e "qual?" opcional em texto livre (só em superior e pós). **Opcional.** **Finalidade:** encaixar a pessoa num eixo da casa e achar quem pode ajudar | `profile_background.education_level_enc`, `education_detail_enc` | AES-256-GCM | O dono; a coordenação do escopo (monitor/gestor, `app.can_view_background`). Fora do perfil público: o dono escolher mostrar é a #305 |
 | Atividade profissional (#304): texto livre de 2 a 80 caracteres, separado da formação. **Opcional.** **Finalidade:** idem | `profile_background.occupation_enc` | AES-256-GCM | Idem |
 | Turmas no programa (#397; cada ano é uma turma, #517 e #519): participa, participou ou tem inscrição? Se sim, os **anos** (as turmas listadas em `config/`, de 2020 a 2027, uma por ano), cada um com a **situação** (pendente, aprovado ou recusado). **Opcional.** **Finalidade:** reconhecer a experiência e ajudar a coordenação a achar pessoas por turma e montar equipes | `profile_academy_years.year_enc` (o ano, cifrado) e `year_hmac` (índice cego); `state` em claro | AES-256-GCM no ano | O dono; a coordenação do escopo (`app.can_view_background`); a fila e a decisão, ano a ano, são só da coordenação nacional. Fora do perfil público |
-| WhatsApp | `profile_contacts.whatsapp_enc` + `whatsapp_hmac` | AES-256-GCM + HMAC | Coordenação do escopo, ao clicar em "ver contato" (auditado); equipe e casa só se a pessoa autorizar (ADR 0010) |
-| Redes sociais (máx. 5 URLs https) | `profile_contacts.social_links_enc` | AES-256-GCM | Coordenação do escopo (auditado); equipe e casa só se a pessoa autorizar (ADR 0010) |
+| WhatsApp | `profile_contacts.whatsapp_enc` + `whatsapp_hmac` | AES-256-GCM + HMAC | Coordenação do escopo, ao clicar em "ver contato" (auditado); equipe e casa só se a pessoa autorizar (ADR 0010) ou liberar o pedido do colega (#534) |
+| Redes sociais (máx. 5 URLs https) | `profile_contacts.social_links_enc` | AES-256-GCM | Coordenação do escopo (auditado); equipe e casa só se a pessoa autorizar (ADR 0010) ou liberar o pedido do colega (#534) |
 | Portfólio (máx. 3 links https) | `portfolio_items.url_enc` | AES-256-GCM | Escopo, porta-voz da equipe (ADR 0007 §5) |
 | Totem do questionário (ADR 0014) | `questionnaire_results.totem_enc` | AES-256-GCM | O código do totem (a medalha): todo membro logado, desde 2026-11-28 (#303; até lá, só a coordenação e a própria pessoa em "Baixar meus dados"). As notas e o resto: a pessoa, a coordenação nacional e quem ela delegou (`questionnaire_data_grants`) |
 | Respostas do pedido de análise (ADR 0014) | `house_analysis_requests.answers_enc` | AES-256-GCM (JSON) | A pessoa, a coordenação nacional e quem ela delegou; só com o pedido aberto |
 | Avaliação reservada | `member_evaluations.grade_enc`, `note_enc` | AES-256-GCM | **Só quem avaliou**; gestor por pedido auditado (ADR 0007 §4) [jurídico] |
-| E-mail de login | `auth.users` (Supabase) | Texto puro, gerenciado pelo Supabase | Coordenação do escopo, ao clicar em "ver contato" (auditado); equipe e casa só se a pessoa autorizar (ADR 0010). O dono o vê **mascarado** no cabeçalho (`fu***@g***.com`). Não é exportado em massa |
+| E-mail de login | `auth.users` (Supabase) | Texto puro, gerenciado pelo Supabase | Coordenação do escopo, ao clicar em "ver contato" (auditado); equipe e casa só se a pessoa autorizar (ADR 0010) ou liberar o pedido do colega (#534). O dono o vê **mascarado** no cabeçalho (`fu***@g***.com`). Não é exportado em massa |
 | Lista de autorizados | `access_allowlist.email_hmac` | Só HMAC (sem nome, sem e-mail em claro) | Ninguém; usada só na conferência do primeiro login (ADR 0008 §1) |
 | HMAC de quem espera | `access_waitlist_hmac.email_hmac` | Só HMAC | Ninguém; usado só para a importação liberar quem espera (ADR 0008 §1) |
 
@@ -61,7 +61,8 @@ profiles ───────┼─< unit_members >── units
    │            ├─< team_tasks >── team_missions >── units (equipe; ADR 0019)
    │            └─< profile_badges >── badges
    ├── profile_contacts (1:1, só o titular lê pela tabela: WhatsApp e redes)
-   └── contact_visibility (quem, além da coordenação, vê cada contato; ADR 0010)
+   ├── contact_visibility (quem, além da coordenação, vê cada contato; ADR 0010)
+   └── contact_requests (pedido de contato entre colegas de equipe; #534)
 
 access_allowlist (só HMAC do e-mail; define profiles.access_status, ADR 0008)
 access_waitlist_hmac (1:1 com profiles em waitlisted; só HMAC, para a importação liberar)
@@ -239,8 +240,10 @@ linha vale `none` (só a coordenação). Só o titular lê (RLS) e só ele grava
   coordenador da casa do alvo, dentro do seu território, ADR 0011; o coordenador de casa de uma
   região conta como monitor dela e vê o de todos da região, ADR 0011 §6); e ao colega, se a escolha do
   alvo para aquele contato deixar: `team` exige vínculo aberto na **mesma equipe**;
-  `team_house`, na mesma equipe ou na **mesma casa no mesmo território** (abaixo). Quem chama e o
-  alvo precisam estar ativos. Porta-voz e admin técnico não entram.
+  `team_house`, na mesma equipe ou na **mesma casa no mesmo território** (abaixo); ou ao colega
+  com **pedido liberado** para aquele tipo (`contact_requests`, abaixo). Quem chama e o
+  alvo precisam estar ativos. Porta-voz e admin técnico não entram. `public.contact_access`
+  responde o mesmo, para os três tipos de uma vez.
 - **"Mesma equipe"** (`app.shares_open_team`): unidade **ativa** de um tipo marcado com
   `unit_types.is_team` (configuração da instância; o seed marca o tipo `team`). Dividir a unidade de entrada do estado, a região ou uma equipe arquivada não faz de
   ninguém colega.
@@ -264,6 +267,27 @@ linha vale `none` (só a coordenação). Só o titular lê (RLS) e só ele grava
   decifra e a tela e o arquivo mostram só o nome. Limite conhecido: quem chama a RPC direto vê
   o id (aceito: a pessoa já tem o direito de saber quem viu). Tela "Quem vê meu contato"
   (`/conta/contato`).
+
+### `contact_requests`: pedido de contato (#534)
+`id`, `requester_id` (quem pede), `owner_id` (o dono do contato), `team_id` (a equipe em comum
+no pedido), `status` (`pending`, `granted`, `refused`, `revoked`), `kinds` (os tipos liberados:
+`whatsapp`, `social`, `email`; vazio fora de `granted`), `created_at`, `decided_at`. Não guarda
+contato nem texto livre: só controla o acesso. Nada é visível por padrão. Convive com
+`contact_visibility`: o `scope` libera para a equipe toda; o pedido, para uma pessoa só.
+- **Pedir** (`public.request_contact(dono, equipe)`): as duas pontas ativas e com vínculo aberto
+  na mesma equipe ativa, e não a si mesmo (senão `PT422`, sem dizer por quê). Um pedido
+  `pending` ou `granted` por par e equipe (`PT409`). Recusado só pode ser refeito **7 dias** depois
+  da recusa (`PT429`). Revogado pode ser refeito na hora.
+- **Decidir** (`public.decide_contact_request(id, liberar, tipos)`): só o dono, só pendente;
+  liberar exige ao menos um tipo. **Revogar** (`public.revoke_contact_request(id)`): só o dono,
+  quando quiser.
+- **Sair da equipe revoga:** fechar o vínculo de equipe de qualquer das pontas, ou arquivar a
+  equipe, encerra os pedidos pendentes e liberados dela (gatilhos). A regra de leitura também
+  confere o vínculo aberto das duas pontas na equipe do pedido; voltar à equipe não restaura.
+- **Quem lê:** a tabela, só o dono (RLS). Quem pediu vê só `public.contact_request_state(dono)`:
+  `none`, `pending`, `granted` (com os tipos) ou `not_granted` (recusado ou revogado, sem dizer
+  qual nem quando), e se pode pedir agora. Ninguém grava pela API: só as funções acima.
+- **Excluir a conta** apaga os pedidos (FK `cascade` nas duas pontas).
 
 ### `municipalities` e `districts` (referência pública, só leitura)
 `municipalities`: `code` (IBGE, 7 dígitos), `name`, `state_code`, `metro_region` (ex.: `rmsp`).
@@ -949,7 +973,8 @@ por município do perfil; na capital, também por distrito.
 `submission_rejected`, `points_adjusted`, `account_deleted`, `allowlist_imported`,
 `access_granted`, `access_blocked`, `data_exported`, `house_accepted`, `questionnaire_consented`, `consent_accepted`,
 `member_blocked`, `member_unblocked`, `house_analysis_requested`, `house_analysis_resolved`,
-`house_changed`, `house_window_opened`, `house_window_closed`),
+`house_changed`, `house_window_opened`, `house_window_closed`, `contact_requested`, `contact_granted`,
+`contact_refused`, `contact_revoked`),
 `target_id`, `item_count`, `reason`, `term_version`, `house_key`, `created_at`.
 `item_count` só existe em evento de lote (`allowlist_imported`): a quantidade, nunca os itens.
 `reason` existe nas decisões de acesso (`manual`, fila do gestor; `import`, liberação
@@ -961,6 +986,10 @@ eventos é obrigatório. Em `member_blocked` é opcional (`impersonation`, `cond
 ator é quem trocou (a pessoa, motivo `self`, ou a coordenação, motivo `coordination`), o alvo é a
 pessoa e `house_key` é a casa nova. `house_window_opened` e `house_window_closed`: o ator é a
 coordenação nacional; sem alvo, motivo nem casa.
+Pedido de contato (#534): `contact_requested` (ator = quem pediu, alvo = o dono),
+`contact_granted`, `contact_refused` e `contact_revoked` (ator = o dono, alvo = quem pediu), todos com a
+equipe em `unit_id`; nunca o contato nem os tipos. `contact_revoked` leva o motivo: `owner`, `left_team` ou
+`team_archived`; na revogação automática o ator é quem fez a mudança (ou o dono, sem sessão).
 Em `house_analysis_requested`, ator e alvo são a pessoa; em `house_analysis_resolved`, o ator é a
 coordenação nacional e o alvo é a pessoa. Nenhum dos dois leva as respostas, o totem nem a casa.
 **Leem a coordenação nacional e quem ela delegou sobre aquela pessoa**: o gestor territorial comum
