@@ -106,8 +106,13 @@ test.describe("coordenação por escopo com o Supabase local", () => {
     await expect(commands(page).filter({ hasText: "Quem coordena cada estado" })).toHaveAttribute("href", "/coordenacao/estados");
     await expect(commands(page).filter({ hasText: "Enviar lista de pessoas autorizadas" })).toBeVisible();
     await expect(commands(page).filter({ hasText: "Regiões do estado" })).toBeVisible();
-    // Um papel só: sem seletor, nada para trocar.
+    // Um papel só: sem seletor, nada para trocar, e sem a trilha "Coordenação", que voltaria à mesma tela.
     await expect(page.getByRole("link", { name: "Trocar de coordenação" })).toHaveCount(0);
+    await expect(page.getByTestId("trail")).toHaveCount(0);
+    // Nas páginas de comando a trilha fica e volta à tela do escopo.
+    await page.goto("/coordenacao/espera");
+    await page.getByTestId("trail").getByRole("link", { name: "Coordenação" }).click();
+    await expect(page).toHaveURL(`${baseURL}/coordenacao/nacional`);
     await expectAccessible(page, "/coordenacao/nacional");
   });
 
@@ -126,7 +131,14 @@ test.describe("coordenação por escopo com o Supabase local", () => {
     await expectAccessible(page, "/coordenacao/estadual/sp");
     for (const outside of ["/coordenacao/nacional", "/coordenacao/estadual/rj", "/coordenacao/estadual/SP", `/coordenacao/regional/${region.id}`]) {
       expect((await page.goto(outside))?.status(), outside).toBe(404);
+      // O mesmo texto de uma página que não existe: nada diz que a tela existe para outra pessoa.
+      await expect(heading(page)).toHaveText("Página não encontrada");
+      await expect(page.getByRole("main")).toContainText("Esta página não existe ou não faz parte da sua coordenação.");
+      await expect(page.getByRole("main")).not.toContainText("Coordenação nacional");
     }
+    await expectAccessible(page, "404 da coordenação");
+    await page.getByRole("main").getByRole("link", { name: "Voltar para a coordenação" }).click();
+    await expect(page).toHaveURL(`${baseURL}/coordenacao/estadual/sp`);
   });
 
   test("gestor regional: a tela da região, só com os comandos de todo gestor", async ({ browser, baseURL }) => {
@@ -150,6 +162,8 @@ test.describe("coordenação por escopo com o Supabase local", () => {
     await expectAccessible(page, "seletor da coordenação");
     await picker.filter({ hasText: "Incubadora regional" }).click();
     await expect(page).toHaveURL(`${baseURL}/coordenacao/regional/${region.id}`);
+    // Com o seletor, a trilha fica: "Coordenação" leva a ele.
+    await expect(page.getByTestId("trail").getByRole("link", { name: "Coordenação" })).toBeVisible();
     await page.getByRole("link", { name: "Trocar de coordenação" }).click();
     await expect(page).toHaveURL(`${baseURL}/coordenacao`);
     await picker.filter({ hasText: "Coordenação estadual" }).click();
