@@ -36,7 +36,7 @@ beforeEach(() => {
 describe("setPasswordAction", () => {
   it("senha válida → atualiza, encerra as outras sessões e volta com ?s=saved (sem a senha na URL)", async () => {
     const result = await goesTo(setPasswordAction(form({ password: GOOD, confirmation: GOOD })));
-    expect(result).toBe("redirect:/senha?s=saved");
+    expect(result).toBe("redirect:/conta/senha?s=saved");
     expect(result).not.toContain(GOOD);
     expect(updateUser).toHaveBeenCalledWith({ password: GOOD });
     expect(signOut).toHaveBeenCalledWith({ scope: "others" });
@@ -44,7 +44,7 @@ describe("setPasswordAction", () => {
 
   it("conta com Google → recusa sem chamar o Auth", async () => {
     getUser.mockResolvedValue({ data: { user: { app_metadata: { providers: ["email", "google"] } } }, error: null });
-    expect(await goesTo(setPasswordAction(form({ password: GOOD, confirmation: GOOD })))).toBe("redirect:/senha?s=google");
+    expect(await goesTo(setPasswordAction(form({ password: GOOD, confirmation: GOOD })))).toBe("redirect:/conta/senha?s=google");
     expect(updateUser).not.toHaveBeenCalled();
   });
 
@@ -54,19 +54,19 @@ describe("setPasswordAction", () => {
   });
 
   it("senha curta → ?s=too_short, sem chamar o Auth", async () => {
-    expect(await goesTo(setPasswordAction(form({ password: SHORT, confirmation: SHORT })))).toBe("redirect:/senha?s=too_short");
+    expect(await goesTo(setPasswordAction(form({ password: SHORT, confirmation: SHORT })))).toBe("redirect:/conta/senha?s=too_short");
     expect(updateUser).not.toHaveBeenCalled();
   });
 
   it("senha atual errada → ?s=current_wrong", async () => {
     updateUser.mockResolvedValue({ error: { status: 400, code: "current_password_mismatch" } });
-    expect(await goesTo(setPasswordAction(form({ password: GOOD, confirmation: GOOD, current_password: "x" })))).toBe("redirect:/senha?s=current_wrong");
+    expect(await goesTo(setPasswordAction(form({ password: GOOD, confirmation: GOOD, current_password: "x" })))).toBe("redirect:/conta/senha?s=current_wrong");
   });
 });
 
 describe("removePasswordAction", () => {
   it("troca por uma senha aleatória (32 bytes), encerra as outras sessões e volta com ?s=removed", async () => {
-    expect(await goesTo(removePasswordAction(form({})))).toBe("redirect:/senha?s=removed");
+    expect(await goesTo(removePasswordAction(form({})))).toBe("redirect:/conta/senha?s=removed");
     const sent = (updateUser.mock.calls[0]?.[0] as { password: string }).password;
     expect(sent).toMatch(/^[\w-]{43}$/);
     expect(signOut).toHaveBeenCalledWith({ scope: "others" });
@@ -74,7 +74,7 @@ describe("removePasswordAction", () => {
 
   it("conta com Google → recusa", async () => {
     getUser.mockResolvedValue({ data: { user: { app_metadata: { providers: ["google"] } } }, error: null });
-    expect(await goesTo(removePasswordAction(form({})))).toBe("redirect:/senha?s=google");
+    expect(await goesTo(removePasswordAction(form({})))).toBe("redirect:/conta/senha?s=google");
     expect(updateUser).not.toHaveBeenCalled();
   });
 });

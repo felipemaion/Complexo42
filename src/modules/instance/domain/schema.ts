@@ -283,6 +283,14 @@ export const instanceConfigSchema = z.strictObject({
     goodbyeMessage: text,
     goodbyeLink: text,
   }),
+  /** A área da conta (#540): a lista do que é configuração da própria pessoa, agrupada pelo assunto. */
+  account: z.strictObject({
+    title: text,
+    groups: z.strictObject({ data: text, privacy: text, security: text, term: text, exit: text }),
+    termLink: text,
+    termTitle: text,
+    termIntro: text,
+  }),
   /** "Quem vê meu contato" (#119, ADR 0010). */
   contactVisibility: z.strictObject({
     title: text,

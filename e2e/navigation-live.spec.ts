@@ -18,11 +18,11 @@ const text = {
   navTrail: "Você está em",
   navTabs: { home: "Início", tasks: "Tarefas", house: "Minha casa", coordination: "Coordenação", account: "Conta" },
 };
-const PROFILE_TITLE = "Seus dados";
+const ACCOUNT_TITLE = "Sua conta";
 const COORDINATION_TITLE = "Coordenação";
 
 test("sem sessão, as páginas logadas mandam para o login", async ({ page }) => {
-  for (const path of ["/casa", "/perfil", "/coordenacao/casas/resultados"]) {
+  for (const path of ["/casa", "/conta/dados", "/coordenacao/casas/resultados"]) {
     await page.goto(path);
     await expect(page).toHaveURL(new RegExp(`/entrar\\?next=${encodeURIComponent(path)}$`));
   }
@@ -87,10 +87,10 @@ test.describe("navegação com o Supabase local", () => {
     await expect(tabNames(page).filter({ hasText: home })).not.toHaveAttribute("aria-current");
     // Página de primeiro nível não tem trilha; a de dentro da Conta tem, e leva de volta por link real.
     await expect(page.getByTestId("trail")).toHaveCount(0);
-    await page.goto("/perfil/contato");
+    await page.goto("/conta/contato");
     await expect(tabNames(page).filter({ hasText: account })).toHaveAttribute("aria-current", "true");
-    await page.getByRole("navigation", { name: text.navTrail }).getByRole("link", { name: PROFILE_TITLE }).click();
-    await expect(page).toHaveURL(`${baseURL}/perfil`);
+    await page.getByRole("navigation", { name: text.navTrail }).getByRole("link", { name: ACCOUNT_TITLE }).click();
+    await expect(page).toHaveURL(`${baseURL}/conta`);
   });
 
   test("gestora: a aba Coordenação aparece e a trilha sobe da página de dentro, mesmo por link direto", async ({ browser, baseURL }) => {

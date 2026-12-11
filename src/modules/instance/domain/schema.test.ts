@@ -144,6 +144,13 @@ const valid = {
     goodbyeMessage: "t",
     goodbyeLink: "t",
   },
+  account: {
+    title: "t",
+    groups: { data: "t", privacy: "t", security: "t", term: "t", exit: "t" },
+    termLink: "t",
+    termTitle: "t",
+    termIntro: "t",
+  },
   contactVisibility: {
     title: "t",
     homeLink: "t",

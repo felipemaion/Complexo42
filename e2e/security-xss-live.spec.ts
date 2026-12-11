@@ -55,7 +55,7 @@ test("payloads de XSS nos campos de texto voltam como texto e não executam", as
   await page.goto(`/auth/confirmar?token_hash=${link.hashed_token}&type=${link.verification_type}`);
   await page.getByRole("button", { name: "Entrar" }).click();
   await acceptTermIfAsked(page);
-  await expect(page).toHaveURL(`${baseURL}/perfil`);
+  await expect(page).toHaveURL(`${baseURL}/conta/dados`);
 
   const name = page.getByLabel(profile.nameLabel);
   const neighborhood = page.getByLabel(profile.neighborhoodLabel);
@@ -72,7 +72,7 @@ test("payloads de XSS nos campos de texto voltam como texto e não executam", as
   await educationDetail.fill(SCRIPT_PAYLOAD);
   await occupation.fill(IMG_PAYLOAD);
   await firstLink.fill(IMG_PAYLOAD);
-  const answered = page.waitForResponse((r) => r.request().method() === "POST" && new URL(r.url()).pathname === "/perfil");
+  const answered = page.waitForResponse((r) => r.request().method() === "POST" && new URL(r.url()).pathname === "/conta/dados");
   await save.click();
   await answered;
   await expect(save).toBeEnabled();
@@ -87,7 +87,7 @@ test("payloads de XSS nos campos de texto voltam como texto e não executam", as
   await educationDetail.fill(SCRIPT_PAYLOAD);
   await occupation.fill(IMG_PAYLOAD);
   await firstLink.fill("");
-  const saved = page.waitForResponse((r) => r.request().method() === "POST" && new URL(r.url()).pathname === "/perfil");
+  const saved = page.waitForResponse((r) => r.request().method() === "POST" && new URL(r.url()).pathname === "/conta/dados");
   await save.click();
   await saved;
   await expectInert(page, dialogs);
@@ -97,17 +97,17 @@ test("payloads de XSS nos campos de texto voltam como texto e não executam", as
   });
   expect(sawProfile.ok).toBe(true);
   await giveHouse(admin, link.id);
-  for (const path of ["/perfil", "/inicio"]) {
+  for (const path of ["/conta/dados", "/inicio"]) {
     await page.goto(path);
     await expectInert(page, dialogs);
   }
   // Se o servidor guardou o texto, ele volta ao campo como texto.
-  await page.goto("/perfil");
+  await page.goto("/conta/dados");
   const stored = await occupation.inputValue();
   if (stored !== "") expect(stored).toBe(IMG_PAYLOAD);
 
   // 3) Sugestão de habilidade (texto livre que a coordenação lê): vira texto na lista de sugestões da própria pessoa.
-  await page.goto("/perfil/habilidades");
+  await page.goto("/conta/habilidades");
   await page.getByLabel("Nome da habilidade").fill(IMG_PAYLOAD);
   await page.getByRole("button", { name: "Sugerir habilidade" }).click();
   await expect(page.getByRole("main")).toBeVisible();

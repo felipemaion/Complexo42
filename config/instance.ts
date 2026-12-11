@@ -160,7 +160,7 @@ export const instance = parseInstanceConfig({
     title: "Seus dados",
     intro: "Preencha os campos abaixo e toque em salvar. Seu nome, seu WhatsApp e suas redes ficam guardados de forma protegida.",
     nameLabel: "Seu nome completo",
-    completeNameNotice: "Complete seu nome com o sobrenome. Toque em \"Ver ou mudar meus dados\" para ajustar; o resto do app continua liberado.",
+    completeNameNotice: "Complete seu nome com o sobrenome em Conta, \"Ver ou mudar meus dados\". O resto do app continua liberado.",
     nameHint: "Nome e sobrenome, como você é conhecido. Exemplo: Maria Souza. Até 80 letras.",
     whatsappLabel: "Seu WhatsApp, com DDD",
     whatsappHint: "Só números de celular. Exemplo: (11) 91234-5678",
@@ -263,7 +263,7 @@ export const instance = parseInstanceConfig({
     title: "Excluir minha conta",
     warnings: [
       "Vamos apagar a sua conta e tudo o que guardamos sobre você: nome, WhatsApp, redes, cidade, equipe, casa e papéis.",
-      "Não dá para desfazer. Se quiser uma cópia dos seus dados, baixe antes na página inicial.",
+      "Não dá para desfazer. Se quiser uma cópia dos seus dados, baixe antes em Conta, no termo aceito.",
       "Fica só uma contagem anônima das atividades, sem nada que identifique você. As cópias de segurança são apagadas sozinhas em até 35 dias.",
     ],
     reauthMessage:
@@ -279,6 +279,14 @@ export const instance = parseInstanceConfig({
     goodbyeMessage:
       "Apagamos a sua conta e os seus dados. Obrigado por ter participado. Se quiser voltar um dia, é só se cadastrar de novo.",
     goodbyeLink: "Ir para a página inicial",
+  },
+  // A área da conta (#540): tudo o que é configuração da própria pessoa, numa lista sem nada escondido.
+  account: {
+    title: "Sua conta",
+    groups: { data: "Seus dados", privacy: "Privacidade", security: "Segurança", term: "Termo e dados", exit: "Sair e excluir" },
+    termLink: "Ler o termo e baixar meus dados",
+    termTitle: "Termo aceito",
+    termIntro: "Este é o termo que você aceitou para usar a plataforma. Você pode baixar seus dados ou excluir sua conta quando quiser.",
   },
   // "Quem vê meu contato" (#119, ADR 0010): a escolha de cada pessoa e a lista de quem viu.
   contactVisibility: {

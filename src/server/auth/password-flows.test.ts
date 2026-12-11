@@ -87,7 +87,7 @@ describe("requestPasswordRecovery", () => {
   it("manda o link de recuperação, que volta para a página da senha", async () => {
     const auth = fakeAuth();
     expect(await requestPasswordRecovery(auth, { email: EMAIL, siteUrl: SITE, verifyHuman: human })).toEqual({ ok: true });
-    expect(auth.resetPasswordForEmail).toHaveBeenCalledWith("pessoa.teste@exemplo.org", { redirectTo: `${SITE}/auth/callback?next=%2Fsenha` });
+    expect(auth.resetPasswordForEmail).toHaveBeenCalledWith("pessoa.teste@exemplo.org", { redirectTo: `${SITE}/auth/callback?next=%2Fconta%2Fsenha` });
   });
 
   it("resposta neutra com Auth falhando, limitado ou Turnstile reprovado", async () => {

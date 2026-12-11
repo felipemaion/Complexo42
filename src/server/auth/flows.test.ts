@@ -162,7 +162,7 @@ describe("confirmMagicLink (#9): POST do botão Entrar", () => {
 
   it("link de recuperação (ADR 0018) entra e leva à página da senha", async () => {
     const auth = fakeAuth();
-    expect(await confirmMagicLink(auth, { token_hash: HASH, type: "recovery" })).toEqual({ ok: true, next: "/senha", userId: user.id });
+    expect(await confirmMagicLink(auth, { token_hash: HASH, type: "recovery" })).toEqual({ ok: true, next: "/conta/senha", userId: user.id });
     expect(auth.verifyOtp).toHaveBeenCalledWith({ token_hash: HASH, type: "recovery" });
   });
 

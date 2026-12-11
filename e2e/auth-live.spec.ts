@@ -59,7 +59,7 @@ test("usuário novo (modelo de primeiro cadastro): GET não gasta o token; o POS
   await tab.getByRole("button", { name: "Entrar" }).click();
   // Login vai para /inicio, que manda quem ainda não tem perfil para o formulário (#12).
   await acceptTermIfAsked(tab);
-  await expect(tab).toHaveURL(`${baseURL}/perfil`);
+  await expect(tab).toHaveURL(`${baseURL}/conta/dados`);
   // Conta em uso, mascarada, no cabeçalho e na página; o e-mail inteiro nunca.
   await expect(tab.getByTestId("connected-as")).toHaveText(`Conectado como pe***@${maskedDomain}`);
   await expect(tab.locator("body")).not.toContainText(email);
@@ -82,6 +82,6 @@ test("usuário existente (modelo de link mágico) entra pelo botão", async ({ p
   await tab.getByRole("button", { name: "Entrar" }).click();
   // Login vai para /inicio, que manda quem ainda não tem perfil para o formulário (#12).
   await acceptTermIfAsked(tab);
-  await expect(tab).toHaveURL(`${baseURL}/perfil`);
+  await expect(tab).toHaveURL(`${baseURL}/conta/dados`);
   await expect(tab.getByTestId("connected-as")).toContainText(`pe***@${maskedDomain}`);
 });
