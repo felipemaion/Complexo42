@@ -132,16 +132,36 @@ test.describe("regiões com o Supabase local", () => {
     expect(joined.status).toBe(201);
   }
 
+  /**
+   * Arquiva uma unidade de teste sem áreas. Região com gente ou equipe ativa não se arquiva (#536): antes, as equipes
+   * abaixo dela são arquivadas (o Salvar pode ter trazido outras para a região de teste) e quem ainda está nela volta ao
+   * estado.
+   */
+  async function archiveTestUnit(unit: string, state: string): Promise<void> {
+    const children = (await (await admin(`/rest/v1/units?parent_id=eq.${unit}&status=eq.active&select=id`)).json()) as { id: string }[];
+    for (const child of children) await archiveTestUnit(child.id, state);
+    await admin(`/rest/v1/unit_coverage?unit_id=eq.${unit}`, { method: "DELETE" });
+    const closed = await admin(`/rest/v1/unit_members?unit_id=eq.${unit}&left_at=is.null&select=profile_id`, {
+      method: "PATCH",
+      headers: { Prefer: "return=representation" },
+      body: JSON.stringify({ left_at: new Date().toISOString(), left_reason: "moved" }),
+    });
+    const people = (await closed.json()) as { profile_id: string }[];
+    if (people.length > 0) {
+      const back = people.map((person) => ({ unit_id: state, profile_id: person.profile_id }));
+      expect((await admin("/rest/v1/unit_members", { method: "POST", body: JSON.stringify(back) })).status).toBe(201);
+    }
+    const archived = await admin(`/rest/v1/units?id=eq.${unit}`, { method: "PATCH", body: JSON.stringify({ status: "archived" }) });
+    expect(archived.ok).toBe(true);
+  }
+
   /** O que o teste da equipe mista cria no Paraná: arquivado no fim, mesmo com falha, para não acumular regiões de teste. */
-  let mixedLeftovers: string[] = [];
+  let mixedLeftovers: { state: string; units: string[] } | null = null;
 
   test.afterAll(async () => {
-    for (const unit of mixedLeftovers) {
-      await admin(`/rest/v1/unit_coverage?unit_id=eq.${unit}`, { method: "DELETE" });
-      const archived = await admin(`/rest/v1/units?id=eq.${unit}`, { method: "PATCH", body: JSON.stringify({ status: "archived" }) });
-      expect(archived.ok).toBe(true);
-    }
-    mixedLeftovers = [];
+    if (!mixedLeftovers) return;
+    for (const unit of mixedLeftovers.units) await archiveTestUnit(unit, mixedLeftovers.state);
+    mixedLeftovers = null;
   });
 
   test("a coordenação estadual marca as áreas, vê a prévia, decide a equipe mista e salva", async ({ browser }) => {
@@ -157,7 +177,7 @@ test.describe("regiões com o Supabase local", () => {
     const teamName = `Equipe mista ${stamp}`;
     const origin = await newUnit("region", `Origem ${stamp}`, state);
     const team = await newUnit("team", teamName, origin);
-    mixedLeftovers = [team, region, origin];
+    mixedLeftovers = { state, units: [team, region, origin] };
     // Uma pessoa da equipe mora em Guaratuba (a região vai cobrir), a outra na capital (fica no estado): equipe mista.
     await putInTeam((await activeMember("equipe-guaratuba", undefined, GUARATUBA)).id, team);
     await putInTeam((await activeMember("equipe-curitiba", undefined, CURITIBA)).id, team);
@@ -171,10 +191,18 @@ test.describe("regiões com o Supabase local", () => {
 
     await page.getByLabel("Buscar município").fill("guaratuba");
     await page.getByRole("button", { name: "Distritos · Guaratuba" }).click();
-    await expect(page.getByRole("list", { name: "Distritos · Guaratuba" }).getByText("Pedra Branca do Araraquara")).toBeVisible();
-    // Fecha os distritos (um deles também se chama Guaratuba) e marca o município inteiro.
+    const districts = page.getByRole("list", { name: "Distritos · Guaratuba" });
+    await expect(districts.getByText("Pedra Branca do Araraquara")).toBeVisible();
+    await districts.getByRole("checkbox", { name: "Pedra Branca do Araraquara" }).check();
+    // Fecha os distritos (um deles também se chama Guaratuba) e marca o município inteiro: ele leva os distritos, e o
+    // distrito marcado antes sai sozinho (o banco recusa os dois juntos, #536).
     await page.getByRole("button", { name: "Distritos · Guaratuba" }).click();
     await page.getByRole("checkbox", { name: "Guaratuba", exact: true }).check();
+    const marked = page.getByRole("list", { name: "Áreas marcadas" });
+    await expect(marked.getByRole("listitem")).toHaveText(["Guaratuba (município inteiro)Tirar"]);
+    await page.getByRole("button", { name: "Distritos · Guaratuba" }).click();
+    await expect(districts.getByRole("checkbox", { name: "Pedra Branca do Araraquara" })).not.toBeChecked();
+    await page.getByRole("button", { name: "Distritos · Guaratuba" }).click();
     // Salvar grava o que a prévia mostrou: sem prévia, não habilita.
     await expect(save).toBeDisabled();
     await page.getByRole("button", { name: "Ver prévia" }).click();
@@ -197,6 +225,14 @@ test.describe("regiões com o Supabase local", () => {
     await choice.getByRole("radio", { name: `Região de teste ${stamp}` }).check();
     // A escolha refaz a prévia (com quem sai da equipe pela decisão); o Salvar volta quando ela chega.
     await expect(save).toBeEnabled();
+    // A prévia diz quais equipes mudam, pelo nome, de onde e para onde (#536).
+    await expect(preview.getByRole("list", { name: "Equipes que mudam de unidade" })).toContainText(
+      `${teamName}: Origem ${stamp} → Região de teste ${stamp}`,
+    );
+    await capture(page, "regiao-areas-previa-desktop");
+    await page.setViewportSize({ width: 390, height: 844 });
+    await capture(page, "regiao-areas-previa-celular");
+    await page.setViewportSize({ width: 1280, height: 900 });
 
     await save.click();
     await expect(page.getByRole("status").filter({ hasText: "Áreas salvas." })).toBeVisible();
@@ -222,20 +258,13 @@ test.describe("regiões com o Supabase local", () => {
   }
 
   /** O que o teste do mapa deixa no banco: a região de teste e a moradora de Borá, desfeitos no fim mesmo com falha. */
-  let mapLeftovers: { state: string; region: string; resident: string } | null = null;
+  let mapLeftovers: { state: string; region: string } | null = null;
 
   test.afterAll(async () => {
     if (!mapLeftovers) return;
-    const { state, region, resident } = mapLeftovers;
+    const { state, region } = mapLeftovers;
     // Borá sem região, a moradora de volta ao estado e a região arquivada: o pincel de SP não acumula regiões de teste.
-    await admin(`/rest/v1/unit_coverage?unit_id=eq.${region}`, { method: "DELETE" });
-    await admin(`/rest/v1/unit_members?profile_id=eq.${resident}&left_at=is.null`, {
-      method: "PATCH",
-      body: JSON.stringify({ left_at: new Date().toISOString(), left_reason: "moved" }),
-    });
-    await admin("/rest/v1/unit_members", { method: "POST", body: JSON.stringify({ unit_id: state, profile_id: resident }) });
-    const archived = await admin(`/rest/v1/units?id=eq.${region}`, { method: "PATCH", body: JSON.stringify({ status: "archived" }) });
-    expect(archived.ok).toBe(true);
+    await archiveTestUnit(region, state);
   });
 
   test("o mapa do estado pinta com o pincel e pela lista, mostra a prévia ao vivo, desfaz e salva", async ({ browser }) => {
@@ -247,7 +276,7 @@ test.describe("regiões com o Supabase local", () => {
     const region = await newUnit("region", regionName, state);
     const manager = await activeMember("mapa", { role: "manager", unit: "br.sp" });
     const resident = await activeMember("bora", undefined, BORA);
-    mapLeftovers = { state, region, resident: resident.id };
+    mapLeftovers = { state, region };
     const page = await openSession(browser, manager.email);
     await page.goto(`${REGIONS}?estado=${state}`);
     const map = page.getByTestId("state-map");

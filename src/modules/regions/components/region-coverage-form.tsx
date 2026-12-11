@@ -2,13 +2,18 @@
 // Áreas da região (#528): busca e marca municípios inteiros ou distritos, mostra a prévia do banco e grava. Só
 // apresentação: a regra e a decisão das equipes mistas são do banco (R15); a tela oferece só as `targets` que ele devolve.
 // Salvar grava o que a prévia mostrou: só habilita quando o pedido (áreas e decisões) é o da última prévia bem-sucedida.
-// Escolher uma decisão refaz a prévia; um Salvar recusado limpa as decisões e refaz a prévia sozinho.
+// Escolher uma decisão refaz a prévia, com debounce: escolhas seguidas viram uma chamada só (#536). Um Salvar recusado
+// limpa as decisões e refaz a prévia sozinho. Município inteiro e distritos dele não ficam marcados juntos (#536).
 import { useRouter } from "next/navigation";
-import { useMemo, useState, useTransition } from "react";
+import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import {
   coverageChanged,
   coverageRequestKey,
+  municipalityOfDistrict,
   searchPlaces,
+  toggleDistrict,
+  toggleMunicipality,
+  type MarkedAreas,
   type Coverage,
   type CoverageError,
   type CoverageResult,
@@ -34,14 +39,17 @@ type Props = {
   };
 };
 
-/** O código do distrito começa pelo do município (sete dígitos + dois). */
-const municipalityOf = (district: number) => Math.floor(district / 100);
+/** Quanto a prévia espera depois da última escolha de equipe: escolhas seguidas não refazem a realocação cada uma. */
+export const PREVIEW_DEBOUNCE_MS = 400;
 
 export function RegionCoverageForm({ regionId, municipalities, initial, coveredDistricts, units, text, actions }: Props) {
   const router = useRouter();
   const [baseline, setBaseline] = useState(initial);
-  const [munis, setMunis] = useState(() => new Set(initial.municipalities));
-  const [dists, setDists] = useState(() => new Map(coveredDistricts.map((d) => [d.code, d.name])));
+  const [marked, setMarked] = useState<MarkedAreas>(() => ({
+    municipalities: new Set(initial.municipalities),
+    districts: new Map(coveredDistricts.map((d) => [d.code, d.name])),
+  }));
+  const { municipalities: munis, districts: dists } = marked;
   const [term, setTerm] = useState("");
   const [open, setOpen] = useState<{ code: number; list: Place[] } | null>(null);
   const [result, setResult] = useState<{ kind: "preview" | "saved"; value: CoverageResult } | null>(null);
@@ -51,6 +59,12 @@ export function RegionCoverageForm({ regionId, municipalities, initial, coveredD
   /** Por que o Salvar foi recusado: a situação mudou (decisões) ou outro erro. A prévia é refeita em seguida. */
   const [refused, setRefused] = useState<CoverageError | "stale" | null>(null);
   const [pending, start] = useTransition();
+  const scheduled = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const cancelScheduled = () => {
+    if (scheduled.current) clearTimeout(scheduled.current);
+    scheduled.current = null;
+  };
+  useEffect(() => cancelScheduled, []);
   const names = useMemo(() => new Map(municipalities.map((m) => [m.code, m.name])), [municipalities]);
   const unitName = (id: string) => units.find((u) => u.id === id)?.name ?? id;
   const current: Coverage = { municipalities: [...munis], districts: [...dists.keys()] };
@@ -60,21 +74,18 @@ export function RegionCoverageForm({ regionId, municipalities, initial, coveredD
 
   // Mudou a marcação: a prévia e as decisões de antes não valem mais.
   const touch = () => {
+    cancelScheduled();
     setResult(null);
     setDecisions({});
     setPreviewed(null);
     setRefused(null);
   };
   const toggleMuni = (code: number) => {
-    const next = new Set(munis);
-    if (!next.delete(code)) next.add(code);
-    setMunis(next);
+    setMarked(toggleMunicipality(marked, code));
     touch();
   };
   const toggleDist = (place: Place) => {
-    const next = new Map(dists);
-    if (!next.delete(place.code)) next.set(place.code, place.name);
-    setDists(next);
+    setMarked(toggleDistrict(marked, place));
     touch();
   };
   const openDistricts = (code: number) => {
@@ -87,17 +98,21 @@ export function RegionCoverageForm({ regionId, municipalities, initial, coveredD
     setResult({ kind: "preview", value });
     if (value.ok) setPreviewed(coverageRequestKey(current, chosen));
   };
-  const runPreview = (chosen: TeamDecisions = decisions) =>
+  const runPreview = (chosen: TeamDecisions = decisions) => {
+    cancelScheduled();
     start(async () => {
       setRefused(null);
       await preview(chosen);
     });
+  };
   const choose = (team: string, target: string) => {
     const next = { ...decisions, [team]: target };
     setDecisions(next);
-    runPreview(next);
+    cancelScheduled();
+    scheduled.current = setTimeout(() => runPreview(next), PREVIEW_DEBOUNCE_MS);
   };
-  const save = () =>
+  const save = () => {
+    cancelScheduled();
     start(async () => {
       setRefused(null);
       const value = await actions.save({ regionId, ...current, decisions });
@@ -114,6 +129,7 @@ export function RegionCoverageForm({ regionId, municipalities, initial, coveredD
       setDecisions({});
       await preview({});
     });
+  };
 
   const summary = result?.value.ok ? result.value : null;
   const isPreview = result?.kind === "preview";
@@ -135,7 +151,7 @@ export function RegionCoverageForm({ regionId, municipalities, initial, coveredD
           ))}
           {[...dists].map(([code, name]) => (
             <li key={`d${code}`} className="flex items-center justify-between gap-3">
-              <span>{`${name} (${names.get(municipalityOf(code)) ?? municipalityOf(code)})`}</span>
+              <span>{`${name} (${names.get(municipalityOfDistrict(code)) ?? municipalityOfDistrict(code)})`}</span>
               <button type="button" onClick={() => toggleDist({ code, name })} className={buttonClass("secondary", "md")}>
                 {text.remove}
               </button>
@@ -208,12 +224,27 @@ export function RegionCoverageForm({ regionId, municipalities, initial, coveredD
             {summary.summary.members_to_state > 0 && ` (${text.membersToState}: ${summary.summary.members_to_state})`}
             {` · ${text.teamsMoved}: ${summary.summary.teams_moved}`}
           </p>
-          <h5 className="font-bold">{text.livesInArea}</h5>
-          <ul aria-label={text.livesInArea}>
-            {summary.summary.region_members.map((row) => (
-              <li key={row.unit}>{`${unitName(row.unit)}: ${row.members}`}</li>
-            ))}
-          </ul>
+          {summary.summary.moved_teams.length > 0 && (
+            <>
+              <h5 className="font-bold">{text.teamsMoved}</h5>
+              <ul aria-label={text.teamsMoved} className="flex flex-col gap-1">
+                {summary.summary.moved_teams.map((move) => (
+                  <li key={move.team}>{`${summary.teams[move.team] ?? move.team}: ${unitName(move.from)} → ${unitName(move.to)}`}</li>
+                ))}
+              </ul>
+            </>
+          )}
+          {/* Só a prévia traz quem mora em cada área: no Salvar, o banco não refaz essa conta (#536). */}
+          {summary.summary.region_members && (
+            <>
+              <h5 className="font-bold">{text.livesInArea}</h5>
+              <ul aria-label={text.livesInArea}>
+                {summary.summary.region_members.map((row) => (
+                  <li key={row.unit}>{`${unitName(row.unit)}: ${row.members}`}</li>
+                ))}
+              </ul>
+            </>
+          )}
           {isPreview && summary.summary.mixed_teams.length > 0 && (
             <fieldset className="flex flex-col gap-3">
               <legend className="font-bold">{text.mixedTitle}</legend>

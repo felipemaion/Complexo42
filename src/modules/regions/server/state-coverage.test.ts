@@ -42,6 +42,7 @@ const summary = {
   members_moved: 2,
   members_to_state: 0,
   teams_moved: 0,
+  moved_teams: [],
   mixed_teams: [{ team: TEAM, decision_required: true, targets: [STATE, NORTH] }],
   region_members: [{ unit: NORTH, members: 2 }],
   version: VERSION,
@@ -62,6 +63,18 @@ describe("runStateCoverage", () => {
     expect(await runStateCoverage(duplicated.client, request, false)).toEqual({ ok: false, error: "invalid_area" });
     const forbidden = fakeClient({}, { data: null, error: { code: "42501", message: "forbidden" } });
     expect(await runStateCoverage(forbidden.client, request, false)).toEqual({ ok: false, error: "forbidden" });
+  });
+
+  it("município inteiro com distrito dele (PT422 coverage_area_overlap) → invalid_area", async () => {
+    const { client } = fakeClient({}, { data: null, error: { code: "PT422", message: "coverage_area_overlap" } });
+    expect(await runStateCoverage(client, request, false)).toEqual({ ok: false, error: "invalid_area" });
+  });
+
+  it("Salvar: o resumo vem sem region_members (só a prévia o calcula, #536)", async () => {
+    const saved: Record<string, unknown> = { ...summary };
+    delete saved.region_members;
+    const { client } = fakeClient({ units: [{ id: TEAM, name: "Equipe Exemplo" }] }, { data: saved, error: null });
+    expect(await runStateCoverage(client, request, false)).toEqual({ ok: true, summary: saved, teams: { [TEAM]: "Equipe Exemplo" } });
   });
 
   it("base velha (PT409 coverage_stale) → outdated", async () => {

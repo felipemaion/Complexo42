@@ -7,6 +7,7 @@ import type { RegionsClient } from "./regions";
 const STATE = "5f0c8a1e-2b3d-4c5e-8f9a-0b1c2d3e4f5a";
 const REGION = "1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d";
 const TEAM = "6a1d9b2f-3c4e-4d6f-9a0b-1c2d3e4f5a6b";
+const MOVED = "7b2e0c3a-4d5f-4e7a-8b1c-2d3e4f5a6b7c";
 
 type Read = { table: string; columns: string; filters: unknown[][] };
 
@@ -39,6 +40,7 @@ const summary = {
   members_moved: 3,
   members_to_state: 1,
   teams_moved: 1,
+  moved_teams: [{ team: MOVED, from: STATE, to: REGION }],
   mixed_teams: [{ team: TEAM, decision_required: true, targets: [STATE, REGION] }],
   region_members: [{ unit: STATE, members: 4 }, { unit: REGION, members: 7 }],
 };
@@ -57,9 +59,27 @@ describe("runCoverage", () => {
     ]);
   });
 
+  it("o nome das equipes que mudam de unidade vem na mesma leitura das mistas, sem repetir id (#536)", async () => {
+    const both = { ...summary, moved_teams: [...summary.moved_teams, { team: TEAM, from: REGION, to: STATE }] };
+    const { client, reads } = fakeClient(
+      { units: [{ id: TEAM, name: "Equipe Leste" }, { id: MOVED, name: "Equipe Oeste" }] },
+      { data: both, error: null },
+    );
+    const result = await runCoverage(client, request, true);
+    expect(result).toEqual({ ok: true, summary: both, teams: { [TEAM]: "Equipe Leste", [MOVED]: "Equipe Oeste" } });
+    expect(reads).toEqual([{ table: "units", columns: "id,name", filters: [["in", "id", [TEAM, MOVED]]] }]);
+  });
+
   it("equipe mista sem decisão (PT409) → decision_required", async () => {
     const { client } = fakeClient({}, { data: null, error: { code: "PT409", message: "mixed_team_decision_required" } });
     expect(await runCoverage(client, request, false)).toEqual({ ok: false, error: "decision_required" });
+  });
+
+  it("Salvar: o resumo vem sem region_members (só a prévia o calcula, #536)", async () => {
+    const saved: Record<string, unknown> = { ...summary };
+    delete saved.region_members;
+    const { client } = fakeClient({ units: [{ id: TEAM, name: "Equipe Leste" }] }, { data: saved, error: null });
+    expect(await runCoverage(client, request, false)).toEqual({ ok: true, summary: saved, teams: { [TEAM]: "Equipe Leste" } });
   });
 
   it("resumo fora do formato → failed", async () => {

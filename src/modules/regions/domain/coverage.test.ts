@@ -1,6 +1,14 @@
 // Áreas da região (#528): a busca pelo nome, se há o que salvar, a leitura do pedido e o erro do banco em linguagem clara.
-import { describe, expect, it } from "vitest";
-import { coverageChanged, coverageErrorOf, coverageRequestKey, parseCoverageRequest, searchPlaces } from "./coverage";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import {
+  coverageChanged,
+  coverageErrorOf,
+  coverageRequestKey,
+  parseCoverageRequest,
+  searchPlaces,
+  toggleDistrict,
+  toggleMunicipality,
+} from "./coverage";
 
 const REGION = "1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d";
 const TEAM = "5f0c8a1e-2b3d-4c5e-8f9a-0b1c2d3e4f5a";
@@ -19,6 +27,51 @@ describe("searchPlaces", () => {
   it("busca vazia não lista o estado inteiro; o limite corta", () => {
     expect(searchPlaces(places, "  ")).toEqual([]);
     expect(searchPlaces(places, "s", 1)).toHaveLength(1);
+  });
+
+  afterEach(() => vi.restoreAllMocks());
+
+  it("dobra os nomes da lista uma vez só, e não a cada tecla (#536)", () => {
+    const list = places.map((place) => ({ ...place }));
+    const normalize = vi.spyOn(String.prototype, "normalize");
+    searchPlaces(list, "s");
+    expect(normalize).toHaveBeenCalledTimes(list.length + 1);
+    normalize.mockClear();
+    searchPlaces(list, "sa");
+    searchPlaces(list, "san");
+    expect(normalize).toHaveBeenCalledTimes(2); // só o termo, uma vez por busca
+  });
+});
+
+describe("toggleMunicipality e toggleDistrict: município inteiro e distritos dele não andam juntos (#536)", () => {
+  const SAO_PAULO = 3550308;
+  const SE = { code: 355030877, name: "Sé" };
+  const MOEMA = { code: 355030855, name: "Moema" };
+  const ABC = { code: 354780905, name: "Santo André" };
+  const marked = (municipalities: number[], districts: { code: number; name: string }[]) => ({
+    municipalities: new Set(municipalities),
+    districts: new Map(districts.map((d) => [d.code, d.name])),
+  });
+
+  it("marcar o município inteiro desmarca os distritos dele, e só os dele", () => {
+    const next = toggleMunicipality(marked([], [SE, MOEMA, ABC]), SAO_PAULO);
+    expect([...next.municipalities]).toEqual([SAO_PAULO]);
+    expect([...next.districts.keys()]).toEqual([ABC.code]);
+  });
+
+  it("desmarcar o município inteiro não mexe nos distritos", () => {
+    const next = toggleMunicipality(marked([SAO_PAULO], [ABC]), SAO_PAULO);
+    expect([...next.municipalities]).toEqual([]);
+    expect([...next.districts.keys()]).toEqual([ABC.code]);
+  });
+
+  it("marcar um distrito tira o município inteiro dele; desmarcar só tira o distrito", () => {
+    const next = toggleDistrict(marked([SAO_PAULO, 3547809], []), SE);
+    expect([...next.municipalities]).toEqual([3547809]);
+    expect([...next.districts]).toEqual([[SE.code, SE.name]]);
+    const back = toggleDistrict(next, SE);
+    expect([...back.municipalities]).toEqual([3547809]);
+    expect([...back.districts]).toEqual([]);
   });
 });
 
@@ -72,6 +125,7 @@ describe("coverageErrorOf", () => {
     expect(coverageErrorOf({ code: "42501" })).toBe("forbidden");
     expect(coverageErrorOf({ code: "PT409", message: "mixed_team_decision_required" })).toBe("decision_required");
     expect(coverageErrorOf({ code: "PT422", message: "coverage_area_invalid" })).toBe("invalid_area");
+    expect(coverageErrorOf({ code: "PT422", message: "coverage_area_overlap" })).toBe("invalid_area");
     expect(coverageErrorOf({ code: "PT422", message: "team_decision_invalid" })).toBe("invalid_decision");
     expect(coverageErrorOf({ code: "PT422", message: "coverage_unit_invalid" })).toBe("failed");
     expect(coverageErrorOf({ code: "XX000" })).toBe("failed");

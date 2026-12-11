@@ -124,6 +124,13 @@ describe("createRegionAction", () => {
     );
   });
 
+  it("nome repetido no estado (PT409 region_name_taken) → erro=name_taken", async () => {
+    answer = { data: null, error: { code: "PT409", message: "region_name_taken" } };
+    expect(await redirectOf(() => createRegionAction(form({ estado: STATE, nome: "Região nova" })))).toBe(
+      `/coordenacao/regioes?estado=${STATE}&erro=name_taken`,
+    );
+  });
+
   it("pedido sem estado → URL válida com erro=failed, sem chamar o banco", async () => {
     const url = await redirectOf(() => createRegionAction(form({ nome: "Região nova" })));
     expect(url).toBe("/coordenacao/regioes?erro=failed");
@@ -139,7 +146,7 @@ describe("createRegionAction", () => {
 
 describe("áreas da região", () => {
   const request = { regionId: REGION, municipalities: [3550308], districts: [], decisions: {} };
-  const summary = { areas: 1, members_moved: 0, members_to_state: 0, teams_moved: 0, mixed_teams: [], region_members: [{ unit: REGION, members: 2 }] };
+  const summary = { areas: 1, members_moved: 0, members_to_state: 0, teams_moved: 0, moved_teams: [], mixed_teams: [], region_members: [{ unit: REGION, members: 2 }] };
 
   it("prévia vai ao banco com p_dry_run", async () => {
     answer = { data: summary, error: null };
@@ -176,7 +183,7 @@ describe("áreas da região", () => {
 describe("mapa do estado", () => {
   const version = "0123456789abcdef0123456789abcdef";
   const request = { stateId: STATE, regions: { [REGION]: { municipalities: [3518800], districts: [] } }, decisions: {}, version };
-  const summary = { regions: [{ unit: REGION, areas: 1 }], members_moved: 1, members_to_state: 0, teams_moved: 0, mixed_teams: [], region_members: [], version };
+  const summary = { regions: [{ unit: REGION, areas: 1 }], members_moved: 1, members_to_state: 0, teams_moved: 0, moved_teams: [], mixed_teams: [], region_members: [], version };
 
   it("prévia vai ao banco num pedido só para o estado, com p_dry_run", async () => {
     answer = { data: summary, error: null };

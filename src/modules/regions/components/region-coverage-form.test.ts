@@ -32,6 +32,7 @@ const ok = (decided?: string): CoverageResult => ({
     members_moved: 1,
     members_to_state: 0,
     teams_moved: decided === REGION ? 1 : 0,
+    moved_teams: decided === REGION ? [{ team: TEAM, from: STATE, to: REGION }] : [],
     mixed_teams: [{ team: TEAM, decision_required: decided === undefined, ...(decided ? { decided } : {}), targets: [STATE, REGION] }],
     region_members: [{ unit: REGION, members: 1 }],
   },
@@ -78,6 +79,38 @@ describe("RegionCoverageForm: Salvar = o que a prévia mostrou", () => {
     fireEvent.click(saveButton());
     await screen.findByText(text.saved);
     expect(save).toHaveBeenCalledWith(request({ [TEAM]: REGION }));
+  });
+
+  it("o Salvar vem sem region_members (#536): mostra o resultado sem a lista de quem mora na área", async () => {
+    const saved = ok();
+    if (saved.ok) delete saved.summary.region_members;
+    mount(async () => ok(), async () => saved);
+    fireEvent.click(screen.getByRole("button", { name: text.preview }));
+    await screen.findByRole("list", { name: text.livesInArea });
+    await waitFor(() => expect(saveButton()).toHaveProperty("disabled", false));
+    fireEvent.click(saveButton());
+    await screen.findByText(text.saved);
+    expect(screen.queryByRole("list", { name: text.livesInArea })).toBeNull();
+  });
+
+  it("escolhas seguidas viram uma prévia só, com a última escolha (debounce, #536)", async () => {
+    const preview = vi.fn(async (raw: unknown) => ok((raw as { decisions: Record<string, string> }).decisions[TEAM]));
+    mount(preview, vi.fn());
+    fireEvent.click(screen.getByRole("button", { name: text.preview }));
+    await waitFor(() => expect(saveButton()).toHaveProperty("disabled", false));
+    fireEvent.click(screen.getByRole("radio", { name: "Região de teste" }));
+    fireEvent.click(screen.getByRole("radio", { name: "São Paulo (estado)" }));
+    expect(saveButton()).toHaveProperty("disabled", true);
+    await waitFor(() => expect(preview).toHaveBeenLastCalledWith(request({ [TEAM]: STATE })));
+    await waitFor(() => expect(saveButton()).toHaveProperty("disabled", false));
+    expect(preview).toHaveBeenCalledTimes(2);
+  });
+
+  it("a prévia diz, pelo nome, cada equipe que muda de unidade: de onde e para onde (#536)", async () => {
+    mount(async () => ok(REGION), vi.fn());
+    fireEvent.click(screen.getByRole("button", { name: text.preview }));
+    const list = await screen.findByRole("list", { name: text.teamsMoved });
+    expect(list.textContent).toBe("Equipe mista: São Paulo (estado) → Região de teste");
   });
 
   it("prévia recusada não habilita o Salvar", async () => {

@@ -1131,7 +1131,7 @@ export const instanceConfigSchema = z.strictObject({
         undo: text,
         saved: text,
       }),
-      createErrors: z.strictObject({ invalid_name: text, forbidden: text, failed: text }),
+      createErrors: z.strictObject({ invalid_name: text, name_taken: text, forbidden: text, failed: text }),
     }),
   }),
   houses: z
