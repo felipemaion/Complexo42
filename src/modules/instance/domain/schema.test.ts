@@ -444,6 +444,8 @@ const valid = {
     intro: "t",
     backLink: "t",
     homeBackLink: "t",
+    pickerIntro: "t",
+    switchLink: "t",
     scopes: { national: "t", state: "t", region: "t", monitoring: "t", house: "t", houseInUnit: "t" },
     allowlist: {
       menuLink: "t",
@@ -544,6 +546,7 @@ const valid = {
       errors: { invalid_email: "t", invalid_role: "t", invalid_unit: "t", forbidden: "t", rate_limited: "t", failed: "t" },
     },
     states: {
+      menuLink: "t",
       title: "t",
       intro: "t",
       mapLabel: "t",

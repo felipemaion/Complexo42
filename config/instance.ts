@@ -1049,6 +1049,9 @@ export const instance = parseInstanceConfig({
     intro: "Escolha o que você quer fazer.",
     backLink: "Voltar para a coordenação",
     homeBackLink: "Voltar para o início",
+    // Seletor (#540): quem coordena em mais de um escopo escolhe em qual vai agir.
+    pickerIntro: "Você coordena em mais de um lugar. Escolha onde quer agir agora.",
+    switchLink: "Trocar de coordenação",
     // Título de cada tela da coordenação por papel e escopo (#540). {unit}: a UF no estado, o nome da
     // unidade no resto; {house}: o nome da casa.
     scopes: {
@@ -1175,6 +1178,7 @@ export const instance = parseInstanceConfig({
     },
     // Coordenação estadual pelo mapa do Brasil (#541): a nacional vê quais estados têm coordenação, nomeia e retira.
     states: {
+      menuLink: "Quem coordena cada estado",
       title: "Coordenação estadual",
       intro: "Veja quais estados têm coordenação, nomeie quem coordena cada um ou retire.",
       mapLabel: "Mapa do Brasil",

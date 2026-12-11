@@ -1,0 +1,158 @@
+import AxeBuilder from "@axe-core/playwright";
+import { expect, test, type Browser, type Page } from "@playwright/test";
+import { giveHouse } from "./give-house";
+import { uniqueEmail } from "./unique-email";
+
+// Coordenação por escopo (#540, PR 5) com o Supabase local: o gestor nacional, o estadual e o regional caem
+// cada um na sua tela; quem tem dois papéis vê o seletor; fora do escopo, 404. Sem Supabase (o CI sem banco)
+// o teste pula. Para rodar (stack local de pé):
+//   E2E_LIVE_SUPABASE_URL=<API_URL> E2E_LIVE_ANON_KEY=<ANON_KEY> \
+//   E2E_LIVE_SERVICE_KEY=<SERVICE_ROLE_KEY do `supabase status`> npm run test:e2e -- e2e/coordination-screens-live.spec.ts
+// A chave de serviço do stack LOCAL fica só neste processo de teste (R6).
+const API = process.env.E2E_LIVE_SUPABASE_URL;
+const SERVICE_KEY = process.env.E2E_LIVE_SERVICE_KEY ?? process.env.E2E_LIVE_SERVICE_ROLE_KEY;
+const LIVE = Boolean(API && process.env.E2E_LIVE_ANON_KEY && SERVICE_KEY);
+const SAO_PAULO = 3550308;
+const WCAG_TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
+
+const admin = (path: string, init: RequestInit = {}) =>
+  fetch(`${API}${path}`, {
+    ...init,
+    headers: { apikey: SERVICE_KEY!, Authorization: `Bearer ${SERVICE_KEY}`, "Content-Type": "application/json", ...init.headers },
+  });
+
+async function insert<T>(table: string, row: Record<string, unknown>): Promise<T> {
+  const res = await admin(`/rest/v1/${table}`, { method: "POST", headers: { Prefer: "return=representation" }, body: JSON.stringify(row) });
+  expect(res.status, `${table}: ${await res.clone().text()}`).toBe(201);
+  const [created] = (await res.json()) as T[];
+  return created!;
+}
+
+async function unitAt(path: string): Promise<string> {
+  const [unit] = (await (await admin(`/rest/v1/units?path=eq.${path}&select=id`)).json()) as { id: string }[];
+  return unit!.id;
+}
+
+/** O que o teste cria e o afterAll apaga, para o banco local compartilhado não acumular regiões de teste. */
+const created: { personIds: string[]; unitIds: string[] } = { personIds: [], unitIds: [] };
+
+/** Pessoa ativa, com casa e termo, gestora em cada unidade de `units`, já logada. */
+async function managerOf(browser: Browser, units: readonly string[]): Promise<Page> {
+  const email = uniqueEmail("telas-coord");
+  const user = (await (await admin("/auth/v1/admin/users", { method: "POST", body: JSON.stringify({ email, email_confirm: true }) })).json()) as { id: string };
+  created.personIds.push(user.id);
+  await insert("profiles", {
+    id: user.id,
+    display_name_enc: "v1.AAAAAAAAAAAAAAAA.BBBBBBBBBBBBBBBBBBBBBB",
+    municipality_code: SAO_PAULO,
+    consent_version: "v1",
+    access_status: "active",
+    status: "active",
+  });
+  await giveHouse(admin, user.id);
+  await insert("consent_acceptances", { user_id: user.id, version: "v1" });
+  for (const unit of units) await insert("role_assignments", { profile_id: user.id, role: "manager", unit_id: unit });
+  const link = await (await admin("/auth/v1/admin/generate_link", { method: "POST", body: JSON.stringify({ type: "magiclink", email }) })).json();
+  const page = await (await browser.newContext()).newPage();
+  await page.goto(`/auth/confirmar?token_hash=${link.hashed_token}&type=${link.verification_type}`);
+  await page.getByRole("button", { name: "Entrar" }).click();
+  await page.waitForURL((url) => !url.pathname.startsWith("/auth/"));
+  return page;
+}
+
+async function expectAccessible(page: Page, where: string): Promise<void> {
+  await page.emulateMedia({ colorScheme: "dark", reducedMotion: "reduce" });
+  for (const width of [390, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    expect(overflow, `rolagem horizontal em ${where} (${width}px)`).toBeLessThanOrEqual(0);
+    const { violations } = await new AxeBuilder({ page }).withTags(WCAG_TAGS).exclude("iframe").analyze();
+    expect(violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`), `${where} (${width}px)`).toEqual([]);
+  }
+}
+
+const heading = (page: Page) => page.getByRole("main").getByRole("heading", { level: 1 });
+const commands = (page: Page) => page.getByRole("main").getByRole("link");
+
+test.describe("coordenação por escopo com o Supabase local", () => {
+  test.skip(!LIVE, "precisa do Supabase local e das chaves locais (ver o topo do arquivo)");
+
+  let region = { id: "", name: "" };
+  test.beforeAll(async () => {
+    if (!LIVE) return;
+    const [regionType] = (await (await admin("/rest/v1/unit_types?key=eq.region&select=id")).json()) as { id: string }[];
+    const suffix = Date.now().toString(36);
+    const name = `Região Telas ${suffix}`;
+    const row = await insert<{ id: string }>("units", { type_id: regionType!.id, parent_id: await unitAt("br.sp"), slug: `telas_${suffix}`, name, path: "x" });
+    created.unitIds.push(row.id);
+    region = { id: row.id, name };
+  });
+
+  // Os papéis primeiro: as unidades têm FK `on delete restrict` a partir deles.
+  test.afterAll(async () => {
+    if (!LIVE) return;
+    const people = created.personIds.join(",");
+    if (people) expect((await admin(`/rest/v1/role_assignments?profile_id=in.(${people})`, { method: "DELETE" })).ok).toBe(true);
+    const units = created.unitIds.join(",");
+    if (units) expect((await admin(`/rest/v1/units?id=in.(${units})`, { method: "DELETE" })).ok).toBe(true);
+  });
+
+  test("gestor nacional: a entrada leva direto à tela nacional, com os comandos da raiz", async ({ browser, baseURL }) => {
+    test.setTimeout(120_000);
+    const page = await managerOf(browser, [await unitAt("br")]);
+    await page.goto("/coordenacao");
+    await expect(page).toHaveURL(`${baseURL}/coordenacao/nacional`);
+    await expect(heading(page)).toHaveText("Coordenação nacional");
+    await expect(commands(page).filter({ hasText: "Quem coordena cada estado" })).toHaveAttribute("href", "/coordenacao/estados");
+    await expect(commands(page).filter({ hasText: "Enviar lista de pessoas autorizadas" })).toBeVisible();
+    await expect(commands(page).filter({ hasText: "Regiões do estado" })).toBeVisible();
+    // Um papel só: sem seletor, nada para trocar.
+    await expect(page.getByRole("link", { name: "Trocar de coordenação" })).toHaveCount(0);
+    await expectAccessible(page, "/coordenacao/nacional");
+  });
+
+  test("gestor estadual: a tela de SP, sem os comandos da raiz; fora do escopo, 404", async ({ browser, baseURL }) => {
+    test.setTimeout(120_000);
+    const page = await managerOf(browser, [await unitAt("br.sp")]);
+    await page.goto("/coordenacao");
+    await expect(page).toHaveURL(`${baseURL}/coordenacao/estadual/sp`);
+    await expect(heading(page)).toHaveText("Coordenação estadual · SP");
+    await expect(page).toHaveTitle(/Coordenação estadual · SP/);
+    await expect(commands(page).filter({ hasText: "Regiões do estado" })).toBeVisible();
+    await expect(commands(page).filter({ hasText: "Pessoas esperando liberação" })).toBeVisible();
+    for (const root of ["Enviar lista de pessoas autorizadas", "Quem coordena cada estado", "Resultados do questionário"]) {
+      await expect(commands(page).filter({ hasText: root })).toHaveCount(0);
+    }
+    await expectAccessible(page, "/coordenacao/estadual/sp");
+    for (const outside of ["/coordenacao/nacional", "/coordenacao/estadual/rj", "/coordenacao/estadual/SP", `/coordenacao/regional/${region.id}`]) {
+      expect((await page.goto(outside))?.status(), outside).toBe(404);
+    }
+  });
+
+  test("gestor regional: a tela da região, só com os comandos de todo gestor", async ({ browser, baseURL }) => {
+    test.setTimeout(120_000);
+    const page = await managerOf(browser, [region.id]);
+    await page.goto("/coordenacao");
+    await expect(page).toHaveURL(`${baseURL}/coordenacao/regional/${region.id}`);
+    await expect(heading(page)).toHaveText(`Incubadora regional · ${region.name}`);
+    await expect(page.getByRole("main").getByRole("link", { name: "Equipes", exact: true })).toBeVisible();
+    await expect(commands(page).filter({ hasText: "Regiões do estado" })).toHaveCount(0);
+    expect((await page.goto("/coordenacao/estadual/sp"))?.status()).toBe(404);
+  });
+
+  test("dois papéis: o seletor leva a cada tela, e cada tela volta ao seletor", async ({ browser, baseURL }) => {
+    test.setTimeout(120_000);
+    const page = await managerOf(browser, [await unitAt("br.sp"), region.id]);
+    await page.goto("/coordenacao");
+    await expect(page).toHaveURL(`${baseURL}/coordenacao`);
+    const picker = page.getByTestId("coordination-picker").getByRole("link");
+    await expect(picker).toHaveText(["Coordenação estadual · SP", `Incubadora regional · ${region.name}`]);
+    await expectAccessible(page, "seletor da coordenação");
+    await picker.filter({ hasText: "Incubadora regional" }).click();
+    await expect(page).toHaveURL(`${baseURL}/coordenacao/regional/${region.id}`);
+    await page.getByRole("link", { name: "Trocar de coordenação" }).click();
+    await expect(page).toHaveURL(`${baseURL}/coordenacao`);
+    await picker.filter({ hasText: "Coordenação estadual" }).click();
+    await expect(page).toHaveURL(`${baseURL}/coordenacao/estadual/sp`);
+  });
+});

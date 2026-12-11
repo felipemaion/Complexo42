@@ -1,0 +1,87 @@
+// Telas da coordenação por escopo (#540, PR 5): a entrada `/coordenacao` abre o seletor para quem tem
+// duas ou mais telas e leva direto à tela de quem tem uma só; cada tela mostra só os comandos daquele
+// escopo. Só conforto (R15): cada comando continua perguntando ao banco o que a pessoa pode fazer.
+import type { CoordinationScope, CoordinationScopeKind } from "./coordination-scopes";
+
+/**
+ * Escopos que já têm tela (a do gestor). Monitor e coordenador de casa entram quando ganharem a deles
+ * (#540, PRs 6 e 7b); até lá ficam fora do seletor e da aba.
+ */
+const KINDS_WITH_SCREEN: ReadonlySet<CoordinationScopeKind> = new Set(["national", "state", "region"]);
+
+/** As telas que a pessoa abre hoje, na ordem dos escopos (do maior para o menor). Falha na leitura: nenhuma. */
+export function screenScopes(scopes: readonly CoordinationScope[] | null): CoordinationScope[] {
+  return (scopes ?? []).filter((scope) => KINDS_WITH_SCREEN.has(scope.kind));
+}
+
+export type CoordinationEntry =
+  | { readonly kind: "none" }
+  | { readonly kind: "direct"; readonly href: string }
+  | { readonly kind: "picker"; readonly scopes: readonly CoordinationScope[] };
+
+/** O que a `/coordenacao` faz: nada a mostrar, a tela do único escopo ou o seletor. */
+export function coordinationEntry(scopes: readonly CoordinationScope[] | null): CoordinationEntry {
+  const screens = screenScopes(scopes);
+  if (screens.length === 0) return { kind: "none" };
+  if (screens.length === 1) return { kind: "direct", href: screens[0]!.href };
+  return { kind: "picker", scopes: screens };
+}
+
+/** A tela pedida pelo endereço, se é um escopo da pessoa; fora dele, `null` (a página responde 404). */
+export function screenAt(scopes: readonly CoordinationScope[] | null, href: string): CoordinationScope | null {
+  return screenScopes(scopes).find((scope) => scope.href === href) ?? null;
+}
+
+/** Os comandos de uma tela, na ordem em que aparecem. */
+export const coordinationCommands = [
+  "waitlist",
+  "memberBlock",
+  "roles",
+  "states",
+  "regions",
+  "allowlist",
+  "news",
+  "peopleSearch",
+  "memberMap",
+  "teams",
+  "badges",
+  "results",
+  "queue",
+  "delegations",
+  "window",
+  "academy",
+  "skillsQueue",
+  "skillsCatalog",
+] as const;
+export type CoordinationCommand = (typeof coordinationCommands)[number];
+
+/** Os de todo gestor, em qualquer escopo: o banco recorta cada um à unidade e às de baixo. */
+const MANAGER: ReadonlySet<CoordinationCommand> = new Set(["waitlist", "memberBlock", "roles", "news", "peopleSearch", "memberMap", "teams", "badges"]);
+/** Só a nacional: coordenação estadual (#541), lista de autorizados, participação no programa e habilidades. */
+const NATIONAL_ONLY: ReadonlySet<CoordinationCommand> = new Set(["states", "allowlist", "academy", "skillsQueue", "skillsCatalog"]);
+/** Questionário (ADR 0014): resultados e fila para a nacional ou um delegado; delegar e a janela, só a nacional. */
+const QUESTIONNAIRE_READ: ReadonlySet<CoordinationCommand> = new Set(["results", "queue"]);
+const QUESTIONNAIRE_NATIONAL: ReadonlySet<CoordinationCommand> = new Set(["delegations", "window"]);
+
+export type ScreenAccess = {
+  /** O banco diz que a pessoa é a coordenação nacional do questionário (`readCoordinationAccess`). */
+  readonly questionnaireNational: boolean;
+};
+
+/**
+ * Os comandos da tela de `scope`. Na nacional, os do questionário seguem a permissão que o banco informa;
+ * nas outras, uma delegação amarrada a este papel (o delegado de SP vê os resultados na tela de SP, não
+ * na da região). Regiões (#528): gestor de estado ou da nacional.
+ */
+export function screenCommands(scope: Pick<CoordinationScope, "kind" | "hasQuestionnaireDelegation">, access: ScreenAccess): CoordinationCommand[] {
+  const national = scope.kind === "national";
+  const readsQuestionnaire = national ? access.questionnaireNational : scope.hasQuestionnaireDelegation;
+  return coordinationCommands.filter(
+    (command) =>
+      MANAGER.has(command) ||
+      (command === "regions" && (national || scope.kind === "state")) ||
+      (NATIONAL_ONLY.has(command) && national) ||
+      (QUESTIONNAIRE_READ.has(command) && readsQuestionnaire) ||
+      (QUESTIONNAIRE_NATIONAL.has(command) && national && access.questionnaireNational),
+  );
+}

@@ -117,10 +117,10 @@ test.describe("páginas logadas com o Supabase local", () => {
     }
   });
 
-  test("painel da coordenação, autorizados, bloqueio, espera e habilidades passam no axe, sem rolagem horizontal", async ({ browser }) => {
+  test("tela nacional da coordenação, autorizados, bloqueio, espera e habilidades passam no axe, sem rolagem horizontal", async ({ browser }) => {
     test.setTimeout(240_000);
     const page = await signedInManager(browser, { hasAcceptedTerm: true });
-    for (const path of ["/coordenacao", "/coordenacao/autorizados", "/coordenacao/bloqueio", "/coordenacao/espera", "/coordenacao/habilidades", "/coordenacao/pessoas", "/coordenacao/equipes"]) {
+    for (const path of ["/coordenacao/nacional", "/coordenacao/autorizados", "/coordenacao/bloqueio", "/coordenacao/espera", "/coordenacao/habilidades", "/coordenacao/pessoas", "/coordenacao/equipes"]) {
       await page.goto(path);
       await expect(page).toHaveURL(new RegExp(`${path}$`));
       await expectAccessible(page, path);

@@ -9,12 +9,12 @@ const text = instance.teamWork;
 // O link tem área de toque com recuo lateral: o recuo negativo alinha o texto dele com o resto do cartão.
 const link = `${textLinkClass()} -ml-2 self-start justify-start text-left break-words`;
 
-// "Minhas equipes" no Início (#540): o dia a dia primeiro. Cada tarefa leva ao cartão dela na equipe, em um clique.
+// "Minha equipe" no Início (#540; "Minhas equipes" só com duas ou mais): o dia a dia primeiro. Cada tarefa leva ao cartão dela na equipe, em um clique.
 export function HomeTeams({ teams }: Readonly<{ teams: TeamDigest<MyTask>[] | null }>) {
   return (
     <section aria-labelledby="home-teams" className={cardClass()} data-testid="home-teams">
       <h2 id="home-teams" className="text-xl font-bold">
-        {teams?.length === 1 ? text.homeTeamTitle : text.teamsTitle}
+        {teams === null || teams.length <= 1 ? text.homeTeamTitle : text.teamsTitle}
       </h2>
       {teams === null ? (
         <p role="alert" className={noticeClass("error")}>

@@ -248,10 +248,10 @@ test.describe("regiões com o Supabase local", () => {
     expect(moved.parent_id).toBe(region);
   });
 
-  // O monitor não tem a coordenação (vai ao início); o regional tem, mas sem o atalho de regiões.
+  // O monitor não tem a coordenação (vai ao início); o regional tem, na tela da região (#540, PR 5), sem o atalho de regiões.
   for (const [tag, role, landing] of [
     ["monitor", { role: "monitor", unit: "br.sp" }, /\/inicio$/],
-    ["regional", { role: "manager", unit: "br.sp.abc" }, /\/coordenacao$/],
+    ["regional", { role: "manager", unit: "br.sp.abc" }, /\/coordenacao\/regional\/[0-9a-f-]+$/],
   ] as const) {
     test(`o ${tag} não abre a tela de regiões`, async ({ browser }) => {
       const person = await activeMember(tag, role);
