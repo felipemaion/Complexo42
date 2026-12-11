@@ -891,7 +891,8 @@ por município do perfil; na capital, também por distrito.
   casa mora em `house_members` e fica fora.
 - **Desenhos:** os caminhos SVG por código IBGE ficam em `src/modules/member-map/geo/`, gerados por
   `npm run map:generate` a partir das malhas do IBGE, que não entram no repositório. O script confere o sha256 dos
-  downloads e para se o arquivo mudar.
+  downloads e para se o arquivo mudar. São quatro: RMSP e distritos da capital (detalhados, para o zoom), o estado de SP
+  com os 645 municípios (editor de regiões) e o Brasil por UF, com a sigla como código (coordenações estaduais).
 
 ### `audit_log`
 `id`, `actor_id`, `event` (`contact_viewed`, `role_granted`,
