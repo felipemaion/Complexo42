@@ -22,6 +22,8 @@ export const coverageSummarySchema = z.object({
   /** Dos que mudam, quantos voltam para a unidade do estado (área sem região, ou região esvaziada, #541). */
   members_to_state: z.number().int(),
   teams_moved: z.number().int(),
+  /** As equipes que mudam de unidade: de onde e para onde (#536). */
+  moved_teams: z.array(z.object({ team: z.string(), from: z.string(), to: z.string() })),
   mixed_teams: z.array(
     z.object({ team: z.string(), decision_required: z.boolean(), decided: z.string().optional(), targets: z.array(z.string()) }),
   ),
@@ -37,11 +39,52 @@ export function foldPlaceName(name: string): string {
   return name.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().replace(/\s+/g, " ").trim();
 }
 
+/** Os nomes dobrados de cada lista, calculados uma vez por lista (a mesma referência), e não a cada tecla (#536). */
+const foldedNames = new WeakMap<readonly Place[], readonly string[]>();
+
+function foldedNamesOf(places: readonly Place[]): readonly string[] {
+  let names = foldedNames.get(places);
+  if (!names) {
+    names = places.map((place) => foldPlaceName(place.name));
+    foldedNames.set(places, names);
+  }
+  return names;
+}
+
 /** Os lugares cujo nome contém todas as palavras da busca. Busca vazia: nenhum (a lista do estado é longa). */
 export function searchPlaces<T extends Place>(places: readonly T[], term: string, limit = 30): T[] {
   const words = foldPlaceName(term).split(" ").filter(Boolean);
   if (words.length === 0) return [];
-  return places.filter((place) => words.every((word) => foldPlaceName(place.name).includes(word))).slice(0, limit);
+  const names = foldedNamesOf(places);
+  return places.filter((_, index) => words.every((word) => names[index]?.includes(word))).slice(0, limit);
+}
+
+/** O código do distrito começa pelo do município (sete dígitos + dois). */
+export const municipalityOfDistrict = (district: number): number => Math.floor(district / 100);
+
+/** O que está marcado na tela da região: municípios inteiros e distritos (com o nome, para a lista). */
+export type MarkedAreas = { municipalities: ReadonlySet<number>; districts: ReadonlyMap<number, string> };
+
+/**
+ * Marca ou desmarca o município inteiro. Marcado, ele já leva os distritos: os dele saem da marcação, porque o banco
+ * recusa os dois juntos na mesma região (`coverage_area_overlap`, #536).
+ */
+export function toggleMunicipality(marked: MarkedAreas, code: number): MarkedAreas {
+  const municipalities = new Set(marked.municipalities);
+  if (municipalities.delete(code)) return { municipalities, districts: marked.districts };
+  municipalities.add(code);
+  const districts = new Map([...marked.districts].filter(([district]) => municipalityOfDistrict(district) !== code));
+  return { municipalities, districts };
+}
+
+/** Marca ou desmarca um distrito. Marcado, o município inteiro dele sai: a região fica só com os distritos escolhidos. */
+export function toggleDistrict(marked: MarkedAreas, place: Place): MarkedAreas {
+  const districts = new Map(marked.districts);
+  if (districts.delete(place.code)) return { municipalities: marked.municipalities, districts };
+  districts.set(place.code, place.name);
+  const municipalities = new Set(marked.municipalities);
+  municipalities.delete(municipalityOfDistrict(place.code));
+  return { municipalities, districts };
 }
 
 function sameCodes(a: readonly number[], b: readonly number[]): boolean {

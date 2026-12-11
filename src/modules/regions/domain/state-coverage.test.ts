@@ -227,6 +227,7 @@ describe("stateCoverageSummarySchema", () => {
       members_moved: 1,
       members_to_state: 1,
       teams_moved: 0,
+      moved_teams: [{ team: TEAM, from: STATE, to: NORTH }],
       mixed_teams: [{ team: TEAM, decision_required: true, targets: [STATE, NORTH] }],
       region_members: [{ unit: NORTH, members: 4 }],
       version: VERSION,
@@ -237,5 +238,11 @@ describe("stateCoverageSummarySchema", () => {
   it("exige quem volta para o estado (`members_to_state`, #541): a prévia sempre mostra esse número", () => {
     const summary = { regions: [], members_moved: 0, teams_moved: 0, mixed_teams: [], region_members: [], version: VERSION };
     expect(stateCoverageSummarySchema.safeParse(summary).success).toBe(false);
+  });
+
+  it("exige as equipes que mudam (`moved_teams`, #536): a prévia mostra o nome de cada uma", () => {
+    const summary = { regions: [], members_moved: 0, members_to_state: 0, teams_moved: 0, mixed_teams: [], version: VERSION };
+    expect(stateCoverageSummarySchema.safeParse(summary).success).toBe(false);
+    expect(stateCoverageSummarySchema.safeParse({ ...summary, moved_teams: [] }).success).toBe(true);
   });
 });
