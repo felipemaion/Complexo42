@@ -3,11 +3,12 @@
 -- - Área em duas regiões no mesmo pedido: erro. Região que não é filha do estado: erro. Sem escopo: negado.
 -- - Mesmo resultado que chamar `set_region_coverage` região por região.
 -- - Equipe que fica mista pelo pedido inteiro pede decisão; com a decisão, ela vai para a região escolhida.
+-- - A auditoria grava as regiões que perderam área numa ordem estável (por id da região).
 -- Pessoas e regiões fictícias, só nesta transação.
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(21);
+select plan(25);
 
 -- A e B: regiões de SP. A já cobre Santo André e São Bernardo; B ainda não tem área. Z: região de MG.
 insert into public.units (type_id, parent_id, slug, name, path)
@@ -170,6 +171,15 @@ select throws_ok(
 select is((select count(*)::int from public.unit_coverage where unit_id = (select b from ids)), 0,
   'a recusa não deixa área gravada pela metade');
 
+-- O mesmo pedido com as duas regiões, ainda sem a decisão: a equipe fica mista pelo pedido inteiro.
+select throws_ok(
+  format($$ select public.set_state_coverage(%L, %L) $$, (select sp from ids),
+         jsonb_build_object((select a from ids)::text, jsonb_build_object('municipalities', jsonb_build_array(3547809)),
+                            (select b from ids)::text, jsonb_build_object('municipalities', jsonb_build_array(3548708)))),
+  'PT409', 'mixed_team_decision_required', 'duas regiões no pedido, equipe mista sem decisão: não grava');
+select is(array(select municipality_code from public.unit_coverage where unit_id = (select a from ids) order by 1),
+  array[3547809, 3548708], 'a recusa com duas regiões deixa as áreas de A como estavam');
+
 select lives_ok(
   format($$ select public.set_state_coverage(%L, %L, %L) $$, (select sp from ids),
          jsonb_build_object((select a from ids)::text, jsonb_build_object('municipalities', jsonb_build_array(3547809)),
@@ -203,6 +213,28 @@ select is(
   pg_temp.outcome_of(format($$ select public.set_region_coverage(%L, '{}', '{}') $$, (select b from ids))),
   'esvaziar uma região pelo estado é o mesmo que esvaziá-la sozinha');
 
+-- ---------------------------------------------------------------------------------------
+-- 5. Auditoria em ordem estável: A tira área de B e de C numa chamada só
+-- ---------------------------------------------------------------------------------------
 reset role;
+insert into public.units (type_id, parent_id, slug, name, path)
+select t.id, (select sp from ids), 'sc541c', 'sc541c', 'sc541c'::extensions.ltree
+from public.unit_types t where t.key = 'region';
+insert into public.unit_coverage (unit_id, municipality_code) values (pg_temp.unit('sc541c'), 3534401);
+create temp table audit_mark as select coalesce(max(id), 0) as id from public.audit_log;
+
+set local role authenticated;
+select pg_temp.login('spm');
+select lives_ok(
+  format($$ select public.set_region_coverage(%L, '{3547809,3548708,3534401}', '{}') $$, (select a from ids)),
+  'A pega São Bernardo (de B) e Osasco (de C)');
+reset role;
+select is(
+  array(select from_unit_id from public.audit_log
+        where id > (select id from audit_mark) and event = 'region_coverage_changed' and from_unit_id is not null
+        order by id),
+  array(select unnest(array[(select b from ids), pg_temp.unit('sc541c')]) order by 1),
+  'um evento por região que perdeu área, na ordem do id da região');
+
 select * from finish();
 rollback;

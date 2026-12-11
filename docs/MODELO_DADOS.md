@@ -412,6 +412,10 @@ Não guarda dado pessoal.
   cada equipe mista, só as decisões que o banco devolve em `targets`. Escolher uma decisão refaz a prévia. Salvar só
   habilita quando o pedido (áreas e decisões) é o da última prévia bem-sucedida; recusado (PT409, PT422), a tela limpa
   as decisões, refaz a prévia e avisa que a situação mudou.
+  No estado com mapa desenhado (hoje SP), a página do estado tem o **mapa das regiões** (#541): pincel por região e
+  Apagar, a capital dividida por distrito, zoom e uma lista com busca que muda junto com o mapa. Cada mudança refaz a
+  prévia de `set_state_coverage` com todas as regiões do estado (debounce de 500 ms); Salvar grava tudo numa chamada
+  e Desfazer volta à última gravação. O desenho sai pronto do servidor; o navegador só recebe as cores e o clique.
 - **Quem escreve:** só `set_region_coverage(região, municípios[], distritos[])`, que grava a lista inteira
   da região. A área que estava em outra região do estado passa para esta. Só o `manager` com escopo sobre
   o estado da região pode chamar, ou seja, o estadual ou o nacional (`app.can_set_coverage`). O coordenador
@@ -422,7 +426,10 @@ Não guarda dado pessoal.
   `p_regions` = `{região: {municipalities: [], districts: []}}`. Grava a lista de cada região do pedido e realoca uma
   vez, numa transação só: mesma trava, mesmas regras e mesmo resumo de `set_region_coverage`, mais `regions` (quantas
   áreas cada região do pedido passa a ter). Cada região tem de ser filha do estado e o chamador tem de poder redesenhá-la
-  (`app.can_set_coverage`). Área em duas regiões do pedido, ou pedido sem região, é recusado (`PT422`).
+  (`app.can_set_coverage`). Área em duas regiões do pedido, ou pedido sem região, é recusado (`PT422`). O limite de
+  2000 áreas (`app.coverage_max_areas()`) vale por chamada: em `set_region_coverage`, para a região; em
+  `set_state_coverage`, para a soma das regiões do pedido (`PT422 coverage_area_invalid`). As regiões do pedido são
+  gravadas em ordem de id, e os eventos `region_coverage_changed` com `from_unit_id` também saem em ordem de id.
 - **RLS:** lê quem coordena a região ou acima (`app.can_manage_unit`). Ninguém grava direto.
 - **Alocação** (gatilho do perfil): ao concluir o perfil e a cada troca de município ou distrito, quem está no estado
   ou numa região vai para a unidade da sua área (região que cobre, ou o estado), com `member_moved`. Quem está em

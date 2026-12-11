@@ -7,16 +7,27 @@ import {
   REGION_FIELDS,
   RegionCoordinatorForm,
   RegionCoverageForm,
+  StateCoverageEditor,
+  StateMapSvg,
   createRegionErrors,
   readRegionArea,
   readRegionsScreen,
+  readStateMap,
   regionNameLengthChars,
   regionsHref,
 } from "@/modules/regions";
 import { buttonClass, cardClass, fieldClass, noticeClass, PageShell, textLinkClass } from "@/modules/ui";
 import { sessionHouseClient } from "@/modules/houses";
 import { requireUserClient } from "@/server/auth/session";
-import { createRegionAction, districtsAction, nameRegionCoordinatorAction, previewCoverageAction, saveCoverageAction } from "./actions";
+import {
+  createRegionAction,
+  districtsAction,
+  nameRegionCoordinatorAction,
+  previewCoverageAction,
+  previewStateCoverageAction,
+  saveCoverageAction,
+  saveStateCoverageAction,
+} from "./actions";
 
 export const metadata: Metadata = { title: instance.coordination.regions.title };
 
@@ -35,6 +46,9 @@ export default async function RegionsPage({ searchParams }: Readonly<{ searchPar
   const { state, region } = screen;
   const createError = createRegionErrors.find((code) => code === query.erro);
   const area = state && region ? await readRegionArea(client, state.id, region.id) : null;
+  // O mapa (#541) só no estado com regiões e com desenho; o resto do país segue pela lista de cada região.
+  const regionIds = screen.regions.map((item) => item.id);
+  const map = state && !region && regionIds.length > 0 ? await readStateMap(client, state.id, regionIds) : null;
   return (
     <PageShell width="wide">
       <h1 className="text-3xl font-bold sm:text-4xl">{text.title}</h1>
@@ -50,6 +64,24 @@ export default async function RegionsPage({ searchParams }: Readonly<{ searchPar
       )}
       {state && !region && (
         <>
+          {map && (
+            <section className="flex flex-col gap-3" aria-labelledby="map-title">
+              <h2 id="map-title" className="text-2xl font-bold">
+                {text.map.title} · {state.name}
+              </h2>
+              <StateCoverageEditor
+                stateId={state.id}
+                regions={screen.regions}
+                municipalities={map.municipalities}
+                capital={map.capital}
+                initial={map.regions}
+                text={{ map: text.map, coverage: text.coverage }}
+                actions={{ preview: previewStateCoverageAction, save: saveStateCoverageAction }}
+              >
+                <StateMapSvg uf={map.uf} />
+              </StateCoverageEditor>
+            </section>
+          )}
           <section className="flex flex-col gap-3" aria-labelledby="regions-title">
             <h2 id="regions-title" className="text-2xl font-bold">
               {text.regionsTitle} · {state.name}

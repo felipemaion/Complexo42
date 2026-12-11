@@ -82,7 +82,12 @@ export async function runCoverage(client: RegionsClient, request: CoverageReques
   if (error) return { ok: false, error: coverageErrorOf(typeof error === "object" && error !== null ? error : {}) };
   const summary = coverageSummarySchema.safeParse(data);
   if (!summary.success) return { ok: false, error: "failed" };
-  const ids = summary.data.mixed_teams.map((team) => team.team);
+  return { ok: true, summary: summary.data, teams: await teamNames(client, summary.data.mixed_teams) };
+}
+
+/** O nome das equipes mistas da prévia, para a tela mostrar quem decide (a RLS filtra o que não é da área). */
+export async function teamNames(client: RegionsClient, mixed: readonly { team: string }[]): Promise<Record<string, string>> {
+  const ids = mixed.map((team) => team.team);
   const teams = ids.length === 0 ? [] : await rows(client.from("units").select("id,name").in("id", ids), teamRows, "teams");
-  return { ok: true, summary: summary.data, teams: Object.fromEntries(teams.map((team) => [team.id, team.name])) };
+  return Object.fromEntries(teams.map((team) => [team.id, team.name]));
 }
