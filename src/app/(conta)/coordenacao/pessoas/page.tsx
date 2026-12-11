@@ -17,7 +17,7 @@ export const metadata: Metadata = { title: instance.skills.search.title };
 
 // Busca de pessoas (#23, #420): o gestor, principalmente o nacional, acha quem tem as habilidades (todas ou qualquer
 // uma), por nome ou e-mail, por UF, equipe e coorte, só dentro do escopo dele (o banco decide). Os filtros podem ficar na URL; o
-// nome ou e-mail, nunca (vai por POST). O coordenador de casa (#540, PR 7b) busca por habilidade e turma, sem nome. Os outros recebem 404.
+// nome ou e-mail, nunca (vai por POST). O coordenador de casa (#540, PR 7b) busca por habilidade e coorte, sem nome. Os outros recebem 404.
 export default async function PeopleSearchPage({ searchParams }: Readonly<{ searchParams: Promise<Record<string, string | string[] | undefined>> }>) {
   const { user, client: authClient } = await requireUserClient();
   const access = searchAccess((await readCoordinationMenu(authClient, user.id)).waitlist, await readCoordinationScopes(authClient, user.id));

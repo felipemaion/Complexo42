@@ -25,7 +25,7 @@ describe("coordinationEntry", () => {
   it("coordenador de casa tem tela (PR 7b), como o monitor (PR 6)", () => {
     expect(coordinationEntry([house])).toEqual({ kind: "direct", href: house.href });
     // Coordenador de casa da região, que também é monitor dela (#582): as duas telas no seletor.
-    expect(coordinationEntry([house, monitoring])).toEqual({ kind: "picker", scopes: [house, monitoring] });
+    expect(coordinationEntry([monitoring, house])).toEqual({ kind: "picker", scopes: [monitoring, house] });
   });
 
   it("um escopo com tela: direto para ela, sem seletor", () => {
@@ -63,7 +63,7 @@ describe("screenAt", () => {
 });
 
 describe("screenCommands", () => {
-  it("casa: a busca por habilidade e turma e os membros, mesmo com delegação ou com a permissão nacional", () => {
+  it("casa: a busca por habilidade e coorte e os membros, mesmo com delegação ou com a permissão nacional", () => {
     expect(screenCommands(house, { questionnaireNational: false })).toEqual(["peopleSearch", "houseMembers"]);
     expect(screenCommands({ ...house, hasQuestionnaireDelegation: true }, { questionnaireNational: true })).toEqual(["peopleSearch", "houseMembers"]);
   });
@@ -101,13 +101,13 @@ describe("screenCommands", () => {
 
 describe("isScopeScreenPath", () => {
   it("as telas de escopo, com ou sem barra e busca", () => {
-    for (const path of ["/coordenacao/nacional", "/coordenacao/estadual/sp", "/coordenacao/regional/u-region/", "/coordenacao/nacional?x=1", "/coordenacao/monitoria/u-a", "/coordenacao/casa/atenas/u-a/"]) {
+    for (const path of ["/coordenacao/nacional", "/coordenacao/estadual/sp", "/coordenacao/regional/u-region/", "/coordenacao/nacional?x=1", "/coordenacao/monitoria/u-a", "/coordenacao/casa/casa-x/u-a/"]) {
       expect(isScopeScreenPath(path), path).toBe(true);
     }
   });
 
   it("a entrada, as páginas de comando e o que fica abaixo de uma tela não são tela de escopo", () => {
-    for (const path of ["/coordenacao", "/coordenacao/espera", "/coordenacao/estados", "/coordenacao/estadual", "/coordenacao/regional/u/mais", "/coordenacao/nacionalx", "/coordenacao/casa/atenas", "/coordenacao/casa/atenas/u-a/membros"]) {
+    for (const path of ["/coordenacao", "/coordenacao/espera", "/coordenacao/estados", "/coordenacao/estadual", "/coordenacao/regional/u/mais", "/coordenacao/nacionalx", "/coordenacao/casa/casa-x", "/coordenacao/casa/casa-x/u-a/membros"]) {
       expect(isScopeScreenPath(path), path).toBe(false);
     }
   });

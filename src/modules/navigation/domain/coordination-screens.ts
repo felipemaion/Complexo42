@@ -63,7 +63,7 @@ const MANAGER: ReadonlySet<CoordinationCommand> = new Set(["waitlist", "memberBl
 /** O monitor (#28, #29, #35, #24): equipes, medalhas e o mapa, no escopo dele. O resto é de gestor e o banco recusa. */
 const MONITOR: ReadonlySet<CoordinationCommand> = new Set(["memberMap", "teams", "badges"]);
 /**
- * O coordenador de casa (#540, PR 7b): a busca por habilidade e turma, que o banco recorta à casa no território
+ * O coordenador de casa (#540, PR 7b): a busca por habilidade e coorte, que o banco recorta à casa no território
  * (`search_people_by_skills`, `academy_cohort_candidates`), e a lista dos membros (`house_members_in`). O resto o banco recusa.
  */
 const HOUSE: ReadonlySet<CoordinationCommand> = new Set(["peopleSearch", "houseMembers"]);

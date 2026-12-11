@@ -43,7 +43,7 @@ export function PeopleSearch({ initial, text, teamsText, historyLabel, cohorts }
     <div className="contents">
       <form action={action} className={cardClass()}>
         <input type="hidden" name="atual" value={current} />
-        {/* Nome ou e-mail: só o gestor (#540, PR 7b); o coordenador de casa busca por habilidade e turma. */}
+        {/* Nome ou e-mail: só o gestor (#540, PR 7b); o coordenador de casa busca por habilidade e coorte. */}
         {access.byName && (
           <div className="flex flex-col gap-1">
             <label htmlFor="people-query" className="text-lg font-semibold">

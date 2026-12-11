@@ -42,24 +42,24 @@ describe("readHouseMembers (#540, PR 7b)", () => {
       ],
       error: null,
     });
-    expect(await readHouseMembers(client, "atenas", UNIT, crypto)).toEqual([
+    expect(await readHouseMembers(client, "casa-x", UNIT, crypto)).toEqual([
       { id: A, name: "Ana", unit: "Equipe 7", since: "2026-11-20T10:00:00Z" },
       { id: B, name: null, unit: "ABC", since: "2026-11-21T10:00:00Z" },
     ]);
-    expect(calls[0]).toEqual({ fn: "house_members_in", args: { p_house: "atenas", p_unit: UNIT } });
+    expect(calls[0]).toEqual({ fn: "house_members_in", args: { p_house: "casa-x", p_unit: UNIT } });
   });
 
   it("erro do banco, resposta fora do formato ou unidade inválida: null (a tela mostra o aviso)", async () => {
-    expect(await readHouseMembers(fake({ data: null, error: { code: "42501" } }).client, "atenas", UNIT, crypto)).toBeNull();
-    expect(await readHouseMembers(fake({ data: [{ profile_id: "x" }], error: null }).client, "atenas", UNIT, crypto)).toBeNull();
+    expect(await readHouseMembers(fake({ data: null, error: { code: "42501" } }).client, "casa-x", UNIT, crypto)).toBeNull();
+    expect(await readHouseMembers(fake({ data: [{ profile_id: "x" }], error: null }).client, "casa-x", UNIT, crypto)).toBeNull();
     const { client, calls } = fake({ data: [], error: null });
-    expect(await readHouseMembers(client, "atenas", "não-é-uuid", crypto)).toBeNull();
+    expect(await readHouseMembers(client, "casa-x", "não-é-uuid", crypto)).toBeNull();
     expect(calls).toEqual([]);
   });
 
   it("ninguém da casa no território: lista vazia, sem pedir nomes", async () => {
     const { client, calls } = fake({ data: [], error: null });
-    expect(await readHouseMembers(client, "atenas", UNIT, crypto)).toEqual([]);
+    expect(await readHouseMembers(client, "casa-x", UNIT, crypto)).toEqual([]);
     expect(calls.map((call) => call.fn)).toEqual(["house_members_in"]);
   });
 });

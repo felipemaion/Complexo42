@@ -3,14 +3,14 @@ import type { CoordinationScope } from "@/modules/navigation";
 import { searchAccess } from "./search-access";
 
 const scope = (kind: CoordinationScope["kind"]): CoordinationScope =>
-  ({ kind, unitId: "u", houseKey: kind === "house" ? "atenas" : null, title: kind, href: `/coordenacao/${kind}`, hasQuestionnaireDelegation: false }) as CoordinationScope;
+  ({ kind, unitId: "u", houseKey: kind === "house" ? "casa-x" : null, title: kind, href: `/coordenacao/${kind}`, hasQuestionnaireDelegation: false }) as CoordinationScope;
 
 describe("searchAccess (#540, PR 7b)", () => {
   it("gestor: busca, por nome, e histórico e equipes", () => {
     expect(searchAccess(true, [scope("state")])).toEqual({ allowed: true, byName: true, teamWork: true });
   });
 
-  it("coordenador de casa: busca por habilidade e turma, sem nome nem histórico", () => {
+  it("coordenador de casa: busca por habilidade e coorte, sem nome nem histórico", () => {
     expect(searchAccess(false, [scope("house")])).toEqual({ allowed: true, byName: false, teamWork: false });
   });
 
