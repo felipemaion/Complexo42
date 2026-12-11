@@ -298,6 +298,7 @@ const valid = {
     mineEmpty: "Você não tem tarefas agora.",
     teamsTitle: "Minhas equipes",
     teamsEmpty: "Você ainda não está em uma equipe.",
+    homeTeamTitle: "t",
     homeOpen: "t {count}",
     homeOpenOne: "t",
     homeNoneOpen: "t",

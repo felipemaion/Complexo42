@@ -450,6 +450,7 @@ test("o Início mostra as equipes com as tarefas abertas e leva à tarefa em um 
   const page = await session(browser, ana);
   await page.goto("/inicio");
   const block = page.getByTestId("home-teams");
+  await expect(block.getByRole("heading", { name: "Minha equipe", exact: true })).toBeVisible();
   await expect(block.getByRole("heading", { name })).toBeVisible();
   await expect(block).toContainText("4 tarefas abertas com você");
   // As três mais próximas pelo prazo; a quarta fica no link da equipe.
@@ -457,8 +458,11 @@ test("o Início mostra as equipes com as tarefas abertas e leva à tarefa em um 
   await expect(block.getByRole("link", { name: "Ver as 4 tarefas na equipe" })).toBeVisible();
   await expectAccessible(page, "início com equipe");
   await block.getByRole("link", { name: "Trazer as mesas" }).click();
-  await expect(page).toHaveURL(new RegExp(`/tarefas/equipes/${teamId}$`));
-  await expect(task(page, "Trazer as mesas")).toBeVisible();
+  // Cai no cartão da própria tarefa, pela âncora.
+  await expect(page).toHaveURL(new RegExp(`/tarefas/equipes/${teamId}#tarefa-[0-9a-f-]+$`));
+  const anchor = new URL(page.url()).hash.slice(1);
+  await expect(page.locator(`[id="${anchor}"]`)).toContainText("Trazer as mesas");
+  await expect(page.locator(`[id="${anchor}"]`)).toBeInViewport();
 
   const alone = await session(browser, sozinha);
   await alone.goto("/inicio");

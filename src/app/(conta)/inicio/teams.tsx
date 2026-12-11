@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { instance } from "@config/instance";
 import type { MyTask, TeamDigest } from "@/modules/team-work";
-import { teamWorkPath } from "@/server/auth/routes";
+import { teamTaskPath, teamWorkPath } from "@/server/auth/routes";
 import { cardClass, noticeClass, textLinkClass } from "@/modules/ui";
 import { dateBr } from "../tarefas/forms";
 
@@ -9,12 +9,12 @@ const text = instance.teamWork;
 // O link tem área de toque com recuo lateral: o recuo negativo alinha o texto dele com o resto do cartão.
 const link = `${textLinkClass()} -ml-2 self-start justify-start text-left break-words`;
 
-// "Minhas equipes" no Início (#540): o dia a dia primeiro. Cada tarefa leva à equipe, onde ela está, em um clique.
+// "Minhas equipes" no Início (#540): o dia a dia primeiro. Cada tarefa leva ao cartão dela na equipe, em um clique.
 export function HomeTeams({ teams }: Readonly<{ teams: TeamDigest<MyTask>[] | null }>) {
   return (
     <section aria-labelledby="home-teams" className={cardClass()} data-testid="home-teams">
       <h2 id="home-teams" className="text-xl font-bold">
-        {text.teamsTitle}
+        {teams?.length === 1 ? text.homeTeamTitle : text.teamsTitle}
       </h2>
       {teams === null ? (
         <p role="alert" className={noticeClass("error")}>
@@ -38,7 +38,7 @@ export function HomeTeams({ teams }: Readonly<{ teams: TeamDigest<MyTask>[] | nu
                 <ul className="flex flex-col gap-3">
                   {team.next.map((task) => (
                     <li key={task.id} className="flex min-w-0 flex-col" data-testid="home-task">
-                      <Link href={teamWorkPath(team.id)} className={link}>
+                      <Link href={teamTaskPath(team.id, task.id)} className={link}>
                         {task.title}
                       </Link>
                       <span className="text-base text-ink-muted">

@@ -31,7 +31,7 @@ export default async function SignedInHome({ searchParams }: Props) {
   const houseClient = await sessionHouseClient();
   // Novidades (#307): as publicadas para o nível da pessoa e o cartão da janela de troca, quando aberta.
   const [newsFeed, myTasks, myTeams] = houseClient
-    ? await Promise.all([readNewsFeed(houseClient), readMyTasks(houseClient, user.id), readMyTeams(houseClient, user.id)])
+    ? await Promise.all([readNewsFeed(houseClient), readMyTasks(houseClient, user.id, { openOnly: true }), readMyTeams(houseClient, user.id)])
     : [[], null, null];
   // Sem a leitura das tarefas ou das equipes, o bloco avisa a falha em vez de dizer que não há equipe.
   const teams = myTasks && myTeams ? teamDigest(myTeams, myTasks) : null;

@@ -2,6 +2,8 @@
 export type TaskStatus = "todo" | "doing" | "delivered" | "approved" | "cancelled";
 export type TaskView = { id: string; status: TaskStatus; assigneeId: string | null; assignedBy: string | null; dueOn: string };
 export type MyAction = "start" | "deliver" | "refuse";
+/** Abertas: ainda são trabalho de quem é responsável. A entregue espera a aprovação. */
+export const OPEN_STATUSES = ["todo", "doing"] as const satisfies readonly TaskStatus[];
 
 export const refusalReasons = ["no_time", "not_my_skill", "conflict", "other"] as const;
 
@@ -46,7 +48,7 @@ export type TeamDigest<T> = { id: string; name: string; openCount: number; next:
 export function teamDigest<T extends TaskView & { teamId: string }>(teams: readonly { id: string; name: string }[], tasks: readonly T[], max = 3): TeamDigest<T>[] {
   return teams.map((team) => {
     const open = tasks
-      .filter((t) => t.teamId === team.id && (t.status === "todo" || t.status === "doing"))
+      .filter((t) => t.teamId === team.id && (OPEN_STATUSES as readonly TaskStatus[]).includes(t.status))
       .toSorted((a, b) => a.dueOn.localeCompare(b.dueOn));
     return { id: team.id, name: team.name, openCount: open.length, next: open.slice(0, max) };
   });

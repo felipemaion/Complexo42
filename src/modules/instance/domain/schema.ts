@@ -702,6 +702,7 @@ export const instanceConfigSchema = z.strictObject({
     teamsTitle: text,
     teamsEmpty: text,
     /** Resumo do Início (#540): `{count}` é trocado na tela. */
+    homeTeamTitle: text,
     homeOpen: text.refine((v) => v.includes("{count}"), "use {count}"),
     homeOpenOne: text,
     homeNoneOpen: text,
