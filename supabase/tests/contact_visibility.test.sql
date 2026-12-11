@@ -306,15 +306,16 @@ select is(app.can_view_contact(pg_temp.person('c'), 'email'), true,
   'coordenador da casa vê o contato do membro da casa (de outra equipe), sem depender da escolha');
 select is(app.can_view_contact(pg_temp.person('f'), 'email'), true,
   'coordenador da casa vê quem acabou de entrar (a carência é só entre colegas)');
-select is(app.can_view_contact(pg_temp.person('a'), 'whatsapp'), false,
-  'coordenador da casa NÃO vê quem não é da casa');
+-- Na região (incubadora), o coordenador de casa é também monitor dela (#582): vê como monitor.
+select is(app.can_view_contact(pg_temp.person('a'), 'whatsapp'), true,
+  'coordenador da casa da região vê quem não é da casa, como monitor da região (#582)');
 select is(app.can_view_contact(pg_temp.person('cleft'), 'whatsapp'), false,
   'coordenador da casa NÃO vê quem já saiu da casa');
 select is(app.can_view_contact(pg_temp.person('e'), 'whatsapp'), false,
   'coordenador da casa no ABC NÃO vê o membro da mesma casa em outra região');
 select pg_temp.login('hspk');
-select is(app.can_view_contact(pg_temp.person('c'), 'whatsapp'), false,
-  'coordenador de OUTRA casa no mesmo território NÃO vê');
+select is(app.can_view_contact(pg_temp.person('c'), 'whatsapp'), true,
+  'coordenador de OUTRA casa na mesma região vê, como monitor da região (#582)');
 select pg_temp.login('hrev');
 select is(app.can_view_contact(pg_temp.person('c'), 'whatsapp'), false,
   'papel de coordenador de casa revogado NÃO vale');

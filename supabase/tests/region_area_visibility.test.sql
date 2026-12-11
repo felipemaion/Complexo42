@@ -147,11 +147,11 @@ select ok(pg_temp.has_role('ra1'), 'controle: o regional concede papel a quem es
 select ok(not pg_temp.has_role('ts1'), 'o regional NÃO concede papel a quem está na equipe estadual');
 set local role authenticated;
 
--- 3. O coordenador de casa da região vê a sua casa na área, e não mexe no vínculo de casa.
+-- 3. O coordenador de casa da região vê a área como monitor dela (#582), e não mexe no vínculo de casa.
 select pg_temp.login('hc');
 select ok(pg_temp.sees('ts1'), 'o coordenador de casa vê o membro da sua casa na equipe estadual');
 select ok(pg_temp.sees('tn1'), 'e na equipe nacional');
-select ok(not pg_temp.sees('hx'), 'NÃO vê quem é de outra casa');
+select ok(pg_temp.sees('hx'), 'vê também quem é de outra casa na área: na região ele é monitor (#582)');
 select ok(not pg_temp.sees('tb1'), 'NÃO vê quem é de outra região');
 select ok(pg_temp.reads('ts1') and not pg_temp.reads('tb1'), 'a RLS de profiles segue o mesmo');
 reset role;  -- visible_people é interna; o JWT continua o mesmo

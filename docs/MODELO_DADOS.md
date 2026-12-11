@@ -109,7 +109,7 @@ aberto (`unit_members`) e um vínculo de casa aberto (`house_members`), independ
 |---|---|
 | casa 1 em `br` | membros ativos da casa 1, com casa aceita, de todo o país |
 | casa 1 em `br.sp` | membros ativos da casa 1 cujo território está em SP |
-| casa 1 em `br.sp.abc` | membros ativos da casa 1 cujo território está no ABC |
+| casa 1 em `br.sp.abc` (região) | como monitor do ABC: todos os do ABC, de qualquer casa (#582) |
 
 ### `access_allowlist` (ADR 0008 §1)
 `id`, `email_hmac` (único), `source` (`form`, `academy`, `manual`), `added_by`, `added_at`.
@@ -702,8 +702,12 @@ vale na unidade **e em todas abaixo dela**. Um papel ativo por pessoa, papel, un
 
 - **`house_coordinator` (ADR 0011):** vê as pessoas **ativas** da casa `house_key`, com vínculo
   de casa aberto e aceito, cujo vínculo de território está em `unit_id` ou abaixo; conta como
-  coordenação do escopo para o contato só desses membros. Não tem escopo territorial (não entra
-  em `app.my_scopes`): não gerencia unidade, não decide acesso, não concede nem revoga. Vê a
+  coordenação do escopo para o contato só desses membros. Fora de região não tem escopo territorial:
+  não gerencia unidade, não decide acesso, não concede nem revoga. **Numa unidade do tipo `region`
+  (a incubadora) é também `monitor` dela (#582)**, derivado em `app.effective_scopes`, sem linha nova
+  em `role_assignments`: entra em `app.my_scopes` com o papel `monitor` e vale o mesmo que um monitor
+  nomeado ali (gerencia as equipes da região, mapa, dono de missão), enquanto a linha estiver ativa e a
+  unidade for região. Nunca concede papel nem alcança o estado. Vê a
   estrutura do território (unidades abaixo e o caminho até a raiz). Vários por casa e por
   território. Concedido por um `manager` estritamente acima do território (como os outros
   papéis); na raiz (coordenador nacional de casa), pelo `manager` ativo da própria raiz, só

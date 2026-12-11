@@ -34,7 +34,7 @@ insert into people values
   ('lead2',   '00000000-0000-0000-0000-000000000435'),  -- líder da equipe 2
   ('o1',      '00000000-0000-0000-0000-000000000436'),  -- membro da equipe 2
   ('spk',     '00000000-0000-0000-0000-000000000437'),  -- porta-voz da equipe 1
-  ('hc',      '00000000-0000-0000-0000-000000000438'),  -- coordenador de casa na região
+  ('hc',      '00000000-0000-0000-0000-000000000438'),  -- coordenador de casa no estado (sem monitoria, #582)
   ('tech',    '00000000-0000-0000-0000-000000000439');  -- admin técnico
 insert into auth.users (id, email) select id, name || '.430@exemplo.org' from people;
 create function pg_temp.person(p_name text) returns uuid language sql stable as $$ select id from people where name = p_name $$;
@@ -64,7 +64,7 @@ insert into public.role_assignments (profile_id, role, unit_id) values
   (pg_temp.person('spk'), 'spokesperson', pg_temp.unit('eq1')),
   (pg_temp.person('tech'), 'tech_admin', pg_temp.unit('br'));
 insert into public.role_assignments (profile_id, role, unit_id, house_key)
-values (pg_temp.person('hc'), 'house_coordinator', pg_temp.unit('abc'), 'g-' || pg_temp.person('m1')::text);
+values (pg_temp.person('hc'), 'house_coordinator', pg_temp.unit('sp'), 'g-' || pg_temp.person('m1')::text);
 
 -- Saiu da equipe, mas ainda é citado numa tarefa entregue; um citado bloqueado não aparece.
 insert into public.team_missions (id, unit_id, title, owner_id, due_on) values

@@ -147,7 +147,7 @@ describe("removeTeamMember, setTeamLead e archiveTeam", () => {
 const unitTypes = { data: [{ id: TEAM_TYPE, is_team: true }, { id: STATE_TYPE, is_team: false }] };
 
 describe("readManagedTeams", () => {
-  const roles = { data: [{ role: "manager", unit: { id: PARENT, path: "br.sp" } }] };
+  const roles = { data: [{ role: "manager", unit: { id: PARENT, path: "br.sp", type: { key: "state" } } }] };
   const units = {
     data: [
       { id: PARENT, name: "São Paulo", path: "br.sp", parent_id: P2, type_id: STATE_TYPE, state_code: "SP" },
@@ -168,9 +168,15 @@ describe("readManagedTeams", () => {
   });
 
   it("monitor do estado não recebe o estado como pai (só o gestor cria equipe estadual, ADR 0020 §6)", async () => {
-    const monitor = { data: [{ role: "monitor", unit: { id: PARENT, path: "br.sp" } }] };
+    const monitor = { data: [{ role: "monitor", unit: { id: PARENT, path: "br.sp", type: { key: "state" } } }] };
     const f = fake({ role_assignments: monitor, unit_types: unitTypes, units });
     expect((await readManagedTeams(f.client, ME)).parents).toEqual([]);
+  });
+
+  it("coordenador de casa da região: vê as equipes como monitor (#582); fora de região, nada", async () => {
+    const asHouse = (key: string) => ({ data: [{ role: "house_coordinator", unit: { id: PARENT, path: "br.sp", type: { key } } }] });
+    expect((await readManagedTeams(fake({ role_assignments: asHouse("region"), unit_types: unitTypes, units }).client, ME)).teams).not.toEqual([]);
+    expect(await readManagedTeams(fake({ role_assignments: asHouse("state"), unit_types: unitTypes, units }).client, ME)).toEqual({ parents: [], teams: [] });
   });
 
   it("sem papel de monitor ou gestor, ou com erro de leitura: vazio (falha fechada)", async () => {

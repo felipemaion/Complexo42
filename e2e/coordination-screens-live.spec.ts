@@ -36,8 +36,11 @@ async function unitAt(path: string): Promise<string> {
 /** O que o teste cria e o afterAll apaga, para o banco local compartilhado não acumular regiões de teste. */
 const created: { personIds: string[]; unitIds: string[] } = { personIds: [], unitIds: [] };
 
-/** Pessoa ativa, com casa e termo, gestora em cada unidade de `units` (e monitora nas de `monitorOf`), já logada. */
-async function managerOf(browser: Browser, units: readonly string[], monitorOf: readonly string[] = []): Promise<Page> {
+/**
+ * Pessoa ativa, com casa e termo, gestora em cada unidade de `units` (monitora nas de `monitorOf`, coordenadora
+ * da casa Esparta nas de `houseOf`), já logada.
+ */
+async function managerOf(browser: Browser, units: readonly string[], monitorOf: readonly string[] = [], houseOf: readonly string[] = []): Promise<Page> {
   const email = uniqueEmail("telas-coord");
   const user = (await (await admin("/auth/v1/admin/users", { method: "POST", body: JSON.stringify({ email, email_confirm: true }) })).json()) as { id: string };
   created.personIds.push(user.id);
@@ -53,6 +56,7 @@ async function managerOf(browser: Browser, units: readonly string[], monitorOf: 
   await insert("consent_acceptances", { user_id: user.id, version: "v1" });
   for (const unit of units) await insert("role_assignments", { profile_id: user.id, role: "manager", unit_id: unit });
   for (const unit of monitorOf) await insert("role_assignments", { profile_id: user.id, role: "monitor", unit_id: unit });
+  for (const unit of houseOf) await insert("role_assignments", { profile_id: user.id, role: "house_coordinator", unit_id: unit, house_key: "esparta" });
   const link = await (await admin("/auth/v1/admin/generate_link", { method: "POST", body: JSON.stringify({ type: "magiclink", email }) })).json();
   const page = await (await browser.newContext()).newPage();
   await page.goto(`/auth/confirmar?token_hash=${link.hashed_token}&type=${link.verification_type}`);
@@ -184,6 +188,24 @@ test.describe("coordenação por escopo com o Supabase local", () => {
     await commands(page).filter({ hasText: "Equipes" }).click();
     await expect(page).toHaveURL(`${baseURL}/coordenacao/equipes`);
     for (const outside of ["/coordenacao/monitoria/outra", `/coordenacao/regional/${region.id}`, "/coordenacao/estadual/sp"]) {
+      expect((await page.goto(outside))?.status(), outside).toBe(404);
+    }
+  });
+
+  test("coordenador de casa da região: é monitor dela, com a aba, a monitoria e os 3 comandos abrindo (#582)", async ({ browser, baseURL }) => {
+    test.setTimeout(120_000);
+    const page = await managerOf(browser, [], [], [region.id]);
+    await page.getByRole("navigation", { name: "Áreas" }).getByRole("link", { name: "Coordenação" }).click();
+    await expect(page).toHaveURL(`${baseURL}/coordenacao/monitoria/${region.id}`);
+    await expect(heading(page)).toHaveText(`Monitoria · ${region.name}`);
+    await expect(commands(page)).toHaveText(["Mapa dos membros", "Equipes", "Medalhas"]);
+    // Cada comando abre a tela dele, sem a recusa do banco.
+    const hrefs = await commands(page).evaluateAll((links) => links.map((link) => link.getAttribute("href") ?? ""));
+    for (const href of hrefs) {
+      expect((await page.goto(href))?.status(), href).toBe(200);
+      await expect(page.getByRole("main").getByText(/sem permissão/i)).toHaveCount(0);
+    }
+    for (const outside of [`/coordenacao/regional/${region.id}`, "/coordenacao/estadual/sp"]) {
       expect((await page.goto(outside))?.status(), outside).toBe(404);
     }
   });

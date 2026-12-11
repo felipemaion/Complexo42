@@ -8,6 +8,7 @@ import type { HouseClient } from "@/modules/houses";
 import { teamMaxMembers } from "../domain/team-form";
 import { canCreateTeamUnder } from "../domain/team-parents";
 import { lookupOwn } from "@/lib/lookup-own";
+import { effectiveScopeRole, scopeRoleNames } from "@/lib/scope-roles";
 
 export type TeamError = "invalid" | "forbidden" | "not_member" | "failed";
 type Result<T extends object = object> = ({ ok: true } & T) | { ok: false; error: TeamError };
@@ -70,7 +71,7 @@ export async function archiveTeam(client: HouseClient, input: unknown): Promise<
   return error ? { ok: false, error: errorOf(error) } : { ok: true };
 }
 
-const roleRows = z.array(z.object({ role: z.enum(["monitor", "manager"]), unit: z.object({ id: z.string(), path: z.string() }) }));
+const roleRows = z.array(z.object({ role: z.string(), unit: z.object({ id: z.string(), path: z.string(), type: z.object({ key: z.string() }) }) }));
 const typeRows = z.array(z.object({ id: z.string(), is_team: z.boolean() }));
 const unitRows = z.array(
   z.object({ id: z.string(), name: z.string(), path: z.string(), parent_id: z.string().nullable(), type_id: z.string(), state_code: z.string().nullable() }),
@@ -93,18 +94,23 @@ export async function readManagedTeams(client: HouseClient, userId: string): Pro
   const none = { parents: [], teams: [] };
   const roles = await client
     .from("role_assignments")
-    .select("role,unit:units!inner(id,path)")
+    .select("role,unit:units!inner(id,path,type:unit_types!inner(key))")
     .eq("profile_id", userId)
-    .in("role", ["monitor", "manager"])
+    .in("role", [...scopeRoleNames])
     .is("revoked_at", null);
-  const mine = roles.error ? null : roleRows.safeParse(roles.data);
-  if (!mine?.success || mine.data.length === 0) return none;
+  const parsed = roles.error ? null : roleRows.safeParse(roles.data);
+  if (!parsed?.success) return none;
+  const mine = parsed.data.flatMap((row) => {
+    const role = effectiveScopeRole(row.role, row.unit.type.key);
+    return role ? [{ role, unit: row.unit }] : [];
+  });
+  if (mine.length === 0) return none;
   const teamTypes = await readTeamTypeIds(client);
   const all = await client.from("units").select("id,name,path,parent_id,type_id,state_code").eq("status", "active").order("path", { ascending: true });
   const units = all.error ? null : unitRows.safeParse(all.data);
   if (!teamTypes || !units?.success) return none;
-  const roots = mine.data.map((row) => row.unit.path);
-  const scopes = mine.data.map((row) => ({ role: row.role, path: row.unit.path }));
+  const roots = mine.map((row) => row.unit.path);
+  const scopes = mine.map((row) => ({ role: row.role, path: row.unit.path }));
   const inScope = units.data.filter((unit) => roots.some((root) => unit.path === root || unit.path.startsWith(`${root}.`)));
   const nameById = new Map(units.data.map((unit) => [unit.id, unit.name]));
   return {
