@@ -136,6 +136,8 @@ from side as s join public.house_members as h on h.profile_id = s.person;
 insert into public.house_analysis_requests (profile_id, term_version, tied_axes, answers_enc, status)
 select person, 'termo-exemplo-1', array['house1'], enc, 'open' from side;
 insert into public.news (unit_id, title, body) select unit, 'Novidade', 'Texto' from side;
+-- Um ciclo (#607), para a leitura dos membros.
+insert into public.cycles (number) values (1);
 insert into public.badges (id, scope_unit_id, name) select row_id, unit, 'Medalha ' || hex from side;
 insert into public.badge_images (badge_id, image_enc) select row_id, 'v1.AAAAAAAAAAAAAAAA.BBBBBBBBBBBBBBBBBBBBBB' from side;
 insert into public.profile_badges (profile_id, badge_id, seq, reason) select person, row_id, 1, 'Motivo' from side;
@@ -213,7 +215,9 @@ insert into declared (tbl, dentro, fora, aluno, porta_voz, lider, coordenacao, d
   ('districts', 'code = (select min(code) from public.districts)', null, 'S/', 'S/', 'S/', 'S/', 'S/', 'S/', '/', '/', '/', 'S/', 'S/'),
   ('municipalities', 'code = 3304557', null, 'S/', 'S/', 'S/', 'S/', 'S/', 'S/', '/', '/', '/', 'S/', 'S/'),
   ('houses', $$key = 'casa-aluno'$$, null, 'S/', 'S/', 'S/', 'S/', 'S/', 'S/', '/', '/', '/', 'S/', 'S/'),
-  ('house_transfer_window', 'is_open is not null', null, 'S/', 'S/', 'S/', 'S/', 'S/', 'S/', '/', '/', '/', 'S/', 'S/'),
+  -- Ciclos (#607): todo membro lê número, estado e datas; as janelas, ninguém lê direto (só pelas funções).
+  ('cycles', 'number = 1', null, 'S/', 'S/', 'S/', 'S/', 'S/', 'S/', '/', '/', '/', 'S/', 'S/'),
+  ('cycle_windows', 'singleton', null, '/', '/', '/', '/', '/', '/', '/', '/', '/', '/', '/'),
   ('skills', $$name = 'Habilidade da matriz'$$, null, 'S/', 'S/', 'S/', 'S/', 'S/', 'S/', '/', '/', '/', 'S/', 'S/'),
   ('unit_types', $$key = 'team'$$, null, 'S/', 'S/', 'S/', 'S/', 'S/', 'S/', '/', '/', '/', 'S/', 'S/');
 

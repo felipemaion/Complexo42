@@ -289,6 +289,7 @@ from (values
 --   quest_data → app.can_read_questionnaire_data (totem e pedidos de análise, ADR 0014)
 --   team_see / team_run → app.can_see_team_work / app.can_run_team (missões de equipe, ADR 0019)
 --   audit_import / audit_decision → app.can_read_audit (importação / decisão sobre o alvo)
+--   audit_cycle → app.can_read_audit (eventos de ciclo, #607)
 --   grant_<papel>     → app.can_grant_role('<papel>', unidade, outsider)
 --   selfgrant_<papel> → app.can_grant_role('<papel>', unidade, o próprio ator)
 --   revoke     → app.can_revoke_role(unidade, concedido por outra pessoa: outsider)
@@ -683,6 +684,14 @@ insert into matrix (actor, action, target, expected) values
   ('revoked_mgr', 'import', 'br', false),
   ('stu_wait', 'import', 'br', false),
   ('outsider', 'import', 'br', false),
+  -- Ciclos (#607): só a coordenação nacional lê os eventos de ciclo e de janela; ninguém mais.
+  ('nat_mgr', 'audit_cycle', 'br', true),
+  ('sp_mgr', 'audit_cycle', 'br', false),
+  ('abc_mgr', 'audit_cycle', 'br', false),
+  ('team_a_mon', 'audit_cycle', 'br', false),
+  ('house_nat', 'audit_cycle', 'br', false),
+  ('tech', 'audit_cycle', 'br', false),
+  ('outsider', 'audit_cycle', 'br', false),
   ('anon', 'import', 'br', false),
   -- Fila de espera (#26): o gestor com escopo sobre o vínculo de quem espera decide; sem
   -- vínculo, só o gestor da raiz; monitor, porta-voz e admin técnico não
@@ -951,6 +960,7 @@ begin
       select 1 from house_roles as h, lateral public.house_members_in(h.house_key, h.unit_id) as m
       where h.name = p_actor and m.profile_id = pg_temp.person(p_target))
     when p_action = 'audit_import' then app.can_read_audit('allowlist_imported', null)
+    when p_action = 'audit_cycle' then app.can_read_audit('cycle_started', null)
     when p_action = 'audit_decision' then
       app.can_read_audit('access_granted', pg_temp.person(p_target))
     -- house_accepted de outra pessoa (alvo e ator), com a casa aberta dela (lida como dono)

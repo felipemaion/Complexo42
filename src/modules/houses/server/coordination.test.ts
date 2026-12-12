@@ -385,9 +385,9 @@ describe("setTransferWindow", () => {
   it("manda ao banco só o estado pedido (o banco confere que é a coordenação nacional)", async () => {
     const { client, rpcCalls } = fake({ rpc: { data: true } });
     expect(await setTransferWindow(client, { open: true })).toEqual({ ok: true });
-    expect(rpcCalls).toEqual([{ fn: "set_house_transfer_window", args: { p_open: true } }]);
+    expect(rpcCalls).toEqual([{ fn: "set_cycle_window", args: { p_kind: "swap", p_mode: "open" } }]);
     expect(await setTransferWindow(client, { open: false })).toEqual({ ok: true });
-    expect(rpcCalls[1]).toEqual({ fn: "set_house_transfer_window", args: { p_open: false } });
+    expect(rpcCalls[1]).toEqual({ fn: "set_cycle_window", args: { p_kind: "swap", p_mode: "closed" } });
   });
 
   it("recusa entrada malformada, sem chamar o banco", async () => {
