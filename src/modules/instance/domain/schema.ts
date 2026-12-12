@@ -1087,7 +1087,7 @@ export const instanceConfigSchema = z.strictObject({
         columnHouse: text,
         invalid: text,
         /** Para o estadual e o nacional (#540): nomeiam em regiões, estados ou na raiz, não só na própria região. */
-        territory: z.strictObject({ title: text, intro: text, unitLabel: text, chooseRegion: text, done: text, invalid: text }),
+        territory: z.strictObject({ title: text, intro: text, unitLabel: text, chooseRegion: text, wholeState: text, done: text, invalid: text }),
       }),
       errors: z.strictObject({
         invalid_email: text,

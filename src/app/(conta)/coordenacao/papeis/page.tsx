@@ -112,6 +112,7 @@ export default async function RoleGrantsPage({ searchParams }: Readonly<{ search
                 emailLabel: text.emailLabel,
                 regionLabel: leaderText.regionLabel,
                 chooseRegion: leaderText.chooseRegion,
+                wholeState: text.houseLeaders.territory.wholeState,
                 houseLabel: text.houseLeaders.houseLabel,
                 chooseHouse: text.houseLeaders.chooseHouse,
                 button: text.houseLeaders.button,
@@ -126,9 +127,11 @@ export default async function RoleGrantsPage({ searchParams }: Readonly<{ search
           {houseLeaders.leaders.length === 0 ? (
             <p className="text-lg">{text.houseLeaders.empty}</p>
           ) : (
+            // No celular, cada líder vira um cartão (as células empilhadas, com o rótulo de cada uma) e o Retirar fica à
+            // vista no fim dele, em vez de escondido à direita da tabela (#540, revisão do #597). Do `sm` em diante, a tabela.
             <TableScroll label={text.houseLeaders.activeTitle}>
-              <table className="w-full text-left text-lg">
-                <thead>
+              <table className="block w-full text-left text-lg sm:table">
+                <thead className="hidden sm:table-header-group">
                   <tr>
                     <th className="py-2 pr-4 text-base font-semibold text-ink-muted">{text.columnPerson}</th>
                     <th className="py-2 pr-4 text-base font-semibold text-ink-muted">{text.houseLeaders.columnHouse}</th>
@@ -137,14 +140,23 @@ export default async function RoleGrantsPage({ searchParams }: Readonly<{ search
                     <th className="py-2 pr-4 text-base font-semibold text-ink-muted" />
                   </tr>
                 </thead>
-                <tbody>
+                <tbody className="block sm:table-row-group">
                   {houseLeaders.leaders.map((row) => (
-                    <tr key={row.id} className="border-t border-line" data-testid="house-leader-row">
-                      <td className="py-2 pr-4">{row.name ?? text.noName}</td>
-                      <td className="py-2 pr-4">{houseName(row.house)}</td>
-                      <td className="py-2 pr-4">{row.unitLabel}</td>
-                      <td className="py-2 pr-4">{shortDate(row.grantedAt)}</td>
-                      <td className="py-2 text-right">
+                    <tr key={row.id} className="flex flex-col gap-1 border-t border-line py-3 first:border-t-0 sm:table-row sm:py-0 sm:first:border-t" data-testid="house-leader-row">
+                      <td className="font-semibold sm:py-2 sm:pr-4 sm:font-normal">{row.name ?? text.noName}</td>
+                      <td className="sm:py-2 sm:pr-4">
+                        <span className="text-base text-ink-muted sm:hidden">{text.houseLeaders.columnHouse}: </span>
+                        {houseName(row.house)}
+                      </td>
+                      <td className="sm:py-2 sm:pr-4">
+                        <span className="text-base text-ink-muted sm:hidden">{leaderText.regionLabel}: </span>
+                        {row.unitLabel}
+                      </td>
+                      <td className="sm:py-2 sm:pr-4">
+                        <span className="text-base text-ink-muted sm:hidden">{text.columnDate}: </span>
+                        {shortDate(row.grantedAt)}
+                      </td>
+                      <td className="pt-1 sm:py-2 sm:text-right">
                         <form action={revokeRoleAction}>
                           <input type="hidden" name={ROLE_REVOKE_FIELD} value={row.id} />
                           <button type="submit" className={textLinkClass()} aria-label={`${text.revokeButton}: ${row.name ?? text.noName}, ${houseName(row.house)}`}>

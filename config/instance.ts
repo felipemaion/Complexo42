@@ -1463,6 +1463,7 @@ export const instance = parseInstanceConfig({
             "Escolha quem lidera cada casa num dos territórios da lista. Só pode ser quem já é da casa e está nesse território. A resposta é a mesma em qualquer caso.",
           unitLabel: "Território",
           chooseRegion: "Escolha o território",
+          wholeState: "Todo o estado",
           done: "Pedido concluído. Se o e-mail é de alguém ativo dessa casa no território, a pessoa já é líder dela.",
           invalid: "Confira o e-mail, o território e a casa.",
         },

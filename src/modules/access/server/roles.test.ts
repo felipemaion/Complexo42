@@ -179,7 +179,7 @@ describe("líder de casa (#526, #540)", () => {
   it("coordenador regional: a própria região (textos da região), com os líderes dela", async () => {
     const { client } = screen(["br.sp.abc"]);
     expect(await readHouseLeadersScreen(client, ME, async () => "x")).toEqual({
-      units: [{ id: UNIT, label: "São Paulo › ABC" }],
+      units: [{ id: UNIT, label: "São Paulo › ABC", group: "São Paulo", short: "ABC" }],
       regional: true,
       leaders: [{ id: "r1", name: null, house: "casa-b", unitLabel: "São Paulo › ABC", grantedAt: "2026-12-01T00:00:00Z" }],
     });
@@ -189,8 +189,8 @@ describe("líder de casa (#526, #540)", () => {
     const { client } = screen(["br.sp"]);
     const result = await readHouseLeadersScreen(client, ME, async () => "x");
     expect(result.units).toEqual([
-      { id: STATE, label: "São Paulo" },
-      { id: UNIT, label: "São Paulo › ABC" },
+      { id: STATE, label: "São Paulo", group: "São Paulo", short: null },
+      { id: UNIT, label: "São Paulo › ABC", group: "São Paulo", short: "ABC" },
     ]);
     expect(result.regional).toBe(false);
     expect(result.leaders.map((row) => row.id)).toEqual(["r1", "r2"]);
@@ -199,7 +199,11 @@ describe("líder de casa (#526, #540)", () => {
   it("nacional (#540): a raiz, o estado e a região, com os líderes de todos", async () => {
     const { client, calls } = screen(["br"]);
     const result = await readHouseLeadersScreen(client, ME, async () => "x");
-    expect(result.units.map((unit) => unit.label)).toEqual(["Nacional", "São Paulo", "São Paulo › ABC"]);
+    expect(result.units.map((unit) => [unit.label, unit.group, unit.short])).toEqual([
+      ["Nacional", null, null],
+      ["São Paulo", "São Paulo", null],
+      ["São Paulo › ABC", "São Paulo", "ABC"],
+    ]);
     expect(result.leaders.map((row) => [row.id, row.unitLabel])).toEqual([
       ["r1", "São Paulo › ABC"],
       ["r2", "São Paulo"],
