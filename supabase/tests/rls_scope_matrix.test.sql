@@ -127,6 +127,7 @@ insert into public.profile_photos (profile_id, photo_enc) select person, enc fro
 insert into public.profile_academy_years (profile_id, year_hmac, year_enc, state) select person, repeat(hex, 64), enc, 'pending' from side;
 insert into public.profile_badge_prefs (profile_id, badge_kind, position) select person, 'house', 1 from side;
 insert into public.problem_reports (reporter_id, route, message) select person, '/inicio', 'matriz' from side;
+insert into public.portfolio_items (profile_id, url_enc, kind, title, position) select person, enc, 'video', 'matriz', 1 from side;
 insert into public.skills (name, category) values ('Habilidade da matriz', 'Teste');
 insert into public.profile_skills (profile_id, skill_id) select person, (select id from public.skills where name = 'Habilidade da matriz') from side;
 insert into public.skill_suggestions (profile_id, name) select person, 'Sugestão ' || hex from side;
@@ -235,6 +236,11 @@ insert into declared (tbl, dentro, fora, aluno, porta_voz, lider, coordenacao, d
   ('profile_background', 'profile_id = {aluno}', 'profile_id = {fora}',
     'SIU/', '/', '/', 'S/', 'S/', 'S/S', '/', '/', '/', 'S/', 'S/', 'occupation_enc = occupation_enc',
     '(profile_id) values ({aluno})', '(profile_id) values ({fora})'),
+  -- Portfólio (#70): a pessoa adiciona e apaga o próprio; lê quem vê o perfil pelo escopo, como as habilidades.
+  ('portfolio_items', 'profile_id = {aluno}', 'profile_id = {fora}',
+    'SID/', 'S/', '/', 'S/', 'S/', 'S/S', '/', '/', '/', 'S/', 'S/', 'title = title',
+    $$(profile_id, url_enc, kind, title, position) values ({aluno}, 'v1.AAAAAAAAAAAAAAAA.CCCCCCCCCCCCCCCCCCCCCC', 'video', 't', 2)$$,
+    $$(profile_id, url_enc, kind, title, position) values ({fora}, 'v1.AAAAAAAAAAAAAAAA.CCCCCCCCCCCCCCCCCCCCCC', 'video', 't', 2)$$),
   -- "Reportar problema" (#604): cada um só cria o próprio; ler e tratar é do tech_admin, que não é ator desta matriz
   -- (problem_reports.test.sql).
   ('problem_reports', 'reporter_id = {aluno}', 'reporter_id = {fora}',

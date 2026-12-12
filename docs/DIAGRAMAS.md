@@ -313,6 +313,15 @@ erDiagram
         timestamptz handled_at
         uuid handled_by FK
     }
+    portfolio_items {
+        uuid id PK
+        uuid profile_id FK
+        text url_enc "link cifrado"
+        text kind "video, image, text ou other"
+        text title "até 80"
+        smallint position "1 a 3"
+        timestamptz created_at
+    }
     profiles ||--o| access_waitlist_hmac : "espera"
     profiles |o--o{ access_allowlist : "adicionou"
     profiles ||--o| profile_contacts : "contato"
@@ -327,6 +336,7 @@ erDiagram
     profiles ||--o{ skill_suggestions : "sugere"
     profiles ||--o{ profile_badge_prefs : "escolhe medalhas"
     profiles ||--o{ problem_reports : "relata problema"
+    profiles ||--o{ portfolio_items : "mostra trabalhos"
     skills ||--o{ profile_skills : "usada em"
 ```
 
