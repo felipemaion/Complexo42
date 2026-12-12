@@ -914,7 +914,7 @@ texto livre: é a trilha de auditoria e a evidência de medalha. O membro comum 
 Escrita só por funções; quem vê, cria, atribui, recusa, entrega e aprova está no ADR 0019 §7. O líder
 (`unit_members.member_role = 'lead'`) passa a mandar nas tarefas da própria equipe, sem virar papel.
 
-### Atividades e proposta de tarefa (ADR 0021, proposto; sem migration)
+### Atividades e proposta de tarefa (ADR 0021; banco em `20261212180000`, sem telas)
 Atividade é a tarefa da Nacional, do estado ou da casa; não é a tarefa de equipe nem a missão do catálogo.
 `activities`: `id`, `unit_id` (alvo: raiz, estado ou a unidade do líder de casa), `house_key` null (só na da casa),
 `assignee_id` null (atividade para uma pessoa só), `title` (3 a 120), `description` null (≤ 500), `due_on`, `status`
