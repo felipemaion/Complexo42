@@ -3,7 +3,7 @@
 import type { CoordinationScope } from "./coordination-scopes";
 import { screenScopes } from "./coordination-screens";
 
-export const tabKeys = ["home", "tasks", "house", "coordination", "account"] as const;
+export const tabKeys = ["home", "tasks", "messages", "house", "coordination", "account"] as const;
 export type TabKey = (typeof tabKeys)[number];
 export type Tab = { readonly key: TabKey; readonly href: string };
 
@@ -11,6 +11,7 @@ export type Tab = { readonly key: TabKey; readonly href: string };
 const TAB_HREF: Readonly<Record<TabKey, string>> = {
   home: "/inicio",
   tasks: "/tarefas",
+  messages: "/mensagens",
   house: "/casa",
   coordination: "/coordenacao",
   account: "/conta",
@@ -25,6 +26,7 @@ const SECTIONS: ReadonlyArray<readonly [string, TabKey]> = [
   ["/medalhas", "home"],
   ["/participacao", "home"],
   ["/tarefas", "tasks"],
+  ["/mensagens", "messages"],
   ["/casa", "house"],
   ["/coordenacao", "coordination"],
   ["/conta", "account"],
@@ -46,7 +48,8 @@ export function hasCoordinationTab(scopes: readonly CoordinationScope[] | null):
   return screenScopes(scopes).length > 0;
 }
 
-/** As abas na ordem fixa; a de Coordenação só com `hasCoordination`. */
-export function visibleTabs({ hasCoordination }: { readonly hasCoordination: boolean }): Tab[] {
-  return tabKeys.filter((key) => key !== "coordination" || hasCoordination).map((key) => ({ key, href: TAB_HREF[key] }));
+/** As abas na ordem fixa; a de Coordenação só com `hasCoordination` e a de Mensagens só com elas ligadas (ADR 0023). */
+export function visibleTabs({ hasCoordination, hasMessages = false }: { readonly hasCoordination: boolean; readonly hasMessages?: boolean }): Tab[] {
+  const shown: Partial<Record<TabKey, boolean>> = { coordination: hasCoordination, messages: hasMessages };
+  return tabKeys.filter((key) => shown[key] ?? true).map((key) => ({ key, href: TAB_HREF[key] }));
 }

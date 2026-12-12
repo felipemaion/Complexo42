@@ -71,6 +71,17 @@ function Entry({ entry }: Readonly<{ entry: NewsEntry }>) {
           </Link>
         </li>
       );
+    case "messages": {
+      const messages = instance.messages;
+      return (
+        <li className="flex flex-col gap-1" data-testid="home-unread-messages">
+          <p className="text-lg">{entry.count === 1 ? messages.unreadOne : messages.unreadMany.replace("{count}", String(entry.count))}</p>
+          <Link href="/mensagens" className={link}>
+            {messages.unreadLink}
+          </Link>
+        </li>
+      );
+    }
     case "house_window":
       return (
         <li className="flex flex-col gap-1" data-testid="news-house-window">

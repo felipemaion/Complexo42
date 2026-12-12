@@ -292,10 +292,14 @@ bloquear respondem "indisponível" e não gravam nada) e as telas, por `messages
 
 1. **Banco:** tabelas, RLS, busca, envio, leitura, apagar, bloqueio, denúncia e abertura auditada, limites, prazo,
    exclusão de conta, exportação e pgTAP.
-2. **Telas e ligar o banco:** termo, `app.messages_enabled()`, caixa, conversa, nova mensagem, envio, bloqueio, contadores e o item em Novidades, com capturas, parecer
-   de UX e a medida da busca com 50 mil.
-3. **Telas da denúncia:** denunciar mensagem, bloquear e denunciar, fila da coordenação e abertura auditada.
-4. **Ligar:** `messages.enabled`, cron do expurgo (infra, com o Oracle) e docs.
+2. **Telas:** caixa, conversa, nova mensagem, envio, denúncia, bloqueio, contadores e o item em Novidades, com capturas,
+   parecer de UX e a medida da busca com 50 mil. Continuam desligadas.
+3. **Coordenação e ligar:** fila das denúncias e abertura auditada, termo, `app.messages_enabled()` e
+   `messages.enabled`, no mesmo momento. Se alguém já tiver aceitado a `v1`, o termo sobe de versão.
+4. **Expurgo:** cron diário (infra, com o Oracle) e docs.
+
+A parte 3 só liga as mensagens quando o CI rodar, com elas ligadas, o E2E inteiro (o fluxo, o bloqueio silencioso e o
+404 para quem não participa), sem chave só de teste.
 
 ## Alternativas consideradas
 

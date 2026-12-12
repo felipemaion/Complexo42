@@ -1,11 +1,13 @@
 import { instance } from "@config/instance";
 import { ReportProblem } from "@/modules/feedback/components/report-problem";
 import { AppLogo } from "@/modules/houses/components/house-shield";
+import { readUnreadCount } from "./unread";
 import { AccountNav, coordinationEntry, hasCoordinationTab, PageTrail, visibleTabs } from "@/modules/navigation";
 import { readCoordinationScopes, trailLabels } from "@/modules/navigation/server";
 import { buttonClass, pageContainerClass } from "@/modules/ui";
 import { signOut } from "@/server/auth/actions";
 import { sendProblemReportAction } from "./report-actions";
+import { unreadCountAction } from "./mensagens/actions";
 import { pendingHouseRedirect, requireUserClientBeforeHouse } from "@/server/auth/session";
 
 // Moldura das páginas autenticadas (#9). Toda página aqui dentro passa por requireUser
@@ -19,14 +21,16 @@ export default async function AccountLayout({ children }: Readonly<{ children: R
   const hasHouse = (await pendingHouseRedirect()) === null;
   // A aba Coordenação só com papel; falha na leitura esconde a aba (falha fechada). Só conforto (R15).
   const scopes = hasHouse ? await readCoordinationScopes(client, user.id) : null;
-  const tabs = hasHouse ? visibleTabs({ hasCoordination: hasCoordinationTab(scopes) }) : [];
+  const messages = hasHouse && instance.messages.enabled;
+  const tabs = hasHouse ? visibleTabs({ hasCoordination: hasCoordinationTab(scopes), hasMessages: messages }) : [];
+  const unread = messages ? await readUnreadCount() : 0;
   const singleScope = coordinationEntry(scopes).kind === "direct";
   const text = instance.auth;
   return (
     <>
       {/* Cabeçalho na largura do site (#324). No celular, "Conectado como" desce para a segunda linha, antes das abas. */}
       <header className="border-b border-line bg-surface">
-        <div className={`${pageContainerClass("wide")} flex flex-wrap items-center gap-x-4 gap-y-2 py-3`}>
+        <div className={`${pageContainerClass("wide")} flex flex-wrap items-center gap-x-4 gap-y-1 py-2 sm:gap-y-2 sm:py-3`}>
           <div className="flex items-center gap-3">
             <AppLogo name={instance.name} size={40} />
             <span aria-hidden="true" className="hidden font-display text-lg md:inline">
@@ -42,7 +46,13 @@ export default async function AccountLayout({ children }: Readonly<{ children: R
             </button>
           </form>
           {/* As abas fecham o cabeçalho, numa linha só delas (quebram linha no celular). */}
-          {hasHouse && <AccountNav tabs={tabs} labels={{ nav: text.navLabel, tabs: text.navTabs }} />}
+          {hasHouse && (
+            <AccountNav
+              tabs={tabs}
+              labels={{ nav: text.navLabel, tabs: text.navTabs }}
+              counter={messages ? { tab: "messages", count: unread, one: instance.messages.unreadTabOne, many: instance.messages.unreadTab, load: unreadCountAction } : undefined}
+            />
+          )}
         </div>
       </header>
       {hasHouse && <PageTrail label={text.navTrail} pageLabels={trailLabels} hideOnScopeScreens={singleScope} className={pageContainerClass("wide")} />}

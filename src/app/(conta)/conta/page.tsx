@@ -31,7 +31,7 @@ export default async function AccountPage({ searchParams }: Props) {
         { href: PORTFOLIO_PATH, label: instance.portfolio.link },
       ],
     },
-    { title: text.groups.privacy, items: [{ href: CONTACT_VISIBILITY_PATH, label: instance.contactVisibility.homeLink }] },
+    { title: text.groups.privacy, items: [{ href: CONTACT_VISIBILITY_PATH, label: instance.contactVisibility.homeLink }, ...(instance.messages.enabled ? [{ href: `${ACCOUNT_PATH}/bloqueados`, label: instance.messages.blockedTitle }] : [])] },
     { title: text.groups.security, items: [{ href: PASSWORD_PATH, label: instance.password.homeLink }] },
   ];
   const action = buttonClass("secondary", "lg");

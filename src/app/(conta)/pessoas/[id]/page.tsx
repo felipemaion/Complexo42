@@ -11,7 +11,8 @@ import { readPublicProfile } from "@/modules/public-profile";
 import { readPersonSkills, SkillChips } from "@/modules/skills";
 import { requireUserClient } from "@/server/auth/session";
 import { decryptField } from "@/server/crypto";
-import { cardClass, noticeClass, PageShell } from "@/modules/ui";
+import Link from "next/link";
+import { buttonClass, cardClass, noticeClass, PageShell } from "@/modules/ui";
 import { requestContactAction, viewContactAction } from "./actions";
 import { resolveBadges } from "./badge-views";
 import { GrantBadge } from "./grant-badge";
@@ -52,6 +53,11 @@ export default async function PublicProfilePage({ params, searchParams }: Readon
         <h1 id="perfil-publico-nome" className="text-3xl font-bold sm:text-4xl">
           {person.name ?? text.unreadableName}
         </h1>
+        {instance.messages.enabled && person.id !== user.id && (
+          <Link href={`/mensagens/nova?para=${person.id}`} className={`${buttonClass("secondary")} self-start`}>
+            {instance.messages.sendFromProfile}
+          </Link>
+        )}
       </section>
       <section className={cardClass()} aria-labelledby="perfil-publico-medalhas">
         <h2 id="perfil-publico-medalhas" className="text-2xl font-semibold">
