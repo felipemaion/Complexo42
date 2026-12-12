@@ -15,7 +15,7 @@ import {
   type RoleGrantRequest,
   type ScopeUnit,
 } from "../domain/role-grants";
-import type { HouseLeaderRequest } from "../domain/house-leaders";
+import { houseLeaderUnits, type HouseLeaderRequest } from "../domain/house-leaders";
 import type { AccessClient, CoordinationClient } from "../types";
 import { callRpc, normalizedEmailSchema } from "./access";
 import { withDbDigest } from "@/server/db-error";
@@ -176,56 +176,71 @@ export async function grantHouseLeaderByEmail(client: AccessClient, request: Hou
   });
 }
 
-export type HouseLeaderRow = { id: string; name: string | null; house: string; regionName: string; grantedAt: string };
-export type HouseLeadersScreen = { regions: { id: string; name: string }[]; leaders: HouseLeaderRow[] };
+export type HouseLeaderRow = { id: string; name: string | null; house: string; unitLabel: string; grantedAt: string };
+/**
+ * `regional`: só a(s) própria(s) região(ões) do coordenador regional (a tela fala da região); falso para o
+ * estadual e o nacional (a tela fala de "território").
+ */
+export type HouseLeadersScreen = { units: { id: string; label: string }[]; regional: boolean; leaders: HouseLeaderRow[] };
 
-const regionRows = z.array(
-  z.object({ unit: z.object({ id: z.string(), name: z.string(), status: z.string(), type: z.object({ key: z.string() }) }) }),
+const leaderUnitRows = z.array(
+  z.object({ id: z.string(), name: z.string(), path: z.string(), status: z.string(), type: z.object({ key: z.string() }) }),
 );
 const leaderRows = z.array(
   z.object({ id: z.string(), profile_id: z.string(), house_key: z.string(), granted_at: z.string(), unit_id: z.string() }),
 );
 
 /**
- * As regiões ativas onde quem está logado é manager e os líderes de casa já nomeados nelas (#526).
- * Quem não coordena região recebe listas vazias e a tela nem mostra a seção (conforto, R15: o banco decide).
+ * As unidades ativas onde quem está logado nomeia líder de casa (`houseLeaderUnits`) e os líderes já nomeados nelas
+ * (#526, #540). Quem não nomeia em lugar nenhum recebe listas vazias e a tela nem mostra a seção (conforto, R15: o banco
+ * decide). Os líderes vêm sem filtro de unidade na consulta (a lista do nacional estouraria a URL) e são filtrados aqui;
+ * a RLS já limita o que volta.
  */
 export async function readHouseLeadersScreen(client: CoordinationClient, userId: string, decrypt: Decrypt = decryptField): Promise<HouseLeadersScreen> {
   const me = z.guid().parse(userId);
   const mine = await rows(
-    client
-      .from("role_assignments")
-      .select("unit:units!inner(id,name,status,type:unit_types!inner(key))")
-      .eq("profile_id", me)
-      .eq("role", "manager")
-      .is("revoked_at", null),
-    regionRows,
-    "own_regions",
+    client.from("role_assignments").select("unit:units!inner(path)").eq("profile_id", me).eq("role", "manager").is("revoked_at", null),
+    managerRows,
+    "own_roles",
   );
-  const regions = mine
-    .filter((row) => row.unit.type.key === "region" && row.unit.status === "active")
-    .map((row) => ({ id: row.unit.id, name: row.unit.name }))
-    .toSorted((a, b) => a.name.localeCompare(b.name, "pt-BR"));
-  if (regions.length === 0) return { regions, leaders: [] };
+  const managerPaths = mine.map((row) => row.unit.path);
+  if (managerPaths.length === 0) return { units: [], regional: false, leaders: [] };
+  const all = await rows(
+    client.from("units").select("id,name,path,status,type:unit_types!inner(key)").order("path", { ascending: true }),
+    leaderUnitRows,
+    "units",
+  );
+  const known: ScopeUnit[] = all.map(({ id, name, path }) => ({ id, name, path }));
+  const offered = houseLeaderUnits(
+    all.filter((unit) => unit.status === "active").map((unit) => ({ id: unit.id, name: unit.name, path: unit.path, type: unit.type.key })),
+    managerPaths,
+  );
+  if (offered.length === 0) return { units: [], regional: false, leaders: [] };
+  const labels = new Map(offered.map((unit) => [unit.id, unitTrail(known, unit.path)]));
   const found = await rows(
     client
       .from("role_assignments")
       .select("id,profile_id,house_key,granted_at,unit_id")
       .eq("role", "house_coordinator")
       .is("revoked_at", null)
-      .in("unit_id", regions.map((region) => region.id))
       .order("granted_at", { ascending: false }),
     leaderRows,
     "house_leaders",
   );
-  const names = await readNames(client, found.map((row) => row.profile_id), decrypt);
+  const inScope = found.filter((row) => labels.has(row.unit_id));
+  const names = await readNames(client, inScope.map((row) => row.profile_id), decrypt);
+  // Pelo rótulo (a raiz primeiro): "Minas Gerais" fica junto das regiões dela, e "São Paulo" antes de "Sergipe".
+  const options = offered
+    .map((unit) => ({ id: unit.id, label: labels.get(unit.id) ?? unit.name, root: unit.type === "national" }))
+    .toSorted((a, b) => Number(b.root) - Number(a.root) || a.label.localeCompare(b.label, "pt-BR"));
   return {
-    regions,
-    leaders: found.map((row) => ({
+    units: options.map(({ id, label }) => ({ id, label })),
+    regional: offered.every((unit) => unit.type === "region" && managerPaths.includes(unit.path)),
+    leaders: inScope.map((row) => ({
       id: row.id,
       name: names.get(row.profile_id) ?? null,
       house: row.house_key,
-      regionName: regions.find((region) => region.id === row.unit_id)?.name ?? "",
+      unitLabel: labels.get(row.unit_id) ?? "",
       grantedAt: row.granted_at,
     })),
   };

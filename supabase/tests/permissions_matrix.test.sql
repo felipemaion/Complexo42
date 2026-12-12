@@ -1038,7 +1038,7 @@ insert into matrix (actor, action, target, expected) values
   ('stu_ah', 'house_list', 'stu_bh', false),
   ('outsider', 'house_list', 'stu_ah', false);
 
-select plan((select count(*)::int from matrix) + 202);
+select plan((select count(*)::int from matrix) + 203);
 
 -- Nenhum id usado nos testes é nulo (#113): toda unidade e toda pessoa citada na matriz
 -- existe nas tabelas lidas como dono, e as 10 unidades da árvore foram capturadas.
@@ -1812,6 +1812,13 @@ select throws_ok(
              pg_temp.person('sp_mgr')) $$,
   '42501', null,
   'coordenador de casa inexistente é recusado'
+);
+select throws_ok(
+  $$ insert into public.role_assignments (profile_id, role, unit_id, house_key, granted_by)
+     values (pg_temp.person('stu_c'), 'house_coordinator', pg_temp.unit('team_c'), 'casa-t1',
+             pg_temp.person('sp_mgr')) $$,
+  '42501', null,
+  'coordenador de casa numa equipe é recusado, mesmo com a casa aberta (#540)'
 );
 select throws_ok(
   $$ insert into public.role_assignments (profile_id, role, unit_id, house_key, granted_by)

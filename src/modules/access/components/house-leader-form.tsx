@@ -8,6 +8,7 @@ import { buttonClass, fieldClass, noticeClass } from "@/modules/ui";
 export type HouseLeaderText = {
   emailLabel: string;
   regionLabel: string;
+  chooseRegion: string;
   houseLabel: string;
   chooseHouse: string;
   button: string;
@@ -18,15 +19,15 @@ export type HouseLeaderText = {
 type Props = {
   action: (state: HouseLeaderState, formData: FormData) => Promise<HouseLeaderState>;
   text: HouseLeaderText;
-  regions: readonly { id: string; name: string }[];
+  units: readonly { id: string; label: string }[];
   houses: readonly { id: string; name: string }[];
 };
 
 const field = fieldClass();
 
-export function HouseLeaderForm({ action, text, regions, houses }: Props) {
+export function HouseLeaderForm({ action, text, units, houses }: Props) {
   const [state, formAction, pending] = useActionState(action, { status: "idle" });
-  const single = regions.length === 1 ? regions[0] : undefined;
+  const single = units.length === 1 ? units[0] : undefined;
   return (
     <form action={formAction} className="flex flex-col gap-6" data-testid="house-leader-form">
       {state.status === "done" && (
@@ -46,17 +47,19 @@ export function HouseLeaderForm({ action, text, regions, houses }: Props) {
       {single ? (
         <p className="flex flex-col gap-2 text-lg">
           <span className="font-semibold">{text.regionLabel}</span>
-          <span>{single.name}</span>
+          <span>{single.label}</span>
           <input type="hidden" name={HOUSE_LEADER_FIELDS.unit} value={single.id} />
         </p>
       ) : (
         <label className="flex flex-col gap-2 text-lg font-semibold">
           {text.regionLabel}
           <select name={HOUSE_LEADER_FIELDS.unit} required defaultValue="" className={field}>
-            <option value="" disabled />
-            {regions.map((region) => (
-              <option key={region.id} value={region.id}>
-                {region.name}
+            <option value="" disabled>
+              {text.chooseRegion}
+            </option>
+            {units.map((unit) => (
+              <option key={unit.id} value={unit.id}>
+                {unit.label}
               </option>
             ))}
           </select>

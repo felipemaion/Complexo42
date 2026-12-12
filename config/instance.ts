@@ -1448,6 +1448,7 @@ export const instance = parseInstanceConfig({
         intro:
           "Escolha quem lidera cada casa na sua incubadora. Só pode ser quem já é da casa e está na incubadora. A resposta é a mesma em qualquer caso.",
         regionLabel: "Incubadora",
+        chooseRegion: "Escolha a incubadora",
         houseLabel: "Casa",
         chooseHouse: "Escolha a casa",
         button: "Nomear líder de casa",
@@ -1456,6 +1457,15 @@ export const instance = parseInstanceConfig({
         empty: "Nenhum líder de casa nomeado.",
         columnHouse: "Casa",
         invalid: "Confira o e-mail, a incubadora e a casa.",
+        territory: {
+          title: "Líderes de casa",
+          intro:
+            "Escolha quem lidera cada casa num dos territórios da lista. Só pode ser quem já é da casa e está nesse território. A resposta é a mesma em qualquer caso.",
+          unitLabel: "Território",
+          chooseRegion: "Escolha o território",
+          done: "Pedido concluído. Se o e-mail é de alguém ativo dessa casa no território, a pessoa já é líder dela.",
+          invalid: "Confira o e-mail, o território e a casa.",
+        },
       },
       errors: {
         invalid_email: "Digite um e-mail válido.",
