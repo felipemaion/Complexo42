@@ -63,9 +63,25 @@ describe("requestCardView", () => {
 });
 
 describe("formatRetryDate", () => {
-  it("dia, mês por extenso e ano, no horário de Brasília", () => {
-    expect(formatRetryDate("2026-12-18T22:59:09Z")).toBe("18 de dezembro de 2026");
-    expect(formatRetryDate("2026-12-19T01:00:00Z")).toBe("18 de dezembro de 2026");
+  it("meia-noite em Brasília: o próprio dia (já vale o dia inteiro)", () => {
+    expect(formatRetryDate("2026-12-18T03:00:00Z")).toBe("18 de dezembro de 2026");
+    expect(formatRetryDate("2026-12-18T00:00:00-03:00")).toBe("18 de dezembro de 2026");
+  });
+
+  it("qualquer outra hora: o dia seguinte, para 'a partir de' valer o dia inteiro", () => {
+    expect(formatRetryDate("2026-12-18T22:59:09.179409+00:00")).toBe("19 de dezembro de 2026"); // 19h59 em Brasília
+    expect(formatRetryDate("2026-12-18T03:00:01Z")).toBe("19 de dezembro de 2026"); // 00:00:01
+    expect(formatRetryDate("2026-12-18T03:00:00.001Z")).toBe("19 de dezembro de 2026"); // 00:00:00,001
+    expect(formatRetryDate("2026-12-19T02:59:59Z")).toBe("19 de dezembro de 2026"); // 23h59 do dia 18
+  });
+
+  it("o fuso é o de Brasília, não o UTC: 01h UTC ainda é o dia anterior", () => {
+    expect(formatRetryDate("2026-12-19T01:00:00Z")).toBe("19 de dezembro de 2026"); // 22h do dia 18
+  });
+
+  it("vira o mês e o ano", () => {
+    expect(formatRetryDate("2026-12-31T15:00:00Z")).toBe("1 de janeiro de 2027");
+    expect(formatRetryDate("2027-02-28T12:00:00Z")).toBe("1 de março de 2027");
   });
 });
 

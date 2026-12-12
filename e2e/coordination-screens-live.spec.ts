@@ -65,6 +65,17 @@ async function managerOf(browser: Browser, units: readonly string[], monitorOf: 
   return page;
 }
 
+/** Pessoa ativa, com termo e com a casa Esparta aceita (o cadastro já a põe no estado do município, SP). */
+async function houseMember(): Promise<string> {
+  const email = uniqueEmail("telas-membro");
+  const user = (await (await admin("/auth/v1/admin/users", { method: "POST", body: JSON.stringify({ email, email_confirm: true }) })).json()) as { id: string };
+  created.personIds.push(user.id);
+  await insert("profiles", { id: user.id, display_name_enc: "v1.AAAAAAAAAAAAAAAA.BBBBBBBBBBBBBBBBBBBBBB", municipality_code: SAO_PAULO, consent_version: "v1", access_status: "active", status: "active" });
+  await giveHouse(admin, user.id);
+  await insert("consent_acceptances", { user_id: user.id, version: "v1" });
+  return user.id;
+}
+
 async function expectAccessible(page: Page, where: string): Promise<void> {
   await page.emulateMedia({ colorScheme: "dark", reducedMotion: "reduce" });
   for (const width of [390, 1440]) {
@@ -86,7 +97,8 @@ test.describe("coordenação por escopo com o Supabase local", () => {
   test.beforeAll(async () => {
     if (!LIVE) return;
     const [regionType] = (await (await admin("/rest/v1/unit_types?key=eq.region&select=id")).json()) as { id: string }[];
-    const suffix = Date.now().toString(36);
+    // Aleatório, não do relógio: com workers em paralelo, dois testes no mesmo milissegundo repetiam o slug.
+    const suffix = crypto.randomUUID().replaceAll("-", "").slice(0, 12);
     const name = `Região Telas ${suffix}`;
     const row = await insert<{ id: string }>("units", { type_id: regionType!.id, parent_id: await unitAt("br.sp"), slug: `telas_${suffix}`, name, path: "x" });
     created.unitIds.push(row.id);
@@ -192,20 +204,55 @@ test.describe("coordenação por escopo com o Supabase local", () => {
     }
   });
 
-  test("coordenador de casa da região: é monitor dela, com a aba, a monitoria e os 3 comandos abrindo (#582)", async ({ browser, baseURL }) => {
+  test("coordenador de casa da região: o seletor mostra a casa e a monitoria; na monitoria, os 3 comandos abrem (#582)", async ({ browser, baseURL }) => {
     test.setTimeout(120_000);
     const page = await managerOf(browser, [], [], [region.id]);
     await page.getByRole("navigation", { name: "Áreas" }).getByRole("link", { name: "Coordenação" }).click();
+    await expect(page).toHaveURL(`${baseURL}/coordenacao`);
+    const picker = page.getByTestId("coordination-picker").getByRole("link");
+    // Na ordem dos escopos: a monitoria (papel derivado da região) antes da casa.
+    await expect(picker).toHaveText([`Monitoria · ${region.name}`, `Coordenação da casa · Esparta · ${region.name}`]);
+    await picker.filter({ hasText: "Monitoria" }).click();
     await expect(page).toHaveURL(`${baseURL}/coordenacao/monitoria/${region.id}`);
     await expect(heading(page)).toHaveText(`Monitoria · ${region.name}`);
-    await expect(commands(page)).toHaveText(["Mapa dos membros", "Equipes", "Medalhas"]);
+    // Com duas telas, a monitoria tem a volta ao seletor depois dos comandos.
+    await expect(commands(page)).toHaveText(["Mapa dos membros", "Equipes", "Medalhas", "Trocar de coordenação"]);
     // Cada comando abre a tela dele, sem a recusa do banco.
-    const hrefs = await commands(page).evaluateAll((links) => links.map((link) => link.getAttribute("href") ?? ""));
+    const hrefs = (await commands(page).evaluateAll((links) => links.map((link) => link.getAttribute("href") ?? ""))).filter((href) => href !== "/coordenacao");
     for (const href of hrefs) {
       expect((await page.goto(href))?.status(), href).toBe(200);
       await expect(page.getByRole("main").getByText(/sem permissão/i)).toHaveCount(0);
     }
     for (const outside of [`/coordenacao/regional/${region.id}`, "/coordenacao/estadual/sp"]) {
+      expect((await page.goto(outside))?.status(), outside).toBe(404);
+    }
+  });
+
+  test("coordenador de casa do estado: a tela da casa, com a busca sem nome e os membros; fora do escopo, 404 (PR 7b)", async ({ browser, baseURL }) => {
+    test.setTimeout(120_000);
+    const sp = await unitAt("br.sp");
+    const member = await houseMember();
+    const page = await managerOf(browser, [], [], [sp]);
+    const screen = `/coordenacao/casa/esparta/${sp}`;
+    await page.getByRole("navigation", { name: "Áreas" }).getByRole("link", { name: "Coordenação" }).click();
+    await expect(page).toHaveURL(`${baseURL}${screen}`);
+    await expect(heading(page)).toHaveText(/^Coordenação da casa · Esparta · /);
+    await expect(commands(page)).toHaveText(["Buscar pessoas", "Membros da casa"]);
+    await expectAccessible(page, "tela da casa");
+
+    await commands(page).filter({ hasText: "Membros da casa" }).click();
+    await expect(page).toHaveURL(`${baseURL}${screen}/membros`);
+    await expect(heading(page)).toHaveText("Membros da casa");
+    await expect(page.locator(`a[href="/pessoas/${member}"]`)).toBeVisible();
+    await expectAccessible(page, "membros da casa");
+
+    // A busca abre, por habilidade e turma, sem o campo de nome e sem o histórico.
+    expect((await page.goto("/coordenacao/pessoas"))?.status()).toBe(200);
+    await expect(heading(page)).toHaveText("Buscar pessoas");
+    await expect(page.getByLabel("Nome ou e-mail")).toHaveCount(0);
+    await expectAccessible(page, "busca do coordenador de casa");
+
+    for (const outside of [`/coordenacao/casa/esparta/${region.id}`, `/coordenacao/casa/atenas/${sp}`, `/coordenacao/casa/esparta/${region.id}/membros`, "/coordenacao/estadual/sp"]) {
       expect((await page.goto(outside))?.status(), outside).toBe(404);
     }
   });

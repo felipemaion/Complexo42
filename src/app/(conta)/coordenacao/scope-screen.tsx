@@ -23,6 +23,8 @@ const COMMAND: Readonly<Record<CoordinationCommand, { href: string; label: strin
   allowlist: { href: ALLOWLIST_UPLOAD_PATH, label: instance.coordination.allowlist.menuLink },
   news: { href: "/coordenacao/novidades", label: instance.news.admin.menuLink },
   peopleSearch: { href: "/coordenacao/pessoas", label: instance.skills.search.menuLink },
+  // Relativo à tela da casa: `${scope.href}/membros` (abaixo).
+  houseMembers: { href: "membros", label: instance.coordination.houseMembers.menuLink },
   memberMap: { href: "/coordenacao/mapa", label: instance.memberMap.menuLink },
   teams: { href: "/coordenacao/equipes", label: instance.teams.menuLink },
   badges: { href: "/coordenacao/medalhas", label: instance.badgesAdmin.menuLink },
@@ -52,7 +54,7 @@ export async function CoordinationScopeScreen({ href, user, client }: Readonly<{
       {/* Atalhos em grade no computador (#324). */}
       <div className={`${cardClass()} sm:grid sm:grid-cols-2`}>
         {commands.map((command) => (
-          <Link key={command} href={COMMAND[command].href} className={big}>
+          <Link key={command} href={command === "houseMembers" ? `${scope.href}/membros` : COMMAND[command].href} className={big}>
             {COMMAND[command].label}
           </Link>
         ))}
