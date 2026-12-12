@@ -321,9 +321,11 @@ comment on function public.grant_house_leader_by_email(text, uuid, text) is
 -- ---------------------------------------------------------------------------------------
 -- `team_role`: lead (coordenador), spokesperson (porta-voz), researcher, mediator (pela casa) ou militant.
 -- `house_fits`: o coordenador e o porta-voz são da casa que cumpre o papel? (falso = "fora da regra da casa", ficou de
--- antes da regra). Para os outros, sempre verdadeiro. Só quem coordena a equipe (monitor ou manager acima).
+-- antes da regra). Para os outros, sempre verdadeiro. `house_role`: o papel que a casa aceita da pessoa cumpre (ou
+-- nulo), para a tela oferecer só quem pode ser coordenador ou porta-voz. Só quem coordena a equipe (monitor ou manager
+-- acima), que já vê a casa de quem está no seu escopo.
 create or replace function public.team_member_roles(p_team uuid)
-returns table (profile_id uuid, team_role text, house_fits boolean)
+returns table (profile_id uuid, team_role text, house_fits boolean, house_role text)
 language plpgsql
 stable
 security definer
@@ -354,7 +356,8 @@ begin
       when x.is_lead then x.house_role is not distinct from 'lead'
       when x.is_spokesperson then x.house_role is not distinct from 'spokesperson'
       else true
-    end
+    end,
+    x.house_role
   from members as x;
 end;
 $$;

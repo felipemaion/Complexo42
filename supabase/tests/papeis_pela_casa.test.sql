@@ -5,7 +5,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(37);
+select plan(38);
 
 -- Duas regiões abaixo de SP (os estados vêm da migration) e uma equipe na primeira.
 insert into public.units (type_id, parent_id, slug, name, path)
@@ -100,6 +100,13 @@ select results_eq(
   $$ values ('alex', 'researcher', true), ('ate1', 'militant', true), ('ate2', 'militant', true), ('esp1', 'militant', true),
             ('esp2', 'militant', true), ('semc', 'militant', true), ('sira', 'mediator', true), ('velho', 'lead', false) $$,
   'pesquisador e mediador pela casa; sem papel é militante; o líder de antes da regra fica, fora da regra da casa');
+select pg_temp.login('esp1');
+select pg_temp.login('rmon');
+select results_eq(
+  $$ select p.name, r.house_role from public.team_member_roles(pg_temp.unit('eq26')) as r
+     join people as p on p.id = r.profile_id where p.name in ('esp2', 'ate2', 'semc') order by p.name $$,
+  $$ values ('ate2', 'spokesperson'), ('esp2', 'lead'), ('semc', null::text) $$,
+  'o papel que a casa de cada um cumpre, para a tela oferecer só quem pode');
 select pg_temp.login('esp1');
 select throws_ok($$ select * from public.team_member_roles(pg_temp.unit('eq26')) $$, '42501', null,
   'quem não coordena a equipe não lê os papéis');
