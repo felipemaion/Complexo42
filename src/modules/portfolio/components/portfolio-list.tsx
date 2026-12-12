@@ -1,9 +1,10 @@
-// Itens do portfólio (#70). Só apresentação. A prévia é um iframe com o endereço montado pelo app (domain), com
-// sandbox e sem popup; qualquer outro link é um link comum, mostrado como texto.
+// Itens do portfólio (#70). Só apresentação. A prévia usa o endereço montado pelo app (domain) e só carrega com o
+// clique (video-preview); qualquer outro link é um link comum, mostrado como texto.
 import type { PortfolioItem } from "../server/portfolio";
 import { textLinkClass } from "@/modules/ui";
+import { VideoPreview, type VideoPreviewText } from "./video-preview";
 
-export type PortfolioListText = { kinds: Record<PortfolioItem["kind"], string>; previewTitle: string; newTab: string; unreadable: string };
+export type PortfolioListText = VideoPreviewText & { kinds: Record<PortfolioItem["kind"], string>; newTab: string; unreadable: string };
 
 type Props = { items: readonly PortfolioItem[]; text: PortfolioListText; children?: (item: PortfolioItem) => React.ReactNode };
 
@@ -15,15 +16,7 @@ export function PortfolioList({ items, text, children }: Props) {
           <p className="break-words text-xl font-semibold">{item.title}</p>
           <p className="text-base text-ink-muted">{text.kinds[item.kind]}</p>
           {item.view?.embed && (
-            <iframe
-              src={item.view.embed}
-              title={`${text.previewTitle}: ${item.title}`}
-              sandbox="allow-scripts allow-same-origin allow-presentation"
-              referrerPolicy="strict-origin-when-cross-origin"
-              loading="lazy"
-              allowFullScreen
-              className="aspect-video w-full rounded-control border border-line"
-            />
+            <VideoPreview src={item.view.embed} title={item.title} text={text} />
           )}
           {item.view ? (
             <a href={item.view.href} target="_blank" rel="noopener noreferrer" className={`${textLinkClass()} self-start break-all`}>
