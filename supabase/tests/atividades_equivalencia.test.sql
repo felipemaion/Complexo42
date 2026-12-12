@@ -63,6 +63,9 @@ cross join people as p
 cross join lateral (select (array['doing', 'delivered', 'approved'])[1 + (abs(hashtext(a.title || p.name)) % 3)] as status) as s
 where (a.assignee_id is null or a.assignee_id = p.id) and (a.house_key is null or a.house_key = p.house);
 
+-- Todas as atividades, para percorrer a fila sem depender do que a pessoa lê na tabela.
+create temp table ids as select id from public.activities;
+grant select on ids to authenticated;
 create function pg_temp.person(p_name text) returns uuid language sql stable as $$ select id from people where name = p_name $$;
 create function pg_temp.claim(p_name text) returns void language plpgsql as $$
 begin
@@ -111,7 +114,7 @@ from people as p order by p.name;
 
 -- A fila, só para quem publica em algum lugar (os outros recebem vazio: não há o que aprovar).
 select is(pg_temp.compare(p.name,
-    'select q.profile_id, a.id, q.can_approve, q.can_return from public.activities as a cross join lateral public.activity_queue(a.id) as q',
+    'select q.profile_id, a.id, q.can_approve, q.can_return from ids as a cross join lateral public.activity_queue(a.id) as q',
     $rule$
       select r.profile_id, a.id,
         r.status = 'delivered' and app.can_approve_response(a.unit_id, a.house_key, r.profile_id) and a.status <> 'cancelled' as can_approve,
@@ -122,13 +125,15 @@ select is(pg_temp.compare(p.name,
 from people as p where p.name in ('lider', 'sp', 'nat') order by p.name;
 
 -- Unidade do coordenador de casa inativa: ele ainda aprova, então a tela e as leituras continuam de acordo.
+-- (Região com membros não se arquiva: eles mudam antes para a outra, e as respostas ficam.)
+update public.unit_members set left_at = now() where unit_id = (select id from public.units where slug = 'reg_a') and left_at is null;
+insert into public.unit_members (unit_id, profile_id) select u.id, p.id from people as p, public.units as u where p.unit = 'reg_a' and u.slug = 'reg_b';
 update public.units set status = 'archived' where slug = 'reg_a';
 select pg_temp.claim('lider');
 set local role authenticated;
 select is(public.activity_staff(), true, 'unidade arquivada: o coordenador ainda entra');
 select ok((select count(*) from public.managed_activities()) > 0, 'e ainda vê o que aprovar');
 reset role;
-update public.units set status = 'active' where slug = 'reg_a';
 
 -- Quem não publica sai antes de qualquer varredura: nenhuma regra por resposta é chamada.
 set local track_functions = 'all';
