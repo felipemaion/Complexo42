@@ -33,7 +33,7 @@
    o **cadastro** abre **1 mês antes**. Com datas, as aberturas são calculadas (modo automático); sem datas, a
    nacional abre e fecha à mão. Em qualquer caso, a nacional pode forçar cada janela aberta ou fechada.
 9. Na janela, o membro **pede** a troca de equipe; a coordenação aprova, recusa ou move a pessoa para onde
-   quiser, inclusive sem pedido (PR 3 da #607). Fora da janela, ninguém troca sozinho.
+   quiser, inclusive sem pedido. Fora da janela, ninguém troca sozinho.
 10. As equipes continuam **sem duração própria**: fechar um ciclo não encerra equipe.
 11. O cadastro aberto, por ora, só informa. Se ele bloqueia o primeiro acesso de quem está na lista é a #612.
 
@@ -53,6 +53,11 @@ casa mudou no meio da troca); a primeira escolha é livre. Saíram `house_member
 gatilho, o `C7603` e os avisos de 4 meses (nenhuma data na tela). `coordination_set_house` passou a
 exigir a coordenação nacional. Trocas (`moved`) não contam como "tirada pela coordenação" (`C7602`).
 O item da área de novidades fica para a issue própria.
+O pedido de troca de equipe fica em `team_swap_requests`: na janela, o membro numa equipe pede outra
+equipe ativa da mesma região, ou "qualquer outra", sem texto livre, um pedido aberto por vez, e pode
+desistir. A coordenação com alcance sobre a equipe atual aprova, recusa ou move para outra equipe do seu
+alcance, pelo mesmo caminho da tela de equipes. O pedido aberto expira quando a janela fecha e fecha
+sozinho se a pessoa for movida por outro caminho. Tudo vai para o `audit_log` (`team_swap_*`).
 
 ## Consequências
 
