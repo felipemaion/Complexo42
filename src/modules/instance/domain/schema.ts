@@ -1069,6 +1069,8 @@ export const instanceConfigSchema = z.strictObject({
       columnRole: text,
       columnUnit: text,
       columnDate: text,
+      /** Cabeçalho da coluna do botão, só para leitor de tela. */
+      columnActions: text,
       noName: text,
       revokeButton: text,
       revokedNotice: text,

@@ -74,7 +74,9 @@ export default async function RoleGrantsPage({ searchParams }: Readonly<{ search
                   <th className="py-2 pr-4 text-base font-semibold text-ink-muted">{text.columnRole}</th>
                   <th className="py-2 pr-4 text-base font-semibold text-ink-muted">{text.columnUnit}</th>
                   <th className="py-2 pr-4 text-base font-semibold text-ink-muted">{text.columnDate}</th>
-                  <th className="py-2 pr-4 text-base font-semibold text-ink-muted" />
+                  <th className="relative py-2 pr-4 text-base font-semibold text-ink-muted">
+                    <span className="sr-only">{text.columnActions}</span>
+                  </th>
                 </tr>
               </thead>
               <tbody>
@@ -123,7 +125,9 @@ export default async function RoleGrantsPage({ searchParams }: Readonly<{ search
               houses={instance.houses.map(({ id, name }) => ({ id, name }))}
             />
           </div>
-          <h3 className="text-xl font-bold">{text.houseLeaders.activeTitle}</h3>
+          <h3 id="house-leaders-active-title" className="text-xl font-bold">
+            {text.houseLeaders.activeTitle}
+          </h3>
           {houseLeaders.leaders.length === 0 ? (
             <p className="text-lg">{text.houseLeaders.empty}</p>
           ) : (
@@ -132,7 +136,7 @@ export default async function RoleGrantsPage({ searchParams }: Readonly<{ search
                   (`role="list"` explícito: o VoiceOver do Safari tira a semântica de `ul` sem marcador), e não a tabela
                   com `display: block`, que perderia a semântica de tabela. Do `sm` em diante, a tabela; cada versão
                   fica com `display: none` no outro tamanho, então o leitor de tela lê uma só. */}
-              <ul role="list" aria-label={text.houseLeaders.activeTitle} className="flex flex-col rounded-card border border-line bg-surface px-4 shadow-card sm:hidden">
+              <ul role="list" aria-labelledby="house-leaders-active-title" className="flex flex-col rounded-card border border-line bg-surface px-4 shadow-card sm:hidden">
                 {houseLeaders.leaders.map((row) => (
                   <li key={row.id} className="flex flex-col gap-1 border-t border-line py-3 text-lg first:border-t-0" data-testid="house-leader-card">
                     <span className="font-semibold">{row.name ?? text.noName}</span>
@@ -158,7 +162,7 @@ export default async function RoleGrantsPage({ searchParams }: Readonly<{ search
                 ))}
               </ul>
               <div className="hidden sm:block">
-                <TableScroll label={text.houseLeaders.activeTitle}>
+                <TableScroll labelledBy="house-leaders-active-title">
                   <table className="w-full text-left text-lg">
                     <thead>
                       <tr>
@@ -166,7 +170,9 @@ export default async function RoleGrantsPage({ searchParams }: Readonly<{ search
                         <th className="py-2 pr-4 text-base font-semibold text-ink-muted">{text.houseLeaders.columnHouse}</th>
                         <th className="py-2 pr-4 text-base font-semibold text-ink-muted">{leaderText.regionLabel}</th>
                         <th className="py-2 pr-4 text-base font-semibold text-ink-muted">{text.columnDate}</th>
-                        <th className="py-2 pr-4 text-base font-semibold text-ink-muted" />
+                        <th className="relative py-2 pr-4 text-base font-semibold text-ink-muted">
+                          <span className="sr-only">{text.columnActions}</span>
+                        </th>
                       </tr>
                     </thead>
                     <tbody>
