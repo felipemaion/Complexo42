@@ -328,6 +328,10 @@ nulo = "qualquer outra"), `status` (`pending`, `approved`, `moved`, `refused`, `
 - **Quem lê:** a tabela, a própria pessoa e quem decide (a gestão com alcance sobre a equipe atual; RLS).
   Ninguém grava pela API. Eventos `team_swap_*` no `audit_log`, com a pessoa como alvo.
 - **Excluir a conta** apaga os pedidos (FK `cascade`).
+- **Telas:** o membro, em "Trocar de equipe" (`/tarefas/troca-de-equipe`; aviso com link no Início na
+  janela aberta ou com pedido aguardando): a janela e até quando, a equipe atual, o pedido aguardando
+  com o que acontece depois e "Cancelar pedido", o resultado do último. A gestão, em "Equipes"
+  (`/coordenacao/equipes`): os pedidos, no topo quando há algum, com aprovar, recusar e mover.
 
 ### `problem_reports`: "Reportar problema" (#604)
 Texto livre que a própria pessoa escreve pelo botão do fim de toda tela logada, para avisar de um problema sem precisar do GitHub. A triagem é manual; nenhuma issue é criada sozinha.
