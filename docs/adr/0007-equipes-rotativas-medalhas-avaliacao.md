@@ -103,6 +103,10 @@ Ao fim de um ciclo, o porta-voz e o coordenador podem **avaliar** quem trabalhou
   (`allow-scripts allow-same-origin allow-presentation`, sem popup nem navegação do topo) e a CSP
   restringe `frame-src`. Instagram, TikTok e qualquer outro aparecem como link comum
   (`rel="noopener noreferrer"`); entrar na lista pede decisão e teste.
+- **Clique para carregar** (LGPD, minimização): até a pessoa clicar em "Carregar prévia do YouTube",
+  a tela mostra só um espaço reservado e **nenhum pedido vai ao Google** (sem `iframe`, miniatura
+  ou pré-conexão). A escolha não é guardada: cada visita começa sem carregar.
+- Link colado sem `https://` ganha o prefixo antes da validação; outro esquema é recusado.
 - **Quem vê:** quem já vê o perfil pelo escopo (`app.can_view_profile`: a própria pessoa,
   monitor e gestor do escopo, porta-voz da equipe e líder de casa), a mesma regra das
   habilidades. Aparece em `/pessoas/[id]`; **não** é público para todo membro (o que o perfil

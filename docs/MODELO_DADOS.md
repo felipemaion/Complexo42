@@ -978,7 +978,7 @@ demais.
 
 ### `portfolio_items` e `member_evaluations` (ADR 0007)
 `portfolio_items`: `id`, `profile_id`, `url_enc` (🔒), `kind` (`video`, `image`, `text`, `other`), `title` (1 a 80, em claro; a tela avisa que quem vê o perfil lê), `position` (1 a 3, única por pessoa: é o limite de 3).
-Cada pessoa adiciona e apaga os próprios (sem edição); lê quem `app.can_view_profile` deixa. O servidor valida o link (`https`, sem usuário, porta nem IP) **antes de cifrar** e de novo ao mostrar; a prévia incorporada é só do YouTube, montada a partir do id do vídeo (ADR 0007 §5). Sai em "Baixar meus dados" e **Excluir a conta** apaga (`cascade`).
+Cada pessoa adiciona e apaga os próprios (sem edição); lê quem `app.can_view_profile` deixa. O servidor valida o link (`https`, sem usuário, porta nem IP) **antes de cifrar** e de novo ao mostrar; a prévia incorporada é só do YouTube, montada a partir do id do vídeo, e só carrega com o clique de quem está vendo (antes disso nada vai ao Google) (ADR 0007 §5). Sai em "Baixar meus dados" e **Excluir a conta** apaga (`cascade`).
 `member_evaluations`: `id`, `profile_id`, `evaluator_id`, `unit_id`, `axis` (`team`,
 `house`), `mission_id` null, `cycle_ends_on`, `grade_enc`, `note_enc` null, `created_at`
 (avaliação dupla, ADR 0008 §3). Só INSERT; leitura por
