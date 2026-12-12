@@ -60,7 +60,7 @@ export const coordinationCommands = [
 export type CoordinationCommand = (typeof coordinationCommands)[number];
 
 /** Os de todo gestor, em qualquer escopo: o banco recorta cada um à unidade e às de baixo. */
-const MANAGER: ReadonlySet<CoordinationCommand> = new Set(["waitlist", "memberBlock", "roles", "news", "peopleSearch", "memberMap", "teams", "badges", "activities"]);
+const MANAGER: ReadonlySet<CoordinationCommand> = new Set(["waitlist", "memberBlock", "roles", "news", "peopleSearch", "memberMap", "teams", "badges"]);
 /** O monitor (#28, #29, #35, #24): equipes, medalhas e o mapa, no escopo dele. O resto é de gestor e o banco recusa. */
 const MONITOR: ReadonlySet<CoordinationCommand> = new Set(["memberMap", "teams", "badges"]);
 /**
@@ -93,6 +93,8 @@ export function screenCommands(scope: Pick<CoordinationScope, "kind" | "hasQuest
     (command) =>
       MANAGER.has(command) ||
       (command === "regions" && (national || scope.kind === "state")) ||
+      // Atividades (#527): só a nacional e o estado publicam; o gestor regional não publica nem aprova.
+      (command === "activities" && (national || scope.kind === "state")) ||
       (NATIONAL_ONLY.has(command) && national) ||
       (QUESTIONNAIRE_READ.has(command) && readsQuestionnaire) ||
       (QUESTIONNAIRE_NATIONAL.has(command) && national && access.questionnaireNational),
