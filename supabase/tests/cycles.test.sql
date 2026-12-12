@@ -5,7 +5,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(61);
+select plan(62);
 
 create temp table unit_ids (slug text primary key, id uuid not null);
 insert into unit_ids select path::text, id from public.units where path::text in ('br', 'br.sp');
@@ -171,6 +171,16 @@ select results_eq(
   $$ select reason from public.audit_log where event = 'cycle_window_set' and actor_id = pg_temp.person('root_mgr') order by id $$,
   $$ values ('swap:open'::text), ('registration:open'), ('swap:closed'), ('swap:auto'), ('registration:auto') $$,
   'mudar a janela grava qual e para qual modo');
+select results_eq(
+  $$ select reason from public.audit_log where event = 'cycle_dates_changed' and actor_id = pg_temp.person('root_mgr') order by id $$,
+  format($$ values (%L::text), (%L), (%L), (%L) $$,
+    'start:->' || to_char(pg_temp.today() + 3, 'YYYY-MM-DD') || ';end:->' || to_char(pg_temp.today() + 100, 'YYYY-MM-DD'),
+    'start:' || to_char(pg_temp.today() + 3, 'YYYY-MM-DD') || '>' || to_char(pg_temp.today() + 20, 'YYYY-MM-DD')
+      || ';end:' || to_char(pg_temp.today() + 100, 'YYYY-MM-DD') || '>' || to_char(pg_temp.today() + 100, 'YYYY-MM-DD'),
+    'start:' || to_char(pg_temp.today() + 20, 'YYYY-MM-DD') || '>' || to_char(pg_temp.today() - 6, 'YYYY-MM-DD')
+      || ';end:' || to_char(pg_temp.today() + 100, 'YYYY-MM-DD') || '>-',
+    'start:' || to_char(pg_temp.today() - 6, 'YYYY-MM-DD') || '>' || to_char(pg_temp.today() - 8, 'YYYY-MM-DD') || ';end:->-'),
+  'mudar as datas grava as de antes e as de depois (#607, revisão)');
 set local role authenticated;
 select pg_temp.login('root_mgr');
 select is((select count(*)::int from public.audit_log where event like 'cycle\_%'), 16, 'a nacional lê os eventos de ciclo');
