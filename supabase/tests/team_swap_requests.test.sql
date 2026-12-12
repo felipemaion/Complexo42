@@ -5,7 +5,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(78);
+select plan(82);
 
 insert into public.units (type_id, parent_id, slug, name, path)
 select t.id, u.id, v.slug, v.slug, v.slug::extensions.ltree
@@ -65,6 +65,20 @@ $$;
 create function pg_temp.set_swap(p_mode text) returns void language sql security definer as $$
   update public.cycle_windows set swap_mode = p_mode where singleton
 $$;
+-- O ciclo 1 começa daqui a `p_days` dias (gatilho de `cycles`); a abertura à mão vai para `p_days` dias atrás; o pedido
+-- da pessoa, para `p_days` dias atrás.
+create function pg_temp.move_cycle(p_days integer) returns void language sql security definer as $$
+  update public.cycles set planned_start = app.local_today() + p_days where number = 1
+$$;
+create function pg_temp.backdate_window(p_days integer) returns void language sql security definer as $$
+  update public.cycle_windows set swap_opened_at = now() - make_interval(days => p_days) where singleton
+$$;
+create function pg_temp.backdate_request(p_name text, p_days integer) returns void language sql security definer as $$
+  update public.team_swap_requests set created_at = now() - make_interval(days => p_days)
+  where profile_id = pg_temp.person(p_name) and status = 'pending'
+$$;
+grant execute on function pg_temp.move_cycle(integer), pg_temp.backdate_window(integer), pg_temp.backdate_request(text, integer)
+  to authenticated;
 grant execute on function pg_temp.unit(text), pg_temp.open_unit(text), pg_temp.last_status(text), pg_temp.last_id(text),
   pg_temp.latest_id(text),
   pg_temp.audits(text, text), pg_temp.set_swap(text) to authenticated;
@@ -223,6 +237,21 @@ select pg_temp.set_swap('auto');
 select is(pg_temp.last_status('m2'), 'pending', 'passar de aberta à mão para as datas, sem fechar no meio, não expira');
 select pg_temp.set_swap('open');
 select is(pg_temp.last_status('m2'), 'pending', 'nem voltar para aberta à mão');
+
+-- 10b. Com o ciclo em D = hoje + 3: aberta à mão desde D-10, pedido em D-9, volta ao automático em D-3 (as datas abrem
+-- em D-7). A janela nunca fechou: o pedido segue. Depois, adiar o início em 2 dias (abre em D-5) também não expira.
+select pg_temp.set_swap('closed');
+select pg_temp.move_cycle(3);
+select pg_temp.set_swap('open');
+select pg_temp.backdate_window(7);
+select pg_temp.login('mb');
+select lives_ok($$ select public.request_team_swap(null) $$, 'pedido feito com a janela aberta à mão');
+select pg_temp.backdate_request('mb', 6);
+select pg_temp.set_swap('auto');
+select is(public.my_team_swap() #>> '{request,status}', 'pending', 'D-10, D-9, D-3: voltar ao automático com a janela aberta não expira');
+select pg_temp.move_cycle(5);
+select is(public.my_team_swap() #>> '{request,status}', 'pending', 'adiar as datas com a janela aberta também não expira');
+select lives_ok($$ select public.cancel_team_swap() $$, 'e o pedido segue cancelável');
 
 -- 11. A janela fecha: o pedido aberto expira e ninguém mais decide.
 select pg_temp.login('m1');
