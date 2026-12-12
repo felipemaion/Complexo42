@@ -9,10 +9,8 @@ export function Outcome({ query }: Readonly<{ query: OutcomeQuery }>) {
   const text = instance.messages;
   const done = lookupOwn(text.done, query.ok);
   const minutes = Number(query.min);
-  const error =
-    query.erro === "rate_limited" && Number.isInteger(minutes) && minutes > 0
-      ? text.errors.rate_limited_minutes.replace("{minutes}", String(minutes))
-      : lookupOwn(text.errors, query.erro);
+  const timed = query.erro === "rate_limited" ? text.errors.rate_limited_minutes : query.erro === "blockedNotReported" ? text.errors.blockedNotReportedMinutes : null;
+  const error = timed && Number.isInteger(minutes) && minutes > 0 ? timed.replace("{minutes}", String(minutes)) : lookupOwn(text.errors, query.erro);
   return (
     <>
       {done && (

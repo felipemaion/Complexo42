@@ -1,4 +1,5 @@
 import { createCipheriv, randomBytes } from "node:crypto";
+import { readFileSync } from "node:fs";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Browser, type Page } from "@playwright/test";
 import { giveHouse } from "./give-house";
@@ -7,10 +8,15 @@ import { uniqueEmail } from "./unique-email";
 // Mensagens diretas (ADR 0023, parte 2), contra o Supabase local: achar pelo nome, enviar, contador e "Lida", apagar,
 // denunciar, bloquear sem o outro perceber e desbloquear. Para rodar com o banco, ver o topo de
 // e2e/coordination-live.spec.ts. Com CAPTURAS_DIR, grava as telas do PR (pessoas fictícias).
+//
+// Enquanto as mensagens estiverem desligadas (ADR 0023, até a parte 3), o CI roda só o teste do desligado. Para rodar o
+// fluxo: `messages.enabled: true` em config/instance.ts e, no banco local, `app.messages_enabled()` devolvendo true.
 const API = process.env.E2E_LIVE_SUPABASE_URL;
 const SERVICE_KEY = process.env.E2E_LIVE_SERVICE_KEY ?? process.env.E2E_LIVE_SERVICE_ROLE_KEY;
 const LIVE = Boolean(API && process.env.E2E_LIVE_ANON_KEY && SERVICE_KEY);
 const CAPTURES = process.env.CAPTURAS_DIR;
+// A chave vem do próprio arquivo: importar a config puxaria módulos só de servidor para o Playwright.
+const ENABLED = /\n  messages: \{[\s\S]*?\n    enabled: true,/.test(readFileSync("config/instance.ts", "utf8"));
 
 /** Sem rolagem horizontal nem violação de acessibilidade no celular (390 px) e no desktop (1440 px). */
 async function expectUsable(page: Page, name: string): Promise<void> {
@@ -71,7 +77,17 @@ test.describe("mensagens diretas com o Supabase local", () => {
     return page;
   }
 
+  test("desligadas: sem aba, sem tela e sem busca (#120)", async ({ browser }) => {
+    test.skip(ENABLED, "as mensagens estão ligadas");
+    const person = await activeMember("desligada", "Dora Exemplo");
+    const page = await openSession(browser, person.email);
+    await expect(page.getByTestId("tab-home")).toBeVisible();
+    await expect(page.getByTestId("tab-messages")).toHaveCount(0);
+    for (const path of ["/mensagens", "/mensagens/nova", "/conta/bloqueados"]) expect((await page.goto(path))?.status(), path).toBe(404);
+  });
+
   test("duas pessoas trocam mensagens, uma denuncia e bloqueia, a outra não percebe (#120)", async ({ browser }) => {
+    test.skip(!ENABLED, "as mensagens estão desligadas até a parte 3 do ADR 0023");
     test.setTimeout(180_000);
     const tag = randomBytes(4).toString("hex").replace(/\d/g, (d) => "ghijklmnop"[Number(d)]!);
     const ana = await activeMember("ana", `Ana Exemplo ${tag}`);
@@ -93,7 +109,10 @@ test.describe("mensagens diretas com o Supabase local", () => {
     expect(a.url()).not.toContain(tag);
     await expectUsable(a, "2-busca");
     await a.getByTestId("recipient").click();
+    await a.getByLabel("Sua mensagem").fill("😀".repeat(1100));
+    await expect(a.getByTestId("composer-count")).toHaveText("1000/1000");
     await a.getByLabel("Sua mensagem").fill("Consegue sábado?");
+    await expect(a.getByTestId("composer-count")).toHaveText("16/1000");
     await expectUsable(a, "3-escrever");
     await a.getByRole("button", { name: "Enviar" }).click();
     await a.waitForURL(/\/mensagens\/[0-9a-f-]{36}$/);
@@ -143,9 +162,11 @@ test.describe("mensagens diretas com o Supabase local", () => {
 
     // Bloquear e denunciar: quem foi bloqueado continua enviando e vê "Enviada".
     await b.getByText("Opções da conversa").click();
+    await expect(b.getByLabel("Motivo da denúncia (opcional)")).toBeHidden();
+    await b.locator("summary", { hasText: "Bloquear e denunciar" }).click();
     await b.getByLabel("Motivo da denúncia (opcional)").selectOption({ label: "Assédio" });
     await expectUsable(b, "9-bloquear");
-    await b.getByRole("button", { name: "Bloquear e denunciar" }).click();
+    await b.getByRole("button", { name: "Confirmar bloqueio e denúncia" }).click();
     await expect(b.getByTestId("message-done")).toHaveText("Pessoa bloqueada e conversa denunciada.");
     await expect(b.getByTestId("composer")).toHaveCount(0);
     await a.goto(conversation);
@@ -156,6 +177,10 @@ test.describe("mensagens diretas com o Supabase local", () => {
     await b.reload();
     await expect(b.getByText("Ainda está aí?")).toHaveCount(0);
     await expectUsable(b, "10-bloqueada");
+
+    // Ao lado do aviso: desbloquear ali mesmo, ou denunciar a conversa de quem já está bloqueado.
+    await expect(b.getByRole("main").getByRole("button", { name: "Desbloquear" })).toBeVisible();
+    await expect(b.locator("summary", { hasText: "Denunciar conversa" })).toBeVisible();
 
     // Desbloquear pela Conta: o que chegou durante o bloqueio não volta.
     await b.goto("/conta");
@@ -174,7 +199,42 @@ test.describe("mensagens diretas com o Supabase local", () => {
     await expect(b.getByTestId("message-done")).toHaveText("Conversa apagada da sua caixa.");
     await expect(b.getByTestId("inbox-item")).toHaveCount(0);
     const other = await openSession(browser, (await activeMember("caio", `Caio Exemplo ${tag}`)).email);
-    await other.goto(conversation);
+    expect((await other.goto(conversation))?.status()).toBe(404);
+    expect((await other.goto("/mensagens/nao-e-um-id"))?.status()).toBe(404);
     await expect(other.getByTestId("conversation-peer")).toHaveCount(0);
+  });
+
+  test("os limites dizem quando tentar de novo, e nada se perde (#120)", async ({ browser }) => {
+    test.skip(!ENABLED, "as mensagens estão desligadas até a parte 3 do ADR 0023");
+    test.setTimeout(120_000);
+    const tag = randomBytes(4).toString("hex").replace(/\d/g, (d) => "ghijklmnop"[Number(d)]!);
+    const elis = await activeMember("elis", `Elis Exemplo ${tag}`);
+    const fabio = await activeMember("fabio", `Fábio Exemplo ${tag}`);
+    const e = await openSession(browser, elis.email);
+    const f = await openSession(browser, fabio.email);
+    await f.goto(`/mensagens/nova?para=${elis.id}`);
+    await f.getByLabel("Sua mensagem").fill("Oi!");
+    await f.getByRole("button", { name: "Enviar" }).click();
+    await f.waitForURL(/\/mensagens\/[0-9a-f-]{36}$/);
+    const conversation = new URL(f.url()).pathname;
+
+    // Cinco relatos na hora esgotam o limite: o bloqueio vale, a denúncia não, e a tela diz quando tentar.
+    for (let n = 1; n <= 5; n++) await insert("problem_reports", { reporter_id: elis.id, route: "/inicio", message: `${tag} ${n}` });
+    await e.goto(conversation);
+    await e.getByText("Opções da conversa").click();
+    await e.locator("summary", { hasText: "Bloquear e denunciar" }).click();
+    await e.getByRole("button", { name: "Confirmar bloqueio e denúncia" }).click();
+    await expect(e.getByRole("main").getByRole("alert")).toHaveText(/bloqueada, mas a denúncia não foi enviada\. Tente denunciar de novo em (59|60) minutos\./);
+    await expect(e.locator("summary", { hasText: "Denunciar conversa" })).toBeVisible();
+    await expectUsable(e, "12-denuncia-recusada");
+
+    // Dez conversas novas na hora: a 11ª é recusada e o texto continua no campo.
+    for (let n = 1; n <= 9; n++) await insert("conversations", { started_by: fabio.id });
+    await f.goto(`/mensagens/nova?para=${(await activeMember("gil", `Gil Exemplo ${tag}`)).id}`);
+    await f.getByLabel("Sua mensagem").fill("Uma conversa a mais");
+    await f.getByRole("button", { name: "Enviar" }).click();
+    await expect(f.getByRole("main").getByRole("alert")).toHaveText(/Você atingiu o limite\. Tente de novo em (59|60) minutos\./);
+    await expect(f.getByLabel("Sua mensagem")).toHaveValue("Uma conversa a mais");
+    await expectUsable(f, "13-limite");
   });
 });

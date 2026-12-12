@@ -589,8 +589,9 @@ export const instance = parseInstanceConfig({
   },
   // Mensagens diretas (ADR 0023). O prazo também está no banco (`app.message_retention_days()`): mudar pede migration.
   messages: {
-    // Telas ligadas. O banco tem a trava própria (`app.messages_enabled()`): as duas vão juntas.
-    enabled: true,
+    // Desligadas até a parte 3 do ADR 0023 (denúncia, coordenação e termo). O banco tem a trava própria
+    // (`app.messages_enabled()`): as duas ligam juntas.
+    enabled: false,
     retentionDays: 180,
     title: "Mensagens",
     newTitle: "Nova mensagem",
@@ -616,6 +617,7 @@ export const instance = parseInstanceConfig({
     sent: "Enviada",
     read: "Lida",
     olderMessages: "Ver mensagens anteriores",
+    fieldCount: "{count}/{max}",
     fieldLabel: "Sua mensagem",
     fieldHint: "Até {max} caracteres.",
     send: "Enviar",
@@ -647,6 +649,8 @@ export const instance = parseInstanceConfig({
     blockReasonLabel: "Motivo da denúncia (opcional)",
     blockReportHint: "Se denunciar, a coordenação poderá ler a conversa até agora.",
     blockAndReport: "Bloquear e denunciar",
+    blockAndReportConfirm: "Confirmar bloqueio e denúncia",
+    reportConversation: "Denunciar conversa",
     unblock: "Desbloquear",
     blockedNotice: "Você bloqueou esta pessoa. Desbloqueie para escrever.",
     blockedIntro: "Quem você bloqueou não é avisado. O que chegou enquanto durou o bloqueio não volta.",
@@ -676,6 +680,7 @@ export const instance = parseInstanceConfig({
       rate_limited: "Você atingiu o limite. Tente de novo mais tarde.",
       rate_limited_minutes: "Você atingiu o limite. Tente de novo em {minutes} minutos.",
       blockedNotReported: "A pessoa foi bloqueada, mas a denúncia não foi enviada. Tente denunciar mais tarde.",
+      blockedNotReportedMinutes: "A pessoa foi bloqueada, mas a denúncia não foi enviada. Tente denunciar de novo em {minutes} minutos.",
       failed: "Não deu certo. Tente de novo em instantes.",
       load: "Não foi possível carregar agora. Tente de novo em instantes.",
     },

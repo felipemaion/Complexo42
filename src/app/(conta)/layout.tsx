@@ -1,7 +1,7 @@
 import { instance } from "@config/instance";
 import { ReportProblem } from "@/modules/feedback/components/report-problem";
 import { AppLogo } from "@/modules/houses/components/house-shield";
-import { countUnreadMessages, type MessagesClient } from "@/modules/messages/server/messages";
+import { readUnreadCount } from "./unread";
 import { AccountNav, coordinationEntry, hasCoordinationTab, PageTrail, visibleTabs } from "@/modules/navigation";
 import { readCoordinationScopes, trailLabels } from "@/modules/navigation/server";
 import { buttonClass, pageContainerClass } from "@/modules/ui";
@@ -23,14 +23,14 @@ export default async function AccountLayout({ children }: Readonly<{ children: R
   const scopes = hasHouse ? await readCoordinationScopes(client, user.id) : null;
   const messages = hasHouse && instance.messages.enabled;
   const tabs = hasHouse ? visibleTabs({ hasCoordination: hasCoordinationTab(scopes), hasMessages: messages }) : [];
-  const unread = messages ? await countUnreadMessages(client as unknown as MessagesClient) : 0;
+  const unread = messages ? await readUnreadCount() : 0;
   const singleScope = coordinationEntry(scopes).kind === "direct";
   const text = instance.auth;
   return (
     <>
       {/* Cabeçalho na largura do site (#324). No celular, "Conectado como" desce para a segunda linha, antes das abas. */}
       <header className="border-b border-line bg-surface">
-        <div className={`${pageContainerClass("wide")} flex flex-wrap items-center gap-x-4 gap-y-2 py-3`}>
+        <div className={`${pageContainerClass("wide")} flex flex-wrap items-center gap-x-4 gap-y-1 py-2 sm:gap-y-2 sm:py-3`}>
           <div className="flex items-center gap-3">
             <AppLogo name={instance.name} size={40} />
             <span aria-hidden="true" className="hidden font-display text-lg md:inline">

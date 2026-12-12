@@ -12,7 +12,7 @@ const reportConversation = vi.fn(async (): Promise<Outcome> => ({ status: "done"
 const unblockMember = vi.fn(async (): Promise<Outcome> => ({ status: "done" }));
 
 vi.mock("@config/instance", () => ({ instance: { messages: { enabled: true } } }));
-vi.mock("@/modules/messages/server/messages", () => ({ blockMember, reportConversation, unblockMember }));
+vi.mock("@/modules/messages/server/messages", () => ({ blockMember, reportConversation, unblockMember, markConversationRead: vi.fn() }));
 vi.mock("@/server/auth/session", () => ({ requireUserClient: async () => ({ user: { id: "u" }, client: {} }) }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
 vi.mock("next/navigation", () => ({

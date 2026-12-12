@@ -20,7 +20,7 @@ type Props = {
   };
 };
 
-const tabClass = "inline-flex min-h-11 items-center border-b-[3px] px-2 pt-2 pb-1.5 font-semibold whitespace-nowrap no-underline hover:text-ink";
+const tabClass = "inline-flex min-h-11 items-center border-b-[3px] px-1.5 pt-2 pb-1.5 text-sm sm:px-2 sm:text-base font-semibold whitespace-nowrap no-underline hover:text-ink";
 
 /**
  * Abas fixas do cabeçalho (#540): sempre à vista, também no celular, onde quebram linha (sem menu
@@ -32,7 +32,7 @@ export function AccountNav({ tabs, labels, counter }: Props) {
   const current = activeTab(pathname);
   return (
     <nav aria-label={labels.nav} className="order-last -mb-3 basis-full">
-      <ul className="flex flex-wrap gap-x-2">
+      <ul className="flex flex-wrap gap-x-1 sm:gap-x-2">
         {tabs.map((tab) => {
           const isCurrent = tab.key === current;
           return (

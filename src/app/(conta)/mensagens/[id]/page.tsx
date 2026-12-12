@@ -12,7 +12,7 @@ import { readConversation, type MessagesClient, type Peer, type ShownMessage } f
 import { buttonClass, cardClass, CloseDetailsButton, ConfirmDetails, PageShell, SubmitButton, textLinkClass } from "@/modules/ui";
 import { personPath } from "@/server/auth/routes";
 import { requireUserClient } from "@/server/auth/session";
-import { blockAction, deleteConversationAction, deleteForBothAction, deleteForMeAction, markReadAction, reportMessageAction, sendMessageAction } from "../actions";
+import { blockAction, deleteConversationAction, deleteForBothAction, deleteForMeAction, markReadAction, reportConversationAction, reportMessageAction, sendMessageAction, unblockAction } from "../actions";
 
 export const metadata: Metadata = { title: instance.messages.title };
 
@@ -113,27 +113,59 @@ function ConversationOptions({ conversation, peer }: Readonly<{ conversation: st
             <Ids conversation={conversation} peer={peer.id} />
             <p className="font-semibold break-words">{t.blockTitle.replace("{name}", peer.name ?? t.unnamed)}</p>
             <p className="text-base">{t.blockHint}</p>
-            {peer.received && (
-              <>
-                <ReasonField id="motivo-bloqueio" label={t.blockReasonLabel} />
-                <p className="text-base">{t.blockReportHint}</p>
-              </>
-            )}
-            <div className="flex flex-wrap gap-3">
-              <SubmitButton className={buttonClass("secondary")} pendingLabel={t.working}>
-                {t.block}
-              </SubmitButton>
-              {peer.received && (
-                <button type="submit" name="denunciar" value="1" className={buttonClass("secondary")}>
-                  {t.blockAndReport}
-                </button>
-              )}
-            </div>
+            <SubmitButton className={`${buttonClass("secondary")} self-start`} pendingLabel={t.working}>
+              {t.block}
+            </SubmitButton>
           </form>
+        )}
+        {peer && !peer.blocked && peer.received && (
+          // O motivo só aparece para quem escolhe denunciar.
+          <details>
+            <summary className={`${buttonClass("secondary")} cursor-pointer`}>{t.blockAndReport}</summary>
+            <form action={blockAction} className="mt-3 flex flex-col gap-2">
+              <Ids conversation={conversation} peer={peer.id} />
+              <input type="hidden" name="denunciar" value="1" />
+              <ReasonField id="motivo-bloqueio" label={t.blockReasonLabel} />
+              <p className="text-base">{t.blockReportHint}</p>
+              <SubmitButton className={`${buttonClass("secondary")} self-start`} pendingLabel={t.working}>
+                {t.blockAndReportConfirm}
+              </SubmitButton>
+            </form>
+          </details>
         )}
         <Cancel />
       </div>
     </ConfirmDetails>
+  );
+}
+
+/** No lugar do campo de escrever, para quem bloqueou: desbloquear e, se recebeu algo, ainda denunciar. */
+function Blocked({ conversation, peer }: Readonly<{ conversation: string; peer: Peer }>) {
+  return (
+    <div className="flex flex-col items-start gap-3">
+      <p className="text-lg">{t.blockedNotice}</p>
+      <form action={unblockAction}>
+        <Ids conversation={conversation} peer={peer.id} />
+        <SubmitButton className={buttonClass("primary")} pendingLabel={t.working}>
+          {t.unblock}
+        </SubmitButton>
+      </form>
+      {peer.received && (
+        <ConfirmDetails summaryClassName={buttonClass("secondary")} label={t.reportConversation}>
+          <div className={panel} tabIndex={-1} data-focus-on-open>
+            <form action={reportConversationAction} className="flex flex-col gap-2">
+              <Ids conversation={conversation} />
+              <p className="text-base">{t.blockReportHint}</p>
+              <ReasonField id="motivo-conversa" label={t.reasonLabel} />
+              <SubmitButton className={`${buttonClass("secondary")} self-start`} pendingLabel={t.working}>
+                {t.reportButton}
+              </SubmitButton>
+            </form>
+            <Cancel />
+          </div>
+        </ConfirmDetails>
+      )}
+    </div>
   );
 }
 
@@ -153,11 +185,13 @@ export default async function ConversationPage({
   const newest = messages.at(-1);
   return (
     <PageShell width="form">
-      <h1 className="text-3xl font-bold break-words sm:text-4xl" data-testid="conversation-peer">
+      {/* Cabeçalho baixo no celular: o que importa são as mensagens. */}
+      <h1 className="text-2xl font-bold break-words sm:text-4xl" data-testid="conversation-peer">
         {peer ? (peer.name ?? t.unnamed) : t.deletedAccount}
       </h1>
-      <ConversationOptions conversation={conversation.id} peer={peer} />
-      <p className="text-base text-ink-muted">{t.retentionNotice.replace("{days}", String(t.retentionDays))}</p>
+      {/* A chave muda com o resultado da ação: o painel aberto fecha. */}
+      <ConversationOptions key={`opcoes:${query.ok ?? query.erro ?? ""}`} conversation={conversation.id} peer={peer} />
+      <p className="text-sm text-ink-muted">{t.retentionNotice.replace("{days}", String(t.retentionDays))}</p>
       <Outcome query={query} />
       {conversation.olderBefore && (
         <Link href={`/mensagens/${conversation.id}?${new URLSearchParams({ antes: conversation.olderBefore })}`} className={link}>
@@ -169,14 +203,20 @@ export default async function ConversationPage({
       ) : (
         <ul className="flex flex-col gap-4">
           {messages.map((message) => (
-            <MessageItem key={message.id} message={message} conversation={conversation.id} />
+            <MessageItem key={`${message.id}:${query.ok ?? query.erro ?? ""}`} message={message} conversation={conversation.id} />
           ))}
         </ul>
       )}
       {/* Conversa longa abre nas mensagens novas; com um aviso no topo, ou nas anteriores, fica onde está. */}
       {messages.length > 4 && !before && !query.ok && !query.erro && <ScrollToNewest />}
       {unread.length > 0 && newest && <MarkRead conversation={conversation.id} until={newest.at} action={markReadAction} />}
-      {peer && (peer.blocked ? <p className="text-lg">{t.blockedNotice}</p> : <Composer to={peer.id} text={t} action={sendMessageAction} />)}
+      {/* A chave é a última mensagem MINHA: o campo recomeça vazio depois de enviar, e uma que chega não apaga o rascunho. */}
+      {peer &&
+        (peer.blocked ? (
+          <Blocked conversation={conversation.id} peer={peer} />
+        ) : (
+          <Composer key={messages.findLast((message) => message.fromMe)?.id ?? "vazio"} to={peer.id} text={t} action={sendMessageAction} />
+        ))}
     </PageShell>
   );
 }

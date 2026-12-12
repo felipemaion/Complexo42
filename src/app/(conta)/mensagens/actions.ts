@@ -13,6 +13,12 @@ import { requireUserClient } from "@/server/auth/session";
 
 const id = z.guid();
 
+/** Um campo do formulário que não tem o formato esperado é "não encontrada", nunca erro do servidor. */
+function expected<T>(schema: z.ZodType<T>, value: unknown): T {
+  const parsed = schema.safeParse(value);
+  return parsed.success ? parsed.data : notFound();
+}
+
 async function session() {
   if (!instance.messages.enabled) notFound();
   const { user, client } = await requireUserClient();
@@ -39,7 +45,7 @@ export async function sendMessageAction(_state: SendState, form: FormData): Prom
   const draft = field(form, "texto");
   const parsed = parseMessageText(draft);
   if (!parsed.ok) return { error: parsed.error, draft };
-  const result = await messages.sendMessage(client, id.parse(field(form, "para")), parsed.text);
+  const result = await messages.sendMessage(client, expected(id, field(form, "para")), parsed.text);
   if (result.status === "error") {
     return { error: result.error, minutes: result.error === "rate_limited" ? result.minutes : undefined, draft };
   }
@@ -58,7 +64,7 @@ export async function searchRecipientsAction(_state: SearchState, form: FormData
 /** Chamada pela conversa já aberta, não na renderização: a pré-carga de um link não marca como lida. */
 export async function markReadAction(conversation: string, until: string): Promise<void> {
   const { client } = await session();
-  await messages.markConversationRead(client, id.parse(conversation), z.iso.datetime({ offset: true }).parse(until));
+  await messages.markConversationRead(client, expected(id, conversation), expected(z.iso.datetime({ offset: true }), until));
   revalidatePath("/", "layout");
 }
 
@@ -69,43 +75,55 @@ export async function unreadCountAction(): Promise<number> {
 
 export async function deleteForMeAction(form: FormData): Promise<void> {
   const { client } = await session();
-  const path = conversationPath(id.parse(field(form, "conversa")));
-  back(path, await messages.deleteMessageForMe(client, id.parse(field(form, "mensagem"))), "deleted");
+  const path = conversationPath(expected(id, field(form, "conversa")));
+  back(path, await messages.deleteMessageForMe(client, expected(id, field(form, "mensagem"))), "deleted");
 }
 
 export async function deleteForBothAction(form: FormData): Promise<void> {
   const { client } = await session();
-  const path = conversationPath(id.parse(field(form, "conversa")));
-  back(path, await messages.deleteMessageForBoth(client, id.parse(field(form, "mensagem"))), "deleted");
+  const path = conversationPath(expected(id, field(form, "conversa")));
+  back(path, await messages.deleteMessageForBoth(client, expected(id, field(form, "mensagem"))), "deleted");
 }
 
 export async function deleteConversationAction(form: FormData): Promise<void> {
   const { client } = await session();
-  const conversation = id.parse(field(form, "conversa"));
+  const conversation = expected(id, field(form, "conversa"));
   const outcome = await messages.deleteConversationForMe(client, conversation);
   back(outcome.status === "done" ? "/mensagens" : conversationPath(conversation), outcome, "deletedConversation");
 }
 
 export async function reportMessageAction(form: FormData): Promise<void> {
   const { client } = await session();
-  const path = conversationPath(id.parse(field(form, "conversa")));
+  const path = conversationPath(expected(id, field(form, "conversa")));
   const reason = parseReportReason(field(form, "motivo"));
-  back(path, await messages.reportMessage(client, id.parse(field(form, "mensagem")), reason), "reported");
+  back(path, await messages.reportMessage(client, expected(id, field(form, "mensagem")), reason), "reported");
 }
+
+const minutesOf = (outcome: messages.Outcome): string =>
+  outcome.status === "error" && outcome.error === "rate_limited" && outcome.minutes ? `&min=${outcome.minutes}` : "";
 
 /** O bloqueio vem primeiro e não depende da denúncia (ADR 0023 §9): recusada ela, a pessoa fica bloqueada. */
 export async function blockAction(form: FormData): Promise<void> {
   const { client } = await session();
-  const conversation = id.parse(field(form, "conversa"));
+  const conversation = expected(id, field(form, "conversa"));
   const path = conversationPath(conversation);
-  const blocked = await messages.blockMember(client, id.parse(field(form, "pessoa")));
+  const blocked = await messages.blockMember(client, expected(id, field(form, "pessoa")));
   if (blocked.status === "error" || field(form, "denunciar") !== "1") back(path, blocked, "blocked");
   const reported = await messages.reportConversation(client, conversation, parseReportReason(field(form, "motivo")));
   revalidatePath("/", "layout");
-  redirect(reported.status === "done" ? `${path}?ok=blockedAndReported` : `${path}?erro=blockedNotReported`);
+  redirect(reported.status === "done" ? `${path}?ok=blockedAndReported` : `${path}?erro=blockedNotReported${minutesOf(reported)}`);
+}
+
+/** Para quem já bloqueou e ainda quer denunciar (a denúncia recusada antes, por exemplo). */
+export async function reportConversationAction(form: FormData): Promise<void> {
+  const { client } = await session();
+  const conversation = expected(id, field(form, "conversa"));
+  back(conversationPath(conversation), await messages.reportConversation(client, conversation, parseReportReason(field(form, "motivo"))), "reported");
 }
 
 export async function unblockAction(form: FormData): Promise<void> {
   const { client } = await session();
-  back("/conta/bloqueados", await messages.unblockMember(client, id.parse(field(form, "pessoa"))), "unblocked");
+  const conversation = field(form, "conversa");
+  const path = conversation === "" ? "/conta/bloqueados" : conversationPath(expected(id, conversation));
+  back(path, await messages.unblockMember(client, expected(id, field(form, "pessoa"))), "unblocked");
 }

@@ -1,5 +1,5 @@
--- Mensagens diretas (ADR 0023), parte 2: o que as telas leem sobre a outra pessoa, e o banco passa a aceitar mensagens,
--- junto do termo que as descreve (config/consent.ts).
+-- Mensagens diretas (ADR 0023), parte 2: o que as telas leem sobre a outra pessoa. O banco continua desligado
+-- (`app.messages_enabled()`): liga na parte 3, junto das telas da denúncia e do termo.
 
 -- A outra pessoa, para o cabeçalho da conversa e para "Nova mensagem". Só nome (cifrado) e casa, que a busca já mostra a
 -- qualquer membro. Responde para quem é membro ativo ou para quem já tem conversa com quem chama. `i_blocked` é só o
@@ -105,12 +105,5 @@ end;
 $$;
 revoke execute on function public.message_recipients(bigint, text) from public, anon;
 grant execute on function public.message_recipients(bigint, text) to authenticated;
-
-create or replace function app.messages_enabled()
-returns boolean
-language sql
-stable
-set search_path = ''
-as $$ select true $$;
 
 notify pgrst, 'reload schema';
