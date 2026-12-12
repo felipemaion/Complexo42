@@ -53,9 +53,9 @@ export default async function QueuePage({ searchParams }: Readonly<{ searchParam
           <tbody>
             {rows.map((row) => (
               <tr key={row.requestId} className="border-t border-line" data-testid="case-row">
-                <td className="py-2">{row.name ?? text.noName}</td>
-                <td className="py-2">{shortDate(row.createdAt)}</td>
-                <td className="py-2">
+                <td className="py-2 pr-4">{row.name ?? text.noName}</td>
+                <td className="py-2 pr-4">{shortDate(row.createdAt)}</td>
+                <td className="py-2 pr-4">
                   {row.legacyKey ? text.queue.legacyKey : row.tiedAxes.map(axisName).join(", ")}
                   {row.kind === "totem" && ` (${text.queue.kindTotem})`}
                 </td>

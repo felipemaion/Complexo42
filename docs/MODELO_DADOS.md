@@ -118,6 +118,7 @@ aberto (`unit_members`) e um vínculo de casa aberto (`house_members`), independ
 `id`, `email_hmac` (único), `source` (`form`, `academy`, `manual`), `added_by`, `added_at`.
 O primeiro login compara o HMAC do e-mail e define `profiles.access_status`
 (`pending`, `active`, `waitlisted`, `blocked`). Quem está `waitlisted` só lê o próprio perfil.
+A lista importada leva todos que fizeram a Academia, com ou sem aprovação (ADR 0008 §1, #610).
 
 - **Ninguém lê nem grava a tabela pela API** (sem grant). Tudo passa por funções do banco
   (`security definer`), chamadas pelo servidor com o JWT de quem está logado (#26):

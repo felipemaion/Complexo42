@@ -1,9 +1,9 @@
 # Planejamento do POC
 
-> Versão 0.2 (2026-11-28). Itens marcados **[?]**
+> Versão 0.3 (2026-12-12). Itens marcados **[?]**
 > dependem de resposta em `PERGUNTAS_STAKEHOLDER.md`.
 
-## 0. Contexto (atualizado em 2026-11-09)
+## 0. Contexto
 
 - **Quem desenvolve:** alunos de TI da própria Academia, a maioria fazendo
   "vibe coding" com IA. O gestor do projeto atua como sênior e revisor (code owner).
@@ -12,12 +12,11 @@
   Os alunos se cadastram e executam as tarefas.
 - **Futuro:** o mesmo código poderá servir a outros usos (ex.: organizar times de voluntários),
   cada um como **instância separada** (ADR 0005).
-- **Reunião de kickoff (2026-11-09):** depois da Academia, os ex-alunos formam **equipes
-  rotativas** que apoiam porta-vozes em formação, com medalhas, portfólio e avaliação
-  reservada (ADR 0007). Os grupos de WhatsApp continuam; a plataforma direciona cada pessoa
-  ao grupo certo.
-- **Reunião de 2026-11-17 (ADR 0008):** o cadastro tem uma **lista de autorizados** (quem
-  não está nela fica em espera); ao entrar, a pessoa escolhe ou é direcionada por
+- **Depois da Academia:** quem a fez entra na **incubadora**, forma **equipes** que apoiam
+  porta-vozes em formação, com medalhas, portfólio e avaliação reservada (ADR 0007). Os grupos
+  de WhatsApp continuam; a plataforma direciona cada pessoa ao grupo certo.
+- **Entrada (ADR 0008):** o critério é **ter feito a Academia**, sem exigir aprovação (#610). O
+  cadastro tem uma **lista de autorizados** (quem não está nela fica em espera); ao entrar, a pessoa escolhe ou é direcionada por
   questionário a uma **casa** de formação (quatro na instância piloto); a hierarquia é
   nacional → estado → região (incubadora) → casas e equipes; cada membro recebe avaliação da
   equipe e da casa. Usabilidade acima de aparência: botões grandes e nada escondido.
@@ -31,14 +30,14 @@
   | até ~16/11 | Alinhamento: diagrama da estrutura organizacional e dos papéis |
   | até ~30/11 | Arquitetura da solução e plano de testes (inclui pentest) |
   | início de janeiro | Plataforma pronta (cadastro, habilidades, busca, equipes) |
-  | fim de janeiro | Cadastro dos ex-alunos e direcionamento aos grupos |
+  | a definir pela Nacional (previsão entre o fim de janeiro e o início de fevereiro) | Cadastro dos ex-alunos e direcionamento aos grupos |
   | março em diante | Atividades, missões e medalhas; montagem das equipes até ~julho |
 
-  **Plano B** (do próprio stakeholder): se não ficar pronto, o cadastro de janeiro é feito
+  **Plano B** (do próprio stakeholder): se não ficar pronto, o cadastro é feito
   num formulário. Por isso o cadastro e a busca por habilidade têm prioridade sobre missões
   e medalhas.
 - **Segurança definida:** dados pessoais cifrados (ADR 0003) e acesso hierárquico por escopo
-  (ADR 0002): monitor → equipe; gestor estadual → UF; gestor nacional → tudo.
+  (ADR 0002): monitor → o seu escopo; gestor estadual → UF; gestor nacional → tudo.
 
 ## 1. Visão
 
@@ -50,7 +49,7 @@ executa com **medalhas virtuais**. Tudo isso com o mínimo de dados pessoais e c
 
 | Objetivo | Métrica sugerida [?] |
 |---|---|
-| Cadastrar os alunos da RMSP | ≥ 60% dos alunos ativos cadastrados em 30 dias |
+| Cadastrar os alunos da região do piloto | ≥ 60% dos alunos ativos cadastrados em 30 dias |
 | Formar incubadoras | ≥ 5 equipes formadas pela plataforma |
 | Executar ações | ≥ 70% das ações atribuídas concluídas no prazo |
 | Segurança | Zero incidentes; 100% das tabelas com teste de RLS |
@@ -65,18 +64,21 @@ executa com **medalhas virtuais**. Tudo isso com o mínimo de dados pessoais e c
    pergunta o que ela faz no dia a dia), **miniatura do rosto**, opcional (ADR 0006, revisão de 2026-11-28),
    links de redes sociais e "feitos". Todo membro logado vê o **perfil público** dos outros (foto, nome e medalhas; o dono escolhe quais medalhas aparecem e em que ordem); o
    contato segue por consentimento (ADR 0010). Consentimento LGPD, edição e exclusão da própria conta. Acesso só
-   pela **lista de autorizados**, com lista de espera (ADR 0008 §1).
+   pela **lista de autorizados** (quem fez a Academia), com lista de espera (ADR 0008 §1).
 2. **Casa de formação** (ADR 0008 §2, ADR 0014): ordem de entrada termo → questionário →
-   casa → perfil; sem casa a pessoa não vê nada. O questionário tem 26 perguntas (chave do
-   Cortez, pesos 1-3-5, sem empate) e situa a pessoa em dois eixos (Ação×Contemplação e
+   casa → perfil; sem casa a pessoa não vê nada. O questionário tem 26 perguntas (pesos 1-3-5, sem empate) e situa a pessoa em dois eixos (Ação×Contemplação e
    Leis×Costumes); cada pessoa recebe a **medalha da casa** e a do **totem** (qualquer casa com qualquer totem), que todo membro logado vê (ADR 0014, revisão de 2026-11-28); as notas dos eixos seguem internas. Casas:
    Esparta, Atenas, Alexandria e Siracusa. A sugestão não obriga: a escolha é livre, com a
    comparação 2×2 ("Compare as casas": média real dos membros com n ≥ 10 e expectativas por
-   pergunta; respostas guardadas cifradas). A troca é por **janela de
-   transferência** aberta pela coordenação nacional (ADR 0016, revisão de 2026-11-28; substitui a
-   trava de 4 meses, que saiu com a #302; a janela é só aberta ou fechada, sem datas), feita pela tela de comparação; a coordenação nacional troca a qualquer momento.
+   pergunta; respostas guardadas cifradas). A própria pessoa troca, pela tela de
+   comparação, só com a **janela de transferência** aberta (ADR 0016; a janela passa a seguir o
+   ciclo, #607); a coordenação nacional troca a qualquer momento.
 3. **Painel da coordenação**: lista com filtros por habilidade e região, contagem por região.
-4. **Equipes**: criar equipe, adicionar e remover membros, definir líder.
+4. **Equipes** (ADR 0007 §2, ADR 0011 item 7): uma por pessoa, **sem duração própria**, com
+   histórico. O papel vem da casa: Esparta coordena, Atenas é porta-voz, Alexandria pesquisa e
+   Siracusa media. Equipe sem coordenador ou sem porta-voz é permitida, com alerta para a
+   coordenação (#608). Na janela do ciclo, o membro **pede** a troca de equipe; a coordenação
+   aprova, recusa ou move para onde quiser, com ou sem pedido (#607).
 5. **Missões** (ADR 0006): catálogo de missões com etapas e pontos (ex.: escrever um projeto
    de lei = 10, protocolar = +30); a equipe assume a missão, envia as entregas, o monitor
    valida, e os pontos vão para um livro-razão imutável. As equipes também podem **propor**
@@ -88,19 +90,33 @@ executa com **medalhas virtuais**. Tudo isso com o mínimo de dados pessoais e c
    descrição é pública e a nota da avaliação fica oculta; a pessoa escolhe quais mostra e em que
    ordem. Manual, de evento, "trabalhou com", de marco, de presença, por missão ou por pontos;
    revogáveis.
-8. **Equipes rotativas** (ADR 0007 §2): uma equipe por vez, com histórico.
+8. **Ciclos da incubadora** (#607): a coordenação nacional abre, fecha e reabre à mão. Calendário
+   opcional, com datas editáveis. O cadastro abre 1 mês antes do ciclo; a troca de casa e de
+   equipe vale de 1 semana antes a 1 semana depois do início. Fechar um ciclo não encerra equipe.
 9. **Portfólio por links** (ADR 0007 §5): até 3 itens, com prévia, sem guardar arquivos.
-10. **Avaliação reservada** (ADR 0007 §4 e ADR 0008 §3): da equipe e da casa; desligada até
-    o parecer jurídico.
+10. **Avaliação reservada** (ADR 0007 §4, ADR 0008 §3, #72): da equipe e da casa. A **nota oculta**
+    é dada pelo líder de casa e vista pela coordenação estadual e pela nacional, com auditoria; se
+    quem avaliou continua vendo é configurável (padrão: não). Desligada até o parecer jurídico.
 11. **Clãs** (decidido em 2026-11-28; ADR a escrever, #306): equipe maior, criada por um
     coordenador, de pessoas com feitos parecidos em cidades diferentes; tamanho inicial 14
     (configurável); o que a pessoa libera ao clã é por consentimento.
 12. **Área de novidades** na tela inicial (#307), por exemplo para avisar que a janela de troca de
     casa abriu.
 13. **Núcleos** (ADR 0013, aceito, marco futuro; a **corte** é outro conceito, separado, que vem mais
-    adiante, e o modelo será revisto com o Cortez): árvore de núcleos e subnúcleos fora do
+    adiante, e o modelo será revisto com a coordenação): árvore de núcleos e subnúcleos fora do
     território, com cargos internos, entrada por pedido aprovado, reuniões com pauta, presença
     que conta pontos e missões assumidas pelo núcleo. Pendem só as perguntas 91 a 93, com padrão conservador.
+14. **Atividades** (ADR 0019, #527): a coordenação estadual define as comuns às casas do estado,
+    o líder de casa acrescenta as da sua casa e a nacional manda para todos, com destaque. O
+    coordenador da equipe vê as de todos os membros.
+15. **Reportar problema** (#604): botão nas telas logadas; só o admin técnico lê os relatos.
+
+### Bloqueado, aguardando a coordenação
+Ninguém implementa até o retorno.
+- Formação de equipes: a primeira pela coordenação, com alocação de quem sobrar (#608).
+- Draft pelo coordenador da equipe e escolha do porta-voz Elite (#609).
+- Séries D, C, B e Elite (#605).
+- Onboarding por casa e elegibilidade para equipe (#606).
 
 ### Fora do POC (por enquanto)
 - Chat interno: o WhatsApp continua sendo o canal de conversa.
@@ -120,14 +136,16 @@ executa com **medalhas virtuais**. Tudo isso com o mínimo de dados pessoais e c
 | Papel | Escopo | Pode |
 |---|---|---|
 | **Aluno** | si mesmo | Editar e excluir o próprio perfil; ver suas equipes, tarefas e badges; enviar a conclusão de tarefas |
-| **Monitor** | equipes atribuídas | Ver os alunos do escopo e suas habilidades; criar tarefas; validar feitos; conceder badges |
+| **Monitor** | a unidade do papel e abaixo | Ver os alunos do escopo e suas habilidades; criar tarefas; validar feitos; conceder badges |
+| **Líder de casa** (ADR 0011) | a sua casa no território | Ver os membros da casa; atribuir atividades e avaliar. Na região, é também monitor |
 | **Coordenador de núcleo** (ADR 0013, aceito) | o seu núcleo e os subnúcleos abaixo | Ver nome, habilidades e medalhas dos membros ativos; ver contato (auditado); aprovar pedidos de entrada só no próprio núcleo; remover pessoas dele e dos subnúcleos (auditado); registrar reuniões e presença. Sem escopo territorial |
-| **Gestor estadual** | sua UF | Tudo do monitor na UF + criar equipes + nomear monitores |
-| **Gestor nacional** | tudo | Tudo + catálogo de habilidades e badges + nomear gestores estaduais |
-| **Admin técnico** | sistema | Configuração e primeiro gestor nacional. **Não vê dados pessoais** |
+| **Gestor estadual** | sua UF | Tudo do monitor na UF + criar equipes + nomear monitores e líderes de casa (no estado e nas regiões dele) |
+| **Gestor nacional** | tudo | Tudo + catálogo de habilidades e badges + nomear gestores estaduais e líderes de casa (nacional, estadual e regional) + ciclos |
+| **Admin técnico** | sistema | Configuração e primeiro gestor nacional; lê os relatos de problema (#604). **Não vê dados pessoais** além do autor e do texto desses relatos |
 
-O líder de equipe é um papel dentro da equipe (`team_members.member_role`), sem acesso extra a
-dados [?].
+O coordenador regional (`manager` na região) também nomeia líderes de casa na própria região.
+Quem é nomeado líder de casa precisa ser daquela casa e morar no território. O coordenador da
+equipe e o porta-voz são papéis da equipe, definidos pela casa (ADR 0011 item 7).
 
 ## 5. Requisitos funcionais (histórias)
 
@@ -136,7 +154,7 @@ dados [?].
   meu e-mail estiver na lista de autorizados (a coordenação usa "Autorizar um e-mail").
 - RF02: Como aluno, aceito o termo de consentimento antes de preencher o perfil.
 - RF03a: Como aluno, respondo o questionário e vejo a casa sugerida; comparo as casas e escolho
-  (livre). Troco de casa só na janela de transferência aberta pela coordenação nacional.
+  (livre). Troco de casa na janela de troca e peço a troca de equipe.
 - RF03: Como aluno, preencho nome, WhatsApp, município/bairro, habilidades, redes e feitos.
 - RF04: Como aluno, edito meu perfil a qualquer momento.
 - RF05: Como aluno, excluo minha conta e meus dados são apagados de fato.
@@ -144,7 +162,7 @@ dados [?].
 
 **Coordenação (M2)**
 - RF07: **Como gestor (principalmente o nacional), encontro pessoas por habilidade de forma
-  fácil e rápida.** Exemplo: "quem sabe edição de vídeo e oratória em SP?". Combino várias
+  fácil e rápida.** Exemplo: "quem sabe edição de vídeo e oratória no meu estado?". Combino várias
   habilidades (todas ou qualquer uma), nível, estado, região, município e equipe. A busca
   sugere habilidades enquanto digito, inclusive por sinônimo ("designer" → Design). Vejo o
   resultado em segundos, com nome, equipe, habilidades e pontos, e o contato só ao clicar
@@ -152,14 +170,18 @@ dados [?].
 - RF08: Como coordenador, vejo um **mapa de calor** dos alunos por município/distrito (agregado,
   sem localização precisa; regiões com menos de 5 pessoas aparecem como "< 5").
 - RF09: Como administrador, gerencio o catálogo de habilidades e os papéis.
+- RF19: Como coordenação nacional, abro, fecho e reabro ciclos.
+- RF20: Como membro, reporto um problema de qualquer tela.
 
 **Equipes (M3)**
 - RF10: Como coordenador, crio uma equipe e adiciono membros a partir dos filtros.
-- RF11: Como coordenador, defino o líder da equipe.
-- RF12: Como aluno, vejo minhas equipes e o contato dos colegas de equipe.
+- RF11: Como coordenador, defino o coordenador da equipe e o porta-voz, entre quem é da casa do
+  papel.
+- RF12: Como aluno, vejo minhas equipes e o contato dos colegas que o autorizarem (ADR 0010).
 
 **Ações (M4)**
-- RF13: Como coordenador ou líder [?], crio ações para uma equipe.
+- RF13: Como coordenador da equipe, crio tarefas para a equipe; como líder de casa, atribuo
+  atividades aos membros da minha casa.
 - RF14: Como membro, movo ações entre colunas.
 - RF15: Como líder ou coordenador, aprovo a conclusão de uma ação.
 

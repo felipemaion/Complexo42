@@ -70,16 +70,16 @@ export default async function ResultsPage({ searchParams }: Readonly<{ searchPar
           <tbody>
             {rows.map((row) => (
               <tr key={row.profileId} className="border-t border-line" data-testid="result-row">
-                <td className="py-2">{row.name ?? text.noName}</td>
-                <td className="py-2"><HouseWithShield houseId={row.houseId} name={houseName(row.houseId)} size={24} /></td>
-                <td className={choseOtherHouse(row) ? "py-2 font-bold underline decoration-2" : "py-2"} data-testid="result-chosen" data-differs={choseOtherHouse(row) ? "true" : "false"}>
+                <td className="py-2 pr-4">{row.name ?? text.noName}</td>
+                <td className="py-2 pr-4"><HouseWithShield houseId={row.houseId} name={houseName(row.houseId)} size={24} /></td>
+                <td className={choseOtherHouse(row) ? "py-2 pr-4 font-bold underline decoration-2" : "py-2 pr-4"} data-testid="result-chosen" data-differs={choseOtherHouse(row) ? "true" : "false"}>
                   {row.chosenHouseId ? <HouseWithShield houseId={row.chosenHouseId} name={houseName(row.chosenHouseId)} size={24} /> : text.results.chosenNone}
                   {choseOtherHouse(row) && <span className="block text-base font-normal">{text.results.differsMark}</span>}
                   {row.changedByCoordinationAt && (
                     <span className="block text-base font-normal">{fill(text.results.changedByCoordination, { date: shortDate(row.changedByCoordinationAt) })}</span>
                   )}
                 </td>
-                <td className="py-2">{shortDate(row.createdAt)}</td>
+                <td className="py-2 pr-4">{shortDate(row.createdAt)}</td>
                 <td className="py-2 text-right">
                   <Link href={`/coordenacao/casas/resultados/${row.profileId}`} prefetch={false} className="text-link underline">
                     {text.results.openLink}
