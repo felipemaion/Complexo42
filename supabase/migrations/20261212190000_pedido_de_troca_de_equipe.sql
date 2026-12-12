@@ -14,8 +14,9 @@
 --     pedido expira os pendentes antes de agir, e com a janela fechada ninguém pede nem decide;
 --   - fecha sozinho se a pessoa sair da equipe por outro caminho (a coordenação a moveu pela tela de equipes).
 -- Tudo no `audit_log`, com a pessoa como alvo: a coordenação que a acompanha lê (`app.follows_member`).
--- `cycle_windows` ganha `swap_opened_at`: quando a troca foi aberta à mão (gatilho; abrir à mão o que já estava aberto
--- pelas datas mantém o início das datas).
+-- `cycle_windows` ganha `swap_opened_at` e `swap_event_at`: quando a janela vigente abriu e o último evento (modo ou
+-- datas) que a deixou aberta; gatilhos em `cycle_windows` e `cycles` os mantêm. Enquanto a janela não fecha, a abertura
+-- não muda (trocar o modo ou adiar as datas não expira pedido).
 -- Respostas neutras: PT422 `team_swap_unavailable` para tudo o que não pode, sem dizer por quê; PT409 só depois de saber
 -- que quem chama pode ver o pedido; C7605 com a janela fechada, como na troca de casa.
 
@@ -101,10 +102,34 @@ as $$
   );
 $$;
 
--- Quando a janela de troca vigente abriu: à mão, o que o gatilho gravou; no automático, o primeiro dia (início previsto
--- - 7, meia-noite de Brasília); fechada, nulo.
-alter table public.cycle_windows add column swap_opened_at timestamptz;
-update public.cycle_windows set swap_opened_at = coalesce(changed_at, now()) where singleton and swap_mode = 'open';
+-- Quando a janela de troca vigente abriu (os pedidos de antes expiram):
+--   - à mão: `swap_opened_at`, que os gatilhos gravam;
+--   - no automático: o primeiro dia pelas datas (início previsto - 7, meia-noite de Brasília). Se o último evento que
+--     deixou a janela aberta (`swap_event_at`: mudança de modo ou de datas) veio depois desse dia, ela está aberta sem
+--     interrupção desde `swap_opened_at`, e vale o menor dos dois: voltar ao automático ou adiar as datas não expira;
+--   - fechada: nulo.
+alter table public.cycle_windows add column swap_opened_at timestamptz, add column swap_event_at timestamptz;
+update public.cycle_windows set swap_opened_at = coalesce(changed_at, now()), swap_event_at = now()
+where singleton and swap_mode = 'open';
+
+-- O primeiro dia da janela pelas datas, ou nulo se as datas não a abrem hoje. Com `p_cycle`, esse ciclo conta com
+-- (`p_start`, `p_status`): o gatilho de `cycles` vê o depois antes de gravar.
+create function app.swap_auto_start(p_cycle uuid default null, p_start date default null, p_status text default null)
+returns timestamptz
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select min(((x.planned_start - 7)::timestamp) at time zone 'America/Sao_Paulo')
+  from (
+    select c.planned_start, c.status from public.cycles as c where p_cycle is null or c.id <> p_cycle
+    union all
+    select p_start, p_status where p_cycle is not null
+  ) as x
+  where x.status in ('planned', 'running') and x.planned_start is not null
+    and app.local_today() between x.planned_start - 7 and x.planned_start + 7;
+$$;
 
 create function app.swap_window_opened_at()
 returns timestamptz
@@ -116,38 +141,87 @@ as $$
   select case w.swap_mode
     when 'open' then w.swap_opened_at
     when 'auto' then (
-      select min(((c.planned_start - 7)::timestamp) at time zone 'America/Sao_Paulo')
-      from public.cycles as c
-      where c.status in ('planned', 'running') and c.planned_start is not null
-        and app.local_today() between c.planned_start - 7 and c.planned_start + 7
+      select case
+               when s.start is null then null
+               when w.swap_opened_at is not null and w.swap_event_at >= s.start then least(w.swap_opened_at, s.start)
+               else s.start
+             end
+      from (select app.swap_auto_start() as start) as s
     )
   end
   from public.cycle_windows as w where w.singleton;
 $$;
 
--- Abrir à mão marca o início. Se a janela já estava aberta (pelas datas), vale o início dela: o pedido feito nela segue.
--- BEFORE: as funções acima ainda leem a linha antiga. `clock_timestamp`, como em `created_at`.
+-- A abertura depois de um evento (mudança de modo ou de datas), vista ANTES de gravar: fechada depois, nula; aberta
+-- antes e depois, a de antes (sem interrupção); fechada antes, agora. `clock_timestamp`, como em `created_at`.
+create function app.swap_opening_after(p_open_after boolean, out opened timestamptz, out event_at timestamptz)
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if not p_open_after then
+    return;
+  end if;
+  event_at := clock_timestamp();
+  opened := case when app.swap_window_open() then coalesce(app.swap_window_opened_at(), event_at) else event_at end;
+end;
+$$;
+
+-- Mudou o modo da troca: recalcula a abertura.
 create function app.tg_cycle_windows_swap_opened()
 returns trigger
 language plpgsql
 security definer
 set search_path = ''
 as $$
+declare
+  after_open boolean := case new.swap_mode when 'open' then true when 'closed' then false
+                                           else app.swap_auto_start() is not null end;
+  opening record;
 begin
-  if new.swap_mode = 'open' and old.swap_mode <> 'open' then
-    new.swap_opened_at := case when app.swap_window_open() then app.swap_window_opened_at() end;
-    new.swap_opened_at := coalesce(new.swap_opened_at, clock_timestamp());
-  elsif new.swap_mode <> 'open' then
-    new.swap_opened_at := null;
-  end if;
+  select * into opening from app.swap_opening_after(after_open);
+  new.swap_opened_at := opening.opened;
+  new.swap_event_at := opening.event_at;
   return new;
 end;
 $$;
 
 create trigger cycle_windows_swap_opened
-  before update on public.cycle_windows
+  before update of swap_mode on public.cycle_windows
   for each row
+  when (old.swap_mode is distinct from new.swap_mode)
   execute function app.tg_cycle_windows_swap_opened();
+
+-- No automático, mudar as datas ou a situação de um ciclo pode abrir, fechar ou manter a janela: recalcula também.
+-- As funções da nacional já travam a linha das janelas antes de mexer nos ciclos.
+create function app.tg_cycles_swap_opened()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  after_open boolean;
+  opening record;
+begin
+  if not exists (select 1 from public.cycle_windows as w where w.singleton and w.swap_mode = 'auto') then
+    return new;
+  end if;
+  after_open := app.swap_auto_start(new.id, new.planned_start, new.status) is not null;
+  if not after_open and not app.swap_window_open() then
+    return new;
+  end if;
+  select * into opening from app.swap_opening_after(after_open);
+  update public.cycle_windows as w set swap_opened_at = opening.opened, swap_event_at = opening.event_at where w.singleton;
+  return new;
+end;
+$$;
+
+create trigger cycles_swap_opened
+  before insert or update of planned_start, status on public.cycles
+  for each row
+  execute function app.tg_cycles_swap_opened();
 
 -- A equipe ativa em que a pessoa está, ou nulo (fora de equipe: na unidade do estado ou da região).
 create function app.open_team_of(p_profile uuid)
@@ -255,6 +329,9 @@ revoke execute on function app.manages_team_swap(uuid) from public, anon;
 grant execute on function app.manages_team_swap(uuid) to authenticated;
 revoke execute on function app.swap_window_opened_at() from public, anon, authenticated;
 revoke execute on function app.tg_cycle_windows_swap_opened() from public, anon, authenticated;
+revoke execute on function app.swap_auto_start(uuid, date, text) from public, anon, authenticated;
+revoke execute on function app.swap_opening_after(boolean) from public, anon, authenticated;
+revoke execute on function app.tg_cycles_swap_opened() from public, anon, authenticated;
 revoke execute on function app.open_team_of(uuid) from public, anon, authenticated;
 revoke execute on function app.team_swap_options(uuid) from public, anon, authenticated;
 revoke execute on function app.swap_window_until() from public, anon, authenticated;
