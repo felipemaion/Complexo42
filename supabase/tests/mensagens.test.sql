@@ -5,7 +5,7 @@ create extension if not exists pgtap with schema extensions;
 -- A trava do banco (mensagens_desligadas.test.sql) é ligada só nesta transação.
 create or replace function app.messages_enabled() returns boolean language sql stable set search_path = '' as 'select true';
 
-select plan(68);
+select plan(71);
 
 create function pg_temp.add_unit(p_type text, p_parent text, p_slug text, p_state char(2) default null) returns void language sql as $$
   insert into public.units (type_id, parent_id, slug, name, state_code, path)
@@ -104,6 +104,22 @@ select is(public.unread_messages(), 0, 'sem não lidas');
 reset role;
 select is((select read_at is not null from public.messages where id = pg_temp.msg(1)), true, 'quem enviou vê a lida');
 select is((select read_at is null from public.messages where id = pg_temp.msg(2)), true, 'a própria mensagem não vira lida');
+
+-- A lida tem teto: só até o que a tela mostrou (`p_until`), e nunca depois de agora.
+select pg_temp.send('ana', 'bia', 40);
+select pg_temp.send('ana', 'bia', 41);
+select pg_temp.age(40, interval '2 minutes');
+select pg_temp.act_as('bia');
+select public.mark_conversation_read((select id from public.conversations), now() - interval '1 minute');
+reset role;
+select is((select read_at is not null from public.messages where id = pg_temp.msg(40)), true, 'lida até onde a tela mostrou');
+select is((select read_at from public.messages where id = pg_temp.msg(41)), null, 'a que chegou depois continua não lida');
+select pg_temp.age(41, interval '-1 hour');
+select pg_temp.act_as('bia');
+select public.mark_conversation_read((select id from public.conversations), now() + interval '1 day');
+reset role;
+select is((select read_at from public.messages where id = pg_temp.msg(41)), null, 'um limite no futuro vale só até agora');
+delete from public.messages where id in (pg_temp.msg(40), pg_temp.msg(41));
 
 -- ---------------------------------------------------------------- apagar
 select pg_temp.send('ana', 'bia', 3);
