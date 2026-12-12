@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseProblemReport, problemReportMaxLength, sanitizeRoute } from "./problem-report";
+import { parseProblemReport, problemReportMaxLength, retryInMinutes, sanitizeRoute } from "./problem-report";
 
 describe("sanitizeRoute", () => {
   it("guarda só o caminho: sem query string nem fragmento", () => {
@@ -42,5 +42,20 @@ describe("parseProblemReport", () => {
     expect(parseProblemReport(form("/inicio", "   "))).toEqual({ ok: false, error: "invalid" });
     expect(parseProblemReport(form("/inicio", "a".repeat(problemReportMaxLength + 1)))).toEqual({ ok: false, error: "invalid" });
     expect(parseProblemReport(form("inicio", "oi"))).toEqual({ ok: false, error: "invalid" });
+  });
+});
+
+describe("retryInMinutes", () => {
+  const now = 10_000_000;
+  const ago = (minutes: number) => now - minutes * 60_000;
+
+  it("diz quanto falta para o envio mais antigo da hora sair da conta", () => {
+    expect(retryInMinutes([ago(50), ago(40), ago(30), ago(20), ago(1)], now)).toBe(10);
+    expect(retryInMinutes([ago(59.99), ago(40), ago(30), ago(20), ago(1)], now)).toBe(1);
+  });
+
+  it("sem os 5 envios da hora neste navegador (outro aparelho), não chuta", () => {
+    expect(retryInMinutes([ago(1), ago(2), ago(3), ago(4)], now)).toBeNull();
+    expect(retryInMinutes([ago(90), ago(2), ago(3), ago(4), ago(5)], now)).toBeNull();
   });
 });
