@@ -161,7 +161,7 @@ test("a linha de base de desempenho mede as consultas nos quatro papéis e não 
 
   const roles = ["membro", "gestor estadual br.sp", "gestor regional br.sp.abc", "gestor nacional"];
   const measured = out.split("\n").map((line) => line.split("\t")).filter((cols) => cols.length === 6 && roles.includes(cols[1]!));
-  expect(measured).toHaveLength(18 * roles.length);
+  expect(measured).toHaveLength(23 * roles.length);
   expect(measured.filter((cols) => cols[5]!.startsWith("erro:"))).toEqual([]);
   for (const cols of measured) expect(Number(cols[2])).toBeGreaterThanOrEqual(0);
 
@@ -171,7 +171,7 @@ test("a linha de base de desempenho mede as consultas nos quatro papéis e não 
 
 test("--clean apaga só o volume e deixa zero", async () => {
   psql(["-c", (await loadVolume()).cleanSql()]);
-  expect(snapshot()).toEqual({ accounts: "0", profiles: "0", contacts: "0", consents: "0", skills: "0", houses: "0", members: "0", missions: "0", tasks: "0", events: "0" });
+  expect(snapshot()).toEqual({ accounts: "0", profiles: "0", contacts: "0", consents: "0", skills: "0", houses: "0", members: "0", missions: "0", tasks: "0", events: "0", activities: "0", responses: "0" });
   // A trilha volta a ser só-inserção depois da limpeza.
   expect(query("select tgenabled from pg_trigger where tgname = 'team_task_events_append_only'")).toBe("O");
 });

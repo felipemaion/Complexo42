@@ -232,7 +232,7 @@ foram usados na medição com 500 mil e **ficam**, por decisão de 03/12:
 | `house_members_house_open_idx` | 0, 3,2 MB | 5 (do script de contas de teste) |
 | `house_members_ended_by_idx` | 0, 3,2 MB | 0 |
 
-Os números não decidem. O staging tem 23 perfis, e com tabela minúscula o planejador prefere a varredura. As 18 consultas
+Os números não decidem. O staging tem 23 perfis, e com tabela minúscula o planejador prefere a varredura. As consultas
 do script não cobrem todos os caminhos do app. E dois desses índices servem chave estrangeira (`municipality_code` e
 `ended_by`), usados quando a linha referenciada é apagada. Rever com `pg_stat_user_indexes` em produção, depois de uso
 real; somam ~28 MB com 500 mil.
@@ -266,15 +266,13 @@ O custo é montar uma vez o conjunto visível (#414); a leitura de `profiles` é
 
 | Consulta | 50 mil (ms) | Situação |
 |---|---|---|
-| Pessoas: listagem por escopo (50) | 14 / 51 / 40 / 54 | dentro da meta de 200 ms |
-| Pessoas: contagem no escopo | 15 / 47 / 36 / 47 | dentro da meta |
-| Atividades: as minhas (`my_activities`) | 26 / 15 / 15 / 15 | ok |
-| Atividades: listagem pela política (50) | 202 / 193 / 210 / 198 | no limite, com só 580 linhas (#633) |
-| Atividades: contagem (`can_see_activity`) | 197 / 196 / 199 / 198 | idem (#633) |
-| Atividades: fila de uma da Nacional (`activity_queue`) | 4.121 / 3.102 / 5.317 / 4.802 | **fora** (#639) |
-| Atividades: as que cuido ou aprovo (`managed_activities`) | 193.004 / 192.833 / 184.684 / 191.449 | **fora** (#639) |
-
-As leituras acima de 2 s são medidas uma vez só. Com as duas de #639, a rodada de 50 mil passa de 10 para ~25 min.
+| Pessoas: listagem por escopo (50) | 9 / 64 / 45 / 60 | dentro da meta de 200 ms |
+| Pessoas: contagem no escopo | 10 / 54 / 43 / 56 | dentro da meta |
+| Atividades: as minhas (`my_activities`) | 15 / 16 / 15 / 21 | ok |
+| Atividades: listagem pela política (50) | 1 / 2 / 1 / 2 | **Antes da #633**: ~200, com 580 linhas |
+| Atividades: contagem pela política | 1 / 2 / 1 / 2 | idem |
+| Atividades: fila de uma da Nacional (`activity_queue`) | 0,3 / 27 / 0,3 / 27 | **Antes da #639**: 3.100 a 5.300 |
+| Atividades: as que cuido ou aprovo (`managed_activities`) | 0,3 / 217 / 0,3 / 225 | **Antes da #639**: 185 a 193 s, também para o membro. Quem publica fica pouco acima de 200 ms |
 
 ### Capacidade do servidor (#43)
 
