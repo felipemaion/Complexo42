@@ -4,7 +4,7 @@ import "server-only";
 import { z } from "zod";
 import { decryptField } from "@/server/crypto";
 import { log as appLog, type Logger } from "@/server/log";
-import type { ProblemReport } from "../domain/problem-report";
+import type { ProblemReport, QueueCursor, QueueQuery } from "../domain/problem-report";
 
 type Result = PromiseLike<{ data: unknown; error: { code?: string; details?: string } | null }>;
 export type FeedbackClient = {
@@ -12,7 +12,7 @@ export type FeedbackClient = {
     insert(row: ProblemReport): Result;
     update(row: { status: ProblemReportStatus }): { eq(column: "id", value: string): { select(columns: "id"): Result } };
   };
-  rpc(name: "problem_report_queue" | "can_read_problem_reports", args?: Record<string, never>): Result;
+  rpc(name: "problem_report_queue" | "can_read_problem_reports", args?: Record<string, unknown>): Result;
 };
 
 export type ProblemReportStatus = "new" | "handled";
@@ -63,15 +63,29 @@ const rowsSchema = z.array(
   }),
 );
 
-/** A fila, os novos primeiro. Erro de leitura é erro na tela, nunca fila vazia. */
-export async function readProblemReportQueue(client: FeedbackClient, deps: Deps = defaultDeps): Promise<QueuedReport[]> {
-  const { data, error } = await client.rpc("problem_report_queue");
+const pageSize = 20;
+export type ReportPage = { reports: QueuedReport[]; next: QueueCursor | null };
+
+/** Uma página da fila, os novos primeiro. Erro de leitura é erro na tela, nunca fila vazia. */
+export async function readProblemReportQueue(client: FeedbackClient, { filters, cursor }: QueueQuery, deps: Deps = defaultDeps, now = new Date()): Promise<ReportPage> {
+  const { data, error } = await client.rpc("problem_report_queue", {
+    p_status: filters.status,
+    p_since: filters.days === null ? null : new Date(now.getTime() - filters.days * 86_400_000).toISOString(),
+    p_after_handled: cursor?.handled ?? null,
+    p_after_created: cursor?.createdAt ?? null,
+    p_after_id: cursor?.id ?? null,
+    // Uma a mais: é o que diz se há próxima página.
+    p_limit: pageSize + 1,
+  });
   if (error) {
     deps.log.error("problem_report_queue_failed", { reason: errorCode(error) });
     throw new Error("problem_report_queue_failed");
   }
-  return Promise.all(
-    rowsSchema.parse(data).map(async (row) => ({
+  const rows = rowsSchema.parse(data);
+  const shown = rows.slice(0, pageSize);
+  const last = rows.length > pageSize ? shown.at(-1) : undefined;
+  const reports = await Promise.all(
+    shown.map(async (row) => ({
       id: row.id,
       author: row.display_name_enc
         ? await deps.decrypt(row.display_name_enc, { table: "profiles", column: "display_name_enc", rowId: row.reporter_id }).catch(() => {
@@ -85,6 +99,7 @@ export async function readProblemReportQueue(client: FeedbackClient, deps: Deps 
       createdAt: row.created_at,
     })),
   );
+  return { reports, next: last ? { handled: last.status === "handled", createdAt: last.created_at, id: last.id } : null };
 }
 
 /** `false` quando nada mudou (sem permissão, a RLS não acha a linha) ou a gravação falhou. */
