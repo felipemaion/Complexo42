@@ -2,7 +2,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(18);
+select plan(19);
 
 truncate public.badge_images, public.profile_badges, public.badges, public.news, public.questionnaire_data_grants,
   public.role_assignments, public.unit_members, public.contact_requests, public.house_members, public.team_tasks,
@@ -101,6 +101,12 @@ select pg_temp.act_as('ana');
 select is((select string_agg(title, ',') from public.my_activities()), 'Da casa', 'a cancelada sai da lista');
 select pg_temp.act_as('caio');
 select is((select count(*)::int from public.my_activities()), 0, 'outra região, depois do cancelamento: nada');
+
+-- A própria entrega não é "para aprovar": ninguém aprova a si mesmo.
+select pg_temp.act_as('lider');
+select public.start_activity(pg_temp.ref('casa'));
+select public.deliver_activity(pg_temp.ref('casa'));
+select is((select delivered from public.managed_activities(pg_temp.ref('casa'))), 0, 'a contagem só traz o que a pessoa pode aprovar');
 
 select * from finish();
 rollback;
