@@ -5,7 +5,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(38);
+select plan(42);
 
 create temp table people (name text primary key, id uuid not null unique, email text not null, house text not null);
 insert into people values
@@ -13,7 +13,8 @@ insert into people values
   ('lid', '00000000-0000-0000-0000-0000000001c3', 'lid307@exemplo.org', 'casa-n'), -- líder da casa-n na A
   ('ma',  '00000000-0000-0000-0000-0000000001c4', 'ma307@exemplo.org',  'casa-n'), -- membro da casa-n na A
   ('mm',  '00000000-0000-0000-0000-0000000001c5', 'mm307@exemplo.org',  'casa-m'), -- membro da casa-m na A
-  ('mb',  '00000000-0000-0000-0000-0000000001c6', 'mb307@exemplo.org',  'casa-n'); -- membro da casa-n na B (irmã)
+  ('mb',  '00000000-0000-0000-0000-0000000001c6', 'mb307@exemplo.org',  'casa-n'), -- membro da casa-n na B (irmã)
+  ('mc',  '00000000-0000-0000-0000-0000000001c7', 'mc307@exemplo.org',  'casa-n'); -- membro da casa-n na A1 (filha da A)
 insert into auth.users (id, email) select id, email from people;
 create function pg_temp.person(p_name text) returns uuid language sql stable as $$ select id from people where name = p_name $$;
 create function pg_temp.login(p_name text) returns void language sql as $$
@@ -22,6 +23,7 @@ $$;
 create function pg_temp.root() returns uuid language sql stable as $$ select id from public.units where parent_id is null $$;
 create function pg_temp.ua() returns uuid language sql immutable as $$ select '00000000-0000-0000-0000-00000001e002'::uuid $$;
 create function pg_temp.ub() returns uuid language sql immutable as $$ select '00000000-0000-0000-0000-00000001e003'::uuid $$;
+create function pg_temp.ua1() returns uuid language sql immutable as $$ select '00000000-0000-0000-0000-00000001e004'::uuid $$;
 grant select on people to authenticated;
 
 insert into public.profiles (id, display_name_enc, municipality_code, consent_version)
@@ -34,13 +36,16 @@ insert into public.house_members (profile_id, house_key, join_method, accepted_a
 select id, house, 'self', now() from people;
 
 insert into public.unit_types (key, label, level) values ('ntest', 'Tipo teste', 9) on conflict do nothing;
+insert into public.unit_types (key, label, level) values ('ntest2', 'Tipo teste abaixo', 10) on conflict do nothing;
 insert into public.units (id, type_id, parent_id, slug, name, path)
 select pg_temp.ua(), t.id, pg_temp.root(), 'n307a', 'Filha A', 'x' from public.unit_types as t where t.key = 'ntest';
 insert into public.units (id, type_id, parent_id, slug, name, path)
 select pg_temp.ub(), t.id, pg_temp.root(), 'n307b', 'Filha B', 'x' from public.unit_types as t where t.key = 'ntest';
+insert into public.units (id, type_id, parent_id, slug, name, path)
+select pg_temp.ua1(), t.id, pg_temp.ua(), 'n307a1', 'Neta A1', 'x' from public.unit_types as t where t.key = 'ntest2';
 delete from public.unit_members where profile_id in (select id from people);
 insert into public.unit_members (profile_id, unit_id)
-select id, case when name = 'mb' then pg_temp.ub() else pg_temp.ua() end from people;
+select id, case name when 'mb' then pg_temp.ub() when 'mc' then pg_temp.ua1() else pg_temp.ua() end from people;
 insert into public.role_assignments (profile_id, role, unit_id) values (pg_temp.person('reg'), 'manager', pg_temp.ua());
 insert into public.role_assignments (profile_id, role, unit_id, house_key)
 values (pg_temp.person('lid'), 'house_coordinator', pg_temp.ua(), 'casa-n');
@@ -98,6 +103,9 @@ select ok(not exists (select 1 from public.news where id = pg_temp.nid('casa')),
 select ok(exists (select 1 from public.news where id = pg_temp.nid('unidade')), 'mas vê a da unidade inteira');
 select pg_temp.login('mb');
 select ok(not exists (select 1 from public.news where id = pg_temp.nid('casa')), 'quem é da casa-n em outra unidade NÃO vê');
+select pg_temp.login('mc');
+select ok(exists (select 1 from public.news where id = pg_temp.nid('casa')),
+  'quem é da casa-n numa unidade abaixo da A vê a novidade da casa publicada na A');
 
 -- ---------------------------------------------------------------------------------------
 -- Lista de gestão e arquivar
@@ -137,6 +145,24 @@ select pg_temp.login('ma');
 select throws_ok(format('select public.mark_news_read(%L)', pg_temp.nid('casa')), 'PT422', null,
   'nem uma arquivada');
 reset role;
+
+-- ---------------------------------------------------------------------------------------
+-- A área mostra até 5 não lidas, as mais novas primeiro; marcar como lida não grava no audit_log
+-- ---------------------------------------------------------------------------------------
+insert into public.news (unit_id, title, body, published_at, expires_at)
+select pg_temp.ub(), 'B' || k, 'Texto.', now() - make_interval(hours => k), now() + interval '1 day' from generate_series(1, 6) as k;
+create temp table audit_before as select count(*)::int as n from public.audit_log;
+grant select on audit_before to authenticated;
+set local role authenticated;
+select pg_temp.login('mb');
+select is((select count(*)::int from public.unread_news()), 5, 'com 6 não lidas visíveis, a área traz 5');
+select is((select array_agg(title) from public.unread_news()), array['B1', 'B2', 'B3', 'B4', 'B5'],
+  'as mais novas primeiro (a mais antiga fica de fora)');
+select public.mark_news_read((select id from public.news where title = 'B1'));
+select public.mark_news_read((select id from public.news where title = 'B1'));
+reset role;
+select is((select count(*)::int from public.audit_log), (select n from audit_before),
+  'marcar como lida, inclusive duas vezes, não grava no audit_log');
 
 -- ---------------------------------------------------------------------------------------
 -- A validade fica entre a publicação e 90 dias depois
