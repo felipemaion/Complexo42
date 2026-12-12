@@ -65,6 +65,10 @@ const rows: OwnDataRows = {
   team_events: [
     { team: "Equipe 1", event: "task_refused", by_you: true, about_you: true, old_due_on: null, new_due_on: null, refusal_reason: "no_time", created_at: "2026-11-27T11:00:00+00:00" },
   ],
+  team_swap_requests: [
+    { from_team: "Equipe 1", to_team: null, status: "cancelled", created_at: "2026-12-01T10:00:00+00:00", closed_at: "2026-12-01T11:00:00+00:00" },
+    { from_team: "Equipe 1", to_team: "Equipe 2", status: "pending", created_at: "2026-12-02T10:00:00+00:00", closed_at: null },
+  ],
   academy_years: [
     { year_enc: "enc:ano2021", state: "approved", decided_at: "2026-11-25T10:00:00+00:00" },
     { year_enc: "enc:ano2023", state: "refused", decided_at: "2026-11-26T10:00:00+00:00" },
@@ -185,7 +189,7 @@ describe("buildOwnDataExport", () => {
 
   it("traz todos os campos, decifrados, com as chaves em português", async () => {
     expect(await build()).toEqual({
-      sobre: { formato: 19, geradoEm: "2026-11-20T01:30:00.000Z", descricao: "Cópia dos seus dados." },
+      sobre: { formato: 20, geradoEm: "2026-11-20T01:30:00.000Z", descricao: "Cópia dos seus dados." },
       conta: { emailDeLogin: "maria@exemplo.org" },
       perfil: {
         nome: "Maria Aparecida",
@@ -219,6 +223,10 @@ describe("buildOwnDataExport", () => {
       ],
       registrosDeMissoes: [
         { equipe: "Equipe 1", evento: "task_refused", feitoPorVoce: true, sobreVoce: true, prazoAnterior: null, prazoNovo: null, motivoDaRecusa: "no_time", em: "2026-11-27T11:00:00+00:00" },
+      ],
+      pedidosDeTrocaDeEquipe: [
+        { deEquipe: "Equipe 1", paraEquipe: null, situacao: "cancelado", pedidoEm: "2026-12-01T10:00:00+00:00", encerradoEm: "2026-12-01T11:00:00+00:00" },
+        { deEquipe: "Equipe 1", paraEquipe: "Equipe 2", situacao: "pendente", pedidoEm: "2026-12-02T10:00:00+00:00", encerradoEm: null },
       ],
       participacaoAnterior: {
         anos: [
@@ -422,6 +430,25 @@ describe("buildOwnDataExport", () => {
     expect(out).toMatchObject({ tarefasDeEquipe: [], missoesSobSuaResponsabilidade: [], registrosDeMissoes: [] });
   });
 
+  it("traz os pedidos de troca de equipe; \"qualquer outra\" vem como equipe nula (#607)", async () => {
+    expect((await build()).pedidosDeTrocaDeEquipe).toEqual([
+      { deEquipe: "Equipe 1", paraEquipe: null, situacao: "cancelado", pedidoEm: "2026-12-01T10:00:00+00:00", encerradoEm: "2026-12-01T11:00:00+00:00" },
+      { deEquipe: "Equipe 1", paraEquipe: "Equipe 2", situacao: "pendente", pedidoEm: "2026-12-02T10:00:00+00:00", encerradoEm: null },
+    ]);
+  });
+
+  it("a situação de cada pedido de troca sai em português (#607)", async () => {
+    const statuses = ["pending", "approved", "moved", "refused", "cancelled", "expired", "closed"];
+    const team_swap_requests = statuses.map((status) => ({ from_team: "Equipe 1", to_team: null, status, created_at: "2026-12-01T10:00:00+00:00", closed_at: null }));
+    const out = await build({ rows: ownDataRowsSchema.parse({ ...rows, team_swap_requests }) });
+    expect(out.pedidosDeTrocaDeEquipe.map((r) => r.situacao)).toEqual(["pendente", "aprovado", "movido", "recusado", "cancelado", "expirado", "encerrado"]);
+  });
+
+  it("export antigo, sem os pedidos de troca de equipe, ainda é aceito (#607)", async () => {
+    const old = Object.fromEntries(Object.entries(rows).filter(([key]) => key !== "team_swap_requests"));
+    expect((await build({ rows: ownDataRowsSchema.parse(old) })).pedidosDeTrocaDeEquipe).toEqual([]);
+  });
+
   it("export antigo, sem a lista de anos, ainda é aceito", async () => {
     const old = Object.fromEntries(Object.entries(rows).filter(([key]) => key !== "academy_years"));
     expect((await build({ rows: old as typeof rows })).participacaoAnterior).toBeNull();
@@ -465,6 +492,7 @@ describe("buildOwnDataExport", () => {
         team_tasks: [],
         team_missions: [],
         team_events: [],
+        team_swap_requests: [],
         memberships: [],
         house_memberships: [],
         questionnaire_consents: [],

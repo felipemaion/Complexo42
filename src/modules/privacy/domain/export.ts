@@ -29,9 +29,20 @@ const activityWords: Readonly<Record<string, string>> = {
 const activityWord = (code: string): string => lookupOwn(activityWords, code) ?? code;
 
 /** Versão do formato do arquivo. Mudou um campo? Suba a versão. */
-export const exportFormatVersion = 19;
+export const exportFormatVersion = 20;
 
 const timestamp = z.string().min(1);
+
+/** A situação do pedido de troca de equipe (#607) em português, para quem lê o arquivo; o que não for conhecido sai como veio. */
+const swapSituations: Readonly<Record<string, string>> = {
+  pending: "pendente",
+  approved: "aprovado",
+  moved: "movido",
+  refused: "recusado",
+  cancelled: "cancelado",
+  expired: "expirado",
+  closed: "encerrado",
+};
 
 /** O que `public.export_own_data()` devolve. */
 export const ownDataRowsSchema = z.object({
@@ -170,6 +181,18 @@ export const ownDataRowsSchema = z.object({
         old_due_on: z.string().nullable(),
         new_due_on: z.string().nullable(),
         created_at: timestamp,
+      }),
+    )
+    .default([]),
+  /** Pedidos de troca de equipe (#607): de onde, para onde (nulo = qualquer outra), situação e datas. */
+  team_swap_requests: z
+    .array(
+      z.object({
+        from_team: z.string(),
+        to_team: z.string().nullable(),
+        status: z.string(),
+        created_at: timestamp,
+        closed_at: timestamp.nullable(),
       }),
     )
     .default([]),
@@ -419,6 +442,18 @@ export type OwnDataExport = {
   }[];
   atividadesCriadas: { titulo: string; prazo: string; situacao: string; criadaEm: string }[];
   registrosDeAtividades: { evento: string; feitoPorVoce: boolean; sobreVoce: boolean; prazoAnterior: string | null; prazoNovo: string | null; em: string }[];
+  /**
+   * Pedidos de troca de equipe (#607); `paraEquipe` nulo é "qualquer outra". `situacao`: pendente, aprovado, movido
+   * (para outra equipe que a pedida), recusado, cancelado, expirado (a janela fechou) ou encerrado (saiu da equipe por
+   * outro caminho).
+   */
+  pedidosDeTrocaDeEquipe: {
+    deEquipe: string;
+    paraEquipe: string | null;
+    situacao: string;
+    pedidoEm: string;
+    encerradoEm: string | null;
+  }[];
   papeis: {
     papel: string;
     unidade: string;
@@ -719,6 +754,13 @@ export async function buildOwnDataExport(input: BuildExportInput): Promise<OwnDa
       prazoAnterior: e.old_due_on,
       prazoNovo: e.new_due_on,
       em: e.created_at,
+    })),
+    pedidosDeTrocaDeEquipe: rows.team_swap_requests.map((r) => ({
+      deEquipe: r.from_team,
+      paraEquipe: r.to_team,
+      situacao: lookupOwn(swapSituations, r.status) ?? r.status,
+      pedidoEm: r.created_at,
+      encerradoEm: r.closed_at,
     })),
     papeis: rows.roles.map((r) => ({
       papel: r.role,
