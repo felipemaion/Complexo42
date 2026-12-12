@@ -945,6 +945,9 @@ begin
     when p_action = 'block' then app.can_block_member(pg_temp.person(p_target))
     when p_action = 'unblock' then app.can_unblock_member(pg_temp.person(p_target))
     when p_action = 'quest_data' then app.can_read_questionnaire_data(pg_temp.person(p_target))
+    when p_action = 'house_list' then exists (
+      select 1 from house_roles as h, lateral public.house_members_in(h.house_key, h.unit_id) as m
+      where h.name = p_actor and m.profile_id = pg_temp.person(p_target))
     when p_action = 'audit_import' then app.can_read_audit('allowlist_imported', null)
     when p_action = 'audit_decision' then
       app.can_read_audit('access_granted', pg_temp.person(p_target))
@@ -1001,6 +1004,40 @@ grant select on fixture_houses to authenticated;
 insert into public.house_members (profile_id, house_key, join_method, accepted_at)
 select id, 'casa-t1', 'self', now() from people where name = 'team_a_mon' and not exists (select 1 from public.house_members h where h.profile_id = people.id and h.left_at is null);
 
+-- Membros da casa (#540, PR 7b): os papéis de casa de cada pessoa, lidos como dono, para `house_list` chamar
+-- `house_members_in` com cada um deles (a função recorta pelo papel da tela).
+create temp table house_roles as
+select p.name, r.house_key, r.unit_id
+from public.role_assignments as r join people as p on p.id = r.profile_id
+where r.role = 'house_coordinator';
+grant select on house_roles to authenticated;
+insert into matrix (actor, action, target, expected) values
+  ('house_mon', 'house_list', 'stu_ah', true),        -- casa 1, equipe A (ABC)
+  ('house_mon', 'house_list', 'stu_bh', true),        -- casa 1, equipe B (ABC)
+  ('house_mon', 'house_list', 'stu_ah2', false),      -- casa 2
+  ('house_mon', 'house_list', 'stu_hpend', false),    -- casa 1 sem aceite
+  ('house_mon', 'house_list', 'stu_ch', false),       -- casa 1 em outra região de SP
+  ('house_mon', 'house_list', 'stu_mh', false),       -- casa 1 em MG
+  ('house_mon', 'house_list', 'stu_h', false),        -- casa 1 sem território
+  ('house_mon', 'house_list', 'stu_a', false),        -- equipe A, outra casa
+  ('house2_mon', 'house_list', 'stu_ah2', true),
+  ('house2_mon', 'house_list', 'stu_ah', false),
+  ('house_sp', 'house_list', 'stu_ah', true),
+  ('house_sp', 'house_list', 'stu_ch', true),
+  ('house_sp', 'house_list', 'stu_mh', false),
+  ('house_nat', 'house_list', 'stu_ah', true),
+  ('house_nat', 'house_list', 'stu_mh', true),
+  ('house_mg', 'house_list', 'stu_mh', true),
+  ('house_mg', 'house_list', 'stu_ah', false),
+  ('house_rev', 'house_list', 'stu_ah', false),       -- papel revogado
+  ('house_wait', 'house_list', 'stu_ah', false),      -- coordenador na espera
+  ('team_a_mon', 'house_list', 'stu_ah', false),      -- monitor não usa a lista da casa
+  ('abc_mgr', 'house_list', 'stu_ah', false),
+  ('sp_mgr', 'house_list', 'stu_ah', false),
+  ('nat_mgr', 'house_list', 'stu_ah', false),
+  ('stu_ah', 'house_list', 'stu_bh', false),
+  ('outsider', 'house_list', 'stu_ah', false);
+
 select plan((select count(*)::int from matrix) + 202);
 
 -- Nenhum id usado nos testes é nulo (#113): toda unidade e toda pessoa citada na matriz
@@ -1011,7 +1048,7 @@ select is_empty(
      union all
      select target from matrix
      where action in ('profile', 'contact', 'contact_social', 'contact_email', 'edit', 'decide',
-                      'block', 'unblock',
+                      'block', 'unblock', 'house_list',
                       'audit_decision', 'audit_house', 'audit_house_other', 'audit_terms')
        and target not in (select name from people)
      union all

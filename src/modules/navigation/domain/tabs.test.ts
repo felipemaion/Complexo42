@@ -41,9 +41,9 @@ describe("hasCoordinationTab", () => {
     for (const kind of ["national", "state", "region", "monitoring"] as const) expect(hasCoordinationTab([scope(kind)])).toBe(true);
   });
 
-  it("sem papel, ou só com papel que ainda não tem tela (coordenador de casa), a aba some", () => {
+  it("sem papel, a aba some; o coordenador de casa tem a aba (PR 7b)", () => {
     expect(hasCoordinationTab([])).toBe(false);
-    expect(hasCoordinationTab([scope("house")])).toBe(false);
+    expect(hasCoordinationTab([scope("house")])).toBe(true);
   });
 
   it("falha ao ler os papéis (null) esconde a aba", () => {

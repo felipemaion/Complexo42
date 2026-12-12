@@ -20,3 +20,4 @@ export type { CaseRow, CandidateRow, DelegationRow, ResultRow } from "./server/c
 export { readOwnHouseCard, type OwnHouseCard } from "./server/own-house";
 export { readMemberTotems } from "./server/member-totems";
 export { readMemberHouses } from "./server/member-houses";
+export { readHouseMembers, type HouseMember } from "./server/house-members";
