@@ -1,5 +1,5 @@
 // Publicar, arquivar e listar novidades (#307), com o cliente da sessão (R14). Só composição: quem decide é o banco
-// (`publish_news` e `archive_news` conferem o escopo de gestor, R15). Só o código curto do erro sobe, nunca a mensagem.
+// (`publish_news` e `archive_news` conferem o escopo de gestor e, na de casa, o líder dela; R15, ADR 0022). Só o código curto do erro sobe, nunca a mensagem.
 import "server-only";
 import { z } from "zod";
 import type { HouseClient } from "../types";
@@ -19,13 +19,21 @@ const publishInput = z.strictObject({
   body: z.string().min(1).max(280),
   link: z.string().max(300).nullable(),
   expiresAt: z.string().nullable(),
+  houseKey: z.string().regex(/^[a-z0-9-]{1,40}$/).nullable(),
 });
 
 export async function publishNews(client: HouseClient, input: unknown): Promise<{ ok: true; id: string } | { ok: false; error: NewsAdminError }> {
   const parsed = publishInput.safeParse(input);
   if (!parsed.success) return { ok: false, error: "invalid" };
-  const { unitId, title, body, link, expiresAt } = parsed.data;
-  const { data, error } = await client.rpc("publish_news", { p_unit: unitId, p_title: title, p_body: body, p_link: link, p_expires_at: expiresAt });
+  const { unitId, title, body, link, expiresAt, houseKey } = parsed.data;
+  const { data, error } = await client.rpc("publish_news", {
+    p_unit: unitId,
+    p_title: title,
+    p_body: body,
+    p_link: link,
+    p_expires_at: expiresAt,
+    p_house: houseKey,
+  });
   if (error) return { ok: false, error: errorOf(error) };
   const id = z.uuid().safeParse(data);
   return id.success ? { ok: true, id: id.data } : { ok: false, error: "failed" };
@@ -61,11 +69,49 @@ export async function readNewsUnits(client: HouseClient, userId: string): Promis
     .map(({ id, name }) => ({ id, name }));
 }
 
+const leaderRows = z.array(z.object({ house_key: z.string(), unit: z.object({ id: z.string(), name: z.string(), status: z.string() }) }));
+
+export type HouseLeaderTarget = { unitId: string; unitName: string; houseKey: string };
+
+/**
+ * Onde o líder de casa publica (ADR 0022): a casa dele, na unidade do papel. Só conforto, o banco recusa o resto. Os
+ * próprios papéis, lidos pela RLS de `role_assignments`; só unidades ativas. Falha na leitura: lista vazia.
+ */
+export async function readHouseLeaderTargets(client: HouseClient, userId: string): Promise<HouseLeaderTarget[]> {
+  const { data, error } = await client
+    .from("role_assignments")
+    .select("house_key, unit:units!inner(id,name,status)")
+    .eq("profile_id", userId)
+    .eq("role", "house_coordinator")
+    .is("revoked_at", null);
+  const rows = error ? null : leaderRows.safeParse(data);
+  if (!rows?.success) return [];
+  return rows.data
+    .filter((row) => row.unit.status === "active")
+    .map((row) => ({ unitId: row.unit.id, unitName: row.unit.name, houseKey: row.house_key }));
+}
+
 const newsRows = z.array(
-  z.object({ id: z.string(), unit_id: z.string(), unit_name: z.string(), title: z.string(), published_at: z.string(), expires_at: z.string().nullable() }),
+  z.object({
+    id: z.string(),
+    unit_id: z.string(),
+    unit_name: z.string(),
+    house_key: z.string().nullable(),
+    title: z.string(),
+    published_at: z.string(),
+    expires_at: z.string().nullable(),
+  }),
 );
 
-export type ManagedNews = { id: string; unitId: string; unitName: string; title: string; publishedAt: string; expiresAt: string | null };
+export type ManagedNews = {
+  id: string;
+  unitId: string;
+  unitName: string;
+  houseKey: string | null;
+  title: string;
+  publishedAt: string;
+  expiresAt: string | null;
+};
 
 /**
  * As novidades no ar da unidade do gestor e das de baixo, pelo ESCOPO DE GESTOR (função `list_managed_news` do banco): é o que
@@ -79,6 +125,7 @@ export async function readManagedNews(client: HouseClient): Promise<ManagedNews[
     id: row.id,
     unitId: row.unit_id,
     unitName: row.unit_name,
+    houseKey: row.house_key,
     title: row.title,
     publishedAt: row.published_at,
     expiresAt: row.expires_at,
