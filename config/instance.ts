@@ -749,7 +749,7 @@ export const instance = parseInstanceConfig({
     newTitle: "Adicionar um item",
     titleLabel: "Título",
     linkLabel: "Link",
-    linkHint: "Cole um endereço que comece com https://. Vídeo do YouTube aparece com prévia. O título e o link são vistos por quem vê o seu perfil.",
+    linkHint: "Cole o endereço do site (só https). Vídeo do YouTube ganha prévia. O título e o link são vistos por quem vê o seu perfil.",
     kindLabel: "Tipo",
     kinds: { video: "Vídeo", image: "Arte ou imagem", text: "Texto", other: "Outro" },
     add: "Adicionar",
@@ -761,6 +761,8 @@ export const instance = parseInstanceConfig({
     readFailed: "Não foi possível ler o portfólio agora. Tente de novo.",
     full: "Você já tem 3 itens. Para adicionar outro, remova um.",
     previewTitle: "Prévia do vídeo",
+    loadPreview: "Carregar prévia do YouTube",
+    previewNotice: "O YouTube só recebe dados seus se você carregar.",
     newTab: "abre em outra aba",
     unreadable: "Este link não pode ser mostrado.",
     errors: {

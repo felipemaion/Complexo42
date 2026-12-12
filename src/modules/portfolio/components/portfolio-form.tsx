@@ -58,7 +58,7 @@ export function PortfolioForm({ action, text, full }: Props) {
         </label>
         <label className={label}>
           {text.linkLabel}
-          <input name={PORTFOLIO_FIELDS.url} required type="url" inputMode="url" maxLength={500} defaultValue={draft.url} autoComplete="off" aria-describedby="portfolio-link-hint" className={field} />
+          <input name={PORTFOLIO_FIELDS.url} required type="text" inputMode="url" autoCapitalize="none" spellCheck={false} maxLength={500} defaultValue={draft.url} autoComplete="off" aria-describedby="portfolio-link-hint" className={field} />
         </label>
         <p id="portfolio-link-hint" className="text-base text-ink-muted">
           {text.linkHint}

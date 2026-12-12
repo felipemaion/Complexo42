@@ -2,6 +2,8 @@
 // cabeçalho da requisição (Content-Security-Policy ou o Report-Only) para marcar os próprios scripts e
 // os do next/script. 'strict-dynamic' deixa esses scripts carregarem os que eles mesmos criam.
 // Doc oficial: https://nextjs.org/docs/app/guides/content-security-policy
+import { EMBED_ORIGINS } from "@/lib/embed-origins";
+
 export const CSP_HEADER = "Content-Security-Policy";
 export const CSP_REPORT_ONLY_HEADER = "Content-Security-Policy-Report-Only";
 export const NONCE_HEADER = "x-nonce";
@@ -11,10 +13,6 @@ export const NONCE_HEADER = "x-nonce";
 // página, não só em /entrar: redirect de server action (excluir conta, trocar senha, sessão vencida)
 // chega a /entrar por navegação no cliente, e aí vale a CSP da página onde a pessoa estava.
 const TURNSTILE_ORIGIN = "https://challenges.cloudflare.com";
-
-// Prévia incorporada do portfólio (#70, ADR 0007 §5): só destas origens vira iframe. Lista fechada, sem curinga;
-// Instagram e TikTok ficam de fora até alguém confirmar. O componente da prévia deve usar esta mesma lista.
-export const EMBED_ORIGINS: readonly string[] = ["https://www.youtube-nocookie.com"];
 
 // Login com Google (#465): o GoTrue manda o navegador para cá. Única origem de fora no form-action.
 const GOOGLE_AUTH_ORIGIN = "https://accounts.google.com";

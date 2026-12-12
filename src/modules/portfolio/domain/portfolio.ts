@@ -2,7 +2,7 @@
 // A prévia é só do YouTube: do link sai apenas o id do vídeo, e o endereço do iframe é montado aqui.
 import { z } from "zod";
 import { normalizeSocialLink, socialLinkView } from "@/modules/profiles/domain/social";
-import { EMBED_ORIGINS } from "@/server/csp";
+import { EMBED_ORIGINS } from "@/lib/embed-origins";
 
 export const maxPortfolioItems = 3;
 export const portfolioTitleMaxLength = 80;

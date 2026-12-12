@@ -687,6 +687,8 @@ export const instanceConfigSchema = z.strictObject({
     readFailed: text,
     full: text,
     previewTitle: text,
+    loadPreview: text,
+    previewNotice: text,
     newTab: text,
     unreadable: text,
     kinds: z.strictObject({ video: text, image: text, text: text, other: text }),

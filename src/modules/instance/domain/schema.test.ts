@@ -276,7 +276,7 @@ const valid = {
     queue: { link: "t", title: "t", intro: "t", empty: "t", screenLabel: "t", statusNew: "t", statusHandled: "t", markHandled: "t", markNew: "t", handledNotice: "t", reopenedNotice: "t", updateFailed: "t", noName: "t" },
   },
   portfolio: {
-    title: "t", viewTitle: "t", link: "t", intro: "t", empty: "t", newTitle: "t", titleLabel: "t", linkLabel: "t", linkHint: "t", kindLabel: "t", add: "t", adding: "t", added: "t", remove: "t", removed: "t", removeFailed: "t", readFailed: "t", full: "t", previewTitle: "t", newTab: "t", unreadable: "t",
+    title: "t", viewTitle: "t", link: "t", intro: "t", empty: "t", newTitle: "t", titleLabel: "t", linkLabel: "t", linkHint: "t", kindLabel: "t", add: "t", adding: "t", added: "t", remove: "t", removed: "t", removeFailed: "t", readFailed: "t", full: "t", previewTitle: "t", loadPreview: "t", previewNotice: "t", newTab: "t", unreadable: "t",
     kinds: { video: "t", image: "t", text: "t", other: "t" },
     errors: { title: "t", link: "t", kind: "t", limit: "t", failed: "t" },
   },
