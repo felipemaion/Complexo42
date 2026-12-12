@@ -29,7 +29,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 
 truncate public.badge_images, public.profile_badges, public.badges, public.news, public.questionnaire_data_grants, public.role_assignments, public.unit_members, public.contact_requests, public.house_members,
-  public.team_tasks, public.team_missions, public.unit_coverage, public.units;
+  public.team_tasks, public.team_missions, public.unit_coverage, public.activity_responses, public.activities, public.units;
 
 create function pg_temp.add_unit(p_type text, p_parent text, p_slug text, p_state char(2) default null) returns void language sql as $$
   insert into public.units (type_id, parent_id, slug, name, state_code, path)
@@ -127,6 +127,7 @@ insert into public.profile_photos (profile_id, photo_enc) select person, enc fro
 insert into public.profile_academy_years (profile_id, year_hmac, year_enc, state) select person, repeat(hex, 64), enc, 'pending' from side;
 insert into public.profile_badge_prefs (profile_id, badge_kind, position) select person, 'house', 1 from side;
 insert into public.problem_reports (reporter_id, route, message) select person, '/inicio', 'matriz' from side;
+insert into public.portfolio_items (profile_id, url_enc, kind, title, position) select person, enc, 'video', 'matriz', 1 from side;
 insert into public.skills (name, category) values ('Habilidade da matriz', 'Teste');
 insert into public.profile_skills (profile_id, skill_id) select person, (select id from public.skills where name = 'Habilidade da matriz') from side;
 insert into public.skill_suggestions (profile_id, name) select person, 'Sugestão ' || hex from side;
@@ -145,6 +146,13 @@ insert into public.profile_badges (profile_id, badge_id, seq, reason) select per
 insert into public.team_missions (id, unit_id, title, owner_id, due_on) select row_id, unit, 'Missão', person, current_date from side;
 insert into public.team_tasks (mission_id, unit_id, title, assignee_id, due_on) select row_id, unit, 'Tarefa', person, current_date from side;
 insert into public.team_task_events (unit_id, mission_id, event, subject_id) select unit, row_id, 'mission_created', person from side;
+-- Atividades (#527): a individual, da casa da pessoa, no estado dela, com a resposta e um evento.
+insert into public.activities (id, unit_id, house_key, assignee_id, title, due_on)
+select s.row_id, u.id, 'casa-' || replace(p.name, '_', '-'), s.person, 'Atividade', current_date
+from side as s join people as p on p.id = s.person join public.units as u on u.slug = case p.name when 'aluno' then 'sp' else 'mg' end;
+insert into public.activity_responses (activity_id, profile_id, status) select row_id, person, 'doing' from side;
+insert into public.activity_events (activity_id, unit_id, event, subject_id)
+select a.id, a.unit_id, 'activity_created', a.assignee_id from public.activities as a;
 insert into public.member_map_counts (counted_on, unit_id, area_kind, area_code, people) select current_date, unit, 'municipality', 3550308, 5 from side;
 insert into public.unit_coverage (unit_id, municipality_code)
 select id, case slug when 'reg_a' then 3550308 else 3106200 end from public.units where slug in ('reg_a', 'reg_m');
@@ -235,6 +243,18 @@ insert into declared (tbl, dentro, fora, aluno, porta_voz, lider, coordenacao, d
   ('profile_background', 'profile_id = {aluno}', 'profile_id = {fora}',
     'SIU/', '/', '/', 'S/', 'S/', 'S/S', '/', '/', '/', 'S/', 'S/', 'occupation_enc = occupation_enc',
     '(profile_id) values ({aluno})', '(profile_id) values ({fora})'),
+  -- Atividades (#527): quem recebe lê a própria; publica, cuida ou aprova quem o ADR 0021 §6 diz; nada de escrita direta.
+  ('activities', 'assignee_id = {aluno}', 'assignee_id = {fora}',
+    'S/', '/', '/', 'S/', 'S/', 'S/S', '/', '/', '/', '/', 'S/', null, null, null),
+  ('activity_responses', 'profile_id = {aluno}', 'profile_id = {fora}',
+    'S/', '/', '/', 'S/', 'S/', 'S/S', '/', '/', '/', 'S/', 'S/', null, null, null),
+  ('activity_events', 'subject_id = {aluno}', 'subject_id = {fora}',
+    'S/', '/', '/', 'S/', 'S/', 'S/S', '/', '/', '/', '/', 'S/', null, null, null),
+  -- Portfólio (#70): a pessoa adiciona e apaga o próprio; lê quem vê o perfil pelo escopo, como as habilidades.
+  ('portfolio_items', 'profile_id = {aluno}', 'profile_id = {fora}',
+    'SID/', 'S/', '/', 'S/', 'S/', 'S/S', '/', '/', '/', 'S/', 'S/', 'title = title',
+    $$(profile_id, url_enc, kind, title, position) values ({aluno}, 'v1.AAAAAAAAAAAAAAAA.CCCCCCCCCCCCCCCCCCCCCC', 'video', 't', 2)$$,
+    $$(profile_id, url_enc, kind, title, position) values ({fora}, 'v1.AAAAAAAAAAAAAAAA.CCCCCCCCCCCCCCCCCCCCCC', 'video', 't', 2)$$),
   -- "Reportar problema" (#604): cada um só cria o próprio; ler e tratar é do tech_admin, que não é ator desta matriz
   -- (problem_reports.test.sql).
   ('problem_reports', 'reporter_id = {aluno}', 'reporter_id = {fora}',

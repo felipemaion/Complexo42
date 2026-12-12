@@ -21,7 +21,7 @@ export function parseMyDataStatus(raw: unknown): MyDataStatus | null {
 }
 
 /** Versão do formato do arquivo. Mudou um campo? Suba a versão. */
-export const exportFormatVersion = 17;
+export const exportFormatVersion = 19;
 
 const timestamp = z.string().min(1);
 
@@ -59,6 +59,8 @@ export const ownDataRowsSchema = z.object({
   badge_prefs: z.array(z.object({ badge_kind: z.string(), position: z.number().int(), shown: z.boolean() })).default([]),
   /** "Reportar problema" (#604): o que a própria pessoa escreveu e em que tela. Vazio em export antigo. */
   problem_reports: z.array(z.object({ route: z.string(), message: z.string(), status: z.string(), created_at: timestamp })).default([]),
+  /** Portfólio (#70): o link vem cifrado, com o `id` da linha para o AAD. Vazio em export antigo. */
+  portfolio_items: z.array(z.object({ id: z.string(), url_enc: z.string(), kind: z.enum(["video", "image", "text", "other"]), title: z.string(), created_at: timestamp })).default([]),
   /** Medalhas recebidas (#34), inclusive as revogadas. Vazio em export antigo. */
   badges: z
     .array(
@@ -132,6 +134,33 @@ export const ownDataRowsSchema = z.object({
         old_due_on: z.string().nullable(),
         new_due_on: z.string().nullable(),
         refusal_reason: z.string().nullable(),
+        created_at: timestamp,
+      }),
+    )
+    .default([]),
+  /** Atividades (#527): as que respondeu ou recebeu sozinha, as que publicou e a própria trilha, sem ids de terceiros. */
+  activities: z
+    .array(
+      z.object({
+        title: z.string(),
+        origin: z.enum(["national", "state", "house"]),
+        due_on: z.string(),
+        status: z.string(),
+        refusal_reason: z.string().nullable(),
+        delivered_at: timestamp.nullable(),
+        approved_at: timestamp.nullable(),
+      }),
+    )
+    .default([]),
+  activities_created: z.array(z.object({ title: z.string(), due_on: z.string(), status: z.string(), created_at: timestamp })).default([]),
+  activity_events: z
+    .array(
+      z.object({
+        event: z.string(),
+        actor: z.boolean(),
+        subject: z.boolean(),
+        old_due_on: z.string().nullable(),
+        new_due_on: z.string().nullable(),
         created_at: timestamp,
       }),
     )
@@ -299,6 +328,8 @@ export type OwnDataExport = {
   termosDoQuestionario: { versao: string; aceitoEm: string }[];
   /** "Reportar problema" (#604). */
   relatosDeProblema: { tela: string; mensagem: string; situacao: "novo" | "tratado"; em: string }[];
+  /** Portfólio por links (#70). Link nulo: não foi possível decifrar. */
+  portfolio: { titulo: string; tipo: "video" | "arte" | "texto" | "outro"; link: string | null; em: string }[];
   medalhasDoPerfil: { tipo: string; posicao: number; aparece: boolean }[];
   medalhasRecebidas: {
     medalha: string;
@@ -369,6 +400,17 @@ export type OwnDataExport = {
     motivoDaRecusa: string | null;
     em: string;
   }[];
+  atividades: {
+    titulo: string;
+    origem: "nacional" | "estadual" | "casa";
+    prazo: string;
+    situacao: string;
+    motivoDaRecusa: string | null;
+    entregueEm: string | null;
+    aprovadaEm: string | null;
+  }[];
+  atividadesCriadas: { titulo: string; prazo: string; situacao: string; criadaEm: string }[];
+  registrosDeAtividades: { evento: string; feitoPorVoce: boolean; sobreVoce: boolean; prazoAnterior: string | null; prazoNovo: string | null; em: string }[];
   papeis: {
     papel: string;
     unidade: string;
@@ -431,10 +473,10 @@ const axisScoresJson = z.strictObject({
  */
 export async function buildOwnDataExport(input: BuildExportInput): Promise<OwnDataExport> {
   const { rows, userId: rowId, decrypt } = input;
-  const open = async (value: string | null | undefined, table: string, column: string) => {
+  const open = async (value: string | null | undefined, table: string, column: string, row = rowId) => {
     if (value === null || value === undefined) return null;
     try {
-      return await decrypt(value, { table, column, rowId });
+      return await decrypt(value, { table, column, rowId: row });
     } catch (error) {
       input.onDecryptError?.(column, error);
       return null;
@@ -511,6 +553,13 @@ export async function buildOwnDataExport(input: BuildExportInput): Promise<OwnDa
     }
   } else if (c) {
     links = [];
+  }
+
+  const kinds = { video: "video", image: "arte", text: "texto", other: "outro" } as const;
+  const portfolio: OwnDataExport["portfolio"] = [];
+  for (const row of rows.portfolio_items) {
+    const link = await open(row.url_enc, "portfolio_items", "url_enc", row.id);
+    portfolio.push({ titulo: row.title, tipo: kinds[row.kind], link, em: row.created_at });
   }
 
   return {
@@ -599,6 +648,7 @@ export async function buildOwnDataExport(input: BuildExportInput): Promise<OwnDa
       situacao: r.status === "handled" ? "tratado" : "novo",
       em: r.created_at,
     })),
+    portfolio,
     medalhasDoPerfil: rows.badge_prefs.map((b) => ({ tipo: b.badge_kind, posicao: b.position, aparece: b.shown })),
     medalhasRecebidas: rows.badges.map((b) => ({
       medalha: b.name,
@@ -642,6 +692,24 @@ export async function buildOwnDataExport(input: BuildExportInput): Promise<OwnDa
       prazoAnterior: e.old_due_on,
       prazoNovo: e.new_due_on,
       motivoDaRecusa: e.refusal_reason,
+      em: e.created_at,
+    })),
+    atividades: rows.activities.map((a) => ({
+      titulo: a.title,
+      origem: ({ national: "nacional", state: "estadual", house: "casa" } as const)[a.origin],
+      prazo: a.due_on,
+      situacao: a.status,
+      motivoDaRecusa: a.refusal_reason,
+      entregueEm: a.delivered_at,
+      aprovadaEm: a.approved_at,
+    })),
+    atividadesCriadas: rows.activities_created.map((a) => ({ titulo: a.title, prazo: a.due_on, situacao: a.status, criadaEm: a.created_at })),
+    registrosDeAtividades: rows.activity_events.map((e) => ({
+      evento: e.event,
+      feitoPorVoce: e.actor,
+      sobreVoce: e.subject,
+      prazoAnterior: e.old_due_on,
+      prazoNovo: e.new_due_on,
       em: e.created_at,
     })),
     papeis: rows.roles.map((r) => ({

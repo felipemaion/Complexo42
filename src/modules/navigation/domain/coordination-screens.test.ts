@@ -64,8 +64,8 @@ describe("screenAt", () => {
 
 describe("screenCommands", () => {
   it("casa: a busca por habilidade e coorte e os membros, mesmo com delegação ou com a permissão nacional", () => {
-    expect(screenCommands(house, { questionnaireNational: false })).toEqual(["peopleSearch", "houseMembers"]);
-    expect(screenCommands({ ...house, hasQuestionnaireDelegation: true }, { questionnaireNational: true })).toEqual(["peopleSearch", "houseMembers"]);
+    expect(screenCommands(house, { questionnaireNational: false })).toEqual(["peopleSearch", "houseMembers", "activities"]);
+    expect(screenCommands({ ...house, hasQuestionnaireDelegation: true }, { questionnaireNational: true })).toEqual(["peopleSearch", "houseMembers", "activities"]);
   });
 
   it("monitoria: só equipes, medalhas e o mapa, mesmo com delegação ou com a permissão nacional", () => {
@@ -77,8 +77,15 @@ describe("screenCommands", () => {
     expect(screenCommands(region, { questionnaireNational: false })).toEqual(MANAGER);
   });
 
+  // O gestor regional não publica nem aprova atividades (ADR 0021): o link levaria a um 404.
+  it("região sem activities; estado e nacional com", () => {
+    expect(screenCommands(region, { questionnaireNational: false })).not.toContain("activities");
+    expect(screenCommands(sp, { questionnaireNational: false })).toContain("activities");
+    expect(screenCommands(national, { questionnaireNational: false })).toContain("activities");
+  });
+
   it("estadual: os de todo gestor e as regiões do estado", () => {
-    expect(screenCommands(sp, { questionnaireNational: false })).toEqual(["waitlist", "memberBlock", "roles", "regions", ...MANAGER.slice(3)]);
+    expect(screenCommands(sp, { questionnaireNational: false })).toEqual(["waitlist", "memberBlock", "roles", "regions", ...MANAGER.slice(3), "activities"]);
   });
 
   it("delegação do questionário: resultados e fila na tela do papel delegado, nunca delegar nem a janela", () => {

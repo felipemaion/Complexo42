@@ -166,6 +166,7 @@ test.describe("coordenação por escopo com o Supabase local", () => {
     await expect(heading(page)).toHaveText(`Incubadora regional · ${region.name}`);
     await expect(page.getByRole("main").getByRole("link", { name: "Equipes", exact: true })).toBeVisible();
     await expect(commands(page).filter({ hasText: "Regiões do estado" })).toHaveCount(0);
+    await expect(commands(page).filter({ hasText: "Publicar e acompanhar atividades" })).toHaveCount(0);
     expect((await page.goto("/coordenacao/estadual/sp"))?.status()).toBe(404);
   });
 
@@ -237,7 +238,7 @@ test.describe("coordenação por escopo com o Supabase local", () => {
     await page.getByRole("navigation", { name: "Áreas" }).getByRole("link", { name: "Coordenação" }).click();
     await expect(page).toHaveURL(`${baseURL}${screen}`);
     await expect(heading(page)).toHaveText(/^Coordenação da casa · Esparta · /);
-    await expect(commands(page)).toHaveText(["Buscar pessoas", "Membros da casa"]);
+    await expect(commands(page)).toHaveText(["Buscar pessoas", "Membros da casa", "Publicar e acompanhar atividades"]);
     await expectAccessible(page, "tela da casa");
 
     await commands(page).filter({ hasText: "Membros da casa" }).click();
