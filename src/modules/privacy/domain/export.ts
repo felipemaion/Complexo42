@@ -21,7 +21,7 @@ export function parseMyDataStatus(raw: unknown): MyDataStatus | null {
 }
 
 /** Versão do formato do arquivo. Mudou um campo? Suba a versão. */
-export const exportFormatVersion = 18;
+export const exportFormatVersion = 19;
 
 const timestamp = z.string().min(1);
 
@@ -134,6 +134,33 @@ export const ownDataRowsSchema = z.object({
         old_due_on: z.string().nullable(),
         new_due_on: z.string().nullable(),
         refusal_reason: z.string().nullable(),
+        created_at: timestamp,
+      }),
+    )
+    .default([]),
+  /** Atividades (#527): as que respondeu ou recebeu sozinha, as que publicou e a própria trilha, sem ids de terceiros. */
+  activities: z
+    .array(
+      z.object({
+        title: z.string(),
+        origin: z.enum(["national", "state", "house"]),
+        due_on: z.string(),
+        status: z.string(),
+        refusal_reason: z.string().nullable(),
+        delivered_at: timestamp.nullable(),
+        approved_at: timestamp.nullable(),
+      }),
+    )
+    .default([]),
+  activities_created: z.array(z.object({ title: z.string(), due_on: z.string(), status: z.string(), created_at: timestamp })).default([]),
+  activity_events: z
+    .array(
+      z.object({
+        event: z.string(),
+        actor: z.boolean(),
+        subject: z.boolean(),
+        old_due_on: z.string().nullable(),
+        new_due_on: z.string().nullable(),
         created_at: timestamp,
       }),
     )
@@ -373,6 +400,17 @@ export type OwnDataExport = {
     motivoDaRecusa: string | null;
     em: string;
   }[];
+  atividades: {
+    titulo: string;
+    origem: "nacional" | "estadual" | "casa";
+    prazo: string;
+    situacao: string;
+    motivoDaRecusa: string | null;
+    entregueEm: string | null;
+    aprovadaEm: string | null;
+  }[];
+  atividadesCriadas: { titulo: string; prazo: string; situacao: string; criadaEm: string }[];
+  registrosDeAtividades: { evento: string; feitoPorVoce: boolean; sobreVoce: boolean; prazoAnterior: string | null; prazoNovo: string | null; em: string }[];
   papeis: {
     papel: string;
     unidade: string;
@@ -654,6 +692,24 @@ export async function buildOwnDataExport(input: BuildExportInput): Promise<OwnDa
       prazoAnterior: e.old_due_on,
       prazoNovo: e.new_due_on,
       motivoDaRecusa: e.refusal_reason,
+      em: e.created_at,
+    })),
+    atividades: rows.activities.map((a) => ({
+      titulo: a.title,
+      origem: ({ national: "nacional", state: "estadual", house: "casa" } as const)[a.origin],
+      prazo: a.due_on,
+      situacao: a.status,
+      motivoDaRecusa: a.refusal_reason,
+      entregueEm: a.delivered_at,
+      aprovadaEm: a.approved_at,
+    })),
+    atividadesCriadas: rows.activities_created.map((a) => ({ titulo: a.title, prazo: a.due_on, situacao: a.status, criadaEm: a.created_at })),
+    registrosDeAtividades: rows.activity_events.map((e) => ({
+      evento: e.event,
+      feitoPorVoce: e.actor,
+      sobreVoce: e.subject,
+      prazoAnterior: e.old_due_on,
+      prazoNovo: e.new_due_on,
       em: e.created_at,
     })),
     papeis: rows.roles.map((r) => ({

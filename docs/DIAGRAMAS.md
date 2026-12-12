@@ -657,6 +657,59 @@ erDiagram
     profiles |o--o{ team_tasks : "responsável"
 ```
 
+Atividades da Nacional, do estado e da casa (ADR 0021): mesma regra de escrita; `activity_events` sem FK e só inserção.
+
+```mermaid
+erDiagram
+    activities {
+        uuid id PK
+        uuid unit_id FK "alvo: raiz, estado ou unidade do líder"
+        text house_key FK "só na da casa"
+        uuid assignee_id FK "atividade para uma pessoa só"
+        text title "3 a 120, texto puro"
+        text description "até 500"
+        date due_on
+        text status "open, closed ou cancelled"
+        uuid created_by FK
+        timestamptz created_at
+        timestamptz closed_at
+    }
+    activity_responses {
+        uuid activity_id PK
+        uuid profile_id PK
+        text status "doing, delivered, approved ou refused"
+        text refusal_reason "lista fechada"
+        timestamptz delivered_at
+        uuid approved_by FK
+        timestamptz approved_at
+        timestamptz updated_at
+    }
+    activity_events {
+        bigint id PK "append-only: sem UPDATE nem DELETE"
+        uuid activity_id
+        uuid unit_id
+        text event
+        uuid actor_id
+        uuid subject_id
+        date old_due_on
+        date new_due_on
+        timestamptz created_at
+    }
+    units {
+        uuid id PK
+    }
+    profiles {
+        uuid id PK
+    }
+    houses {
+        text key PK
+    }
+    units ||--o{ activities : "alvo"
+    houses |o--o{ activities : "da casa"
+    activities ||--o{ activity_responses : "respostas"
+    profiles ||--o{ activity_responses : "responde"
+```
+
 ### 5.7 Medalhas (#34)
 
 Escrita só por `create_badge`, `set_badge_image`, `grant_badge`, `revoke_badge` e, na automática, `complete_team_mission`.
