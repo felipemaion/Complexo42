@@ -7,7 +7,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 
-truncate public.badge_images, public.profile_badges, public.badges, public.news, public.questionnaire_data_grants, public.role_assignments, public.unit_members, public.house_members, public.team_tasks, public.team_missions, public.unit_coverage, public.contact_requests, public.team_swap_requests, public.activity_responses, public.activities, public.units;
+truncate public.badge_images, public.profile_badges, public.badges, public.news_reads, public.news, public.questionnaire_data_grants, public.role_assignments, public.unit_members, public.house_members, public.team_tasks, public.team_missions, public.unit_coverage, public.contact_requests, public.team_swap_requests, public.activity_responses, public.activities, public.units;
 
 -- ---------------------------------------------------------------------------------------
 -- Árvore
@@ -1050,7 +1050,7 @@ insert into matrix (actor, action, target, expected) values
   ('stu_ah', 'house_list', 'stu_bh', false),
   ('outsider', 'house_list', 'stu_ah', false);
 
-select plan((select count(*)::int from matrix) + 216);
+select plan((select count(*)::int from matrix) + 221);
 
 -- Nenhum id usado nos testes é nulo (#113): toda unidade e toda pessoa citada na matriz
 -- existe nas tabelas lidas como dono, e as 10 unidades da árvore foram capturadas.
@@ -2251,6 +2251,25 @@ select is((select count(*)::int from public.team_swaps_to_decide()), 0, 'gestor 
 select throws_ok(
   format('select public.decide_team_swap(%L, %L)', (select id from swap_req), 'refuse'),
   'PT422', 'team_swap_unavailable', 'nem decide (fora do escopo, resposta neutra)');
+reset role;
+
+-- Novidades (#307, ADR 0022): o gestor publica no próprio escopo; fora dele, ninguém arquiva, publica como casa nem marca
+-- como lida o que não vê.
+set local role authenticated;
+select pg_temp.login('abc_mgr');
+select lives_ok($$ select public.publish_news(pg_temp.unit('abc'), 'Aviso do ABC', 'Texto curto.') $$, 'o gestor do ABC publica no ABC');
+reset role;
+create temp table abc_news as select id from public.news where title = 'Aviso do ABC';
+grant select on abc_news to authenticated;
+set local role authenticated;
+select pg_temp.login('mg_mgr');
+select throws_ok(format('select public.archive_news(%L)', (select id from abc_news)), '42501', null,
+  'gestor de outro estado NÃO arquiva a novidade do ABC');
+select throws_ok($$ select public.publish_news(pg_temp.unit('mg'), 'Da casa', 'Texto.', null, null, 'atenas') $$, '42501', null,
+  'gestor NÃO publica como casa (só o líder dela)');
+select throws_ok(format('select public.mark_news_read(%L)', (select id from abc_news)), 'PT422', 'news_unavailable',
+  'nem marca como lida o que não vê');
+select is((select count(*)::int from public.news_reads), 0, 'e não vê leitura de ninguém');
 reset role;
 
 select * from finish();

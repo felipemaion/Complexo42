@@ -36,6 +36,7 @@ insert into declared values
   ('houses', '', 'S'),
   ('municipalities', '', 'S'),
   ('news', '', 's'),
+  ('news_reads', '', 'S'),
   ('portfolio_items', '', 'SiD'),
   ('profile_academy_years', '', 'S'),
   ('profile_background', '', 'Siu'),
