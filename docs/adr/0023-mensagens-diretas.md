@@ -11,7 +11,7 @@ diretas, com estas decisões:
 
 - só texto, com caixa de entrada, lida e não lida, e "lida" para quem enviou;
 - qualquer membro ativo escreve para qualquer membro ativo, e o acha por **busca pelo nome**, que mostra só nome e
-  casa e respeita o bloqueio nos dois sentidos;
+  casa e respeita o bloqueio (quanto, no §2);
 - apagamento automático depois de um prazo;
 - na primeira versão: bloquear pessoa (em silêncio), com a opção **bloquear e denunciar**, denunciar mensagem e limite
   de envio;
@@ -59,7 +59,9 @@ Todas com RLS. Nenhuma grava pela API: só funções `security definer`.
 
 - Busca pelo nome entre **todos os membros ativos**, na tela de nova mensagem. O resultado mostra **só o nome e a
   casa**: nunca contato, foto, região nem equipe.
-- Ficam de fora a própria pessoa, quem ela bloqueou e quem a bloqueou.
+- Ficam de fora a própria pessoa e **quem ela bloqueou**. O filtro vale **num sentido só**: quem foi bloqueado continua
+  achando quem o bloqueou, abre a conversa e envia como sempre, e a mensagem fica escondida (§3). Decisão do
+  orquestrador (2026-12-12): sumir da busca avisaria do bloqueio. O gestor tinha pedido "nos dois sentidos".
 - O nome é cifrado (ADR 0003): o banco devolve (id, nome cifrado), e o servidor decifra e filtra em memória, como na
   busca da coordenação (#420). O termo não vai ao banco. Mínimo de 3 letras, até 20 resultados e 60 buscas por hora
   por pessoa.
@@ -268,7 +270,9 @@ O texto entra junto das telas (`config/consent.ts` e `docs/TERMO_CONSENTIMENTO.m
    nova.
 3. Para quem foi bloqueado, as linhas de `conversations`, `conversation_participants` e `messages` e as respostas de
    `send_message`, do limite e do `inbox` são iguais com e sem bloqueio (comparar antes e depois para a mesma pessoa,
-   como no #641). A exceção é a busca, que por decisão deixa de mostrar o par (§2).
+   como no #641).
+   - A busca e o envio de quem foi bloqueado são **idênticos** com e sem o bloqueio: quem bloqueou continua no
+     resultado, a conversa abre e a mensagem é aceita. Só a busca de quem bloqueou muda.
 4. `delete_message_for_both` responde e deixa visível o mesmo com e sem denúncia.
 5. Escondida por bloqueio não conta em "os dois apagaram".
 6. "Bloquear e denunciar" produz para quem foi bloqueado **exatamente o mesmo efeito visível** que o bloqueio simples:
@@ -300,7 +304,8 @@ As telas ficam desligadas por `messages.enabled` até a denúncia existir: cada 
 
 - (+) Dá para falar com alguém sem expor telefone nem e-mail.
 - (−) Qualquer membro acha e escreve para qualquer membro: a defesa é o bloqueio, o limite e a denúncia.
-- (−) **O bloqueio não é totalmente silencioso:** quem foi bloqueado pode notar que a pessoa sumiu da busca.
+- (−) Quem foi bloqueado continua achando e escrevendo para quem o bloqueou, sem que nada chegue: o silêncio do
+  bloqueio vale mais que sumir da busca.
 - (−) **Exceção à regra de exclusão de conta** (`MODELO_DADOS.md`): o texto que a pessoa mandou fica com quem recebeu,
   e pode citá-la.
 - (−) A coordenação não vê nada sem denúncia, e não há filtro automático de conteúdo.
