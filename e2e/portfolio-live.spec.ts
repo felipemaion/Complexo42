@@ -71,11 +71,16 @@ test.describe("portfólio com o Supabase local", () => {
       route.fulfill({ contentType: "text/html; charset=utf-8", body: '<!doctype html><html lang="pt-BR"><title>Vídeo</title><body style="margin:0;display:grid;place-items:center;height:100vh;background:#222;color:#fff;font:16px sans-serif">Prévia do YouTube (simulada no teste)</body></html>' }),
     );
     const page = await context.newPage();
+    page.on("request", (request) => {
+      if (/youtube|youtu\.be|ytimg|googlevideo/i.test(new URL(request.url()).hostname)) videoRequests.push(request.url());
+    });
     await page.goto(`/auth/confirmar?token_hash=${link.hashed_token}&type=${link.verification_type}`);
     await page.getByRole("button", { name: "Entrar" }).click();
     await page.waitForURL((url) => !url.pathname.startsWith("/auth/"));
     return page;
   }
+
+  const videoRequests: string[] = [];
 
   test("a pessoa monta o portfólio; quem vê o perfil pelo escopo vê; os demais não (#70)", async ({ browser }) => {
     const person = await activeMember("membro", "Ana Paula Souza");
@@ -110,14 +115,25 @@ test.describe("portfólio com o Supabase local", () => {
     }
     await expectUsable(page, "2-link-recusado");
 
-    // YouTube ganha prévia, com o endereço montado pelo app (os parâmetros colados não vão junto).
-    await add("Vídeo sobre transporte", `https://youtu.be/${VIDEO}?autoplay=1&list=x`, "Vídeo");
+    // YouTube ganha prévia, com o endereço montado pelo app (os parâmetros colados não vão junto). Colado sem https://.
+    await add("Vídeo sobre transporte", `youtu.be/${VIDEO}?autoplay=1&list=x`, "Vídeo");
     const items = page.getByTestId("portfolio-item");
     await expect(items).toHaveCount(1);
+    // Antes do clique: só o espaço reservado, e nada foi pedido ao YouTube.
+    const load = items.first().getByRole("button", { name: "Carregar prévia do YouTube: Vídeo sobre transporte" });
+    await expect(load).toBeVisible();
+    await expect(page.locator("iframe")).toHaveCount(0);
+    await expect(items.first().getByRole("link")).toHaveAttribute("href", `https://youtu.be/${VIDEO}?autoplay=1&list=x`);
+    await expectUsable(page, "3-previa-antes");
+    expect(videoRequests).toEqual([]);
+    await load.click();
     const frame = items.first().locator("iframe");
+    await expect(frame).toBeFocused();
     await expect(frame).toHaveAttribute("src", `https://www.youtube-nocookie.com/embed/${VIDEO}`);
     await expect(frame).toHaveAttribute("sandbox", "allow-scripts allow-same-origin allow-presentation");
     await expect(page.frameLocator("iframe").getByText("Prévia do YouTube (simulada no teste)")).toBeVisible();
+    expect(videoRequests).toEqual([`https://www.youtube-nocookie.com/embed/${VIDEO}`]);
+    await expectUsable(page, "4-previa-depois");
 
     // Outro site: link comum. Título com HTML aparece como texto.
     await add("Arte da campanha de doação", "https://www.instagram.com/p/exemplo-de-arte", "Arte ou imagem");
@@ -133,7 +149,7 @@ test.describe("portfólio com o Supabase local", () => {
     await expect(page.getByText("Você já tem 3 itens.")).toBeVisible();
     await expect(page.getByRole("status")).toHaveText("Item adicionado.");
     expect(blocked).toEqual([]);
-    await expectUsable(page, "3-cheio");
+    await expectUsable(page, "5-cheio");
 
     // Guardado cifrado: o banco não tem o link em claro.
     const stored = await (await admin(`/rest/v1/portfolio_items?profile_id=eq.${person.id}&select=url_enc`)).json();
@@ -161,11 +177,15 @@ test.describe("portfólio com o Supabase local", () => {
 
     // A gestão do escopo vê no perfil, sem botão de remover.
     const coordination = await openSession(browser, manager.email);
+    videoRequests.length = 0;
     await coordination.goto(`/pessoas/${person.id}`);
     await expect(coordination.getByRole("heading", { name: "Portfólio" })).toBeVisible();
     await expect(coordination.getByTestId("portfolio-item")).toHaveCount(3);
+    await expect(coordination.getByRole("button", { name: /^Carregar prévia do YouTube/ })).toBeVisible();
+    await expect(coordination.locator("iframe")).toHaveCount(0);
+    expect(videoRequests).toEqual([]);
     await expect(coordination.getByRole("button", { name: /^Remover/ })).toHaveCount(0);
-    await expectUsable(coordination, "4-perfil-gestao");
+    await expectUsable(coordination, "6-perfil-gestao");
 
     // Outro membro abre o mesmo perfil e não vê a seção.
     const colleague = await openSession(browser, other.email);

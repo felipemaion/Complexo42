@@ -61,6 +61,8 @@ describe("parsePortfolioItem", () => {
   it.each([
     [{ ...good, link: "javascript:alert(1)" }, "link"],
     [{ ...good, link: "http://exemplo.org/x" }, "link"],
+    [{ ...good, link: "ftp://exemplo.org/x" }, "link"],
+    [{ ...good, link: "data:text/html,oi" }, "link"],
     [{ ...good, titulo: "   " }, "title"],
     [{ ...good, titulo: "a".repeat(portfolioTitleMaxLength + 1) }, "title"],
     [{ ...good, tipo: "outro-tipo" }, "kind"],
