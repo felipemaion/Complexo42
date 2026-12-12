@@ -81,6 +81,7 @@ export {
   readRoleGrantsScreen,
   revokeRoleAssignment,
   type HouseLeaderRow,
+  type HouseLeaderUnit,
   type HouseLeadersScreen,
   type RoleGrantsRow,
   type RoleGrantsScreen,

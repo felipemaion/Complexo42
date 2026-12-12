@@ -181,7 +181,12 @@ export type HouseLeaderRow = { id: string; name: string | null; house: string; u
  * `regional`: só a(s) própria(s) região(ões) do coordenador regional (a tela fala da região); falso para o
  * estadual e o nacional (a tela fala de "território").
  */
-export type HouseLeadersScreen = { units: { id: string; label: string }[]; regional: boolean; leaders: HouseLeaderRow[] };
+/**
+ * `group`: o estado a que a unidade pertence (o próprio, se for um estado), para o seletor agrupar por estado (#540);
+ * nulo na raiz. `short`: o rótulo dentro do grupo (a região sem o estado); nulo no próprio estado ("todo o estado").
+ */
+export type HouseLeaderUnit = { id: string; label: string; group: string | null; short: string | null };
+export type HouseLeadersScreen = { units: HouseLeaderUnit[]; regional: boolean; leaders: HouseLeaderRow[] };
 
 const leaderUnitRows = z.array(
   z.object({ id: z.string(), name: z.string(), path: z.string(), status: z.string(), type: z.object({ key: z.string() }) }),
@@ -230,11 +235,18 @@ export async function readHouseLeadersScreen(client: CoordinationClient, userId:
   const inScope = found.filter((row) => labels.has(row.unit_id));
   const names = await readNames(client, inScope.map((row) => row.profile_id), decrypt);
   // Pelo rótulo (a raiz primeiro): "Minas Gerais" fica junto das regiões dela, e "São Paulo" antes de "Sergipe".
+  const states = all.filter((unit) => unit.type.key === "state");
+  const stateOf = (path: string) => states.find((state) => path === state.path || path.startsWith(`${state.path}.`));
   const options = offered
-    .map((unit) => ({ id: unit.id, label: labels.get(unit.id) ?? unit.name, root: unit.type === "national" }))
+    .map((unit) => {
+      const label = labels.get(unit.id) ?? unit.name;
+      const state = stateOf(unit.path);
+      const short = !state || state.id === unit.id ? null : unitTrail(known, unit.path).split(" › ").slice(1).join(" › ") || unit.name;
+      return { id: unit.id, label, group: state?.name ?? null, short, root: unit.type === "national" };
+    })
     .toSorted((a, b) => Number(b.root) - Number(a.root) || a.label.localeCompare(b.label, "pt-BR"));
   return {
-    units: options.map(({ id, label }) => ({ id, label })),
+    units: options.map(({ id, label, group, short }) => ({ id, label, group, short })),
     regional: offered.every((unit) => unit.type === "region" && managerPaths.includes(unit.path)),
     leaders: inScope.map((row) => ({
       id: row.id,
