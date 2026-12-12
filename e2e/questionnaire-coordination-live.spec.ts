@@ -373,7 +373,11 @@ test("a coordenação nacional cria, inicia, fecha e reabre um ciclo; tudo fica 
 
   // Cancelar fecha a explicação sem mudar nada; depois, reabrir de verdade.
   await page.getByTestId("cycle-closed").getByText("Reabrir ciclo", { exact: true }).click();
+  // Aberta a explicação, o botão que a abriu some (sem foco invisível) e o foco vai para o texto.
+  await expect(page.getByTestId("cycle-closed").getByText("Reabrir ciclo", { exact: true })).toBeHidden();
+  await expect(page.getByTestId("cycle-closed").locator("[data-focus-on-open]")).toBeFocused();
   await page.getByTestId("cycle-closed").getByRole("button", { name: "Cancelar" }).click();
+  await expect(page.getByTestId("cycle-closed").getByText("Reabrir ciclo", { exact: true })).toBeFocused();
   await expect(page.getByTestId("cycle-closed").getByRole("button", { name: /^Sim, reabrir o ciclo \d+$/ })).toBeHidden();
   await page.getByTestId("cycle-closed").getByText("Reabrir ciclo", { exact: true }).click();
   await page.getByTestId("cycle-closed").getByRole("button", { name: /^Sim, reabrir o ciclo \d+$/ }).click();
