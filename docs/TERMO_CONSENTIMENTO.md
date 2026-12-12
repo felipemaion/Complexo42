@@ -31,7 +31,7 @@
 (controladora). Para qualquer dúvida ou pedido sobre seus dados, fale com [NOME E E-MAIL DO
 ENCARREGADO]. **[jurídico: definir controladora e encarregado]**
 
-**Para que usamos:** para organizar quem concluiu a formação em casas, equipes e
+**Para que usamos:** para organizar quem fez a Academia em casas, equipes e
 atividades; para a coordenação encontrar pessoas por habilidade e região; e para acompanhar as
 missões e o desempenho de cada um. Não vendemos nem cedemos seus dados a ninguém.
 
