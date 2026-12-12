@@ -914,6 +914,17 @@ texto livre: é a trilha de auditoria e a evidência de medalha. O membro comum 
 Escrita só por funções; quem vê, cria, atribui, recusa, entrega e aprova está no ADR 0019 §7. O líder
 (`unit_members.member_role = 'lead'`) passa a mandar nas tarefas da própria equipe, sem virar papel.
 
+### Atividades e proposta de tarefa (ADR 0021; banco em `20261212180000`, sem telas)
+Atividade é a tarefa da Nacional, do estado ou da casa; não é a tarefa de equipe nem a missão do catálogo.
+`activities`: `id`, `unit_id` (alvo: raiz, estado ou a unidade do líder de casa), `house_key` null (só na da casa),
+`assignee_id` null (atividade para uma pessoa só), `title` (3 a 120), `description` null (≤ 500), `due_on`, `status`
+(`open`, `closed`, `cancelled`), `created_by`, `created_at`, `closed_at`.
+`activity_responses`: (`activity_id`, `profile_id`), `status` (`doing`, `delivered`, `approved`, `refused`),
+`refusal_reason` null (lista fechada), `delivered_at`, `approved_by`, `approved_at`, `updated_at`. Sem linha = a fazer.
+`activity_events`: `id`, `activity_id`, `unit_id`, `event`, `actor_id` e `subject_id` (uuid soltos), `old_due_on`,
+`new_due_on`, `created_at`. **Só INSERT**, sem texto livre.
+Proposta: `team_tasks.status` ganha `proposed`. Quem publica, aprova e lê está no ADR 0021 §2 e §6.
+
 ### `badges`, `badge_images` e `profile_badges` (#34, #503, ADR 0006 §8 e ADR 0007 §3)
 `badges` (catálogo): `id`, `scope_unit_id`, `created_by` (nulo se a conta saiu), `name` (2 a 60,
 único na unidade sem diferença de caixa), `description` (até 300), `rule_type` (`manual`, `event`, `worked_with`, `milestone`, `attendance`, `mission_completed`,
