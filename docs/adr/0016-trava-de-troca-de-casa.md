@@ -45,6 +45,9 @@ datas). A janela que estava aberta virou "aberta"; a fechada virou automático, 
 continua fechada. Só a coordenação nacional (gestor da raiz) mexe nos ciclos e nas janelas, e cada
 mudança vai para o `audit_log` (`cycle_*`, `cycle_window_set`); os eventos antigos `house_window_opened` e
 `house_window_closed` ficam no histórico. Detalhes em docs/MODELO_DADOS.md.
+A tela é `/coordenacao/ciclos` (só a nacional): o ciclo em andamento, o próximo e o último fechado,
+com as datas previstas e as datas das janelas automáticas, e o modo de cada janela. Fechar e reabrir pedem
+confirmação, com o que vai acontecer escrito antes. O endereço antigo `/coordenacao/casas/janela` leva a ela.
 `accept_house` recusa a troca de quem já tem casa aceita com a janela de troca fechada (`C7605`; `C7604` se a
 casa mudou no meio da troca); a primeira escolha é livre. Saíram `house_members.locked_until`, o
 gatilho, o `C7603` e os avisos de 4 meses (nenhuma data na tela). `coordination_set_house` passou a

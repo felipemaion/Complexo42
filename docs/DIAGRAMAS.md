@@ -96,7 +96,7 @@ flowchart LR
     AL["Importar a lista de autorizados<br/>can_import_allowlist"]
     HM["Encerrar vínculo de casa<br/>can_manage_house_member"]
   end
-  M -->|"só o próprio"| PF
+  M -->|"o próprio; dos demais, o perfil público (conforme #305)"| PF
   M -->|"o próprio; colega só se autorizou"| CT
   M -->|"a sua cadeia até a raiz"| UN
   MO -->|"unidade e abaixo"| PF
@@ -125,7 +125,7 @@ Resumo em tabela (o que as funções permitem hoje):
 
 | Papel | Perfil | Contato | Auditoria | Concede papéis |
 |---|---|---|---|---|
-| Membro | o próprio | o próprio; colegas se ele autorizou (equipe; casa há 7 dias no mesmo território, ADR 0010) | os próprios eventos de casa | não |
+| Membro | o próprio; dos demais, o perfil público (conforme #305) | o próprio; colegas se ele autorizou (equipe; casa há 7 dias no mesmo território, ADR 0010) | os próprios eventos de casa | não |
 | Monitor | escopo | escopo | não | não |
 | Porta-voz | escopo | **não** | não | não |
 | Manager | escopo | escopo | membros do escopo | monitor, manager, porta-voz e coordenador de casa, abaixo |
@@ -313,6 +313,15 @@ erDiagram
         timestamptz handled_at
         uuid handled_by FK
     }
+    portfolio_items {
+        uuid id PK
+        uuid profile_id FK
+        text url_enc "link cifrado"
+        text kind "video, image, text ou other"
+        text title "até 80"
+        smallint position "1 a 3"
+        timestamptz created_at
+    }
     profiles ||--o| access_waitlist_hmac : "espera"
     profiles |o--o{ access_allowlist : "adicionou"
     profiles ||--o| profile_contacts : "contato"
@@ -327,6 +336,7 @@ erDiagram
     profiles ||--o{ skill_suggestions : "sugere"
     profiles ||--o{ profile_badge_prefs : "escolhe medalhas"
     profiles ||--o{ problem_reports : "relata problema"
+    profiles ||--o{ portfolio_items : "mostra trabalhos"
     skills ||--o{ profile_skills : "usada em"
 ```
 
@@ -710,8 +720,6 @@ erDiagram
 
 ## O que ainda não existe
 
-- Colegas verem o perfil uns dos outros: hoje não veem; decisão de produto na pergunta 80 de
-  [`PERGUNTAS_STAKEHOLDER.md`](PERGUNTAS_STAKEHOLDER.md).
 - Núcleos, cargos internos, reuniões e presença: só o ADR 0013 (aceito), nas issues #168 a
   #170, bloqueadas por missões e pontos; pendem só as perguntas 91 a 93 (padrão conservador).
 - Porta-voz do ciclo e avaliação (dupla): sem código ainda, nas issues #69 e #72. O painel da casa

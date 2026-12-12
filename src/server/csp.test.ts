@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { buildCsp, CSP_HEADER, CSP_REPORT_ONLY_HEADER, cspHeaderName, EMBED_ORIGINS, newNonce } from "./csp";
+import { buildCsp, CSP_HEADER, CSP_REPORT_ONLY_HEADER, cspHeaderName, newNonce } from "./csp";
+import { EMBED_ORIGINS } from "@/lib/embed-origins";
 
 // Contrato da CSP (#152): o que o proxy manda em toda página.
 const directives = (csp: string) =>

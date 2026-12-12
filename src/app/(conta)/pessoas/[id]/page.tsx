@@ -5,6 +5,8 @@ import { readProfileBadges } from "@/modules/badges";
 import { MedalCard } from "@/modules/badges/components/medal-card";
 import { sessionHouseClient } from "@/modules/houses";
 import { ContactButtons, ContactRequestCard, parseRequestSentOutcome, photoUrl, readContactAccess, readContactRequestState, requestCardView } from "@/modules/profiles";
+import { listPortfolio, type PortfolioClient } from "@/modules/portfolio";
+import { PortfolioList } from "@/modules/portfolio/components/portfolio-list";
 import { readPublicProfile } from "@/modules/public-profile";
 import { readPersonSkills, SkillChips } from "@/modules/skills";
 import { requireUserClient } from "@/server/auth/session";
@@ -32,6 +34,8 @@ export default async function PublicProfilePage({ params, searchParams }: Readon
   // Habilidades (#406): só o que a RLS de `profile_skills` libera (a própria pessoa e a coordenação do escopo).
   // Para os demais volta vazio, e a seção nem aparece: não dá para distinguir "sem habilidade" de "sem permissão".
   const [shown, skills, medals] = await Promise.all([resolveBadges(client, person.id, person.badges), readPersonSkills(client, person.id), readProfileBadges(client, person.id)]);
+  // Portfólio (#70): a mesma regra das habilidades. Quem a RLS não deixa ver recebe vazio, e a seção nem aparece.
+  const portfolio = await listPortfolio(authClient as unknown as PortfolioClient, person.id);
   // Só mostra "ver contato" de OUTRA pessoa e só dos contatos que a regra libera (sem auditar nem ler o valor).
   const access = person.id === user.id ? null : await readContactAccess(authClient, person.id);
   // Pedido de contato (#534): só entre colegas de equipe; o banco diz o estado (recusado aparece como pendente).
@@ -85,6 +89,14 @@ export default async function PublicProfilePage({ params, searchParams }: Readon
             {instance.skills.viewTitle}
           </h2>
           <SkillChips skills={skills} />
+        </section>
+      )}
+      {portfolio && portfolio.length > 0 && (
+        <section className={cardClass()} aria-labelledby="perfil-publico-portfolio">
+          <h2 id="perfil-publico-portfolio" className="text-2xl font-semibold">
+            {instance.portfolio.viewTitle}
+          </h2>
+          <PortfolioList items={portfolio} text={instance.portfolio} />
         </section>
       )}
       <GrantBadge client={client} userId={user.id} profileId={person.id} outcome={medalha} />

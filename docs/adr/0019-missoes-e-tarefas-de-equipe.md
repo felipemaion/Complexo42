@@ -183,7 +183,7 @@ Tudo exige quem chama ativo.
 - **Nomes no quadro:** `public.team_roster(equipe)` devolve a quem vê o trabalho só o id, o nome
   cifrado e a marca de líder dos membros vigentes e de quem aparece nas tarefas e nas missões. Nome
   de membro já é visível a todo membro no perfil público (#305); a função não traz contato,
-  habilidades nem região. A pergunta 80 (colega ver o perfil) não muda.
+  habilidades nem região. O perfil público segue conforme #305.
 - **Contato dos colegas (#29):** a tela da equipe lista os colegas (membros vigentes, menos quem olha,
   líder primeiro), só para quem é membro, com o link do perfil público. O contato não passa pela
   tela da equipe: no perfil, "ver contato" segue o ADR 0010 (`contact_access`/`view_contact`), ou

@@ -89,13 +89,25 @@ jobs:
         run: |
           set -euo pipefail
           repo=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/complexo42
-          docker buildx build --push --provenance=false \
-            --metadata-file /tmp/meta.json \
+          docker buildx build --load --provenance=false \
             --build-arg GIT_SHA="$GITHUB_SHA" \
             --build-arg APP_VERSION="$TAG" \
             -t "$repo:$TAG" .
-          digest=$(jq -r '."containerimage.digest"' /tmp/meta.json)
-          [ -n "$digest" ] && [ "$digest" != null ]
+          # O GHCR já falhou no envio com "unknown blob" e "manifest unknown" (#626): repete só o push, com
+          # espera crescente. A imagem é construída uma vez, e o push reaproveita o que já subiu.
+          for tentativa in 1 2 3; do
+            docker push "$repo:$TAG" | tee "$RUNNER_TEMP/push.log" && break
+            [ "$tentativa" = 3 ] && { echo "ERRO: o push falhou 3 vezes"; exit 1; }
+            echo "push falhou (tentativa $tentativa de 3)"; sleep $((tentativa * 15))
+          done
+          # O digest é o que o registro confirmou neste push (linha "<tag>: digest: sha256:... size: N").
+          digest=$(sed -nE 's/.*: digest: (sha256:[0-9a-f]{64}) size: [0-9]+.*/\1/p' "$RUNNER_TEMP/push.log" | tail -n1)
+          [ -n "$digest" ] || { echo "ERRO: o push não informou o digest"; exit 1; }
+          # Conferência cruzada: o daemon tem de guardar esse mesmo digest para este repositório. Se o texto do
+          # push mudar e o sed pegar outra coisa, falha aqui em vez de implantar o digest errado.
+          locais=$(docker image inspect -f '{{range .RepoDigests}}{{println .}}{{end}}' "$repo:$TAG")
+          grep -qxF "$repo@$digest" <<< "$locais" \
+            || { echo "ERRO: o digest do push ($digest) não confere com os da imagem local: $locais"; exit 1; }
           echo "digest=$digest" >> "$GITHUB_OUTPUT"
           echo "publicado $repo:$TAG ($digest)"
 

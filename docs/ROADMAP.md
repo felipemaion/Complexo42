@@ -9,7 +9,7 @@
 | M1 · Cadastro do aluno | 2026-12-20 | Entrada: termo → questionário das casas (26 perguntas, pesos 1-3-5) → casa (sugestão com escolha livre, comparação 2×2 com média real; troca pela própria pessoa só na janela) → perfil (com formação, atividade profissional e miniatura do rosto). Login por link, Google ou senha opcional, com lista de autorizados; baixar e excluir os próprios dados. |
 | M2 · Busca e painel da coordenação | 2027-01-05 | Papéis por escopo, busca por habilidade, catálogo de habilidades e seeds em volume. |
 | M6 · Piloto e lançamento | a definir | Produção pronta: revisão de segurança, carga, chaves, runbook ensaiado, teste com 10–20 pessoas e go/no-go; abertura do cadastro a definir pela Nacional (previsão entre o fim de janeiro e o início de fevereiro). |
-| M3 · Equipes e turmas | 2027-01-31 | Equipes com histórico, porta-voz, portfólio, ver contato e mapa de calor — prontos antes de março. |
+| M3 · Equipes | 2027-01-31 | Equipes com histórico, porta-voz, portfólio, ver contato e mapa de calor — prontos antes de março. |
 | M4 · Missões e pontos | 2027-02-21 | Catálogo de missões com etapas e pontos, entregas, validação e livro-razão de pontos (ADR 0006). |
 | M5 · Badges, placar e acompanhamento | 2027-03-14 | Badges revogáveis, placar de equipes por escopo e painel de acompanhamento. |
 | M7 · Expansão SP/Brasil | a definir | Coordenação regional com escopo e ampliação da base de municípios. |
@@ -34,7 +34,6 @@
 - #607 Ciclos: cadastro um mês antes e janela de troca de casa e equipe
 - #610 Critério de entrada: ter feito a Academia, sem exigir aprovação
 - #588 Líder de casa: encerrar o vínculo de um membro com a casa
-- #517 Turma é o ano de entrada na Academia, não equipe
 
 Bloqueadas, aguardando a coordenação (ou o gestor, na #612):
 
@@ -83,7 +82,7 @@ Bloqueadas, aguardando a coordenação (ou o gestor, na #612):
 - #88 Runbook de operação e ensaio de migração
 - #89 Go/no-go do lançamento e plano B
 
-## M3 · Equipes e turmas
+## M3 · Equipes
 
 - #56 Identidade da equipe: nome, lema, cores e emblema
 - #70 Portfólio por links

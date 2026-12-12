@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { instance } from "@config/instance";
 import { canReadProblemReports, PROBLEM_REPORTS_PATH, type FeedbackClient } from "@/modules/feedback";
+import { PORTFOLIO_PATH } from "@/modules/portfolio";
 import { DELETE_ACCOUNT_PATH, MY_DATA_PATH, MY_DATA_STATUS_PARAM, parseMyDataStatus } from "@/modules/privacy";
 import { CONTACT_VISIBILITY_PATH } from "@/modules/profiles";
 import { ACCOUNT_PATH, PASSWORD_PATH, PROFILE_PATH } from "@/server/auth/routes";
@@ -27,6 +28,7 @@ export default async function AccountPage({ searchParams }: Props) {
       items: [
         { href: PROFILE_PATH, label: instance.profile.editLink },
         { href: `${ACCOUNT_PATH}/habilidades`, label: instance.skills.homeLink },
+        { href: PORTFOLIO_PATH, label: instance.portfolio.link },
       ],
     },
     { title: text.groups.privacy, items: [{ href: CONTACT_VISIBILITY_PATH, label: instance.contactVisibility.homeLink }] },
