@@ -17,13 +17,13 @@
 | Formação acadêmica (#304): nível mais alto, em **lista fechada** (fundamental, médio, superior incompleto, superior completo, pós-graduação), e "qual?" opcional em texto livre (só em superior e pós). **Opcional.** **Finalidade:** encaixar a pessoa num eixo da casa e achar quem pode ajudar | `profile_background.education_level_enc`, `education_detail_enc` | AES-256-GCM | O dono; a coordenação do escopo (monitor/gestor, `app.can_view_background`). Fora do perfil público: o dono escolher mostrar é a #305 |
 | Atividade profissional (#304): texto livre de 2 a 80 caracteres, separado da formação. **Opcional.** **Finalidade:** idem | `profile_background.occupation_enc` | AES-256-GCM | Idem |
 | Turmas no programa (#397; cada ano é uma turma, #517 e #519): participa, participou ou tem inscrição? Se sim, os **anos** (as turmas listadas em `config/`, de 2020 a 2027, uma por ano), cada um com a **situação** (pendente, aprovado ou recusado). **Opcional.** **Finalidade:** reconhecer a experiência e ajudar a coordenação a achar pessoas por turma e montar equipes | `profile_academy_years.year_enc` (o ano, cifrado) e `year_hmac` (índice cego); `state` em claro | AES-256-GCM no ano | O dono; a coordenação do escopo (`app.can_view_background`); a fila e a decisão, ano a ano, são só da coordenação nacional. Fora do perfil público |
-| WhatsApp | `profile_contacts.whatsapp_enc` + `whatsapp_hmac` | AES-256-GCM + HMAC | Coordenação do escopo, ao clicar em "ver contato" (auditado); equipe e casa só se a pessoa autorizar (ADR 0010) |
-| Redes sociais (máx. 5 URLs https) | `profile_contacts.social_links_enc` | AES-256-GCM | Coordenação do escopo (auditado); equipe e casa só se a pessoa autorizar (ADR 0010) |
+| WhatsApp | `profile_contacts.whatsapp_enc` + `whatsapp_hmac` | AES-256-GCM + HMAC | Coordenação do escopo, ao clicar em "ver contato" (auditado); equipe e casa só se a pessoa autorizar (ADR 0010) ou liberar o pedido do colega (#534) |
+| Redes sociais (máx. 5 URLs https) | `profile_contacts.social_links_enc` | AES-256-GCM | Coordenação do escopo (auditado); equipe e casa só se a pessoa autorizar (ADR 0010) ou liberar o pedido do colega (#534) |
 | Portfólio (máx. 3 links https) | `portfolio_items.url_enc` | AES-256-GCM | Escopo, porta-voz da equipe (ADR 0007 §5) |
 | Totem do questionário (ADR 0014) | `questionnaire_results.totem_enc` | AES-256-GCM | O código do totem (a medalha): todo membro logado, desde 2026-11-28 (#303; até lá, só a coordenação e a própria pessoa em "Baixar meus dados"). As notas e o resto: a pessoa, a coordenação nacional e quem ela delegou (`questionnaire_data_grants`) |
 | Respostas do pedido de análise (ADR 0014) | `house_analysis_requests.answers_enc` | AES-256-GCM (JSON) | A pessoa, a coordenação nacional e quem ela delegou; só com o pedido aberto |
 | Avaliação reservada | `member_evaluations.grade_enc`, `note_enc` | AES-256-GCM | **Só quem avaliou**; gestor por pedido auditado (ADR 0007 §4) [jurídico] |
-| E-mail de login | `auth.users` (Supabase) | Texto puro, gerenciado pelo Supabase | Coordenação do escopo, ao clicar em "ver contato" (auditado); equipe e casa só se a pessoa autorizar (ADR 0010). O dono o vê **mascarado** no cabeçalho (`fu***@g***.com`). Não é exportado em massa |
+| E-mail de login | `auth.users` (Supabase) | Texto puro, gerenciado pelo Supabase | Coordenação do escopo, ao clicar em "ver contato" (auditado); equipe e casa só se a pessoa autorizar (ADR 0010) ou liberar o pedido do colega (#534). O dono o vê **mascarado** no cabeçalho (`fu***@g***.com`). Não é exportado em massa |
 | Lista de autorizados | `access_allowlist.email_hmac` | Só HMAC (sem nome, sem e-mail em claro) | Ninguém; usada só na conferência do primeiro login (ADR 0008 §1) |
 | HMAC de quem espera | `access_waitlist_hmac.email_hmac` | Só HMAC | Ninguém; usado só para a importação liberar quem espera (ADR 0008 §1) |
 
@@ -61,7 +61,8 @@ profiles ───────┼─< unit_members >── units
    │            ├─< team_tasks >── team_missions >── units (equipe; ADR 0019)
    │            └─< profile_badges >── badges
    ├── profile_contacts (1:1, só o titular lê pela tabela: WhatsApp e redes)
-   └── contact_visibility (quem, além da coordenação, vê cada contato; ADR 0010)
+   ├── contact_visibility (quem, além da coordenação, vê cada contato; ADR 0010)
+   └── contact_requests (pedido de contato entre colegas de equipe; #534)
 
 access_allowlist (só HMAC do e-mail; define profiles.access_status, ADR 0008)
 access_waitlist_hmac (1:1 com profiles em waitlisted; só HMAC, para a importação liberar)
@@ -103,18 +104,21 @@ aberto (`unit_members`) e um vínculo de casa aberto (`house_members`), independ
 | `units.path` | tipo | Quem enxerga |
 |---|---|---|
 | `br.sp.abc` | Região (incubadora) | coordenação regional (+ SP + nacional), de qualquer casa |
-| `br.sp.abc.equipe_7` | Equipe | coordenador da equipe e porta-voz do ciclo |
+| `br.sp.abc.equipe_7` | Equipe | coordenador da equipe e porta-voz da equipe |
 
 | Papel `house_coordinator` | Quem enxerga |
 |---|---|
 | casa 1 em `br` | membros ativos da casa 1, com casa aceita, de todo o país |
 | casa 1 em `br.sp` | membros ativos da casa 1 cujo território está em SP |
-| casa 1 em `br.sp.abc` | membros ativos da casa 1 cujo território está no ABC |
+| casa 1 em `br.sp.abc` (região) | como monitor do ABC: todos os do ABC, de qualquer casa, inclusive os contatos (#582) |
+
+**Membros da casa (#540, PR 7b):** `public.house_members_in(casa, unidade)` lista os membros ativos da casa, com vínculo de casa aberto e aceito e vínculo de território na unidade ou abaixo, só para quem tem o papel `house_coordinator` dessa casa **nessa** unidade. Devolve `profile_id`, o nome da unidade do vínculo e `accepted_at`; o nome da pessoa vem por `profile_names`. Nada de contato: ele fica no perfil, pelo ADR 0010.
 
 ### `access_allowlist` (ADR 0008 §1)
 `id`, `email_hmac` (único), `source` (`form`, `academy`, `manual`), `added_by`, `added_at`.
 O primeiro login compara o HMAC do e-mail e define `profiles.access_status`
 (`pending`, `active`, `waitlisted`, `blocked`). Quem está `waitlisted` só lê o próprio perfil.
+A lista importada leva todos que fizeram a Academia, com ou sem aprovação (ADR 0008 §1, #610).
 
 - **Ninguém lê nem grava a tabela pela API** (sem grant). Tudo passa por funções do banco
   (`security definer`), chamadas pelo servidor com o JWT de quem está logado (#26):
@@ -236,10 +240,13 @@ linha vale `none` (só a coordenação). Só o titular lê (RLS) e só ele grava
 
 - **`app.can_view_contact(alvo, tipo)`** permite ao titular; à coordenação do escopo (monitor
   ou manager com papel na unidade do vínculo de território aberto do alvo, ou acima dela; e o
-  coordenador da casa do alvo, dentro do seu território, ADR 0011); e ao colega, se a escolha do
+  coordenador da casa do alvo, dentro do seu território, ADR 0011; o coordenador de casa de uma
+  região conta como monitor dela e vê o de todos da região, ADR 0011 §6); e ao colega, se a escolha do
   alvo para aquele contato deixar: `team` exige vínculo aberto na **mesma equipe**;
-  `team_house`, na mesma equipe ou na **mesma casa no mesmo território** (abaixo). Quem chama e o
-  alvo precisam estar ativos. Porta-voz e admin técnico não entram.
+  `team_house`, na mesma equipe ou na **mesma casa no mesmo território** (abaixo); ou ao colega
+  com **pedido liberado** para aquele tipo (`contact_requests`, abaixo). Quem chama e o
+  alvo precisam estar ativos. Porta-voz e admin técnico não entram. `public.contact_access`
+  responde o mesmo, para os três tipos de uma vez.
 - **"Mesma equipe"** (`app.shares_open_team`): unidade **ativa** de um tipo marcado com
   `unit_types.is_team` (configuração da instância; o seed marca o tipo `team`). Dividir a unidade de entrada do estado, a região ou uma equipe arquivada não faz de
   ninguém colega.
@@ -262,7 +269,39 @@ linha vale `none` (só a coordenação). Só o titular lê (RLS) e só ele grava
   nome cifrado de quem viu. O id de quem viu vem junto porque é o AAD da decifragem; o servidor
   decifra e a tela e o arquivo mostram só o nome. Limite conhecido: quem chama a RPC direto vê
   o id (aceito: a pessoa já tem o direito de saber quem viu). Tela "Quem vê meu contato"
-  (`/perfil/contato`).
+  (`/conta/contato`).
+
+### `contact_requests`: pedido de contato (#534)
+`id`, `requester_id` (quem pede), `owner_id` (o dono do contato), `team_id` (a equipe em comum
+no pedido), `status` (`pending`, `granted`, `refused`, `revoked`), `kinds` (os tipos liberados:
+`whatsapp`, `social`, `email`; vazio fora de `granted`), `created_at`, `decided_at`. Não guarda
+contato nem texto livre: só controla o acesso. Nada é visível por padrão. Convive com
+`contact_visibility`: o `scope` libera para a equipe toda; o pedido, para uma pessoa só.
+- **Pedir** (`public.request_contact(dono, equipe)`): as duas pontas ativas e com vínculo aberto
+  na mesma equipe ativa, e não a si mesmo (senão `PT422`, sem dizer por quê). A tela usa
+  `public.request_contact(dono)`, que pega a equipe aberta de quem pede (só há uma).
+- **Recusa silenciosa** (revisão do #585): todo pedido não liberado **expira 7 dias depois de
+  feito**. Até lá, pedir de novo dá `PT409`, esteja ele pendente, recusado ou revogado; para quem
+  pediu, recusado aparece como pendente. Recusar, ignorar e esperar são iguais para ele. Um
+  liberado por par e equipe (índice); o pendente é único pela função.
+- **Decidir** (`public.decide_contact_request(id, liberar, tipos)`): só o dono, só pendente no
+  prazo (senão `PT409`); liberar exige ao menos um tipo. **Revogar**
+  (`public.revoke_contact_request(id)`): só o dono, só o liberado (o pendente se recusa); o novo
+  pedido segue o prazo do pedido original.
+- **Sair da equipe revoga:** fechar o vínculo de equipe de qualquer das pontas, ou arquivar a
+  equipe, encerra os liberados e os não liberados no prazo (pendentes e recusados, iguais para quem
+  pediu) dela (gatilhos). A regra de leitura também
+  confere o vínculo aberto das duas pontas na equipe do pedido; voltar à equipe não restaura.
+- **Quem lê:** a tabela, só o dono (RLS). Quem pediu vê só `public.contact_request_state(dono)`:
+  `none`, `pending` (no prazo, pendente ou recusado), `granted` (com os tipos) ou `not_granted`
+  (expirado ou revogado), se pode pedir agora e, no revogado ainda no prazo, a partir de quando
+  (`retry_at`, a data do próprio pedido + 7 dias); nunca a data da decisão nem a recusa. A lista do
+  dono recolhe os já liberados num grupo quando há pedido por decidir. Ninguém grava pela
+  API: só as funções acima.
+- **Excluir a conta** apaga os pedidos (FK `cascade` nas duas pontas).
+- **Telas:** no perfil do colega (`/pessoas/[id]`), o cartão "Pedido de contato" (pedir, aguardando,
+  liberado com os tipos, não liberado); em "Quem vê meu contato" (`/conta/contato`), os pedidos
+  recebidos no prazo e os liberados, com liberar (marcando os tipos), recusar e deixar de liberar.
 
 ### `municipalities` e `districts` (referência pública, só leitura)
 `municipalities`: `code` (IBGE, 7 dígitos), `name`, `state_code`, `metro_region` (ex.: `rmsp`).
@@ -362,7 +401,7 @@ servidor chama **antes** de converter: até a imagem pesada ou quebrada consome 
 própria linha; todo membro ativo lê a de perfil ativo (`app.can_view_photo`); ninguém mais. A leitura é só pela
 rota `/foto/<id>` do servidor, com o JWT de quem pede (R14): decifra e devolve `image/webp` com
 `Cache-Control: private, no-store` e `X-Robots-Tag: noindex`; sem permissão responde 404, igual a "sem foto".
-Com `profile.photoEnabled` em `false`, o envio (`/perfil/foto`), a remoção e a leitura (`/foto/<id>`) respondem 404: nada de foto em lugar nenhum. Vai no arquivo de
+Com `profile.photoEnabled` em `false`, o envio (`/conta/dados/foto`), a remoção e a leitura (`/foto/<id>`) respondem 404: nada de foto em lugar nenhum. Vai no arquivo de
 exportação (`foto`, base64) e some com a conta (cascata).
 
 ### `unit_types`, `units` e `unit_members` (ADR 0005)
@@ -370,10 +409,11 @@ exportação (`foto`, base64) e some com a conta (cascata).
 (rótulos configuráveis por instância). A interface lê o rótulo daqui (`readUnitTypeLabels`, módulo `instance`), nunca de texto fixo (R17).
 `units`: `id`, `type_id`, `parent_id`, `slug` (rótulo do nó no `path`: `a-z`, `0-9`, `_`),
 `name`, `path` (ltree, índice GiST, mantido por trigger a partir de `parent_id` e `slug`),
-`state_code` null (marca a unidade que recebe quem se cadastra no estado; única por UF), `municipality_code` null (região), `motto` null (≤ 80), `colors` (2 a 3 hex: a
+`state_code` null (marca a unidade que recebe quem se cadastra no estado; única por UF), `motto` null (≤ 80), `colors` (2 a 3 hex: a
 "bandeira"), `logo_path` null + `logo_status` (`pending`, `approved`, `rejected`),
 `public_links` (redes **da equipe**, até 5 URLs https), `starts_on`/`ends_on` null,
-`status`. Logo só PNG/JPEG/WebP ≤ 512 KB, **nunca SVG** (ADR 0006 §2).
+`status`, `coverage_first_set_at` null (região: quando ganhou a primeira área em `unit_coverage`; gravada por gatilho e
+nunca apagada, #541). Logo só PNG/JPEG/WebP ≤ 512 KB, **nunca SVG** (ADR 0006 §2).
 `unit_members`: `unit_id`, `profile_id`, `member_role` (`lead`, `member`), `joined_at`,
 `left_at` null, `left_reason` null, `ended_by` null. É o vínculo de **território** (estado,
 região, equipe). Mover alguém encerra o vínculo (não apaga): é o **histórico** da pessoa (ADR
@@ -393,9 +433,113 @@ região, equipe). Mover alguém encerra o vínculo (não apaga): é o **históri
   pessoas movidas juntas pelo instante exato. Porta-voz, coordenador de casa, membro e a
   própria pessoa recebem 42501. Tela: `/coordenacao/pessoas/[uuid]/historico`.
 
+### `unit_coverage`: as áreas de cada região (ADR 0020, #528)
+`unit_id` (a região), `municipality_code`, `district_code` null (nulo: o município inteiro), `created_at`. Quem alterou fica no `audit_log`. A coordenação estadual desenha as regiões do estado marcando municípios e distritos.
+Não guarda dado pessoal.
+
+- **Uma área, uma região:** índices únicos parciais, um para o município inteiro e outro para o distrito.
+- **O distrito prevalece** (`app.covering_unit(município, distrito)`): o distrito coberto vence o município.
+  Sem distrito coberto vale o município. Sem nada, a área não tem região e a pessoa fica no estado. Se só
+  parte dos distritos de um município está coberta e a pessoa não escolheu distrito, ela fica no estado.
+- **A região** é uma unidade ativa logo abaixo de um estado, que não é equipe. Ela só cobre áreas da UF desse
+  estado (gatilho). Região com áreas não se arquiva (`PT422 region_has_coverage`), nem com gente (vínculo aberto,
+  `PT409 region_has_members`) ou equipe ativa (`PT409 region_has_teams`): primeiro se movem as pessoas e as equipes.
+  Quem cria é `create_region(estado, nome)`, com a mesma regra de `app.can_set_coverage` (o manager do estado ou o
+  nacional). O nome tem de 2 a 80 caracteres, sem caractere invisível (o NBSP conta como espaço), e não repete o de
+  outra região ativa do estado, comparado sem caixa, acentos e espaços repetidos (`PT409 region_name_taken`). O slug
+  é único no estado. A criação grava `region_created` (`target_id` é a região).
+  A tela é `/coordenacao/regioes`: cria a região e nomeia quem a coordena pelo `grant_role_by_email` (papel `manager`
+  na região). Quem digita o próprio e-mail vê que a nacional faz essa nomeação; para outro e-mail a resposta é neutra.
+  A página da região lista quem já a coordena e marca as áreas com busca (município inteiro ou distritos). A prévia
+  (`p_dry_run`) mostra as equipes que mudam de unidade pelo nome (de → para, `moved_teams`) e, para cada equipe mista,
+  só as decisões que o banco devolve em `targets`; o Salvar vem logo depois. Por último, quantos moram na área
+  (`region_members`, inclusive quem está em equipe): à vista só esta região, o estado e as regiões que perdem área no
+  pedido, mesmo com zero (`losing_units` do resumo, #576); as outras ficam em "Outras regiões", fechado e sem as linhas
+  com zero (#574). Escolher uma decisão refaz a prévia (debounce de 400 ms: escolhas seguidas viram uma chamada).
+  Marcar o município inteiro desmarca os distritos dele, e marcar um distrito tira o município inteiro. Salvar só
+  habilita quando o pedido (áreas e decisões) é o da última prévia bem-sucedida; recusado (PT409, PT422), a tela limpa
+  as decisões, refaz a prévia e avisa que a situação mudou.
+  No estado com mapa desenhado (hoje SP), a página do estado tem o **mapa das regiões** (#541): pincel por região e
+  Apagar, a capital dividida por distrito, zoom e uma lista com busca que muda junto com o mapa. Cada mudança refaz a
+  prévia de `set_state_coverage` com todas as regiões do estado (debounce de 500 ms), com as equipes que mudam pelo
+  nome; Salvar grava tudo numa chamada
+  e Desfazer volta à última gravação. O desenho sai pronto do servidor; o navegador só recebe as cores e o clique.
+  O pedido leva a versão da base que a página leu (`state_coverage_version`, lida antes das áreas). Se outra aba ou
+  pessoa mudou o estado, a prévia ou o Salvar é recusado (`PT409 coverage_stale`), a tela avisa e recarrega a base.
+- **Quem escreve:** só `set_region_coverage(região, municípios[], distritos[])`, que grava a lista inteira
+  da região. A área que estava em outra região do estado passa para esta. Só o `manager` com escopo sobre
+  o estado da região pode chamar, ou seja, o estadual ou o nacional (`app.can_set_coverage`). O coordenador
+  da própria região não redesenha. Cada chamada grava `region_coverage_changed` no `audit_log`, só com ids
+  e contagens (`to_unit_id` e `item_count`, mais um evento com `from_unit_id` por região que perdeu áreas),
+  nunca pessoa ou texto.
+- **Várias regiões de uma vez** (#541, o mapa do estado): `set_state_coverage(estado, regiões, versão, decisões, prévia)`, com
+  `p_regions` = `{região: {municipalities: [], districts: []}}`. Grava a lista de cada região do pedido e realoca uma
+  vez, numa transação só: mesma trava, mesmas regras e mesmo resumo de `set_region_coverage`, mais `regions` (quantas
+  áreas cada região do pedido passa a ter). Cada região tem de ser filha do estado e o chamador tem de poder redesenhá-la
+  (`app.can_set_coverage`). Área em duas regiões do pedido, ou pedido sem região, é recusado (`PT422`). O limite de
+  2000 áreas (`app.coverage_max_areas()`) vale por chamada: em `set_region_coverage`, para a região; em
+  `set_state_coverage`, para a soma das regiões do pedido (`PT422 coverage_area_invalid`). O município inteiro junto
+  com distrito dele na mesma região é recusado nas duas (`PT422 coverage_area_overlap`); em regiões diferentes vale (o
+  distrito prevalece). As regiões do pedido são
+  gravadas em ordem de id. Os eventos `region_coverage_changed` com `from_unit_id` saem da foto de antes da gravação,
+  um por par (região que ganha, região que perde), em ordem de id: a troca de áreas entre duas regiões do pedido
+  registra os dois lados.
+  - **Base velha:** `p_expected_version` é a versão da cobertura do estado (`state_coverage_version(estado)`, um md5 de
+    todas as áreas da UF e de quem as cobre; só o `manager` do estado ou acima a lê). Com a trava tomada, se a versão de
+    agora for outra, a chamada é recusada (`PT409 coverage_stale`), inclusive na prévia. O resumo traz `version`, a da
+    base depois da chamada; a tela a adota só depois de salvar.
+- **RLS:** lê quem coordena a região ou acima (`app.can_manage_unit`). Ninguém grava direto.
+- **Alocação** (gatilho do perfil): ao concluir o perfil e a cada troca de município ou distrito, quem está no estado
+  ou numa região vai para a unidade da sua área (região que cobre, ou o estado), com `member_moved`. Quem está em
+  equipe continua nela, mesmo que a cidade nova seja de outra região (a equipe fica mista).
+- **Mudança de cobertura** (`set_region_coverage` e `set_state_coverage`, com `p_team_decisions` e `p_dry_run`, devolvem um resumo):
+  - **Trava:** uma gravação por estado de cada vez (`pg_advisory_xact_lock`). A lista igual à atual não grava nada.
+  - **Membros:** quem está no estado ou numa região vai para a unidade da sua área (`member_moved`, histórico `moved`).
+  - **Região que nunca teve área** (`coverage_first_set_at` nulo e sem linha em `unit_coverage`; o contrário é
+    `app.region_is_drawn`): não perde nada para o estado. Quem está direto nela e não é coberto fica; a equipe dela só
+    se move se algum integrante for coberto por outra região, e quem não é coberto conta como da própria região (não do
+    estado). Assim, o primeiro Salvar de uma região não esvazia as outras regiões do estado que ainda não têm área. As
+    equipes dessa região aceitam gente do estado inteiro (`app.team_accepts`).
+  - **Região esvaziada** (#541): a que já teve área e ficou sem nenhuma conta como desenhada. Quem está direto nela e
+    não é coberto volta para a unidade do estado, como em qualquer área sem região.
+  - **Equipe regional:** se todos os membros ficam cobertos por outra unidade, a equipe passa para ela (`team_moved`:
+    `target_id` é a equipe; `from_unit_id`/`to_unit_id`, o pai antigo e o novo).
+  - **Equipe que ficaria mista:** pede decisão em `p_team_decisions` (`{equipe: unidade}`), ou a gravação é recusada
+    (`PT409`). A unidade pode ser o estado (a equipe sobe e ninguém sai), a própria região se ela nunca teve área (a
+    equipe fica e ninguém sai) ou uma região do estado (quem não é coberto por ela sai da equipe e vai para a sua área). A equipe que já era mista só aparece no aviso (`decision_required`
+    falso).
+  - **Resumo:** em `set_region_coverage`, `losing_units` (as outras regiões que perdem área no pedido: as do laço que
+    audita a perda em `app.write_region_coverage`, #576); `members_moved` (e, deles, `members_to_state`: quantos voltam para a unidade do estado), `teams_moved`,
+    `moved_teams` (`[{team, from, to}]`, as equipes que mudam de unidade), `mixed_teams` (cada uma com `targets`, as
+    decisões válidas: o estado, a própria região se ela nunca teve área, e as regiões do estado que cobrem algum
+    integrante) e, só na prévia, `region_members` (quantos membros do estado cada região ativa e o próprio estado passam
+    a ter, pela área; quem não é coberto e está numa região que nunca teve área, direto ou em equipe dela, conta para ela).
+  - **Prévia:** com `p_dry_run`, grava as áreas e as equipes, só conta as pessoas que mudam (`app.state_member_moves`,
+    sem gravar os vínculos nem a auditoria delas), devolve o resumo e desfaz. O resumo é o do Salvar, mais
+    `region_members` (#555, #536).
+- **Onde a equipe fica** (ADR 0020 §6): `create_team` usa `app.can_create_team_under` (sob a raiz, só o gestor
+  nacional; sob o estado, só o manager do estado; sob a região, quem a coordena). `add_team_members` usa
+  `app.team_accepts`: a equipe regional só aceita quem a região cobre, a estadual quem é do estado, a nacional todos.
+  Região ainda sem áreas só exige que a pessoa seja do estado da região. A decisão sobre equipe mista só vale para o
+  estado, a própria região (se ela não tem área) ou uma região do mesmo estado que cobre algum integrante. O gatilho do perfil, `add_team_members` e
+  `remove_team_member` tomam a trava compartilhada do estado da pessoa; as duas funções a tomam antes de travar a
+  equipe, na mesma ordem da gravação, para não haver deadlock.
+- **Visibilidade pela área** (ADR 0020 §8): quem está em equipe estadual ou nacional tem uma unidade de área,
+  `app.coverage_region_of(pessoa)` (a região que a cobre, ou o estado). Ela é o segundo caminho de escopo
+  (`app.has_area_scope_over`), ao lado do vínculo aberto, em `can_view_profile`, `visible_people` (e na RLS de
+  `profiles` e nas buscas), `can_view_contact`, `contact_access`, `can_view_background`,
+  `coordinates_house_in_territory` e `academy_cohort_candidates`. As funções em conjunto usam
+  `app.area_of_team_members()`, que só passa por quem está nessas equipes, pelo índice. Na leitura do `audit_log`
+  entra `app.follows_member` (`manages_member` mais a área). As ações não mudam: `manages_member` (bloquear,
+  desbloquear, decidir acesso, conceder papel por e-mail) e `can_manage_house_member` (que usa
+  `app.coordinates_house_by_link`) seguem só pelo vínculo.
+
 ### `houses` e `house_members` (ADR 0008 §2, ADR 0011)
 `houses`: `key` (PK; o `id` da casa em `config/instance.ts`: minúsculas, números e hífens, até
-63), `active`, `created_at`. **Sem nome**: o nome e os textos ficam só na config (R17), e
+63), `active`, `created_at` e `team_role` (o papel que a casa cumpre na equipe, #526: `lead`,
+`spokesperson`, `researcher`, `mediator` ou nulo; vem de `houses[].teamRole` na config, e
+`tests/house-team-roles.test.ts` confere a migration contra ela; `lead` e `spokesperson` são de uma
+casa só). **Sem nome**: o nome e os textos ficam só na config (R17), e
 `tests/house-units.test.ts` confere o seed contra a config. Quem está ativo lê as chaves;
 ninguém grava pela API (seed ou migration). `active = false` só impede novas entradas e novos
 coordenadores; quem já está na casa continua.
@@ -481,7 +625,7 @@ versão vigente** (`app.current_consent_version()`, definida por migration; vers
 nova + texto novo em `config/consent.ts`, e um teste confere que os dois batem) e registra
 `consent_accepted` no `audit_log`. RLS: a pessoa lê só os seus; nenhum INSERT, UPDATE ou DELETE
 pela API. `save_own_profile` recusa (42501) quem não aceitou a vigente; `requireUser` manda para
-`/termo`. `/termo`, `/meus-dados` e `/excluir-conta` funcionam sem aceite (direitos do titular).
+`/termo`. `/termo`, `/meus-dados` e `/conta/excluir` funcionam sem aceite (direitos do titular).
 A exportação inclui os aceites; a exclusão da conta os apaga em cascata.
 **Perfil anterior a esta tabela** (criado antes da migration do #11, sem linha aqui) passa pelo termo uma vez no próximo acesso; o aceite então grava a linha e atualiza o espelho. O seed local (`npm run db:seed-profiles`) grava o aceite fictício da versão vigente, lida de `config/consent.ts`.
 
@@ -590,11 +734,22 @@ vale na unidade **e em todas abaixo dela**. Um papel ativo por pessoa, papel, un
 - **Tela `/coordenacao/papeis` (#22):** o gestor dá o papel por essa função, vê os papéis de território que pode revogar
   (abaixo da sua unidade ou concedidos por ele, lidos pela RLS) e revoga pelo `UPDATE` de `revoked_at`, que a política
   `role_assignments_revoke` (`app.can_revoke_role`) filtra.
+- **Tela `/coordenacao/estados` (#541):** só a coordenação nacional. O mapa do Brasil mostra quais estados (unidades com
+  `state_code`) têm `manager` ativo fora de casa; ela nomeia a coordenação estadual pelo mesmo `grant_role_by_email`
+  (papel `manager` na unidade do estado, resposta neutra) e retira pelo mesmo `UPDATE` de `revoked_at`. Antes de
+  nomear, o servidor confere que a unidade é um estado ativo (com `state_code`); qualquer outra é recusada. Retirar
+  pede confirmação na própria linha, dizendo quem perde o papel e em qual estado. Nomear quem mora em outro estado é
+  permitido e continua neutro (R11). Depois, a lista de quem coordena mostra "mora em outro estado" quando o
+  `profiles.state_code` dessa pessoa, que a RLS já mostra junto com o nome, é de outra UF. Nenhuma leitura nova.
 
 - **`house_coordinator` (ADR 0011):** vê as pessoas **ativas** da casa `house_key`, com vínculo
   de casa aberto e aceito, cujo vínculo de território está em `unit_id` ou abaixo; conta como
-  coordenação do escopo para o contato só desses membros. Não tem escopo territorial (não entra
-  em `app.my_scopes`): não gerencia unidade, não decide acesso, não concede nem revoga. Vê a
+  coordenação do escopo para o contato só desses membros. Fora de região não tem escopo territorial:
+  não gerencia unidade, não decide acesso, não concede nem revoga. **Numa unidade do tipo `region`
+  (a incubadora) é também `monitor` dela (#582)**, derivado em `app.effective_scopes`, sem linha nova
+  em `role_assignments`: entra em `app.my_scopes` com o papel `monitor` e vale o mesmo que um monitor
+  nomeado ali (gerencia as equipes da região, mapa, dono de missão), enquanto a linha estiver ativa e a
+  unidade for região. Nunca concede papel nem alcança o estado. Vê a
   estrutura do território (unidades abaixo e o caminho até a raiz). Vários por casa e por
   território. Concedido por um `manager` estritamente acima do território (como os outros
   papéis); na raiz (coordenador nacional de casa), pelo `manager` ativo da própria raiz, só
@@ -645,7 +800,7 @@ limite e grava `skill_suggestion_decided` no `audit_log` (ator e alvo, sem o tex
 sem quem sugeriu.
 
 "Baixar meus dados" traz as habilidades (nome e grupo) e as sugestões da pessoa (nome, estado e datas); a
-exclusão da conta apaga as duas (cascade). A tela da pessoa é `/perfil/habilidades` (busca e marcação múltipla,
+exclusão da conta apaga as duas (cascade). A tela da pessoa é `/conta/habilidades` (busca e marcação múltipla,
 "x de 10", "Sugerir habilidade"); a fila é `/coordenacao/habilidades` (só a nacional).
 
 **Gestão do catálogo (#25).** `skills` é só de leitura pela API; só a coordenação nacional escreve, por funções que
@@ -764,7 +919,7 @@ POST, nunca na URL nem em log.
 
 **No perfil (#37, ADR 0007 §3: "medalhas são visíveis").** A medalha nasce visível; o dono escolhe quais
 mostra e em que ordem (`shown`, `position`; sem grant de `select`, gravadas só por `set_my_award_prefs`),
-em `/perfil/medalhas`. Todo membro ativo vê no perfil de outro membro ativo (`public_profile_badges`) as
+em `/medalhas`. Todo membro ativo vê no perfil de outro membro ativo (`public_profile_badges`) as
 não revogadas e não ocultadas: nome, descrição, imagem, unidade, número, data e justificativa; nunca o
 motivo de revogação nem quem concedeu. A RLS de `profile_badges` não muda: ocultar vale para o perfil, e
 a coordenação da unidade da medalha continua vendo a concessão. Risco baixo aceito: o número (`seq`) é
@@ -826,7 +981,8 @@ por município do perfil; na capital, também por distrito.
   casa mora em `house_members` e fica fora.
 - **Desenhos:** os caminhos SVG por código IBGE ficam em `src/modules/member-map/geo/`, gerados por
   `npm run map:generate` a partir das malhas do IBGE, que não entram no repositório. O script confere o sha256 dos
-  downloads e para se o arquivo mudar.
+  downloads e para se o arquivo mudar. São quatro: RMSP e distritos da capital (detalhados, para o zoom), o estado de SP
+  com os 645 municípios (editor de regiões) e o Brasil por UF, com a sigla como código (coordenações estaduais).
 
 ### `audit_log`
 `id`, `actor_id`, `event` (`contact_viewed`, `role_granted`,
@@ -834,7 +990,8 @@ por município do perfil; na capital, também por distrito.
 `submission_rejected`, `points_adjusted`, `account_deleted`, `allowlist_imported`,
 `access_granted`, `access_blocked`, `data_exported`, `house_accepted`, `questionnaire_consented`, `consent_accepted`,
 `member_blocked`, `member_unblocked`, `house_analysis_requested`, `house_analysis_resolved`,
-`house_changed`, `house_window_opened`, `house_window_closed`),
+`house_changed`, `house_window_opened`, `house_window_closed`, `contact_requested`, `contact_granted`,
+`contact_refused`, `contact_revoked`),
 `target_id`, `item_count`, `reason`, `term_version`, `house_key`, `created_at`.
 `item_count` só existe em evento de lote (`allowlist_imported`): a quantidade, nunca os itens.
 `reason` existe nas decisões de acesso (`manual`, fila do gestor; `import`, liberação
@@ -846,6 +1003,11 @@ eventos é obrigatório. Em `member_blocked` é opcional (`impersonation`, `cond
 ator é quem trocou (a pessoa, motivo `self`, ou a coordenação, motivo `coordination`), o alvo é a
 pessoa e `house_key` é a casa nova. `house_window_opened` e `house_window_closed`: o ator é a
 coordenação nacional; sem alvo, motivo nem casa.
+Pedido de contato (#534): `contact_requested` (ator = quem pediu, alvo = o dono),
+`contact_granted`, `contact_refused` e `contact_revoked` (ator = o dono, alvo = quem pediu), todos com a
+equipe em `unit_id`; nunca o contato nem os tipos. `contact_revoked` leva o motivo: `owner`, `left_team` ou
+`team_archived`; na revogação automática o ator é quem fez a mudança (ou o dono, sem sessão).
+A coordenação **não** lê esses quatro eventos (`app.can_read_audit`).
 Em `house_analysis_requested`, ator e alvo são a pessoa; em `house_analysis_resolved`, o ator é a
 coordenação nacional e o alvo é a pessoa. Nenhum dos dois leva as respostas, o totem nem a casa.
 **Leem a coordenação nacional e quem ela delegou sobre aquela pessoa**: o gestor territorial comum
@@ -876,13 +1038,16 @@ lê só as linhas de `auth.uid()` (perfil, contato, vínculos de território e d
 encerrados, aceites do termo do questionário, o resultado do questionário (casa, **totem** e **notas por eixo**, cifrados e decifrados pelo servidor; formato 9 do arquivo), as medalhas recebidas e o nome e a data das que concedeu (#34; formato 14), os pedidos de
 análise (com as respostas, se abertos, idem), as concessões de acesso que recebeu, papéis (com a casa do coordenador de casa),
 eventos do `audit_log` cujo alvo é a pessoa (as trocas de casa, `house_changed`, da pessoa ou da coordenação; **sem** `locked_until`, que não existe mais), os `house_accepted` e `questionnaire_consented` que
-ela fez (#132) e quem acessou o contato dela) e devolve os valores ainda cifrados. O servidor
+ela fez (#132), quem acessou o contato dela e os pedidos de contato que fez ou recebeu (#534)) e devolve os valores ainda cifrados. O servidor
 decifra (ADR 0003) e acrescenta o e-mail de login, lido da sessão.
 
 - **Fica de fora:** `whatsapp_hmac`, os HMACs de e-mail (lista e espera), ids de terceiros
   (`granted_by`, `actor_id`), colegas de unidade e o próprio id interno. Dos vínculos e papéis
   vão só o nome e o tipo da unidade; da casa, o nome da config (ou a chave, se saiu da config). De quem acessou o contato (ADR 0010, #119) vão o nome,
-  o tipo do contato e quando, nunca o id.
+  o tipo do contato e quando, nunca o id. Dos pedidos de contato (#534) vão o lado (pediu ou
+  recebeu), a situação, os tipos e as datas do próprio lado; a outra ponta aparece só como
+  "membro da equipe", sem id nem nome. Quem pediu vê a situação da tela (pendente, liberado ou não
+  liberado) e nunca a data da decisão; os eventos de pedido não entram nos registros da auditoria.
 - **Auditoria e limite:** cada exportação grava `data_exported` (ator e alvo = a pessoa, sem
   dado pessoal); a 6ª na mesma hora é recusada (erro 54000). O contador é o próprio
   `audit_log`, que só aceita inserções.
@@ -890,8 +1055,8 @@ decifra (ADR 0003) e acrescenta o e-mail de login, lido da sessão.
   conteúdo nunca vai para log (R11).
 
 ### "Excluir minha conta" (#18, LGPD art. 18, VI)
-A pessoa exclui a própria conta pelo link da página inicial (ou da tela de espera), em
-`/excluir-conta`. A exclusão é **real e imediata**: não há "conta desativada".
+A pessoa exclui a própria conta pelo link da área Conta (ou da tela de espera), em
+`/conta/excluir`. A exclusão é **real e imediata**: não há "conta desativada".
 
 - **Quem:** qualquer pessoa com sessão, inclusive quem está na espera ou ainda não preencheu o
   perfil. A página fica fora do portão de acesso de propósito. Quem está `blocked` perde a
@@ -975,4 +1140,4 @@ Toda política RLS usa as funções `app.can_*`, e toda mudança atualiza
   chama apenas se for da coordenação (`app.manages_root()` ou `app.holds_questionnaire_grant()`); quem não é
   não recebe a própria linha nem grava auditoria sobre si.
 - **Novidades da página inicial (#307):** `public.news` (unidade, título até 80, texto até 280, link https opcional, validade e arquivamento). Só `publish_news` e `archive_news` escrevem, e só gestor com escopo sobre a unidade. O membro ativo lê a da própria unidade e as de cima (RLS `app.sees_news_unit`); sem HTML, o texto é puro. O audit (`news_published`, `news_archived`) guarda quem, quando e **qual novidade** (o id em `target_id`, sem chave estrangeira), nunca o texto. A tela de gestão lista pelo escopo de gestor (`list_managed_news()`), não pela pertença à unidade. O cartão "troca de casa aberta" não é linha desta tabela: vem do estado de `house_transfer_window`.
-- **Equipes (#28, #29):** a equipe é uma `unit` do tipo `team`, sem tabela nova. Só `create_team`, `add_team_members`, `remove_team_member`, `set_team_lead` e `archive_team` escrevem em `units` e `unit_members` (sem INSERT ou UPDATE direto), e só monitor ou gestor com escopo sobre a equipe (`app.can_manage_unit`). Cada entrada e saída grava `member_moved` com ator, alvo e as duas unidades (ids, sem nome). Quem sai da equipe volta para a unidade do estado; só equipe sem membros se arquiva; o líder é um só. O teto provisório é de 100 membros por equipe (`teamMaxMembers`, um só lugar no código): o teto é do banco (`app.team_max_members()`): o `add_team_members` recusa quem passaria dele (resposta parcial, sem o motivo) e `p_max` só pode apertá-lo, nunca afrouxá-lo; o app repete o número só para mostrar as vagas, e um teste confere que os dois são iguais. As telas ficam em `/coordenacao/equipes` (criar, abrir, líder, tirar, arquivar) e na busca de pessoas (`/coordenacao/pessoas`), onde se marcam as pessoas e se escolhe a equipe. A tela lê pelo escopo de papel (RLS), sem função de listagem própria, e hoje o atalho da coordenação e a busca de pessoas exigem papel de gestor (`manager`); o monitor abre `/coordenacao/equipes` pelo endereço, mas ainda não marca pessoas na busca.
+- **Equipes (#28, #29):** a equipe é uma `unit` do tipo `team`, sem tabela nova. Só `create_team`, `add_team_members`, `remove_team_member`, `set_team_lead` e `archive_team` escrevem em `units` e `unit_members` (sem INSERT ou UPDATE direto), e só monitor ou gestor com escopo sobre a equipe (`app.can_manage_unit`). Cada entrada e saída grava `member_moved` com ator, alvo e as duas unidades (ids, sem nome). Quem sai da equipe volta para a unidade da sua área (a região que a cobre, ou o estado; #528); só equipe sem membros se arquiva; o líder é um só. O teto provisório é de 100 membros por equipe (`teamMaxMembers`, um só lugar no código): o teto é do banco (`app.team_max_members()`): o `add_team_members` recusa quem passaria dele (resposta parcial, sem o motivo) e `p_max` só pode apertá-lo, nunca afrouxá-lo; o app repete o número só para mostrar as vagas, e um teste confere que os dois são iguais. **Papéis pela casa (#526, ADR 0011 item 7):** o líder (`set_team_lead`) e o porta-voz (`set_team_spokesperson(equipe, pessoa|nulo)`, só o `manager` acima da equipe; também `grant_role_by_email` e a RLS) só são nomeados se a casa aceita da pessoa cumpre o papel (`app.house_team_role`; senão `PT422` `team_lead_wrong_house` / `team_spokesperson_wrong_house`). Quem já ocupava o cargo fora da regra continua até ser trocado. Um porta-voz por equipe, sem ciclo: trocar revoga o atual. `team_member_roles(equipe)` (quem coordena a equipe) devolve o papel de cada membro (`lead`, `spokesperson`, `researcher`, `mediator`, `militant`) `house_fits` (falso = cargo fora da regra da casa) e `house_role` (o papel que a casa da pessoa cumpre). A tela da equipe mostra o papel de cada membro, marca "fora da regra da casa" e só oferece "Tornar coordenador" a quem é de Esparta e "Tornar porta-voz" (só ao `manager` acima) a quem é de Atenas; sem ninguém da casa certa, diz que a equipe fica sem. O líder de casa (`house_coordinator`) é nomeado por `grant_house_leader_by_email(email, unidade, casa)` (resposta neutra) e revogado na seção de líderes de casa de `/coordenacao/papeis`: o coordenador regional (`manager` na região) só na própria incubadora ("Líderes de casa da incubadora"); o estadual, no próprio estado e nas regiões abaixo dele; o nacional, na raiz, num estado ou numa região ("Líderes de casa", com o seletor "Território"; #540, ADR 0011 item 7). Nunca numa equipe: o papel só cabe na raiz, num estado ou numa região (`app.house_leader_unit`, também no insert pela RLS). O nomeado é sempre da casa (vínculo aceito e aberto com ela) e do território (`app.house_leader_fits`), seja quem for que nomeie, pela função ou pelo insert direto (RLS; ADR 0011 §5). Quem nomeia na própria região ou no próprio estado é `app.manages_house_leader_unit`. Um porta-voz vigente por unidade também no banco (índice único parcial). As telas ficam em `/coordenacao/equipes` (criar, abrir, coordenador, porta-voz, tirar, arquivar) e na busca de pessoas (`/coordenacao/pessoas`), onde se marcam as pessoas e se escolhe a equipe. A tela lê pelo escopo de papel (RLS), sem função de listagem própria, e hoje o atalho da coordenação e a busca de pessoas exigem papel de gestor (`manager`); o monitor abre `/coordenacao/equipes` pelo endereço, mas ainda não marca pessoas na busca.

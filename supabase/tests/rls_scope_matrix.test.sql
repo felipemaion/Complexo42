@@ -28,8 +28,8 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 
-truncate public.badge_images, public.profile_badges, public.badges, public.news, public.questionnaire_data_grants, public.role_assignments, public.unit_members, public.house_members,
-  public.team_tasks, public.team_missions, public.units;
+truncate public.badge_images, public.profile_badges, public.badges, public.news, public.questionnaire_data_grants, public.role_assignments, public.unit_members, public.contact_requests, public.house_members,
+  public.team_tasks, public.team_missions, public.unit_coverage, public.units;
 
 create function pg_temp.add_unit(p_type text, p_parent text, p_slug text, p_state char(2) default null) returns void language sql as $$
   insert into public.units (type_id, parent_id, slug, name, state_code, path)
@@ -41,6 +41,9 @@ select pg_temp.add_unit('state', 'br', 'sp', 'SP');
 select pg_temp.add_unit('state', 'br', 'mg', 'MG');
 select pg_temp.add_unit('team', 'sp', 'team_a');
 select pg_temp.add_unit('team', 'mg', 'team_m');
+-- Regiões (#528), só para a cobertura: as equipes continuam logo abaixo dos estados.
+select pg_temp.add_unit('region', 'sp', 'reg_a');
+select pg_temp.add_unit('region', 'mg', 'reg_m');
 
 create temp table people (name text primary key, id uuid not null unique);
 insert into people values
@@ -116,6 +119,8 @@ insert into public.access_allowlist (email_hmac, source) select repeat(hex, 64),
 insert into public.access_waitlist_hmac (profile_id, email_hmac) select person, repeat(hex, 64) from side;
 insert into public.audit_log (event, target_id) select 'member_blocked', person from side;
 insert into public.contact_visibility (profile_id, kind, scope) select person, 'whatsapp', 'none' from side;
+insert into public.contact_requests (requester_id, owner_id, team_id)
+select (select id from people where name = 'porta_voz'), person, unit from side;
 insert into public.profile_contacts (profile_id, whatsapp_enc, whatsapp_hmac) select person, enc, repeat(hex, 64) from side;
 insert into public.profile_background (profile_id, education_level_enc) select person, enc from side;
 insert into public.profile_photos (profile_id, photo_enc) select person, enc from side;
@@ -138,6 +143,8 @@ insert into public.team_missions (id, unit_id, title, owner_id, due_on) select r
 insert into public.team_tasks (mission_id, unit_id, title, assignee_id, due_on) select row_id, unit, 'Tarefa', person, current_date from side;
 insert into public.team_task_events (unit_id, mission_id, event, subject_id) select unit, row_id, 'mission_created', person from side;
 insert into public.member_map_counts (counted_on, unit_id, area_kind, area_code, people) select current_date, unit, 'municipality', 3550308, 5 from side;
+insert into public.unit_coverage (unit_id, municipality_code)
+select id, case slug when 'reg_a' then 3550308 else 3106200 end from public.units where slug in ('reg_a', 'reg_m');
 
 -- ---------------------------------------------------------------------------------------
 -- A declaração. Colunas: tabela; filtro da linha dentro; filtro da linha fora (nulo: sem linha de outra pessoa nem de
@@ -164,6 +171,8 @@ insert into declared (tbl, dentro, fora, aluno, porta_voz, lider, coordenacao, d
   ('audit_log', $$target_id = {aluno} and event = 'member_blocked'$$, $$target_id = {fora} and event = 'member_blocked'$$, '/', '/', '/', 'S/', 'S/', 'S/S', '/', '/', '/', '/', '/'),
   ('consent_acceptances', 'user_id = {aluno}', 'user_id = {fora}', 'S/', '/', '/', '/', '/', '/', '/', '/', '/', '/', '/'),
   ('contact_visibility', 'profile_id = {aluno}', 'profile_id = {fora}', 'S/', '/', '/', '/', '/', '/', '/', '/', '/', '/', '/'),
+  -- Pedido de contato (#534): só o dono lê; quem pediu (aqui a porta-voz) vê só pela RPC `contact_request_state`.
+  ('contact_requests', 'owner_id = {aluno}', 'owner_id = {fora}', 'S/', '/', '/', '/', '/', '/', '/', '/', '/', '/', '/'),
   -- ADR 0014: a própria pessoa, a coordenação nacional e quem ela delegou.
   ('house_analysis_requests', 'profile_id = {aluno}', 'profile_id = {fora}', 'S/', '/', '/', '/', 'S/', 'S/S', '/', '/', '/', '/', '/'),
   ('questionnaire_results', 'profile_id = {aluno}', 'profile_id = {fora}', 'S/', '/', '/', '/', 'S/', 'S/S', '/', '/', '/', '/', '/'),
@@ -198,6 +207,8 @@ insert into declared (tbl, dentro, fora, aluno, porta_voz, lider, coordenacao, d
   -- MODELO_DADOS, `unit_members`, e ADR 0019: cada pessoa lê o próprio vínculo e a gestão o do escopo. Liderar não é
   -- papel: o líder vê os nomes por `team_roster`.
   ('unit_members', 'unit_id = {team_a} and profile_id = {aluno}', 'unit_id = {team_m} and profile_id = {fora}', 'S/', '/', '/', 'S/', 'S/', 'S/S', '/', '/', '/', 'S/', '/'),
+  -- MODELO_DADOS, `unit_coverage` (#528): lê quem coordena a região ou acima (monitor ou gestor); ninguém escreve direto.
+  ('unit_coverage', 'unit_id = {reg_a}', 'unit_id = {reg_m}', '/', '/', '/', 'S/', 'S/', 'S/S', '/', '/', '/', '/', '/'),
   -- Catálogos: todo membro ativo lê (MODELO_DADOS: "quem chama também precisa estar ativo"); ninguém escreve pelo navegador.
   ('districts', 'code = (select min(code) from public.districts)', null, 'S/', 'S/', 'S/', 'S/', 'S/', 'S/', '/', '/', '/', 'S/', 'S/'),
   ('municipalities', 'code = 3304557', null, 'S/', 'S/', 'S/', 'S/', 'S/', 'S/', '/', '/', '/', 'S/', 'S/'),

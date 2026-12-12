@@ -1,3 +1,5 @@
+import { createCipheriv, randomBytes } from "node:crypto";
+import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Browser, type Page } from "@playwright/test";
 import { giveHouse } from "./give-house";
 import { uniqueEmail } from "./unique-email";
@@ -10,6 +12,27 @@ import { uniqueEmail } from "./unique-email";
 const API = process.env.E2E_LIVE_SUPABASE_URL;
 const SERVICE_KEY = process.env.E2E_LIVE_SERVICE_KEY ?? process.env.E2E_LIVE_SERVICE_ROLE_KEY;
 const LIVE = Boolean(API && process.env.E2E_LIVE_ANON_KEY && SERVICE_KEY);
+const WCAG_TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
+
+/** Sem rolagem horizontal e sem violação de acessibilidade no celular (390 px) e no desktop (1440 px). */
+async function expectUsable(page: Page, where: string): Promise<void> {
+  for (const width of [390, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    expect(overflow, `rolagem horizontal em ${where} (${width}px)`).toBeLessThanOrEqual(0);
+    const { violations } = await new AxeBuilder({ page }).withTags(WCAG_TAGS).exclude("iframe").analyze();
+    expect(violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`), `${where} (${width}px)`).toEqual([]);
+  }
+}
+
+/** O formato do ADR 0003 §3, com a mesma chave de teste do app (playwright.config.ts). */
+function encryptName(name: string, rowId: string): string {
+  const iv = randomBytes(12);
+  const cipher = createCipheriv("aes-256-gcm", Buffer.from(process.env.E2E_FIELD_ENCRYPTION_KEY!, "base64"), iv);
+  cipher.setAAD(Buffer.from(`profiles.display_name_enc.${rowId}`));
+  const body = Buffer.concat([cipher.update(name, "utf8"), cipher.final(), cipher.getAuthTag()]);
+  return `v1.${iv.toString("base64url")}.${body.toString("base64url")}`;
+}
 
 test("sem sessão, a tela de papéis manda para o login", async ({ page }) => {
   await page.goto("/coordenacao/papeis");
@@ -44,7 +67,7 @@ test.describe("papéis com o Supabase local", () => {
   }
 
   /** Pessoa ativa em São Paulo (entra na unidade do estado), já com o aceite do termo v1. */
-  async function activeMember(tag: string, managerOf?: string): Promise<{ email: string; id: string }> {
+  async function activeMember(tag: string, managerOf?: string, at: { house?: string; inUnit?: string; name?: string } = {}): Promise<{ email: string; id: string }> {
     const email = uniqueEmail(`papeis.${tag}`);
     const user = await (await admin("/auth/v1/admin/users", { method: "POST", body: JSON.stringify({ email, email_confirm: true }) })).json();
     const profile = await admin("/rest/v1/profiles", {
@@ -52,7 +75,7 @@ test.describe("papéis com o Supabase local", () => {
       headers: { Prefer: "return=minimal" },
       body: JSON.stringify({
         id: user.id,
-        display_name_enc: "v1.AAAAAAAAAAAAAAAA.BBBBBBBBBBBBBBBBBBBBBB",
+        display_name_enc: at.name ? encryptName(at.name, user.id) : "v1.AAAAAAAAAAAAAAAA.BBBBBBBBBBBBBBBBBBBBBB",
         municipality_code: SAO_PAULO,
         consent_version: "v1",
         access_status: "active",
@@ -60,7 +83,13 @@ test.describe("papéis com o Supabase local", () => {
       }),
     });
     expect(profile.status).toBe(201);
-    await giveHouse(admin, user.id);
+    await giveHouse(admin, user.id, at.house);
+    if (at.inUnit) {
+      // A casa já põe a pessoa na unidade da área (o estado); sai dela antes de entrar na região.
+      await admin(`/rest/v1/unit_members?profile_id=eq.${user.id}&left_at=is.null`, { method: "PATCH", body: JSON.stringify({ left_at: new Date().toISOString() }) });
+      const placed = await admin("/rest/v1/unit_members", { method: "POST", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ unit_id: await unitId(at.inUnit), profile_id: user.id }) });
+      expect(placed.status).toBe(201);
+    }
     const consent = await admin("/rest/v1/consent_acceptances", {
       method: "POST",
       headers: { Prefer: "return=minimal" },
@@ -88,7 +117,8 @@ test.describe("papéis com o Supabase local", () => {
   }
 
   async function grant(page: Page, email: string, unit: string) {
-    await page.getByLabel("E-mail de login da pessoa").fill(email);
+    // A estadual também vê o formulário de líder de casa (#540), com o mesmo campo: o do papel é o que tem "Dar o papel".
+    await page.locator("form").filter({ has: page.getByRole("button", { name: "Dar o papel" }) }).getByLabel("E-mail de login da pessoa").fill(email);
     await page.locator(`select[name="papel"]`).selectOption("monitor");
     await page.locator(`select[name="unidade"]`).selectOption(unit);
     await page.getByRole("button", { name: "Dar o papel" }).click();
@@ -105,6 +135,14 @@ test.describe("papéis com o Supabase local", () => {
     await page.goto("/coordenacao");
     await page.getByRole("link", { name: "Papéis da coordenação" }).click();
     await expect(page).toHaveURL(`${baseURL}/coordenacao/papeis`);
+    // Líder de casa (#540): a estadual nomeia no próprio estado e nas regiões abaixo dele, nunca em outro estado.
+    const leaders = page.getByTestId("house-leaders");
+    await expect(leaders.getByRole("heading", { name: "Líderes de casa", exact: true })).toBeVisible();
+    const territory = leaders.getByLabel("Território");
+    await expect(territory.locator(`option[value="${abc}"]`)).toHaveCount(1);
+    await expect(territory.locator(`option[value="${await unitId("br.sp")}"]`)).toHaveCount(1);
+    await expect(territory.locator(`option[value="${await unitId("br.mg")}"]`)).toHaveCount(0);
+    await expect(territory.locator(`option[value="${otherState}"]`)).toHaveCount(0);
 
     // Só unidades abaixo da dela: a de outro estado nem aparece.
     const unitSelect = page.locator(`select[name="unidade"]`);
@@ -138,6 +176,105 @@ test.describe("papéis com o Supabase local", () => {
     expect(revoked?.revoked_by).toBe(manager.id);
     expect(await auditCount("role_revoked", manager.id, person.id)).toBe(1);
     await expect(row).toHaveCount(0);
+  });
+
+  test("coordenador regional nomeia o líder de uma casa na incubadora e retira (#526)", async ({ browser }) => {
+    const manager = await activeMember("regional", "br.sp.abc");
+    // Líder de casa só de quem já é da casa e da região (#526): `person` é de Atenas e está na região; `outside` é de
+    // Atenas, mas de fora dela, e não é nomeada (resposta neutra, a mesma).
+    const person = await activeMember("lider-casa", undefined, { house: "atenas", inUnit: "br.sp.abc", name: "Líder Fictícia" });
+    const outside = await activeMember("lider-fora", undefined, { house: "atenas" });
+    const abc = await unitId("br.sp.abc");
+    const page = await openSession(browser, manager.email);
+    await page.goto("/coordenacao/papeis");
+    const section = page.getByTestId("house-leaders");
+    await expect(section).toContainText("Incubadora ABC");
+
+    await section.getByLabel("E-mail de login da pessoa").fill(outside.email);
+    await section.locator(`select[name="casa"]`).selectOption("atenas");
+    await section.getByRole("button", { name: "Nomear líder de casa" }).click();
+    await expect(page.getByTestId("house-leader-done")).toBeVisible();
+    const outsideRoles = (await (await admin(`/rest/v1/role_assignments?profile_id=eq.${outside.id}&role=eq.house_coordinator&select=id`)).json()) as unknown[];
+    expect(outsideRoles).toEqual([]);
+
+    await page.goto("/coordenacao/papeis");
+    await section.getByLabel("E-mail de login da pessoa").fill(person.email);
+    await section.locator(`select[name="casa"]`).selectOption("atenas");
+    await section.getByRole("button", { name: "Nomear líder de casa" }).click();
+    await expect(page.getByTestId("house-leader-done")).toBeVisible();
+    const leaders = async () =>
+      (await (await admin(`/rest/v1/role_assignments?profile_id=eq.${person.id}&role=eq.house_coordinator&select=id,unit_id,house_key,granted_by,revoked_at,revoked_by`)).json()) as {
+        id: string;
+        unit_id: string;
+        house_key: string;
+        granted_by: string;
+        revoked_at: string | null;
+        revoked_by: string | null;
+      }[];
+    const [granted] = await leaders();
+    expect(granted).toMatchObject({ unit_id: abc, house_key: "atenas", granted_by: manager.id, revoked_at: null });
+
+    await page.goto("/coordenacao/papeis");
+    const row = page.getByTestId("house-leader-row").filter({ has: page.locator(`input[value="${granted?.id}"]`) });
+    await expect(row).toContainText("Atenas");
+    // Da região, o nome do líder é legível pelo coordenador regional (antes da regra, quem vinha de fora aparecia "Sem nome").
+    await expect(row).toContainText("Líder Fictícia");
+    await row.getByRole("button", { name: /^Retirar/ }).click();
+    await expect(page.getByRole("status")).toHaveText("Papel retirado.");
+    const [revoked] = await leaders();
+    expect(revoked?.revoked_by).toBe(manager.id);
+  });
+
+  test("coordenação nacional nomeia o líder de uma casa num estado e retira (#540)", async ({ browser }) => {
+    const manager = await activeMember("nacional", "br");
+    const person = await activeMember("lider-estado", undefined, { house: "esparta", inUnit: "br.sp.abc", name: "Líder Estadual Fictícia" });
+    const sp = await unitId("br.sp");
+    const page = await openSession(browser, manager.email);
+    await page.goto("/coordenacao/papeis");
+    const section = page.getByTestId("house-leaders");
+    await expect(section.getByRole("heading", { name: "Líderes de casa", exact: true })).toBeVisible();
+    await expectUsable(page, "líderes de casa da coordenação nacional");
+
+    await section.getByLabel("E-mail de login da pessoa").fill(person.email);
+    // Agrupado por estado (revisão do #597): São Paulo é um optgroup, com o próprio estado como "Todo o estado".
+    await expect(section.locator('optgroup[label="São Paulo"] option').first()).toHaveText("Todo o estado");
+    await section.getByLabel("Território").selectOption(sp);
+    await section.locator('select[name="casa"]').selectOption("esparta");
+    await section.getByRole("button", { name: "Nomear líder de casa" }).click();
+    await expect(page.getByTestId("house-leader-done")).toHaveText(
+      "Pedido concluído. Se o e-mail é de alguém ativo dessa casa no território, a pessoa já é líder dela.",
+    );
+    const leaders = async () =>
+      (await (await admin(`/rest/v1/role_assignments?profile_id=eq.${person.id}&role=eq.house_coordinator&select=id,unit_id,house_key,granted_by,revoked_by`)).json()) as {
+        id: string;
+        unit_id: string;
+        house_key: string;
+        granted_by: string;
+        revoked_by: string | null;
+      }[];
+    const [granted] = await leaders();
+    expect(granted).toMatchObject({ unit_id: sp, house_key: "esparta", granted_by: manager.id });
+
+    await page.goto("/coordenacao/papeis");
+    const row = page.getByTestId("house-leader-row").filter({ has: page.locator(`input[value="${granted?.id}"]`) });
+    await expect(row).toContainText("Esparta");
+    await expect(row).toContainText("São Paulo");
+    // No celular, um cartão numa lista (role=list), com o Retirar à vista, sem rolar uma tabela de lado (revisões do
+    // #597 e do #598); a tabela some (display: none).
+    await page.setViewportSize({ width: 390, height: 900 });
+    await expect(row).toBeHidden();
+    const cards = page.getByRole("list", { name: "Líderes de casa nomeados" });
+    const card = cards.getByRole("listitem").filter({ has: page.locator(`input[value="${granted?.id}"]`) });
+    await expect(card).toContainText("Esparta");
+    await card.scrollIntoViewIfNeeded();
+    await expect(card.getByRole("button", { name: /^Retirar/ })).toBeInViewport({ ratio: 1 });
+    await expectUsable(page, "lista de líderes de casa");
+    // `expectUsable` termina no desktop, onde o cartão some: volta ao celular para retirar por ele.
+    await page.setViewportSize({ width: 390, height: 900 });
+    await card.getByRole("button", { name: /^Retirar/ }).click();
+    await expect(page.getByRole("status")).toHaveText("Papel retirado.");
+    const [revoked] = await leaders();
+    expect(revoked?.revoked_by).toBe(manager.id);
   });
 
   test("quem não coordena não abre a tela de papéis", async ({ browser, baseURL }) => {

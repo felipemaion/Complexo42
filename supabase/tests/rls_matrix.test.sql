@@ -24,6 +24,7 @@ insert into declared values
   ('badge_images', '', 's'),
   ('consent_acceptances', '', 'S'),
   ('contact_visibility', '', 'S'),
+  ('contact_requests', '', 'S'),
   ('districts', '', 'S'),
   ('house_analysis_requests', '', 'S'),
   ('house_members', '', 'Su'),
@@ -49,6 +50,7 @@ insert into declared values
   ('team_missions', '', 'S'),
   ('team_task_events', '', 'S'),
   ('team_tasks', '', 'S'),
+  ('unit_coverage', '', 'S'),
   ('unit_members', '', 'S'),
   ('unit_types', '', 'S'),
   ('units', '', 'S');

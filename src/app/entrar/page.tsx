@@ -31,7 +31,7 @@ export default async function LoginPage({ searchParams }: Props) {
     <PageShell width="form" isCentered>
       <header className="flex flex-col items-center gap-3 text-center">
         <AppLogoHero name={instance.name} />
-        <p className="font-display text-2xl font-bold" data-testid="app-name">
+        <p className="font-display text-2xl" data-testid="app-name">
           {instance.name}
         </p>
         <h1 className="text-3xl font-bold sm:text-4xl">{text.title}</h1>

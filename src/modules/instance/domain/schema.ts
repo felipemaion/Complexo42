@@ -25,10 +25,12 @@ const houseSchema = z.strictObject({
   id: slug.max(63),
   name: text,
   /**
-   * Cor da casa no gráfico de aranha (#201): uma para o tema claro e outra, mais clara, para o
-   * escuro (CSS `light-dark()`); cada uma com contraste de pelo menos 3:1 sobre o fundo do tema.
+   * Papel que a casa cumpre na equipe (#526): coordenador (`lead`), porta-voz (`spokesperson`), pesquisador
+   * (`researcher`) ou mediador (`mediator`). Sem o campo, quem é da casa é militante. Coordenador e porta-voz: uma casa só.
    */
-  color: z.strictObject({ light: hexColor, dark: hexColor }),
+  teamRole: z.enum(["lead", "spokesperson", "researcher", "mediator"]).optional(),
+  /** Cor da casa no gráfico de aranha (#201), legível sobre o fundo escuro do tema (#540). */
+  color: hexColor,
   /** Descrição curta exibida na escolha da casa. */
   description: text,
   /**
@@ -94,9 +96,11 @@ export const instanceConfigSchema = z.strictObject({
     greeting: text.refine((v) => v.includes("{name}"), "use {name}"),
     /** Rótulo antes do e-mail mascarado de quem está logado (ex.: "Conectado como"). */
     connectedAs: text,
+    /** Nome da lista de abas do cabeçalho, para o leitor de tela (#540). */
     navLabel: text,
-    navHome: text,
-    navBack: text,
+    navTabs: z.strictObject({ home: text, tasks: text, house: text, coordination: text, account: text }),
+    /** Nome da trilha da página ("Você está em"), para o leitor de tela. */
+    navTrail: text,
     /** Página intermediária do link mágico: o login só acontece no clique (POST). */
     confirmTitle: text,
     confirmMessage: text,
@@ -264,6 +268,8 @@ export const instanceConfigSchema = z.strictObject({
     failed: text,
     /** Campo `sobre.descricao` do arquivo baixado. */
     fileDescription: text,
+    /** Como a outra ponta de um pedido de contato aparece no arquivo (#534): nunca o nome. */
+    contactRequestOtherSide: text,
   }),
   /** "Excluir minha conta" (#18, LGPD art. 18, VI). */
   deleteAccount: z.strictObject({
@@ -283,6 +289,14 @@ export const instanceConfigSchema = z.strictObject({
     goodbyeTitle: text,
     goodbyeMessage: text,
     goodbyeLink: text,
+  }),
+  /** A área da conta (#540): a lista do que é configuração da própria pessoa, agrupada pelo assunto. */
+  account: z.strictObject({
+    title: text,
+    groups: z.strictObject({ data: text, privacy: text, security: text, term: text, exit: text }),
+    termLink: text,
+    termTitle: text,
+    termIntro: text,
   }),
   /** "Quem vê meu contato" (#119, ADR 0010). */
   contactVisibility: z.strictObject({
@@ -377,10 +391,6 @@ export const instanceConfigSchema = z.strictObject({
     submitting: text,
     /** Tela de quem já aceitou a casa. */
     acceptedTitle: text,
-    /** Link da página inicial para a escolha da casa. */
-    homeLink: text,
-    /** O mesmo link para quem já tem a casa aceita (#324): leva à página da própria casa. */
-    ownHouseLink: text,
     /** Na página da pessoa, sem casa nem resultado (#203): convite para fazer o questionário. */
     inviteMessage: text,
     /** Limite de renovação com o tempo restante conhecido (#199); `{minutes}` é trocado na tela. */
@@ -414,6 +424,40 @@ export const instanceConfigSchema = z.strictObject({
   /** "Ver contato" no perfil público (#48). */
   memberMap: z.strictObject({ menuLink: text, title: text, intro: text, rmspTitle: text, spTitle: text, legendTitle: text, fewNote: text, listSummary: text, placeColumn: text, bandColumn: text, noBand: text, source: text, failed: text }),
   personHistory: z.strictObject({ title: text, intro: text, linkLabel: text, otherTeam: text, current: text, period: text, reasonLabel: text, spokespersonsLabel: text, noSpokesperson: text, unnamed: text, empty: text, failed: text, reasons: z.strictObject({ moved: text, removed: text, unknown: text }) }),
+  /** Pedido de contato entre colegas (#534). `{kinds}` e `{name}` são trocados na tela. */
+  contactRequest: z.strictObject({
+    title: text,
+    intro: text,
+    requestButton: text,
+    requestAgainButton: text,
+    pending: text,
+    /** Com `{kinds}`. */
+    granted: text,
+    notGranted: text,
+    notGrantedRetry: text,
+    sent: text,
+    sendFailed: text,
+    /** Nome de cada contato dentro das frases. */
+    kinds: z.strictObject({ whatsapp: text, social: text, email: text }),
+    /** A conjunção da lista de tipos ("WhatsApp e e-mail"). */
+    and: text,
+    receivedTitle: text,
+    receivedIntro: text,
+    receivedEmpty: text,
+    grantedGroup: text,
+    /** Com `{name}`. */
+    pendingLine: text,
+    /** Com `{name}` e `{kinds}`. */
+    grantedLine: text,
+    /** Quem pediu e não tem nome legível. */
+    unknownPerson: text,
+    /** Com `{name}`. */
+    kindsLegend: text,
+    grantButton: text,
+    refuseButton: text,
+    revokeButton: text,
+    outcomes: z.strictObject({ liberado: text, recusado: text, revogado: text, "sem-tipo": text, erro: text }),
+  }),
   contactView: z.strictObject({
     title: text,
     note: text,
@@ -559,6 +603,7 @@ export const instanceConfigSchema = z.strictObject({
       menuLink: text,
       title: text,
       intro: text,
+      introHouse: text,
       skillLabel: text,
       removeSkill: text,
       modeLabel: text,
@@ -579,6 +624,7 @@ export const instanceConfigSchema = z.strictObject({
       queryHelp: text,
       found: text,
       choose: text,
+      chooseHouse: text,
       noResults: text,
       more: text,
       unreadableName: text,
@@ -594,6 +640,8 @@ export const instanceConfigSchema = z.strictObject({
    * delegações. `{name}`, `{count}`, `{first}`, `{second}` e `{code}` são trocados na tela.
    */
   questionnaireCoordination: z.strictObject({
+    /** Cabeçalho da coluna dos botões nas tabelas de casas, só para leitor de tela. */
+    columnActions: text,
     linkResults: text,
     linkQueue: text,
     linkDelegations: text,
@@ -693,11 +741,18 @@ export const instanceConfigSchema = z.strictObject({
   }),
   /** Equipes da coordenação (#28, #29). `{count}` e `{unit}` são trocados na tela. */
   errorPage: z.strictObject({ title: text, generic: text, timeout: text, retry: text, homeLink: text, reference: text }),
+  notFoundPage: z.strictObject({ title: text, text: text, coordinationText: text }),
   teamWork: z.strictObject({
     title: text,
     mineEmpty: text,
     teamsTitle: text,
     teamsEmpty: text,
+    /** Resumo do Início (#540): `{count}` é trocado na tela. */
+    homeTeamTitle: text,
+    homeOpen: text.refine((v) => v.includes("{count}"), "use {count}"),
+    homeOpenOne: text,
+    homeNoneOpen: text,
+    homeMore: text.refine((v) => v.includes("{count}"), "use {count}"),
     teamLink: text,
     missionsTitle: text,
     missionsEmpty: text,
@@ -841,6 +896,21 @@ export const instanceConfigSchema = z.strictObject({
       leadLabel: text,
       makeLead: text,
       removeLead: text,
+      rolesTitle: text,
+      roleLabels: z.strictObject({ lead: text, spokesperson: text, researcher: text, mediator: text, militant: text }),
+      makeSpokesperson: text,
+      replaceLead: text,
+      replaceSpokesperson: text,
+      rulesHint: text,
+      spokespersonByAbove: text,
+      removeSpokesperson: text,
+      leadNone: text,
+      leadNoCandidate: text,
+      spokespersonNone: text,
+      spokespersonNoCandidate: text,
+      offRuleLead: text,
+      offRuleSpokesperson: text,
+      offRuleBadge: text,
       removeButton: text,
       unnamed: text,
       archiveTitle: text,
@@ -853,19 +923,43 @@ export const instanceConfigSchema = z.strictObject({
       backLink: text,
     }),
     select: z.strictObject({ legend: text, teamLabel: text, chooseTeam: text, addButton: text, pickLabel: text, noTeams: text, createLink: text }),
-    done: z.strictObject({ created: text, leadSet: text, leadRemoved: text, removed: text, notInTeam: text, archived: text, added: text, refused: text }),
-    errors: z.strictObject({ invalid: text, forbidden: text, not_member: text, failed: text }),
+    done: z.strictObject({ created: text, leadSet: text, leadRemoved: text, spokespersonSet: text, spokespersonRemoved: text, removed: text, notInTeam: text, archived: text, added: text, refused: text }),
+    errors: z.strictObject({ invalid: text, forbidden: text, not_member: text, wrong_house: text, failed: text }),
   }),
   /**
    * Telas da coordenação (#26, ADR 0008 §1): envio da lista de autorizados e fila de espera.
    * `{count}`, `{lines}`, `{date}`, `{city}`, `{state}` e `{name}` são trocados na tela.
    */
   coordination: z.strictObject({
-    homeLink: text,
     title: text,
     intro: text,
     backLink: text,
     homeBackLink: text,
+    pickerIntro: text,
+    switchLink: text,
+    scopes: z.strictObject({
+      national: text,
+      state: text,
+      region: text,
+      monitoring: text,
+      house: text,
+      houseInUnit: text,
+    }),
+    /** Membros da casa (#540, PR 7b). `{count}` é trocado na tela. */
+    houseMembers: z.strictObject({
+      menuLink: text,
+      title: text,
+      intro: text,
+      count: text,
+      countOne: text,
+      empty: text,
+      unitLabel: text,
+      sinceLabel: text,
+      unreadableName: text,
+      you: text,
+      failed: text,
+      backLink: text,
+    }),
     allowlist: z.strictObject({
       menuLink: text,
       title: text,
@@ -977,9 +1071,28 @@ export const instanceConfigSchema = z.strictObject({
       columnRole: text,
       columnUnit: text,
       columnDate: text,
+      /** Cabeçalho da coluna do botão, só para leitor de tela. */
+      columnActions: text,
       noName: text,
       revokeButton: text,
       revokedNotice: text,
+      /** Líder de casa da região (#526). */
+      houseLeaders: z.strictObject({
+        title: text,
+        intro: text,
+        regionLabel: text,
+        chooseRegion: text,
+        houseLabel: text,
+        chooseHouse: text,
+        button: text,
+        done: text,
+        activeTitle: text,
+        empty: text,
+        columnHouse: text,
+        invalid: text,
+        /** Para o estadual e o nacional (#540): nomeiam em regiões, estados ou na raiz, não só na própria região. */
+        territory: z.strictObject({ title: text, intro: text, unitLabel: text, chooseRegion: text, wholeState: text, done: text, invalid: text }),
+      }),
       errors: z.strictObject({
         invalid_email: text,
         invalid_role: text,
@@ -989,6 +1102,136 @@ export const instanceConfigSchema = z.strictObject({
         failed: text,
       }),
     }),
+    /** Coordenação estadual pelo mapa do Brasil (#541): só a nacional nomeia e retira (resposta neutra ao nomear). */
+    states: z.strictObject({
+      menuLink: text,
+      title: text,
+      intro: text,
+      mapLabel: text,
+      legendWith: text,
+      legendWithout: text,
+      mapHint: text,
+      mapHintTouch: text,
+      pickTitle: text,
+      pickHint: text,
+      statusWith: text,
+      statusWithout: text,
+      since: text,
+      remove: text,
+      removeLabel: text,
+      confirmRemove: text,
+      confirmButton: text,
+      cancel: text,
+      livesOutside: text,
+      chosen: text,
+      noName: text,
+      emailLabel: text,
+      button: text,
+      note: text,
+      done: text,
+      removed: text,
+      listTitle: text,
+      errors: z.strictObject({ invalid_email: text, self: text, forbidden: text, rate_limited: text, failed: text }),
+    }),
+    /** Regiões do estado (#528): criar região e nomear o coordenador (resposta neutra para o e-mail de outra pessoa). */
+    regions: z.strictObject({
+      menuLink: text,
+      title: text,
+      intro: text,
+      noStates: text,
+      statesTitle: text,
+      regionsTitle: text,
+      noRegions: text,
+      createTitle: text,
+      nameLabel: text,
+      createButton: text,
+      createdNotice: text,
+      backToRegions: text,
+      coordinatorTitle: text,
+      coordinator: z.strictObject({
+        emailLabel: text,
+        button: text,
+        done: text,
+        errors: z.strictObject({ invalid_email: text, self: text, forbidden: text, rate_limited: text, failed: text }),
+      }),
+      coordinatorsList: text,
+      noCoordinators: text,
+      noName: text,
+      coverageTitle: text,
+      coverage: z.strictObject({
+        intro: text,
+        marked: text,
+        none: text,
+        whole: text,
+        remove: text,
+        searchLabel: text,
+        noMatch: text,
+        districts: text,
+        noDistricts: text,
+        preview: text,
+        save: text,
+        saved: text,
+        previewTitle: text,
+        livesInArea: text,
+        otherRegions: text,
+        membersMoved: text,
+        membersToState: text,
+        teamsMoved: text,
+        mixedTitle: text,
+        decisionRequired: text,
+        errors: z.strictObject({ forbidden: text, decision_required: text, invalid_area: text, invalid_decision: text, failed: text }),
+        stale: text,
+      }),
+      map: z.strictObject({
+        title: text,
+        intro: text,
+        brushLabel: text,
+        brushMobileLabel: text,
+        coordinates: text,
+        noCoordinator: text,
+        moreCoordinators: text,
+        unnamedCoordinators: text,
+        erase: text,
+        zoomIn: text,
+        zoomOut: text,
+        zoomReset: text,
+        stateView: text,
+        capitalView: text,
+        backToState: text,
+        paintCapital: text,
+        stateHint: text,
+        capitalHint: text,
+        people: text,
+        unassigned: text,
+        split: text,
+        noRegion: text,
+        outdated: text,
+        listTitle: text,
+        listIntro: text,
+        searchLabel: text,
+        searchHint: text,
+        found: text,
+        municipalities: text,
+        districts: text,
+        selectMany: text,
+        selectDone: text,
+        selected: text,
+        apply: text,
+        viewLabel: text,
+        listTab: text,
+        mapTab: text,
+        noMatch: text,
+        previewTitle: text,
+        previewing: text,
+        noChanges: text,
+        mixedTitle: text,
+        mixedIntro: text,
+        save: text,
+        undo: text,
+        saved: text,
+      }),
+      createErrors: z.strictObject({ invalid_name: text, name_taken: text, forbidden: text, failed: text }),
+    }),
   }),
   houses: z
     .array(houseSchema)
@@ -996,7 +1239,14 @@ export const instanceConfigSchema = z.strictObject({
     .superRefine((houses, ctx) => {
       const seen = new Set<string>();
       const activities = new Set<string>();
+      const singleRoles = new Set<string>();
       houses.forEach((house, index) => {
+        if (house.teamRole === "lead" || house.teamRole === "spokesperson") {
+          if (singleRoles.has(house.teamRole)) {
+            ctx.addIssue({ code: "custom", message: "coordenador e porta-voz são de uma casa só", path: [index, "teamRole"] });
+          }
+          singleRoles.add(house.teamRole);
+        }
         if (seen.has(house.id)) {
           ctx.addIssue({ code: "custom", message: "id de casa repetido", path: [index, "id"] });
         }

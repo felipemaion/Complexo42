@@ -6,10 +6,11 @@ import type { HouseClient } from "@/modules/houses";
 import { readManagedTeams } from "@/modules/teams";
 import { defaultSearchPageSize, findPersonByEmail, morePeopleByName, listMunicipalities, listSearchSkills, listTeams, parsePeopleQuery, searchPeople, searchPeopleByName, searchQueryString, type MunicipalityOption, type PersonResult, type SearchCursor, type SearchError, type SearchFilters, type SearchSkill, type TeamOption } from "@/modules/skills";
 import { academyYearIndexer, decryptField } from "@/server/crypto";
+import type { SearchAccess } from "./search-access";
 
 export type Found = { ok: true; people: PersonResult[]; total?: number; nextQuery: string | null; nextPage: number | null; rest?: string[] } | { ok: false; error: SearchError };
 
-type Request = { client: HouseClient; userId: string; filters: SearchFilters; q?: string; page?: number; after?: SearchCursor; current: string; rest?: string[]; total?: number };
+type Request = { client: HouseClient; userId: string; access: SearchAccess; filters: SearchFilters; q?: string; page?: number; after?: SearchCursor; current: string; rest?: string[]; total?: number };
 
 export type SearchData = {
   catalog: SearchSkill[];
@@ -20,6 +21,8 @@ export type SearchData = {
   current: string;
   result: Found | null;
   managed: Awaited<ReturnType<typeof readManagedTeams>> | null;
+  /** O que a tela mostra a quem busca: o campo de nome e o histórico (#540, PR 7b). */
+  access: Pick<SearchAccess, "byName" | "teamWork">;
 };
 
 /** O erro da participação no programa na língua da busca. */
@@ -61,10 +64,10 @@ async function search({ client, filters, q, page, after, rest, total = 0 }: Requ
 }
 
 export async function loadSearch(request: Request): Promise<SearchData> {
-  const { client, userId, filters, q, current } = request;
+  const { client, userId, access, filters, q, current } = request;
   const [catalog, teams, municipalities] = await Promise.all([listSearchSkills(client), listTeams(client), filters.state ? listMunicipalities(client, filters.state) : Promise.resolve([])]);
   const result = await search(request);
   // Equipes onde o gestor pode pôr as pessoas marcadas (#28). Só conforto: `add_team_members` confere o escopo no banco.
-  const managed = result?.ok && result.people.length > 0 ? await readManagedTeams(client, userId) : null;
-  return { catalog, teams, municipalities, filters, ...(q && { q }), current, result, managed };
+  const managed = access.teamWork && result?.ok && result.people.length > 0 ? await readManagedTeams(client, userId) : null;
+  return { catalog, teams, municipalities, filters, ...(q && { q }), current, result, managed, access: { byName: access.byName, teamWork: access.teamWork } };
 }

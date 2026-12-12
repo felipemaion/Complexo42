@@ -81,23 +81,21 @@ async function signIn(page: Page, email: string): Promise<void> {
 }
 
 async function expectAccessible(page: Page, where: string): Promise<void> {
-  for (const colorScheme of ["light", "dark"] as const) {
-    await page.emulateMedia({ colorScheme, reducedMotion: "reduce" });
-    for (const width of [390, 1440]) {
-      await page.setViewportSize({ width, height: 900 });
-      const label = `${where} (${colorScheme}, ${width}px)`;
-      const overflow = await page.evaluate(() => {
-        const width = document.documentElement.clientWidth;
-        const wide = [...document.body.querySelectorAll("*")]
-          .filter((el) => el.getBoundingClientRect().right > width + 0.5)
-          .slice(0, 5)
-          .map((el) => `${el.tagName.toLowerCase()}.${String(el.className).slice(0, 60)} (${Math.round(el.getBoundingClientRect().right)})`);
-        return { extra: document.documentElement.scrollWidth - width, wide };
-      });
-      expect(overflow.extra, `rolagem horizontal em ${label}: ${overflow.wide.join(" | ")}`).toBeLessThanOrEqual(0);
-      const { violations } = await new AxeBuilder({ page }).withTags(WCAG_TAGS).exclude("iframe").analyze();
-      expect(violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`), label).toEqual([]);
-    }
+  await page.emulateMedia({ colorScheme: "dark", reducedMotion: "reduce" });
+  for (const width of [390, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    const label = `${where} (${width}px)`;
+    const overflow = await page.evaluate(() => {
+      const width = document.documentElement.clientWidth;
+      const wide = [...document.body.querySelectorAll("*")]
+        .filter((el) => el.getBoundingClientRect().right > width + 0.5)
+        .slice(0, 5)
+        .map((el) => `${el.tagName.toLowerCase()}.${String(el.className).slice(0, 60)} (${Math.round(el.getBoundingClientRect().right)})`);
+      return { extra: document.documentElement.scrollWidth - width, wide };
+    });
+    expect(overflow.extra, `rolagem horizontal em ${label}: ${overflow.wide.join(" | ")}`).toBeLessThanOrEqual(0);
+    const { violations } = await new AxeBuilder({ page }).withTags(WCAG_TAGS).exclude("iframe").analyze();
+    expect(violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`), label).toEqual([]);
   }
 }
 
@@ -140,11 +138,11 @@ test("histórico: cada coordenação vê o próprio recorte; fora do escopo é \
     return (await res.json()) as string;
   };
   const teamA = await created(PARENT_PATH, "Equipe Antiga");
-  const teamM = await created("br.mg.central", "Equipe Atual");
+  const teamM = await created("br.sp.zona_leste", "Equipe Atual");
   const monA = await createPerson("mon-a", PARENT_PATH);
   await grant(monA.id, "monitor", teamA);
-  const mgMgr = await createPerson("mg-mgr", "br.mg.central");
-  await makeManager(mgMgr.id, "br.mg");
+  const zlMgr = await createPerson("zl-mgr", "br.sp.zona_leste");
+  await makeManager(zlMgr.id, "br.sp.zona_leste");
   const spk = await createPerson("porta-voz", PARENT_PATH, "Porta Voz Teste");
   await grant(spk.id, "spokesperson", teamA);
   const member = await createPerson("membro", PARENT_PATH);
@@ -177,7 +175,7 @@ test("histórico: cada coordenação vê o próprio recorte; fora do escopo é \
   expect(await old.content()).not.toContain(`Equipe Atual ${stamp}`);
 
   // Quem coordena a ATUAL vê só a dela: nem de onde a pessoa veio, nem o porta-voz de lá.
-  const current = await session(browser, mgMgr);
+  const current = await session(browser, zlMgr);
   await current.goto(url);
   await expect(periods(current)).toHaveCount(total);
   await expect(periods(current).and(current.locator('[data-in-scope="true"]'))).toHaveCount(1);

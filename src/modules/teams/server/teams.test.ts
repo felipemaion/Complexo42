@@ -1,7 +1,18 @@
 import { describe, expect, it } from "vitest";
 import type { HouseClient } from "@/modules/houses";
 import { teamMaxMembers } from "../domain/team-form";
-import { addTeamMembers, archiveTeam, createTeam, readManagedTeams, readTeam, removeTeamMember, setTeamLead } from "./teams";
+import {
+  addTeamMembers,
+  archiveTeam,
+  createTeam,
+  readManagedTeams,
+  readManagerPaths,
+  readTeam,
+  readTeamRoles,
+  removeTeamMember,
+  setTeamLead,
+  setTeamSpokesperson,
+} from "./teams";
 
 const PARENT = "11111111-1111-4111-8111-111111111111";
 const TEAM = "22222222-2222-4222-8222-222222222222";
@@ -147,13 +158,13 @@ describe("removeTeamMember, setTeamLead e archiveTeam", () => {
 const unitTypes = { data: [{ id: TEAM_TYPE, is_team: true }, { id: STATE_TYPE, is_team: false }] };
 
 describe("readManagedTeams", () => {
-  const roles = { data: [{ unit: { id: PARENT, path: "br.sp" } }] };
+  const roles = { data: [{ role: "manager", unit: { id: PARENT, path: "br.sp", type: { key: "state" } } }] };
   const units = {
     data: [
-      { id: PARENT, name: "São Paulo", path: "br.sp", parent_id: null, type_id: STATE_TYPE },
-      { id: TEAM, name: "Equipe Norte", path: "br.sp.equipe_norte", parent_id: PARENT, type_id: TEAM_TYPE },
-      { id: P1, name: "Outro estado", path: "br.rj", parent_id: null, type_id: STATE_TYPE },
-      { id: P2, name: "Equipe de fora", path: "br.rj.equipe", parent_id: P1, type_id: TEAM_TYPE },
+      { id: PARENT, name: "São Paulo", path: "br.sp", parent_id: P2, type_id: STATE_TYPE, state_code: "SP" },
+      { id: TEAM, name: "Equipe Norte", path: "br.sp.equipe_norte", parent_id: PARENT, type_id: TEAM_TYPE, state_code: null },
+      { id: P1, name: "Outro estado", path: "br.rj", parent_id: P2, type_id: STATE_TYPE, state_code: "RJ" },
+      { id: P2, name: "Equipe de fora", path: "br.rj.equipe", parent_id: P1, type_id: TEAM_TYPE, state_code: null },
     ],
   };
 
@@ -167,6 +178,18 @@ describe("readManagedTeams", () => {
     expect(f.reads.find((r) => r.table === "units")?.filters).toEqual(expect.arrayContaining([["eq", "status", "active"]]));
   });
 
+  it("monitor do estado não recebe o estado como pai (só o gestor cria equipe estadual, ADR 0020 §6)", async () => {
+    const monitor = { data: [{ role: "monitor", unit: { id: PARENT, path: "br.sp", type: { key: "state" } } }] };
+    const f = fake({ role_assignments: monitor, unit_types: unitTypes, units });
+    expect((await readManagedTeams(f.client, ME)).parents).toEqual([]);
+  });
+
+  it("coordenador de casa da região: vê as equipes como monitor (#582); fora de região, nada", async () => {
+    const asHouse = (key: string) => ({ data: [{ role: "house_coordinator", unit: { id: PARENT, path: "br.sp", type: { key } } }] });
+    expect((await readManagedTeams(fake({ role_assignments: asHouse("region"), unit_types: unitTypes, units }).client, ME)).teams).not.toEqual([]);
+    expect(await readManagedTeams(fake({ role_assignments: asHouse("state"), unit_types: unitTypes, units }).client, ME)).toEqual({ parents: [], teams: [] });
+  });
+
   it("sem papel de monitor ou gestor, ou com erro de leitura: vazio (falha fechada)", async () => {
     expect(await readManagedTeams(fake({ role_assignments: { data: [] }, unit_types: unitTypes, units }).client, ME)).toEqual({ parents: [], teams: [] });
     expect(await readManagedTeams(fake({ role_assignments: roles, unit_types: unitTypes, units: { error: { code: "XX" } } }).client, ME)).toEqual({ parents: [], teams: [] });
@@ -176,7 +199,7 @@ describe("readManagedTeams", () => {
 describe("readTeam", () => {
   const decrypt = async (value: string) => (value === "v1.quebrado" ? Promise.reject(new Error("falhou")) : `nome:${value}`);
   const tables = {
-    units: { data: { id: TEAM, name: "Equipe Norte", type_id: TEAM_TYPE, status: "active" } },
+    units: { data: { id: TEAM, name: "Equipe Norte", path: "br.sp.equipe_norte", type_id: TEAM_TYPE, status: "active" } },
     unit_types: unitTypes,
     unit_members: { data: [{ profile_id: P1, member_role: "member" }, { profile_id: P2, member_role: "lead" }] },
     profiles: { data: [{ id: P1, display_name_enc: "v1.ana" }, { id: P2, display_name_enc: "v1.quebrado" }] },
@@ -186,6 +209,7 @@ describe("readTeam", () => {
     expect(await readTeam(fake(tables).client, TEAM, decrypt)).toEqual({
       id: TEAM,
       name: "Equipe Norte",
+      path: "br.sp.equipe_norte",
       members: [
         { profileId: P2, name: null, isLead: true },
         { profileId: P1, name: "nome:v1.ana", isLead: false },
@@ -208,5 +232,40 @@ describe("readTeam", () => {
     const f = fake(tables);
     await readTeam(f.client, TEAM, decrypt);
     expect(f.reads.find((r) => r.table === "unit_members")?.filters).toEqual(expect.arrayContaining([["eq", "unit_id", TEAM], ["is", "left_at", null]]));
+  });
+});
+
+describe("papéis pela casa (#526)", () => {
+  it("setTeamSpokesperson chama a função do banco; nulo tira", async () => {
+    const f = fake();
+    expect(await setTeamSpokesperson(f.client, { teamId: TEAM, profileId: P1 })).toEqual({ ok: true });
+    expect(await setTeamSpokesperson(f.client, { teamId: TEAM, profileId: null })).toEqual({ ok: true });
+    expect(f.rpcCalls).toEqual([
+      { fn: "set_team_spokesperson", args: { p_team: TEAM, p_profile: P1 } },
+      { fn: "set_team_spokesperson", args: { p_team: TEAM, p_profile: null } },
+    ]);
+  });
+
+  it.each([
+    ["PT422", "wrong_house"],
+    ["42501", "forbidden"],
+    ["P0002", "not_member"],
+  ])("o erro %s do banco vira %s (o líder também)", async (code, error) => {
+    expect(await setTeamSpokesperson(fake({}, { error: { code } }).client, { teamId: TEAM, profileId: P1 })).toEqual({ ok: false, error });
+    expect(await setTeamLead(fake({}, { error: { code } }).client, { teamId: TEAM, profileId: P1 })).toEqual({ ok: false, error });
+  });
+
+  it("readTeamRoles lê a função do banco; erro ou formato errado: nulo", async () => {
+    const row = { profile_id: P1, team_role: "lead", house_fits: false, house_role: null };
+    const f = fake({}, { data: [row] });
+    expect((await readTeamRoles(f.client, TEAM))?.get(P1)).toEqual({ teamRole: "lead", houseFits: false, houseRole: null });
+    expect(f.rpcCalls).toEqual([{ fn: "team_member_roles", args: { p_team: TEAM } }]);
+    expect(await readTeamRoles(fake({}, { error: { code: "42501" } }).client, TEAM)).toBeNull();
+    expect(await readTeamRoles(fake().client, "x")).toBeNull();
+  });
+
+  it("readManagerPaths: os caminhos onde a pessoa é manager; erro: lista vazia", async () => {
+    expect(await readManagerPaths(fake({ role_assignments: { data: [{ unit: { path: "br.sp" } }] } }).client, P1)).toEqual(["br.sp"]);
+    expect(await readManagerPaths(fake({ role_assignments: { error: { code: "XX" } } }).client, P1)).toEqual([]);
   });
 });

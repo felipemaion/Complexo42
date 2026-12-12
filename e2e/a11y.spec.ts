@@ -3,31 +3,28 @@ import { expect, test, type Browser, type Page } from "@playwright/test";
 import { giveHouse } from "./give-house";
 import { uniqueEmail } from "./unique-email";
 
-// Acessibilidade e espaço da tela (#324): WCAG 2.2 AA pelo axe, nos temas claro e escuro do sistema, no
+// Acessibilidade e espaço da tela (#324): WCAG 2.2 AA pelo axe, no tema escuro (o único, #540), no
 // celular (390 px) e no computador (1440 px), e sem rolagem horizontal. As páginas públicas rodam sempre
 // (o CI também); as logadas, com o Supabase local (ver o topo de e2e/navigation-live.spec.ts).
 const WCAG_TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
-const SCHEMES = ["light", "dark"] as const;
 const WIDTHS = [390, 1440];
 
 async function expectAccessible(page: Page, where: string, scope?: string): Promise<void> {
-  for (const colorScheme of SCHEMES) {
-    await page.emulateMedia({ colorScheme, reducedMotion: "reduce" });
-    for (const width of WIDTHS) {
-      await page.setViewportSize({ width, height: 900 });
-      const label = `${where} (${colorScheme}, ${width}px)`;
-      const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
-      expect(overflow, `rolagem horizontal em ${label}`).toBeLessThanOrEqual(0);
-      // O widget anti-robô (Turnstile, #116) é da Cloudflare, num iframe: fora do nosso alcance.
-      const builder = new AxeBuilder({ page }).withTags(WCAG_TAGS).exclude("iframe");
-      const { violations } = await (scope ? builder.include(scope) : builder).analyze();
-      expect(violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`), label).toEqual([]);
-    }
+  await page.emulateMedia({ colorScheme: "dark", reducedMotion: "reduce" });
+  for (const width of WIDTHS) {
+    await page.setViewportSize({ width, height: 900 });
+    const label = `${where} (${width}px)`;
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    expect(overflow, `rolagem horizontal em ${label}`).toBeLessThanOrEqual(0);
+    // O widget anti-robô (Turnstile, #116) é da Cloudflare, num iframe: fora do nosso alcance.
+    const builder = new AxeBuilder({ page }).withTags(WCAG_TAGS).exclude("iframe");
+    const { violations } = await (scope ? builder.include(scope) : builder).analyze();
+    expect(violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`), label).toEqual([]);
   }
 }
 
 for (const path of ["/", "/entrar", "/conta-excluida", "/espera", "/auth/confirmar"]) {
-  test(`${path} passa no axe nos dois temas, sem rolagem horizontal`, async ({ page }) => {
+  test(`${path} passa no axe, sem rolagem horizontal`, async ({ page }) => {
     await page.goto(path);
     await expectAccessible(page, path);
   });
@@ -75,7 +72,7 @@ test.describe("páginas logadas com o Supabase local", () => {
     return page;
   }
 
-  test("o cabeçalho das páginas logadas passa no axe nos dois temas, sem rolagem horizontal", async ({ browser }) => {
+  test("o cabeçalho das páginas logadas passa no axe, sem rolagem horizontal", async ({ browser }) => {
     test.setTimeout(120_000);
     const page = await signedInManager(browser, { hasAcceptedTerm: true });
     await page.goto("/coordenacao");
@@ -83,7 +80,20 @@ test.describe("páginas logadas com o Supabase local", () => {
     await expectAccessible(page, "cabeçalho", "header");
   });
 
-  test("o termo passa no axe nos dois temas, sem rolagem horizontal", async ({ browser, baseURL }) => {
+  // Sem sessão o middleware leva ao login (nega por padrão); logado, o endereço que não existe dá o 404 do app.
+  test("endereço que não existe: 404 em português, no tema, e passa no axe (#540)", async ({ browser }) => {
+    test.setTimeout(120_000);
+    const page = await signedInManager(browser, { hasAcceptedTerm: true });
+    const response = await page.goto("/pagina-que-nao-existe");
+    expect(response?.status()).toBe(404);
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Página não encontrada");
+    await expect(page.getByText("Esta página não existe.", { exact: true })).toBeVisible();
+    // Sem o cabeçalho logado, o logo diz em que site a pessoa está (revisão do #579).
+    await expect(page.getByTestId("app-logo")).toBeVisible();
+    await expectAccessible(page, "404");
+  });
+
+  test("o termo passa no axe, sem rolagem horizontal", async ({ browser, baseURL }) => {
     test.setTimeout(120_000);
     const page = await signedInManager(browser, { hasAcceptedTerm: false });
     await page.goto("/termo");
@@ -91,16 +101,16 @@ test.describe("páginas logadas com o Supabase local", () => {
     await expectAccessible(page, "/termo");
   });
 
-  test("início e casa passam no axe nos dois temas, sem rolagem horizontal", async ({ browser }) => {
-    test.setTimeout(180_000);
+  test("início, casa, medalhas e participação passam no axe, sem rolagem horizontal", async ({ browser }) => {
+    test.setTimeout(240_000);
     const page = await signedInManager(browser, { hasAcceptedTerm: true });
-    for (const path of ["/inicio", "/casa"]) {
+    for (const path of ["/inicio", "/casa", "/medalhas", "/participacao"]) {
       await page.goto(path);
       await expectAccessible(page, path);
     }
   });
 
-  test("o questionário (termo e pergunta respondida) passa no axe nos dois temas, sem rolagem horizontal", async ({ browser }) => {
+  test("o questionário (termo e pergunta respondida) passa no axe, sem rolagem horizontal", async ({ browser }) => {
     test.setTimeout(180_000);
     const page = await signedInManager(browser, { hasAcceptedTerm: true, hasHouse: false });
     await page.goto("/casa");
@@ -111,26 +121,26 @@ test.describe("páginas logadas com o Supabase local", () => {
     await expectAccessible(page, "/casa (pergunta)");
   });
 
-  test("perfil, contato, habilidades, senha e excluir conta passam no axe nos dois temas, sem rolagem horizontal", async ({ browser }) => {
+  test("conta, dados, contato, habilidades, senha, termo e excluir conta passam no axe, sem rolagem horizontal", async ({ browser }) => {
     test.setTimeout(240_000);
     const page = await signedInManager(browser, { hasAcceptedTerm: true });
-    for (const path of ["/perfil", "/perfil/contato", "/perfil/habilidades", "/senha", "/excluir-conta"]) {
+    for (const path of ["/conta", "/conta/dados", "/conta/contato", "/conta/habilidades", "/conta/senha", "/conta/termo", "/conta/excluir"]) {
       await page.goto(path);
       await expectAccessible(page, path);
     }
   });
 
-  test("painel da coordenação, autorizados, bloqueio, espera e habilidades passam no axe nos dois temas, sem rolagem horizontal", async ({ browser }) => {
+  test("tela nacional da coordenação, autorizados, bloqueio, espera e habilidades passam no axe, sem rolagem horizontal", async ({ browser }) => {
     test.setTimeout(240_000);
     const page = await signedInManager(browser, { hasAcceptedTerm: true });
-    for (const path of ["/coordenacao", "/coordenacao/autorizados", "/coordenacao/bloqueio", "/coordenacao/espera", "/coordenacao/habilidades", "/coordenacao/pessoas", "/coordenacao/equipes"]) {
+    for (const path of ["/coordenacao/nacional", "/coordenacao/autorizados", "/coordenacao/bloqueio", "/coordenacao/espera", "/coordenacao/habilidades", "/coordenacao/pessoas", "/coordenacao/equipes"]) {
       await page.goto(path);
       await expect(page).toHaveURL(new RegExp(`${path}$`));
       await expectAccessible(page, path);
     }
   });
 
-  test("telas das casas na coordenação passam no axe nos dois temas, sem rolagem horizontal", async ({ browser }) => {
+  test("telas das casas na coordenação passam no axe, sem rolagem horizontal", async ({ browser }) => {
     test.setTimeout(240_000);
     const page = await signedInManager(browser, { hasAcceptedTerm: true });
     for (const path of ["/coordenacao/casas/resultados", "/coordenacao/casas/analise", "/coordenacao/casas/delegacoes", "/coordenacao/casas/janela"]) {

@@ -5,9 +5,12 @@ export {
   archiveTeam,
   createTeam,
   readManagedTeams,
+  readManagerPaths,
   readTeam,
+  readTeamRoles,
   removeTeamMember,
   setTeamLead,
+  setTeamSpokesperson,
   type ManagedTeam,
   type ParentUnit,
   type TeamDetail,
@@ -15,3 +18,4 @@ export {
   type TeamMember,
 } from "./server/teams";
 export { readPersonHistory, type HistoryPeriod, type HistoryResult, type LeftReason } from "./server/history";
+export { houseNameForRole, managesAbove, teamRolesView, type MemberRole, type RoleSlot, type TeamRole, type TeamRolesView } from "./domain/team-roles";

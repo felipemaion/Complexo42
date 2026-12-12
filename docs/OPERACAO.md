@@ -779,7 +779,7 @@ baixá-lo por rota e deixar os 2 MB só para `/coordenacao/autorizados`.
 
 ## Senha opcional (ADR 0018, #242)
 
-Quem não entra pelo Google pode criar uma senha em `/senha` ou no perfil e entrar sem e-mail.
+Quem não entra pelo Google pode criar uma senha em `/conta/senha` ou nos dados da conta e entrar sem e-mail.
 **Passo OBRIGATÓRIO pós-merge do #247, antes de liberar a senha.** O Kong do servidor é DB-less
 e só lê o `deploy/kong.yml` na partida, e o deploy NÃO o recria: sem recriar, a regra nova não
 vale e o login por senha fica aberto ao público (`/auth/v1/token`). Para aplicar (o agente do
@@ -807,7 +807,7 @@ servidor executa e mede):
 3. Depois do passo obrigatório: o link por e-mail e o Google continuam entrando (testar um login de cada). O HIBP consulta `api.pwnedpasswords.com` (HTTPS de saída, por k-anonimato). Conferir que o
    `auth` alcança a API; com ela fora, o GoTrue deixa passar e vale só a lista local do app.
 4. A recuperação usa o modelo `recovery` servido pelo app (`/emails/recovery`, #238): o link abre
-   `/auth/confirmar` (qualquer navegador) e o botão leva a `/senha`. Conferir ponta a ponta no staging.
+   `/auth/confirmar` (qualquer navegador) e o botão leva a `/conta/senha`. Conferir ponta a ponta no staging.
 5. O login por senha pelo app deve continuar funcionando depois do passo 2 (o app fala com o Kong
    interno, sem `X-Forwarded-For`; `SUPABASE_URL` do app é o Kong interno, nunca a URL pública).
    Medir também a recuperação sem senha atual no v2.198.

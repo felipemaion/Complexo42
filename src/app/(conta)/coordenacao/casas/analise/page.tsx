@@ -45,7 +45,9 @@ export default async function QueuePage({ searchParams }: Readonly<{ searchParam
               <th className="py-2 pr-4 text-base font-semibold text-ink-muted">{text.queue.columnPerson}</th>
               <th className="py-2 pr-4 text-base font-semibold text-ink-muted">{text.queue.columnDate}</th>
               <th className="py-2 pr-4 text-base font-semibold text-ink-muted">{text.queue.columnAxes}</th>
-              <th className="py-2 pr-4 text-base font-semibold text-ink-muted" />
+              <th className="relative py-2 pr-4 text-base font-semibold text-ink-muted">
+                <span className="sr-only">{text.columnActions}</span>
+              </th>
             </tr>
           </thead>
           <tbody>

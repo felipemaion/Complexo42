@@ -52,7 +52,9 @@ export default async function DelegationsPage({
                 <th className="py-2 pr-4 text-base font-semibold text-ink-muted">{text.delegations.columnManager}</th>
                 <th className="py-2 pr-4 text-base font-semibold text-ink-muted">{text.delegations.columnUnit}</th>
                 <th className="py-2 pr-4 text-base font-semibold text-ink-muted">{text.delegations.columnDate}</th>
-                <th className="py-2 pr-4 text-base font-semibold text-ink-muted" />
+                <th className="relative py-2 pr-4 text-base font-semibold text-ink-muted">
+                  <span className="sr-only">{text.columnActions}</span>
+                </th>
               </tr>
             </thead>
             <tbody>

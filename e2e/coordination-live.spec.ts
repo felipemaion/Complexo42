@@ -54,7 +54,7 @@ test.describe("coordenação com o Supabase local", () => {
     const person = { email: uniqueEmail(`espera.${tag}`), name: `Pessoa Espera ${tag.toUpperCase()} ${run}` };
     const { page, id } = await openSession(browser, person.email);
     await acceptTermIfAsked(page);
-    await expect(page).toHaveURL(`${baseURL}/perfil`);
+    await expect(page).toHaveURL(`${baseURL}/conta/dados`);
     await page.getByLabel("Seu nome").fill(person.name);
     await page.getByLabel("Seu WhatsApp, com DDD").fill(uniquePhone());
     await chooseCity(page, "São Paulo");
@@ -131,7 +131,7 @@ test.describe("coordenação com o Supabase local", () => {
     const manager = await activeMember("raiz", true);
     const { page } = await openSession(browser, manager.email);
     await expect(page).toHaveURL(`${baseURL}/inicio`);
-    await page.getByRole("link", { name: "Coordenação" }).click();
+    await page.getByRole("navigation", { name: "Áreas" }).getByRole("link", { name: "Coordenação" }).click();
     await page.getByRole("link", { name: "Enviar lista de pessoas autorizadas" }).click();
     await expect(page).toHaveURL(`${baseURL}/coordenacao/autorizados`);
 

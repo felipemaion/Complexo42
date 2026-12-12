@@ -93,8 +93,9 @@ test.describe("senha opcional com o Supabase local", () => {
   test("define a senha, sai e entra com ela (sem e-mail)", async ({ browser, baseURL }) => {
     const page = await activeSignedIn(browser);
     await expect(page).toHaveURL(`${baseURL}/inicio`);
-    await page.getByRole("link", { name: "Senha para entrar" }).click();
-    await expect(page).toHaveURL(`${baseURL}/senha`);
+    await page.goto("/conta");
+    await page.getByRole("main").getByRole("link", { name: "Senha para entrar" }).click();
+    await expect(page).toHaveURL(`${baseURL}/conta/senha`);
 
     // Senha curta é recusada com a mensagem, sem chamar o Auth.
     await page.getByLabel("Nova senha", { exact: true }).fill("curta");
@@ -136,13 +137,13 @@ test.describe("senha opcional com o Supabase local", () => {
     expect(made.status).toBeLessThan(300);
     await signInWithPassword(page, outsider, first);
     // Como no link por e-mail: sem perfil, vai ao termo (depois, à espera); a senha não abre atalho.
-    await expect(page).toHaveURL(/\/(termo|espera|perfil)$/);
+    await expect(page).toHaveURL(/\/(termo|espera|conta\/dados)$/);
     await page.goto("/inicio");
-    await expect(page).toHaveURL(/\/(termo|espera|perfil)$/);
+    await expect(page).toHaveURL(/\/(termo|espera|conta\/dados)$/);
     await expect(page.getByTestId("home-greeting")).toHaveCount(0);
   });
 
-  test("esqueci a senha: o link do e-mail leva a /senha e a nova senha entra", async ({ page, request, browser, baseURL }) => {
+  test("esqueci a senha: o link do e-mail leva a /conta/senha e a nova senha entra", async ({ page, request, browser, baseURL }) => {
     await page.goto("/entrar");
     await page.getByLabel("Seu e-mail").fill(email);
     await waitForHuman(page);
@@ -155,7 +156,7 @@ test.describe("senha opcional com o Supabase local", () => {
     const tab = await (await browser.newContext()).newPage();
     await tab.goto(link);
     await tab.getByRole("button", { name: "Entrar" }).click();
-    await expect(tab).toHaveURL(`${baseURL}/senha`);
+    await expect(tab).toHaveURL(`${baseURL}/conta/senha`);
 
     await tab.getByLabel("Nova senha", { exact: true }).fill(second);
     await tab.getByLabel("Repita a nova senha").fill(second);
@@ -174,7 +175,7 @@ test.describe("senha opcional com o Supabase local", () => {
   test("remover a senha: a senha deixa de entrar e o link continua valendo", async ({ page, baseURL }) => {
     await signInWithPassword(page, email, second);
     await expect(page).toHaveURL(`${baseURL}/inicio`);
-    await page.goto("/senha");
+    await page.goto("/conta/senha");
     await page.getByRole("button", { name: "Remover minha senha" }).click();
     await expect(page.getByRole("status").filter({ hasText: "Senha removida" })).toBeVisible();
     await page.getByRole("button", { name: "Sair" }).click();

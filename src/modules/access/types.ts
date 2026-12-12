@@ -80,4 +80,4 @@ export type WaitlistPage = { entries: WaitlistEntry[]; nextCursor: WaitlistCurso
 export type CoordinationClient = Pick<AuthClient, "from">;
 
 /** Atalhos da coordenação a mostrar (só conforto: quem decide é o banco, R15). */
-export type CoordinationMenu = { waitlist: boolean; allowlist: boolean };
+export type CoordinationMenu = { waitlist: boolean; allowlist: boolean; regions: boolean };

@@ -2,30 +2,89 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { buttonClass } from "@/modules/ui";
-import { parentPath } from "../domain/parent-path";
+import { isScopeScreenPath } from "../domain/coordination-screens";
+import { pageTrail } from "../domain/parent-path";
+import { activeTab, type Tab, type TabKey } from "../domain/tabs";
 
-type Props = { homePath: string; labels: { nav: string; home: string; back: string } };
+type Props = {
+  readonly tabs: readonly Tab[];
+  readonly labels: { readonly nav: string; readonly tabs: Readonly<Record<TabKey, string>> };
+};
 
-const linkClass = buttonClass("secondary");
+const tabClass = "inline-flex min-h-11 items-center border-b-[3px] px-2 pt-2 pb-1.5 font-semibold whitespace-nowrap no-underline hover:text-ink";
 
 /**
- * "Início" sempre à vista e, fora da página inicial, "Voltar" para a página-mãe (#205). Links
- * reais, não `history.back()`: funcionam também em quem abriu a página por link direto.
+ * Abas fixas do cabeçalho (#540): sempre à vista, também no celular, onde quebram linha (sem menu
+ * sanfona nem hambúrguer). A aba atual vai pela cor, pelo traço e por `aria-current`.
  */
-export function AccountNav({ homePath, labels }: Props) {
+export function AccountNav({ tabs, labels }: Props) {
   const pathname = usePathname();
-  const parent = parentPath(pathname);
+  const current = activeTab(pathname);
   return (
-    <nav aria-label={labels.nav} className="flex flex-wrap items-center gap-2">
-      {parent !== null && (
-        <Link href={parent} className={linkClass} data-testid="nav-back">
-          {labels.back}
-        </Link>
-      )}
-      <Link href={homePath} className={linkClass} aria-current={parent === null ? "page" : undefined} data-testid="nav-home">
-        {labels.home}
-      </Link>
+    <nav aria-label={labels.nav} className="order-last -mb-3 basis-full">
+      <ul className="flex flex-wrap gap-x-2">
+        {tabs.map((tab) => {
+          const isCurrent = tab.key === current;
+          return (
+            <li key={tab.key}>
+              <Link
+                href={tab.href}
+                aria-current={isCurrent ? (pathname === tab.href ? "page" : "true") : undefined}
+                className={`${tabClass} ${isCurrent ? "border-primary text-primary-ink" : "border-transparent text-ink-muted"}`}
+                data-testid={`tab-${tab.key}`}
+              >
+                {labels.tabs[tab.key]}
+              </Link>
+            </li>
+          );
+        })}
+      </ul>
+    </nav>
+  );
+}
+
+type TrailProps = {
+  readonly label: string;
+  /** Nome de cada página que pode entrar na trilha (`trailLabels`, do servidor). */
+  readonly pageLabels: Readonly<Record<string, string>>;
+  /**
+   * Quem tem um escopo só entra direto na tela dele: ali a trilha "Coordenação" voltaria à mesma tela, então some
+   * (o mesmo critério do "Trocar de coordenação"). Nas páginas de comando ela fica e leva de volta à tela.
+   */
+  readonly hideOnScopeScreens?: boolean;
+  readonly className?: string;
+};
+
+/**
+ * Trilha da página (#540), calculada pela rota: substitui o "Voltar" do #205. As mães são links reais, então
+ * funciona também em quem abriu a página por link direto; a página atual fecha a trilha, em texto e com
+ * `aria-current="page"`. Página de primeiro nível não tem trilha: a aba já diz onde a pessoa está.
+ */
+export function PageTrail({ label, pageLabels, hideOnScopeScreens = false, className = "" }: TrailProps) {
+  const pathname = usePathname();
+  const { parents, current } = pageTrail(pathname);
+  if (hideOnScopeScreens && isScopeScreenPath(pathname)) return null;
+  const named = parents.filter((page) => pageLabels[page] !== undefined);
+  if (named.length === 0) return null;
+  const currentLabel = current === null ? undefined : pageLabels[current];
+  return (
+    <nav aria-label={label} className={`${className} pt-4 text-sm`} data-testid="trail">
+      <ol className="flex flex-wrap items-center gap-x-2">
+        {named.map((page, index) => (
+          <li key={page} className="flex items-center gap-x-2">
+            {index > 0 && <span aria-hidden="true">›</span>}
+            <Link href={page}>{pageLabels[page]}</Link>
+          </li>
+        ))}
+        {currentLabel !== undefined && (
+          <li className="flex items-center gap-x-2">
+            <span aria-hidden="true">›</span>
+            <span aria-current="page" className="text-ink-muted">
+              {currentLabel}
+            </span>
+          </li>
+        )}
+      </ol>
     </nav>
   );
 }

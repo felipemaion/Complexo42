@@ -2,7 +2,7 @@
 import { z } from "zod";
 
 /** Página com o aviso e a confirmação (fora de `(conta)`: quem está na espera também exclui). */
-export const DELETE_ACCOUNT_PATH = "/excluir-conta";
+export const DELETE_ACCOUNT_PATH = "/conta/excluir";
 /** Parâmetro da URL com o motivo de voltar para a página da exclusão. */
 export const DELETE_ACCOUNT_STATUS_PARAM = "erro";
 

@@ -4,8 +4,8 @@ Visão geral para quem chega. A fonte da verdade continua sendo os ADRs
 ([0002](adr/0002-permissoes-hierarquicas.md), [0005](adr/0005-framework-e-hierarquia-generica.md),
 [0007](adr/0007-equipes-rotativas-medalhas-avaliacao.md), [0008](adr/0008-acesso-casas-avaliacao-dupla.md),
 [0010](adr/0010-visibilidade-do-contato.md), [0011](adr/0011-casa-nacional-coordenador-por-territorio.md),
-[0013](adr/0013-nucleos-fora-do-territorio.md) e
-[0019](adr/0019-missoes-e-tarefas-de-equipe.md))
+[0013](adr/0013-nucleos-fora-do-territorio.md),
+[0019](adr/0019-missoes-e-tarefas-de-equipe.md) e [0020](adr/0020-regioes-por-cobertura.md))
 e as funções `app.can_*` das migrations. Os diagramas mostram o que está decidido; o que ainda é
 intenção do stakeholder vem marcado.
 
@@ -63,7 +63,7 @@ flowchart TB
   MR["manager da raiz (nacional)"] -- "concede, em unidade abaixo" --> MG["manager de unidade"]
   MR -- "exceção: na raiz" --> HCN["house_coordinator nacional"]
   MG -- "concede, em unidade estritamente abaixo" --> MO["monitor (coordenador da equipe)"]
-  MG --> SPK["spokesperson (porta-voz do ciclo)"]
+  MG --> SPK["spokesperson (porta-voz da equipe)"]
   MG --> HC["house_coordinator (casa + território)"]
 ```
 
@@ -266,6 +266,16 @@ erDiagram
         text scope
         timestamptz updated_at
     }
+    contact_requests {
+        uuid id PK
+        uuid requester_id FK
+        uuid owner_id FK
+        uuid team_id FK
+        text status
+        text_array kinds
+        timestamptz created_at
+        timestamptz decided_at
+    }
     skills {
         uuid id PK
         text name
@@ -300,6 +310,8 @@ erDiagram
     profiles ||--o| profile_background : "formação e atividade"
     profiles ||--o{ profile_academy_years : "turmas (um ano por linha)"
     profiles ||--o{ contact_visibility : "quem vê"
+    profiles ||--o{ contact_requests : "pede contato"
+    profiles ||--o{ contact_requests : "libera o contato"
     profiles ||--o{ consent_acceptances : "aceitou o termo"
     profiles ||--o{ profile_skills : "tem"
     profiles ||--o{ skill_suggestions : "sugere"
@@ -360,6 +372,7 @@ erDiagram
     unit_types ||--o{ units : "tipo"
     units |o--o{ units : "pai"
     units ||--o{ unit_members : "membros"
+    units ||--o{ contact_requests : "equipe do pedido"
     profiles ||--o{ unit_members : "vínculo de unidade"
     profiles ||--o{ role_assignments : "papéis"
     units ||--o{ role_assignments : "alcance"
@@ -474,7 +487,7 @@ erDiagram
     role_assignments ||--o{ questionnaire_data_grants : "papel que sustenta"
 ```
 
-### 5.4 Localidades
+### 5.4 Localidades e cobertura das regiões (ADR 0020)
 
 ```mermaid
 erDiagram
@@ -495,6 +508,19 @@ erDiagram
     municipalities ||--o{ districts : "distritos"
     municipalities ||--o{ profiles : "mora em"
     districts |o--o{ profiles : "bairro/distrito"
+    unit_coverage {
+        uuid id PK
+        uuid unit_id FK "região (#528)"
+        integer municipality_code FK
+        integer district_code FK "nulo: o município inteiro"
+        timestamptz created_at
+    }
+    units {
+        uuid id PK
+    }
+    units ||--o{ unit_coverage : "áreas da região"
+    municipalities ||--o{ unit_coverage : "coberto por"
+    districts |o--o{ unit_coverage : "coberto por"
 ```
 
 ### 5.5 Auditoria e infraestrutura

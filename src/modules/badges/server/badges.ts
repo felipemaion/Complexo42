@@ -5,6 +5,7 @@ import "server-only";
 import { z } from "zod";
 import type { HouseClient } from "@/modules/houses";
 import { lookupOwn } from "@/lib/lookup-own";
+import { effectiveScopeRole, scopeRoleNames } from "@/lib/scope-roles";
 import { detectPhotoType } from "@/modules/profiles";
 import { decryptField, encryptField } from "@/server/crypto";
 import { withDbDigest } from "@/server/db-error";
@@ -116,7 +117,7 @@ export async function revokeBadge(client: HouseClient, input: { awardId: string;
   return error ? { ok: false, error: errorOf(error) } : { ok: true };
 }
 
-const roleRows = z.array(z.object({ unit: z.object({ id: z.string(), path: z.string() }) }));
+const roleRows = z.array(z.object({ role: z.string(), unit: z.object({ id: z.string(), path: z.string(), type: z.object({ key: z.string() }) }) }));
 const unitRows = z.array(z.object({ id: z.string(), name: z.string(), path: z.string() }));
 const badgeRows = z.array(z.object({ id: z.string(), scope_unit_id: z.string(), name: z.string(), description: z.string(), rule_type: z.string() }));
 
@@ -132,16 +133,18 @@ export async function readManagedBadges(client: HouseClient, userId: string): Pr
   const none = { units: [], badges: [] };
   const roles = await client
     .from("role_assignments")
-    .select("unit:units!inner(id,path)")
+    .select("role,unit:units!inner(id,path,type:unit_types!inner(key))")
     .eq("profile_id", userId)
-    .in("role", ["monitor", "manager"])
+    .in("role", [...scopeRoleNames])
     .is("revoked_at", null);
-  const mine = roles.error ? null : roleRows.safeParse(roles.data);
-  if (!mine?.success || mine.data.length === 0) return none;
+  const parsed = roles.error ? null : roleRows.safeParse(roles.data);
+  if (!parsed?.success) return none;
+  const mine = parsed.data.filter((row) => effectiveScopeRole(row.role, row.unit.type.key) !== null);
+  if (mine.length === 0) return none;
   const all = await client.from("units").select("id,name,path").eq("status", "active").order("path", { ascending: true });
   const units = all.error ? null : unitRows.safeParse(all.data);
   if (!units?.success) return none;
-  const roots = mine.data.map((row) => row.unit.path);
+  const roots = mine.map((row) => row.unit.path);
   const inScope = units.data.filter((unit) => roots.some((root) => unit.path === root || unit.path.startsWith(`${root}.`)));
   const nameById = new Map(inScope.map((unit) => [unit.id, unit.name]));
   // A RLS mostra o catálogo inteiro a todo membro: o recorte do escopo é feito aqui, sem mandar a lista de unidades na URL.

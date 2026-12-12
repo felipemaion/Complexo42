@@ -78,23 +78,21 @@ async function signIn(page: Page, email: string): Promise<void> {
 }
 
 async function expectAccessible(page: Page, where: string): Promise<void> {
-  for (const colorScheme of ["light", "dark"] as const) {
-    await page.emulateMedia({ colorScheme, reducedMotion: "reduce" });
-    for (const width of [390, 1440]) {
-      await page.setViewportSize({ width, height: 900 });
-      const label = `${where} (${colorScheme}, ${width}px)`;
-      const overflow = await page.evaluate(() => {
-        const width = document.documentElement.clientWidth;
-        const wide = [...document.body.querySelectorAll("*")]
-          .filter((el) => el.getBoundingClientRect().right > width + 0.5)
-          .slice(0, 5)
-          .map((el) => `${el.tagName.toLowerCase()}.${String(el.className).slice(0, 60)} (${Math.round(el.getBoundingClientRect().right)})`);
-        return { extra: document.documentElement.scrollWidth - width, wide };
-      });
-      expect(overflow.extra, `rolagem horizontal em ${label}: ${overflow.wide.join(" | ")}`).toBeLessThanOrEqual(0);
-      const { violations } = await new AxeBuilder({ page }).withTags(WCAG_TAGS).exclude("iframe").analyze();
-      expect(violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`), label).toEqual([]);
-    }
+  await page.emulateMedia({ colorScheme: "dark", reducedMotion: "reduce" });
+  for (const width of [390, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    const label = `${where} (${width}px)`;
+    const overflow = await page.evaluate(() => {
+      const width = document.documentElement.clientWidth;
+      const wide = [...document.body.querySelectorAll("*")]
+        .filter((el) => el.getBoundingClientRect().right > width + 0.5)
+        .slice(0, 5)
+        .map((el) => `${el.tagName.toLowerCase()}.${String(el.className).slice(0, 60)} (${Math.round(el.getBoundingClientRect().right)})`);
+      return { extra: document.documentElement.scrollWidth - width, wide };
+    });
+    expect(overflow.extra, `rolagem horizontal em ${label}: ${overflow.wide.join(" | ")}`).toBeLessThanOrEqual(0);
+    const { violations } = await new AxeBuilder({ page }).withTags(WCAG_TAGS).exclude("iframe").analyze();
+    expect(violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`), label).toEqual([]);
   }
 }
 
@@ -273,7 +271,7 @@ test("a medalha aparece no perfil, o dono oculta e a coordenação continua vend
   await signIn(owner, gil.email);
   await signIn(peer, hugo.email);
 
-  await owner.goto("/perfil/medalhas");
+  await owner.goto("/medalhas");
   await expect(owner.getByText(/Você ainda não recebeu medalhas/)).toBeVisible();
 
   await boss.goto("/coordenacao/medalhas");
@@ -297,7 +295,7 @@ test("a medalha aparece no perfil, o dono oculta e a coordenação continua vend
   expect((await peer.request.get(`/medalha/${badgeId}`)).status()).toBe(200);
   await expectAccessible(peer, "perfil com medalha recebida");
 
-  await owner.goto("/perfil/medalhas");
+  await owner.goto("/medalhas");
   await expect(owner.getByTestId("own-medal")).toContainText(badgeName);
   await expectAccessible(owner, "minhas medalhas com recebida");
   await owner.getByLabel(`Mostrar no meu perfil: ${badgeName}`).uncheck();

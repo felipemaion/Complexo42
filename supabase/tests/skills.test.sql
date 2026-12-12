@@ -100,7 +100,7 @@ select ok(
 -- Árvore: br ─ sp (SP) ─ abc ─┬─ team_x
 --                             └─ team_y
 -- Casa nacional casa-x, fora da árvore (ADR 0011).
-truncate public.badge_images, public.profile_badges, public.badges, public.news, public.questionnaire_data_grants, public.role_assignments, public.unit_members, public.house_members, public.team_tasks, public.team_missions, public.units;
+truncate public.badge_images, public.profile_badges, public.badges, public.news, public.questionnaire_data_grants, public.role_assignments, public.unit_members, public.house_members, public.team_tasks, public.team_missions, public.unit_coverage, public.contact_requests, public.units;
 create function pg_temp.add_unit(p_type text, p_parent text, p_slug text, p_state char(2) default null)
 returns void language sql as $$
   insert into public.units (type_id, parent_id, slug, name, state_code, path)
@@ -143,7 +143,7 @@ insert into public.role_assignments (profile_id, role, unit_id)
 select '00000000-0000-0000-0000-0000000000f2', 'monitor', id from public.units where slug = 'team_x';
 insert into public.role_assignments (profile_id, role, unit_id, house_key)
 select '00000000-0000-0000-0000-0000000000c3', 'house_coordinator', id, 'casa-x'
-from public.units where slug = 'abc';
+from public.units where slug = 'sp';  -- no estado: só o caminho da casa (na região ele seria monitor, #582)
 insert into public.unit_members (unit_id, profile_id)
 select u.id, v.profile_id
 from (values
