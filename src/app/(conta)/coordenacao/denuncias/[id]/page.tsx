@@ -37,7 +37,7 @@ export default async function ReportPage({ params }: Readonly<{ params: Promise<
       </p>
       <ReportReview report={report.id} names={names} reasons={text.reasons} text={t} action={openReportAction} resolveAction={resolveReportAction} />
       <Link href="/coordenacao/denuncias" className={`${textLinkClass()} self-center`}>
-        {instance.coordination.backLink}
+        {t.backToQueue}
       </Link>
     </PageShell>
   );

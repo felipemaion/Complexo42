@@ -528,7 +528,7 @@ export const instanceConfigSchema = z.strictObject({
     fieldCount: text,
     review: z.strictObject({
       menuLink: text, title: text, intro: text, empty: text, loadError: text, aboutMessage: text, aboutConversation: text,
-      reporter: text, reported: text, review: text, openReasonLabel: text, openReasonChoose: text, openHint: text,
+      reporter: text, reported: text, review: text, backToQueue: text, openReasonLabel: text, openReasonChoose: text, openHint: text,
       open: text, opening: text, reportedMessage: text, noText: text, resolveTitle: text, resolveHint: text,
       outcomes: z.strictObject({ action_taken: text, dismissed: text }),
       resolved: text,

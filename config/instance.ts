@@ -629,6 +629,7 @@ export const instance = parseInstanceConfig({
       reporter: "Quem denunciou",
       reported: "Quem foi denunciado",
       review: "Analisar",
+      backToQueue: "Voltar para as denúncias",
       openReasonLabel: "Motivo para abrir a conversa",
       openReasonChoose: "Escolha o motivo",
       openHint: "A abertura fica registrada com o seu nome e o motivo. A pessoa denunciada não é avisada.",
