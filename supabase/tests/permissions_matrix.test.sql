@@ -494,7 +494,7 @@ insert into matrix (actor, action, target, expected) values
   ('nat_mgr', 'revoke_role_mon', 'br', false),
   ('sp_mgr', 'revoke_hc', 'br', false),
   ('sp_mgr', 'revoke_hc', 'abc', true),
-  ('sp_mgr', 'revoke_hc', 'sp', false),
+  ('sp_mgr', 'revoke_hc', 'sp', true),     -- #540: o estadual revoga o líder de casa do próprio estado
   ('nat_mon', 'revoke_hc', 'br', false),
   ('house_nat', 'revoke_hc', 'br', false),
   ('mon_wait', 'revoke_hc', 'br', false),
@@ -511,11 +511,13 @@ insert into matrix (actor, action, target, expected) values
   ('nat_mgr', 'selfgrant_house_coordinator', 'br', false),
   ('nat_mon', 'grant_house_coordinator', 'br', false),
   ('mon_wait', 'grant_house_coordinator', 'br', false),
-  ('mg_mgr', 'grant_house_coordinator', 'mg', false),
+  ('mg_mgr', 'grant_house_coordinator', 'mg', true),    -- #540: o estadual nomeia o líder de casa do próprio estado
+  ('mg_mgr', 'grant_house_coordinator', 'sp', false),   -- ... nunca em outro estado
   ('abc_mgr', 'grant_house_coordinator', 'abc', true),   -- #526: o coordenador regional nomeia o líder de casa da incubadora
   ('sp_mgr', 'grant_house_coordinator', 'abc', true),
   ('sp_mgr', 'grant_house_coordinator', 'team_c', true),
-  ('sp_mgr', 'grant_house_coordinator', 'sp', false),
+  ('sp_mgr', 'grant_house_coordinator', 'sp', true),
+  ('sp_mgr', 'grant_house_coordinator', 'mg', false),
   ('sp_mgr', 'grant_house_coordinator', 'central', false),
   ('sp_mgr', 'selfgrant_house_coordinator', 'abc', false),
   ('abc_mgr', 'grant_house_coordinator', 'team_a', true),
@@ -1038,7 +1040,7 @@ insert into matrix (actor, action, target, expected) values
   ('stu_ah', 'house_list', 'stu_bh', false),
   ('outsider', 'house_list', 'stu_ah', false);
 
-select plan((select count(*)::int from matrix) + 202);
+select plan((select count(*)::int from matrix) + 207);
 
 -- Nenhum id usado nos testes é nulo (#113): toda unidade e toda pessoa citada na matriz
 -- existe nas tabelas lidas como dono, e as 10 unidades da árvore foram capturadas.
@@ -1759,32 +1761,57 @@ select lives_ok(
   $$ update public.house_members set left_at = now() $$,
   'gestor de SP encerra vínculos de casa em massa: a casa ainda sem aceite não é alcançada'
 );
--- Concessão do papel de coordenador de casa (ADR 0011 §5)
+-- Concessão do papel de coordenador de casa (ADR 0011 §5 e item 7): só a quem tem vínculo de casa aceito e aberto
+-- com AQUELA casa e território vigente na unidade ou abaixo, seja quem for que nomeie (#540). Os vínculos de casa de
+-- stu_ch e stu_hleft (equipe C, na zl) foram encerrados em massa acima: reabertos para caberem na regra.
+reset role;
+insert into public.house_members (profile_id, house_key, join_method, accepted_at) values
+  (pg_temp.person('stu_ch'), 'casa-t1', 'self', now()),
+  (pg_temp.person('stu_hleft'), 'casa-t1', 'self', now());
+set local role authenticated;
+select pg_temp.login('sp_mgr');
 select lives_ok(
   $$ insert into public.role_assignments (profile_id, role, unit_id, house_key, granted_by)
-     values (pg_temp.person('stu_c'), 'house_coordinator', pg_temp.unit('zl'), 'casa-t1',
+     values (pg_temp.person('stu_ch'), 'house_coordinator', pg_temp.unit('zl'), 'casa-t1',
              pg_temp.person('sp_mgr')) $$,
-  'gestor de SP concede coordenador de casa numa região do estado'
-);
-select lives_ok(
-  $$ insert into public.role_assignments (profile_id, role, unit_id, house_key, granted_by)
-     values (pg_temp.person('stu_c'), 'house_coordinator', pg_temp.unit('zl'), 'casa-t2',
-             pg_temp.person('sp_mgr')) $$,
-  'a mesma pessoa pode coordenar outra casa no mesmo território'
-);
-select lives_ok(
-  $$ insert into public.role_assignments (profile_id, role, unit_id, house_key, granted_by)
-     values (pg_temp.person('stu_b'), 'house_coordinator', pg_temp.unit('zl'), 'casa-t1',
-             pg_temp.person('sp_mgr')) $$,
-  'pode haver mais de um coordenador da mesma casa no mesmo território'
+  'gestor de SP concede coordenador de casa numa região do estado a quem é da casa e da região'
 );
 select throws_ok(
   $$ insert into public.role_assignments (profile_id, role, unit_id, house_key, granted_by)
      values (pg_temp.person('stu_c'), 'house_coordinator', pg_temp.unit('zl'), 'casa-t1',
              pg_temp.person('sp_mgr')) $$,
+  '42501', null,
+  'gestor de SP NÃO concede, numa região abaixo, a quem não é da casa (#540)'
+);
+select throws_ok(
+  $$ insert into public.role_assignments (profile_id, role, unit_id, house_key, granted_by)
+     values (pg_temp.person('stu_ch'), 'house_coordinator', pg_temp.unit('zl'), 'casa-t2',
+             pg_temp.person('sp_mgr')) $$,
+  '42501', null,
+  'a mesma pessoa NÃO coordena uma casa que não é a dela (#540)'
+);
+select throws_ok(
+  $$ insert into public.role_assignments (profile_id, role, unit_id, house_key, granted_by)
+     values (pg_temp.person('stu_bh'), 'house_coordinator', pg_temp.unit('zl'), 'casa-t1',
+             pg_temp.person('sp_mgr')) $$,
+  '42501', null,
+  'gestor de SP NÃO concede na zl a quem é da casa mas de outra região (#540)'
+);
+select lives_ok(
+  $$ insert into public.role_assignments (profile_id, role, unit_id, house_key, granted_by)
+     values (pg_temp.person('stu_hleft'), 'house_coordinator', pg_temp.unit('zl'), 'casa-t1',
+             pg_temp.person('sp_mgr')) $$,
+  'pode haver mais de um coordenador da mesma casa no mesmo território'
+);
+select throws_ok(
+  $$ insert into public.role_assignments (profile_id, role, unit_id, house_key, granted_by)
+     values (pg_temp.person('stu_ch'), 'house_coordinator', pg_temp.unit('zl'), 'casa-t1',
+             pg_temp.person('sp_mgr')) $$,
   '23505', null,
   'o mesmo papel ativo (pessoa, casa e território) não se repete'
 );
+-- A restrição de tabela, sem a RLS (que já recusaria pela regra da casa).
+reset role;
 select throws_ok(
   $$ insert into public.role_assignments (profile_id, role, unit_id, granted_by)
      values (pg_temp.person('stu_c'), 'house_coordinator', pg_temp.unit('zl'),
@@ -1792,6 +1819,8 @@ select throws_ok(
   '23514', null,
   'coordenador de casa sem casa é recusado'
 );
+set local role authenticated;
+select pg_temp.login('sp_mgr');
 select throws_ok(
   $$ insert into public.role_assignments (profile_id, role, unit_id, house_key, granted_by)
      values (pg_temp.person('stu_c'), 'monitor', pg_temp.unit('zl'), 'casa-t1',
@@ -1815,10 +1844,30 @@ select throws_ok(
 );
 select throws_ok(
   $$ insert into public.role_assignments (profile_id, role, unit_id, house_key, granted_by)
+     values (pg_temp.person('stu_c'), 'house_coordinator', pg_temp.unit('team_c'), 'casa-t1',
+             pg_temp.person('sp_mgr')) $$,
+  '42501', null,
+  'coordenador de casa numa equipe é recusado, mesmo com a casa aberta (#540)'
+);
+select throws_ok(
+  $$ insert into public.role_assignments (profile_id, role, unit_id, house_key, granted_by)
      values (pg_temp.person('stu_c'), 'house_coordinator', pg_temp.unit('sp'), 'casa-t1',
              pg_temp.person('sp_mgr')) $$,
   '42501', null,
-  'gestor de SP NÃO concede coordenador de casa no próprio nível'
+  'gestor de SP NÃO concede coordenador de casa no próprio estado a quem não é da casa (#540)'
+);
+select lives_ok(
+  $$ insert into public.role_assignments (profile_id, role, unit_id, house_key, granted_by)
+     values (pg_temp.person('stu_ch'), 'house_coordinator', pg_temp.unit('sp'), 'casa-t1',
+             pg_temp.person('sp_mgr')) $$,
+  'gestor de SP concede coordenador de casa no próprio estado a quem é da casa e do estado (#540)'
+);
+select throws_ok(
+  $$ insert into public.role_assignments (profile_id, role, unit_id, house_key, granted_by)
+     values (pg_temp.person('stu_mh'), 'house_coordinator', pg_temp.unit('mg'), 'casa-t1',
+             pg_temp.person('sp_mgr')) $$,
+  '42501', null,
+  'gestor de SP NÃO concede coordenador de casa em outro estado'
 );
 select throws_ok(
   $$ insert into public.role_assignments (profile_id, role, unit_id, house_key, granted_by)
@@ -1836,7 +1885,7 @@ select throws_ok(
 );
 select lives_ok(
   $$ update public.role_assignments set revoked_at = now()
-     where role = 'house_coordinator' and profile_id = pg_temp.person('stu_b') $$,
+     where role = 'house_coordinator' and profile_id = pg_temp.person('stu_hleft') $$,
   'gestor de SP revoga um coordenador de casa abaixo dele'
 );
 select lives_ok(
@@ -1869,9 +1918,9 @@ update public.units set type_id = (select id from public.unit_types where key = 
 select results_eq(
   $$ select profile_id, revoked_at is not null from public.role_assignments
      where role = 'house_coordinator'
-       and profile_id in (pg_temp.person('stu_b'), pg_temp.person('house_nat'), pg_temp.person('house_mg'))
+       and profile_id in (pg_temp.person('stu_hleft'), pg_temp.person('house_nat'), pg_temp.person('house_mg'))
      order by 1 $$,
-  $$ values (pg_temp.person('stu_b'), true), (pg_temp.person('house_nat'), false),
+  $$ values (pg_temp.person('stu_hleft'), true), (pg_temp.person('house_nat'), false),
             (pg_temp.person('house_mg'), false) $$,
   'o gestor de SP revogou só o coordenador de casa abaixo dele'
 );

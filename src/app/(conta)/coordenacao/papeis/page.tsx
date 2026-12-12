@@ -31,6 +31,8 @@ export default async function RoleGrantsPage({ searchParams }: Readonly<{ search
   const houseName = (key: string) => instance.houses.find((house) => house.id === key)?.name ?? key;
   const text = instance.coordination.roles;
   const revokeError = revokeErrors.find((code) => code === query.erro);
+  // O coordenador regional fala da região; o estadual e o nacional, de "território" (#540).
+  const leaderText = houseLeaders.regional ? text.houseLeaders : { ...text.houseLeaders, ...text.houseLeaders.territory, regionLabel: text.houseLeaders.territory.unitLabel };
   return (
     <PageShell width="wide">
       <h1 className="text-3xl font-bold sm:text-4xl">{text.title}</h1>
@@ -97,25 +99,26 @@ export default async function RoleGrantsPage({ searchParams }: Readonly<{ search
           </TableScroll>
         )}
       </section>
-      {houseLeaders.regions.length > 0 && (
+      {houseLeaders.units.length > 0 && (
         <section className="flex flex-col gap-3" aria-labelledby="house-leaders-title" data-testid="house-leaders">
           <h2 id="house-leaders-title" className="text-2xl font-bold">
-            {text.houseLeaders.title}
+            {leaderText.title}
           </h2>
-          <p className="max-w-prose text-lg text-ink-muted">{text.houseLeaders.intro}</p>
+          <p className="max-w-prose text-lg text-ink-muted">{leaderText.intro}</p>
           <div className={cardClass()}>
             <HouseLeaderForm
               action={grantHouseLeaderAction}
               text={{
                 emailLabel: text.emailLabel,
-                regionLabel: text.houseLeaders.regionLabel,
+                regionLabel: leaderText.regionLabel,
+                chooseRegion: leaderText.chooseRegion,
                 houseLabel: text.houseLeaders.houseLabel,
                 chooseHouse: text.houseLeaders.chooseHouse,
                 button: text.houseLeaders.button,
-                done: text.houseLeaders.done,
-                errors: { invalid: text.houseLeaders.invalid, forbidden: text.errors.forbidden, rate_limited: text.errors.rate_limited, failed: text.errors.failed },
+                done: leaderText.done,
+                errors: { invalid: leaderText.invalid, forbidden: text.errors.forbidden, rate_limited: text.errors.rate_limited, failed: text.errors.failed },
               }}
-              regions={houseLeaders.regions}
+              units={houseLeaders.units}
               houses={instance.houses.map(({ id, name }) => ({ id, name }))}
             />
           </div>
@@ -129,7 +132,7 @@ export default async function RoleGrantsPage({ searchParams }: Readonly<{ search
                   <tr>
                     <th className="py-2 pr-4 text-base font-semibold text-ink-muted">{text.columnPerson}</th>
                     <th className="py-2 pr-4 text-base font-semibold text-ink-muted">{text.houseLeaders.columnHouse}</th>
-                    <th className="py-2 pr-4 text-base font-semibold text-ink-muted">{text.houseLeaders.regionLabel}</th>
+                    <th className="py-2 pr-4 text-base font-semibold text-ink-muted">{leaderText.regionLabel}</th>
                     <th className="py-2 pr-4 text-base font-semibold text-ink-muted">{text.columnDate}</th>
                     <th className="py-2 pr-4 text-base font-semibold text-ink-muted" />
                   </tr>
@@ -139,7 +142,7 @@ export default async function RoleGrantsPage({ searchParams }: Readonly<{ search
                     <tr key={row.id} className="border-t border-line" data-testid="house-leader-row">
                       <td className="py-2 pr-4">{row.name ?? text.noName}</td>
                       <td className="py-2 pr-4">{houseName(row.house)}</td>
-                      <td className="py-2 pr-4">{row.regionName}</td>
+                      <td className="py-2 pr-4">{row.unitLabel}</td>
                       <td className="py-2 pr-4">{shortDate(row.grantedAt)}</td>
                       <td className="py-2 text-right">
                         <form action={revokeRoleAction}>

@@ -1077,6 +1077,7 @@ export const instanceConfigSchema = z.strictObject({
         title: text,
         intro: text,
         regionLabel: text,
+        chooseRegion: text,
         houseLabel: text,
         chooseHouse: text,
         button: text,
@@ -1085,6 +1086,8 @@ export const instanceConfigSchema = z.strictObject({
         empty: text,
         columnHouse: text,
         invalid: text,
+        /** Para o estadual e o nacional (#540): nomeiam em regiões, estados ou na raiz, não só na própria região. */
+        territory: z.strictObject({ title: text, intro: text, unitLabel: text, chooseRegion: text, done: text, invalid: text }),
       }),
       errors: z.strictObject({
         invalid_email: text,

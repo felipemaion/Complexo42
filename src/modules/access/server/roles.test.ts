@@ -145,7 +145,7 @@ describe("readRoleGrantsScreen", () => {
   });
 });
 
-describe("líder de casa da região (#526)", () => {
+describe("líder de casa (#526, #540)", () => {
   it("grantHouseLeaderByEmail chama a função do banco; recusa vira forbidden", async () => {
     const rpcCalls: { fn: string; args: Record<string, unknown> }[] = [];
     let reply: Answer = { data: null, error: null };
@@ -156,31 +156,66 @@ describe("líder de casa da região (#526)", () => {
     await expect(grantHouseLeaderByEmail(client, { email: "a@exemplo.org", unitId: UNIT, house: "casa-b" })).rejects.toEqual(new AccessError("forbidden"));
   });
 
-  const region = (key: string, status = "active") => ({ unit: { id: UNIT, name: "ABC", status, type: { key } } });
-
-  it("só as regiões ativas onde sou manager, com os líderes nomeados nelas", async () => {
-    const { client, calls } = fakeClient((call) => {
+  const ROOT = "6b7c8d9e-0f1a-4b2c-9d3e-4f5a6b7c8d9e";
+  const STATE = "7c8d9e0f-1a2b-4c3d-8e4f-5a6b7c8d9e0f";
+  const units = [
+    { id: ROOT, name: "Nacional", path: "br", status: "active", type: { key: "national" } },
+    { id: STATE, name: "São Paulo", path: "br.sp", status: "active", type: { key: "state" } },
+    { id: UNIT, name: "ABC", path: "br.sp.abc", status: "active", type: { key: "region" } },
+    { id: "arq", name: "Velha", path: "br.sp.velha", status: "archived", type: { key: "region" } },
+  ];
+  const leader = (id: string, unitId: string) => ({ id, profile_id: OTHER, house_key: "casa-b", granted_at: "2026-12-01T00:00:00Z", unit_id: unitId });
+  // Responde: os papéis de manager (`own`), as unidades e os líderes (um na região, um no estado).
+  const screen = (own: string[]) =>
+    fakeClient((call) => {
       if (call.table === "profiles") return { data: [{ id: OTHER, display_name_enc: null }], error: null };
+      if (call.table === "units") return { data: units, error: null };
       const leaders = call.steps.some(([step, , value]) => step === "eq" && value === "house_coordinator");
       return leaders
-        ? { data: [{ id: "r1", profile_id: OTHER, house_key: "casa-b", granted_at: "2026-12-01T00:00:00Z", unit_id: UNIT }], error: null }
-        : { data: [region("region"), { unit: { ...region("state").unit, id: "outra" } }], error: null };
+        ? { data: [leader("r1", UNIT), leader("r2", STATE)], error: null }
+        : { data: own.map((path) => ({ unit: { path } })), error: null };
     });
+
+  it("coordenador regional: a própria região (textos da região), com os líderes dela", async () => {
+    const { client } = screen(["br.sp.abc"]);
     expect(await readHouseLeadersScreen(client, ME, async () => "x")).toEqual({
-      regions: [{ id: UNIT, name: "ABC" }],
-      leaders: [{ id: "r1", name: null, house: "casa-b", regionName: "ABC", grantedAt: "2026-12-01T00:00:00Z" }],
+      units: [{ id: UNIT, label: "São Paulo › ABC" }],
+      regional: true,
+      leaders: [{ id: "r1", name: null, house: "casa-b", unitLabel: "São Paulo › ABC", grantedAt: "2026-12-01T00:00:00Z" }],
     });
-    expect(calls[1]?.steps).toContainEqual(["in", "unit_id", [UNIT]]);
   });
 
-  it("sem região (ou arquivada): listas vazias, sem ler os líderes", async () => {
-    const { client, calls } = fakeClient(() => ({ data: [region("region", "archived")], error: null }));
-    expect(await readHouseLeadersScreen(client, ME)).toEqual({ regions: [], leaders: [] });
+  it("estadual (#540): o próprio estado e as regiões ativas abaixo dele, com os líderes de todos", async () => {
+    const { client } = screen(["br.sp"]);
+    const result = await readHouseLeadersScreen(client, ME, async () => "x");
+    expect(result.units).toEqual([
+      { id: STATE, label: "São Paulo" },
+      { id: UNIT, label: "São Paulo › ABC" },
+    ]);
+    expect(result.regional).toBe(false);
+    expect(result.leaders.map((row) => row.id)).toEqual(["r1", "r2"]);
+  });
+
+  it("nacional (#540): a raiz, o estado e a região, com os líderes de todos", async () => {
+    const { client, calls } = screen(["br"]);
+    const result = await readHouseLeadersScreen(client, ME, async () => "x");
+    expect(result.units.map((unit) => unit.label)).toEqual(["Nacional", "São Paulo", "São Paulo › ABC"]);
+    expect(result.leaders.map((row) => [row.id, row.unitLabel])).toEqual([
+      ["r1", "São Paulo › ABC"],
+      ["r2", "São Paulo"],
+    ]);
+    // Sem `in(unit_id, …)`: a lista do nacional estouraria a URL.
+    expect(calls.find((call) => call.steps.some(([, , value]) => value === "house_coordinator"))?.steps.some(([step]) => step === "in")).toBe(false);
+  });
+
+  it("sem gestão: listas vazias, sem ler unidades nem líderes", async () => {
+    const { client, calls } = screen([]);
+    expect(await readHouseLeadersScreen(client, ME)).toEqual({ units: [], regional: false, leaders: [] });
     expect(calls).toHaveLength(1);
   });
 
   it("erro do banco: falha visível", async () => {
     const { client } = fakeClient(() => ({ data: null, error: { code: "XX" } }));
-    await expect(readHouseLeadersScreen(client, ME)).rejects.toThrow("role_grants_read_failed:own_regions");
+    await expect(readHouseLeadersScreen(client, ME)).rejects.toThrow("role_grants_read_failed:own_roles");
   });
 });
