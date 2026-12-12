@@ -259,12 +259,19 @@ test.describe("papéis com o Supabase local", () => {
     const row = page.getByTestId("house-leader-row").filter({ has: page.locator(`input[value="${granted?.id}"]`) });
     await expect(row).toContainText("Esparta");
     await expect(row).toContainText("São Paulo");
-    // No celular, a linha vira cartão e o Retirar fica à vista, sem rolar a tabela de lado (revisão do #597).
+    // No celular, um cartão numa lista (role=list), com o Retirar à vista, sem rolar uma tabela de lado (revisões do
+    // #597 e do #598); a tabela some (display: none).
     await page.setViewportSize({ width: 390, height: 900 });
-    await row.scrollIntoViewIfNeeded();
-    await expect(row.getByRole("button", { name: /^Retirar/ })).toBeInViewport({ ratio: 1 });
+    await expect(row).toBeHidden();
+    const cards = page.getByRole("list", { name: "Líderes de casa nomeados" });
+    const card = cards.getByRole("listitem").filter({ has: page.locator(`input[value="${granted?.id}"]`) });
+    await expect(card).toContainText("Esparta");
+    await card.scrollIntoViewIfNeeded();
+    await expect(card.getByRole("button", { name: /^Retirar/ })).toBeInViewport({ ratio: 1 });
     await expectUsable(page, "lista de líderes de casa");
-    await row.getByRole("button", { name: /^Retirar/ }).click();
+    // `expectUsable` termina no desktop, onde o cartão some: volta ao celular para retirar por ele.
+    await page.setViewportSize({ width: 390, height: 900 });
+    await card.getByRole("button", { name: /^Retirar/ }).click();
     await expect(page.getByRole("status")).toHaveText("Papel retirado.");
     const [revoked] = await leaders();
     expect(revoked?.revoked_by).toBe(manager.id);
