@@ -2,8 +2,6 @@
 -- transação.
 begin;
 create extension if not exists pgtap with schema extensions;
--- A trava do banco (mensagens_desligadas.test.sql) é ligada só nesta transação.
-create or replace function app.messages_enabled() returns boolean language sql stable set search_path = '' as 'select true';
 
 select plan(13);
 

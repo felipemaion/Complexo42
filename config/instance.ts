@@ -589,9 +589,8 @@ export const instance = parseInstanceConfig({
   },
   // Mensagens diretas (ADR 0023). O prazo também está no banco (`app.message_retention_days()`): mudar pede migration.
   messages: {
-    // Desligadas até a parte 3 do ADR 0023 (denúncia, coordenação e termo). O banco tem a trava própria
-    // (`app.messages_enabled()`): as duas ligam juntas.
-    enabled: false,
+    // O banco tem a trava própria (`app.messages_enabled()`): as duas ligam e desligam juntas.
+    enabled: true,
     retentionDays: 180,
     title: "Mensagens",
     newTitle: "Nova mensagem",
@@ -618,6 +617,31 @@ export const instance = parseInstanceConfig({
     read: "Lida",
     olderMessages: "Ver mensagens anteriores",
     fieldCount: "{count}/{max}",
+    // Coordenação → Denúncias (ADR 0023 §9).
+    review: {
+      menuLink: "Denúncias de mensagem",
+      title: "Denúncias de mensagem",
+      intro: "Você vê só a conversa que foi denunciada, até o momento da denúncia. Cada abertura fica registrada.",
+      empty: "Nenhuma denúncia aberta.",
+      loadError: "Não foi possível carregar as denúncias. Tente de novo.",
+      aboutMessage: "Denúncia de mensagem",
+      aboutConversation: "Denúncia de conversa",
+      reporter: "Quem denunciou",
+      reported: "Quem foi denunciado",
+      review: "Analisar",
+      openReasonLabel: "Motivo para abrir a conversa",
+      openReasonChoose: "Escolha o motivo",
+      openHint: "A abertura fica registrada com o seu nome e o motivo. A pessoa denunciada não é avisada.",
+      open: "Abrir conversa",
+      opening: "Abrindo...",
+      reportedMessage: "Mensagem denunciada",
+      noText: "Sem texto: apagada",
+      resolveTitle: "Encerrar a denúncia",
+      resolveHint: "Encerrada, a conversa não pode mais ser aberta.",
+      outcomes: { action_taken: "Providência tomada", dismissed: "Sem providência" },
+      resolved: "Denúncia encerrada.",
+      errors: { reason: "Escolha o motivo para abrir.", unavailable: "Esta denúncia não está disponível.", failed: "Não foi possível agora. Tente de novo." },
+    },
     fieldLabel: "Sua mensagem",
     fieldHint: "Até {max} caracteres.",
     send: "Enviar",
