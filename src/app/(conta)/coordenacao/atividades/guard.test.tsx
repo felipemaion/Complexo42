@@ -1,5 +1,6 @@
 // #639: a guarda vem antes das leituras caras. Um membro sem papel recebe 404 sem que `managed_activities` ou
 // `activity_queue` rodem (com volume, levam minutos no banco).
+import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const reads = vi.hoisted(() => ({ staff: vi.fn(), targets: vi.fn(), managed: vi.fn(), queue: vi.fn(), people: vi.fn() }));
@@ -66,5 +67,18 @@ describe.each([
     await page().catch(() => undefined);
     expect(reads.managed).toHaveBeenCalledTimes(1);
     expect(reads.queue).toHaveBeenCalledTimes(readsQueue ? 1 : 0);
+  });
+});
+
+describe("lista para quem não tem onde publicar", () => {
+  it("mostra a página sem o formulário de publicar", async () => {
+    reads.staff.mockResolvedValue(true);
+    reads.managed.mockResolvedValue([]);
+    reads.targets.mockResolvedValue([target]);
+    expect(renderToStaticMarkup(await list())).toContain("new-activity");
+    reads.targets.mockResolvedValue([]);
+    const html = renderToStaticMarkup(await list());
+    expect(html).toContain("<h1");
+    expect(html).not.toContain("new-activity");
   });
 });

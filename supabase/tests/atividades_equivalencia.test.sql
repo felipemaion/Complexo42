@@ -3,7 +3,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(33);
+select plan(62);
 
 truncate public.badge_images, public.profile_badges, public.badges, public.news, public.questionnaire_data_grants,
   public.role_assignments, public.unit_members, public.contact_requests, public.house_members, public.team_tasks,
@@ -28,7 +28,10 @@ insert into people values
   ('mon',   '00000000-0000-0000-0000-000000063915', 'esparta', 'reg_a'),
   ('reg',   '00000000-0000-0000-0000-000000063916', 'esparta', 'reg_b'),
   ('sp',    '00000000-0000-0000-0000-000000063917', 'esparta', 'sp'),
-  ('nat',   '00000000-0000-0000-0000-000000063918', 'esparta', null);
+  ('nat',   '00000000-0000-0000-0000-000000063918', 'esparta', null),
+  ('coest', '00000000-0000-0000-0000-000000063919', 'esparta', 'sp'),     -- coordenador de casa na unidade estadual
+  ('sem',   '00000000-0000-0000-0000-000000063920', null,      'reg_a'),  -- sem casa aberta
+  ('saiu',  '00000000-0000-0000-0000-000000063921', 'atenas',  'reg_a');  -- saiu da unidade
 grant select on people to authenticated;
 
 insert into auth.users (id, email) select id, name || '639@exemplo.org' from people;
@@ -37,13 +40,15 @@ select id, 'v1.AAAAAAAAAAAAAAAA.' || rpad(name, 22, 'x'), 3550308, 'v1' from peo
 update public.profiles set access_status = 'active', status = 'active' where id in (select id from people);
 insert into public.consent_acceptances (user_id, version) select id, app.current_consent_version() from people;
 insert into public.house_members (profile_id, house_key, join_method, joined_at, accepted_at)
-select id, house, 'self', now() - interval '8 days', now() - interval '8 days' from people;
+select id, house, 'self', now() - interval '8 days', now() - interval '8 days' from people where house is not null;
 delete from public.unit_members;
 insert into public.unit_members (unit_id, profile_id)
 select u.id, p.id from people as p join public.units as u on u.slug = p.unit;
 insert into public.role_assignments (profile_id, role, unit_id)
 select p.id, v.role, u.id from (values ('sp', 'manager', 'sp'), ('nat', 'manager', 'br'), ('reg', 'manager', 'reg_b'), ('mon', 'monitor', 'reg_a')) as v (person, role, unit)
 join people as p on p.name = v.person join public.units as u on u.slug = v.unit;
+insert into public.role_assignments (profile_id, role, unit_id, house_key)
+select p.id, 'house_coordinator', u.id, 'esparta' from people as p, public.units as u where p.name = 'coest' and u.slug = 'sp';
 insert into public.role_assignments (profile_id, role, unit_id, house_key)
 select p.id, 'house_coordinator', u.id, 'atenas' from people as p, public.units as u where p.name = 'lider' and u.slug = 'reg_a';
 
@@ -66,6 +71,21 @@ where (a.assignee_id is null or a.assignee_id = p.id) and (a.house_key is null o
 -- Todas as atividades, para percorrer a fila sem depender do que a pessoa lê na tabela.
 create temp table ids as select id from public.activities;
 grant select on ids to authenticated;
+update public.unit_members set left_at = now() where profile_id = (select id from people where name = 'saiu');
+
+-- Um evento por resposta, um de criação por atividade e um em que quem age e sobre quem não são a mesma pessoa.
+insert into public.activity_events (activity_id, unit_id, event, actor_id, subject_id)
+select r.activity_id, a.unit_id, 'response_started', r.profile_id, r.profile_id
+from public.activity_responses as r join public.activities as a on a.id = r.activity_id;
+insert into public.activity_events (activity_id, unit_id, event, actor_id, subject_id)
+select a.id, a.unit_id, 'activity_created', p.id, null from public.activities as a, people as p where p.name = 'nat';
+insert into public.activity_events (activity_id, unit_id, event, actor_id, subject_id)
+select a.id, a.unit_id, 'response_returned', x.id, y.id from public.activities as a, people as x, people as y
+where x.name = 'reg' and y.name = 'sem' and a.title = 'Atividade 01';
+
+select is((select t.key from public.units as u join public.unit_types as t on t.id = u.type_id where u.parent_id is null), 'national',
+  'a raiz é a Nacional');
+
 create function pg_temp.person(p_name text) returns uuid language sql stable as $$ select id from people where name = p_name $$;
 create function pg_temp.claim(p_name text) returns void language plpgsql as $$
 begin
@@ -98,6 +118,12 @@ select is(pg_temp.compare(p.name,
 from people as p order by p.name;
 
 select is(pg_temp.compare(p.name,
+    'select id from public.activity_events',
+    'select id from public.activity_events
+     where app.is_active_member() and (actor_id = auth.uid() or subject_id = auth.uid() or app.can_manage_activity_by_id(activity_id))'), 'igual', p.name || ': eventos')
+from people as p order by p.name;
+
+select is(pg_temp.compare(p.name,
     'select id, delivered, approved, can_manage from public.managed_activities()',
     $rule$
       select a.id,
@@ -112,7 +138,7 @@ select is(pg_temp.compare(p.name,
     $rule$), 'igual', p.name || ': as que cuida ou aprova')
 from people as p order by p.name;
 
--- A fila, só para quem publica em algum lugar (os outros recebem vazio: não há o que aprovar).
+-- A fila, para todos: monitor e gestor de região leem sem poder aprovar.
 select is(pg_temp.compare(p.name,
     'select q.profile_id, a.id, q.can_approve, q.can_return from ids as a cross join lateral public.activity_queue(a.id) as q',
     $rule$
@@ -122,7 +148,7 @@ select is(pg_temp.compare(p.name,
       from public.activities as a join public.activity_responses as r on r.activity_id = a.id
       where r.profile_id <> auth.uid() and app.can_see_response(a.id, r.profile_id)
     $rule$), 'igual', p.name || ': fila')
-from people as p where p.name in ('lider', 'sp', 'nat') order by p.name;
+from people as p order by p.name;
 
 -- Unidade do coordenador de casa inativa: ele ainda aprova, então a tela e as leituras continuam de acordo.
 -- (Região com membros não se arquiva: eles mudam antes para a outra, e as respostas ficam.)
