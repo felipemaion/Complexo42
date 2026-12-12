@@ -9,7 +9,7 @@ create extension if not exists pgtap with schema extensions;
 
 select plan(76);
 
-truncate public.badge_images, public.profile_badges, public.badges, public.news, public.questionnaire_data_grants, public.role_assignments, public.unit_members, public.house_members, public.team_tasks, public.team_missions, public.unit_coverage, public.contact_requests, public.units;
+truncate public.badge_images, public.profile_badges, public.badges, public.news, public.questionnaire_data_grants, public.role_assignments, public.unit_members, public.house_members, public.team_tasks, public.team_missions, public.unit_coverage, public.contact_requests, public.activity_responses, public.activities, public.units;
 
 -- Árvore: cr_br ─ cr_sp ─ cr_abc ─┬─ cr_team_x
 --                                 ├─ cr_team_y
