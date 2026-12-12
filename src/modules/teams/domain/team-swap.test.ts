@@ -5,7 +5,7 @@ import {
   parseSwapDecisionForm,
   parseSwapRequestForm,
   parseTeamSwapQueue,
-  swapDay,
+  swapDay, swapDayMonth,
   teamSwapErrorOf,
 } from "./team-swap";
 
@@ -148,5 +148,11 @@ describe("swapDay", () => {
     expect(swapDay("2026-12-13T02:00:00+00:00")).toBe("12/12/2026");
     expect(swapDay("2026-12-19")).toBe("19/12/2026");
     expect(swapDay("x")).toBe("");
+  });
+
+  it("swapDayMonth dá DD/MM de uma data simples e vazio para o resto", () => {
+    expect(swapDayMonth("2026-12-19")).toBe("19/12");
+    expect(swapDayMonth("2026-12-19T10:00:00Z")).toBe("");
+    expect(swapDayMonth("")).toBe("");
   });
 });
