@@ -14,6 +14,7 @@ type VolumeLib = {
   catalogSql: Record<"municipalities" | "skills" | "houses" | "teams" | "districts", string>;
   cleanSql(): string;
   teamWorkSql(): string;
+  activitiesSql(): string;
 };
 const volumeScript = "../scripts/volume-seed.mjs";
 const loadVolume = () => import(volumeScript) as Promise<VolumeLib>;
@@ -58,7 +59,7 @@ async function readCatalog(): Promise<Catalog> {
 }
 
 async function load(catalog: Catalog) {
-  const { batchRanges, buildBatchSql, buildVolumePerson, teamWorkSql } = await loadVolume();
+  const { activitiesSql, batchRanges, buildBatchSql, buildVolumePerson, teamWorkSql } = await loadVolume();
   const consentVersion = /\bversion:\s*"([A-Za-z0-9._-]{1,32})"/.exec(readFileSync(new URL("../config/consent.ts", import.meta.url), "utf8"))?.[1];
   if (!consentVersion) throw new Error("não achei a versão do termo em config/consent.ts");
   for (const [from, to] of batchRanges(COUNT, 1000)) {
@@ -66,6 +67,7 @@ async function load(catalog: Catalog) {
     psql([], await buildBatchSql(people, { crypto, consentVersion }));
   }
   psql([], teamWorkSql());
+  psql([], activitiesSql());
 }
 
 const volumeIds = "(select id from auth.users where email like 'vol-%@exemplo.invalid')";
@@ -82,6 +84,8 @@ function snapshot() {
     missions: query(`select count(*) from public.team_missions where ${volumeMissions}`),
     tasks: query("select count(*) from public.team_tasks where mission_id::text like '5eed0001-%'"),
     events: query("select count(*) from public.team_task_events where mission_id::text like '5eed0001-%'"),
+    activities: query("select count(*) from public.activities where id::text like '5eed0003-%'"),
+    responses: query("select count(*) from public.activity_responses where activity_id::text like '5eed0003-%'"),
   };
 }
 

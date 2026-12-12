@@ -21,6 +21,7 @@ import {
   volumeSizes,
   type VolumeCatalog,
   teamWorkSql,
+  activitiesSql,
 } from "../scripts/volume-seed.mjs";
 
 const SKILLS = Array.from({ length: 47 }, (_, i) => `00000000-0000-4000-8000-${String(i).padStart(12, "0")}`);
@@ -340,5 +341,27 @@ describe("cleanSql", () => {
     expect(sql).toContain("delete from auth.users");
     expect(sql).toContain("vol-%@exemplo.invalid");
     expect(sql).not.toMatch(/truncate/i);
+  });
+});
+
+// Atividades no volume (#74): é o que dá peso à medição de `can_see_activity` (#633).
+describe("activitiesSql", () => {
+  const sql = activitiesSql();
+
+  it("roda numa transação, com ids próprios e sem sorteio: a mesma base dá as mesmas atividades", () => {
+    expect(sql.startsWith("begin;")).toBe(true);
+    expect(sql.trimEnd().endsWith("commit;")).toBe(true);
+    expect(sql).toContain("5eed0003-");
+    expect(sql).not.toMatch(/random\(\)|gen_random_uuid/);
+    expect(sql.match(/on conflict do nothing/g)).toHaveLength(2);
+  });
+
+  it("cria nacionais, estaduais, de casa e para uma pessoa só, sem descrição livre", () => {
+    for (const kind of ["'nacional'", "'estado'", "'casa:'", "'pessoa:'"]) expect(sql).toContain(kind);
+    expect(sql).not.toContain("description");
+  });
+
+  it("o --clean apaga as atividades do volume (as respostas vão junto)", () => {
+    expect(cleanSql()).toContain("delete from public.activities where id::text like '5eed0003-%';");
   });
 });
