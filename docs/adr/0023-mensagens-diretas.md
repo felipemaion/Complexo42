@@ -1,6 +1,6 @@
 # ADR 0023 — Mensagens diretas entre membros
 
-- **Status:** Proposto (2026-12-12). Nenhum código antes do aceite.
+- **Status:** Aceito (2026-12-12).
 - **Relaciona:** ADR 0003 (cifra), ADR 0008 (acesso), ADR 0010 (contato), ADR 0022 (avisos), #120 (chat de
   equipe), #591 e #637 (contadores), #604 (relatos).
 
