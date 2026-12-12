@@ -7,7 +7,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 
-truncate public.badge_images, public.profile_badges, public.badges, public.news, public.questionnaire_data_grants, public.role_assignments, public.unit_members, public.house_members, public.team_tasks, public.team_missions, public.unit_coverage, public.contact_requests, public.units;
+truncate public.badge_images, public.profile_badges, public.badges, public.news, public.questionnaire_data_grants, public.role_assignments, public.unit_members, public.house_members, public.team_tasks, public.team_missions, public.unit_coverage, public.contact_requests, public.team_swap_requests, public.units;
 
 -- ---------------------------------------------------------------------------------------
 -- Árvore
@@ -1050,7 +1050,7 @@ insert into matrix (actor, action, target, expected) values
   ('stu_ah', 'house_list', 'stu_bh', false),
   ('outsider', 'house_list', 'stu_ah', false);
 
-select plan((select count(*)::int from matrix) + 210);
+select plan((select count(*)::int from matrix) + 216);
 
 -- Nenhum id usado nos testes é nulo (#113): toda unidade e toda pessoa citada na matriz
 -- existe nas tabelas lidas como dono, e as 10 unidades da árvore foram capturadas.
@@ -2230,6 +2230,27 @@ select pg_temp.login('nat_mgr');
 select ok(not app.can_read_problem_reports(), 'o gestor da raiz não lê (fora do escopo)');
 select pg_temp.login('tech_rev');
 select ok(not app.can_read_problem_reports(), 'tech_admin revogado não lê');
+reset role;
+
+-- Pedido de troca de equipe (#607): a pessoa e a coordenação da equipe atual veem e decidem; fora do escopo, não.
+update public.cycle_windows set swap_mode = 'open' where singleton;
+set local role authenticated;
+select pg_temp.login('stu_a');
+select lives_ok($$ select public.request_team_swap(null) $$, 'o membro da equipe A pede troca na janela aberta');
+reset role;
+create temp table swap_req as select id from public.team_swap_requests where profile_id = pg_temp.person('stu_a');
+grant select on swap_req to authenticated;
+set local role authenticated;
+select pg_temp.login('stu_b');
+select is((select count(*)::int from public.team_swap_requests), 0, 'membro de outra equipe NÃO vê o pedido');
+select pg_temp.login('abc_mgr');
+select is((select count(*)::int from public.team_swaps_to_decide()), 1, 'a coordenação do ABC vê o pedido na fila');
+select is((select count(*)::int from public.team_swap_requests), 1, 'e na tabela');
+select pg_temp.login('mg_mgr');
+select is((select count(*)::int from public.team_swaps_to_decide()), 0, 'gestor de outro estado NÃO vê (fora do escopo)');
+select throws_ok(
+  format('select public.decide_team_swap(%L, %L)', (select id from swap_req), 'refuse'),
+  'PT422', 'team_swap_unavailable', 'nem decide (fora do escopo, resposta neutra)');
 reset role;
 
 select * from finish();

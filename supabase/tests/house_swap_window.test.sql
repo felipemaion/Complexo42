@@ -53,8 +53,8 @@ insert into public.house_members (profile_id, house_key, join_method, accepted_a
 -- ---------------------------------------------------------------------------------------
 select hasnt_column('public', 'house_members', 'locked_until', 'a trava individual de 4 meses não existe mais');
 select hasnt_function('app', 'house_lock_interval', 'nem o intervalo da trava');
-select columns_are('public', 'cycle_windows', array['singleton', 'registration_mode', 'swap_mode', 'changed_at', 'changed_by'],
-  'as janelas guardam só o modo de cada uma, quando e quem mudou');
+select columns_are('public', 'cycle_windows', array['singleton', 'registration_mode', 'swap_mode', 'changed_at', 'changed_by', 'swap_opened_at', 'swap_event_at'],
+  'as janelas guardam só o modo de cada uma, quando e quem mudou e quando a troca abriu à mão (#607, PR 3)');
 select is((select count(*)::int from public.cycle_windows), 1, 'há uma só linha de estado');
 select is((select swap_mode from public.cycle_windows), 'auto', 'a troca nasce no automático (sem ciclo com data, fechada)');
 select ok(

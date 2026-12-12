@@ -276,6 +276,15 @@ erDiagram
         timestamptz created_at
         timestamptz decided_at
     }
+    team_swap_requests {
+        uuid id PK
+        uuid profile_id FK
+        uuid from_team_id FK
+        uuid to_team_id FK
+        text status
+        timestamptz created_at
+        timestamptz closed_at
+    }
     skills {
         uuid id PK
         text name
@@ -384,6 +393,9 @@ erDiagram
     units |o--o{ units : "pai"
     units ||--o{ unit_members : "membros"
     units ||--o{ contact_requests : "equipe do pedido"
+    profiles ||--o{ team_swap_requests : "pede troca de equipe"
+    units ||--o{ team_swap_requests : "equipe atual"
+    units ||--o{ team_swap_requests : "equipe pedida"
     profiles ||--o{ unit_members : "vínculo de unidade"
     profiles ||--o{ role_assignments : "papéis"
     units ||--o{ role_assignments : "alcance"
@@ -439,6 +451,8 @@ erDiagram
         text swap_mode "auto, open ou closed"
         timestamptz changed_at
         uuid changed_by FK
+        timestamptz swap_opened_at "abertura vigente da troca"
+        timestamptz swap_event_at "último evento com a troca aberta"
     }
     questionnaire_term_versions {
         text version PK "schema app"

@@ -28,7 +28,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 
-truncate public.badge_images, public.profile_badges, public.badges, public.news, public.questionnaire_data_grants, public.role_assignments, public.unit_members, public.contact_requests, public.house_members,
+truncate public.badge_images, public.profile_badges, public.badges, public.news, public.questionnaire_data_grants, public.role_assignments, public.unit_members, public.contact_requests, public.team_swap_requests, public.house_members,
   public.team_tasks, public.team_missions, public.unit_coverage, public.units;
 
 create function pg_temp.add_unit(p_type text, p_parent text, p_slug text, p_state char(2) default null) returns void language sql as $$
@@ -121,6 +121,7 @@ insert into public.audit_log (event, target_id) select 'member_blocked', person 
 insert into public.contact_visibility (profile_id, kind, scope) select person, 'whatsapp', 'none' from side;
 insert into public.contact_requests (requester_id, owner_id, team_id)
 select (select id from people where name = 'porta_voz'), person, unit from side;
+insert into public.team_swap_requests (profile_id, from_team_id) select person, unit from side;
 insert into public.profile_contacts (profile_id, whatsapp_enc, whatsapp_hmac) select person, enc, repeat(hex, 64) from side;
 insert into public.profile_background (profile_id, education_level_enc) select person, enc from side;
 insert into public.profile_photos (profile_id, photo_enc) select person, enc from side;
@@ -176,6 +177,9 @@ insert into declared (tbl, dentro, fora, aluno, porta_voz, lider, coordenacao, d
   ('contact_visibility', 'profile_id = {aluno}', 'profile_id = {fora}', 'S/', '/', '/', '/', '/', '/', '/', '/', '/', '/', '/'),
   -- Pedido de contato (#534): só o dono lê; quem pediu (aqui a porta-voz) vê só pela RPC `contact_request_state`.
   ('contact_requests', 'owner_id = {aluno}', 'owner_id = {fora}', 'S/', '/', '/', '/', '/', '/', '/', '/', '/', '/', '/'),
+  -- Pedido de troca de equipe (#607): a própria pessoa e a gestão (não o monitor) com alcance sobre a equipe atual.
+  -- Escrita só por RPC.
+  ('team_swap_requests', 'profile_id = {aluno}', 'profile_id = {fora}', 'S/', '/', '/', 'S/', 'S/', 'S/S', '/', '/', '/', '/', '/'),
   -- ADR 0014: a própria pessoa, a coordenação nacional e quem ela delegou.
   ('house_analysis_requests', 'profile_id = {aluno}', 'profile_id = {fora}', 'S/', '/', '/', '/', 'S/', 'S/S', '/', '/', '/', '/', '/'),
   ('questionnaire_results', 'profile_id = {aluno}', 'profile_id = {fora}', 'S/', '/', '/', '/', 'S/', 'S/S', '/', '/', '/', '/', '/'),
