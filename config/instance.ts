@@ -1439,6 +1439,7 @@ export const instance = parseInstanceConfig({
       columnRole: "Papel",
       columnUnit: "Unidade",
       columnDate: "Desde",
+      columnActions: "Ações",
       noName: "Sem nome",
       revokeButton: "Retirar",
       revokedNotice: "Papel retirado.",

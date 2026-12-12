@@ -549,6 +549,7 @@ const valid = {
       columnRole: "t",
       columnUnit: "t",
       columnDate: "t",
+      columnActions: "t",
       noName: "t",
       revokeButton: "t",
       revokedNotice: "t",
