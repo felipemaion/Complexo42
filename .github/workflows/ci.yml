@@ -126,13 +126,10 @@ jobs:
         with: { version: 3.5.0 }
       # Em segundo plano, enquanto o npm e o navegador instalam. Fica de fora só o que nenhum
       # spec usa; o Mailpit fica (os specs leem o link mágico nele). Migrations + seed na subida.
-      # As portas do Supabase (54320-54329) caem na faixa efêmera do Linux (32768-60999): uma conexão de
-      # saída do npm ou do Playwright, que baixam em paralelo, pode pegar uma delas como porta de origem e a
-      # subida falha com "address already in use" (#435). Reservar a faixa tira essas portas do sorteio.
+      # No job, as portas saem da faixa efêmera do Linux (#435): scripts/ci-portas-supabase.sh.
       - name: Sobe o Supabase local (em segundo plano)
         run: |
-          sudo sysctl -w net.ipv4.ip_local_reserved_ports=54320-54329
-          # A reserva não vale para socket aberto antes dela; se a porta já estiver presa, o log diz quem é.
+          bash scripts/ci-portas-supabase.sh
           bash scripts/portas-supabase.sh antes
           nohup bash -c 'supabase start -x studio,imgproxy,edge-runtime,logflare,vector; echo $? > "$RUNNER_TEMP/supabase-start.exit"' \
             > "$RUNNER_TEMP/supabase-start.log" 2>&1 &
@@ -323,10 +320,10 @@ jobs:
         uses: supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13 # v3.2.0
         # Mesma versão da devDependency `supabase` no package.json.
         with: { version: 3.5.0 }
-      # Mesma reserva do job "E2E com banco" (#435): as portas do Supabase fora da faixa efêmera.
+      # Mesma troca de portas do job "E2E com banco" (#435).
       - if: steps.detect.outputs.present == 'true'
         run: |
-          sudo sysctl -w net.ipv4.ip_local_reserved_ports=54320-54329
+          bash scripts/ci-portas-supabase.sh
           bash scripts/portas-supabase.sh antes
           supabase start -x studio,imgproxy,inbucket,edge-runtime,logflare,vector || { bash scripts/portas-supabase.sh falha; exit 1; }
       - if: steps.detect.outputs.present == 'true'
