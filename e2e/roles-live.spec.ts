@@ -135,12 +135,13 @@ test.describe("papéis com o Supabase local", () => {
     await page.goto("/coordenacao");
     await page.getByRole("link", { name: "Papéis da coordenação" }).click();
     await expect(page).toHaveURL(`${baseURL}/coordenacao/papeis`);
-    // Líder de casa (#540): a estadual nomeia só nas regiões abaixo dela, nunca no próprio estado nem em outro.
+    // Líder de casa (#540): a estadual nomeia no próprio estado e nas regiões abaixo dele, nunca em outro estado.
     const leaders = page.getByTestId("house-leaders");
     await expect(leaders.getByRole("heading", { name: "Líderes de casa", exact: true })).toBeVisible();
     const territory = leaders.getByLabel("Território");
     await expect(territory.locator(`option[value="${abc}"]`)).toHaveCount(1);
-    await expect(territory.locator(`option[value="${await unitId("br.sp")}"]`)).toHaveCount(0);
+    await expect(territory.locator(`option[value="${await unitId("br.sp")}"]`)).toHaveCount(1);
+    await expect(territory.locator(`option[value="${await unitId("br.mg")}"]`)).toHaveCount(0);
     await expect(territory.locator(`option[value="${otherState}"]`)).toHaveCount(0);
 
     // Só unidades abaixo da dela: a de outro estado nem aparece.

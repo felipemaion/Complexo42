@@ -1,10 +1,11 @@
--- Líder de casa pela coordenação estadual e pela nacional (#540, item 9). O estadual nomeia e revoga só nas regiões
--- abaixo dele (não no próprio estado, nem numa equipe); o nacional, na raiz, num estado ou numa região. Pela tela
--- (`grant_house_leader_by_email`), só quem é da casa e do território. Pessoas fictícias, só nesta transação.
+-- Líder de casa pela coordenação estadual e pela nacional (#540, item 9). O estadual nomeia e revoga no próprio estado
+-- (decisão de 12/12/2026) e nas regiões abaixo dele, nunca em outro estado nem numa equipe; o nacional, na raiz, num
+-- estado ou numa região. Pela tela (`grant_house_leader_by_email`), só quem é da casa e do território; na própria
+-- unidade, também pela API direta. Pessoas fictícias, só nesta transação.
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(23);
+select plan(28);
 
 -- Uma região em SP com uma equipe e uma região em MG (os estados e a raiz vêm das migrations).
 insert into public.units (type_id, parent_id, slug, name, path)
@@ -21,7 +22,8 @@ insert into people values
   ('spm',   '00000000-0000-0000-0000-000000540902', 'esparta'),  -- manager de SP
   ('csp',   '00000000-0000-0000-0000-000000540903', 'esparta'),  -- de Esparta, na equipe da região de SP
   ('cmg',   '00000000-0000-0000-0000-000000540904', 'esparta'),  -- de Esparta, na região de MG
-  ('outra', '00000000-0000-0000-0000-000000540905', 'atenas');   -- de outra casa, na equipe da região de SP
+  ('outra', '00000000-0000-0000-0000-000000540905', 'atenas'),   -- de outra casa, na equipe da região de SP
+  ('rsp',   '00000000-0000-0000-0000-000000540906', 'esparta');  -- coordenador regional (manager da região de SP)
 grant select on people to authenticated;
 
 insert into auth.users (id, email) select id, name || '540@exemplo.org' from people;
@@ -50,12 +52,14 @@ $$;
 
 insert into public.role_assignments (profile_id, role, unit_id) values
   (pg_temp.person('nat'), 'manager', pg_temp.root()),
-  (pg_temp.person('spm'), 'manager', pg_temp.unit('SP'));
+  (pg_temp.person('spm'), 'manager', pg_temp.unit('SP')),
+  (pg_temp.person('rsp'), 'manager', pg_temp.unit('abc540'));
 delete from public.unit_members where profile_id in (select id from people);
 insert into public.unit_members (unit_id, profile_id, member_role) values
   (pg_temp.unit('eq540'), pg_temp.person('csp'), 'member'),
   (pg_temp.unit('eq540'), pg_temp.person('outra'), 'member'),
-  (pg_temp.unit('bh540'), pg_temp.person('cmg'), 'member');
+  (pg_temp.unit('bh540'), pg_temp.person('cmg'), 'member'),
+  (pg_temp.unit('abc540'), pg_temp.person('rsp'), 'member');
 
 select ok(app.house_leader_unit(pg_temp.unit('abc540')) and app.house_leader_unit(pg_temp.unit('SP'))
   and app.house_leader_unit(pg_temp.root()), 'região, estado e raiz aceitam líder de casa');
@@ -65,18 +69,24 @@ select ok(not has_function_privilege('anon', 'app.house_leader_unit(uuid)', 'exe
 set local role authenticated;
 
 -- ---------------------------------------------------------------------------------------
--- O estadual: só nas regiões abaixo dele
+-- O estadual: no próprio estado e nas regiões abaixo dele
 -- ---------------------------------------------------------------------------------------
 select pg_temp.login('spm');
 select lives_ok($$ select public.grant_house_leader_by_email('csp540@exemplo.org', pg_temp.unit('abc540'), 'esparta') $$,
   'o estadual nomeia na região abaixo dele');
 select is(pg_temp.leaders(pg_temp.unit('abc540')), array['csp:esparta'], '... e o papel foi concedido');
+select lives_ok($$ select public.grant_house_leader_by_email('csp540@exemplo.org', pg_temp.unit('SP'), 'esparta') $$,
+  'o estadual nomeia no próprio estado');
+select is(pg_temp.leaders(pg_temp.unit('SP')), array['csp:esparta'], '... e o papel foi concedido');
+select lives_ok($$ select public.grant_house_leader_by_email('rsp540@exemplo.org', pg_temp.unit('SP'), 'esparta') $$,
+  'um coordenador regional do estado pode ser nomeado líder de casa do estado');
+select is(pg_temp.leaders(pg_temp.unit('SP')), array['csp:esparta', 'rsp:esparta'], '... e o estado fica com dois líderes da casa');
+select lives_ok($$ select public.grant_house_leader_by_email('cmg540@exemplo.org', pg_temp.unit('MG'), 'esparta') $$,
+  'em outro estado: resposta neutra');
+select is(pg_temp.leaders(pg_temp.unit('MG')), '{}'::text[], '... e ninguém é nomeado');
 select lives_ok($$ select public.grant_house_leader_by_email('cmg540@exemplo.org', pg_temp.unit('bh540'), 'esparta') $$,
   'região de outro estado: resposta neutra');
 select is(pg_temp.leaders(pg_temp.unit('bh540')), '{}'::text[], '... e ninguém é nomeado');
-select lives_ok($$ select public.grant_house_leader_by_email('csp540@exemplo.org', pg_temp.unit('SP'), 'esparta') $$,
-  'no próprio estado: resposta neutra');
-select is(pg_temp.leaders(pg_temp.unit('SP')), '{}'::text[], '... e ninguém é nomeado (no estado, só o nacional)');
 select lives_ok($$ select public.grant_house_leader_by_email('csp540@exemplo.org', pg_temp.unit('eq540'), 'esparta') $$,
   'numa equipe: resposta neutra');
 select is(pg_temp.leaders(pg_temp.unit('eq540')), '{}'::text[], '... e ninguém é nomeado');
@@ -84,17 +94,21 @@ select throws_ok(
   $$ insert into public.role_assignments (profile_id, role, unit_id, house_key, granted_by)
      values (pg_temp.person('csp'), 'house_coordinator', pg_temp.unit('eq540'), 'esparta', pg_temp.person('spm')) $$,
   '42501', null, 'pela API direta, numa equipe também não');
-select lives_ok($$ select public.grant_house_leader_by_email('outra540@exemplo.org', pg_temp.unit('abc540'), 'esparta') $$,
+select lives_ok($$ select public.grant_house_leader_by_email('outra540@exemplo.org', pg_temp.unit('SP'), 'esparta') $$,
   'de outra casa: resposta neutra');
-select is(pg_temp.leaders(pg_temp.unit('abc540')), array['csp:esparta'], '... e não é nomeada');
+select is(pg_temp.leaders(pg_temp.unit('SP')), array['csp:esparta', 'rsp:esparta'], '... e não é nomeada');
+select throws_ok(
+  $$ insert into public.role_assignments (profile_id, role, unit_id, house_key, granted_by)
+     values (pg_temp.person('outra'), 'house_coordinator', pg_temp.unit('SP'), 'esparta', pg_temp.person('spm')) $$,
+  '42501', null, 'no próprio estado, pela API direta, quem não é da casa também não');
 
 -- ---------------------------------------------------------------------------------------
 -- O nacional: raiz, estado e região
 -- ---------------------------------------------------------------------------------------
 select pg_temp.login('nat');
-select lives_ok($$ select public.grant_house_leader_by_email('csp540@exemplo.org', pg_temp.unit('SP'), 'esparta') $$,
-  'o nacional nomeia no estado');
-select is(pg_temp.leaders(pg_temp.unit('SP')), array['csp:esparta'], '... e o papel foi concedido');
+select lives_ok($$ select public.grant_house_leader_by_email('cmg540@exemplo.org', pg_temp.unit('MG'), 'esparta') $$,
+  'o nacional nomeia num estado');
+select is(pg_temp.leaders(pg_temp.unit('MG')), array['cmg:esparta'], '... e o papel foi concedido');
 select lives_ok($$ select public.grant_house_leader_by_email('cmg540@exemplo.org', pg_temp.unit('bh540'), 'esparta') $$,
   'o nacional nomeia numa região');
 select is(pg_temp.leaders(pg_temp.unit('bh540')), array['cmg:esparta'], '... e o papel foi concedido');
@@ -103,21 +117,23 @@ select lives_ok($$ select public.grant_house_leader_by_email('cmg540@exemplo.org
 select is(pg_temp.leaders(pg_temp.root()), array['cmg:esparta'], '... e o papel foi concedido');
 
 -- ---------------------------------------------------------------------------------------
--- Revogar: o estadual nas regiões abaixo; o nomeado no estado, só o nacional
+-- Revogar: o estadual no próprio estado e abaixo, não em outro; o nacional em qualquer lugar
 -- ---------------------------------------------------------------------------------------
 select pg_temp.login('spm');
 update public.role_assignments set revoked_at = now()
-where role = 'house_coordinator' and unit_id in (pg_temp.unit('SP'), pg_temp.unit('bh540'));
-select is(pg_temp.leaders(pg_temp.unit('SP')) || pg_temp.leaders(pg_temp.unit('bh540')), array['csp:esparta', 'cmg:esparta'],
-  'o estadual não revoga o líder do próprio estado nem o de outro estado');
+where role = 'house_coordinator' and unit_id in (pg_temp.unit('MG'), pg_temp.unit('bh540'));
+select is(pg_temp.leaders(pg_temp.unit('MG')) || pg_temp.leaders(pg_temp.unit('bh540')), array['cmg:esparta', 'cmg:esparta'],
+  'o estadual não revoga em outro estado');
 update public.role_assignments set revoked_at = now()
-where role = 'house_coordinator' and unit_id = pg_temp.unit('abc540');
-select is(pg_temp.leaders(pg_temp.unit('abc540')), '{}'::text[], 'o estadual revoga o da região abaixo dele');
+where role = 'house_coordinator' and unit_id in (pg_temp.unit('SP'), pg_temp.unit('abc540'))
+  and profile_id in (pg_temp.person('csp'));
+select is(pg_temp.leaders(pg_temp.unit('SP')) || pg_temp.leaders(pg_temp.unit('abc540')), array['rsp:esparta'],
+  'o estadual revoga no próprio estado e na região abaixo dele');
 select pg_temp.login('nat');
 update public.role_assignments set revoked_at = now()
-where role = 'house_coordinator' and unit_id in (pg_temp.unit('SP'), pg_temp.unit('bh540'));
-select is(pg_temp.leaders(pg_temp.unit('SP')) || pg_temp.leaders(pg_temp.unit('bh540')), '{}'::text[],
-  'o nacional revoga no estado e na região');
+where role = 'house_coordinator' and unit_id in (pg_temp.unit('SP'), pg_temp.unit('MG'), pg_temp.unit('bh540'));
+select is(pg_temp.leaders(pg_temp.unit('SP')) || pg_temp.leaders(pg_temp.unit('MG')) || pg_temp.leaders(pg_temp.unit('bh540')), '{}'::text[],
+  'o nacional revoga nos estados e na região');
 
 select * from finish();
 rollback;

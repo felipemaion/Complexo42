@@ -37,8 +37,8 @@ describe("houseLeaderUnits", () => {
   it("coordenador regional: só a própria região", () => {
     expect(ids(["br.sp.abc"])).toEqual(["br.sp.abc"]);
   });
-  it("estadual: as regiões abaixo dele, nunca o próprio estado nem uma equipe", () => {
-    expect(ids(["br.sp"])).toEqual(["br.sp.abc", "br.sp.zl"]);
+  it("estadual: o próprio estado e as regiões abaixo dele, nunca outro estado nem uma equipe", () => {
+    expect(ids(["br.sp"])).toEqual(["br.sp", "br.sp.abc", "br.sp.zl"]);
   });
   it("nacional: a raiz, os estados e as regiões; nenhuma equipe", () => {
     expect(ids(["br"])).toEqual(["br", "br.sp", "br.sp.abc", "br.sp.zl", "br.mg", "br.mg.bh"]);

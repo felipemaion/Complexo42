@@ -185,12 +185,15 @@ describe("líder de casa (#526, #540)", () => {
     });
   });
 
-  it("estadual (#540): as regiões ativas abaixo dele; o líder do próprio estado fica fora", async () => {
+  it("estadual (#540): o próprio estado e as regiões ativas abaixo dele, com os líderes de todos", async () => {
     const { client } = screen(["br.sp"]);
     const result = await readHouseLeadersScreen(client, ME, async () => "x");
-    expect(result.units).toEqual([{ id: UNIT, label: "São Paulo › ABC" }]);
+    expect(result.units).toEqual([
+      { id: STATE, label: "São Paulo" },
+      { id: UNIT, label: "São Paulo › ABC" },
+    ]);
     expect(result.regional).toBe(false);
-    expect(result.leaders.map((row) => row.id)).toEqual(["r1"]);
+    expect(result.leaders.map((row) => row.id)).toEqual(["r1", "r2"]);
   });
 
   it("nacional (#540): a raiz, o estado e a região, com os líderes de todos", async () => {

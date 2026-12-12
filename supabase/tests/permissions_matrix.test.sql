@@ -494,7 +494,7 @@ insert into matrix (actor, action, target, expected) values
   ('nat_mgr', 'revoke_role_mon', 'br', false),
   ('sp_mgr', 'revoke_hc', 'br', false),
   ('sp_mgr', 'revoke_hc', 'abc', true),
-  ('sp_mgr', 'revoke_hc', 'sp', false),
+  ('sp_mgr', 'revoke_hc', 'sp', true),     -- #540: o estadual revoga o líder de casa do próprio estado
   ('nat_mon', 'revoke_hc', 'br', false),
   ('house_nat', 'revoke_hc', 'br', false),
   ('mon_wait', 'revoke_hc', 'br', false),
@@ -511,11 +511,13 @@ insert into matrix (actor, action, target, expected) values
   ('nat_mgr', 'selfgrant_house_coordinator', 'br', false),
   ('nat_mon', 'grant_house_coordinator', 'br', false),
   ('mon_wait', 'grant_house_coordinator', 'br', false),
-  ('mg_mgr', 'grant_house_coordinator', 'mg', false),
+  ('mg_mgr', 'grant_house_coordinator', 'mg', true),    -- #540: o estadual nomeia o líder de casa do próprio estado
+  ('mg_mgr', 'grant_house_coordinator', 'sp', false),   -- ... nunca em outro estado
   ('abc_mgr', 'grant_house_coordinator', 'abc', true),   -- #526: o coordenador regional nomeia o líder de casa da incubadora
   ('sp_mgr', 'grant_house_coordinator', 'abc', true),
   ('sp_mgr', 'grant_house_coordinator', 'team_c', true),
-  ('sp_mgr', 'grant_house_coordinator', 'sp', false),
+  ('sp_mgr', 'grant_house_coordinator', 'sp', true),
+  ('sp_mgr', 'grant_house_coordinator', 'mg', false),
   ('sp_mgr', 'grant_house_coordinator', 'central', false),
   ('sp_mgr', 'selfgrant_house_coordinator', 'abc', false),
   ('abc_mgr', 'grant_house_coordinator', 'team_a', true),
@@ -1038,7 +1040,7 @@ insert into matrix (actor, action, target, expected) values
   ('stu_ah', 'house_list', 'stu_bh', false),
   ('outsider', 'house_list', 'stu_ah', false);
 
-select plan((select count(*)::int from matrix) + 203);
+select plan((select count(*)::int from matrix) + 205);
 
 -- Nenhum id usado nos testes é nulo (#113): toda unidade e toda pessoa citada na matriz
 -- existe nas tabelas lidas como dono, e as 10 unidades da árvore foram capturadas.
@@ -1825,7 +1827,26 @@ select throws_ok(
      values (pg_temp.person('stu_c'), 'house_coordinator', pg_temp.unit('sp'), 'casa-t1',
              pg_temp.person('sp_mgr')) $$,
   '42501', null,
-  'gestor de SP NÃO concede coordenador de casa no próprio nível'
+  'gestor de SP NÃO concede coordenador de casa no próprio estado a quem não é da casa (#540)'
+);
+-- O vínculo de casa de stu_ch foi encerrado em massa acima: reaberto para ela caber na regra da casa.
+reset role;
+insert into public.house_members (profile_id, house_key, join_method, accepted_at)
+values (pg_temp.person('stu_ch'), 'casa-t1', 'self', now());
+set local role authenticated;
+select pg_temp.login('sp_mgr');
+select lives_ok(
+  $$ insert into public.role_assignments (profile_id, role, unit_id, house_key, granted_by)
+     values (pg_temp.person('stu_ch'), 'house_coordinator', pg_temp.unit('sp'), 'casa-t1',
+             pg_temp.person('sp_mgr')) $$,
+  'gestor de SP concede coordenador de casa no próprio estado a quem é da casa e do estado (#540)'
+);
+select throws_ok(
+  $$ insert into public.role_assignments (profile_id, role, unit_id, house_key, granted_by)
+     values (pg_temp.person('stu_mh'), 'house_coordinator', pg_temp.unit('mg'), 'casa-t1',
+             pg_temp.person('sp_mgr')) $$,
+  '42501', null,
+  'gestor de SP NÃO concede coordenador de casa em outro estado'
 );
 select throws_ok(
   $$ insert into public.role_assignments (profile_id, role, unit_id, house_key, granted_by)
