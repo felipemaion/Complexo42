@@ -86,8 +86,8 @@ test.describe("coordenação por escopo com o Supabase local", () => {
   test.beforeAll(async () => {
     if (!LIVE) return;
     const [regionType] = (await (await admin("/rest/v1/unit_types?key=eq.region&select=id")).json()) as { id: string }[];
-    // Aleatório além do relógio: com workers em paralelo, dois testes no mesmo milissegundo repetiam o slug.
-    const suffix = `${Date.now().toString(36)}${crypto.randomUUID().replaceAll("-", "").slice(0, 8)}`;
+    // Aleatório, não do relógio: com workers em paralelo, dois testes no mesmo milissegundo repetiam o slug.
+    const suffix = crypto.randomUUID().replaceAll("-", "").slice(0, 12);
     const name = `Região Telas ${suffix}`;
     const row = await insert<{ id: string }>("units", { type_id: regionType!.id, parent_id: await unitAt("br.sp"), slug: `telas_${suffix}`, name, path: "x" });
     created.unitIds.push(row.id);
