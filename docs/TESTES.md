@@ -144,7 +144,9 @@ Nome e WhatsApp saem cifrados pelo mesmo código do app (`src/server/crypto`) co
 capital com 35% e o resto da RMSP em Zipf, 1 a 8 habilidades por perfil (a maioria 2 a 4, as primeiras do catálogo mais
 populares), distrito onde o município tem mais de um, uma casa aceita e uma equipe de SP (o vínculo de estado que a ativação abre é fechado). Depois dos perfis, as equipes ganham
 trabalho: a cada 20 membros, uma missão com uma tarefa por pessoa, nos vários estados do quadro, parte das missões concluída, e
-a trilha de eventos (50 mil perfis dão 2,5 mil missões, 50 mil tarefas e 183 mil eventos). O catálogo tem só 3 equipes em SP,
+a trilha de eventos (50 mil perfis dão 2,5 mil missões, 50 mil tarefas e 183 mil eventos). Depois, as **atividades** (#527): 20 da
+Nacional, 20 de SP, 10 por casa e 1 por 100 perfis só para uma pessoa, com a resposta de 1 em cada 10 perfis às coletivas
+(50 mil perfis dão 580 atividades e 250 mil respostas; o banco vai a 255 MB; carga em 20 s, medida em 12/12). O catálogo tem só 3 equipes em SP,
 então cada uma fica muito maior que uma equipe real (~16,7 mil membros com 50 mil). `points_ledger`, entregas e missões
 individuais ainda não têm tabela (#30, #32): entram quando existirem. A mesma `--seed` gera as mesmas pessoas; rodar de novo ignora o que já existe; `--clean` apaga só
 as contas `vol-*` e o trabalho das equipes do volume (para a trilha só-inserção das missões, desliga e religa o gatilho na
@@ -259,6 +261,20 @@ Limit (actual time=90.038..90.042 rows=50 loops=1)  Buffers: shared hit=4126 rea
 ```
 
 O custo é montar uma vez o conjunto visível (#414); a leitura de `profiles` é inteira porque o escopo cobre quase todos.
+
+**Atividades com 50 mil (#74; medida em 12/12/2026, `perf-baseline.sql`, mesmo formato da tabela acima).**
+
+| Consulta | 50 mil (ms) | Situação |
+|---|---|---|
+| Pessoas: listagem por escopo (50) | 14 / 51 / 40 / 54 | dentro da meta de 200 ms |
+| Pessoas: contagem no escopo | 15 / 47 / 36 / 47 | dentro da meta |
+| Atividades: as minhas (`my_activities`) | 26 / 15 / 15 / 15 | ok |
+| Atividades: listagem pela política (50) | 202 / 193 / 210 / 198 | no limite, com só 580 linhas (#633) |
+| Atividades: contagem (`can_see_activity`) | 197 / 196 / 199 / 198 | idem (#633) |
+| Atividades: fila de uma da Nacional (`activity_queue`) | 4.121 / 3.102 / 5.317 / 4.802 | **fora** (#639) |
+| Atividades: as que cuido ou aprovo (`managed_activities`) | 193.004 / 192.833 / 184.684 / 191.449 | **fora** (#639) |
+
+As leituras acima de 2 s são medidas uma vez só. Com as duas de #639, a rodada de 50 mil passa de 10 para ~25 min.
 
 ### Capacidade do servidor (#43)
 
