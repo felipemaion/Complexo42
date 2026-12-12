@@ -21,6 +21,7 @@ const maxOptions = 8;
 
 export function SkillSearchPicker({ skills, selected, max, text }: Readonly<Props>) {
   const listId = useId();
+  const inputId = useId();
   const [chosen, setChosen] = useState<readonly string[]>(() => selected.filter((id) => skills.some((s) => s.id === id)));
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState(false);
@@ -74,11 +75,15 @@ export function SkillSearchPicker({ skills, selected, max, text }: Readonly<Prop
         ))}
       </ul>
       {!full && (
-        <div className="relative">
+        <div className="relative flex flex-col gap-1">
+          {/* Rótulo visível (#540, PR 7b): para quem não busca por nome, é o primeiro campo da busca. */}
+          <label htmlFor={inputId} className="text-lg font-semibold">
+            {text.skillLabel}
+          </label>
           <input
+            id={inputId}
             type="text"
             role="combobox"
-            aria-label={text.skillLabel}
             aria-expanded={open && options.length > 0}
             aria-controls={listId}
             aria-autocomplete="list"
