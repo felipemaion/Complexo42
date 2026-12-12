@@ -133,6 +133,11 @@ test.describe("páginas logadas com o Supabase local", () => {
   test("tela nacional da coordenação, autorizados, bloqueio, espera e habilidades passam no axe, sem rolagem horizontal", async ({ browser }) => {
     test.setTimeout(240_000);
     const page = await signedInManager(browser, { hasAcceptedTerm: true });
+    // Uma sugestão com uma palavra longa, sem espaço: não pode alargar o cartão (e a página) no celular.
+    await page.goto("/conta/habilidades");
+    await page.getByLabel("Nome da habilidade").fill(`Administraçãopúblicamunicipal${Date.now()}`);
+    await page.getByRole("button", { name: "Sugerir habilidade" }).click();
+    await expect(page.getByTestId("my-suggestion").first()).toBeVisible();
     for (const path of ["/coordenacao/nacional", "/coordenacao/autorizados", "/coordenacao/bloqueio", "/coordenacao/espera", "/coordenacao/habilidades", "/coordenacao/pessoas", "/coordenacao/equipes"]) {
       await page.goto(path);
       await expect(page).toHaveURL(new RegExp(`${path}$`));
