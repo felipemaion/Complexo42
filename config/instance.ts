@@ -612,7 +612,9 @@ export const instance = parseInstanceConfig({
       bodyLabel: "Texto (até 280 letras, sem formatação)",
       linkLabel: "Link (opcional, só https)",
       expiresLabel: "Vale até (no máximo 90 dias)",
-      expiryNotice: "Toda novidade vence sozinha na data escolhida, no máximo em 90 dias. Depois disso, ela some da página inicial. As que foram publicadas antes, sem data, passaram a valer 90 dias desde a publicação.",
+      expiryNotice: "Toda novidade vence sozinha na data escolhida, no máximo em 90 dias. Depois disso, ela some da página inicial.",
+      // Só para a gestão, que publicava antes da validade obrigatória (ADR 0022).
+      expiryLegacy: "As que foram publicadas antes, sem data, passaram a valer 90 dias desde a publicação.",
       publishButton: "Publicar",
       published: "Novidade publicada.",
       listTitle: "Publicadas",

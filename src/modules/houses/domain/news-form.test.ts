@@ -52,8 +52,8 @@ describe("parseNewsForm (#307)", () => {
     expect(parseNewsForm({ ...base, unidade: `${UNIT}|` }, NOW)).toEqual({ ok: false, error: "invalid" });
   });
 
-  it("validade de até 90 dias: no 90º dia, vale até 90 dias depois de agora (o teto do banco); depois disso, recusa", () => {
-    const limit = new Date(NOW.getTime() + 90 * 24 * 60 * 60 * 1000).toISOString();
+  it("validade de até 90 dias: no 90º dia, vale até 90 dias depois de agora menos 60 s (folga de relógio); depois, recusa", () => {
+    const limit = new Date(NOW.getTime() + 90 * 24 * 60 * 60 * 1000 - 60 * 1000).toISOString();
     expect(parseNewsForm({ ...base, validade: "2027-02-26" }, NOW)).toEqual({
       ok: true,
       value: { unitId: UNIT, title: "Encontro", body: "Sábado, 10h.", link: null, expiresAt: limit, houseKey: null },
@@ -76,5 +76,12 @@ describe("newsDateBounds (o campo de data da tela)", () => {
     expect(parseNewsForm({ ...base, validade: max }, NOW).ok).toBe(true);
     const next = new Date(Date.parse(`${max}T12:00:00Z`) + 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
     expect(parseNewsForm({ ...base, validade: next }, NOW).ok).toBe(false);
+  });
+
+  it("nos primeiros 60 s do dia, o teto do campo recua um dia (a folga de relógio vale também para o campo)", () => {
+    const now = new Date("2026-11-28T03:00:30Z");
+    const { max } = newsDateBounds(now);
+    expect(max).toBe("2027-02-25");
+    expect(parseNewsForm({ ...base, validade: max }, now).ok).toBe(true);
   });
 });

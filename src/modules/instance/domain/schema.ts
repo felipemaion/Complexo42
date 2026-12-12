@@ -521,6 +521,7 @@ export const instanceConfigSchema = z.strictObject({
       linkLabel: text,
       expiresLabel: text,
       expiryNotice: text,
+      expiryLegacy: text,
       publishButton: text,
       published: text,
       listTitle: text,

@@ -12,6 +12,8 @@ const HOUSE = /^[a-z0-9-]{1,40}$/;
 /** O teto do banco: 90 dias depois de publicar. */
 export const newsMaxDays = 90;
 const DAY_MS = 24 * 60 * 60 * 1000;
+/** Folga contra a diferença de relógio entre o app e o Postgres: o teto fica 60 s antes dos 90 dias do banco. */
+const CLOCK_SKEW_MS = 60 * 1000;
 
 function text(raw: unknown): string | null {
   return typeof raw === "string" ? raw.trim() : null;
@@ -19,7 +21,7 @@ function text(raw: unknown): string | null {
 
 /**
  * Fim do dia em Brasília (sem horário de verão desde 2019); `null` se a data não existe, já passou ou começa depois do
- * teto. No último dia, vale até o teto (agora + 90 dias), que o banco aceita.
+ * teto. No último dia, vale até o teto (agora + 90 dias − 60 s), que o banco aceita mesmo com o relógio um pouco à frente.
  */
 function endOfDay(day: string, now: Date): string | null {
   const match = DAY.exec(day);
@@ -28,7 +30,7 @@ function endOfDay(day: string, now: Date): string | null {
   const check = new Date(Date.UTC(year, month - 1, date));
   if (check.getUTCFullYear() !== year || check.getUTCMonth() !== month - 1 || check.getUTCDate() !== date) return null;
   const iso = `${day}T23:59:59-03:00`;
-  const limit = now.getTime() + newsMaxDays * DAY_MS;
+  const limit = now.getTime() + newsMaxDays * DAY_MS - CLOCK_SKEW_MS;
   if (new Date(iso).getTime() <= now.getTime() || new Date(`${day}T00:00:00-03:00`).getTime() > limit) return null;
   return new Date(iso).getTime() > limit ? new Date(limit).toISOString() : iso;
 }
@@ -44,7 +46,7 @@ function brasiliaDay(at: number): string {
 /** Os limites do campo de data: de hoje até 90 dias, e 14 dias já preenchidos. */
 export function newsDateBounds(now: Date = new Date()): { min: string; max: string; initial: string } {
   const at = now.getTime();
-  return { min: brasiliaDay(at), max: brasiliaDay(at + newsMaxDays * DAY_MS), initial: brasiliaDay(at + newsDefaultDays * DAY_MS) };
+  return { min: brasiliaDay(at), max: brasiliaDay(at + newsMaxDays * DAY_MS - CLOCK_SKEW_MS), initial: brasiliaDay(at + newsDefaultDays * DAY_MS) };
 }
 
 /** Lê os campos do formulário (`unidade`, `titulo`, `texto`, `link`, `validade`); qualquer coisa fora da regra é "invalid". */

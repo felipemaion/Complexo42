@@ -153,9 +153,12 @@ test("o líder de casa publica só para a casa; quem é da casa vê na área ún
   await expect(item).toBeVisible();
   await item.getByRole("button", { name: `Marcar como lida: ${title}` }).click();
   await expect(memberPage.getByTestId("news-read-result")).toContainText("marcada como lida");
+  // O parâmetro sai do endereço depois do aviso: recarregar não repete a mensagem.
+  await expect(memberPage).not.toHaveURL(/lida=/);
   await expect(memberPage.getByText(title)).toHaveCount(0);
   await memberPage.reload();
   await expect(memberPage.getByText(title)).toHaveCount(0);
+  await expect(memberPage.getByTestId("news-read-result")).toHaveCount(0);
 
   const otherContext = await browser.newContext();
   const otherPage = await otherContext.newPage();

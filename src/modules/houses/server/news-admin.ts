@@ -114,8 +114,9 @@ export type ManagedNews = {
 };
 
 /**
- * As novidades no ar da unidade do gestor e das de baixo, pelo ESCOPO DE GESTOR (função `list_managed_news` do banco): é o que
- * ele pode arquivar. Não é a leitura dos membros, que não mostra o que ele publicou numa equipe onde não é membro.
+ * As novidades no ar que a pessoa pode arquivar (função `list_managed_news`, recortada por `app.manages_news`): as da
+ * unidade do gestor e das de baixo, e as da casa do líder na unidade dele (ADR 0022). Não é a leitura dos membros, que
+ * não mostra o que o gestor publicou numa equipe onde não é membro.
  */
 export async function readManagedNews(client: HouseClient): Promise<ManagedNews[]> {
   const { data, error } = await client.rpc("list_managed_news", {});

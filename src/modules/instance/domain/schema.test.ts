@@ -256,7 +256,7 @@ const valid = {
     publishedOn: "t", markRead: "t", markReadSaving: "t", markedRead: "t", markReadFailed: "t",
     admin: {
       menuLink: "t", title: "t", intro: "t", unitLabel: "t", unitGroup: "t", houseGroup: "t", houseOption: "t", titleLabel: "t",
-      bodyLabel: "t", linkLabel: "t", expiresLabel: "t", expiryNotice: "t",
+      bodyLabel: "t", linkLabel: "t", expiresLabel: "t", expiryNotice: "t", expiryLegacy: "t",
       publishButton: "t", published: "t", listTitle: "t", houseLabel: "t", expiresOn: "t", empty: "t", unitsEmpty: "t", archiveButton: "t", archived: "t",
       errors: { invalid: "t", forbidden: "t", failed: "t" }, backLink: "t",
     },

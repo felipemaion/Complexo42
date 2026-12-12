@@ -12,6 +12,7 @@ import { PROFILE_PATH } from "@/server/auth/routes";
 import { requireUserClient } from "@/server/auth/session";
 import { buttonClass, cardClass, noticeClass, PageShell } from "@/modules/ui";
 import { readMyTeamSwap } from "@/modules/teams";
+import { ClearReadParam } from "./clear-read-param";
 import { NewsArea } from "./news";
 import { HomeTeams } from "./teams";
 
@@ -84,6 +85,7 @@ export default async function SignedInHome({ searchParams }: Props) {
           {readResult === "ok" ? instance.news.markedRead : instance.news.markReadFailed}
         </p>
       )}
+      {readResult && <ClearReadParam />}
       {/* A área de novidades vem antes de tudo: a Nacional primeiro (#527), depois a troca de equipe e de casa e as publicadas. */}
       <NewsArea entries={newsFeed} />
       <HomeTeams teams={teams} />

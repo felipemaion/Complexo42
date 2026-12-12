@@ -120,7 +120,7 @@ export default async function NewsAdminPage({ searchParams }: Readonly<{ searchP
               className={fieldClass()}
             />
             <p id="news-expires-help" className={noticeClass("info")} data-testid="news-expiry-notice">
-              {text.expiryNotice}
+              {manager ? `${text.expiryNotice} ${text.expiryLegacy}` : text.expiryNotice}
             </p>
           </div>
           <button type="submit" className={buttonClass("primary", "lg")}>

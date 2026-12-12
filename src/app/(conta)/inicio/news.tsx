@@ -39,8 +39,10 @@ function Entry({ entry }: Readonly<{ entry: NewsEntry }>) {
       // Sem a leitura, avisa: sumir diria que a Nacional não pediu nada.
       if (entry.activities === null) {
         return (
-          <li role="alert" className={noticeClass("error")}>
-            {activities.errors.load}
+          <li>
+            <p role="alert" className={noticeClass("error")}>
+              {activities.errors.load}
+            </p>
           </li>
         );
       }
