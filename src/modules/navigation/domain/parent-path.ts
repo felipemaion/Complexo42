@@ -10,6 +10,7 @@ const HOME = "/inicio";
 const PARENT_OF: Readonly<Record<string, string>> = {
   "/casa": HOME,
   "/tarefas": HOME,
+  "/tarefas/troca-de-equipe": "/tarefas",
   "/medalhas": HOME,
   "/participacao": HOME,
   "/conta": HOME,
