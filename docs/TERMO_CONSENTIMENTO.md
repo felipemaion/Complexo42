@@ -10,8 +10,9 @@
 > perfil público entre membros, formação e atividade profissional, habilidades (até 10) e a
 > miniatura do rosto (ADR 0006, revisão de 2026-11-28). **Não entra no app antes da aprovação do
 > jurídico**: a troca de `version` em `config/consent.ts` e a migration de `app.current_consent_version()`
-> vão junto dos PRs das funções (#303, #304, #308). Enquanto isso o texto da `v1` no app diz que as
-> respostas não ficam guardadas, o que já não é verdade.
+> vão junto dos PRs das funções (#303, #304, #308). Enquanto isso o texto da `v1`, corrigido no
+> próprio lugar (#395, ninguém o aceitou), já diz que a última resposta fica guardada e que a medalha
+> do totem é vista pelos membros.
 >
 > A versão do texto vai para `profiles.consent_version` (hoje `v1`). Mudar o texto exige
 > nova versão e novo aceite. **Na tela (#11):** o texto mora em `config/consent.ts`. Para trocar o texto e a
