@@ -20,6 +20,10 @@ describe("turma não é equipe (#517)", () => {
     expect(found).toEqual([]);
   });
 
+  it("o roadmap não chama o marco das equipes de turmas", () => {
+    expect(readFileSync("docs/ROADMAP.md", "utf8")).not.toMatch(/equipes e turmas/i);
+  });
+
   it("os rótulos da busca de pessoas falam em equipe", () => {
     const { teamLabel, noTeam, noTeamLabel } = instance.skills.search;
     expect([teamLabel, noTeam, noTeamLabel]).toEqual(["Equipe", "sem equipe", "Só quem está sem equipe"]);
