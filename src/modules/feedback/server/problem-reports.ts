@@ -6,7 +6,7 @@ import { decryptField } from "@/server/crypto";
 import { log as appLog, type Logger } from "@/server/log";
 import type { ProblemReport } from "../domain/problem-report";
 
-type Result = PromiseLike<{ data: unknown; error: { code?: string } | null }>;
+type Result = PromiseLike<{ data: unknown; error: { code?: string; details?: string } | null }>;
 export type FeedbackClient = {
   from(table: "problem_reports"): {
     insert(row: ProblemReport): Result;
@@ -29,12 +29,20 @@ const defaultDeps: Deps = { log: appLog, decrypt: decryptField };
 
 const errorCode = (error: { code?: string }) => error.code?.slice(0, 16) ?? "unknown";
 
-export async function sendProblemReport(client: FeedbackClient, report: ProblemReport, deps: Deps = defaultDeps): Promise<"done" | "rate_limited" | "failed"> {
+export type SendResult = { status: "done" } | { status: "failed" } | { status: "rate_limited"; retryInMinutes?: number };
+
+// No limite, o DETAIL do gatilho traz os minutos que faltam (1 a 60). Qualquer outra coisa é ignorada.
+const minutesSchema = z.coerce.number().int().min(1).max(60);
+
+export async function sendProblemReport(client: FeedbackClient, report: ProblemReport, deps: Deps = defaultDeps): Promise<SendResult> {
   const { error } = await client.from("problem_reports").insert(report);
-  if (!error) return "done";
-  if (error.code === "54000") return "rate_limited";
+  if (!error) return { status: "done" };
+  if (error.code === "54000") {
+    const minutes = minutesSchema.safeParse(error.details);
+    return { status: "rate_limited", ...(minutes.success ? { retryInMinutes: minutes.data } : {}) };
+  }
   deps.log.error("problem_report_failed", { reason: errorCode(error) });
-  return "failed";
+  return { status: "failed" };
 }
 
 /** Só conforto para mostrar o link e a página (R15). Erro de consulta: esconde (falha fechada). */

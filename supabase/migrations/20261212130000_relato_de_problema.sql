@@ -54,13 +54,18 @@ language plpgsql
 security definer
 set search_path = ''
 as $$
+declare
+  sent integer;
+  oldest timestamptz;
 begin
   perform pg_advisory_xact_lock(hashtextextended('problem_reports:' || new.reporter_id::text, 0));
-  if (
-    select count(*) from public.problem_reports as p
-    where p.reporter_id = new.reporter_id and p.created_at > now() - interval '1 hour'
-  ) >= 5 then
-    raise exception 'limite de relatos por hora atingido' using errcode = 'program_limit_exceeded';
+  select count(*), min(p.created_at) into sent, oldest from public.problem_reports as p
+  where p.reporter_id = new.reporter_id and p.created_at > now() - interval '1 hour';
+  if sent >= 5 then
+    -- O DETAIL é o número de minutos até o envio mais antigo sair da janela (a tela mostra).
+    raise exception 'limite de relatos por hora atingido' using
+      errcode = 'program_limit_exceeded',
+      detail = greatest(1, ceil(extract(epoch from (oldest + interval '1 hour' - now())) / 60))::integer::text;
   end if;
   return new;
 end;
