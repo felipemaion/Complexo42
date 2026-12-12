@@ -30,7 +30,8 @@ function ReportForm({ action, text, route, isAgain, onAgain }: Props & { route: 
         <p role="status" className={noticeClass("success")}>
           {text.done}
         </p>
-        <button type="button" onClick={onAgain} className={buttonClass("secondary")}>
+        {/* O formulário some: o foco vai para cá, e não para o começo da página. */}
+        <button type="button" autoFocus onClick={onAgain} className={buttonClass("secondary")}>
           {text.again}
         </button>
       </div>

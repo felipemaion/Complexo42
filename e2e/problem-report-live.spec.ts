@@ -98,6 +98,7 @@ test.describe("relatos de problema com o Supabase local", () => {
     await expect(report.getByRole("status")).toHaveText("Recebemos o seu relato. Obrigado!");
     // Enviado: o formulário fecha; fica a confirmação e "Relatar outro problema".
     await expect(report.getByLabel("O que aconteceu?")).toHaveCount(0);
+    await expect(report.getByRole("button", { name: "Relatar outro problema" })).toBeFocused();
     await expectUsable(page, "2-enviado");
     const [saved] = await (await admin(`/rest/v1/problem_reports?reporter_id=eq.${person.id}&select=route,message,status&order=created_at`)).json();
     expect(saved).toEqual({ route: "/conta", message, status: "new" });
