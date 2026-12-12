@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseNewsForm } from "./news-form";
+import { newsDateBounds, parseNewsForm } from "./news-form";
 
 const UNIT = "11111111-1111-4111-8111-111111111111";
 const NOW = new Date("2026-11-28T12:00:00Z");
@@ -9,7 +9,7 @@ describe("parseNewsForm (#307)", () => {
   it("aceita o mínimo e apara os espaços", () => {
     expect(parseNewsForm({ ...base, titulo: "  Encontro  " }, NOW)).toEqual({
       ok: true,
-      value: { unitId: UNIT, title: "Encontro", body: "Sábado, 10h.", link: null, expiresAt: null },
+      value: { unitId: UNIT, title: "Encontro", body: "Sábado, 10h.", link: null, expiresAt: null, houseKey: null },
     });
   });
 
@@ -17,7 +17,7 @@ describe("parseNewsForm (#307)", () => {
     const parsed = parseNewsForm({ ...base, link: "https://exemplo.org/encontro", validade: "2026-12-05" }, NOW);
     expect(parsed).toEqual({
       ok: true,
-      value: { unitId: UNIT, title: "Encontro", body: "Sábado, 10h.", link: "https://exemplo.org/encontro", expiresAt: "2026-12-05T23:59:59-03:00" },
+      value: { unitId: UNIT, title: "Encontro", body: "Sábado, 10h.", link: "https://exemplo.org/encontro", expiresAt: "2026-12-05T23:59:59-03:00", houseKey: null },
     });
   });
 
@@ -43,5 +43,38 @@ describe("parseNewsForm (#307)", () => {
 
   it("ignora campos desconhecidos e valores que não são texto", () => {
     expect(parseNewsForm({ ...base, titulo: 7 as unknown as string, extra: "x" }, NOW)).toEqual({ ok: false, error: "invalid" });
+  });
+
+  it("a casa vem junto da unidade (`unidade|casa`), só para o líder dela (ADR 0022)", () => {
+    const parsed = parseNewsForm({ ...base, unidade: `${UNIT}|casa-a` }, NOW);
+    expect(parsed).toEqual({ ok: true, value: { unitId: UNIT, title: "Encontro", body: "Sábado, 10h.", link: null, expiresAt: null, houseKey: "casa-a" } });
+    expect(parseNewsForm({ ...base, unidade: `${UNIT}|Casa Ruim!` }, NOW)).toEqual({ ok: false, error: "invalid" });
+    expect(parseNewsForm({ ...base, unidade: `${UNIT}|` }, NOW)).toEqual({ ok: false, error: "invalid" });
+  });
+
+  it("validade de até 90 dias: no 90º dia, vale até 90 dias depois de agora (o teto do banco); depois disso, recusa", () => {
+    const limit = new Date(NOW.getTime() + 90 * 24 * 60 * 60 * 1000).toISOString();
+    expect(parseNewsForm({ ...base, validade: "2027-02-26" }, NOW)).toEqual({
+      ok: true,
+      value: { unitId: UNIT, title: "Encontro", body: "Sábado, 10h.", link: null, expiresAt: limit, houseKey: null },
+    });
+    expect(parseNewsForm({ ...base, validade: "2027-02-27" }, NOW)).toEqual({ ok: false, error: "invalid" });
+  });
+});
+
+describe("newsDateBounds (o campo de data da tela)", () => {
+  it("de hoje até 90 dias, 14 por padrão, no calendário de Brasília", () => {
+    expect(newsDateBounds(NOW)).toEqual({ min: "2026-11-28", max: "2027-02-26", initial: "2026-12-12" });
+  });
+
+  it("perto da meia-noite em UTC, o dia ainda é o de Brasília", () => {
+    expect(newsDateBounds(new Date("2026-11-29T02:00:00Z")).min).toBe("2026-11-28");
+  });
+
+  it("o teto do campo é aceito pelo formulário, e o dia seguinte não", () => {
+    const { max } = newsDateBounds(NOW);
+    expect(parseNewsForm({ ...base, validade: max }, NOW).ok).toBe(true);
+    const next = new Date(Date.parse(`${max}T12:00:00Z`) + 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+    expect(parseNewsForm({ ...base, validade: next }, NOW).ok).toBe(false);
   });
 });

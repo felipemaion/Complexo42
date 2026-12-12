@@ -64,8 +64,8 @@ describe("screenAt", () => {
 
 describe("screenCommands", () => {
   it("casa: a busca por habilidade e coorte e os membros, mesmo com delegação ou com a permissão nacional", () => {
-    expect(screenCommands(house, { questionnaireNational: false })).toEqual(["peopleSearch", "houseMembers", "activities"]);
-    expect(screenCommands({ ...house, hasQuestionnaireDelegation: true }, { questionnaireNational: true })).toEqual(["peopleSearch", "houseMembers", "activities"]);
+    expect(screenCommands(house, { questionnaireNational: false })).toEqual(["news", "peopleSearch", "houseMembers", "activities"]);
+    expect(screenCommands({ ...house, hasQuestionnaireDelegation: true }, { questionnaireNational: true })).toEqual(["news", "peopleSearch", "houseMembers", "activities"]);
   });
 
   it("monitoria: só equipes, medalhas e o mapa, mesmo com delegação ou com a permissão nacional", () => {
