@@ -101,10 +101,10 @@ test.describe("páginas logadas com o Supabase local", () => {
     await expectAccessible(page, "/termo");
   });
 
-  test("início, casa, medalhas e participação passam no axe, sem rolagem horizontal", async ({ browser }) => {
+  test("início, casa, medalhas, participação e troca de equipe passam no axe, sem rolagem horizontal", async ({ browser }) => {
     test.setTimeout(240_000);
     const page = await signedInManager(browser, { hasAcceptedTerm: true });
-    for (const path of ["/inicio", "/casa", "/medalhas", "/participacao"]) {
+    for (const path of ["/inicio", "/casa", "/medalhas", "/participacao", "/tarefas/troca-de-equipe"]) {
       await page.goto(path);
       await expectAccessible(page, path);
     }
