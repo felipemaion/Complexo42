@@ -51,7 +51,8 @@ missões e o desempenho de cada um. Não vendemos nem cedemos seus dados a ningu
 - **Sua equipe e sua casa** veem seu contato **só se você autorizar**, em "Quem vê meu
   contato". Você pode mudar isso quando quiser.
 - **Todos os membros logados** veem a sua medalha do totem. As notas do questionário, só a
-  coordenação nacional e quem ela autorizar.
+  coordenação nacional e quem ela autorizar. Elas também entram, sem o seu nome, na média
+  arredondada da casa, mostrada a quem compara as casas (só quando a casa tem membros suficientes).
 - **As avaliações** são internas: não aparecem para os colegas.
 - **Ninguém de fora** da organização tem acesso.
 - **[decidir]** A coordenação pode gerar listas das pessoas da sua região para organizar as
@@ -113,6 +114,6 @@ dos responsáveis, art. 14]**
    da coordenação, cabe melhor em outra base.
 3. **Questionário das casas:** o termo próprio do questionário (#91) é separado. Guardam-se a casa
    sugerida e, cifrados, o totem, as notas por dimensão e a última resposta (#256). O termo próprio
-   precisa dizer isso. **[jurídico: notas e respostas são dado sensível (art. 11)?]**
+   precisa dizer isso. **[jurídico: notas e respostas são dado sensível (art. 11)? #643]**
 4. **Exportação de listas pela coordenação:** o item **[decidir]** está no texto para não
    ser preciso pedir novo aceite depois. Se não for usado, remova antes do `v1`.

@@ -48,7 +48,7 @@ export const consentTerm = parseConsentTerm({
       bullets: [
         "A coordenação responsável pela sua região vê seu nome, suas habilidades e sua participação. Ela vê seu WhatsApp, e-mail e redes só quando clica em “ver contato”, e cada clique fica registrado.",
         "Sua equipe e sua casa veem seu contato só se você autorizar, em “Quem vê meu contato”. Você pode mudar isso quando quiser.",
-        "Todos os membros logados veem a sua medalha do totem. As notas do questionário, só a coordenação nacional e quem ela autorizar.",
+        "Todos os membros logados veem a sua medalha do totem. As notas do questionário, só a coordenação nacional e quem ela autorizar. Elas também entram, sem o seu nome, na média arredondada da casa, mostrada a quem compara as casas (só quando a casa tem membros suficientes).",
         "As avaliações são internas: não aparecem para os colegas.",
         "Ninguém de fora da organização tem acesso.",
       ],

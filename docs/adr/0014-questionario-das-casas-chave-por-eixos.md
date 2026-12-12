@@ -233,8 +233,10 @@ meus dados" decifra e entrega o totem, as notas dos eixos e as respostas.
 
 ## Limites
 
-> Proposta (#395), **a aprovar pelo gestor**. O código de hoje já a cumpre, e
-> `tests/questionnaire-result-privacy.test.ts` a guarda.
+> Proposta (#395), **a aprovar pelo gestor**. O código de hoje já a cumpre, e duas guardas a fixam:
+> `tests/questionnaire-result-privacy.test.ts` (quem lê ou importa o resultado no `src`) e
+> `supabase/tests/questionnaire_readers.test.sql` (funções, políticas e visões do banco que o tocam).
+> Um leitor novo só passa se entrar na lista.
 
 O resultado é **só uma sugestão de casa**, sem pretensão científica; a pessoa pode escolher outra. Ele
 **nunca** entra em avaliação, liberação de acesso, montagem de equipe, bloqueio nem ranking. O que
