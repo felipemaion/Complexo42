@@ -303,6 +303,16 @@ erDiagram
         boolean shown
         timestamptz updated_at
     }
+    problem_reports {
+        uuid id PK
+        uuid reporter_id FK
+        text route "caminho da tela, sem query string"
+        text message "texto livre, até 1000"
+        text status "new ou handled"
+        timestamptz created_at
+        timestamptz handled_at
+        uuid handled_by FK
+    }
     profiles ||--o| access_waitlist_hmac : "espera"
     profiles |o--o{ access_allowlist : "adicionou"
     profiles ||--o| profile_contacts : "contato"
@@ -316,6 +326,7 @@ erDiagram
     profiles ||--o{ profile_skills : "tem"
     profiles ||--o{ skill_suggestions : "sugere"
     profiles ||--o{ profile_badge_prefs : "escolhe medalhas"
+    profiles ||--o{ problem_reports : "relata problema"
     skills ||--o{ profile_skills : "usada em"
 ```
 
@@ -412,9 +423,20 @@ erDiagram
         timestamptz archived_at
         uuid archived_by FK
     }
-    house_transfer_window {
+    cycles {
+        uuid id PK
+        int number "único"
+        text status "planned, running ou closed"
+        date planned_start "opcional"
+        date planned_end "opcional"
+        timestamptz started_at
+        timestamptz closed_at
+        uuid created_by FK
+    }
+    cycle_windows {
         boolean singleton PK "uma linha só"
-        boolean is_open "aberta ou fechada, sem datas"
+        text registration_mode "auto, open ou closed"
+        text swap_mode "auto, open ou closed"
         timestamptz changed_at
         uuid changed_by FK
     }

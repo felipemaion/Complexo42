@@ -710,6 +710,36 @@ export const instance = parseInstanceConfig({
   },
   // Telas da coordenação do questionário (#174, ADR 0014): resultados, casos para analisar e delegações.
   // `{name}`, `{count}`, `{first}`, `{second}` e `{code}` são trocados na tela.
+  problemReport: {
+    button: "Reportar problema",
+    label: "O que aconteceu?",
+    hint: "Guardamos a sua mensagem, o seu nome e o endereço desta tela, sem imagem. Não escreva dados pessoais de outras pessoas.",
+    send: "Enviar",
+    sending: "Enviando…",
+    done: "Recebemos o seu relato. Obrigado!",
+    again: "Relatar outro problema",
+    rateLimitedIn: "Você já enviou 5 relatos na última hora. Tente de novo em {min} min.",
+    errors: {
+      invalid: "Escreva o que aconteceu, com até 1000 caracteres.",
+      rate_limited: "Você já enviou muitos relatos na última hora. Tente de novo em até 60 min.",
+      failed: "Não foi possível enviar agora. Tente de novo.",
+    },
+    queue: {
+      link: "Abrir a fila",
+      title: "Relatos de problema",
+      intro: "O que as pessoas enviaram pelo botão Reportar problema. Os novos vêm primeiro.",
+      empty: "Nenhum relato até agora.",
+      screenLabel: "Tela",
+      statusNew: "Novo",
+      statusHandled: "Tratado",
+      markHandled: "Marcar como tratado",
+      markNew: "Voltar para novo",
+      handledNotice: "Relato marcado como tratado.",
+      reopenedNotice: "Relato voltou para novo.",
+      updateFailed: "Não foi possível mudar o relato. Tente de novo.",
+      noName: "Sem nome",
+    },
+  },
   questionnaireCoordination: {
     columnActions: "Ações",
     linkResults: "Resultados do questionário",

@@ -60,9 +60,9 @@ export default async function DelegationsPage({
             <tbody>
               {grants.map((grant) => (
                 <tr key={grant.grantId} className="border-t border-line" data-testid="grant-row">
-                  <td className="py-2">{grant.granteeName ?? text.noName}</td>
-                  <td className="py-2">{grant.unitName}</td>
-                  <td className="py-2">{shortDate(grant.grantedAt)}</td>
+                  <td className="py-2 pr-4">{grant.granteeName ?? text.noName}</td>
+                  <td className="py-2 pr-4">{grant.unitName}</td>
+                  <td className="py-2 pr-4">{shortDate(grant.grantedAt)}</td>
                   <td className="py-2 text-right">
                     <form action={revokeDelegationAction}>
                       <input type="hidden" name="concessao" value={grant.grantId} />
