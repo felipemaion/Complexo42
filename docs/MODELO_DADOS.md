@@ -327,6 +327,8 @@ nulo = "qualquer outra"), `status` (`pending`, `approved`, `moved`, `refused`, `
   caminho, fecha (`closed`, gatilho).
 - **Quem lê:** a tabela, a própria pessoa e quem decide (a gestão com alcance sobre a equipe atual; RLS).
   Ninguém grava pela API. Eventos `team_swap_*` no `audit_log`, com a pessoa como alvo.
+- **Exportação** (`export_own_data`, `team_swap_requests`): os próprios pedidos, com o nome das equipes, a
+  situação e as datas.
 - **Excluir a conta** apaga os pedidos (FK `cascade`).
 
 ### `problem_reports`: "Reportar problema" (#604)
