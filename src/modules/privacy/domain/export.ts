@@ -29,7 +29,7 @@ const activityWords: Readonly<Record<string, string>> = {
 const activityWord = (code: string): string => lookupOwn(activityWords, code) ?? code;
 
 /** Versão do formato do arquivo. Mudou um campo? Suba a versão. */
-export const exportFormatVersion = 20;
+export const exportFormatVersion = 21;
 
 const timestamp = z.string().min(1);
 
@@ -184,6 +184,8 @@ export const ownDataRowsSchema = z.object({
       }),
     )
     .default([]),
+  /** Novidades que a pessoa marcou como lidas (#307, ADR 0022): o título e quando. */
+  news_reads: z.array(z.object({ title: z.string(), read_at: timestamp })).default([]),
   /** Pedidos de troca de equipe (#607): de onde, para onde (nulo = qualquer outra), situação e datas. */
   team_swap_requests: z
     .array(
@@ -447,6 +449,8 @@ export type OwnDataExport = {
    * (para outra equipe que a pedida), recusado, cancelado, expirado (a janela fechou) ou encerrado (saiu da equipe por
    * outro caminho).
    */
+  /** Novidades marcadas como lidas (#307). */
+  novidadesLidas: { titulo: string; lidaEm: string }[];
   pedidosDeTrocaDeEquipe: {
     deEquipe: string;
     paraEquipe: string | null;
@@ -755,6 +759,7 @@ export async function buildOwnDataExport(input: BuildExportInput): Promise<OwnDa
       prazoNovo: e.new_due_on,
       em: e.created_at,
     })),
+    novidadesLidas: rows.news_reads.map((r) => ({ titulo: r.title, lidaEm: r.read_at })),
     pedidosDeTrocaDeEquipe: rows.team_swap_requests.map((r) => ({
       deEquipe: r.from_team,
       paraEquipe: r.to_team,

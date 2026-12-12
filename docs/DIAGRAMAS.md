@@ -439,11 +439,17 @@ erDiagram
         text title "até 80, texto puro"
         text body "até 280, texto puro"
         text link "https opcional"
+        text house_key FK "nula: a unidade toda; preenchida: só a casa"
         uuid published_by FK
         timestamptz published_at
-        timestamptz expires_at
+        timestamptz expires_at "obrigatória, até 90 dias"
         timestamptz archived_at
         uuid archived_by FK
+    }
+    news_reads {
+        uuid profile_id PK "quem marcou como lida"
+        uuid news_id PK
+        timestamptz read_at
     }
     cycles {
         uuid id PK
@@ -530,6 +536,9 @@ erDiagram
     profiles ||--o{ questionnaire_data_grants : "delegado"
     units ||--o{ questionnaire_data_grants : "escopo"
     units ||--o{ news : "publicadas em"
+    houses ||--o{ news : "só da casa"
+    profiles ||--o{ news_reads : "marcou como lida"
+    news ||--o{ news_reads : "lida por"
     role_assignments ||--o{ questionnaire_data_grants : "papel que sustenta"
 ```
 
