@@ -10,6 +10,7 @@ import { firstName, loadOwnProfile, needsFullNameNotice, SocialLinkList } from "
 import { PROFILE_PATH } from "@/server/auth/routes";
 import { requireUserClient } from "@/server/auth/session";
 import { buttonClass, cardClass, noticeClass, PageShell } from "@/modules/ui";
+import { readMyTeamSwap } from "@/modules/teams";
 import { HomeTeams } from "./teams";
 
 export const metadata: Metadata = { title: instance.auth.signedInTitle };
@@ -30,9 +31,12 @@ export default async function SignedInHome({ searchParams }: Props) {
   const deps = coordinationViewDeps();
   const houseClient = await sessionHouseClient();
   // Novidades (#307): as publicadas para o nível da pessoa e o cartão da janela de troca, quando aberta.
-  const [newsFeed, myTasks, myTeams] = houseClient
-    ? await Promise.all([readNewsFeed(houseClient), readMyTasks(houseClient, user.id, { openOnly: true }), readMyTeams(houseClient, user.id)])
-    : [[], null, null];
+  // A troca de equipe (#607): o aviso da janela aberta ou do pedido aguardando, com o link; sem leitura, nada.
+  const [newsFeed, myTasks, myTeams, mySwap] = houseClient
+    ? await Promise.all([readNewsFeed(houseClient), readMyTasks(houseClient, user.id, { openOnly: true }), readMyTeams(houseClient, user.id), readMyTeamSwap(houseClient)])
+    : [[], null, null, null];
+  const swap = mySwap?.ok ? mySwap.swap : null;
+  const swapNote = swap?.request?.status === "pending" ? "pending" : swap?.windowOpen && swap.team ? "open" : null;
   // Sem a leitura das tarefas ou das equipes, o bloco avisa a falha em vez de dizer que não há equipe.
   const teams = myTasks && myTeams ? teamDigest(myTeams, myTasks) : null;
   const houseCard = houseClient && await readOwnHouseCard(houseClient, user.id, { crypto: deps.crypto, questionnaire: deps.questionnaire, houseIds: instance.houses.map((house) => house.id) });
@@ -64,7 +68,7 @@ export default async function SignedInHome({ searchParams }: Props) {
           {instance.profile.completeNameNotice}
         </p>
       )}
-      <HomeTeams teams={teams} />
+      <HomeTeams teams={teams} swapNote={swapNote} />
       <NewsSection entries={newsFeed} text={instance.news} />
       {/* No computador, a casa à esquerda e as ações à direita (#324); no celular, uma coluna. */}
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_22rem] lg:items-start">
