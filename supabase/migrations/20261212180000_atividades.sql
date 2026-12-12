@@ -180,6 +180,8 @@ as $$
       and app.person_under(p_person, r.unit_id));
 $$;
 
+-- Ler: quem recebe, quem já respondeu, o monitor ou gestor acima e o líder daquela casa acima. O segundo e o terceiro
+-- já contêm quem publica ou cuida (`can_manage_activity`), e assim `my_scopes` roda uma vez só por linha.
 create function app.can_see_activity(p_activity uuid, p_unit uuid, p_house text, p_assignee uuid)
 returns boolean
 language sql
@@ -189,7 +191,6 @@ set search_path = ''
 as $$
   select app.is_active_member() and (
     app.activity_reaches(p_unit, p_house, p_assignee, (select auth.uid()))
-    or app.can_manage_activity(p_unit, p_house)
     or exists (
       select 1
       from public.units as u
