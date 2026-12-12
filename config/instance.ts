@@ -711,6 +711,7 @@ export const instance = parseInstanceConfig({
   // Telas da coordenação do questionário (#174, ADR 0014): resultados, casos para analisar e delegações.
   // `{name}`, `{count}`, `{first}`, `{second}` e `{code}` são trocados na tela.
   questionnaireCoordination: {
+    columnActions: "Ações",
     linkResults: "Resultados do questionário",
     linkQueue: "Casos para analisar",
     linkDelegations: "Delegar acesso ao questionário",

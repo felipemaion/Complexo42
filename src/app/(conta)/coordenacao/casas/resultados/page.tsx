@@ -62,7 +62,9 @@ export default async function ResultsPage({ searchParams }: Readonly<{ searchPar
               <th className="py-2 pr-4 text-base font-semibold text-ink-muted">{text.results.columnHouse}</th>
               <th className="py-2 pr-4 text-base font-semibold text-ink-muted">{text.results.columnChosen}</th>
               <th className="py-2 pr-4 text-base font-semibold text-ink-muted">{text.results.columnDate}</th>
-              <th className="py-2 pr-4 text-base font-semibold text-ink-muted" />
+              <th className="relative py-2 pr-4 text-base font-semibold text-ink-muted">
+                <span className="sr-only">{text.columnActions}</span>
+              </th>
             </tr>
           </thead>
           <tbody>
