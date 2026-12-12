@@ -127,48 +127,70 @@ export default async function RoleGrantsPage({ searchParams }: Readonly<{ search
           {houseLeaders.leaders.length === 0 ? (
             <p className="text-lg">{text.houseLeaders.empty}</p>
           ) : (
-            // No celular, cada líder vira um cartão (as células empilhadas, com o rótulo de cada uma) e o Retirar fica à
-            // vista no fim dele, em vez de escondido à direita da tabela (#540, revisão do #597). Do `sm` em diante, a tabela.
-            <TableScroll label={text.houseLeaders.activeTitle}>
-              <table className="block w-full text-left text-lg sm:table">
-                <thead className="hidden sm:table-header-group">
-                  <tr>
-                    <th className="py-2 pr-4 text-base font-semibold text-ink-muted">{text.columnPerson}</th>
-                    <th className="py-2 pr-4 text-base font-semibold text-ink-muted">{text.houseLeaders.columnHouse}</th>
-                    <th className="py-2 pr-4 text-base font-semibold text-ink-muted">{leaderText.regionLabel}</th>
-                    <th className="py-2 pr-4 text-base font-semibold text-ink-muted">{text.columnDate}</th>
-                    <th className="py-2 pr-4 text-base font-semibold text-ink-muted" />
-                  </tr>
-                </thead>
-                <tbody className="block sm:table-row-group">
-                  {houseLeaders.leaders.map((row) => (
-                    <tr key={row.id} className="flex flex-col gap-1 border-t border-line py-3 first:border-t-0 sm:table-row sm:py-0 sm:first:border-t" data-testid="house-leader-row">
-                      <td className="font-semibold sm:py-2 sm:pr-4 sm:font-normal">{row.name ?? text.noName}</td>
-                      <td className="sm:py-2 sm:pr-4">
-                        <span className="text-base text-ink-muted sm:hidden">{text.houseLeaders.columnHouse}: </span>
-                        {houseName(row.house)}
-                      </td>
-                      <td className="sm:py-2 sm:pr-4">
-                        <span className="text-base text-ink-muted sm:hidden">{leaderText.regionLabel}: </span>
-                        {row.unitLabel}
-                      </td>
-                      <td className="sm:py-2 sm:pr-4">
-                        <span className="text-base text-ink-muted sm:hidden">{text.columnDate}: </span>
-                        {shortDate(row.grantedAt)}
-                      </td>
-                      <td className="pt-1 sm:py-2 sm:text-right">
-                        <form action={revokeRoleAction}>
-                          <input type="hidden" name={ROLE_REVOKE_FIELD} value={row.id} />
-                          <button type="submit" className={textLinkClass()} aria-label={`${text.revokeButton}: ${row.name ?? text.noName}, ${houseName(row.house)}`}>
-                            {text.revokeButton}
-                          </button>
-                        </form>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </TableScroll>
+            <>
+              {/* No celular, um cartão por líder, com o Retirar à vista (revisão do #597). É uma lista de verdade
+                  (`role="list"` explícito: o VoiceOver do Safari tira a semântica de `ul` sem marcador), e não a tabela
+                  com `display: block`, que perderia a semântica de tabela. Do `sm` em diante, a tabela; cada versão
+                  fica com `display: none` no outro tamanho, então o leitor de tela lê uma só. */}
+              <ul role="list" aria-label={text.houseLeaders.activeTitle} className="flex flex-col rounded-card border border-line bg-surface px-4 shadow-card sm:hidden">
+                {houseLeaders.leaders.map((row) => (
+                  <li key={row.id} className="flex flex-col gap-1 border-t border-line py-3 text-lg first:border-t-0" data-testid="house-leader-card">
+                    <span className="font-semibold">{row.name ?? text.noName}</span>
+                    <span>
+                      <span className="text-base text-ink-muted">{text.houseLeaders.columnHouse}: </span>
+                      {houseName(row.house)}
+                    </span>
+                    <span>
+                      <span className="text-base text-ink-muted">{leaderText.regionLabel}: </span>
+                      {row.unitLabel}
+                    </span>
+                    <span>
+                      <span className="text-base text-ink-muted">{text.columnDate}: </span>
+                      {shortDate(row.grantedAt)}
+                    </span>
+                    <form action={revokeRoleAction} className="pt-1">
+                      <input type="hidden" name={ROLE_REVOKE_FIELD} value={row.id} />
+                      <button type="submit" className={textLinkClass()} aria-label={`${text.revokeButton}: ${row.name ?? text.noName}, ${houseName(row.house)}`}>
+                        {text.revokeButton}
+                      </button>
+                    </form>
+                  </li>
+                ))}
+              </ul>
+              <div className="hidden sm:block">
+                <TableScroll label={text.houseLeaders.activeTitle}>
+                  <table className="w-full text-left text-lg">
+                    <thead>
+                      <tr>
+                        <th className="py-2 pr-4 text-base font-semibold text-ink-muted">{text.columnPerson}</th>
+                        <th className="py-2 pr-4 text-base font-semibold text-ink-muted">{text.houseLeaders.columnHouse}</th>
+                        <th className="py-2 pr-4 text-base font-semibold text-ink-muted">{leaderText.regionLabel}</th>
+                        <th className="py-2 pr-4 text-base font-semibold text-ink-muted">{text.columnDate}</th>
+                        <th className="py-2 pr-4 text-base font-semibold text-ink-muted" />
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {houseLeaders.leaders.map((row) => (
+                        <tr key={row.id} className="border-t border-line" data-testid="house-leader-row">
+                          <td className="py-2 pr-4">{row.name ?? text.noName}</td>
+                          <td className="py-2 pr-4">{houseName(row.house)}</td>
+                          <td className="py-2 pr-4">{row.unitLabel}</td>
+                          <td className="py-2 pr-4">{shortDate(row.grantedAt)}</td>
+                          <td className="py-2 text-right">
+                            <form action={revokeRoleAction}>
+                              <input type="hidden" name={ROLE_REVOKE_FIELD} value={row.id} />
+                              <button type="submit" className={textLinkClass()} aria-label={`${text.revokeButton}: ${row.name ?? text.noName}, ${houseName(row.house)}`}>
+                                {text.revokeButton}
+                              </button>
+                            </form>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </TableScroll>
+              </div>
+            </>
           )}
         </section>
       )}
