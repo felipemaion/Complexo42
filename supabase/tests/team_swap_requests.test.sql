@@ -1,11 +1,11 @@
 -- Pedido de troca de equipe (#607, PR 3): na janela de troca, o membro pede outra equipe da sua região (ou "qualquer
--- outra"), sem texto livre, um pedido aberto por vez; a coordenação com alcance sobre a equipe atual E sobre a de destino
--- aprova, recusa ou move para outro lugar. O pedido expira quando a janela fecha e fecha sozinho se a pessoa for movida
--- por outro caminho. Tudo auditado; respostas neutras para quem não pode. Pessoas e regiões fictícias, só nesta transação.
+-- outra"), sem texto livre, um pedido aberto por vez; a gestão (manager, não o monitor) com alcance sobre a equipe atual
+-- E sobre a de destino aprova, recusa ou move para outro lugar. O pedido expira quando a janela fecha (também o de uma
+-- abertura anterior) e fecha sozinho se a pessoa for movida por outro caminho. Tudo auditado; respostas neutras para quem não pode. Pessoas e regiões fictícias, só nesta transação.
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(68);
+select plan(78);
 
 insert into public.units (type_id, parent_id, slug, name, path)
 select t.id, u.id, v.slug, v.slug, v.slug::extensions.ltree
@@ -56,6 +56,9 @@ $$;
 create function pg_temp.last_id(p_name text) returns uuid language sql stable security definer as $$
   select id from public.team_swap_requests where profile_id = pg_temp.person(p_name) and status = 'pending'
 $$;
+create function pg_temp.latest_id(p_name text) returns uuid language sql stable security definer as $$
+  select id from public.team_swap_requests where profile_id = pg_temp.person(p_name) order by created_at desc, id desc limit 1
+$$;
 create function pg_temp.audits(p_event text, p_name text) returns integer language sql stable security definer as $$
   select count(*)::int from public.audit_log where event = p_event and target_id = pg_temp.person(p_name)
 $$;
@@ -63,6 +66,7 @@ create function pg_temp.set_swap(p_mode text) returns void language sql security
   update public.cycle_windows set swap_mode = p_mode where singleton
 $$;
 grant execute on function pg_temp.unit(text), pg_temp.open_unit(text), pg_temp.last_status(text), pg_temp.last_id(text),
+  pg_temp.latest_id(text),
   pg_temp.audits(text, text), pg_temp.set_swap(text) to authenticated;
 
 insert into auth.users (id, email) select id, name || '607@exemplo.org' from people;
@@ -147,7 +151,10 @@ select is((select count(*)::int from public.team_swaps_to_decide()), 0, 'nem na 
 select throws_ok(format('select public.decide_team_swap(%L, %L)', pg_temp.last_id('m1'), 'refuse'), 'PT422', 'team_swap_unavailable',
   'nem decide (resposta neutra)');
 select pg_temp.login('amo');
-select is((select count(*)::int from public.team_swaps_to_decide()), 1, 'o monitor da região vê o pedido na fila');
+select is((select count(*)::int from public.team_swaps_to_decide()), 0, 'o monitor da região NÃO vê o pedido na fila (decide a gestão)');
+select is((select count(*)::int from public.team_swap_requests), 0, 'nem na tabela');
+select throws_ok(format('select public.decide_team_swap(%L, %L)', pg_temp.last_id('m1'), 'refuse'), 'PT422', 'team_swap_unavailable',
+  'nem decide (resposta neutra)');
 select pg_temp.login('nat');
 select is((select count(*)::int from public.team_swaps_to_decide()), 1, 'a coordenação nacional também');
 select pg_temp.login('am');
@@ -163,6 +170,8 @@ select is(pg_temp.last_status('m1'), 'approved', 'o pedido fica aprovado');
 select is(pg_temp.audits('team_swap_approved', 'm1'), 1, 'a aprovação vai para o audit_log');
 select is(pg_temp.audits('member_moved', 'm1'), 1, 'e a mudança de equipe também');
 select is(pg_temp.audits('team_swap_closed', 'm1'), 0, 'sem fechar o pedido como "movida por fora"');
+select throws_ok(format('select public.decide_team_swap(%L, %L)', pg_temp.latest_id('m1'), 'refuse'), 'PT409', 'team_swap_closed',
+  'decidir de novo: já decidido');
 
 -- 8. "Qualquer outra": aprovar não basta, a coordenação escolhe; destino fora do alcance é recusado.
 select pg_temp.login('m2');
@@ -202,11 +211,26 @@ select is((select bool_and(added) from public.add_team_members(pg_temp.unit('ta2
 select is(pg_temp.last_status('m4'), 'closed', 'o pedido fecha sozinho');
 select is(pg_temp.audits('team_swap_closed', 'm4'), 1, 'e o fechamento vai para o audit_log');
 
--- 10. A janela fecha: o pedido aberto expira e ninguém mais decide.
+-- 10. Fechar e reabrir sem ninguém chamar no meio: o pedido da abertura anterior expira.
+select pg_temp.login('m2');
+select lives_ok($$ select public.request_team_swap(null) $$, 'pede de novo, na equipe nova');
+select pg_temp.set_swap('closed');
+select pg_temp.set_swap('open');
+select is(public.my_team_swap() #>> '{request,status}', 'expired', 'fechada e reaberta: o pedido da abertura anterior expira');
+select is(pg_temp.audits('team_swap_expired', 'm2'), 1, 'e a expiração vai para o audit_log');
+select lives_ok($$ select public.request_team_swap(null) $$, 'na abertura nova, pode pedir de novo');
+select pg_temp.set_swap('auto');
+select is(pg_temp.last_status('m2'), 'pending', 'passar de aberta à mão para as datas, sem fechar no meio, não expira');
+select pg_temp.set_swap('open');
+select is(pg_temp.last_status('m2'), 'pending', 'nem voltar para aberta à mão');
+
+-- 11. A janela fecha: o pedido aberto expira e ninguém mais decide.
 select pg_temp.login('m1');
 select lives_ok($$ select public.request_team_swap(pg_temp.unit('ta1')) $$, 'o membro pede de volta');
 select pg_temp.set_swap('closed');
 select pg_temp.login('am');
+select throws_ok(format('select public.decide_team_swap(%L, %L)', pg_temp.latest_id('m1'), 'refuse'), 'C7605', null,
+  'com a janela fechada, ninguém decide');
 select is((select count(*)::int from public.team_swaps_to_decide()), 0, 'com a janela fechada, a fila esvazia');
 select is(pg_temp.last_status('m1'), 'expired', 'o pedido expira');
 select is(pg_temp.audits('team_swap_expired', 'm1'), 1, 'e a expiração vai para o audit_log');
