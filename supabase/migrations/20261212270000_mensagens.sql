@@ -267,15 +267,20 @@ begin
   ) as x
   where p.conversation_id = x.conversation_id and p.profile_id = x.profile_id and p.last_message_at <> x.newest;
 
-  -- A conversa some quando não sobra mensagem, ou quando não sobra autor nem texto (as duas contas excluídas).
-  delete from public.conversations as c
-  where (p_batch is null or c.id = any (touched))
-    and not exists (select 1 from public.messages as m
-                    where m.conversation_id = c.id and (m.sender_id is not null or m.body_enc is not null));
-
   if p_batch is null then
     delete from public.message_reports where status <> 'open' and resolved_at <= now() - interval '180 days';
   end if;
+
+  -- A conversa some quando não sobra mensagem, ou quando não sobra autor nem texto (as duas contas excluídas). Excluí-la
+  -- leva em cascata o guardado e as denúncias: enquanto houver denúncia (aberta, ou fechada nos 180 dias dela) ou texto
+  -- nos 7 dias, ela fica.
+  delete from public.conversations as c
+  where (p_batch is null or c.id = any (touched))
+    and not exists (select 1 from public.messages as m
+                    where m.conversation_id = c.id and (m.sender_id is not null or m.body_enc is not null))
+    and not exists (select 1 from public.message_reports as r where r.conversation_id = c.id)
+    and not exists (select 1 from public.messages as m join public.message_retained as k on k.message_id = m.id
+                    where m.conversation_id = c.id and k.retained_at > now() - interval '7 days');
   return removed;
 end;
 $$;

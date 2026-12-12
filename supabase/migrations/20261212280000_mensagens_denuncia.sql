@@ -7,6 +7,10 @@
 -- No próprio relato, e não só em `message_reports`: a denúncia expira e o relato continua.
 alter table public.problem_reports add column about_id uuid references public.profiles (id) on delete set null;
 create index problem_reports_about_idx on public.problem_reports (about_id) where about_id is not null;
+-- Contra quem é não sai pela API, nem para quem lê a fila: a leitura passa a ser por coluna, sem esta.
+revoke select on public.problem_reports from authenticated;
+grant select (id, reporter_id, route, message, status, created_at, handled_at, handled_by)
+  on public.problem_reports to authenticated;
 
 drop policy problem_reports_select_triage on public.problem_reports;
 drop policy problem_reports_update_triage on public.problem_reports;
@@ -249,7 +253,6 @@ $$;
 
 revoke execute on function app.file_message_report(uuid, uuid, uuid, text), app.can_open_message_report(uuid),
   app.message_report_about_caller(uuid) from public, anon, authenticated;
-grant execute on function app.message_report_about_caller(uuid) to authenticated;
 revoke execute on function public.report_message(uuid, text), public.report_conversation(uuid, text),
   public.message_reports_to_review(), public.open_reported_conversation(uuid, text),
   public.resolve_message_report(uuid, text) from public, anon;

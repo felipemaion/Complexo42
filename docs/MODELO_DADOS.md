@@ -346,7 +346,7 @@ Texto livre que a própria pessoa escreve pelo botão do fim de toda tela logada
 | `route` | o caminho da tela, **sem** query string, fragmento nem identificadores (uuid, e-mail e token viram `[id]`); nunca há captura de imagem |
 | `message` | texto livre, 1 a 1000 caracteres; a tela avisa para não escrever dado pessoal de terceiros |
 | `status`, `created_at`, `handled_at`, `handled_by` | preenchidos pelo banco |
-| `about_id` | só no relato de uma denúncia de mensagem (ADR 0023): contra quem é; essa pessoa não vê nem trata o relato, mesmo sendo `tech_admin` |
+| `about_id` | só no relato de uma denúncia de mensagem (ADR 0023): contra quem é; essa pessoa não vê nem trata o relato, mesmo sendo `tech_admin`, e a coluna não é legível pela API |
 
 - **RLS:** cada um só cria o próprio relato; **só o `tech_admin`** lê a fila (com o nome de quem escreveu) e marca como tratado. Nem o próprio autor relê pela API.
 - **Limite:** 5 relatos por pessoa por hora. A mensagem nunca vai para log (R11). Não é cifrada (R13 cobre nome, WhatsApp e redes).
@@ -369,7 +369,8 @@ Texto entre duas pessoas, apagado 180 dias depois do envio. O banco existe, desl
 
 - **Escrita:** só funções `security definer`.
 - **Guarda:** 180 dias; a conversa e os participantes sem mensagem são apagados; a denúncia, 180 dias depois de
-  fechada. Denúncia aberta segura o texto por no máximo 180 dias.
+  fechada. Denúncia aberta segura o texto por no máximo 180 dias. A conversa fica enquanto tiver denúncia ou texto nos 7
+  dias, mesmo sem autor nem participante.
 - **Excluir a conta:** as mensagens enviadas **ficam** na caixa do outro, de "Conta excluída" (exceção à regra de
   apagar texto livre, abaixo); `sender_id`, `peer_id`, `started_by`, `reporter_id`, `reported_id` e `resolved_by` viram
   nulos; a caixa, os bloqueios e as marcas da pessoa somem (`cascade`).
