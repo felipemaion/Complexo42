@@ -6,7 +6,7 @@ import { AccessError, type AccessClient, type CoordinationClient } from "../type
 vi.mock("server-only", () => ({}));
 vi.mock("@/server/log", () => ({ log: { info: () => {}, warn: () => {}, error: () => {} } }));
 
-const { grantRoleByEmail, readRoleGrantsScreen, revokeRoleAssignment } = await import("./roles");
+const { grantHouseLeaderByEmail, grantRoleByEmail, readHouseLeadersScreen, readRoleGrantsScreen, revokeRoleAssignment } = await import("./roles");
 
 const ME = "0b6f2d4e-3c1a-4f8e-9d2b-7a5c6e1f0a93";
 const OTHER = "1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d";
@@ -142,5 +142,45 @@ describe("readRoleGrantsScreen", () => {
   it("falha ao ler os papéis → erro visível, não lista vazia", async () => {
     const { client } = screenClient([], "id,profile_id");
     await expect(readRoleGrantsScreen(client, ME)).rejects.toThrow("role_grants_read_failed:assignments");
+  });
+});
+
+describe("líder de casa da região (#526)", () => {
+  it("grantHouseLeaderByEmail chama a função do banco; recusa vira forbidden", async () => {
+    const rpcCalls: { fn: string; args: Record<string, unknown> }[] = [];
+    let reply: Answer = { data: null, error: null };
+    const client = { rpc: async (fn: string, args: Record<string, unknown>) => (rpcCalls.push({ fn, args }), reply) } as unknown as AccessClient;
+    await grantHouseLeaderByEmail(client, { email: "a@exemplo.org", unitId: UNIT, house: "casa-b" });
+    expect(rpcCalls).toEqual([{ fn: "grant_house_leader_by_email", args: { p_email: "a@exemplo.org", p_unit: UNIT, p_house: "casa-b" } }]);
+    reply = { data: null, error: { code: "42501" } };
+    await expect(grantHouseLeaderByEmail(client, { email: "a@exemplo.org", unitId: UNIT, house: "casa-b" })).rejects.toEqual(new AccessError("forbidden"));
+  });
+
+  const region = (key: string, status = "active") => ({ unit: { id: UNIT, name: "ABC", status, type: { key } } });
+
+  it("só as regiões ativas onde sou manager, com os líderes nomeados nelas", async () => {
+    const { client, calls } = fakeClient((call) => {
+      if (call.table === "profiles") return { data: [{ id: OTHER, display_name_enc: null }], error: null };
+      const leaders = call.steps.some(([step, , value]) => step === "eq" && value === "house_coordinator");
+      return leaders
+        ? { data: [{ id: "r1", profile_id: OTHER, house_key: "casa-b", granted_at: "2026-12-01T00:00:00Z", unit_id: UNIT }], error: null }
+        : { data: [region("region"), { unit: { ...region("state").unit, id: "outra" } }], error: null };
+    });
+    expect(await readHouseLeadersScreen(client, ME, async () => "x")).toEqual({
+      regions: [{ id: UNIT, name: "ABC" }],
+      leaders: [{ id: "r1", name: null, house: "casa-b", regionName: "ABC", grantedAt: "2026-12-01T00:00:00Z" }],
+    });
+    expect(calls[1]?.steps).toContainEqual(["in", "unit_id", [UNIT]]);
+  });
+
+  it("sem região (ou arquivada): listas vazias, sem ler os líderes", async () => {
+    const { client, calls } = fakeClient(() => ({ data: [region("region", "archived")], error: null }));
+    expect(await readHouseLeadersScreen(client, ME)).toEqual({ regions: [], leaders: [] });
+    expect(calls).toHaveLength(1);
+  });
+
+  it("erro do banco: falha visível", async () => {
+    const { client } = fakeClient(() => ({ data: null, error: { code: "XX" } }));
+    await expect(readHouseLeadersScreen(client, ME)).rejects.toThrow("role_grants_read_failed:own_regions");
   });
 });

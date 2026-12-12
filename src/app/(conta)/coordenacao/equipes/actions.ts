@@ -4,7 +4,7 @@
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { sessionHouseClient, type HouseClient } from "@/modules/houses";
-import { addTeamMembers, archiveTeam, createTeam, isUuid, parseProfileIds, parseTeamName, removeTeamMember, setTeamLead, type TeamError } from "@/modules/teams";
+import { addTeamMembers, archiveTeam, createTeam, isUuid, parseProfileIds, parseTeamName, removeTeamMember, setTeamLead, setTeamSpokesperson, type TeamError } from "@/modules/teams";
 import { HOME_PATH } from "@/server/auth/routes";
 import { requireUserClient } from "@/server/auth/session";
 import { log } from "@/server/log";
@@ -79,6 +79,18 @@ export async function setLeadAction(formData: FormData): Promise<void> {
   const result = await setTeamLead(client, { teamId, profileId: profileId === "" ? null : profileId.toLowerCase() });
   if (!result.ok) failed(teamPath, "team_lead_refused", result.error);
   done(teamPath, profileId === "" ? "ok=sem-lider" : "ok=lider");
+}
+
+/** Porta-voz da equipe (#526): troca numa operação. Sem `pessoa` (campo vazio), a equipe fica sem porta-voz. */
+export async function setSpokespersonAction(formData: FormData): Promise<void> {
+  const client = await requireClient();
+  const teamId = teamIdOf(formData);
+  const teamPath = `${TEAMS_PATH}/${teamId}`;
+  const profileId = formData.get("pessoa");
+  if (profileId !== "" && !isUuid(profileId)) redirect(`${teamPath}?erro=invalid`);
+  const result = await setTeamSpokesperson(client, { teamId, profileId: profileId === "" ? null : profileId.toLowerCase() });
+  if (!result.ok) failed(teamPath, "team_spokesperson_refused", result.error);
+  done(teamPath, profileId === "" ? "ok=sem-porta-voz" : "ok=porta-voz");
 }
 
 export async function archiveTeamAction(formData: FormData): Promise<void> {

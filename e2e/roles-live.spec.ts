@@ -105,6 +105,8 @@ test.describe("papéis com o Supabase local", () => {
     await page.goto("/coordenacao");
     await page.getByRole("link", { name: "Papéis da coordenação" }).click();
     await expect(page).toHaveURL(`${baseURL}/coordenacao/papeis`);
+    // Líder de casa é só do coordenador regional (#526): a estadual não vê a seção.
+    await expect(page.getByTestId("house-leaders")).toHaveCount(0);
 
     // Só unidades abaixo da dela: a de outro estado nem aparece.
     const unitSelect = page.locator(`select[name="unidade"]`);
@@ -138,6 +140,40 @@ test.describe("papéis com o Supabase local", () => {
     expect(revoked?.revoked_by).toBe(manager.id);
     expect(await auditCount("role_revoked", manager.id, person.id)).toBe(1);
     await expect(row).toHaveCount(0);
+  });
+
+  test("coordenador regional nomeia o líder de uma casa na incubadora e retira (#526)", async ({ browser }) => {
+    const manager = await activeMember("regional", "br.sp.abc");
+    const person = await activeMember("lider-casa");
+    const abc = await unitId("br.sp.abc");
+    const page = await openSession(browser, manager.email);
+    await page.goto("/coordenacao/papeis");
+    const section = page.getByTestId("house-leaders");
+    await expect(section).toContainText("Incubadora ABC");
+
+    await section.getByLabel("E-mail de login da pessoa").fill(person.email);
+    await section.getByLabel("Casa").selectOption("atenas");
+    await section.getByRole("button", { name: "Nomear líder de casa" }).click();
+    await expect(page.getByTestId("house-leader-done")).toBeVisible();
+    const leaders = async () =>
+      (await (await admin(`/rest/v1/role_assignments?profile_id=eq.${person.id}&role=eq.house_coordinator&select=id,unit_id,house_key,granted_by,revoked_at,revoked_by`)).json()) as {
+        id: string;
+        unit_id: string;
+        house_key: string;
+        granted_by: string;
+        revoked_at: string | null;
+        revoked_by: string | null;
+      }[];
+    const [granted] = await leaders();
+    expect(granted).toMatchObject({ unit_id: abc, house_key: "atenas", granted_by: manager.id, revoked_at: null });
+
+    await page.goto("/coordenacao/papeis");
+    const row = page.getByTestId("house-leader-row").filter({ has: page.locator(`input[value="${granted?.id}"]`) });
+    await expect(row).toContainText("Atenas");
+    await row.getByRole("button", { name: /^Retirar/ }).click();
+    await expect(page.getByRole("status")).toHaveText("Papel retirado.");
+    const [revoked] = await leaders();
+    expect(revoked?.revoked_by).toBe(manager.id);
   });
 
   test("quem não coordena não abre a tela de papéis", async ({ browser, baseURL }) => {

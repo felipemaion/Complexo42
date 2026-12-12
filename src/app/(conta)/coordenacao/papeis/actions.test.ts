@@ -2,6 +2,7 @@
 // `grant_role_by_email` com o JWT de quem está logado e responde de forma neutra; o e-mail nunca
 // vai para o log; a revogação que a RLS não deixou passar não vira sucesso.
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { instance } from "@config/instance";
 
 const UNIT = "5f0c8a1e-2b3d-4c5e-8f9a-0b1c2d3e4f5a";
 type Rpc = { fn: string; args: Record<string, unknown> };
@@ -35,7 +36,7 @@ vi.mock("@/server/log", () => ({
   log: { info: () => {}, warn: (...a: unknown[]) => logged.push(a), error: (...a: unknown[]) => logged.push(a) },
 }));
 
-const { grantRoleAction, revokeRoleAction } = await import("./actions");
+const { grantHouseLeaderAction, grantRoleAction, revokeRoleAction } = await import("./actions");
 
 function form(fields: Record<string, string>): FormData {
   const data = new FormData();
@@ -96,5 +97,36 @@ describe("revokeRoleAction", () => {
   it("pedido sem id não chama o banco", async () => {
     await expect(revokeRoleAction(form({ atribuicao: "x" }))).rejects.toThrow("redirect:/coordenacao/papeis?erro=failed");
     expect(updates).toEqual([]);
+  });
+});
+
+describe("grantHouseLeaderAction (#526)", () => {
+  const HOUSE = instance.houses[0]!.id;
+  it("pedido válido: chama o banco e responde de forma neutra", async () => {
+    const state = await grantHouseLeaderAction({ status: "idle" }, form({ email: "Pessoa@Exemplo.org", regiao: UNIT, casa: HOUSE }));
+    expect(state).toEqual({ status: "done" });
+    expect(calls).toEqual([{ fn: "grant_house_leader_by_email", args: { p_email: "pessoa@exemplo.org", p_unit: UNIT, p_house: HOUSE } }]);
+  });
+
+  it("casa que não existe: invalid, sem chamar o banco", async () => {
+    expect(await grantHouseLeaderAction({ status: "idle" }, form({ email: "a@exemplo.org", regiao: UNIT, casa: "nao-existe" }))).toEqual({
+      status: "error",
+      error: "invalid",
+    });
+    expect(calls).toEqual([]);
+  });
+
+  it("recusa do banco vira forbidden; erro inesperado vai ao log sem o e-mail", async () => {
+    rpcAnswer = { data: null, error: { code: "42501" } };
+    expect(await grantHouseLeaderAction({ status: "idle" }, form({ email: "a@exemplo.org", regiao: UNIT, casa: HOUSE }))).toEqual({
+      status: "error",
+      error: "forbidden",
+    });
+    rpcAnswer = { data: null, error: { code: "XX000" } };
+    expect(await grantHouseLeaderAction({ status: "idle" }, form({ email: "a@exemplo.org", regiao: UNIT, casa: HOUSE }))).toEqual({
+      status: "error",
+      error: "failed",
+    });
+    expect(JSON.stringify(logged)).not.toContain("a@exemplo.org");
   });
 });
