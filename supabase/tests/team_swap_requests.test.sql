@@ -5,7 +5,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(82);
+select plan(85);
 
 insert into public.units (type_id, parent_id, slug, name, path)
 select t.id, u.id, v.slug, v.slug, v.slug::extensions.ltree
@@ -263,6 +263,16 @@ select throws_ok(format('select public.decide_team_swap(%L, %L)', pg_temp.latest
 select is((select count(*)::int from public.team_swaps_to_decide()), 0, 'com a janela fechada, a fila esvazia');
 select is(pg_temp.last_status('m1'), 'expired', 'o pedido expira');
 select is(pg_temp.audits('team_swap_expired', 'm1'), 1, 'e a expiração vai para o audit_log');
+
+-- 12. Exportação (LGPD): a pessoa leva os próprios pedidos, com o nome das equipes; a gestão não leva os dos outros.
+select pg_temp.login('m1');
+select is(jsonb_array_length(public.export_own_data() -> 'team_swap_requests'),
+  (select count(*)::int from public.team_swap_requests where profile_id = pg_temp.person('m1')),
+  'a exportação traz todos os pedidos da pessoa');
+select is(public.export_own_data() #>> '{team_swap_requests,-1,status}', 'expired', 'com a situação de cada um');
+select pg_temp.login('am');
+select is(jsonb_array_length(public.export_own_data() -> 'team_swap_requests'), 0,
+  'quem decide não leva na exportação os pedidos dos outros');
 
 select * from finish();
 rollback;
