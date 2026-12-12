@@ -275,7 +275,7 @@ const valid = {
   },
   problemReport: {
     button: "t", label: "t", hint: "t", send: "t", sending: "t", done: "t", again: "t", rateLimitedIn: "t", errors: { invalid: "t", rate_limited: "t", failed: "t" },
-    queue: { link: "t", title: "t", intro: "t", empty: "t", screenLabel: "t", statusNew: "t", statusHandled: "t", markHandled: "t", markNew: "t", handledNotice: "t", reopenedNotice: "t", updateFailed: "t", noName: "t", statusLabel: "t", periodLabel: "t", all: "t", lastDays: "t", filterButton: "t", clearFilter: "t", emptyFiltered: "t", nextPage: "t", firstPage: "t", autoFilterHint: "t", continuedFrom: "t" },
+    queue: { link: "t", title: "t", intro: "t", empty: "t", screenLabel: "t", statusNew: "t", statusHandled: "t", markHandled: "t", markNew: "t", handledNotice: "t", reopenedNotice: "t", updateFailed: "t", noName: "t", statusLabel: "t", periodLabel: "t", all: "t", lastDays: "t", filterButton: "t", clearFilter: "t", emptyFiltered: "t", nextPage: "t", firstPage: "t", continuedFrom: "t" },
   },
   portfolio: {
     title: "t", viewTitle: "t", link: "t", intro: "t", empty: "t", newTitle: "t", titleLabel: "t", linkLabel: "t", linkHint: "t", kindLabel: "t", add: "t", adding: "t", added: "t", remove: "t", removed: "t", removeFailed: "t", readFailed: "t", full: "t", previewTitle: "t", loadPreview: "t", previewNotice: "t", newTab: "t", unreadable: "t",

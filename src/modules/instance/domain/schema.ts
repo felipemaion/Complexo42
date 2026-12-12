@@ -675,7 +675,6 @@ export const instanceConfigSchema = z.strictObject({
       emptyFiltered: text,
       nextPage: text,
       firstPage: text,
-      autoFilterHint: text,
       continuedFrom: text,
     }),
   }),
