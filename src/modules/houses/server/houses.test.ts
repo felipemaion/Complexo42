@@ -373,15 +373,16 @@ describe("submitQuestionnaire", () => {
 });
 
 describe("readTransferWindow", () => {
-  it("lê o estado da janela de transferência (ADR 0016)", async () => {
-    const { client, filters } = fakeClient({ data: { is_open: true } });
+  it("lê se a janela de troca do ciclo está aberta (ADR 0016, #607)", async () => {
+    const { client, calls } = fakeClient({ data: [{ registration_open: false, swap_open: true }] });
     expect(await readTransferWindow(client)).toBe(true);
-    expect(filters).toContainEqual(["from", "house_transfer_window", "is_open"]);
-    expect((await readTransferWindow(fakeClient({ data: { is_open: false } }).client))).toBe(false);
+    expect(calls).toEqual([{ fn: "cycle_windows_state", args: {} }]);
+    expect(await readTransferWindow(fakeClient({ data: [{ registration_open: true, swap_open: false }] }).client)).toBe(false);
   });
 
-  it("sem linha, fecha (falha fechado)", async () => {
+  it("sem linha (quem não é membro), fecha (falha fechado)", async () => {
     expect(await readTransferWindow(fakeClient().client)).toBe(false);
+    expect(await readTransferWindow(fakeClient({ data: [] }).client)).toBe(false);
   });
 
   it("erro do banco sobe como erro, sem texto de origem", async () => {

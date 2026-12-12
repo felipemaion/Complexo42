@@ -76,7 +76,7 @@ export function HouseHero({ houseId, name, headingId }: Readonly<{ houseId: stri
 /** A casa com o escudo ao lado do nome (listas e resultado da coordenação: casa sugerida e casa escolhida). */
 export function HouseWithShield({ houseId, name, size = 32 }: Readonly<{ houseId: string; name: string; size?: number }>) {
   return (
-    <span className="inline-flex items-center gap-2">
+    <span className="inline-flex items-center gap-2 [&_img]:max-w-none">
       <HouseShield houseId={houseId} name={name} size={size} />
       {name}
     </span>

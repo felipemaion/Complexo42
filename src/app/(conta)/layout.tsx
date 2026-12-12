@@ -1,9 +1,11 @@
 import { instance } from "@config/instance";
+import { ReportProblem } from "@/modules/feedback/components/report-problem";
 import { AppLogo } from "@/modules/houses/components/house-shield";
 import { AccountNav, coordinationEntry, hasCoordinationTab, PageTrail, visibleTabs } from "@/modules/navigation";
 import { readCoordinationScopes, trailLabels } from "@/modules/navigation/server";
 import { buttonClass, pageContainerClass } from "@/modules/ui";
 import { signOut } from "@/server/auth/actions";
+import { sendProblemReportAction } from "./report-actions";
 import { pendingHouseRedirect, requireUserClientBeforeHouse } from "@/server/auth/session";
 
 // Moldura das páginas autenticadas (#9). Toda página aqui dentro passa por requireUser
@@ -45,6 +47,10 @@ export default async function AccountLayout({ children }: Readonly<{ children: R
       </header>
       {hasHouse && <PageTrail label={text.navTrail} pageLabels={trailLabels} hideOnScopeScreens={singleScope} className={pageContainerClass("wide")} />}
       {children}
+      {/* "Reportar problema" (#604): no fim de toda tela logada. */}
+      <footer className={`${pageContainerClass("wide")} pb-8 pt-4`}>
+        <ReportProblem action={sendProblemReportAction} text={instance.problemReport} />
+      </footer>
     </>
   );
 }

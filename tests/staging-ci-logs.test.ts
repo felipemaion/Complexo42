@@ -75,6 +75,7 @@ describe("filtra-log.sh pega as variações", () => {
     ["JSON escapado dentro de string", `"body":"{\\"${"token_hash"}\\":\\"${v("escap")}\\"}"`, v("escap")],
     ["JSON com aspas simples", `{'${"token"}': '${v("simples")}'}`, v("simples")],
     ["Authorization Basic", `Authorization: ${"Basic"} ${v("basic")}=`, v("basic")],
+    ["token de depuração do Kong", `[notice] init(): [request-debug] token for request debugging: ${uuid}`, uuid],
     ["dupla codificação", `next=%252Fentrar%253F${"token"}%253D${v("dupla")}%2526x%253D1`, v("dupla")],
     ["e-mail com %2540", "to=pessoa.dupla%2540exemplo.invalid", "pessoa.dupla"],
   ])("tira: %s", (_nome, linha, segredo) => {
@@ -156,5 +157,33 @@ describe("scripts/staging-ci.sh despeja os logs na falha", () => {
 
   it("a subida do Supabase mostra os logs quando falha", () => {
     expect(script).toMatch(/sb up -d --wait --wait-timeout 300 db auth rest kong \|\| \{[^}]*mostra_logs; return 1; \}/);
+  });
+});
+
+// #457: o download das imagens já caiu por timeout no registro. Só o download se repete; subida e testes, nunca.
+describe("scripts/staging-ci.sh repete só o download de imagem", () => {
+  const script = readFileSync("scripts/staging-ci.sh", "utf8");
+  const inicio = script.indexOf("baixa() {");
+  const funcao = script.slice(inicio, script.indexOf("\n}\n", inicio) + 3);
+  // O comando falso falha nas primeiras `falhas` chamadas; `sleep` vira nada para o teste não esperar.
+  const roda = (falhas: number) =>
+    execFileSync(
+      "bash",
+      ["-c", `set -euo pipefail; sleep() { :; }; n=0; pull() { n=$((n+1)); [ $n -gt ${falhas} ]; }\n${funcao}\nif baixa pull; then echo ok $n; else echo falhou $n; fi`],
+      { encoding: "utf8" },
+    );
+
+  it("passa quando o registro volta antes da terceira tentativa", () => {
+    expect(roda(2)).toContain("ok 3");
+  });
+
+  it("desiste na terceira falha", () => {
+    expect(roda(3)).toContain("falhou 3");
+  });
+
+  it("baixa as imagens antes da subida e não repete a subida nem o Playwright", () => {
+    expect(script.indexOf("baixa sb pull")).toBeGreaterThan(-1);
+    expect(script.indexOf("baixa sb pull")).toBeLessThan(script.indexOf("sb up -d --wait"));
+    expect(script).not.toMatch(/baixa [^\n]*(sb up|playwright|docker run)/);
   });
 });

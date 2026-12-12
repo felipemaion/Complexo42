@@ -361,12 +361,12 @@ export async function changeHouse(client: HouseClient, input: unknown, houseIds:
 }
 
 /**
- * Abre ou fecha a janela de transferência de casa (ADR 0016). Só `{ open }`; o banco confere que quem
- * chama é a coordenação nacional (`set_house_transfer_window`) e grava a abertura e o fechamento no audit_log.
+ * Força a janela de troca do ciclo aberta ou fechada (ADR 0016, #607). Só `{ open }`; o banco confere que quem
+ * chama é a coordenação nacional (`set_cycle_window`) e grava a mudança no audit_log.
  */
 export async function setTransferWindow(client: HouseClient, input: unknown): Promise<CoordinationResult> {
   const parsed = z.strictObject({ open: z.boolean() }).safeParse(input);
   if (!parsed.success) return { ok: false, error: "invalid" };
-  const { error } = await client.rpc("set_house_transfer_window", { p_open: parsed.data.open });
+  const { error } = await client.rpc("set_cycle_window", { p_kind: "swap", p_mode: parsed.data.open ? "open" : "closed" });
   return error ? { ok: false, error: errorOf(error) } : { ok: true };
 }

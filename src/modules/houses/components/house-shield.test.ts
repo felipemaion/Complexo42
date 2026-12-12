@@ -15,6 +15,12 @@ describe("HouseWithShield", () => {
     expect(html).toMatch(/<\/picture>\s*Casa A/);
   });
 
+  it("em célula de tabela o escudo conta na largura da coluna (#621)", () => {
+    // O `max-width: 100%` base de `img` zera a largura mínima do escudo e o nome invade a coluna seguinte.
+    const html = renderToStaticMarkup(createElement(HouseWithShield, { houseId: "casa-a", name: "Casa A", size: 24 }));
+    expect(html).toContain("[&amp;_img]:max-w-none");
+  });
+
   it("não aceita id de casa que vira caminho fora de /casas", () => {
     expect(() => renderToStaticMarkup(createElement(HouseWithShield, { houseId: "../x", name: "X" }))).toThrow();
   });

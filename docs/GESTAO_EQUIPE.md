@@ -28,14 +28,14 @@ Colunas: **Backlog → Pronta → Em andamento → Em revisão → Feito**
 | Tamanho **P** (até meio dia) ou **M** (até 2 dias). **G = quebrar em menores** | PRs pequenos são revisados rápido |
 | Issue `precisa-decisao` não vai para Pronta | Decisão é do gestor ou do stakeholder |
 
-## 3. Ritmo (ciclos de 2 semanas = 1 milestone)
+## 3. Ritmo (iterações de 2 semanas = 1 milestone)
 
 | Quando | O quê | Duração |
 |---|---|---|
-| Início do ciclo | **Planejamento**: o gestor apresenta as issues prontas e cada um escolhe a sua | 30 min (chamada) |
+| Início da iteração | **Planejamento**: o gestor apresenta as issues prontas e cada um escolhe a sua | 30 min (chamada) |
 | Terça e sexta | **Check-in assíncrono** no grupo: *fiz / vou fazer / travado em* | 2 min por pessoa |
-| Semanal | **Triagem** pelo gestor: novas issues, labels, desbloqueios, PRs parados | 15 min |
-| Fim do ciclo | **Demo + retrospectiva**: cada um mostra o que entregou; o que melhorar | 45 min |
+| Semanal | **Triagem** pelo gestor: novas issues, relatos do app, labels, desbloqueios, PRs parados | 15 min |
+| Fim da iteração | **Demo + retrospectiva**: cada um mostra o que entregou; o que melhorar | 45 min |
 
 ## 4. Onde cada conversa acontece
 
@@ -45,6 +45,7 @@ Colunas: **Backlog → Pronta → Em andamento → Em revisão → Feito**
 | **Pull Request** | Revisão de código |
 | **Discussions** | Ideias, dúvidas gerais, apresentações, propostas de ADR |
 | **WhatsApp** | Avisos e urgências. **Decisão tomada no WhatsApp só vale se registrada na issue ou no ADR** |
+| **"Reportar problema" no app** (#604, a construir) | Problemas de quem usa. Só o admin técnico lê; o que for pertinente vira issue, sem dado pessoal |
 
 ## 5. Revisão de código
 
@@ -70,7 +71,7 @@ O objetivo é **tirar o gestor do caminho** de tudo que não for crítico.
 
 ## 7. Indicadores (vistos na triagem semanal)
 
-- Issues concluídas por ciclo.
+- Issues concluídas por iteração.
 - PRs esperando revisão há mais de 2 dias.
 - Issues "em andamento" paradas há mais de 5 dias.
 - Bugs reabertos (retrabalho).

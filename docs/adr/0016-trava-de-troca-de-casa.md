@@ -1,9 +1,10 @@
 # ADR 0016: Troca de casa (trava de 4 meses, substituída pela janela de transferência)
 
 - **Status:** Aceito em 2026-11-27 (trava de 4 meses). **Revisado em 2026-11-28:** a janela de
-  transferência substitui a trava (decisão do Felipe, a partir da reunião com o Cortez).
-- **Data:** 2026-11-27; revisão 2026-11-28
-- **Refs:** issues #209 e #302; ADR 0008 §2, ADR 0011, ADR 0014.
+  transferência substitui a trava (decisão do Felipe, a partir da reunião com o Cortez). **Revisado em
+  2026-12-12 (#607):** a janela passa a seguir os ciclos da incubadora.
+- **Data:** 2026-11-27; revisões 2026-11-28 e 2026-12-12
+- **Refs:** issues #209, #302 e #607; ADR 0007, ADR 0008 §2, ADR 0011, ADR 0014.
 
 ## Decisão (vale desde 2026-11-28)
 
@@ -23,15 +24,28 @@
    foi da coordenação; filtro "escolheu outra casa" no banco (`coordination_other_house_results`),
    sobre todas as pessoas do alcance. Abrir o resultado continua auditado.
 
-A **coordenação nacional abre e fecha a janela quando quiser, sem prazo fixo**.
+## Ciclos (desde 2026-12-12, #607)
 
-## Estado do código (a partir da #302)
+7. A incubadora roda em **ciclos**, criados, iniciados, fechados e reabertos (para corrigir erro) pela
+   coordenação nacional, por botão. Cada ciclo tem um **calendário opcional**: datas previstas de início e fim,
+   que podem ser alteradas.
+8. A **janela de troca** (de casa e de equipe) vai de **1 semana antes a 1 semana depois** do início do ciclo, e
+   o **cadastro** abre **1 mês antes**. Com datas, as aberturas são calculadas (modo automático); sem datas, a
+   nacional abre e fecha à mão. Em qualquer caso, a nacional pode forçar cada janela aberta ou fechada.
+9. Na janela, o membro **pede** a troca de equipe; a coordenação aprova, recusa ou move a pessoa para onde
+   quiser, inclusive sem pedido (PR 3 da #607). Fora da janela, ninguém troca sozinho.
+10. As equipes continuam **sem duração própria**: fechar um ciclo não encerra equipe.
+11. O cadastro aberto, por ora, só informa. Se ele bloqueia o primeiro acesso de quem está na lista é a #612.
 
-A janela é uma tabela de uma linha (`house_transfer_window`), **aberta ou fechada, sem datas nem
-duração**; só a coordenação nacional (gestor da raiz) a muda, por `set_house_transfer_window`, e cada
-abertura e fechamento vai para o `audit_log` (`house_window_opened`, `house_window_closed`). Uso
-previsto: fica aberta no período inicial, até as atividades começarem, e depois a nacional fecha.
-`accept_house` recusa a troca de quem já tem casa aceita com a janela fechada (`C7605`; `C7604` se a
+## Estado do código (a partir da #607)
+
+Os ciclos ficam em `cycles` e as janelas em `cycle_windows` (uma linha, com o modo de cada janela:
+automático, aberta ou fechada), que substitui a antiga `house_transfer_window` (aberta ou fechada, sem
+datas). A janela que estava aberta virou "aberta"; a fechada virou automático, que, sem ciclo com data,
+continua fechada. Só a coordenação nacional (gestor da raiz) mexe nos ciclos e nas janelas, e cada
+mudança vai para o `audit_log` (`cycle_*`, `cycle_window_set`); os eventos antigos `house_window_opened` e
+`house_window_closed` ficam no histórico. Detalhes em docs/MODELO_DADOS.md.
+`accept_house` recusa a troca de quem já tem casa aceita com a janela de troca fechada (`C7605`; `C7604` se a
 casa mudou no meio da troca); a primeira escolha é livre. Saíram `house_members.locked_until`, o
 gatilho, o `C7603` e os avisos de 4 meses (nenhuma data na tela). `coordination_set_house` passou a
 exigir a coordenação nacional. Trocas (`moved`) não contam como "tirada pela coordenação" (`C7602`).
@@ -39,8 +53,8 @@ O item da área de novidades fica para a issue própria.
 
 ## Consequências
 
-- Troca em massa, num período combinado pela coordenação nacional, em vez de trocas a qualquer
-  hora; a pessoa precisa esperar a próxima abertura. Sem prazo fixo, a nacional pode esquecer a
-  janela aberta: a tela da coordenação mostra o estado e o `audit_log` guarda quem mudou e quando.
+- Troca em massa, no começo de cada ciclo, em vez de trocas a qualquer hora; a pessoa precisa esperar
+  a próxima janela. Com datas, a janela abre e fecha sozinha; forçada à mão, a nacional pode esquecê-la
+  aberta: a tela da coordenação mostra o estado e o `audit_log` guarda quem mudou e quando.
 - A pessoa tirada da casa pela coordenação continua sem voltar sozinha (ADR 0011).
 - A chave e as perguntas do questionário não mudam aqui.

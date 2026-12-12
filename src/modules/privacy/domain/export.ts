@@ -21,7 +21,7 @@ export function parseMyDataStatus(raw: unknown): MyDataStatus | null {
 }
 
 /** Versão do formato do arquivo. Mudou um campo? Suba a versão. */
-export const exportFormatVersion = 16;
+export const exportFormatVersion = 17;
 
 const timestamp = z.string().min(1);
 
@@ -57,6 +57,8 @@ export const ownDataRowsSchema = z.object({
   profile_photo: z.object({ photo_enc: z.string(), updated_at: timestamp }).nullable(),
   /** Medalhas do perfil público (#305): tipo, posição e se aparece. Vazio se a pessoa nunca escolheu (vale o padrão). */
   badge_prefs: z.array(z.object({ badge_kind: z.string(), position: z.number().int(), shown: z.boolean() })).default([]),
+  /** "Reportar problema" (#604): o que a própria pessoa escreveu e em que tela. Vazio em export antigo. */
+  problem_reports: z.array(z.object({ route: z.string(), message: z.string(), status: z.string(), created_at: timestamp })).default([]),
   /** Medalhas recebidas (#34), inclusive as revogadas. Vazio em export antigo. */
   badges: z
     .array(
@@ -295,6 +297,8 @@ export type OwnDataExport = {
   /** Aceites do termo do questionário das casas. */
   termosDeConsentimento: { versao: string; aceitoEm: string }[];
   termosDoQuestionario: { versao: string; aceitoEm: string }[];
+  /** "Reportar problema" (#604). */
+  relatosDeProblema: { tela: string; mensagem: string; situacao: "novo" | "tratado"; em: string }[];
   medalhasDoPerfil: { tipo: string; posicao: number; aparece: boolean }[];
   medalhasRecebidas: {
     medalha: string;
@@ -589,6 +593,12 @@ export async function buildOwnDataExport(input: BuildExportInput): Promise<OwnDa
     ),
     termosDeConsentimento: rows.consent_acceptances.map((c) => ({ versao: c.version, aceitoEm: c.accepted_at })),
     termosDoQuestionario: rows.questionnaire_consents.map((q) => ({ versao: q.term_version, aceitoEm: q.consented_at })),
+    relatosDeProblema: rows.problem_reports.map((r) => ({
+      tela: r.route,
+      mensagem: r.message,
+      situacao: r.status === "handled" ? "tratado" : "novo",
+      em: r.created_at,
+    })),
     medalhasDoPerfil: rows.badge_prefs.map((b) => ({ tipo: b.badge_kind, posicao: b.position, aparece: b.shown })),
     medalhasRecebidas: rows.badges.map((b) => ({
       medalha: b.name,
