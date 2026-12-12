@@ -38,15 +38,20 @@ const readerImporters: Record<string, string[]> = {
 };
 
 const statement = /\b(?:import|export)\s+(?:type\s+)?([\w*\s{},$]+?)\s+from\s+["']([^"']+)["']/g;
-const dynamic = /\bimport\(\s*["']([^"']+)["']\s*\)/g;
+// `import("x")` e `import "x"`, sem cláusula de nomes.
+const bare = /\bimport\s*(?:\(\s*)?["']([^"']+)["']/g;
+// Caminho interno do módulo de casa: nenhum, fora de quem pode. Assim um leitor novo já nasce coberto. A exceção é a
+// configuração do questionário (healthz), que não lê resultado de ninguém.
+const isHousesInternal = (specifier: string) => /(^|\/)houses\/server(\/(?!questionnaire$)|$)/.test(specifier);
 const isHouses = (specifier: string) => /^(@\/|\.)/.test(specifier) && /(^|\/)houses(\/|$)/.test(specifier);
 
 function forbiddenImports(file: string, source: string): string[] {
   if (allowed.some((prefix) => file.startsWith(prefix))) return [];
   const found: string[] = [];
-  for (const [, specifier] of source.matchAll(dynamic)) if (isHouses(specifier!)) found.push(`${file}: import() de ${specifier}`);
+  for (const [, specifier] of source.matchAll(bare)) if (isHouses(specifier!)) found.push(`${file}: import de ${specifier}`);
   for (const [, clause, specifier] of source.matchAll(statement)) {
     if (!isHouses(specifier!)) continue;
+    if (isHousesInternal(specifier!)) found.push(`${file}: caminho interno ${specifier}`);
     // `import * as` e `export *` levariam todos os leitores de uma vez.
     if (clause!.includes("*")) found.push(`${file}: * de ${specifier}`);
     for (const word of clause!.replace(/[{}]/g, ",").split(",")) {
@@ -68,10 +73,16 @@ describe("os leitores do resultado só são importados por quem está na lista",
       'import * as houses from "@/modules/houses";',
       'export * from "../../houses";',
       'const houses = await import("@/modules/houses");',
+      'import { compareHouse } from "@/modules/houses/server/compare";',
+      'import type { Algo } from "../../houses/server/coordination";',
+      'const x = await import("@/modules/houses/server/change-house");',
+      'import "@/modules/houses/server/houses";',
     ]) {
       expect(forbiddenImports(outside, source), source).not.toEqual([]);
     }
     expect(forbiddenImports(outside, 'import { sessionHouseClient } from "@/modules/houses";')).toEqual([]);
+    expect(forbiddenImports(outside, 'import { getQuestionnaire } from "@/modules/houses/server/questionnaire";')).toEqual([]);
+    expect(forbiddenImports("src/modules/houses/server/x.ts", 'import { compareHouse } from "@/modules/houses/server/compare";')).toEqual([]);
   });
 
   it("os leitores existem e são exportados pelo módulo de casa", () => {
