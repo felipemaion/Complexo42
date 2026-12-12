@@ -241,3 +241,102 @@ describe("ci.yml: portas do Supabase fora da faixa efêmera", () => {
     expect(depois).toMatch(/\n\[local_smtp\]\nenabled = true\nport = 24324\n/);
   });
 });
+
+// #626: o push para o GHCR falha às vezes ("unknown blob", "manifest unknown"). Repete só o push: a imagem é
+// construída uma vez, a tag continua a imutável e o digest publicado é o que o registro confirmou.
+describe("build.yml: publicação da imagem com retry só no push", () => {
+  const linhas = readFileSync(join(WORKFLOWS_DIR, "build.yml"), "utf8").split("\n");
+  const passo = linhas.findIndex((l) => l.includes("name: Construir e publicar a tag imutável"));
+  const run = linhas.findIndex((l, i) => i > passo && /^\s+run: \|$/.test(l));
+  const fim = linhas.findIndex((l, i) => i > run && l.trim() !== "" && !l.startsWith("          "));
+  // O macOS pode rodar o teste com bash 3.2, que não conhece ${var,,}.
+  const script = linhas.slice(run + 1, fim).map((l) => l.slice(10)).join("\n").replace(",,}", "}");
+  const digest = `sha256:${"a".repeat(64)}`;
+
+  const repo = "ghcr.io/dono/complexo42";
+
+  function roda(falhas: number, saidaDoPush = `sha-abc1234: digest: ${digest} size: 696`, locais = [`${repo}@${digest}`]) {
+    const dir = mkdtempSync(join(tmpdir(), "push-"));
+    const chamadas = join(dir, "chamadas");
+    const saida = join(dir, "output");
+    writeFileSync(chamadas, "");
+    writeFileSync(saida, "");
+    writeFileSync(
+      join(dir, "docker"),
+      `#!/usr/bin/env bash
+echo "$*" >> "${chamadas}"
+if [ "$1" = push ]; then
+  [ "$(grep -c '^push ' "${chamadas}")" -le ${falhas} ] && { echo "unknown blob" >&2; exit 1; }
+  echo "${saidaDoPush}"
+fi
+if [ "$1 $2" = "image inspect" ]; then
+  printf '%s\\n' ${locais.map((l) => `"${l}"`).join(" ")}
+fi
+`,
+    );
+    writeFileSync(join(dir, "sleep"), `#!/usr/bin/env bash\necho "sleep $1" >> "${chamadas}"\n`);
+    chmodSync(join(dir, "docker"), 0o755);
+    chmodSync(join(dir, "sleep"), 0o755);
+    const r = spawnSync("bash", ["--noprofile", "--norc", "-eo", "pipefail", "-c", script], {
+      encoding: "utf8",
+      env: {
+        ...process.env,
+        PATH: `${dir}:${process.env.PATH}`,
+        RUNNER_TEMP: dir,
+        GITHUB_OUTPUT: saida,
+        GITHUB_REPOSITORY_OWNER: "dono",
+        GITHUB_SHA: "abc1234def",
+        TAG: "sha-abc1234",
+      },
+    });
+    const feitas = readFileSync(chamadas, "utf8").split("\n");
+    return {
+      codigo: r.status,
+      output: readFileSync(saida, "utf8"),
+      builds: feitas.filter((c) => c.startsWith("buildx build")),
+      pushes: feitas.filter((c) => c.startsWith("push ")),
+      esperas: feitas.filter((c) => c.startsWith("sleep ")).map((c) => Number(c.slice(6))),
+    };
+  }
+
+  it("com duas falhas de push: um build só, três pushes da mesma tag, espera crescente e o digest", () => {
+    const r = roda(2);
+    expect(r.codigo).toBe(0);
+    expect(r.builds).toHaveLength(1);
+    expect(r.builds[0]).toContain("--load");
+    expect(r.builds[0]).not.toContain("--push");
+    expect(r.pushes).toEqual(Array(3).fill("push ghcr.io/dono/complexo42:sha-abc1234"));
+    expect(r.esperas).toEqual([15, 30]);
+    expect(r.output).toBe(`digest=${digest}\n`);
+  });
+
+  it("desiste na terceira falha, sem publicar digest", () => {
+    const r = roda(3);
+    expect(r.codigo).not.toBe(0);
+    expect(r.builds).toHaveLength(1);
+    expect(r.pushes).toHaveLength(3);
+    expect(r.output).toBe("");
+  });
+
+  it.each([
+    ["a imagem local tem outro digest", [`${repo}@sha256:${"b".repeat(64)}`]],
+    ["o digest só existe em outro repositório", [`ghcr.io/outro/complexo42@${digest}`]],
+    ["a imagem local não tem digest", [""]],
+  ])("falha, sem publicar digest, se %s", (_caso, locais) => {
+    const r = roda(0, undefined, locais);
+    expect(r.codigo).not.toBe(0);
+    expect(r.output).toBe("");
+  });
+
+  it("aceita o digest quando ele é um entre vários da imagem local", () => {
+    const r = roda(0, undefined, [`ghcr.io/outro/complexo42@sha256:${"b".repeat(64)}`, `${repo}@${digest}`]);
+    expect(r.codigo).toBe(0);
+    expect(r.output).toBe(`digest=${digest}\n`);
+  });
+
+  it("falha se o push não informar o digest", () => {
+    const r = roda(0, "enviado");
+    expect(r.codigo).not.toBe(0);
+    expect(r.output).toBe("");
+  });
+});
