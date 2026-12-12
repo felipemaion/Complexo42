@@ -50,6 +50,7 @@ insert into declared values
   ('skill_suggestions', '', 'S'),
   ('skills', '', 'S'),
   ('team_missions', '', 'S'),
+  ('team_swap_requests', '', 'S'),
   ('team_task_events', '', 'S'),
   ('team_tasks', '', 'S'),
   ('unit_coverage', '', 'S'),
