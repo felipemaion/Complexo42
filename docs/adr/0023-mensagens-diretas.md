@@ -289,11 +289,11 @@ O texto entra junto das telas (`config/consent.ts` e `docs/TERMO_CONSENTIMENTO.m
 
 As telas ficam desligadas por `messages.enabled` até a denúncia existir: cada merge implanta no staging.
 
-1. **Banco:** tabelas, RLS, busca, envio, leitura, apagar, bloqueio, limites, prazo, exclusão de conta, exportação e
-   pgTAP.
+1. **Banco:** tabelas, RLS, busca, envio, leitura, apagar, bloqueio, denúncia e abertura auditada, limites, prazo,
+   exclusão de conta, exportação e pgTAP.
 2. **Telas:** caixa, conversa, nova mensagem, envio, bloqueio, contadores e o item em Novidades, com capturas, parecer
    de UX e a medida da busca com 50 mil.
-3. **Denúncia:** denunciar mensagem, bloquear e denunciar, fila da coordenação, abertura auditada e retenção da denunciada.
+3. **Telas da denúncia:** denunciar mensagem, bloquear e denunciar, fila da coordenação e abertura auditada.
 4. **Ligar:** termo, `messages.enabled`, cron do expurgo (infra, com o Oracle) e docs.
 
 ## Alternativas consideradas
