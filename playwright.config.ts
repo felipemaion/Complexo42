@@ -30,7 +30,7 @@ const testOnlySecrets = Object.fromEntries(
 
 const VOLUME_SPEC = "**/seed-volume-live.spec.ts";
 /** Os specs que abrem ou fecham a janela de troca de casa (tests/e2e-config.test.ts confere a lista). */
-const WINDOW_SPECS = ["**/house-live.spec.ts", "**/questionnaire-coordination-live.spec.ts"];
+const WINDOW_SPECS = ["**/house-live.spec.ts", "**/questionnaire-coordination-live.spec.ts", "**/team-swap-live.spec.ts"];
 
 export default defineConfig({
   testDir: "./e2e",
