@@ -565,7 +565,7 @@ const valid = {
         empty: "t",
         columnHouse: "t",
         invalid: "t",
-        territory: { title: "t", intro: "t", unitLabel: "t", chooseRegion: "t", done: "t", invalid: "t" },
+        territory: { title: "t", intro: "t", unitLabel: "t", chooseRegion: "t", wholeState: "t", done: "t", invalid: "t" },
       },
       errors: { invalid_email: "t", invalid_role: "t", invalid_unit: "t", forbidden: "t", rate_limited: "t", failed: "t" },
     },

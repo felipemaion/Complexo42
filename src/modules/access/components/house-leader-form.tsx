@@ -1,5 +1,5 @@
 "use client";
-// Nomear o líder de uma casa na região (#526). Só apresentação. Funciona sem JavaScript: o formulário vai para a
+// Nomear o líder de uma casa (#526, #540). Só apresentação. Funciona sem JavaScript: o formulário vai para a
 // server action, que devolve o próximo estado. O resultado é neutro, como na concessão de papel.
 import { useActionState } from "react";
 import { HOUSE_LEADER_FIELDS, type HouseLeaderError, type HouseLeaderState } from "../domain/house-leaders";
@@ -9,6 +9,8 @@ export type HouseLeaderText = {
   emailLabel: string;
   regionLabel: string;
   chooseRegion: string;
+  /** A opção do próprio estado dentro do grupo dele (#540). */
+  wholeState: string;
   houseLabel: string;
   chooseHouse: string;
   button: string;
@@ -19,11 +21,30 @@ export type HouseLeaderText = {
 type Props = {
   action: (state: HouseLeaderState, formData: FormData) => Promise<HouseLeaderState>;
   text: HouseLeaderText;
-  units: readonly { id: string; label: string }[];
+  /** `group` e `short`: o estado da unidade e o rótulo dentro dele (nulos na raiz; `short` nulo no próprio estado). */
+  units: readonly { id: string; label: string; group: string | null; short: string | null }[];
   houses: readonly { id: string; name: string }[];
 };
 
 const field = fieldClass();
+
+type Unit = Props["units"][number];
+
+/**
+ * Por estado, na ordem em que chegam (#540): com mais de um estado (o nacional), um `optgroup` para cada um, e a raiz
+ * solta. Com um estado só (o estadual) ou nenhum (o regional), a lista simples, com o rótulo inteiro.
+ */
+function grouped(units: readonly Unit[]): { group: string | null; units: Unit[] }[] {
+  const groups = new Set(units.map((unit) => unit.group).filter((group) => group !== null));
+  if (groups.size < 2) return [{ group: null, units: [...units] }];
+  const entries: { group: string | null; units: Unit[] }[] = [];
+  for (const unit of units) {
+    const last = entries.at(-1);
+    if (last && last.group === unit.group) last.units.push(unit);
+    else entries.push({ group: unit.group, units: [unit] });
+  }
+  return entries;
+}
 
 export function HouseLeaderForm({ action, text, units, houses }: Props) {
   const [state, formAction, pending] = useActionState(action, { status: "idle" });
@@ -57,11 +78,23 @@ export function HouseLeaderForm({ action, text, units, houses }: Props) {
             <option value="" disabled>
               {text.chooseRegion}
             </option>
-            {units.map((unit) => (
-              <option key={unit.id} value={unit.id}>
-                {unit.label}
-              </option>
-            ))}
+            {grouped(units).map((entry) =>
+              entry.group === null ? (
+                entry.units.map((unit) => (
+                  <option key={unit.id} value={unit.id}>
+                    {unit.label}
+                  </option>
+                ))
+              ) : (
+                <optgroup key={entry.group} label={entry.group}>
+                  {entry.units.map((unit) => (
+                    <option key={unit.id} value={unit.id}>
+                      {unit.short ?? text.wholeState}
+                    </option>
+                  ))}
+                </optgroup>
+              ),
+            )}
           </select>
         </label>
       )}

@@ -236,6 +236,8 @@ test.describe("papéis com o Supabase local", () => {
     await expectUsable(page, "líderes de casa da coordenação nacional");
 
     await section.getByLabel("E-mail de login da pessoa").fill(person.email);
+    // Agrupado por estado (revisão do #597): São Paulo é um optgroup, com o próprio estado como "Todo o estado".
+    await expect(section.locator('optgroup[label="São Paulo"] option').first()).toHaveText("Todo o estado");
     await section.getByLabel("Território").selectOption(sp);
     await section.locator('select[name="casa"]').selectOption("esparta");
     await section.getByRole("button", { name: "Nomear líder de casa" }).click();
@@ -257,6 +259,11 @@ test.describe("papéis com o Supabase local", () => {
     const row = page.getByTestId("house-leader-row").filter({ has: page.locator(`input[value="${granted?.id}"]`) });
     await expect(row).toContainText("Esparta");
     await expect(row).toContainText("São Paulo");
+    // No celular, a linha vira cartão e o Retirar fica à vista, sem rolar a tabela de lado (revisão do #597).
+    await page.setViewportSize({ width: 390, height: 900 });
+    await row.scrollIntoViewIfNeeded();
+    await expect(row.getByRole("button", { name: /^Retirar/ })).toBeInViewport({ ratio: 1 });
+    await expectUsable(page, "lista de líderes de casa");
     await row.getByRole("button", { name: /^Retirar/ }).click();
     await expect(page.getByRole("status")).toHaveText("Papel retirado.");
     const [revoked] = await leaders();
