@@ -303,6 +303,16 @@ erDiagram
         boolean shown
         timestamptz updated_at
     }
+    problem_reports {
+        uuid id PK
+        uuid reporter_id FK
+        text route "caminho da tela, sem query string"
+        text message "texto livre, até 1000"
+        text status "new ou handled"
+        timestamptz created_at
+        timestamptz handled_at
+        uuid handled_by FK
+    }
     profiles ||--o| access_waitlist_hmac : "espera"
     profiles |o--o{ access_allowlist : "adicionou"
     profiles ||--o| profile_contacts : "contato"
@@ -316,6 +326,7 @@ erDiagram
     profiles ||--o{ profile_skills : "tem"
     profiles ||--o{ skill_suggestions : "sugere"
     profiles ||--o{ profile_badge_prefs : "escolhe medalhas"
+    profiles ||--o{ problem_reports : "relata problema"
     skills ||--o{ profile_skills : "usada em"
 ```
 

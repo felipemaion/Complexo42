@@ -18,6 +18,7 @@ const VIEWER = "7d1c0a2b-9e8f-4a6b-8c5d-3e2f1a0b9c8d";
 
 const rows: OwnDataRows = {
   badge_prefs: [{ badge_kind: "totem", position: 1, shown: true }],
+  problem_reports: [{ route: "/inicio", message: "o botão não responde", status: "handled", created_at: "2026-11-19T17:00:00+00:00" }],
   profile: {
     display_name_enc: "enc:nome",
     municipality_code: 3550308,
@@ -179,7 +180,7 @@ describe("buildOwnDataExport", () => {
 
   it("traz todos os campos, decifrados, com as chaves em português", async () => {
     expect(await build()).toEqual({
-      sobre: { formato: 16, geradoEm: "2026-11-20T01:30:00.000Z", descricao: "Cópia dos seus dados." },
+      sobre: { formato: 17, geradoEm: "2026-11-20T01:30:00.000Z", descricao: "Cópia dos seus dados." },
       conta: { emailDeLogin: "maria@exemplo.org" },
       perfil: {
         nome: "Maria Aparecida",
@@ -257,6 +258,7 @@ describe("buildOwnDataExport", () => {
       ],
       termosDeConsentimento: [{ versao: "v1", aceitoEm: "2026-11-19T11:00:00+00:00" }],
       termosDoQuestionario: [{ versao: "termo-1", aceitoEm: "2026-11-19T11:20:00+00:00" }],
+      relatosDeProblema: [{ tela: "/inicio", mensagem: "o botão não responde", situacao: "tratado", em: "2026-11-19T17:00:00+00:00" }],
       medalhasDoPerfil: [{ tipo: "totem", posicao: 1, aparece: true }],
       habilidades: [{ nome: "Teatro", grupo: "Artes" }],
       sugestoesDeHabilidade: [{ nome: "Cestaria", estado: "open", sugeridaEm: "2026-11-28T10:00:00+00:00", decididaEm: null }],
@@ -437,6 +439,7 @@ describe("buildOwnDataExport", () => {
     const out = await build({
       rows: {
         badge_prefs: [],
+        problem_reports: [],
         profile: null,
         contact: null,
         profile_photo: null,

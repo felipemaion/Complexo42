@@ -639,6 +639,27 @@ export const instanceConfigSchema = z.strictObject({
    * Telas da coordenação do questionário (#174, ADR 0014): resultados, casos para analisar e
    * delegações. `{name}`, `{count}`, `{first}`, `{second}` e `{code}` são trocados na tela.
    */
+  /** "Reportar problema" (#604): o botão de toda tela logada e a fila do tech_admin. */
+  problemReport: z.strictObject({
+    button: text,
+    label: text,
+    hint: text,
+    send: text,
+    done: text,
+    errors: z.strictObject({ invalid: text, rate_limited: text, failed: text }),
+    queue: z.strictObject({
+      link: text,
+      title: text,
+      intro: text,
+      empty: text,
+      screenLabel: text,
+      statusNew: text,
+      statusHandled: text,
+      markHandled: text,
+      markNew: text,
+      noName: text,
+    }),
+  }),
   questionnaireCoordination: z.strictObject({
     /** Cabeçalho da coluna dos botões nas tabelas de casas, só para leitor de tela. */
     columnActions: text,
