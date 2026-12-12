@@ -1,6 +1,6 @@
 # ADR 0023 — Mensagens diretas entre membros
 
-- **Status:** Proposto (2026-12-12). Nenhum código antes do aceite.
+- **Status:** Aceito (2026-12-12).
 - **Relaciona:** ADR 0003 (cifra), ADR 0008 (acesso), ADR 0010 (contato), ADR 0022 (avisos), #120 (chat de
   equipe), #591 e #637 (contadores), #604 (relatos).
 
@@ -287,14 +287,15 @@ O texto entra junto das telas (`config/consent.ts` e `docs/TERMO_CONSENTIMENTO.m
 
 ## Entrega em partes
 
-As telas ficam desligadas por `messages.enabled` até a denúncia existir: cada merge implanta no staging.
+Cada merge implanta no staging. O banco nasce desligado (`app.messages_enabled()` devolve falso: enviar, buscar e
+bloquear respondem "indisponível" e não gravam nada) e as telas, por `messages.enabled`, até o termo.
 
-1. **Banco:** tabelas, RLS, busca, envio, leitura, apagar, bloqueio, limites, prazo, exclusão de conta, exportação e
-   pgTAP.
-2. **Telas:** caixa, conversa, nova mensagem, envio, bloqueio, contadores e o item em Novidades, com capturas, parecer
+1. **Banco:** tabelas, RLS, busca, envio, leitura, apagar, bloqueio, denúncia e abertura auditada, limites, prazo,
+   exclusão de conta, exportação e pgTAP.
+2. **Telas e ligar o banco:** termo, `app.messages_enabled()`, caixa, conversa, nova mensagem, envio, bloqueio, contadores e o item em Novidades, com capturas, parecer
    de UX e a medida da busca com 50 mil.
-3. **Denúncia:** denunciar mensagem, bloquear e denunciar, fila da coordenação, abertura auditada e retenção da denunciada.
-4. **Ligar:** termo, `messages.enabled`, cron do expurgo (infra, com o Oracle) e docs.
+3. **Telas da denúncia:** denunciar mensagem, bloquear e denunciar, fila da coordenação e abertura auditada.
+4. **Ligar:** `messages.enabled`, cron do expurgo (infra, com o Oracle) e docs.
 
 ## Alternativas consideradas
 

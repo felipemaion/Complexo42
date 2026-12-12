@@ -29,7 +29,7 @@ const activityWords: Readonly<Record<string, string>> = {
 const activityWord = (code: string): string => lookupOwn(activityWords, code) ?? code;
 
 /** Versão do formato do arquivo. Mudou um campo? Suba a versão. */
-export const exportFormatVersion = 21;
+export const exportFormatVersion = 22;
 
 const timestamp = z.string().min(1);
 
@@ -186,6 +186,27 @@ export const ownDataRowsSchema = z.object({
     .default([]),
   /** Novidades que a pessoa marcou como lidas (#307, ADR 0022): o título e quando. */
   news_reads: z.array(z.object({ title: z.string(), read_at: timestamp })).default([]),
+  /** Mensagens diretas (ADR 0023): as visíveis na caixa. O texto e o nome do outro vêm cifrados. */
+  messages: z
+    .array(
+      z.object({
+        id: z.string(),
+        from_me: z.boolean(),
+        other_id: z.string().nullable(),
+        other_name_enc: z.string().nullable(),
+        body_enc: z.string().nullable(),
+        created_at: timestamp,
+        read_at: timestamp.nullable(),
+        erased: z.boolean(),
+      }),
+    )
+    .default([]),
+  /** Quem a pessoa bloqueou nas mensagens. Quem a bloqueou nunca vem. */
+  blocked_members: z.array(z.object({ id: z.string(), name_enc: z.string(), created_at: timestamp })).default([]),
+  /** Denúncias de mensagem que a pessoa fez. */
+  message_reports: z
+    .array(z.object({ about: z.enum(["message", "conversation"]), reason: z.string().nullable(), status: z.string(), created_at: timestamp }))
+    .default([]),
   /** Pedidos de troca de equipe (#607): de onde, para onde (nulo = qualquer outra), situação e datas. */
   team_swap_requests: z
     .array(
@@ -473,6 +494,10 @@ export type OwnDataExport = {
    * ou o nome não decifra), qual contato e quando. Nunca o id de quem viu.
    */
   quemViuSeuContato: { quem: string | null; contato: string; em: string }[];
+  /** Mensagens diretas visíveis na caixa (ADR 0023). `outraPessoa` é nulo se a conta foi excluída. */
+  mensagens: { de: "voce" | "outra_pessoa"; outraPessoa: string | null; texto: string | null; enviadaEm: string; lidaEm: string | null; apagada: boolean }[];
+  pessoasQueVoceBloqueou: { nome: string | null; em: string }[];
+  denunciasDeMensagem: { sobre: "mensagem" | "conversa"; motivo: string | null; situacao: string; em: string }[];
   /**
    * Pedidos de contato (#534): os que a pessoa fez e os que recebeu. A outra ponta aparece só como "membro da equipe",
    * sem id nem nome. Quem pediu vê a situação da tela (pendente, liberado ou não liberado) e nunca a data da decisão.
@@ -760,6 +785,25 @@ export async function buildOwnDataExport(input: BuildExportInput): Promise<OwnDa
       em: e.created_at,
     })),
     novidadesLidas: rows.news_reads.map((r) => ({ titulo: r.title, lidaEm: r.read_at })),
+    mensagens: await Promise.all(
+      rows.messages.map(async (m) => ({
+        de: m.from_me ? "voce" : "outra_pessoa",
+        outraPessoa: m.other_id && m.other_name_enc ? await openAs(m.other_name_enc, m.other_id) : null,
+        texto: await open(m.body_enc, "messages", "body_enc", m.id),
+        enviadaEm: m.created_at,
+        lidaEm: m.read_at,
+        apagada: m.erased,
+      })),
+    ),
+    pessoasQueVoceBloqueou: await Promise.all(
+      rows.blocked_members.map(async (b) => ({ nome: await openAs(b.name_enc, b.id), em: b.created_at })),
+    ),
+    denunciasDeMensagem: rows.message_reports.map((r) => ({
+      sobre: r.about === "message" ? "mensagem" : "conversa",
+      motivo: r.reason,
+      situacao: ({ open: "aberta", resolved: "resolvida", expired: "encerrada" } as Record<string, string>)[r.status] ?? r.status,
+      em: r.created_at,
+    })),
     pedidosDeTrocaDeEquipe: rows.team_swap_requests.map((r) => ({
       deEquipe: r.from_team,
       paraEquipe: r.to_team,

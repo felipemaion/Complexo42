@@ -70,6 +70,12 @@ const rows: OwnDataRows = {
     { from_team: "Equipe 1", to_team: "Equipe 2", status: "pending", created_at: "2026-12-02T10:00:00+00:00", closed_at: null },
   ],
   news_reads: [{ title: "Reunião da casa", read_at: "2026-12-03T10:00:00+00:00" }],
+  messages: [
+    { id: "msg-1", from_me: true, other_id: VIEWER, other_name_enc: "enc:quemviu", body_enc: "enc:oi", created_at: "2026-12-04T10:00:00+00:00", read_at: "2026-12-04T10:05:00+00:00", erased: false },
+    { id: "msg-2", from_me: false, other_id: null, other_name_enc: null, body_enc: null, created_at: "2026-12-04T11:00:00+00:00", read_at: null, erased: true },
+  ],
+  blocked_members: [{ id: VIEWER, name_enc: "enc:quemviu", created_at: "2026-12-05T10:00:00+00:00" }],
+  message_reports: [{ about: "conversation", reason: null, status: "open", created_at: "2026-12-06T10:00:00+00:00" }],
   academy_years: [
     { year_enc: "enc:ano2021", state: "approved", decided_at: "2026-11-25T10:00:00+00:00" },
     { year_enc: "enc:ano2023", state: "refused", decided_at: "2026-11-26T10:00:00+00:00" },
@@ -140,6 +146,7 @@ const plain: Record<string, string> = {
   "enc:zap": "+5511987654321",
   "enc:redes": JSON.stringify(["https://exemplo.org/maria"]),
   "enc:quemviu": "Joana Coordena",
+  "enc:oi": "Oi, tudo bem?",
   "enc:totem": "AB",
   "enc:https://exemplo.org/a": "https://exemplo.org/a",
   "enc:respostas": JSON.stringify({ q01: -3, q02: 2 }),
@@ -190,7 +197,7 @@ describe("buildOwnDataExport", () => {
 
   it("traz todos os campos, decifrados, com as chaves em português", async () => {
     expect(await build()).toEqual({
-      sobre: { formato: 21, geradoEm: "2026-11-20T01:30:00.000Z", descricao: "Cópia dos seus dados." },
+      sobre: { formato: 22, geradoEm: "2026-11-20T01:30:00.000Z", descricao: "Cópia dos seus dados." },
       conta: { emailDeLogin: "maria@exemplo.org" },
       perfil: {
         nome: "Maria Aparecida",
@@ -230,6 +237,12 @@ describe("buildOwnDataExport", () => {
         { deEquipe: "Equipe 1", paraEquipe: "Equipe 2", situacao: "pendente", pedidoEm: "2026-12-02T10:00:00+00:00", encerradoEm: null },
       ],
       novidadesLidas: [{ titulo: "Reunião da casa", lidaEm: "2026-12-03T10:00:00+00:00" }],
+      mensagens: [
+        { de: "voce", outraPessoa: "Joana Coordena", texto: "Oi, tudo bem?", enviadaEm: "2026-12-04T10:00:00+00:00", lidaEm: "2026-12-04T10:05:00+00:00", apagada: false },
+        { de: "outra_pessoa", outraPessoa: null, texto: null, enviadaEm: "2026-12-04T11:00:00+00:00", lidaEm: null, apagada: true },
+      ],
+      pessoasQueVoceBloqueou: [{ nome: "Joana Coordena", em: "2026-12-05T10:00:00+00:00" }],
+      denunciasDeMensagem: [{ sobre: "conversa", motivo: null, situacao: "aberta", em: "2026-12-06T10:00:00+00:00" }],
       participacaoAnterior: {
         anos: [
           { ano: 2021, situacao: "aprovado", decididoEm: "2026-11-25T10:00:00+00:00" },
@@ -336,9 +349,11 @@ describe("buildOwnDataExport", () => {
         { table: "questionnaire_results", column: "scores_enc", rowId: USER },
         // O link do portfólio (#70): o AAD usa o id da linha do item.
         { table: "portfolio_items", column: "url_enc", rowId: "item-1" },
+        // A mensagem (ADR 0023): o AAD usa o id da própria linha.
+        { table: "messages", column: "body_enc", rowId: "msg-1" },
       ]),
     );
-    expect(seen).toHaveLength(17);
+    expect(seen).toHaveLength(20);
   });
 
   it("não leva HMAC, valor cifrado nem o id interno, mesmo se o banco mandar a mais", async () => {
@@ -501,6 +516,9 @@ describe("buildOwnDataExport", () => {
         team_events: [],
         team_swap_requests: [],
         news_reads: [],
+        messages: [],
+        blocked_members: [],
+        message_reports: [],
         memberships: [],
         house_memberships: [],
         questionnaire_consents: [],
@@ -621,6 +639,14 @@ describe("ownDataRowsSchema", () => {
     };
     const out = await build({ rows: incomplete });
     expect(out.perfil).toMatchObject({ nome: null, municipio: null, perfilCompletoEm: null, termoDeConsentimento: { versao: null, aceitoEm: null } });
+  });
+
+  it("cada mensagem decifra com o AAD da própria linha, e o nome com o do outro", async () => {
+    const contexts: CipherContext[] = [];
+    const fake = fakeDecrypt();
+    await build({ decrypt: async (value, context) => (contexts.push(context), fake.decrypt(value, context)) });
+    expect(contexts).toContainEqual({ table: "messages", column: "body_enc", rowId: "msg-1" });
+    expect(contexts).toContainEqual({ table: "profiles", column: "display_name_enc", rowId: VIEWER });
   });
 
   it("recusa um formato inesperado do banco", () => {

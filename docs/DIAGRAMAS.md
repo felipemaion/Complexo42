@@ -794,6 +794,71 @@ erDiagram
     units ||..o{ member_map_counts : "contagem do dia"
 ```
 
+### 5.9 Mensagens diretas (ADR 0023)
+
+A escrita é só por funções; cada um lê o que é seu. A denúncia aponta o relato da fila em `problem_reports` (5.1).
+
+```mermaid
+erDiagram
+    conversations {
+        uuid id PK
+        uuid started_by FK
+        timestamptz created_at
+    }
+    conversation_participants {
+        uuid conversation_id PK
+        uuid profile_id PK "a caixa de cada um"
+        uuid peer_id FK "nulo: conta excluída"
+        timestamptz last_message_at
+    }
+    messages {
+        uuid id PK
+        uuid conversation_id FK
+        uuid sender_id FK "nulo: conta excluída"
+        text body_enc "AES-256-GCM; nulo depois de apagada"
+        timestamptz created_at
+        timestamptz read_at
+        timestamptz erased_at
+    }
+    message_retained {
+        uuid message_id PK "apagada para os dois, 7 dias"
+        text body_enc
+        timestamptz retained_at
+    }
+    message_hidden {
+        uuid message_id PK
+        uuid profile_id PK
+        text reason "deleted ou blocked"
+    }
+    message_blocks {
+        uuid blocker_id PK
+        uuid blocked_id PK
+        timestamptz created_at
+    }
+    message_reports {
+        uuid id PK
+        uuid conversation_id FK
+        uuid message_id FK "nulo: a conversa"
+        uuid reporter_id FK
+        uuid reported_id FK
+        uuid problem_report_id FK
+        text reason
+        text status
+        timestamptz created_at
+        timestamptz resolved_at
+        uuid resolved_by FK
+    }
+    message_search_attempts {
+        uuid profile_id FK "schema app: limite da busca"
+        timestamptz created_at
+    }
+    conversations ||--o{ conversation_participants : "participa"
+    conversations ||--o{ messages : "tem"
+    messages ||--o| message_retained : "guardada"
+    messages ||--o{ message_hidden : "escondida de"
+    conversations ||--o{ message_reports : "denunciada"
+```
+
 ## O que ainda não existe
 
 - Núcleos, cargos internos, reuniões e presença: só o ADR 0013 (aceito), nas issues #168 a

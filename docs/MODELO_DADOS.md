@@ -23,7 +23,7 @@
 | Totem do questionário (ADR 0014) | `questionnaire_results.totem_enc` | AES-256-GCM | O código do totem (a medalha): todo membro logado, desde 2026-11-28 (#303; até lá, só a coordenação e a própria pessoa em "Baixar meus dados"). As notas e o resto: a pessoa, a coordenação nacional e quem ela delegou (`questionnaire_data_grants`) |
 | Respostas do pedido de análise (ADR 0014) | `house_analysis_requests.answers_enc` | AES-256-GCM (JSON) | A pessoa, a coordenação nacional e quem ela delegou; só com o pedido aberto |
 | Avaliação reservada | `member_evaluations.grade_enc`, `note_enc` | AES-256-GCM | **Só quem avaliou**; gestor por pedido auditado (ADR 0007 §4) [jurídico] |
-| Mensagens diretas (ADR 0023, **proposto**): texto livre de até 1000 caracteres, apagado 180 dias depois do envio | `messages.body_enc` | AES-256-GCM | Só as duas pessoas da conversa; a coordenação, só a conversa denunciada, com motivo e auditoria. Fica com quem recebeu quando o autor exclui a conta |
+| Mensagens diretas (ADR 0023): texto livre de até 1000 caracteres, apagado 180 dias depois do envio | `messages.body_enc` | AES-256-GCM | Só as duas pessoas da conversa; a coordenação, só a conversa denunciada, com motivo e auditoria. Fica com quem recebeu quando o autor exclui a conta |
 | E-mail de login | `auth.users` (Supabase) | Texto puro, gerenciado pelo Supabase | Coordenação do escopo, ao clicar em "ver contato" (auditado); equipe e casa só se a pessoa autorizar (ADR 0010) ou liberar o pedido do colega (#534). O dono o vê **mascarado** no cabeçalho (`fu***@g***.com`). Não é exportado em massa |
 | Lista de autorizados | `access_allowlist.email_hmac` | Só HMAC (sem nome, sem e-mail em claro) | Ninguém; usada só na conferência do primeiro login (ADR 0008 §1) |
 | HMAC de quem espera | `access_waitlist_hmac.email_hmac` | Só HMAC | Ninguém; usado só para a importação liberar quem espera (ADR 0008 §1) |
@@ -74,7 +74,7 @@ questionnaire_data_grants (delegação: a coordenação nacional concede a um ge
 cycles (ciclos da incubadora: planejado, em andamento ou fechado, com datas previstas opcionais; só a coordenação nacional os muda, #607)
 cycle_windows (uma linha: janelas de cadastro e de troca, cada uma no automático, aberta ou fechada; só a coordenação nacional a muda, ADR 0016, #607)
 consent_acceptances (aceite do termo de consentimento, por conta e versão; existe antes do perfil, #11)
-conversations ─< messages ─< message_hidden, message_retained; conversation_participants, message_blocks, message_reports (ADR 0023, proposto)
+conversations ─< messages ─< message_hidden, message_retained; conversation_participants, message_blocks, message_reports (ADR 0023)
 
 missions ─< mission_steps
 missions ─< mission_runs (uma equipe assume a missão) ─< step_submissions (entregas)
@@ -346,14 +346,15 @@ Texto livre que a própria pessoa escreve pelo botão do fim de toda tela logada
 | `route` | o caminho da tela, **sem** query string, fragmento nem identificadores (uuid, e-mail e token viram `[id]`); nunca há captura de imagem |
 | `message` | texto livre, 1 a 1000 caracteres; a tela avisa para não escrever dado pessoal de terceiros |
 | `status`, `created_at`, `handled_at`, `handled_by` | preenchidos pelo banco |
+| `about_id` | só no relato de uma denúncia de mensagem (ADR 0023): contra quem é; essa pessoa não vê nem trata o relato, mesmo sendo `tech_admin`, e a coluna não é legível pela API |
 
 - **RLS:** cada um só cria o próprio relato; **só o `tech_admin`** lê a fila (com o nome de quem escreveu) e marca como tratado. Nem o próprio autor relê pela API.
 - **Limite:** 5 relatos por pessoa por hora. A mensagem nunca vai para log (R11). Não é cifrada (R13 cobre nome, WhatsApp e redes).
 - **Direitos:** sai em "Baixar meus dados" (formato 17) e **Excluir a conta** apaga (`cascade`); quem tratou vira nulo.
 - **Retenção:** prazo ainda não definido (#604).
 
-### Mensagens diretas (ADR 0023, proposto; sem migration ainda)
-Texto entre duas pessoas, apagado 180 dias depois do envio. Regras, telas e perguntas em aberto em
+### Mensagens diretas (ADR 0023)
+Texto entre duas pessoas, apagado 180 dias depois do envio. O banco existe, desligado (`app.messages_enabled()`) até as telas e o termo. Regras e telas em
 [`adr/0023-mensagens-diretas.md`](adr/0023-mensagens-diretas.md).
 
 | Tabela | Campos | Quem lê |
@@ -368,11 +369,15 @@ Texto entre duas pessoas, apagado 180 dias depois do envio. Regras, telas e perg
 
 - **Escrita:** só funções `security definer`.
 - **Guarda:** 180 dias; a conversa e os participantes sem mensagem são apagados; a denúncia, 180 dias depois de
-  fechada. Denúncia aberta segura o texto por no máximo 180 dias.
+  fechada. Denúncia aberta segura o texto por no máximo 180 dias. A conversa fica enquanto tiver denúncia ou texto nos 7
+  dias, mesmo sem autor nem participante.
 - **Excluir a conta:** as mensagens enviadas **ficam** na caixa do outro, de "Conta excluída" (exceção à regra de
   apagar texto livre, abaixo); `sender_id`, `peer_id`, `started_by`, `reporter_id`, `reported_id` e `resolved_by` viram
   nulos; a caixa, os bloqueios e as marcas da pessoa somem (`cascade`).
-- **"Baixar meus dados":** as mensagens visíveis na caixa, quem a pessoa bloqueou e as denúncias que fez.
+- **"Baixar meus dados":** as mensagens visíveis na caixa, quem a pessoa bloqueou e as denúncias que fez (formato 22).
+- **Busca de destinatário:** `app.message_search_attempts` guarda só quem buscou e quando, por um dia (limite).
+- **Auditoria:** `reported_conversation_opened` e `message_report_resolved` (`target_id` = a denúncia), lidos só pela
+  coordenação nacional.
 
 ### `municipalities` e `districts` (referência pública, só leitura)
 `municipalities`: `code` (IBGE, 7 dígitos), `name`, `state_code`, `metro_region` (ex.: `rmsp`).
