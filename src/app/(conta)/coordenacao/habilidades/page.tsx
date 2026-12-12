@@ -41,8 +41,8 @@ export default async function SkillSuggestionsPage({
       ) : (
         <ul className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
           {suggestions.map((suggestion) => (
-            <li key={suggestion.id} className={cardClass()} data-testid="suggestion-row">
-              <p className="text-xl font-semibold">{suggestion.name}</p>
+            <li key={suggestion.id} className={`${cardClass()} min-w-0`} data-testid="suggestion-row">
+              <p className="break-words text-xl font-semibold">{suggestion.name}</p>
               <form action={decideSuggestionAction} className="flex flex-col gap-3">
                 <input type="hidden" name="sugestao" value={suggestion.id} />
                 <label className="flex flex-col gap-1 text-lg">
