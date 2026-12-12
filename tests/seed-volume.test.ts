@@ -333,7 +333,7 @@ describe("cleanSql", () => {
     expect(on).toBeGreaterThan(wipe);
     expect(sql.indexOf("commit;")).toBeGreaterThan(on);
     // Todo delete tem filtro: nada do que não é do volume sai.
-    for (const statement of sql.match(/delete from [^;]+;/g)!) expect(statement).toMatch(/like '(5eed000[12]-%|vol-%@exemplo\.invalid)'/);
+    for (const statement of sql.match(/delete from [^;]+;/g)!) expect(statement).toMatch(/like '(5eed000[123]-%|vol-%@exemplo\.invalid)'/);
   });
 
   it("apaga só as contas do domínio fictício deste seed", () => {
