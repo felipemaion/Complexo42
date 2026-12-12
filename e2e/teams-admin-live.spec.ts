@@ -28,7 +28,7 @@ async function unitId(path: string): Promise<string> {
   return unit.id;
 }
 
-async function createPerson(tag: string, inUnit?: string): Promise<{ id: string; email: string; password: string }> {
+async function createPerson(tag: string, inUnit?: string, house = "esparta"): Promise<{ id: string; email: string; password: string }> {
   const email = uniqueEmail(`equipes.${tag}`);
   const password = `Equipes-${tag}-${Date.now()}-teste-longa`;
   const user = await (await admin("/auth/v1/admin/users", { method: "POST", body: JSON.stringify({ email, password, email_confirm: true }) })).json();
@@ -45,7 +45,7 @@ async function createPerson(tag: string, inUnit?: string): Promise<{ id: string;
     }),
   });
   expect(res.status).toBe(201);
-  await giveHouse(admin, user.id);
+  await giveHouse(admin, user.id, house);
   await admin("/rest/v1/consent_acceptances", { method: "POST", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ user_id: user.id, version: "v1" }) });
   if (inUnit) {
     await admin(`/rest/v1/unit_members?profile_id=eq.${user.id}&left_at=is.null`, { method: "PATCH", body: JSON.stringify({ left_at: new Date().toISOString() }) });
@@ -119,7 +119,7 @@ async function openMemberships(profileId: string): Promise<{ unit_id: string }[]
   return (await admin(`/rest/v1/unit_members?profile_id=eq.${profileId}&left_at=is.null&select=unit_id`)).json();
 }
 
-test("a gestora cria a equipe, adiciona pessoas marcadas na busca, define o líder, tira todos e arquiva", async ({ browser }) => {
+test("a gestora cria a equipe, adiciona pessoas marcadas na busca, nomeia pela casa (#526), tira todos e arquiva", async ({ browser }) => {
   test.setTimeout(240_000);
   const teamName = `Equipe de teste ${Date.now()}`;
   const [parent, stateUnit, oratoria] = await Promise.all([unitId(PARENT_PATH), unitId("br.sp"), skillId("Falar em público")]);
@@ -127,8 +127,10 @@ test("a gestora cria a equipe, adiciona pessoas marcadas na busca, define o líd
   await makeManager(root.id, "br");
   const ana = await createPerson("ana", PARENT_PATH);
   const beto = await createPerson("beto", PARENT_PATH);
+  const caio = await createPerson("caio", PARENT_PATH, "atenas");
   await giveSkills(ana, [oratoria]);
   await giveSkills(beto, [oratoria]);
+  await giveSkills(caio, [oratoria]);
 
   const context = await browser.newContext();
   const page = await context.newPage();
@@ -151,24 +153,52 @@ test("a gestora cria a equipe, adiciona pessoas marcadas na busca, define o líd
   await expectAccessible(page, "busca com seleção de equipe");
   await found(page, ana.id).getByRole("checkbox").check();
   await found(page, beto.id).getByRole("checkbox").check();
+  await found(page, caio.id).getByRole("checkbox").check();
   await page.getByLabel("Destino", { exact: true }).selectOption(teamId);
   await page.getByRole("button", { name: "Adicionar à equipe" }).click();
-  await expect(page.getByText("Pessoas adicionadas: 2.")).toBeVisible();
+  await expect(page.getByText("Pessoas adicionadas: 3.")).toBeVisible();
   await expect(member(page, ana.id)).toHaveCount(1);
   await expect(member(page, beto.id)).toHaveCount(1);
   expect((await openMemberships(ana.id)).map((m) => m.unit_id)).toEqual([teamId]);
   await expectAccessible(page, "equipe com membros");
 
-  // Líder: um só; trocar tira o anterior; tirar deixa a equipe sem líder.
-  await member(page, ana.id).getByRole("button", { name: /^Tornar líder/ }).click();
-  await expect(page.getByText("Líder definido.")).toBeVisible();
-  await expect(member(page, ana.id)).toContainText("(Líder)");
-  await member(page, beto.id).getByRole("button", { name: /^Tornar líder/ }).click();
-  await expect(member(page, beto.id)).toContainText("(Líder)");
-  await expect(member(page, ana.id)).not.toContainText("(Líder)");
-  await member(page, beto.id).getByRole("button", { name: /^Tirar o líder/ }).click();
-  await expect(page.getByText("A equipe ficou sem líder.")).toBeVisible();
-  await expect(page.locator('[data-testid="team-member"]', { hasText: "(Líder)" })).toHaveCount(0);
+  // Papéis pela casa (#526): só quem é de Esparta pode ser coordenador, só quem é de Atenas pode ser porta-voz.
+  const roleOf = (id: string) => member(page, id).getByTestId("member-role");
+  await expect(page.getByTestId("team-roles")).toContainText("Sem coordenador. Escolha alguém de Esparta");
+  await expect(roleOf(caio.id)).toContainText("Militante · Atenas");
+  await expect(member(page, caio.id).getByRole("button", { name: /^(Tornar coordenador|Passar a coordenação)/ })).toHaveCount(0);
+  await expect(member(page, ana.id).getByRole("button", { name: /^(Tornar porta-voz|Passar o porta-voz)/ })).toHaveCount(0);
+  await member(page, caio.id).getByRole("button", { name: /^Tornar porta-voz/ }).click();
+  await expect(page.getByText("Porta-voz definido.")).toBeVisible();
+  await expect(roleOf(caio.id)).toHaveAttribute("data-role", "spokesperson");
+  await expectAccessible(page, "equipe com papéis");
+
+  // Coordenador: um só; trocar tira o anterior; tirar deixa a equipe sem coordenador.
+  await member(page, ana.id).getByRole("button", { name: /^Tornar coordenador/ }).click();
+  await expect(page.getByText("Coordenador definido.")).toBeVisible();
+  await expect(roleOf(ana.id)).toHaveAttribute("data-role", "lead");
+  await member(page, beto.id).getByRole("button", { name: /^Passar a coordenação/ }).click();
+  await expect(roleOf(beto.id)).toHaveAttribute("data-role", "lead");
+  await expect(roleOf(ana.id)).toHaveAttribute("data-role", "militant");
+  await member(page, beto.id).getByRole("button", { name: /^Tirar o coordenador/ }).click();
+  await expect(page.getByText("A equipe ficou sem coordenador.")).toBeVisible();
+  await expect(page.locator('[data-testid="member-role"][data-role="lead"]')).toHaveCount(0);
+
+  // Cargo de antes da regra (gravado por fora, como nos dados antigos): fica, marcado, até alguém trocar.
+  await member(page, caio.id).getByRole("button", { name: /^Tirar o porta-voz/ }).click();
+  await expect(page.getByText("A equipe ficou sem porta-voz.")).toBeVisible();
+  const old = await admin(`/rest/v1/unit_members?unit_id=eq.${teamId}&profile_id=eq.${caio.id}&left_at=is.null`, {
+    method: "PATCH",
+    body: JSON.stringify({ member_role: "lead" }),
+  });
+  expect(old.ok).toBe(true);
+  await page.reload();
+  await expect(member(page, caio.id).getByTestId("off-rule")).toBeVisible();
+  await expect(page.getByTestId("team-roles")).toContainText("Fora da regra da casa: o coordenador deve ser de Esparta");
+  await expect(page.getByTestId("team-roles")).not.toContainText("{house}");
+  await member(page, ana.id).getByRole("button", { name: /^Passar a coordenação/ }).click();
+  await expect(roleOf(ana.id)).toHaveAttribute("data-role", "lead");
+  await expect(page.getByTestId("off-rule")).toHaveCount(0);
 
   // Com membros não há botão de arquivar; tirar um a um devolve a pessoa à unidade do estado.
   await expect(page.getByRole("button", { name: "Arquivar equipe" })).toHaveCount(0);
@@ -178,6 +208,8 @@ test("a gestora cria a equipe, adiciona pessoas marcadas na busca, define o líd
   expect((await openMemberships(ana.id)).map((m) => m.unit_id)).toEqual([stateUnit]);
   await member(page, beto.id).getByRole("button", { name: /^Tirar da equipe/ }).click();
   await expect(member(page, beto.id)).toHaveCount(0);
+  await member(page, caio.id).getByRole("button", { name: /^Tirar da equipe/ }).click();
+  await expect(member(page, caio.id)).toHaveCount(0);
 
   // O `member_moved` de entrada e de saída ficou no audit_log, só com ids.
   const moves = await (await admin(`/rest/v1/audit_log?event=eq.member_moved&target_id=eq.${ana.id}&select=from_unit_id,to_unit_id&order=created_at.asc`)).json();

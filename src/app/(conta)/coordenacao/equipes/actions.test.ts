@@ -14,11 +14,12 @@ const createTeam = vi.fn(async (): Promise<Outcome> => ({ ok: true, id: TEAM }))
 const addTeamMembers = vi.fn(async (): Promise<Outcome> => ({ ok: true, added: [P1], refused: [P2] }));
 const removeTeamMember = vi.fn(async (): Promise<Outcome> => ({ ok: true, removed: true }));
 const setTeamLead = vi.fn(async (): Promise<Outcome> => ({ ok: true }));
+const setTeamSpokesperson = vi.fn(async (): Promise<Outcome> => ({ ok: true }));
 const archiveTeam = vi.fn(async (): Promise<Outcome> => ({ ok: true }));
 
 vi.mock("@/modules/teams", async () => {
   const { isUuid, parseProfileIds, parseTeamName } = await import("@/modules/teams/domain/team-form");
-  return { isUuid, parseProfileIds, parseTeamName, createTeam, addTeamMembers, removeTeamMember, setTeamLead, archiveTeam };
+  return { isUuid, parseProfileIds, parseTeamName, createTeam, addTeamMembers, removeTeamMember, setTeamLead, setTeamSpokesperson, archiveTeam };
 });
 vi.mock("@/modules/houses", () => ({ sessionHouseClient: async () => (signedIn ? houseClient : null) }));
 vi.mock("@/server/auth/session", () => ({ requireUserClient: async () => ({ user: { id: "u" }, client: {} }) }));
@@ -31,7 +32,7 @@ vi.mock("next/navigation", () => ({
 }));
 vi.mock("@/server/log", () => ({ log: { info: () => {}, warn: () => {}, error: () => {} } }));
 
-const { addMembersAction, archiveTeamAction, createTeamAction, removeMemberAction, setLeadAction } = await import("./actions");
+const { addMembersAction, archiveTeamAction, createTeamAction, removeMemberAction, setLeadAction, setSpokespersonAction } = await import("./actions");
 
 function form(fields: Record<string, string | string[]>): FormData {
   const data = new FormData();
@@ -41,7 +42,7 @@ function form(fields: Record<string, string | string[]>): FormData {
 
 beforeEach(() => {
   signedIn = true;
-  for (const fn of [createTeam, addTeamMembers, removeTeamMember, setTeamLead, archiveTeam]) fn.mockClear();
+  for (const fn of [createTeam, addTeamMembers, removeTeamMember, setTeamLead, setTeamSpokesperson, archiveTeam]) fn.mockClear();
 });
 
 describe("createTeamAction", () => {
@@ -97,6 +98,25 @@ describe("removeMemberAction", () => {
   it("pessoa inválida: erro sem chamar o banco", async () => {
     await expect(removeMemberAction(form({ equipe: TEAM, pessoa: "x" }))).rejects.toThrow("erro=invalid");
     expect(removeTeamMember).not.toHaveBeenCalled();
+  });
+});
+
+describe("setSpokespersonAction (#526)", () => {
+  it("define o porta-voz; campo vazio tira", async () => {
+    await expect(setSpokespersonAction(form({ equipe: TEAM, pessoa: P1 }))).rejects.toThrow("ok=porta-voz");
+    expect(setTeamSpokesperson).toHaveBeenLastCalledWith(houseClient, { teamId: TEAM, profileId: P1 });
+    await expect(setSpokespersonAction(form({ equipe: TEAM, pessoa: "" }))).rejects.toThrow("ok=sem-porta-voz");
+    expect(setTeamSpokesperson).toHaveBeenLastCalledWith(houseClient, { teamId: TEAM, profileId: null });
+  });
+
+  it("pessoa de outra casa volta com wrong_house", async () => {
+    setTeamSpokesperson.mockResolvedValueOnce({ ok: false, error: "wrong_house" });
+    await expect(setSpokespersonAction(form({ equipe: TEAM, pessoa: P1 }))).rejects.toThrow("erro=wrong_house");
+  });
+
+  it("pessoa inválida: erro sem chamar o banco", async () => {
+    await expect(setSpokespersonAction(form({ equipe: TEAM, pessoa: "x" }))).rejects.toThrow("erro=invalid");
+    expect(setTeamSpokesperson).not.toHaveBeenCalled();
   });
 });
 
