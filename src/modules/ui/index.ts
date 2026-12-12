@@ -1,5 +1,7 @@
 // Componentes visuais comuns (#324): só apresentação, sem dado nem regra de negócio.
 export { PageShell } from "./components/page-shell";
+export { SubmitButton } from "./components/submit-button";
+export { CloseDetailsButton } from "./components/close-details-button";
 export { TableScroll } from "./components/table-scroll";
 export { buttonClass, cardClass, fieldClass, noticeClass, pageContainerClass, textLinkClass } from "./domain/styles";
 export type { ButtonSize, ButtonVariant, NoticeTone, PageWidth } from "./domain/styles";

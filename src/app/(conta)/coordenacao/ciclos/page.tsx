@@ -12,9 +12,10 @@ import {
   readWindowsAdmin,
   type Cycle,
   type WindowKind,
+  type WindowsAdmin,
 } from "@/modules/cycles";
 import { lookupOwn } from "@/lib/lookup-own";
-import { buttonClass, cardClass, fieldClass, noticeClass, PageShell, textLinkClass } from "@/modules/ui";
+import { buttonClass, cardClass, CloseDetailsButton, fieldClass, noticeClass, PageShell, SubmitButton, textLinkClass } from "@/modules/ui";
 import { closeCycleAction, createCycleAction, reopenCycleAction, saveDatesAction, setWindowAction, startCycleAction } from "./actions";
 
 export const metadata: Metadata = { title: instance.cycles.title };
@@ -86,9 +87,9 @@ function SaveDates({ cycle }: Readonly<{ cycle: Cycle }>) {
     <form action={saveDatesAction} className="flex flex-col gap-3">
       <input type="hidden" name={CYCLE_FIELDS.cycle} value={cycle.id} />
       <DatesFields cycle={cycle} idPrefix={`dates-${cycle.number}`} />
-      <button type="submit" className={`${buttonClass("secondary")} self-start`}>
+      <SubmitButton className={`${buttonClass("secondary")} self-start`} pendingLabel={t.saving}>
         {t.saveDates}
-      </button>
+      </SubmitButton>
     </form>
   );
 }
@@ -97,9 +98,9 @@ function CycleButton({ cycle, action, label, variant }: Readonly<{ cycle: Cycle;
   return (
     <form action={action}>
       <input type="hidden" name={CYCLE_FIELDS.cycle} value={cycle.id} />
-      <button type="submit" className={buttonClass(variant, "lg")}>
+      <SubmitButton className={buttonClass(variant, "lg")} pendingLabel={t.saving}>
         {label}
-      </button>
+      </SubmitButton>
     </form>
   );
 }
@@ -109,18 +110,18 @@ function ConfirmCycle({ cycle, action, label, explain, confirm, variant }: Reado
   const number = String(cycle.number);
   // O primeiro botão é neutro (só abre a explicação); a cor do perigo fica no que confirma.
   return (
-    <details className="group [&[open]>summary]:mb-3">
-      <summary className={`${buttonClass("secondary", "lg")} inline-flex cursor-pointer list-none [&::-webkit-details-marker]:hidden`}>
-        <span className="group-open:hidden">{label}</span>
-        <span className="hidden group-open:inline">{t.cancel}</span>
+    <details className="group">
+      <summary className={`${buttonClass("secondary", "lg")} inline-flex cursor-pointer list-none group-open:sr-only [&::-webkit-details-marker]:hidden`}>
+        {label}
       </summary>
       <div className="flex flex-col gap-3">
         <p className={noticeClass("info")}>{fill(explain, { number })}</p>
         <form action={action} className="flex flex-col gap-3 sm:flex-row">
           <input type="hidden" name={CYCLE_FIELDS.cycle} value={cycle.id} />
-          <button type="submit" className={buttonClass(variant, "lg")}>
+          <SubmitButton className={buttonClass(variant, "lg")} pendingLabel={t.saving}>
             {fill(confirm, { number })}
-          </button>
+          </SubmitButton>
+          <CloseDetailsButton className={buttonClass("secondary", "lg")}>{t.cancel}</CloseDetailsButton>
         </form>
       </div>
     </details>
@@ -142,7 +143,9 @@ function WindowCard({ kind, mode, open, range, today }: Readonly<{ kind: WindowK
   const note = windowNote(mode, open, range, today);
   return (
     <form action={setWindowAction} className={`${cardClass()} flex flex-col gap-4`} data-testid={`window-${kind}`} data-open={open ? "true" : "false"} data-mode={mode}>
-      <h3 className="text-2xl font-bold">{text.title}</h3>
+      <h3 id={`window-${kind}-title`} className="text-2xl font-bold">
+        {text.title}
+      </h3>
       <p className="text-lg text-ink-muted">{text.rule}</p>
       <p className={noticeClass(open ? "success" : "info")} data-testid={`window-${kind}-state`}>
         <span className="block text-xl font-semibold">{open ? text.stateOpen : text.stateClosed}</span>
@@ -158,10 +161,42 @@ function WindowCard({ kind, mode, open, range, today }: Readonly<{ kind: WindowK
           </label>
         ))}
       </fieldset>
-      <button type="submit" className={`${buttonClass("secondary")} self-start`}>
+      <SubmitButton className={`${buttonClass("secondary")} self-start`} pendingLabel={t.saving}>
         {t.saveMode}
-      </button>
+      </SubmitButton>
     </form>
+  );
+}
+
+/** Resumo no topo, com âncoras: no celular a página é longa, e o estado de tudo cabe numa olhada. */
+function Summary({ view, windows, notes }: Readonly<{ view: ReturnType<typeof cyclesView>; windows: WindowsAdmin | null; notes: Record<WindowKind, string> }>) {
+  const name = (template: string, cycle: Cycle) => fill(template, { number: String(cycle.number) });
+  const item = (href: string, text: string) => (
+    <li>
+      <a href={href} className={`${textLinkClass()} inline-flex min-h-11 items-center`}>
+        {text}
+      </a>
+    </li>
+  );
+  return (
+    <nav aria-labelledby="summary-title" className={`${cardClass()} flex flex-col gap-2`} data-testid="cycles-summary">
+      <h2 id="summary-title" className="text-xl font-bold">
+        {t.summaryTitle}
+      </h2>
+      <ul className="flex flex-col text-lg">
+        {item("#running-title", view.running ? name(t.summaryRunning, view.running) : t.summaryNoRunning)}
+        {item("#planned-title", view.planned ? name(t.summaryPlanned, view.planned) : t.summaryNoPlanned)}
+        {view.lastClosed && item("#closed-title", name(t.summaryLastClosed, view.lastClosed))}
+        {windows &&
+          (["swap", "registration"] as const).map((kind) => (
+            <li key={kind}>
+              <a href={`#window-${kind}-title`} className={`${textLinkClass()} inline-flex min-h-11 items-center`}>
+                {`${t[kind].title}: ${windows[kind].open ? t[kind].stateOpen : t[kind].stateClosed} ${notes[kind]}`.trim()}
+              </a>
+            </li>
+          ))}
+      </ul>
+    </nav>
   );
 }
 
@@ -176,12 +211,21 @@ export default async function CyclesPage({ searchParams }: Readonly<{ searchPara
   const reference = [view.planned, view.running].find((c) => c?.plannedStart)?.plannedStart ?? null;
   const auto = reference ? autoWindowDates(reference) : null;
   const today = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date());
+  const ranges: Record<WindowKind, Range | null> = {
+    swap: auto && { from: auto.swapFrom, to: auto.swapTo },
+    registration: auto && reference !== null ? { from: auto.registrationFrom, to: reference } : null,
+  };
+  // No resumo, o modo manual é só uma marca; a explicação de como voltar fica no cartão da janela.
+  const summaryNote = (kind: WindowKind) =>
+    !windows ? "" : windows[kind].mode === "auto" ? windowNote("auto", windows[kind].open, ranges[kind], today) : t.summaryManual;
+  const notes = { swap: summaryNote("swap"), registration: summaryNote("registration") };
   const done = query.ok ? lookupOwn(t.done, query.ok) : undefined;
   const error = query.erro ? (lookupOwn(t.errors, query.erro) ?? t.errors.failed) : undefined;
   return (
     <PageShell width="form">
       <h1 className="text-3xl font-bold sm:text-4xl">{t.title}</h1>
       <p className="max-w-prose text-lg text-ink-muted">{t.intro}</p>
+      <Summary view={view} windows={windows} notes={notes} />
       {error && (
         <p role="alert" className={noticeClass("error")}>
           {error}
@@ -227,9 +271,9 @@ export default async function CyclesPage({ searchParams }: Readonly<{ searchPara
           <form action={createCycleAction} className={`${cardClass()} flex flex-col gap-4`} data-testid="cycle-create">
             <p className="text-lg">{t.plannedNone}</p>
             <DatesFields cycle={null} idPrefix="new" />
-            <button type="submit" className={`${buttonClass("primary", "lg")} self-start`}>
+            <SubmitButton className={`${buttonClass("primary", "lg")} self-start`} pendingLabel={t.saving}>
               {t.createButton}
-            </button>
+            </SubmitButton>
           </form>
         )}
       </section>
@@ -257,8 +301,8 @@ export default async function CyclesPage({ searchParams }: Readonly<{ searchPara
             {t.windowsTitle}
           </h2>
           <p className="max-w-prose text-lg text-ink-muted">{t.windowsIntro}</p>
-          <WindowCard kind="swap" mode={windows.swap.mode} open={windows.swap.open} range={auto && { from: auto.swapFrom, to: auto.swapTo }} today={today} />
-          <WindowCard kind="registration" mode={windows.registration.mode} open={windows.registration.open} range={auto && reference !== null ? { from: auto.registrationFrom, to: reference } : null} today={today} />
+          <WindowCard kind="swap" mode={windows.swap.mode} open={windows.swap.open} range={ranges.swap} today={today} />
+          <WindowCard kind="registration" mode={windows.registration.mode} open={windows.registration.open} range={ranges.registration} today={today} />
         </section>
       )}
 
