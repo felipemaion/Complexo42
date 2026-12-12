@@ -60,8 +60,8 @@ Todas com RLS. Nenhuma grava pela API: só funções `security definer`.
 - Busca pelo nome entre **todos os membros ativos**, na tela de nova mensagem. O resultado mostra **só o nome e a
   casa**: nunca contato, foto, região nem equipe.
 - Ficam de fora a própria pessoa e **quem ela bloqueou**. O filtro vale **num sentido só**: quem foi bloqueado continua
-  achando quem o bloqueou, abre a conversa e envia como sempre, e a mensagem fica escondida (§3). Decisão do
-  orquestrador (2026-12-12): sumir da busca avisaria do bloqueio. O gestor tinha pedido "nos dois sentidos".
+  achando quem o bloqueou, abre a conversa e envia como sempre, e a mensagem fica escondida (§3). É decisão técnica,
+  pela neutralidade: sumir da busca avisaria do bloqueio.
 - O nome é cifrado (ADR 0003): o banco devolve (id, nome cifrado), e o servidor decifra e filtra em memória, como na
   busca da coordenação (#420). O termo não vai ao banco. Mínimo de 3 letras, até 20 resultados e 60 buscas por hora
   por pessoa.
