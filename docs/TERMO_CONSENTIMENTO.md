@@ -62,7 +62,7 @@ missões e o desempenho de cada um. Não vendemos nem cedemos seus dados a ningu
 - **Sua equipe e sua casa** veem seu contato **só se você autorizar**, em "Quem vê meu
   contato". Você pode mudar isso quando quiser.
 - **Todos os membros logados** veem o seu **perfil público**: nome [decidir], casa, **medalha da casa e medalha do totem**, as medalhas que você escolher mostrar, suas habilidades e sua foto. Seu contato (WhatsApp, e-mail, redes) só aparece para quem você autorizar. Quem não é membro não vê nada.
-- **As avaliações** e as **notas** das medalhas são internas: não aparecem para os colegas. As notas do questionário por dimensão ficam só com a coordenação nacional e quem ela delegar.
+- **As avaliações** e as **notas** das medalhas são internas: não aparecem para os colegas. As notas do questionário por dimensão ficam só com a coordenação nacional e quem ela delegar. Elas também entram, sem o seu nome, na média arredondada da casa, mostrada a quem compara as casas (só quando a casa tem membros suficientes).
 - **A descrição de uma medalha** que você recebe é pública para os membros: quem concede escreve como você a ganhou, e a tela avisa disso.
 - **Ninguém de fora** da organização tem acesso.
 - **[decidir]** A coordenação pode gerar listas das pessoas da sua região para organizar as
