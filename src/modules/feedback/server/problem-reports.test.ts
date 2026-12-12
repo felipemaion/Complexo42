@@ -6,7 +6,7 @@ const deps = { log, decrypt: async () => "Pessoa Fictícia" };
 const report = { route: "/inicio", message: "texto que não pode ir para o log" };
 const id = "0b6f2d4e-3c1a-4f8e-9d2b-7a5c6e1f0a93";
 
-function client(answer: { data?: unknown; error?: { code: string } | null }): FeedbackClient {
+function client(answer: { data?: unknown; error?: { code: string; details?: string } | null }): FeedbackClient {
   const result = Promise.resolve({ data: answer.data ?? null, error: answer.error ?? null });
   return {
     from: () => ({ insert: () => result, update: () => ({ eq: () => ({ select: () => result }) }) }),
@@ -16,10 +16,16 @@ function client(answer: { data?: unknown; error?: { code: string } | null }): Fe
 
 describe("relatos de problema no servidor", () => {
   it("envio: confirma, traduz o limite e registra só o código do erro", async () => {
-    expect(await sendProblemReport(client({}), report, deps)).toBe("done");
-    expect(await sendProblemReport(client({ error: { code: "54000" } }), report, deps)).toBe("rate_limited");
-    expect(await sendProblemReport(client({ error: { code: "42501" } }), report, deps)).toBe("failed");
+    expect(await sendProblemReport(client({}), report, deps)).toEqual({ status: "done" });
+    expect(await sendProblemReport(client({ error: { code: "54000", details: "10" } }), report, deps)).toEqual({ status: "rate_limited", retryInMinutes: 10 });
+    expect(await sendProblemReport(client({ error: { code: "42501" } }), report, deps)).toEqual({ status: "failed" });
     expect(JSON.stringify(log.error.mock.calls)).not.toContain("texto que não pode");
+  });
+
+  it("limite sem os minutos (ou com lixo no campo): não inventa", async () => {
+    for (const details of [undefined, "", "0", "61", "dez"]) {
+      expect(await sendProblemReport(client({ error: { code: "54000", details } }), report, deps)).toEqual({ status: "rate_limited" });
+    }
   });
 
   it("a triagem falha fechada", async () => {

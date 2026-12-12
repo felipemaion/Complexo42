@@ -3,7 +3,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(20);
+select plan(22);
 
 create temp table people (name text primary key, id uuid not null unique);
 insert into people values
@@ -46,6 +46,22 @@ select is(public.can_read_problem_reports(), false, 'membro não é da triagem')
 
 select lives_ok($$ insert into public.problem_reports (route, message) select '/inicio', 'n' || g from generate_series(2, 5) as g $$, 'até 5 por hora');
 select throws_ok($$ insert into public.problem_reports (route, message) values ('/inicio', 'seis') $$, '54000', null, 'o 6º na mesma hora → limite');
+
+-- A recusa diz em quantos minutos o envio mais antigo da hora sai da conta (DETAIL).
+create function pg_temp.retry_detail() returns text language plpgsql as $$
+declare detail text;
+begin
+  insert into public.problem_reports (route, message) values ('/inicio', 'sete');
+  return 'aceito';
+exception when program_limit_exceeded then
+  get stacked diagnostics detail = pg_exception_detail;
+  return detail;
+end $$;
+select is(pg_temp.retry_detail(), '60', 'envios de agora: 60 minutos');
+reset role;
+update public.problem_reports set created_at = now() - interval '50 minutes' where message = 'um';
+select pg_temp.act_as('ana');
+select is(pg_temp.retry_detail(), '10', 'o mais antigo tem 50 minutos: faltam 10');
 
 select pg_temp.act_as('wait');
 select throws_ok($$ insert into public.problem_reports (route, message) values ('/espera', 'x') $$, '42501', null, 'sem acesso liberado → negado');
