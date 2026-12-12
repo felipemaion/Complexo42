@@ -1,31 +1,44 @@
 import { describe, expect, it } from "vitest";
 import { buildNewsFeed, safeNewsLink } from "./news-feed";
 
-// Monta o que a área de novidades mostra (#307): o cartão da janela de transferência vem do estado da janela (sem
-// duplicar estado) e fica no topo enquanto ela estiver aberta; depois, as novidades publicadas, no máximo 5.
+// A área única de novidades (ADR 0022): primeiro os avisos derivados do estado (a atividade da Nacional por entregar,
+// a troca de equipe, a troca de casa), cada um some quando o estado muda; depois, as publicadas ainda não lidas, no
+// máximo 5. Sem duplicar estado: tudo vem das leituras que já existem.
 const item = (n: number, link: string | null = null) => ({ id: `id-${n}`, title: `T${n}`, body: `B${n}`, link, publishedAt: "2026-11-28T10:00:00Z" });
+const none = { national: [], teamSwap: null, windowOpen: false, items: [] } as const;
+const activity = { id: "a1", title: "Relatório do mês", dueOn: "2026-12-20" };
 
 describe("buildNewsFeed", () => {
-  it("janela fechada e nada publicado: vazio (a área some)", () => {
-    expect(buildNewsFeed({ windowOpen: false, items: [] })).toEqual([]);
+  it("nada derivado e nada publicado: vazio (a área some)", () => {
+    expect(buildNewsFeed(none)).toEqual([]);
   });
 
-  it("janela aberta: o cartão dela vem primeiro, antes das publicadas", () => {
-    const feed = buildNewsFeed({ windowOpen: true, items: [item(1)] });
-    expect(feed.map((entry) => entry.kind)).toEqual(["house_window", "news"]);
+  it("a ordem é fixa: a Nacional, a troca de equipe, a troca de casa e então as publicadas", () => {
+    const feed = buildNewsFeed({ national: [activity], teamSwap: "open", windowOpen: true, items: [item(1)] });
+    expect(feed.map((entry) => entry.kind)).toEqual(["national", "team_swap", "house_window", "news"]);
+    expect(feed[0]).toEqual({ kind: "national", activities: [activity] });
+    expect(feed[1]).toEqual({ kind: "team_swap", state: "open" });
   });
 
-  it("janela fechada: só as publicadas", () => {
-    expect(buildNewsFeed({ windowOpen: false, items: [item(1), item(2)] }).map((entry) => entry.kind)).toEqual(["news", "news"]);
+  it("a leitura das atividades falhou: o aviso da Nacional fica, sem lista (a tela avisa a falha em vez de sumir)", () => {
+    expect(buildNewsFeed({ ...none, national: null })).toEqual([{ kind: "national", activities: null }]);
+  });
+
+  it("o pedido de troca de equipe aguardando vira o aviso de pedido", () => {
+    expect(buildNewsFeed({ ...none, teamSwap: "pending" })).toEqual([{ kind: "team_swap", state: "pending" }]);
+  });
+
+  it("janela de casa aberta sozinha: só o aviso dela", () => {
+    expect(buildNewsFeed({ ...none, windowOpen: true }).map((entry) => entry.kind)).toEqual(["house_window"]);
   });
 
   it("no máximo 5 publicadas", () => {
-    const feed = buildNewsFeed({ windowOpen: false, items: [1, 2, 3, 4, 5, 6, 7].map((n) => item(n)) });
+    const feed = buildNewsFeed({ ...none, items: [1, 2, 3, 4, 5, 6, 7].map((n) => item(n)) });
     expect(feed).toHaveLength(5);
   });
 
   it("link que não passa na regra é descartado, o resto da novidade fica", () => {
-    const feed = buildNewsFeed({ windowOpen: false, items: [item(1, "http://exemplo.org"), item(2, "https://exemplo.org/ok")] });
+    const feed = buildNewsFeed({ ...none, items: [item(1, "http://exemplo.org"), item(2, "https://exemplo.org/ok")] });
     expect(feed[0]).toMatchObject({ kind: "news", link: null, title: "T1" });
     expect(feed[1]).toMatchObject({ kind: "news", link: "https://exemplo.org/ok" });
   });

@@ -2,10 +2,11 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { instance } from "@config/instance";
-import { COORDINATION_PATH, readCoordinationMenu } from "@/modules/access";
-import { readManagedNews, readNewsUnits, sessionHouseClient } from "@/modules/houses";
+import { COORDINATION_PATH } from "@/modules/access";
+import { newsDateBounds, readManagedNews, readNewsUnits } from "@/modules/houses";
 import { requireUserClient } from "@/server/auth/session";
 import { buttonClass, cardClass, fieldClass, noticeClass, PageShell, textLinkClass } from "@/modules/ui";
+import { readNewsAccess } from "./access";
 import { archiveNewsAction, publishNewsAction } from "./actions";
 
 export const metadata: Metadata = { title: instance.news.admin.title };
@@ -17,16 +18,25 @@ function day(iso: string): string {
   return new Date(iso).toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" });
 }
 
-// Publicar e arquivar novidades da página inicial (#307). Quem tem papel de gestor vê a tela; quem não tem recebe 404.
-// Conforto, não segurança (R15): `publish_news` e `archive_news` conferem o escopo no banco. A lista é a do escopo de gestor.
+function houseName(key: string): string {
+  return instance.houses.find((house) => house.id === key)?.name ?? key;
+}
+
+// Publicar e arquivar novidades da página inicial (#307, ADR 0022). Entram o gestor (para a unidade e as de baixo) e o
+// líder de casa (só para a própria casa); os outros recebem 404. Conforto, não segurança (R15): `publish_news` e
+// `archive_news` conferem no banco. A lista é a do que a pessoa pode arquivar (`list_managed_news`).
 export default async function NewsAdminPage({ searchParams }: Readonly<{ searchParams: Promise<{ erro?: string; ok?: string }> }>) {
-  const { user, client } = await requireUserClient();
-  const menu = await readCoordinationMenu(client, user.id);
-  const houseClient = await sessionHouseClient();
-  if (!menu.waitlist || !houseClient) notFound();
+  const access = await readNewsAccess(await requireUserClient());
+  if (!access) notFound();
+  const { user, houseClient, manager, leaderTargets } = access;
   const query = await searchParams;
-  const [units, news] = await Promise.all([readNewsUnits(houseClient, user.id), readManagedNews(houseClient)]);
+  const [units, news] = await Promise.all([manager ? readNewsUnits(houseClient, user.id) : [], readManagedNews(houseClient)]);
   const text = instance.news.admin;
+  const dates = newsDateBounds();
+  const houseOptions = leaderTargets.map((target) => ({
+    value: `${target.unitId}|${target.houseKey}`,
+    label: text.houseOption.replace("{house}", houseName(target.houseKey)).replace("{unit}", target.unitName),
+  }));
   const error = errorKeys.find((key): key is ErrorKey => key === query.erro);
   return (
     <PageShell width="form">
@@ -47,7 +57,7 @@ export default async function NewsAdminPage({ searchParams }: Readonly<{ searchP
           {text.archived}
         </p>
       )}
-      {units.length === 0 ? (
+      {units.length === 0 && houseOptions.length === 0 ? (
         <p className={noticeClass("info")}>{text.unitsEmpty}</p>
       ) : (
         <form action={publishNewsAction} className={cardClass()}>
@@ -56,11 +66,24 @@ export default async function NewsAdminPage({ searchParams }: Readonly<{ searchP
               {text.unitLabel}
             </label>
             <select id="news-unit" name="unidade" required className={fieldClass()}>
-              {units.map((unit) => (
-                <option key={unit.id} value={unit.id}>
-                  {unit.name}
-                </option>
-              ))}
+              {units.length > 0 && (
+                <optgroup label={text.unitGroup}>
+                  {units.map((unit) => (
+                    <option key={unit.id} value={unit.id}>
+                      {unit.name}
+                    </option>
+                  ))}
+                </optgroup>
+              )}
+              {houseOptions.length > 0 && (
+                <optgroup label={text.houseGroup}>
+                  {houseOptions.map((option) => (
+                    <option key={option.value} value={option.value}>
+                      {option.label}
+                    </option>
+                  ))}
+                </optgroup>
+              )}
             </select>
           </div>
           <div className="flex flex-col gap-2">
@@ -85,7 +108,20 @@ export default async function NewsAdminPage({ searchParams }: Readonly<{ searchP
             <label htmlFor="news-expires" className="text-lg font-bold">
               {text.expiresLabel}
             </label>
-            <input id="news-expires" name="validade" type="date" className={fieldClass()} />
+            <input
+              id="news-expires"
+              name="validade"
+              type="date"
+              required
+              min={dates.min}
+              max={dates.max}
+              defaultValue={dates.initial}
+              aria-describedby="news-expires-help"
+              className={fieldClass()}
+            />
+            <p id="news-expires-help" className={noticeClass("info")} data-testid="news-expiry-notice">
+              {manager ? `${text.expiryNotice} ${text.expiryLegacy}` : text.expiryNotice}
+            </p>
           </div>
           <button type="submit" className={buttonClass("primary", "lg")}>
             {text.publishButton}
@@ -104,7 +140,14 @@ export default async function NewsAdminPage({ searchParams }: Readonly<{ searchP
               <li key={item.id} className={cardClass()} data-testid="news-admin-item">
                 <p className="text-lg font-bold">{item.title}</p>
                 <p className="text-base text-ink-muted">
-                  {[item.unitName, day(item.publishedAt), item.expiresAt ? `até ${day(item.expiresAt)}` : null].filter(Boolean).join(" · ")}
+                  {[
+                    item.unitName,
+                    item.houseKey ? text.houseLabel.replace("{house}", houseName(item.houseKey)) : null,
+                    day(item.publishedAt),
+                    item.expiresAt ? text.expiresOn.replace("{date}", day(item.expiresAt)) : null,
+                  ]
+                    .filter(Boolean)
+                    .join(" · ")}
                 </p>
                 <form action={archiveNewsAction}>
                   <input type="hidden" name="id" value={item.id} />

@@ -1,23 +1,21 @@
 "use server";
 // Publicar e arquivar novidades da página inicial (#307). Só composição: sessão (JWT, R14), o formulário conferido
-// e as funções do banco, que decidem quem pode (gestor com escopo, R15) e gravam o audit_log (sem o texto).
+// e as funções do banco, que decidem quem pode (gestor com escopo ou líder da casa, R15) e gravam o audit_log (sem o texto).
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
-import { readCoordinationMenu } from "@/modules/access";
-import { archiveNews, parseNewsForm, publishNews, sessionHouseClient } from "@/modules/houses";
+import { archiveNews, parseNewsForm, publishNews } from "@/modules/houses";
 import { HOME_PATH } from "@/server/auth/routes";
 import { requireUserClient } from "@/server/auth/session";
 import { log } from "@/server/log";
+import { readNewsAccess } from "./access";
 
 const NEWS_ADMIN_PATH = "/coordenacao/novidades";
 
 async function requireManager() {
-  const { user, client } = await requireUserClient();
-  // Conforto, não segurança (R15): o banco recusa quem não é gestor da unidade.
-  const menu = await readCoordinationMenu(client, user.id);
-  const houseClient = await sessionHouseClient();
-  if (!menu.waitlist || !houseClient) redirect(HOME_PATH);
-  return houseClient;
+  // Conforto, não segurança (R15): o banco recusa quem não é gestor da unidade nem líder da casa.
+  const access = await readNewsAccess(await requireUserClient());
+  if (!access) redirect(HOME_PATH);
+  return access.houseClient;
 }
 
 export async function publishNewsAction(formData: FormData): Promise<void> {

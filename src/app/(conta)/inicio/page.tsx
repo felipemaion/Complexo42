@@ -3,7 +3,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { instance } from "@config/instance";
 import { isNationalPending, readMyActivities } from "@/modules/activities";
-import { coordinationViewDeps, NewsSection, OwnHouse, readMemberTotems, readNewsFeed, readOwnHouseCard, sessionHouseClient } from "@/modules/houses";
+import { buildNewsFeed, coordinationViewDeps, OwnHouse, readMemberTotems, readNewsParts, readOwnHouseCard, sessionHouseClient } from "@/modules/houses";
 import { totemName } from "@/modules/questionnaire";
 import { readMyTasks, readMyTeams, teamDigest } from "@/modules/team-work";
 import { log } from "@/server/log";
@@ -11,8 +11,9 @@ import { firstName, loadOwnProfile, needsFullNameNotice, SocialLinkList } from "
 import { PROFILE_PATH } from "@/server/auth/routes";
 import { requireUserClient } from "@/server/auth/session";
 import { buttonClass, cardClass, noticeClass, PageShell } from "@/modules/ui";
-import { NationalCard } from "./national";
 import { readMyTeamSwap } from "@/modules/teams";
+import { ClearReadParam } from "./clear-read-param";
+import { NewsArea } from "./news";
 import { HomeTeams } from "./teams";
 
 export const metadata: Metadata = { title: instance.auth.signedInTitle };
@@ -29,22 +30,24 @@ export default async function SignedInHome({ searchParams }: Props) {
   if (!own) redirect(PROFILE_PATH);
   const params = await searchParams;
   const saved = params.salvo === "1";
+  const readResult = params.lida === "1" ? "ok" : params.lida === "erro" ? "error" : null;
   const text = instance.auth;
   const deps = coordinationViewDeps();
   const houseClient = await sessionHouseClient();
-  // Novidades (#307): as publicadas para o nível da pessoa e o cartão da janela de troca, quando aberta.
-  // A troca de equipe (#607): o aviso da janela aberta ou do pedido aguardando, com o link; sem leitura, nada.
-  const [newsFeed, myTasks, myTeams, myActivities, mySwap] = houseClient
+  // A área única de novidades (#307, ADR 0022): a atividade da Nacional por entregar (#527), a troca de equipe (#607:
+  // a janela aberta ou o pedido aguardando), a troca de casa e as publicadas não lidas. Tudo lido em paralelo.
+  const [newsParts, myTasks, myTeams, myActivities, mySwap] = houseClient
     ? await Promise.all([
-        readNewsFeed(houseClient),
+        readNewsParts(houseClient),
         readMyTasks(houseClient, user.id, { openOnly: true }),
         readMyTeams(houseClient, user.id),
         readMyActivities(houseClient),
         readMyTeamSwap(houseClient),
       ])
-    : [[], null, null, null, null];
+    : [{ items: [], windowOpen: false }, null, null, null, null];
   const swap = mySwap?.ok ? mySwap.swap : null;
   const swapNote = swap?.request?.status === "pending" ? "pending" : swap?.windowOpen && swap.team ? "open" : null;
+  const newsFeed = buildNewsFeed({ ...newsParts, national: myActivities && myActivities.filter(isNationalPending), teamSwap: swapNote });
   // Sem a leitura das tarefas ou das equipes, o bloco avisa a falha em vez de dizer que não há equipe.
   const teams = myTasks && myTeams ? teamDigest(myTeams, myTasks) : null;
   const houseCard = houseClient && await readOwnHouseCard(houseClient, user.id, { crypto: deps.crypto, questionnaire: deps.questionnaire, houseIds: instance.houses.map((house) => house.id) });
@@ -59,7 +62,7 @@ export default async function SignedInHome({ searchParams }: Props) {
         })
     : null;
   const action = buttonClass("secondary", "lg");
-  // Saudação com o primeiro nome (#324); sem nome legível, o título genérico. A área de novidades (#307) vem aqui depois.
+  // Saudação com o primeiro nome (#324); sem nome legível, o título genérico.
   const name = firstName(own.displayName);
   return (
     <PageShell width="content">
@@ -76,10 +79,16 @@ export default async function SignedInHome({ searchParams }: Props) {
           {instance.profile.completeNameNotice}
         </p>
       )}
-      {/* A atividade da Nacional ainda por entregar vem antes de tudo (#527). */}
-      <NationalCard activities={myActivities && myActivities.filter(isNationalPending)} />
-      <HomeTeams teams={teams} swapNote={swapNote} />
-      <NewsSection entries={newsFeed} text={instance.news} />
+      {/* O resultado de "Marcar como lida" fica fora da área: marcar a última faz a área sumir. */}
+      {readResult && (
+        <p role={readResult === "ok" ? "status" : "alert"} className={noticeClass(readResult === "ok" ? "success" : "error")} data-testid="news-read-result">
+          {readResult === "ok" ? instance.news.markedRead : instance.news.markReadFailed}
+        </p>
+      )}
+      {readResult && <ClearReadParam />}
+      {/* A área de novidades vem antes de tudo: a Nacional primeiro (#527), depois a troca de equipe e de casa e as publicadas. */}
+      <NewsArea entries={newsFeed} />
+      <HomeTeams teams={teams} />
       {/* No computador, a casa à esquerda e as ações à direita (#324); no celular, uma coluna. */}
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_22rem] lg:items-start">
         {/* Sem casa lida nem redes, o cartão não abre vazio. */}

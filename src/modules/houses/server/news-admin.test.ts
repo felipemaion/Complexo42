@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vitest";
 import type { HouseClient, HouseQuery } from "../types";
-import { archiveNews, publishNews, readManagedNews, readNewsUnits } from "./news-admin";
+import { archiveNews, publishNews, readHouseLeaderTargets, readManagedNews, readNewsUnits } from "./news-admin";
 
 const U1 = "11111111-1111-4111-8111-111111111111";
 const U2 = "22222222-2222-4222-8222-222222222222";
 const U3 = "33333333-3333-4333-8333-333333333333";
 const ME = "99999999-9999-4999-8999-999999999999";
-const input = { unitId: U1, title: "Encontro", body: "Sábado, 10h.", link: null, expiresAt: null };
+const input = { unitId: U1, title: "Encontro", body: "Sábado, 10h.", link: null, expiresAt: null, houseKey: null };
 
 type Reply = { data?: unknown; error?: unknown };
 function fake(tables: Record<string, Reply> = {}, rpc: Reply = {}) {
@@ -43,7 +43,7 @@ describe("publishNews", () => {
     const f = fake({}, { data: U2 });
     expect(await publishNews(f.client, { ...input, link: "https://exemplo.org/a", expiresAt: "2026-12-05T23:59:59-03:00" })).toEqual({ ok: true, id: U2 });
     expect(f.rpcCalls).toEqual([
-      { fn: "publish_news", args: { p_unit: U1, p_title: "Encontro", p_body: "Sábado, 10h.", p_link: "https://exemplo.org/a", p_expires_at: "2026-12-05T23:59:59-03:00" } },
+      { fn: "publish_news", args: { p_unit: U1, p_title: "Encontro", p_body: "Sábado, 10h.", p_link: "https://exemplo.org/a", p_expires_at: "2026-12-05T23:59:59-03:00", p_house: null } },
     ]);
   });
 
@@ -60,6 +60,36 @@ describe("publishNews", () => {
   ])("erro %s do banco vira %s", async (code, error) => {
     const f = fake({}, { error: { code, message: "segredo do banco" } });
     expect(await publishNews(f.client, input)).toEqual({ ok: false, error });
+  });
+});
+
+describe("publishNews com casa (ADR 0022)", () => {
+  it("manda a casa em p_house", async () => {
+    const f = fake({}, { data: U2 });
+    await publishNews(f.client, { ...input, houseKey: "casa-a" });
+    expect(f.rpcCalls[0]?.args).toMatchObject({ p_unit: U1, p_house: "casa-a" });
+  });
+});
+
+describe("readHouseLeaderTargets (onde o líder de casa publica)", () => {
+  it("lê os próprios papéis de líder de casa vigentes e fica com as unidades ativas", async () => {
+    const f = fake({
+      role_assignments: {
+        data: [
+          { house_key: "casa-a", unit: { id: U1, name: "São Paulo", status: "active" } },
+          { house_key: "casa-b", unit: { id: U2, name: "Velha", status: "archived" } },
+        ],
+      },
+    });
+    expect(await readHouseLeaderTargets(f.client, ME)).toEqual([{ unitId: U1, unitName: "São Paulo", houseKey: "casa-a" }]);
+    expect(f.reads[0]?.filters).toEqual(
+      expect.arrayContaining([["eq", "profile_id", ME], ["eq", "role", "house_coordinator"], ["is", "revoked_at", null]]),
+    );
+  });
+
+  it("falha na leitura ou forma inesperada: lista vazia (falha fechada)", async () => {
+    expect(await readHouseLeaderTargets(fake({ role_assignments: { error: { code: "42501" } } }).client, ME)).toEqual([]);
+    expect(await readHouseLeaderTargets(fake({ role_assignments: { data: [{ x: 1 }] } }).client, ME)).toEqual([]);
   });
 });
 
@@ -118,12 +148,12 @@ describe("readNewsUnits (as unidades onde a pessoa pode publicar)", () => {
 });
 
 describe("readManagedNews (a lista de gestão vem do escopo de gestor, pela função do banco)", () => {
-  const row = { id: U1, unit_id: U2, unit_name: "Equipe 2", title: "T", published_at: "2026-11-28T10:00:00Z", expires_at: null };
+  const row = { id: U1, unit_id: U2, unit_name: "Equipe 2", house_key: "casa-a", title: "T", published_at: "2026-11-28T10:00:00Z", expires_at: "2026-12-12T10:00:00Z" };
 
   it("chama list_managed_news e devolve a unidade com o nome", async () => {
     const f = fake({}, { data: [row] });
     expect(await readManagedNews(f.client)).toEqual([
-      { id: U1, unitId: U2, unitName: "Equipe 2", title: "T", publishedAt: "2026-11-28T10:00:00Z", expiresAt: null },
+      { id: U1, unitId: U2, unitName: "Equipe 2", houseKey: "casa-a", title: "T", publishedAt: "2026-11-28T10:00:00Z", expiresAt: "2026-12-12T10:00:00Z" },
     ]);
     expect(f.rpcCalls).toEqual([{ fn: "list_managed_news", args: {} }]);
     expect(f.reads).toEqual([]);

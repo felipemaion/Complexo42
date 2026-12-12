@@ -2,6 +2,7 @@
 // título e rota. Só conforto (R15): quem decide o que a tela faz continua sendo o banco.
 import { describe, expect, it } from "vitest";
 import { coordinationScopes, type CoordinationScopeInput, type RoleAssignmentRow } from "./coordination-scopes";
+import { screenCommands } from "./coordination-screens";
 
 const labels = {
   national: "Coordenação nacional",
@@ -169,5 +170,17 @@ describe("coordinationScopes", () => {
       ],
     });
     expect(scopes).toEqual([]);
+  });
+
+  it("líder de casa com uma unidade ativa e outra inativa: o comando de novidades só aparece na tela da ativa (a mesma regra da página)", () => {
+    const scopes = scopesOf({
+      assignments: [
+        assignment("r8", "house_coordinator", sp, { houseKey: "casa-b" }),
+        assignment("r9", "house_coordinator", { ...regionA, isArchived: true }, { houseKey: "casa-b" }),
+      ],
+    });
+    expect(scopes.map((scope) => scope.unitId)).toEqual(["u-sp"]);
+    const withNews = scopes.filter((scope) => screenCommands(scope, { questionnaireNational: false }).includes("news"));
+    expect(withNews.map((scope) => scope.unitId)).toEqual(["u-sp"]);
   });
 });

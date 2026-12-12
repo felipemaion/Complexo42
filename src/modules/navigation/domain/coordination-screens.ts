@@ -65,9 +65,10 @@ const MANAGER: ReadonlySet<CoordinationCommand> = new Set(["waitlist", "memberBl
 const MONITOR: ReadonlySet<CoordinationCommand> = new Set(["memberMap", "teams", "badges"]);
 /**
  * O coordenador de casa (#540, PR 7b): a busca por habilidade e coorte, que o banco recorta à casa no território
- * (`search_people_by_skills`, `academy_cohort_candidates`), e a lista dos membros (`house_members_in`). O resto o banco recusa.
+ * (`search_people_by_skills`, `academy_cohort_candidates`), a lista dos membros (`house_members_in`) e as novidades da
+ * própria casa (ADR 0022, `publish_news` com `p_house`). O resto o banco recusa.
  */
-const HOUSE: ReadonlySet<CoordinationCommand> = new Set(["peopleSearch", "houseMembers", "activities"]);
+const HOUSE: ReadonlySet<CoordinationCommand> = new Set(["news", "peopleSearch", "houseMembers", "activities"]);
 /** Só a nacional: coordenação estadual (#541), lista de autorizados, participação no programa e habilidades. */
 const NATIONAL_ONLY: ReadonlySet<CoordinationCommand> = new Set(["states", "allowlist", "academy", "skillsQueue", "skillsCatalog"]);
 /** Questionário (ADR 0014): resultados e fila para a nacional ou um delegado; delegar e a janela, só a nacional. */

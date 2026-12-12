@@ -1,9 +1,25 @@
-// O que a área de novidades da página inicial mostra (#307): o cartão da janela de transferência, derivado do estado da
-// própria janela (sem duplicar estado: some quando ela fecha), e as novidades publicadas, as mais novas primeiro.
+// O que a área única de novidades da página inicial mostra (#307, ADR 0022). Primeiro, os avisos derivados do estado,
+// sem duplicar estado (cada um some quando o estado muda): a atividade da Nacional por entregar, a troca de equipe e a
+// troca de casa. Depois, as novidades publicadas que a pessoa ainda não marcou como lidas, as mais novas primeiro.
 // Função pura: o que vem do banco entra tipado; o link passa de novo pela regra antes de virar `href`.
 
 export type NewsItem = { id: string; title: string; body: string; link: string | null; publishedAt: string };
-export type NewsEntry = ({ kind: "news" } & NewsItem) | { kind: "house_window" };
+/** A atividade da Nacional ainda por entregar (#527), só o que o aviso mostra. */
+export type NationalPending = { id: string; title: string; dueOn: string };
+export type TeamSwapNotice = "open" | "pending";
+export type NewsEntry =
+  | { kind: "national"; activities: readonly NationalPending[] | null }
+  | { kind: "team_swap"; state: TeamSwapNotice }
+  | { kind: "house_window" }
+  | ({ kind: "news" } & NewsItem);
+
+type FeedInput = {
+  /** As da Nacional por entregar; `null` se a leitura falhou (o aviso diz a falha em vez de sumir). */
+  national: readonly NationalPending[] | null;
+  teamSwap: TeamSwapNotice | null;
+  windowOpen: boolean;
+  items: readonly NewsItem[];
+};
 
 /** O teto de novidades publicadas na página inicial. */
 export const newsFeedLimit = 5;
@@ -16,7 +32,12 @@ export function safeNewsLink(link: string | null): string | null {
   return link !== null && link.length <= 300 && LINK.test(link) ? link : null;
 }
 
-export function buildNewsFeed({ windowOpen, items }: { windowOpen: boolean; items: readonly NewsItem[] }): NewsEntry[] {
+export function buildNewsFeed({ national, teamSwap, windowOpen, items }: FeedInput): NewsEntry[] {
+  const derived: NewsEntry[] = [
+    ...(national === null || national.length > 0 ? [{ kind: "national" as const, activities: national }] : []),
+    ...(teamSwap ? [{ kind: "team_swap" as const, state: teamSwap }] : []),
+    ...(windowOpen ? [{ kind: "house_window" as const }] : []),
+  ];
   const published = items.slice(0, newsFeedLimit).map((item): NewsEntry => ({ kind: "news", ...item, link: safeNewsLink(item.link) }));
-  return windowOpen ? [{ kind: "house_window" }, ...published] : published;
+  return [...derived, ...published];
 }

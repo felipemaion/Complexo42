@@ -253,9 +253,11 @@ const valid = {
   cycles: { menuLink: "x", title: "x", intro: "x", cycleName: "x", runningTitle: "x", runningNone: "x", startedOn: "x", plannedTitle: "x", plannedNone: "x", lastClosedTitle: "x", closedOn: "x", datesLegend: "x", startLabel: "x", endLabel: "x", noDates: "x", datesBoth: "x", datesStart: "x", datesEnd: "x", saveDates: "x", createButton: "x", startButton: "x", startBlocked: "x", closeButton: "x", reopenButton: "x", reopenHint: "x", reopenBlocked: "x", saving: "x", loading: "x", summaryTitle: "x", summaryRunning: "x", summaryNoRunning: "x", summaryPlanned: "x", summaryNoPlanned: "x", summaryLastClosed: "x", summaryManual: "x", startExplain: "x", closeExplain: "x", closeConfirm: "x", reopenConfirm: "x", cancel: "x", untilDate: "x", opensOn: "x", forcedNote: "x", noDatesNote: "x", windowsTitle: "x", windowsIntro: "x", registration: { title: "x", rule: "x", datesRange: "x", stateOpen: "x", stateClosed: "x", modes: { auto: "x", open: "x", closed: "x" } }, swap: { title: "x", rule: "x", datesRange: "x", stateOpen: "x", stateClosed: "x", modes: { auto: "x", open: "x", closed: "x" } }, modeLegend: "x", saveMode: "x", done: { created: "x", started: "x", closed: "x", reopened: "x", dates: "x", window: "x" }, errors: { invalid: "x", forbidden: "x", planned_exists: "x", running_exists: "x", wrong_state: "x", failed: "x" } },
   news: {
     title: "t", windowOpenTitle: "t", windowOpenBody: "t", windowOpenLink: "t", linkLabel: "t",
+    publishedOn: "t", markRead: "t", markReadSaving: "t", markedRead: "t", markReadFailed: "t",
     admin: {
-      menuLink: "t", title: "t", intro: "t", unitLabel: "t", titleLabel: "t", bodyLabel: "t", linkLabel: "t", expiresLabel: "t",
-      publishButton: "t", published: "t", listTitle: "t", empty: "t", unitsEmpty: "t", archiveButton: "t", archived: "t",
+      menuLink: "t", title: "t", intro: "t", unitLabel: "t", unitGroup: "t", houseGroup: "t", houseOption: "t", titleLabel: "t",
+      bodyLabel: "t", linkLabel: "t", expiresLabel: "t", expiryNotice: "t", expiryLegacy: "t",
+      publishButton: "t", published: "t", listTitle: "t", houseLabel: "t", expiresOn: "t", empty: "t", unitsEmpty: "t", archiveButton: "t", archived: "t",
       errors: { invalid: "t", forbidden: "t", failed: "t" }, backLink: "t",
     },
   },
