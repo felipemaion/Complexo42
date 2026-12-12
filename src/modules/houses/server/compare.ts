@@ -3,9 +3,9 @@
 // (texto e intensidade) e, com membros suficientes, as médias dos eixos da casa, arredondadas (sem o número de membros). Nada
 // do totem.
 //
-// As respostas NÃO vêm do navegador: o servidor as sela num token cifrado para a pessoa ao pontuar o questionário (elas não
-// são guardadas em lugar nenhum, ADR 0014) e a comparação só abre esse token. Assim ninguém varre a chave com respostas
-// fabricadas.
+// As respostas NÃO vêm do navegador: o servidor as sela num token cifrado para a pessoa (ao pontuar o questionário ou, na
+// troca de casa, ao ler a última resposta guardada, #256) e a comparação só abre esse token. Assim ninguém varre a chave com
+// respostas fabricadas.
 import "server-only";
 import { z } from "zod";
 import { axisExpectations, houseExpectations, type Answer, type QuestionnaireConfig } from "@/modules/questionnaire";

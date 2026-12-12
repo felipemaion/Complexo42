@@ -118,7 +118,8 @@ Ao fim de um ciclo, o porta-voz e o coordenador podem **avaliar** quem trabalhou
 
 - **Testes de personalidade** (Big Five, MBTI): exigem licença e devolutiva profissional.
   A triagem continua humana: a pessoa diz o que quer fazer, e a coordenação conversa e
-  observa. Pode entrar depois um questionário próprio da Academia [?].
+  observa. O questionário das casas (ADR 0014) veio depois e só sugere uma casa; a origem, a
+  licença e a base do instrumento estão em aberto na #394.
 - **Formação de porta-vozes** (níveis, metas de seguidores, criação de redes): é outro
   módulo, para depois do piloto.
 - **Importar bases existentes:** cada pessoa se cadastra do zero.

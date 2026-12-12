@@ -477,7 +477,7 @@ erDiagram
         uuid profile_id PK, FK
         text term_version FK
         text house_key FK "casa sugerida"
-        text totem_enc "cifrado, interno"
+        text totem_enc "cifrado; o código é visto pelos membros"
         text scores_enc "cifrado, notas"
         text answers_enc "cifrado, últimas respostas; sem leitura pela API"
         text totem_state

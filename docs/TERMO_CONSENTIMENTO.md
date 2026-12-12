@@ -37,7 +37,8 @@ missões e o desempenho de cada um. Não vendemos nem cedemos seus dados a ningu
 | Município, distrito e bairro (opcional) | Para organizar as equipes por região |
 | Redes sociais (opcional) | Para mostrar seu trabalho, se você quiser |
 | Habilidades e formação | Para encontrar quem pode ajudar em cada atividade |
-| Casa sugerida pelo questionário | Para indicar sua casa de formação. **As suas respostas não ficam guardadas** |
+| Casa sugerida, medalha do totem e notas do questionário | Para indicar sua casa de formação |
+| Suas respostas do questionário | Guardamos só a última, cifrada, para você comparar as casas e trocar de casa. A coordenação não vê as respostas guardadas |
 | Missões, pontos, medalhas e avaliações | Para acompanhar sua participação |
 
 **Não pedimos:** CPF, RG, endereço completo, data de nascimento nem foto de documento.
@@ -49,6 +50,8 @@ missões e o desempenho de cada um. Não vendemos nem cedemos seus dados a ningu
   cada clique fica registrado.
 - **Sua equipe e sua casa** veem seu contato **só se você autorizar**, em "Quem vê meu
   contato". Você pode mudar isso quando quiser.
+- **Todos os membros logados** veem a sua medalha do totem. As notas do questionário, só a
+  coordenação nacional e quem ela autorizar.
 - **As avaliações** são internas: não aparecem para os colegas.
 - **Ninguém de fora** da organização tem acesso.
 - **[decidir]** A coordenação pode gerar listas das pessoas da sua região para organizar as
@@ -108,8 +111,8 @@ dos responsáveis, art. 14]**
    a caixa de aceite própria, sem vir marcada.
 2. **Base legal:** consentimento (art. 7º, I). Avaliar se alguma finalidade, como as listas
    da coordenação, cabe melhor em outra base.
-3. **Questionário das casas:** o termo próprio do questionário (#91) é separado. Só a casa
-   sugerida, o totem e as notas por dimensão (cifrados) são guardados; as respostas não são guardadas (a chave sem empate, #211, não gera
-   pedido de análise; pedidos antigos seguem o prazo do ADR 0014). O texto do termo precisa dizer isso.
+3. **Questionário das casas:** o termo próprio do questionário (#91) é separado. Guardam-se a casa
+   sugerida e, cifrados, o totem, as notas por dimensão e a última resposta (#256). O termo próprio
+   precisa dizer isso. **[jurídico: notas e respostas são dado sensível (art. 11)?]**
 4. **Exportação de listas pela coordenação:** o item **[decidir]** está no texto para não
    ser preciso pedir novo aceite depois. Se não for usado, remova antes do `v1`.
