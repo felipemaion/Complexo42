@@ -6,7 +6,7 @@ create extension if not exists pgtap with schema extensions;
 -- A trava do banco (mensagens_desligadas.test.sql) é ligada só nesta transação.
 create or replace function app.messages_enabled() returns boolean language sql stable set search_path = '' as 'select true';
 
-select plan(49);
+select plan(52);
 
 create function pg_temp.add_unit(p_type text, p_parent text, p_slug text, p_state char(2) default null) returns void language sql as $$
   insert into public.units (type_id, parent_id, slug, name, state_code, path)
@@ -72,8 +72,8 @@ create function pg_temp.open(p_name text, p_about text) returns text language pl
 declare result text; target uuid := (select id from report_ids where about = p_about);
 begin
   perform pg_temp.act_as(p_name);
-  select string_agg(right(o.message_id::text, 2) || case when o.body_enc is null then '-' else '' end, ',' order by o.created_at, o.message_id)
-  into result from public.open_reported_conversation(target, 'harassment') as o;
+  select string_agg(right(o.item ->> 0, 2) || case when o.item ->> 2 is null then '-' else '' end, ',' order by o.position)
+  into result from jsonb_array_elements(public.open_reported_conversation(target, 'harassment') -> 'messages') with ordinality as o (item, position);
   perform set_config('role', 'postgres', true);
   return result;
 exception when others then
@@ -214,6 +214,24 @@ select is((select count(*)::int from public.messages where id = pg_temp.msg(1)),
 update public.message_reports set resolved_at = now() - interval '181 days';
 select app.purge_expired_messages();
 select is((select count(*)::int from public.message_reports), 0, 'a denúncia fechada some depois de 180 dias');
+
+-- ---------------------------------------------------------------- a conversa inteira, sem o corte de 1000 da API
+select pg_temp.send('rb', 'caio', 20, interval '2 hours');
+insert into public.messages (id, conversation_id, sender_id, body_enc, created_at)
+select gen_random_uuid(), m.conversation_id, m.sender_id, m.body_enc, now() - interval '1 hour' + make_interval(secs => n)
+from public.messages as m cross join generate_series(1, 1100) as n where m.id = pg_temp.msg(20);
+select pg_temp.act_as('caio');
+select public.report_message(pg_temp.msg(20), 'spam');
+reset role;
+insert into report_ids values ('20', pg_temp.report(20));
+create temp table opened (result jsonb);
+grant insert, select on opened to authenticated;
+select pg_temp.act_as('nat');
+insert into opened select public.open_reported_conversation((select id from report_ids where about = '20'), 'spam');
+reset role;
+select is((select jsonb_array_length(result -> 'messages') from opened), 1101, 'vem tudo num valor só, além de 1000');
+select is((select result ->> 'about' from opened), pg_temp.msg(20)::text, 'com a mensagem denunciada apontada');
+select is((select result -> 'messages' -> 0 ->> 1 from opened), pg_temp.person('rb')::text, 'e quem mandou cada uma');
 
 select * from finish();
 rollback;
