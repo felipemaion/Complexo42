@@ -63,10 +63,12 @@ Todas com RLS. Nenhuma grava pela API: só funções `security definer`.
   achando quem o bloqueou, abre a conversa e envia como sempre, e a mensagem fica escondida (§3). É decisão técnica,
   pela neutralidade: sumir da busca avisaria do bloqueio.
 - O nome é cifrado (ADR 0003): o banco devolve (id, nome cifrado), e o servidor decifra e filtra em memória, como na
-  busca da coordenação (#420). O termo não vai ao banco. Mínimo de 3 letras, até 20 resultados e 60 buscas por hora
-  por pessoa.
+  busca da coordenação (#420). O termo não vai ao banco. Mínimo de 4 letras, até 20 resultados e, por pessoa, 60
+  buscas por hora e 200 por dia.
 - `message_recipients` só responde ao servidor do app, com assinatura (o mecanismo do questionário,
-  `app.server_secrets`). Sem isso, qualquer membro listaria pela API os ids de todos os membros.
+  `app.server_secrets`). Ela cobre o rótulo de finalidade `message_recipients`, o `auth.uid()` de quem busca e
+  `emitido_em` (vale 5 minutos), e **nunca sai do servidor**. Sem isso, qualquer membro listaria pela API os ids de
+  todos os membros.
 - **Custo:** ~0,6 s por busca com 50 mil membros (ADR 0003), e aqui quem busca é qualquer membro. Medir na parte 2 e
   reavaliar antes de 100 mil.
 
@@ -136,8 +138,8 @@ Todas com RLS. Nenhuma grava pela API: só funções `security definer`.
 
 - **Duas entradas, o mesmo tratamento:**
   - **denunciar uma mensagem** (`report_message`): quem a recebeu, inclusive uma já apagada para os dois;
-  - **bloquear e denunciar** (`report_conversation`): a conversa até aquele momento. Só aparece a quem recebeu alguma
-    mensagem da pessoa.
+  - **bloquear e denunciar** (`report_conversation`): a conversa até aquele momento. Só para quem recebeu alguma
+    mensagem da pessoa: a própria função confere, não só a tela.
 - **Motivo:** opcional, de lista fechada (assédio, ameaça, spam, outro), **sem texto livre**. A prova é a própria
   conversa; um campo livre levaria a `problem_reports`, que não é cifrado, dado de terceiros e trechos copiados das
   mensagens.
@@ -172,9 +174,12 @@ Todas com RLS. Nenhuma grava pela API: só funções `security definer`.
 - **Excluir a conta:**
   - as mensagens que a pessoa mandou **ficam** na caixa do outro, de "Conta excluída", sem nome, até o prazo; as que
     ela recebeu ficam na caixa de quem as mandou;
-  - `sender_id`, `peer_id`, `started_by`, `reporter_id`, `reported_id` e `resolved_by` viram nulos;
+  - `sender_id`, `peer_id`, `started_by`, `reporter_id`, `reported_id` e `resolved_by` viram nulos
+    (`problem_report_id` é `on delete set null`);
   - a caixa dela, os bloqueios e as marcas somem (cascata);
   - a denúncia aberta continua, com a prova, até ser resolvida ou o teto;
+  - se quem exclui é quem denunciou, o relato dela em `problem_reports` some da fila do `tech_admin` (cascata) e
+    `problem_report_id` vira nulo; a denúncia continua, e só a nacional a lê;
   - não dá para escrever para "Conta excluída".
 
 ### 11. "Baixar meus dados"
@@ -212,7 +217,7 @@ Um sistema de aviso só (ADR 0022):
 /mensagens/nova                             +--------------------------------+
 +--------------------------------+
 | Para quem?                     |          Opções da conversa
-| [ Nome (3 letras)  ] [Buscar]  |          +--------------------------+
+| [ Nome (4 letras)  ] [Buscar]  |          +--------------------------+
 |--------------------------------|          | Ver perfil               |
 | Ana Exemplo                    |          | Apagar conversa (só eu)  |
 | Casa Exemplo                   |          | Bloquear esta pessoa     |
@@ -277,7 +282,8 @@ O texto entra junto das telas (`config/consent.ts` e `docs/TERMO_CONSENTIMENTO.m
 5. Escondida por bloqueio não conta em "os dois apagaram".
 6. "Bloquear e denunciar" produz para quem foi bloqueado **exatamente o mesmo efeito visível** que o bloqueio simples:
    as mesmas linhas, respostas, fila de relatos, auditoria e exportação, inclusive se ele for `tech_admin` ou
-   coordenação.
+   coordenação. O contador da fila do `tech_admin` (#637) usa o mesmo filtro que esconde a denúncia de quem é alvo
+   dela.
 
 ## Entrega em partes
 
