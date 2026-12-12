@@ -640,6 +640,8 @@ export const instanceConfigSchema = z.strictObject({
    * delegações. `{name}`, `{count}`, `{first}`, `{second}` e `{code}` são trocados na tela.
    */
   questionnaireCoordination: z.strictObject({
+    /** Cabeçalho da coluna dos botões nas tabelas de casas, só para leitor de tela. */
+    columnActions: text,
     linkResults: text,
     linkQueue: text,
     linkDelegations: text,
