@@ -14,6 +14,7 @@ import { readFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 import { readConsentVersion } from "./seed-fake-profiles.mjs";
 import {
+  activitiesSql,
   assertLocalTarget,
   batchRanges,
   buildBatchSql,
@@ -79,9 +80,10 @@ async function main() {
     console.log(`seed-volume: ${to}/${args.count} (${Math.round((Date.now() - started) / 1000)} s)`);
   }
   psql(args.db, { input: teamWorkSql() });
+  psql(args.db, { input: activitiesSql() });
   console.log(`seed-volume: missões e tarefas das equipes (${Math.round((Date.now() - started) / 1000)} s)`);
   psql(args.db, {
-    sql: "analyze public.profiles; analyze public.profile_skills; analyze public.profile_contacts; analyze public.team_missions; analyze public.team_tasks; analyze public.team_task_events;",
+    sql: "analyze public.profiles; analyze public.profile_skills; analyze public.profile_contacts; analyze public.team_missions; analyze public.team_tasks; analyze public.activities; analyze public.activity_responses; analyze public.team_task_events;",
   });
   console.log(`seed-volume: ${args.count} perfis fictícios prontos (vol-1 ... vol-${args.count}@exemplo.invalid).`);
 }
