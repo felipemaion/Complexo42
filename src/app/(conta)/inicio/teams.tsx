@@ -6,11 +6,13 @@ import { cardClass, noticeClass, textLinkClass } from "@/modules/ui";
 import { dateBr } from "../tarefas/forms";
 
 const text = instance.teamWork;
+const TEAM_SWAP_PATH = "/tarefas/troca-de-equipe";
 // O link tem área de toque com recuo lateral: o recuo negativo alinha o texto dele com o resto do cartão.
 const link = `${textLinkClass()} -ml-2 self-start justify-start text-left break-words`;
 
 // "Minha equipe" no Início (#540; "Minhas equipes" só com duas ou mais): o dia a dia primeiro. Cada tarefa leva ao cartão dela na equipe, em um clique.
-export function HomeTeams({ teams }: Readonly<{ teams: TeamDigest<MyTask>[] | null }>) {
+// Na janela de troca (#607), um aviso com o link para pedir; com pedido aguardando, o lembrete.
+export function HomeTeams({ teams, swapNote = null }: Readonly<{ teams: TeamDigest<MyTask>[] | null; swapNote?: "open" | "pending" | null }>) {
   return (
     <section aria-labelledby="home-teams" className={cardClass()} data-testid="home-teams">
       <h2 id="home-teams" className="text-xl font-bold">
@@ -56,6 +58,14 @@ export function HomeTeams({ teams }: Readonly<{ teams: TeamDigest<MyTask>[] | nu
             </li>
           ))}
         </ul>
+      )}
+      {swapNote && (
+        <p className="flex flex-col gap-1 text-base" data-testid="home-team-swap">
+          <span className="text-ink-muted">{swapNote === "pending" ? instance.teamSwap.homePending : instance.teamSwap.homeOpen}</span>
+          <Link href={TEAM_SWAP_PATH} className={link}>
+            {instance.teamSwap.menuLink}
+          </Link>
+        </p>
       )}
     </section>
   );

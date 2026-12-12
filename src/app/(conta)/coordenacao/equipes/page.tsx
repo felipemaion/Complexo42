@@ -4,10 +4,12 @@ import { notFound } from "next/navigation";
 import { instance } from "@config/instance";
 import { COORDINATION_PATH } from "@/modules/access";
 import { sessionHouseClient } from "@/modules/houses";
-import { readManagedTeams } from "@/modules/teams";
+import { readManagedTeams, readManagerPaths, readTeamSwapQueue } from "@/modules/teams";
+import { decryptField } from "@/server/crypto";
 import { requireUserClient } from "@/server/auth/session";
 import { buttonClass, cardClass, fieldClass, noticeClass, PageShell, textLinkClass } from "@/modules/ui";
 import { createTeamAction } from "./actions";
+import { SwapRequests } from "./swap-requests";
 
 export const metadata: Metadata = { title: instance.teams.title };
 
@@ -15,13 +17,19 @@ const errorKeys = ["invalid", "forbidden", "not_member", "failed"] as const;
 
 // Equipes da coordenação (#28, #29): criar e abrir. Quem não tem papel de monitor ou gestor recebe 404. Conforto, não
 // segurança (R15): `create_team` e as demais funções conferem o escopo no banco.
-export default async function TeamsPage({ searchParams }: Readonly<{ searchParams: Promise<{ erro?: string; ok?: string }> }>) {
+export default async function TeamsPage({ searchParams }: Readonly<{ searchParams: Promise<{ erro?: string; ok?: string; troca?: string; "troca-erro"?: string }> }>) {
   const { user } = await requireUserClient();
   const client = await sessionHouseClient();
   if (!client) notFound();
   const { parents, teams } = await readManagedTeams(client, user.id);
   if (parents.length === 0 && teams.length === 0) notFound();
+  // Os pedidos de troca de equipe (#607) só para quem decide: a gestão (manager), não o monitor.
+  const decides = (await readManagerPaths(client, user.id)).length > 0;
+  const swapQueue = decides ? await readTeamSwapQueue(client, decryptField) : null;
+  // Com pedido aguardando (ou falha ao ler), a seção vem no topo: no celular, a lista de equipes a empurraria para longe.
+  const swapFirst = decides && (swapQueue === null || swapQueue.length > 0);
   const query = await searchParams;
+  const swapSection = decides && <SwapRequests queue={swapQueue} teams={teams} done={query.troca} error={query["troca-erro"]} />;
   const text = instance.teams;
   const error = errorKeys.find((key) => key === query.erro);
   return (
@@ -38,6 +46,7 @@ export default async function TeamsPage({ searchParams }: Readonly<{ searchParam
           {text.done.archived}
         </p>
       )}
+      {swapFirst && swapSection}
       {parents.length === 0 ? (
         <p className={noticeClass("info")}>{text.parentsEmpty}</p>
       ) : (
@@ -86,6 +95,7 @@ export default async function TeamsPage({ searchParams }: Readonly<{ searchParam
           </ul>
         )}
       </section>
+      {!swapFirst && swapSection}
       <Link href={COORDINATION_PATH} className={`${textLinkClass()} self-center`}>
         {instance.coordination.backLink}
       </Link>
