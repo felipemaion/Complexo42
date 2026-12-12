@@ -3,7 +3,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(46);
+select plan(49);
 
 truncate public.badge_images, public.profile_badges, public.badges, public.news, public.questionnaire_data_grants,
   public.role_assignments, public.unit_members, public.contact_requests, public.house_members, public.team_tasks,
@@ -155,6 +155,18 @@ select lives_ok($$ select public.close_activity(pg_temp.ref('estadual')) $$, 'o 
 select lives_ok($$ select public.cancel_activity(pg_temp.ref('casa')) $$, 'o estado cuida da atividade de casa do seu território');
 select pg_temp.act_as('ana');
 select throws_ok($$ select public.start_activity(pg_temp.ref('estadual')) $$, '22023', null, 'encerrada não aceita resposta');
+
+-- Entrega que ficou para trás: a encerrada se aprova mas não se devolve; a cancelada não se aprova.
+reset role;
+insert into public.activity_responses (activity_id, profile_id, status, delivered_at)
+select pg_temp.ref(v.atividade), pg_temp.person(v.pessoa), 'delivered', now()
+from (values ('estadual', 'bia'), ('casa', 'eva')) as v (atividade, pessoa);
+select pg_temp.act_as('sp');
+select throws_ok($$ select public.return_activity_response(pg_temp.ref('estadual'), pg_temp.person('bia')) $$, '22023', null, 'encerrada não se devolve');
+select lives_ok($$ select public.approve_activity_response(pg_temp.ref('estadual'), pg_temp.person('bia')) $$, 'encerrada se aprova');
+select pg_temp.act_as('nat');
+select throws_ok($$ select public.approve_activity_response(pg_temp.ref('casa'), pg_temp.person('eva')) $$, '22023', null, 'cancelada não se aprova');
+select pg_temp.act_as('ana');
 select is(jsonb_array_length(public.export_own_data() -> 'activities'), 2, 'sai em "Baixar meus dados": as duas que respondeu');
 
 reset role;
