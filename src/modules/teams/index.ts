@@ -24,6 +24,7 @@ export {
   parseSwapDecisionForm,
   parseSwapRequestForm,
   swapDay,
+  swapDayMonth,
   type MySwapRequest,
   type MyTeamSwap,
   type SwapAction,

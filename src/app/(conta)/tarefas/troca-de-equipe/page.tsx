@@ -1,9 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { notFound } from "next/navigation";
 import { instance } from "@config/instance";
 import { sessionHouseClient } from "@/modules/houses";
-import { ANY_TEAM, readMyTeamSwap, swapDay, type MyTeamSwap } from "@/modules/teams";
+import { ANY_TEAM, readMyTeamSwap, swapDay, swapDayMonth, type MyTeamSwap } from "@/modules/teams";
 import { lookupOwn } from "@/lib/lookup-own";
 import { requireUserClient } from "@/server/auth/session";
 import { buttonClass, cardClass, noticeClass, PageShell, SubmitButton, textLinkClass } from "@/modules/ui";
@@ -17,17 +16,16 @@ const fill = (template: string, values: Record<string, string>) =>
 
 function windowLine(swap: MyTeamSwap): string {
   if (!swap.windowOpen) return t.windowClosed;
-  return swap.windowUntil ? fill(t.windowOpenUntil, { date: swapDay(swap.windowUntil) }) : t.windowOpen;
+  return swap.windowUntil ? fill(t.windowOpenUntil, { date: swapDayMonth(swap.windowUntil) }) : t.windowOpen;
 }
 
 // Trocar de equipe (#607, ADR 0016 item 9): na janela, o membro pede outra equipe da região, ou qualquer outra, e
 // acompanha o pedido. Conforto, não segurança (R15): `request_team_swap` confere a janela e as opções no banco.
 export default async function TeamSwapPage({ searchParams }: Readonly<{ searchParams: Promise<{ erro?: string; ok?: string }> }>) {
+  // O guard (404 para quem não é membro de verdade) está no layout.
   await requireUserClient();
   const client = await sessionHouseClient();
-  if (!client) notFound();
-  const state = await readMyTeamSwap(client);
-  if (state.ok && state.swap === null) notFound();
+  const state = client ? await readMyTeamSwap(client) : ({ ok: false } as const);
   const query = await searchParams;
   const error = lookupOwn(t.errors, query.erro);
   const done = lookupOwn(t.done, query.ok);

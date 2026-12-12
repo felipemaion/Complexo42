@@ -85,14 +85,15 @@ export function SwapRequests({ queue, teams, done, error }: Readonly<{
                   <DecideButton requestId={item.id} action="recusar" variant="secondary" label={t.refuse} ariaLabel={`${t.refuse}: ${name}`} />
                 </div>
                 {targets.length > 0 && (
-                  <form action={decideSwapAction} className="flex flex-col gap-2 sm:flex-row sm:items-end">
+                  <form action={decideSwapAction} className="flex flex-col gap-2">
                     <input type="hidden" name="pedido" value={item.id} />
                     <input type="hidden" name="acao" value="mover" />
-                    <div className="flex min-w-0 flex-1 flex-col gap-2">
-                      <label htmlFor={`swap-move-${item.id}`} className="text-base font-bold">
-                        {t.moveLabel}
-                      </label>
-                      <select id={`swap-move-${item.id}`} name="destino" required defaultValue="" className={fieldClass()}>
+                    <label htmlFor={`swap-move-${item.id}`} className="text-base font-bold">
+                      {t.moveLabel}
+                    </label>
+                    {/* No desktop, a lista e o botão na mesma linha e da mesma altura. */}
+                    <div className="flex flex-col gap-2 sm:flex-row sm:items-stretch">
+                      <select id={`swap-move-${item.id}`} name="destino" required defaultValue="" className={`${fieldClass()} sm:flex-1`}>
                         <option value="" disabled>
                           {t.moveChoose}
                         </option>
@@ -102,10 +103,10 @@ export function SwapRequests({ queue, teams, done, error }: Readonly<{
                           </option>
                         ))}
                       </select>
+                      <SubmitButton className={`${buttonClass("secondary")} self-start sm:self-auto`} pendingLabel={t.saving} aria-label={`${t.move}: ${name}`}>
+                        {t.move}
+                      </SubmitButton>
                     </div>
-                    <SubmitButton className={`${buttonClass("secondary")} self-start sm:self-auto`} pendingLabel={t.saving} aria-label={`${t.move}: ${name}`}>
-                      {t.move}
-                    </SubmitButton>
                   </form>
                 )}
               </li>

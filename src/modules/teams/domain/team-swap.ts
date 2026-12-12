@@ -146,6 +146,12 @@ export function teamSwapErrorOf(error: unknown, conflict: "exists" | "closed"): 
 const brasilia = new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit", year: "numeric" });
 
 /** A data para a tela: dia (AAAA-MM-DD) como está; momento, no fuso de Brasília. Inválida: vazio. */
+/** Dia e mês (DD/MM) de uma data simples, para o "até" da janela; vazio se não for data. */
+export function swapDayMonth(value: string): string {
+  const day = /^\d{4}-(\d{2})-(\d{2})$/.exec(value);
+  return day ? `${day[2]}/${day[1]}` : "";
+}
+
 export function swapDay(value: string): string {
   const day = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
   if (day) return `${day[3]}/${day[2]}/${day[1]}`;
