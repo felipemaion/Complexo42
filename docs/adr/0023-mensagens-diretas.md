@@ -10,8 +10,8 @@ Hoje uma pessoa só fala com outra fora da plataforma, e só se tiver o contato 
 diretas, com estas decisões:
 
 - só texto, com caixa de entrada, lida e não lida, e "lida" para quem enviou;
-- qualquer membro ativo escreve para qualquer membro ativo, e o acha por **busca pelo nome**, que mostra só nome e
-  casa e respeita o bloqueio (quanto, no §2);
+- qualquer membro ativo escreve para qualquer membro ativo, e o acha por **busca pelo nome** (o que ela mostra e o
+  efeito do bloqueio estão no §2);
 - apagamento automático depois de um prazo;
 - na primeira versão: bloquear pessoa (em silêncio), com a opção **bloquear e denunciar**, denunciar mensagem e limite
   de envio;
