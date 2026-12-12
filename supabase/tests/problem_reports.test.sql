@@ -3,7 +3,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(22);
+select plan(31);
 
 create temp table people (name text primary key, id uuid not null unique);
 insert into people values
@@ -84,6 +84,52 @@ select is(jsonb_array_length(public.export_own_data() -> 'problem_reports'), 5, 
 reset role;
 delete from auth.users where id = pg_temp.person('ana');
 select is((select count(*)::int from public.problem_reports), 0, 'excluir a conta apaga os relatos');
+
+-- #627: filtro por estado e período, e páginas por chave (novos primeiro, depois os tratados; data e id decrescentes).
+reset role;
+delete from public.problem_reports;
+insert into public.problem_reports (id, reporter_id, route, message, status, created_at)
+select ('00000000-0000-4000-8000-00000062700' || v.n)::uuid, pg_temp.person('bia'), '/inicio', 'r' || v.n, v.status, now() - v.days * interval '1 day'
+from (values (1, 'new', 1), (2, 'new', 10), (3, 'new', 40), (4, 'handled', 2), (5, 'handled', 100), (6, 'new', 10)) as v (n, status, days);
+
+create function pg_temp.queue(p_status text default null, p_since timestamptz default null) returns text language sql as $$
+  select string_agg(q.message, ' ') from public.problem_report_queue(p_status => p_status, p_since => p_since) as q
+$$;
+-- Percorre a fila de 2 em 2, sempre a partir do último da página anterior.
+create function pg_temp.walk(p_status text default null) returns text language plpgsql as $$
+declare
+  seen text[] := '{}';
+  last record;
+  item record;
+  got integer;
+begin
+  select null::text as status, null::timestamptz as created_at, null::uuid as id into last;
+  loop
+    got := 0;
+    for item in
+      select * from public.problem_report_queue(p_status => p_status, p_after_handled => last.status = 'handled',
+        p_after_created => last.created_at, p_after_id => last.id, p_limit => 2)
+    loop
+      got := got + 1;
+      seen := seen || item.message;
+      select item.status as status, item.created_at as created_at, item.id as id into last;
+    end loop;
+    exit when got < 2 or cardinality(seen) > 20;
+  end loop;
+  return array_to_string(seen, ' ');
+end $$;
+
+select pg_temp.act_as('tech');
+select is(pg_temp.queue(), 'r1 r6 r2 r3 r4 r5', 'novos primeiro, do mais recente para o mais antigo; empate pelo id');
+select is(pg_temp.queue('new'), 'r1 r6 r2 r3', 'só os novos');
+select is(pg_temp.queue('handled'), 'r4 r5', 'só os tratados');
+select is(pg_temp.queue(null, now() - interval '7 days'), 'r1 r4', 'últimos 7 dias');
+select is(pg_temp.queue('new', now() - interval '30 days'), 'r1 r6 r2', 'estado e período juntos');
+select is(pg_temp.walk(), 'r1 r6 r2 r3 r4 r5', 'as páginas cobrem a fila sem repetir nem pular, no empate e na troca de grupo');
+select is(pg_temp.walk('new'), 'r1 r6 r2 r3', 'páginas com filtro');
+select is((select count(*)::int from public.problem_report_queue(p_limit => 0)), 1, 'tamanho mínimo da página: 1');
+select pg_temp.act_as('nat');
+select throws_ok($$ select * from public.problem_report_queue(p_status => 'new', p_limit => 2) $$, '42501', null, 'com filtro, a permissão é a mesma');
 
 select * from finish();
 rollback;
