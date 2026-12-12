@@ -70,13 +70,18 @@ export {
   type RoleGrantRequest,
   type RoleGrantState,
 } from "./domain/role-grants";
+export { HOUSE_LEADER_FIELDS, parseHouseLeaderRequest, type HouseLeaderError, type HouseLeaderRequest, type HouseLeaderState } from "./domain/house-leaders";
 export { municipalityNames, readCoordinationMenu } from "./server/coordination";
 export {
+  grantHouseLeaderByEmail,
   grantRoleByEmail,
+  readHouseLeadersScreen,
   readNames,
   readPeople,
   readRoleGrantsScreen,
   revokeRoleAssignment,
+  type HouseLeaderRow,
+  type HouseLeadersScreen,
   type RoleGrantsRow,
   type RoleGrantsScreen,
   type RoleGrantsUnit,
@@ -85,6 +90,7 @@ export {
 export { AllowlistUploadForm, type AllowlistUploadText } from "./components/allowlist-upload";
 export { AllowlistAddEmailForm, type AllowlistAddEmailText } from "./components/allowlist-add-email";
 export { MemberBlockForm, type MemberBlockText } from "./components/member-block-form";
+export { HouseLeaderForm, type HouseLeaderText } from "./components/house-leader-form";
 export { RoleGrantForm, type RoleGrantText } from "./components/role-grant-form";
 export { WaitlistQueue, type WaitlistQueueEntry, type WaitlistQueueText } from "./components/waitlist-queue";
 export { AccessError } from "./types";
