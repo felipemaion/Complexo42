@@ -3,7 +3,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(31);
+select plan(32);
 
 create temp table people (name text primary key, id uuid not null unique);
 insert into people values
@@ -128,6 +128,7 @@ select is(pg_temp.queue('new', now() - interval '30 days'), 'r1 r6 r2', 'estado 
 select is(pg_temp.walk(), 'r1 r6 r2 r3 r4 r5', 'as páginas cobrem a fila sem repetir nem pular, no empate e na troca de grupo');
 select is(pg_temp.walk('new'), 'r1 r6 r2 r3', 'páginas com filtro');
 select is((select count(*)::int from public.problem_report_queue(p_limit => 0)), 1, 'tamanho mínimo da página: 1');
+select throws_ok($$ select * from public.problem_report_queue(p_status => 'outro') $$, '22023', null, 'estado desconhecido é erro, não fila vazia nem inteira');
 select pg_temp.act_as('nat');
 select throws_ok($$ select * from public.problem_report_queue(p_status => 'new', p_limit => 2) $$, '42501', null, 'com filtro, a permissão é a mesma');
 

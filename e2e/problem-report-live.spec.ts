@@ -160,9 +160,11 @@ test.describe("relatos de problema com o Supabase local", () => {
     const page = await openSession(browser, tech.email);
     await page.goto("/conta/relatos");
     const cards = page.getByTestId("problem-report");
+    // Com JavaScript a escolha já filtra, e a tela avisa antes.
+    await expect(page.getByText("Ao escolher, a lista se atualiza.")).toBeVisible();
     await page.getByLabel("Estado").selectOption({ label: "Novo" });
+    await page.waitForURL(/estado=novo/);
     await page.getByLabel("Período").selectOption({ label: "Últimos 7 dias" });
-    await page.getByRole("button", { name: "Filtrar" }).click();
     await page.waitForURL(/estado=novo&periodo=7/);
     await expect(cards).toHaveCount(20);
     await expectUsable(page, "6-filtro");
@@ -172,6 +174,8 @@ test.describe("relatos de problema com o Supabase local", () => {
     await page.waitForURL(/apos_id=/);
     // O endereço compartilhável não tem nada de quem relatou.
     expect(page.url()).not.toContain(author.id);
+    // Quem chega pelo link sabe que está no meio da fila.
+    await expect(page.getByText(/^Continuação da fila, depois do relato de \d{2}\/\d{2}\/\d{4}/)).toBeVisible();
     const second = await cards.locator("p.whitespace-pre-wrap").allTextContents();
     expect(second.filter((text) => first.includes(text))).toEqual([]);
     expect([...first, ...second].filter((text) => text.startsWith(tag))).toHaveLength(23);
@@ -185,10 +189,17 @@ test.describe("relatos de problema com o Supabase local", () => {
     await page.getByRole("link", { name: "Voltar ao começo" }).click();
     await expect(cards).toHaveCount(20);
 
-    await page.getByLabel("Estado").selectOption({ label: "Tratado" });
-    await page.getByLabel("Período").selectOption({ label: "Últimos 90 dias" });
-    await page.getByRole("button", { name: "Filtrar" }).click();
-    await expect(cards.filter({ hasText: `${tag} antigo` })).toHaveCount(1);
+    // Sem JavaScript, o botão Filtrar faz o mesmo.
+    const plain = await browser.newContext({ javaScriptEnabled: false, storageState: await page.context().storageState() });
+    const noScript = await plain.newPage();
+    await noScript.goto("/conta/relatos");
+    await expect(noScript.getByText("Ao escolher, a lista se atualiza.")).toHaveCount(0);
+    await noScript.getByLabel("Estado").selectOption({ label: "Tratado" });
+    await noScript.getByLabel("Período").selectOption({ label: "Últimos 90 dias" });
+    await noScript.getByRole("button", { name: "Filtrar" }).click();
+    await noScript.waitForURL(/estado=tratado&periodo=90/);
+    await expect(noScript.getByTestId("problem-report").filter({ hasText: `${tag} antigo` })).toHaveCount(1);
+    await plain.close();
     await page.goto("/conta/relatos?estado=novo&periodo=7&apos=2000-01-01T00:00:00Z&apos_id=00000000-0000-4000-8000-000000000000&apos_estado=tratado");
     await expect(page.getByText("Nenhum relato com esse filtro.")).toBeVisible();
     await expectUsable(page, "8-vazio");
