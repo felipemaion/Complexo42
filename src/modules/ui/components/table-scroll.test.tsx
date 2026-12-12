@@ -9,7 +9,8 @@ const rule = /\.table-scroll\s*\{([^}]*)\}/.exec(css)?.[1] ?? "";
 describe("TableScroll (#595)", () => {
   it("leva a classe do indicador e continua região focável com nome", () => {
     const html = renderToStaticMarkup(<TableScroll label="Papéis ativos">x</TableScroll>);
-    expect(html).toContain("table-scroll");
+    const classes = /class="([^"]*)"/.exec(html)?.[1]?.split(" ") ?? [];
+    expect(classes).toEqual(expect.arrayContaining(["table-scroll", "max-w-full", "overflow-x-auto", "bg-surface"]));
     expect(html).toContain('role="region"');
     expect(html).toContain('aria-label="Papéis ativos"');
     expect(html).toContain('tabindex="0"');
