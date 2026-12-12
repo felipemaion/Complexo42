@@ -67,7 +67,7 @@ export default async function SignedInHome({ searchParams }: Props) {
         </p>
       )}
       {/* A atividade da Nacional ainda por entregar vem antes de tudo (#527). */}
-      <NationalCard activities={myActivities?.filter(isNationalPending) ?? []} />
+      <NationalCard activities={myActivities && myActivities.filter(isNationalPending)} />
       <HomeTeams teams={teams} />
       <NewsSection entries={newsFeed} text={instance.news} />
       {/* No computador, a casa à esquerda e as ações à direita (#324); no celular, uma coluna. */}
