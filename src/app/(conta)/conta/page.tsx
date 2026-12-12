@@ -1,10 +1,11 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { instance } from "@config/instance";
+import { canReadProblemReports, PROBLEM_REPORTS_PATH, type FeedbackClient } from "@/modules/feedback";
 import { DELETE_ACCOUNT_PATH, MY_DATA_PATH, MY_DATA_STATUS_PARAM, parseMyDataStatus } from "@/modules/privacy";
 import { CONTACT_VISIBILITY_PATH } from "@/modules/profiles";
 import { ACCOUNT_PATH, PASSWORD_PATH, PROFILE_PATH } from "@/server/auth/routes";
-import { requireUser } from "@/server/auth/session";
+import { requireUserClient } from "@/server/auth/session";
 import { buttonClass, cardClass, noticeClass, PageShell, textLinkClass } from "@/modules/ui";
 
 export const metadata: Metadata = { title: instance.account.title };
@@ -16,7 +17,8 @@ type Props = { searchParams: Promise<Record<string, string | string[] | undefine
 // nada escondido. "Sair" fica só no cabeçalho, sempre à vista; excluir vem por último, separado e com o aviso na
 // própria página.
 export default async function AccountPage({ searchParams }: Props) {
-  await requireUser();
+  const { client } = await requireUserClient();
+  const isTriage = await canReadProblemReports(client as unknown as FeedbackClient);
   const myDataStatus = parseMyDataStatus((await searchParams)[MY_DATA_STATUS_PARAM]);
   const text = instance.account;
   const groups: ReadonlyArray<{ readonly title: string; readonly items: readonly Item[] }> = [
@@ -67,6 +69,14 @@ export default async function AccountPage({ searchParams }: Props) {
             </p>
           </form>
         </section>
+        {isTriage && (
+          <section aria-label={instance.problemReport.queue.title} className={cardClass()}>
+            <h2 className="text-xl font-bold">{instance.problemReport.queue.title}</h2>
+            <Link href={PROBLEM_REPORTS_PATH} className={action}>
+              {instance.problemReport.queue.link}
+            </Link>
+          </section>
+        )}
         <section aria-label={text.groups.exit} className={cardClass()}>
           <h2 className="text-xl font-bold">{text.groups.exit}</h2>
           {/* "Excluir minha conta" (#18): a página tem o aviso e a confirmação; nada é apagado aqui. */}
