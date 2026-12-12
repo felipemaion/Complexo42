@@ -23,7 +23,7 @@
 | Totem do questionário (ADR 0014) | `questionnaire_results.totem_enc` | AES-256-GCM | O código do totem (a medalha): todo membro logado, desde 2026-11-28 (#303; até lá, só a coordenação e a própria pessoa em "Baixar meus dados"). As notas e o resto: a pessoa, a coordenação nacional e quem ela delegou (`questionnaire_data_grants`) |
 | Respostas do pedido de análise (ADR 0014) | `house_analysis_requests.answers_enc` | AES-256-GCM (JSON) | A pessoa, a coordenação nacional e quem ela delegou; só com o pedido aberto |
 | Avaliação reservada | `member_evaluations.grade_enc`, `note_enc` | AES-256-GCM | **Só quem avaliou**; gestor por pedido auditado (ADR 0007 §4) [jurídico] |
-| Mensagens diretas (ADR 0023, **proposto**): texto livre de até 1000 caracteres, apagado 180 dias depois do envio | `messages.body_enc` | AES-256-GCM | Só as duas pessoas da conversa; a coordenação, só a conversa denunciada, com motivo e auditoria |
+| Mensagens diretas (ADR 0023, **proposto**): texto livre de até 1000 caracteres, apagado 180 dias depois do envio | `messages.body_enc` | AES-256-GCM | Só as duas pessoas da conversa; a coordenação, só a conversa denunciada, com motivo e auditoria. Fica com quem recebeu quando o autor exclui a conta |
 | E-mail de login | `auth.users` (Supabase) | Texto puro, gerenciado pelo Supabase | Coordenação do escopo, ao clicar em "ver contato" (auditado); equipe e casa só se a pessoa autorizar (ADR 0010) ou liberar o pedido do colega (#534). O dono o vê **mascarado** no cabeçalho (`fu***@g***.com`). Não é exportado em massa |
 | Lista de autorizados | `access_allowlist.email_hmac` | Só HMAC (sem nome, sem e-mail em claro) | Ninguém; usada só na conferência do primeiro login (ADR 0008 §1) |
 | HMAC de quem espera | `access_waitlist_hmac.email_hmac` | Só HMAC | Ninguém; usado só para a importação liberar quem espera (ADR 0008 §1) |
@@ -74,7 +74,7 @@ questionnaire_data_grants (delegação: a coordenação nacional concede a um ge
 cycles (ciclos da incubadora: planejado, em andamento ou fechado, com datas previstas opcionais; só a coordenação nacional os muda, #607)
 cycle_windows (uma linha: janelas de cadastro e de troca, cada uma no automático, aberta ou fechada; só a coordenação nacional a muda, ADR 0016, #607)
 consent_acceptances (aceite do termo de consentimento, por conta e versão; existe antes do perfil, #11)
-conversations ─< messages; conversation_participants, message_blocks, message_reports (ADR 0023, proposto)
+conversations ─< messages ─< message_hidden, message_retained; conversation_participants, message_blocks, message_reports (ADR 0023, proposto)
 
 missions ─< mission_steps
 missions ─< mission_runs (uma equipe assume a missão) ─< step_submissions (entregas)
@@ -358,16 +358,20 @@ Texto entre duas pessoas, apagado 180 dias depois do envio. Regras, telas e perg
 
 | Tabela | Campos | Quem lê |
 |---|---|---|
-| `conversations` | `id`, `created_at` | os participantes |
+| `conversations` | `id`, `started_by`, `created_at` | os participantes |
 | `conversation_participants` | `conversation_id`, `profile_id`, `peer_id`, `last_message_at` | só a própria linha (a caixa de entrada) |
 | `messages` | `id`, `conversation_id`, `sender_id`, `body_enc` 🔒, `created_at`, `read_at`, `erased_at` | participante, menos o que apagou e o vencido; a coordenação só a conversa denunciada, com motivo e auditoria |
-| `message_hidden` | `message_id`, `profile_id` | só o dono |
+| `message_retained` | `message_id`, `body_enc` 🔒, `retained_at` | ninguém direto; o apagado para os dois, por 7 dias, só pela denúncia |
+| `message_hidden` | `message_id`, `profile_id`, `reason` | só o dono |
 | `message_blocks` | `blocker_id`, `blocked_id`, `created_at` | só quem bloqueou |
-| `message_reports` | `id`, `conversation_id`, `message_id`, `reporter_id`, `reported_id`, `problem_report_id`, `status`, `created_at`, `resolved_at`, `resolved_by` | ninguém direto; só as funções da denúncia |
+| `message_reports` | `id`, `conversation_id`, `message_id` (nulo na denúncia da conversa), `reason`, `reporter_id`, `reported_id`, `problem_report_id`, `status`, `created_at`, `resolved_at`, `resolved_by` | ninguém direto; só as funções da denúncia |
 
 - **Escrita:** só funções `security definer`.
-- **Excluir a conta:** apaga o texto enviado pela pessoa; `sender_id`, `peer_id`, `reported_id` e `resolved_by` viram nulos; a caixa,
-  os bloqueios, as marcas e as denúncias dela somem (`cascade`).
+- **Guarda:** 180 dias; a conversa e os participantes sem mensagem são apagados; a denúncia, 180 dias depois de
+  fechada. Denúncia aberta segura o texto por no máximo 180 dias.
+- **Excluir a conta:** as mensagens enviadas **ficam** na caixa do outro, de "Conta excluída" (exceção à regra de
+  apagar texto livre, abaixo); `sender_id`, `peer_id`, `started_by`, `reporter_id`, `reported_id` e `resolved_by` viram
+  nulos; a caixa, os bloqueios e as marcas da pessoa somem (`cascade`).
 - **"Baixar meus dados":** as mensagens visíveis na caixa, quem a pessoa bloqueou e as denúncias que fez.
 
 ### `municipalities` e `districts` (referência pública, só leitura)
@@ -1200,6 +1204,7 @@ Toda tabela que cita uma pessoa precisa sobreviver à exclusão da conta sem gua
 - `restrict` ou `no action` para `auth.users`/`profiles` é proibido: impediria a exclusão. O
   teste `supabase/tests/delete_own_account.test.sql` falha se alguma FK de `public`/`app`
   fizer isso.
+- Exceção decidida: as mensagens diretas que ela mandou ficam com quem recebeu (ADR 0023).
 - Texto livre que possa identificar a pessoa numa linha que fica (ex.: `badges.story` de uma
   medalha com `named_after_profile_id`) precisa ser apagado junto, na própria função ou por
   trigger.
