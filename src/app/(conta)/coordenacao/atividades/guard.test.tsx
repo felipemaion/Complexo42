@@ -2,7 +2,7 @@
 // `activity_queue` rodem (com volume, levam minutos no banco).
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const reads = vi.hoisted(() => ({ targets: vi.fn(), managed: vi.fn(), queue: vi.fn(), people: vi.fn() }));
+const reads = vi.hoisted(() => ({ staff: vi.fn(), targets: vi.fn(), managed: vi.fn(), queue: vi.fn(), people: vi.fn() }));
 
 vi.mock("server-only", () => ({}));
 vi.mock("next/navigation", () => ({
@@ -16,6 +16,7 @@ vi.mock("@/modules/activities", () => ({
   activityRefusalReasons: [],
   activitySteps: () => [],
   isNationalPending: () => false,
+  readActivityStaff: reads.staff,
   readActivityTargets: reads.targets,
   readManagedActivities: reads.managed,
   readActivityQueue: reads.queue,
@@ -34,32 +35,36 @@ const detail = () => DetailPage({ params: Promise.resolve({ id: "00000000-0000-4
 const target = { unitId: "00000000-0000-4000-8000-000000000002", unitName: "Nacional", house: null, origin: "national" };
 
 describe.each([
-  ["lista", list],
-  ["detalhe", detail],
-])("guarda da %s de atividades", (_, page) => {
+  ["lista", list, false],
+  ["detalhe", detail, true],
+])("guarda da %s de atividades", (_, page, readsQueue) => {
   beforeEach(() => {
     vi.clearAllMocks();
+    reads.targets.mockResolvedValue([target]);
     reads.managed.mockResolvedValue([]);
     reads.queue.mockResolvedValue([]);
   });
 
   it("membro sem papel: 404 sem rodar as leituras caras", async () => {
-    reads.targets.mockResolvedValue([]);
+    reads.staff.mockResolvedValue(false);
     await expect(page()).rejects.toThrow("404");
     expect(reads.managed).not.toHaveBeenCalled();
     expect(reads.queue).not.toHaveBeenCalled();
   });
 
   it("sem conseguir conferir quem é: avisa a falha e também não roda", async () => {
-    reads.targets.mockResolvedValue(null);
+    reads.staff.mockResolvedValue(null);
     await expect(page()).resolves.toBeTruthy();
     expect(reads.managed).not.toHaveBeenCalled();
     expect(reads.queue).not.toHaveBeenCalled();
   });
 
-  it("quem publica: lê", async () => {
-    reads.targets.mockResolvedValue([target]);
+  // Coordenador de casa de unidade arquivada: não tem onde publicar, mas aprova.
+  it.each([["quem publica", [target]], ["quem só aprova", []]])("%s: lê a lista e, no detalhe, a fila", async (_who, targets) => {
+    reads.staff.mockResolvedValue(true);
+    reads.targets.mockResolvedValue(targets);
     await page().catch(() => undefined);
     expect(reads.managed).toHaveBeenCalledTimes(1);
+    expect(reads.queue).toHaveBeenCalledTimes(readsQueue ? 1 : 0);
   });
 });
