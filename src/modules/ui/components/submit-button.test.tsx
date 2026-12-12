@@ -35,3 +35,14 @@ describe("nome para o leitor de tela (#527)", () => {
     expect(named()).not.toContain("aria-label");
   });
 });
+
+// O mesmo nome, pela propriedade do HTML (#636).
+describe("aria-label (#636)", () => {
+  const labelled = () => renderToStaticMarkup(<SubmitButton className="btn" pendingLabel="Salvando…" aria-label="Recusar: Ana">Recusar</SubmitButton>);
+  it("vale como o `name` e também sai durante o envio", () => {
+    pending = false;
+    expect(labelled()).toContain('aria-label="Recusar: Ana"');
+    pending = true;
+    expect(labelled()).not.toContain("aria-label");
+  });
+});
