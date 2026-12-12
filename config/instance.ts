@@ -710,6 +710,36 @@ export const instance = parseInstanceConfig({
   },
   // Telas da coordenação do questionário (#174, ADR 0014): resultados, casos para analisar e delegações.
   // `{name}`, `{count}`, `{first}`, `{second}` e `{code}` são trocados na tela.
+  problemReport: {
+    button: "Reportar problema",
+    label: "O que aconteceu?",
+    hint: "Guardamos a sua mensagem, o seu nome e o endereço desta tela, sem imagem. Não escreva dados pessoais de outras pessoas.",
+    send: "Enviar",
+    sending: "Enviando…",
+    done: "Recebemos o seu relato. Obrigado!",
+    again: "Relatar outro problema",
+    rateLimitedIn: "Você já enviou 5 relatos na última hora. Tente de novo em {min} min.",
+    errors: {
+      invalid: "Escreva o que aconteceu, com até 1000 caracteres.",
+      rate_limited: "Você já enviou muitos relatos na última hora. Tente de novo em até 60 min.",
+      failed: "Não foi possível enviar agora. Tente de novo.",
+    },
+    queue: {
+      link: "Abrir a fila",
+      title: "Relatos de problema",
+      intro: "O que as pessoas enviaram pelo botão Reportar problema. Os novos vêm primeiro.",
+      empty: "Nenhum relato até agora.",
+      screenLabel: "Tela",
+      statusNew: "Novo",
+      statusHandled: "Tratado",
+      markHandled: "Marcar como tratado",
+      markNew: "Voltar para novo",
+      handledNotice: "Relato marcado como tratado.",
+      reopenedNotice: "Relato voltou para novo.",
+      updateFailed: "Não foi possível mudar o relato. Tente de novo.",
+      noName: "Sem nome",
+    },
+  },
   questionnaireCoordination: {
     columnActions: "Ações",
     linkResults: "Resultados do questionário",
@@ -1152,14 +1182,14 @@ export const instance = parseInstanceConfig({
       menuLink: "Enviar lista de pessoas autorizadas",
       title: "Lista de pessoas autorizadas",
       intro:
-        "Envie o arquivo com os e-mails de quem pode entrar. Pode ser uma planilha salva como CSV ou um arquivo de texto com um e-mail por linha. Quem estava esperando com um desses e-mails é liberado na hora.",
+        "Envie o arquivo com os e-mails de quem pode entrar: todo mundo que fez a formação, com ou sem aprovação. Pode ser uma planilha salva como CSV ou um arquivo de texto com um e-mail por linha. Quem estava esperando com um desses e-mails é liberado na hora.",
       privacyNote:
         "Os e-mails não ficam guardados: o sistema guarda só um código que não dá para transformar de volta em e-mail. Enviar a mesma pessoa duas vezes não tem problema.",
       fileLabel: "Arquivo com os e-mails (.csv ou .txt)",
       fileHint: "Até 1,5 MB e até 35.000 e-mails por arquivo. Lista maior? Divida em partes.",
       sourceLabel: "De onde veio esta lista?",
       sources: {
-        academy: "Lista de quem concluiu a formação",
+        academy: "Lista de quem fez a formação",
         form: "Lista do formulário de inscrição",
         manual: "Outra lista",
       },

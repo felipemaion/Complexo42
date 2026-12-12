@@ -126,6 +126,7 @@ insert into public.profile_background (profile_id, education_level_enc) select p
 insert into public.profile_photos (profile_id, photo_enc) select person, enc from side;
 insert into public.profile_academy_years (profile_id, year_hmac, year_enc, state) select person, repeat(hex, 64), enc, 'pending' from side;
 insert into public.profile_badge_prefs (profile_id, badge_kind, position) select person, 'house', 1 from side;
+insert into public.problem_reports (reporter_id, route, message) select person, '/inicio', 'matriz' from side;
 insert into public.skills (name, category) values ('Habilidade da matriz', 'Teste');
 insert into public.profile_skills (profile_id, skill_id) select person, (select id from public.skills where name = 'Habilidade da matriz') from side;
 insert into public.skill_suggestions (profile_id, name) select person, 'Sugestão ' || hex from side;
@@ -234,6 +235,11 @@ insert into declared (tbl, dentro, fora, aluno, porta_voz, lider, coordenacao, d
   ('profile_background', 'profile_id = {aluno}', 'profile_id = {fora}',
     'SIU/', '/', '/', 'S/', 'S/', 'S/S', '/', '/', '/', 'S/', 'S/', 'occupation_enc = occupation_enc',
     '(profile_id) values ({aluno})', '(profile_id) values ({fora})'),
+  -- "Reportar problema" (#604): cada um só cria o próprio; ler e tratar é do tech_admin, que não é ator desta matriz
+  -- (problem_reports.test.sql).
+  ('problem_reports', 'reporter_id = {aluno}', 'reporter_id = {fora}',
+    'I/', '/', '/', '/', '/', '/', '/', '/', '/', '/', '/', $$status = 'handled'$$,
+    $$(reporter_id, route, message) values ({aluno}, '/x', 'y')$$, $$(reporter_id, route, message) values ({fora}, '/x', 'y')$$),
   -- ADR 0002: quem tem papel lê o próprio; a gestão lê, concede e revoga abaixo.
   ('role_assignments', $$profile_id = {porta_voz} and role = 'spokesperson'$$, $$profile_id = {fora} and role = 'spokesperson'$$,
     '/', 'S/', '/', 'SIU/', 'SIU/', 'SIU/SIU', '/', '/', '/', 'S/', '/', 'revoked_at = now()',

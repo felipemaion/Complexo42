@@ -1050,7 +1050,7 @@ insert into matrix (actor, action, target, expected) values
   ('stu_ah', 'house_list', 'stu_bh', false),
   ('outsider', 'house_list', 'stu_ah', false);
 
-select plan((select count(*)::int from matrix) + 207);
+select plan((select count(*)::int from matrix) + 210);
 
 -- Nenhum id usado nos testes é nulo (#113): toda unidade e toda pessoa citada na matriz
 -- existe nas tabelas lidas como dono, e as 10 unidades da árvore foram capturadas.
@@ -2222,6 +2222,14 @@ select ok(not app.can_block_member(pg_temp.person('stu_area')), 'mas NÃO bloque
 select pg_temp.login('mg_mgr');
 select ok(not app.can_view_profile(pg_temp.person('stu_area')), 'gestor de outro estado NÃO vê (fora do escopo)');
 select ok(not app.can_read_audit('member_moved', pg_temp.person('stu_area')), 'nem lê o rastro (fora do escopo)');
+
+-- "Reportar problema" (#604): a fila é só do tech_admin ativo; papel de gestão não basta.
+select pg_temp.login('tech');
+select ok(app.can_read_problem_reports(), 'o tech_admin lê os relatos de problema');
+select pg_temp.login('nat_mgr');
+select ok(not app.can_read_problem_reports(), 'o gestor da raiz não lê (fora do escopo)');
+select pg_temp.login('tech_rev');
+select ok(not app.can_read_problem_reports(), 'tech_admin revogado não lê');
 reset role;
 
 select * from finish();

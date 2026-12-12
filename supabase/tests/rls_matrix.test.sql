@@ -37,6 +37,7 @@ insert into declared values
   ('profile_background', '', 'Siu'),
   ('profile_badges', '', 's'),
   ('profile_badge_prefs', '', 'S'),
+  ('problem_reports', '', 'Siu'),
   ('profile_contacts', '', 'S'),
   ('profile_photos', '', 'SD'),
   ('profile_skills', '', 'S'),

@@ -103,6 +103,18 @@ mostra_logs() {
   docker logs "$MAILPIT" 2>&1 | grep -iE 'error|fail|refused' | filtra | tail -10 || true
 }
 
+# #457: o download das imagens já caiu por timeout de TLS no Docker Hub, antes de existir container. Repete SÓ o
+# download (3 vezes, com pausa); a subida dos serviços e os testes continuam sem retry.
+baixa() { # baixa <comando de pull...>
+  local t
+  for t in 1 2 3; do
+    "$@" && return 0
+    echo "o download falhou (tentativa $t de 3)"
+    [ "$t" = 3 ] || sleep $((t * 10))
+  done
+  return 1
+}
+
 monta_e_testa() {
   etapa preparo "diretório do deploy, como no servidor"
   cp "$RAIZ/deploy/docker-compose.supabase.yml" "$RAIZ/deploy/kong.yml" "$RAIZ/deploy/docker-compose.app.yml" "$DIR/"
@@ -147,6 +159,9 @@ monta_e_testa() {
   define GOOGLE_CLIENT_SECRET segredo-de-mentira-do-ci
 
   etapa supabase "compose do Supabase com o deploy/initdb (banco vazio)"
+  baixa sb pull --quiet db auth rest kong || return 1
+  baixa docker pull --quiet "$MAILPIT_IMAGEM" || return 1
+  baixa docker pull --quiet "$NGINX_IMAGEM" || return 1
   sb up -d --wait --wait-timeout 300 db auth rest kong || { echo "o Supabase não ficou saudável"; mostra_logs; return 1; }
   docker run -d --name "$MAILPIT" --network "${PROJ}_interna" --network-alias mailpit \
     -p "127.0.0.1:$PORTA_MAILPIT:8025" "$MAILPIT_IMAGEM" > /dev/null

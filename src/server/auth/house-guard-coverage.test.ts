@@ -58,7 +58,8 @@ describe("casa antes de tudo: toda rota, ação e layout de (conta) confere a ca
 
   it.each(files.map((path) => [rel(path), readFileSync(path, "utf8")] as const))("%s", (path, source) => {
     // A tela da casa e o layout só exigem a sessão e o termo; cada página confere a casa.
-    const allowedWithoutHouse = path === "(conta)/casa/page.tsx" || path === "(conta)/layout.tsx";
+    // "Reportar problema" (#604) também vale na tela da casa; o banco exige acesso liberado.
+    const allowedWithoutHouse = ["(conta)/casa/page.tsx", "(conta)/layout.tsx", "(conta)/report-actions.ts"].includes(path);
     // O titular vê/baixa os próprios dados sem casa (ADR 0017 §2).
     const isHolder = path === "(conta)/meus-dados/route.ts";
     if (allowedWithoutHouse) expect(callsRequire(source, beforeHouse), "chama requireUser*BeforeHouse").toBe(true);

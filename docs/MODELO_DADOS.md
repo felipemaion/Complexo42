@@ -119,6 +119,7 @@ aberto (`unit_members`) e um vínculo de casa aberto (`house_members`), independ
 `id`, `email_hmac` (único), `source` (`form`, `academy`, `manual`), `added_by`, `added_at`.
 O primeiro login compara o HMAC do e-mail e define `profiles.access_status`
 (`pending`, `active`, `waitlisted`, `blocked`). Quem está `waitlisted` só lê o próprio perfil.
+A lista importada leva todos que fizeram a Academia, com ou sem aprovação (ADR 0008 §1, #610).
 
 - **Ninguém lê nem grava a tabela pela API** (sem grant). Tudo passa por funções do banco
   (`security definer`), chamadas pelo servidor com o JWT de quem está logado (#26):
@@ -302,6 +303,21 @@ contato nem texto livre: só controla o acesso. Nada é visível por padrão. Co
 - **Telas:** no perfil do colega (`/pessoas/[id]`), o cartão "Pedido de contato" (pedir, aguardando,
   liberado com os tipos, não liberado); em "Quem vê meu contato" (`/conta/contato`), os pedidos
   recebidos no prazo e os liberados, com liberar (marcando os tipos), recusar e deixar de liberar.
+
+### `problem_reports`: "Reportar problema" (#604)
+Texto livre que a própria pessoa escreve pelo botão do fim de toda tela logada, para avisar de um problema sem precisar do GitHub. A triagem é manual; nenhuma issue é criada sozinha.
+
+| Campo | O que é |
+|---|---|
+| `reporter_id` | quem escreveu (vem da sessão) |
+| `route` | o caminho da tela, **sem** query string, fragmento nem identificadores (uuid, e-mail e token viram `[id]`); nunca há captura de imagem |
+| `message` | texto livre, 1 a 1000 caracteres; a tela avisa para não escrever dado pessoal de terceiros |
+| `status`, `created_at`, `handled_at`, `handled_by` | preenchidos pelo banco |
+
+- **RLS:** cada um só cria o próprio relato; **só o `tech_admin`** lê a fila (com o nome de quem escreveu) e marca como tratado. Nem o próprio autor relê pela API.
+- **Limite:** 5 relatos por pessoa por hora. A mensagem nunca vai para log (R11). Não é cifrada (R13 cobre nome, WhatsApp e redes).
+- **Direitos:** sai em "Baixar meus dados" (formato 17) e **Excluir a conta** apaga (`cascade`); quem tratou vira nulo.
+- **Retenção:** prazo ainda não definido (#604).
 
 ### `municipalities` e `districts` (referência pública, só leitura)
 `municipalities`: `code` (IBGE, 7 dígitos), `name`, `state_code`, `metro_region` (ex.: `rmsp`).
