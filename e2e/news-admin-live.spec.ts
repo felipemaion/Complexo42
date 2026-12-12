@@ -4,7 +4,8 @@ import { uniqueEmail } from "./unique-email";
 
 // Novidades da página inicial (#307), tela de publicar e arquivar, contra um Supabase local: a gestora da raiz publica numa
 // equipe onde NÃO é membro e ainda vê a novidade na lista dela (para arquivar), a pessoa da equipe a vê em /inicio, a
-// gestora arquiva e ela some dos dois lados; quem não é gestor recebe 404. Para rodar localmente, com o banco de pé:
+// gestora arquiva e ela some dos dois lados; quem não é gestor recebe 404. Na área única (ADR 0022), o líder de casa
+// publica só para a casa dele: quem é da casa vê e marca como lida, quem é de outra casa não vê. Para rodar localmente:
 //   E2E_LIVE_SUPABASE_URL=<API_URL> E2E_LIVE_ANON_KEY=<ANON_KEY> \
 //   E2E_LIVE_SERVICE_ROLE_KEY=<SERVICE_ROLE_KEY> npm run test:e2e -- news-admin-live
 const API = process.env.E2E_LIVE_SUPABASE_URL;
@@ -25,7 +26,7 @@ async function unitId(path: string): Promise<string> {
   return unit.id;
 }
 
-async function createPerson(tag: string, inUnit?: string): Promise<{ id: string; email: string }> {
+async function createPerson(tag: string, inUnit?: string, house = "esparta"): Promise<{ id: string; email: string }> {
   const email = uniqueEmail(`novidades.${tag}`);
   const password = `Novidades-${tag}-${Date.now()}-teste-longa`;
   const user = await (await admin("/auth/v1/admin/users", { method: "POST", body: JSON.stringify({ email, password, email_confirm: true }) })).json();
@@ -42,7 +43,7 @@ async function createPerson(tag: string, inUnit?: string): Promise<{ id: string;
     }),
   });
   expect(res.status).toBe(201);
-  await giveHouse(admin, user.id);
+  await giveHouse(admin, user.id, house);
   await admin("/rest/v1/consent_acceptances", { method: "POST", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ user_id: user.id, version: "v1" }) });
   if (inUnit) {
     await admin(`/rest/v1/unit_members?profile_id=eq.${user.id}&left_at=is.null`, { method: "PATCH", body: JSON.stringify({ left_at: new Date().toISOString() }) });
@@ -112,4 +113,57 @@ test("quem não é gestor recebe 404 na tela", async ({ browser }) => {
   await signIn(page, plain.email);
   expect((await page.goto("/coordenacao/novidades"))?.status()).toBe(404);
   await context.close();
+});
+
+test("o líder de casa publica só para a casa; quem é da casa vê na área única e marca como lida, quem é de outra não vê", async ({ browser }) => {
+  test.setTimeout(180_000);
+  const title = `Reunião da casa ${Date.now()}`;
+  const unit = await unitId("br.sp.abc");
+  const leader = await createPerson("lider", "br.sp.abc");
+  const role = await admin("/rest/v1/role_assignments", {
+    method: "POST",
+    headers: { Prefer: "return=minimal" },
+    body: JSON.stringify({ profile_id: leader.id, role: "house_coordinator", unit_id: unit, house_key: "esparta" }),
+  });
+  expect(role.status).toBe(201);
+  const member = await createPerson("casa", TEAM_PATH);
+  const other = await createPerson("outra", TEAM_PATH, "atenas");
+
+  const leaderContext = await browser.newContext();
+  const leaderPage = await leaderContext.newPage();
+  await signIn(leaderPage, leader.email);
+  // Sem papel de gestor, o líder entra na tela (antes recebia 404) e só tem a casa para escolher.
+  expect((await leaderPage.goto("/coordenacao/novidades"))?.status()).toBe(200);
+  await expect(leaderPage.getByTestId("news-expiry-notice")).toContainText("90 dias");
+  const date = leaderPage.getByLabel(/^Vale até/);
+  await expect(date).toHaveAttribute("max", /^\d{4}-\d{2}-\d{2}$/);
+  await expect(date).not.toHaveValue("");
+  await leaderPage.getByLabel("Para quem").selectOption(`${unit}|esparta`);
+  await leaderPage.getByLabel(/^Título/).fill(title);
+  await leaderPage.getByLabel(/^Texto/).fill("Quinta, às 19h, na sede.");
+  await leaderPage.getByRole("button", { name: "Publicar" }).click();
+  await expect(leaderPage.getByText("Novidade publicada.")).toBeVisible();
+  await expect(leaderPage.locator('[data-testid="news-admin-item"]', { hasText: title })).toContainText("casa Esparta");
+
+  const memberContext = await browser.newContext();
+  const memberPage = await memberContext.newPage();
+  await signIn(memberPage, member.email);
+  await memberPage.goto("/inicio");
+  const item = memberPage.getByTestId("news").locator('[data-testid="news-item"]', { hasText: title });
+  await expect(item).toBeVisible();
+  await item.getByRole("button", { name: `Marcar como lida: ${title}` }).click();
+  await expect(memberPage.getByTestId("news-read-result")).toContainText("marcada como lida");
+  await expect(memberPage.getByText(title)).toHaveCount(0);
+  await memberPage.reload();
+  await expect(memberPage.getByText(title)).toHaveCount(0);
+
+  const otherContext = await browser.newContext();
+  const otherPage = await otherContext.newPage();
+  await signIn(otherPage, other.email);
+  await otherPage.goto("/inicio");
+  await expect(otherPage.getByText(title)).toHaveCount(0);
+
+  await leaderContext.close();
+  await memberContext.close();
+  await otherContext.close();
 });
