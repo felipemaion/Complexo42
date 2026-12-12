@@ -321,8 +321,8 @@ nulo = "qualquer outra"), `status` (`pending`, `approved`, `moved`, `refused`, `
   Aprovar e mover passam por `add_team_members` (teto, região, `member_moved`). Fora do alcance,
   `PT422`; já fechado, `PT409`. A fila é `public.team_swaps_to_decide()`.
 - **Fecha sozinho:** com a janela fechada, o pendente expira, e com ela aberta, o feito antes da
-  abertura atual (fechar e reabrir; `app.swap_window_opened_at`: aberta à mão, o
-  `cycle_windows.swap_opened_at` que o gatilho grava; no automático, o primeiro dia pelas datas).
+  abertura atual (fechar e reabrir; `app.swap_window_opened_at`). Enquanto a janela não fecha, a
+  abertura não muda: trocar o modo ou adiar as datas não expira pedido.
   Cada função expira antes de agir; sem tarefa agendada. Se a pessoa sai da equipe por outro
   caminho, fecha (`closed`, gatilho).
 - **Quem lê:** a tabela, a própria pessoa e quem decide (a gestão com alcance sobre a equipe atual; RLS).
@@ -616,8 +616,9 @@ guarda-se só a forma de entrada; a casa sugerida e o totem ficam em `questionna
   `cycle_reopened` ou `cycle_dates_changed` no `audit_log`, com `cycle_id` (só a nacional lê). Fechar um ciclo não
   encerra equipe.
 - **Janelas de cadastro e de troca** (`cycle_windows`, substitui a antiga `house_transfer_window`): uma linha só, com
-  `registration_mode` e `swap_mode` (`auto`, `open`, `closed`), `changed_at`, `changed_by` e `swap_opened_at` (quando a
-  troca abriu à mão; gatilho). Ninguém lê nem escreve a
+  `registration_mode` e `swap_mode` (`auto`, `open`, `closed`), `changed_at`, `changed_by`, `swap_opened_at` (quando
+  a troca vigente abriu) e `swap_event_at` (o último evento, de modo ou de datas, que a deixou aberta); gatilhos em
+  `cycle_windows` e `cycles` os mantêm. Ninguém lê nem escreve a
   tabela direto. No automático, as janelas seguem o início previsto de um ciclo não fechado: cadastro de 1 mês antes
   até o início; troca (de casa e, pelo pedido em `team_swap_requests`, de equipe) de 7 dias antes a 7 dias depois. Sem data, ficam
   fechadas. O membro lê se estão abertas por `cycle_windows_state()` (a tela mostra ou esconde "Trocar de casa"); a
