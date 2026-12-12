@@ -87,7 +87,7 @@ test.describe("download com o Supabase local", () => {
     await page.goto(`/auth/confirmar?token_hash=${link.hashed_token}&type=${link.verification_type}`);
     await page.getByRole("button", { name: "Entrar" }).click();
     await acceptTermIfAsked(page);
-    await expect(page).toHaveURL(`${baseURL}/perfil`);
+    await expect(page).toHaveURL(`${baseURL}/conta/dados`);
     await page.getByLabel("Seu nome").fill(person.name);
     await page.getByLabel("Seu WhatsApp, com DDD").fill(person.phone);
     await chooseCity(page, person.city);
@@ -103,7 +103,7 @@ test.describe("download com o Supabase local", () => {
   }
 
   async function download(page: Page) {
-    await page.goto("/inicio");
+    await page.goto("/conta");
     const [file] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Baixar meus dados" }).click()]);
     const chunks: Buffer[] = [];
     for await (const chunk of await file.createReadStream()) chunks.push(chunk as Buffer);
@@ -145,16 +145,16 @@ test.describe("download com o Supabase local", () => {
     expect(foreign.status()).toBe(403);
   });
 
-  test("limite: a 6ª exportação na mesma hora volta para o início com aviso", async () => {
+  test("limite: a 6ª exportação na mesma hora volta para a Conta com aviso", async () => {
     const page = pages.a!;
     // A já exportou 2 vezes; mais 3 chegam a 5.
     for (let i = 0; i < 3; i++) {
       const res = await page.request.post("/meus-dados", { headers: { Origin: new URL(page.url()).origin }, maxRedirects: 0 });
       expect(res.status()).toBe(200);
     }
-    await page.goto("/inicio");
+    await page.goto("/conta");
     await page.getByRole("button", { name: "Baixar meus dados" }).click();
-    await expect(page).toHaveURL(/\/inicio\?dados=limite$/);
+    await expect(page).toHaveURL(/\/conta\?dados=limite$/);
     await expect(page.getByRole("main").getByRole("alert")).toContainText("várias vezes na última hora");
     // O limite é por pessoa: B continua baixando.
     expect(JSON.parse((await download(pages.b!)).text).perfil.nome).toBe(people.b.name);

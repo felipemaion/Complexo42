@@ -104,7 +104,7 @@ test("acha por sinônimo, destaca o termo, tira com um toque e avisa o que não 
   const alias = bySynonym!.aliases.find((a) => a.length >= 4 && !norm(`${bySynonym!.name} ${bySynonym!.category}`).includes(a))!;
   const person = await createPerson("seleciona");
   const page = await signIn(browser, person.email);
-  await page.goto("/perfil/habilidades");
+  await page.goto("/conta/habilidades");
   await expect(page.getByTestId("skills-counter")).toContainText("Suas 0 de 10");
   await noHorizontalScroll(page);
 
@@ -161,7 +161,7 @@ test("acha por sinônimo, destaca o termo, tira com um toque e avisa o que não 
   await expect(page.getByTestId("skills-unsaved")).toHaveCount(0);
 
   // O perfil mostra os chips por grupo.
-  await page.goto("/perfil");
+  await page.goto("/conta/dados");
   const card = page.getByTestId("profile-skills");
   await expect(card.getByTestId("skill-chip")).toHaveCount(5);
   for (const skill of six.slice(1)) await expect(card).toContainText(skill.name);
@@ -171,7 +171,7 @@ test("acha por sinônimo, destaca o termo, tira com um toque e avisa o que não 
 
   // No computador, todas as escolhidas aparecem, sem "+N".
   const desktop = await signIn(browser, person.email, DESKTOP);
-  await desktop.goto("/perfil/habilidades");
+  await desktop.goto("/conta/habilidades");
   await expect(desktop.getByTestId("chosen-skill").filter({ visible: true })).toHaveCount(5);
   await expect(desktop.getByRole("button", { name: /^\+\d/ })).toBeHidden();
   await desktop.getByLabel("Buscar habilidade").fill(alias);
@@ -180,12 +180,12 @@ test("acha por sinônimo, destaca o termo, tira com um toque e avisa o que não 
   const { violations } = await new AxeBuilder({ page: desktop }).withTags(WCAG_TAGS).analyze();
   expect(violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`)).toEqual([]);
   await capture(desktop, "habilidades-escolha-1280");
-  await desktop.goto("/perfil");
+  await desktop.goto("/conta/dados");
   await capture(desktop, "perfil-habilidades-1280");
 
   // Salvamento que falha: a mudança continua pendente e sair da página volta a pedir confirmação.
   const again = await signIn(browser, person.email);
-  await again.goto("/perfil/habilidades");
+  await again.goto("/conta/habilidades");
   await again.getByRole("button", { name: `Tirar ${six[1]!.name}` }).click();
   await again.getByTestId("skills-counter").evaluate((counter) => {
     const invalid = Object.assign(document.createElement("input"), { type: "hidden", name: "habilidade", value: "nao-e-um-id" });
@@ -245,7 +245,7 @@ test("com dez escolhidas de nome longo, a barra fixa deixa a lista alcançável"
   await setSkills(person.email, longest.map((s) => s.id));
   for (const viewport of [{ width: 1280, height: 720 }, PHONE]) {
     const page = await signIn(browser, person.email, viewport);
-    await page.goto("/perfil/habilidades");
+    await page.goto("/conta/habilidades");
     await expect(page.getByTestId("skills-counter")).toContainText("Suas 10 de 10");
     if (viewport === PHONE) await page.getByRole("button", { name: "+7" }).click();
     const bar = await page.getByTestId("skills-chosen-bar").boundingBox();

@@ -5,6 +5,9 @@
 - **Data:** 2026-11-10
 - **Atualizado pelo ADR 0008:** hierarquia (casas e equipes por região), um vínculo aberto
   por eixo e avaliação dupla.
+- **Emenda (#526, 2026-12-11):** não há ciclo. O porta-voz é da equipe até ser trocado ou sair, e
+  é da casa que cumpre o papel (ADR 0011, item 7). Onde este texto fala em "ciclo", leia "o período
+  do porta-voz" (`granted_at` a `revoked_at`).
 
 ## Contexto
 
@@ -41,9 +44,8 @@ Na reunião de kickoff, o stakeholder explicou o uso esperado depois da Academia
 - `unit_members` ganha `left_at` e `left_reason`. Mover alguém **encerra** o vínculo
   anterior em vez de apagá-lo. O conjunto de vínculos encerrados é o **histórico** da pessoa
   ("trabalhou na equipe de X de março a julho").
-- A equipe registra o porta-voz que apoia em cada ciclo (`role_assignments` com
-  `role = 'spokesperson'`, `granted_at`/`revoked_at`).
-- Duração do ciclo: configurável por instância; padrão 3 meses [?].
+- A equipe registra o seu porta-voz (`role_assignments` com `role = 'spokesperson'`,
+  `granted_at`/`revoked_at`), um por vez, sem duração fixa (emenda #526).
 
 ### 3. Medalhas
 

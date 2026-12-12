@@ -22,7 +22,7 @@ export const consentTerm = parseConsentTerm({
     {
       heading: "Para que usamos",
       paragraphs: [
-        "Para organizar quem concluiu a formação em casas, equipes e atividades; para a coordenação encontrar pessoas por habilidade e região; e para acompanhar as missões e o desempenho de cada um. Não vendemos nem cedemos seus dados a ninguém.",
+        "Para organizar quem fez a Academia em casas, equipes e atividades; para a coordenação encontrar pessoas por habilidade e região; e para acompanhar as missões e o desempenho de cada um. Não vendemos nem cedemos seus dados a ninguém.",
       ],
     },
     {

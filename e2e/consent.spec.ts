@@ -38,7 +38,7 @@ test.describe("termo com o Supabase local", () => {
 
     // Sem aceite, o login leva ao termo; outra página também volta para ele.
     await expect(page).toHaveURL(`${baseURL}/termo`);
-    await page.goto("/perfil");
+    await page.goto("/conta/dados");
     await expect(page).toHaveURL(`${baseURL}/termo`);
 
     // Os direitos do titular valem sem aceite: baixar os dados e chegar à exclusão da conta.
@@ -47,7 +47,7 @@ test.describe("termo com o Supabase local", () => {
     expect(download.status()).toBe(200);
     expect(download.headers()["content-disposition"]).toContain("attachment");
     await page.getByRole("link", { name: "Excluir minha conta" }).click();
-    await expect(page).toHaveURL(`${baseURL}/excluir-conta`);
+    await expect(page).toHaveURL(`${baseURL}/conta/excluir`);
     await page.goBack();
     await expect(page).toHaveURL(`${baseURL}/termo`);
 
@@ -67,13 +67,13 @@ test.describe("termo com o Supabase local", () => {
     await next.click();
 
     // Sem perfil ainda: o aceite já está gravado na conta e segue ao formulário.
-    await expect(page).toHaveURL(`${baseURL}/perfil`);
+    await expect(page).toHaveURL(`${baseURL}/conta/dados`);
     expect(await (await admin(`/rest/v1/consent_acceptances?user_id=eq.${link.id}&select=version`)).json()).toEqual([{ version: "v1" }]);
     await page.getByLabel("Seu nome").fill("Pessoa do Termo");
     await page.getByLabel("Seu WhatsApp, com DDD").fill(uniquePhone());
     await chooseCity(page, "Osasco");
     await page.getByRole("button", { name: "Salvar meus dados" }).click();
-    await page.waitForURL((url) => url.pathname !== "/perfil");
+    await page.waitForURL((url) => url.pathname !== "/conta/dados");
 
     const rows = await (await admin(`/rest/v1/profiles?id=eq.${link.id}&select=consent_version,consent_at`)).json();
     expect(rows).toEqual([{ consent_version: "v1", consent_at: expect.any(String) }]);

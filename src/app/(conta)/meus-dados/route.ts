@@ -1,17 +1,17 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { exportOwnData, isSameOrigin, MY_DATA_STATUS_PARAM, type MyDataStatus } from "@/modules/privacy";
 import { getAuthConfig } from "@/server/auth/config";
-import { HOME_PATH, WAITLIST_PATH } from "@/server/auth/routes";
+import { ACCOUNT_PATH, HOME_PATH, WAITLIST_PATH } from "@/server/auth/routes";
 import { requireHolderClient } from "@/server/auth/session";
 import { lookupOwn } from "@/lib/lookup-own";
 
-// "Baixar meus dados" (#20). POST do botão da página inicial (ou de /espera, #130): devolve o JSON como anexo. Nada
+// "Baixar meus dados" (#20). POST do botão da Conta (ou do termo e de /espera, #130): devolve o JSON como anexo. Nada
 // do conteúdo vai para log ou cache (R11). Sem sessão, manda para o login. Vale sem o aceite do termo e para quem
 // está em espera: acesso e portabilidade não dependem deles (LGPD art. 18). Só a sessão é exigida.
 const NO_STORE = { "Cache-Control": "private, no-store" };
 
 /** De onde veio o pedido: o destino de volta é uma lista fechada, nunca um endereço que o navegador mande. */
-const BACK_TARGETS: Record<string, string> = { espera: WAITLIST_PATH };
+const BACK_TARGETS: Record<string, string> = { espera: WAITLIST_PATH, conta: ACCOUNT_PATH };
 
 function backTo(request: NextRequest, status?: MyDataStatus, back?: string): NextResponse {
   const base = getAuthConfig()?.siteUrl ?? request.url;

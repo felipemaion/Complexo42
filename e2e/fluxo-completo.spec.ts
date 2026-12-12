@@ -142,7 +142,7 @@ test("pessoa autorizada: link mágico → perfil → casa → contato → meus d
   await expect(page).toHaveURL(`${baseURL}/casa`);
   await expect(page.getByTestId("connected-as")).toHaveText(`Conectado como fl***@${maskedDomain}`);
   // Não consegue pular: por URL direta, o perfil, a página inicial e a coordenação levam de volta à casa.
-  for (const path of ["/perfil", "/perfil/contato", "/inicio", "/coordenacao"]) {
+  for (const path of ["/conta/dados", "/conta/contato", "/inicio", "/coordenacao"]) {
     await page.goto(path);
     await expect(page, path).toHaveURL(`${baseURL}/casa`);
   }
@@ -151,11 +151,11 @@ test("pessoa autorizada: link mágico → perfil → casa → contato → meus d
   await page.getByRole("button", { name: "[PREENCHER] Atividade exemplo 2A" }).click();
   await expect(page.getByTestId("house-name")).toHaveText("Atenas");
   await page.getByRole("button", { name: "Aceitar" }).click();
-  await expect(page.getByText("Sua casa", { exact: true })).toBeVisible();
+  await expect(page.getByRole("main").getByText("Minha casa", { exact: true })).toBeVisible();
 
   // Só então o perfil (#12): "Continuar" leva à página inicial, que manda quem não tem perfil ao formulário.
   await page.getByTestId("continue-link").click();
-  await expect(page).toHaveURL(`${baseURL}/perfil`);
+  await expect(page).toHaveURL(`${baseURL}/conta/dados`);
   await page.getByLabel("Seu nome").fill(person.name);
   await page.getByLabel("Seu WhatsApp, com DDD").fill(person.phone);
   await chooseCity(page, "São Paulo");
@@ -163,9 +163,9 @@ test("pessoa autorizada: link mágico → perfil → casa → contato → meus d
   await page.getByRole("button", { name: "Salvar meus dados" }).click();
   await expect(page).toHaveURL(`${baseURL}/inicio?salvo=1`);
   await expect(page.getByRole("main").getByRole("status")).toBeVisible();
-  // Saudação com o primeiro nome e, com a casa aceita, o link "Sua casa" (#324).
+  // Saudação com o primeiro nome e, com a casa aceita, a aba "Minha casa" (#324, #540): a Início não repete as abas.
   await expect(page.getByTestId("home-greeting")).toHaveText("Olá, Pessoa");
-  await expect(page.getByRole("link", { name: "Sua casa", exact: true })).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "Áreas" }).getByRole("link", { name: "Minha casa", exact: true })).toBeVisible();
   // O id da conta, pelo Auth (gerar um link novo depois do login não muda a sessão aberta).
   const { id } = await (await admin("/auth/v1/admin/generate_link", { method: "POST", body: JSON.stringify({ type: "magiclink", email: person.email }) })).json();
   expect(await rows(`profiles?id=eq.${id}&select=access_status`)).toEqual([{ access_status: "active" }]);
@@ -174,17 +174,17 @@ test("pessoa autorizada: link mágico → perfil → casa → contato → meus d
   await expect(page.locator("body")).not.toContainText(person.email);
 
   // Quem vê o contato (#119): da coordenação (padrão) para equipe e casa.
-  await page.goto("/inicio");
-  await page.getByRole("link", { name: "Quem vê meu contato" }).click();
-  await expect(page).toHaveURL(`${baseURL}/perfil/contato`);
+  await page.goto("/conta");
+  await page.getByRole("main").getByRole("link", { name: "Quem vê meu contato" }).click();
+  await expect(page).toHaveURL(`${baseURL}/conta/contato`);
   const whatsapp = page.getByRole("group", { name: "Seu WhatsApp" });
   await expect(whatsapp.getByRole("button", { name: "Só a coordenação", exact: true })).toHaveAttribute("aria-pressed", "true");
   await whatsapp.getByRole("button", { name: "Minha equipe e minha casa", exact: true }).click();
-  await expect(page).toHaveURL(`${baseURL}/perfil/contato?escolha=salva`);
+  await expect(page).toHaveURL(`${baseURL}/conta/contato?escolha=salva`);
   await expect(whatsapp.getByRole("button", { name: "Minha equipe e minha casa", exact: true })).toHaveAttribute("aria-pressed", "true");
 
   // Baixar meus dados (#20): o arquivo tem tudo o que ela fez acima, decifrado.
-  await page.goto("/inicio");
+  await page.goto("/conta");
   const [file] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Baixar meus dados" }).click()]);
   const chunks: Buffer[] = [];
   for await (const chunk of await file.createReadStream()) chunks.push(chunk as Buffer);
@@ -196,8 +196,9 @@ test("pessoa autorizada: link mágico → perfil → casa → contato → meus d
   expect(data.registrosSobreVoce.map((r: { evento: string }) => r.evento)).toEqual(expect.arrayContaining(["house_accepted", "data_exported"]));
 
   // Excluir a conta (#18): some do Auth e do banco; a sessão acaba.
-  await page.getByRole("link", { name: "Excluir minha conta" }).click();
-  await expect(page).toHaveURL(`${baseURL}/excluir-conta`);
+  await page.goto("/conta");
+  await page.getByRole("main").getByRole("link", { name: "Excluir minha conta" }).click();
+  await expect(page).toHaveURL(`${baseURL}/conta/excluir`);
   await page.getByLabel(/escreva EXCLUIR/).fill("EXCLUIR");
   await page.getByRole("button", { name: "Excluir minha conta para sempre" }).click();
   await expect(page).toHaveURL(`${baseURL}/conta-excluida`);
@@ -218,7 +219,7 @@ test("pessoa fora da lista: espera até o gestor importar o e-mail dela", async 
 
   await acceptTermIfAsked(page);
 
-  await expect(page).toHaveURL(`${baseURL}/perfil`);
+  await expect(page).toHaveURL(`${baseURL}/conta/dados`);
   await page.getByLabel("Seu nome").fill(person.name);
   await page.getByLabel("Seu WhatsApp, com DDD").fill(person.phone);
   await chooseCity(page, "Osasco");
@@ -227,7 +228,7 @@ test("pessoa fora da lista: espera até o gestor importar o e-mail dela", async 
   await expect(page.locator("body")).not.toContainText(person.name);
 
   // Na espera, a área logada continua fechada.
-  for (const path of ["/inicio", "/casa", "/perfil/contato"]) {
+  for (const path of ["/inicio", "/casa", "/conta/contato"]) {
     await page.goto(path);
     await expect(page).toHaveURL(`${baseURL}/espera`);
   }

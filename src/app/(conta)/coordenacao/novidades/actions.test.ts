@@ -12,7 +12,7 @@ vi.mock("@/modules/houses", async () => {
   const { parseNewsForm } = await import("@/modules/houses/domain/news-form");
   return { parseNewsForm, publishNews, archiveNews, sessionHouseClient: async () => houseClient };
 });
-vi.mock("@/modules/access", () => ({ readCoordinationMenu: async () => ({ waitlist: manager, allowlist: false }) }));
+vi.mock("@/modules/access", () => ({ readCoordinationMenu: async () => ({ waitlist: manager, allowlist: false, regions: false }) }));
 vi.mock("@/server/auth/session", () => ({ requireUserClient: async () => ({ user: { id: "u" }, client: {} }) }));
 vi.mock("@/server/auth/routes", () => ({ HOME_PATH: "/inicio" }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {} }));

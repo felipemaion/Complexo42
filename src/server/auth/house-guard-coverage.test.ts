@@ -53,7 +53,7 @@ const files = entries(join(root, "(conta)"));
 describe("casa antes de tudo: toda rota, ação e layout de (conta) confere a casa", () => {
   it("há arquivos a conferir (páginas, rotas, ações e o layout)", () => {
     expect(files.length).toBeGreaterThan(15);
-    expect(files.map(rel)).toEqual(expect.arrayContaining(["(conta)/layout.tsx", "(conta)/perfil/actions.ts", "(conta)/perfil/localities-actions.ts"]));
+    expect(files.map(rel)).toEqual(expect.arrayContaining(["(conta)/layout.tsx", "(conta)/conta/dados/actions.ts", "(conta)/conta/dados/localities-actions.ts"]));
   });
 
   it.each(files.map((path) => [rel(path), readFileSync(path, "utf8")] as const))("%s", (path, source) => {

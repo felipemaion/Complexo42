@@ -76,7 +76,7 @@ test("a nacional decide ano a ano: aprova 2021 e recusa 2023; a pessoa vê cada 
   const personContext = await browser.newContext();
   const personPage = await personContext.newPage();
   await signIn(personPage, person.email);
-  await personPage.goto("/perfil/participacao");
+  await personPage.goto("/participacao");
   await personPage.getByLabel("Sim", { exact: true }).check();
   await personPage.getByLabel("2021 · 1ª Turma", { exact: true }).check();
   await personPage.getByLabel("2023 · 3ª Turma", { exact: true }).check();
@@ -113,7 +113,7 @@ test("a nacional decide ano a ano: aprova 2021 e recusa 2023; a pessoa vê cada 
   await expect(nationalPage.getByLabel("Qualquer turma")).toBeChecked();
   // A lista é paginada e outros testes deixam gente confirmada: aqui basta a busca responder com resultado.
   await expect(nationalPage.getByTestId("person-result").first()).toBeVisible();
-  await personPage.goto("/perfil/participacao");
+  await personPage.goto("/participacao");
   await expect(year(personPage, 2021)).toHaveAttribute("data-state", "approved");
   await expect(year(personPage, 2023)).toHaveAttribute("data-state", "refused");
   // "Quantas vezes" conta só os anos aprovados.

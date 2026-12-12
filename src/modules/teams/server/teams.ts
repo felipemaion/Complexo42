@@ -6,12 +6,16 @@ import "server-only";
 import { z } from "zod";
 import type { HouseClient } from "@/modules/houses";
 import { teamMaxMembers } from "../domain/team-form";
+import { canCreateTeamUnder } from "../domain/team-parents";
+import { parseTeamMemberRoles, type MemberRole } from "../domain/team-roles";
 import { lookupOwn } from "@/lib/lookup-own";
+import { effectiveScopeRole, scopeRoleNames } from "@/lib/scope-roles";
 
-export type TeamError = "invalid" | "forbidden" | "not_member" | "failed";
+export type TeamError = "invalid" | "forbidden" | "not_member" | "wrong_house" | "failed";
 type Result<T extends object = object> = ({ ok: true } & T) | { ok: false; error: TeamError };
 
-const errorByCode: Record<string, TeamError> = { "42501": "forbidden", "22023": "invalid", P0002: "not_member" };
+// PT422: a pessoa não é da casa que cumpre o papel (#526).
+const errorByCode: Record<string, TeamError> = { "42501": "forbidden", "22023": "invalid", P0002: "not_member", PT422: "wrong_house" };
 
 function errorOf(error: unknown): TeamError {
   const code = typeof error === "object" && error !== null ? (error as { code?: unknown }).code : undefined;
@@ -61,6 +65,35 @@ export async function setTeamLead(client: HouseClient, input: unknown): Promise<
   return error ? { ok: false, error: errorOf(error) } : { ok: true };
 }
 
+/** Troca (ou tira, com `profileId` nulo) o porta-voz da equipe numa operação (#526). Só o manager acima da equipe. */
+export async function setTeamSpokesperson(client: HouseClient, input: unknown): Promise<Result> {
+  const parsed = z.strictObject({ teamId: z.guid(), profileId: z.guid().nullable() }).safeParse(input);
+  if (!parsed.success) return invalid;
+  const { error } = await client.rpc("set_team_spokesperson", { p_team: parsed.data.teamId, p_profile: parsed.data.profileId });
+  return error ? { ok: false, error: errorOf(error) } : { ok: true };
+}
+
+/** O papel de cada membro pela casa (#526). Falha ou fora do formato: nulo (a tela não mostra papéis nem as escolhas). */
+export async function readTeamRoles(client: HouseClient, teamId: string): Promise<Map<string, MemberRole> | null> {
+  if (!z.guid().safeParse(teamId).success) return null;
+  const { data, error } = await client.rpc("team_member_roles", { p_team: teamId });
+  return error ? null : parseTeamMemberRoles(data);
+}
+
+const managerPathRows = z.array(z.object({ unit: z.object({ path: z.string() }) }));
+
+/** Os caminhos das unidades onde a pessoa é `manager` (a RLS só mostra os papéis dela a ela). Falha: lista vazia. */
+export async function readManagerPaths(client: HouseClient, userId: string): Promise<string[]> {
+  const { data, error } = await client
+    .from("role_assignments")
+    .select("unit:units!inner(path)")
+    .eq("profile_id", userId)
+    .eq("role", "manager")
+    .is("revoked_at", null);
+  const rows = error ? null : managerPathRows.safeParse(data);
+  return rows?.success ? rows.data.map((row) => row.unit.path) : [];
+}
+
 /** Só equipe sem membros: com membros o banco recusa (22023, "invalid"). */
 export async function archiveTeam(client: HouseClient, input: unknown): Promise<Result> {
   const parsed = z.strictObject({ teamId: z.guid() }).safeParse(input);
@@ -69,9 +102,11 @@ export async function archiveTeam(client: HouseClient, input: unknown): Promise<
   return error ? { ok: false, error: errorOf(error) } : { ok: true };
 }
 
-const roleRows = z.array(z.object({ unit: z.object({ id: z.string(), path: z.string() }) }));
+const roleRows = z.array(z.object({ role: z.string(), unit: z.object({ id: z.string(), path: z.string(), type: z.object({ key: z.string() }) }) }));
 const typeRows = z.array(z.object({ id: z.string(), is_team: z.boolean() }));
-const unitRows = z.array(z.object({ id: z.string(), name: z.string(), path: z.string(), parent_id: z.string().nullable(), type_id: z.string() }));
+const unitRows = z.array(
+  z.object({ id: z.string(), name: z.string(), path: z.string(), parent_id: z.string().nullable(), type_id: z.string(), state_code: z.string().nullable() }),
+);
 
 export type ParentUnit = { id: string; name: string };
 export type ManagedTeam = { id: string; name: string; parentName: string | null };
@@ -83,48 +118,56 @@ async function readTeamTypeIds(client: HouseClient): Promise<Set<string> | null>
 }
 
 /**
- * Só conforto (R15): as unidades onde a pessoa pode criar equipe (a do papel de monitor ou gestor e as de baixo, fora
- * as equipes) e as equipes ativas desse escopo. `create_team` e as demais funções conferem no banco. Falha na leitura:
+ * Só conforto (R15): as unidades onde a pessoa pode criar equipe (`canCreateTeamUnder`, ADR 0020 §6; fora as equipes) e as equipes ativas desse escopo. `create_team` e as demais funções conferem no banco. Falha na leitura:
  * nada para mostrar.
  */
 export async function readManagedTeams(client: HouseClient, userId: string): Promise<{ parents: ParentUnit[]; teams: ManagedTeam[] }> {
   const none = { parents: [], teams: [] };
   const roles = await client
     .from("role_assignments")
-    .select("unit:units!inner(id,path)")
+    .select("role,unit:units!inner(id,path,type:unit_types!inner(key))")
     .eq("profile_id", userId)
-    .in("role", ["monitor", "manager"])
+    .in("role", [...scopeRoleNames])
     .is("revoked_at", null);
-  const mine = roles.error ? null : roleRows.safeParse(roles.data);
-  if (!mine?.success || mine.data.length === 0) return none;
+  const parsed = roles.error ? null : roleRows.safeParse(roles.data);
+  if (!parsed?.success) return none;
+  const mine = parsed.data.flatMap((row) => {
+    const role = effectiveScopeRole(row.role, row.unit.type.key);
+    return role ? [{ role, unit: row.unit }] : [];
+  });
+  if (mine.length === 0) return none;
   const teamTypes = await readTeamTypeIds(client);
-  const all = await client.from("units").select("id,name,path,parent_id,type_id").eq("status", "active").order("path", { ascending: true });
+  const all = await client.from("units").select("id,name,path,parent_id,type_id,state_code").eq("status", "active").order("path", { ascending: true });
   const units = all.error ? null : unitRows.safeParse(all.data);
   if (!teamTypes || !units?.success) return none;
-  const roots = mine.data.map((row) => row.unit.path);
+  const roots = mine.map((row) => row.unit.path);
+  const scopes = mine.map((row) => ({ role: row.role, path: row.unit.path }));
   const inScope = units.data.filter((unit) => roots.some((root) => unit.path === root || unit.path.startsWith(`${root}.`)));
   const nameById = new Map(units.data.map((unit) => [unit.id, unit.name]));
   return {
-    parents: inScope.filter((unit) => !teamTypes.has(unit.type_id)).map(({ id, name }) => ({ id, name })),
+    parents: inScope
+      .filter((unit) => !teamTypes.has(unit.type_id))
+      .filter((unit) => canCreateTeamUnder({ path: unit.path, parentId: unit.parent_id, stateCode: unit.state_code }, scopes))
+      .map(({ id, name }) => ({ id, name })),
     teams: inScope
       .filter((unit) => teamTypes.has(unit.type_id))
       .map((unit) => ({ id: unit.id, name: unit.name, parentName: (unit.parent_id && nameById.get(unit.parent_id)) || null })),
   };
 }
 
-const teamRow = z.object({ id: z.string(), name: z.string(), type_id: z.string(), status: z.string() });
+const teamRow = z.object({ id: z.string(), name: z.string(), path: z.string(), type_id: z.string(), status: z.string() });
 const memberRows = z.array(z.object({ profile_id: z.string(), member_role: z.string() }));
 const nameRows = z.array(z.object({ id: z.string(), display_name_enc: z.string().nullable() }));
 
 type Decrypt = (value: string, context: { table: string; column: string; rowId: string }) => Promise<string>;
 
 export type TeamMember = { profileId: string; /** O nome decifrado, ou nulo se não pôde ser lido. */ name: string | null; isLead: boolean };
-export type TeamDetail = { id: string; name: string; members: TeamMember[] };
+export type TeamDetail = { id: string; name: string; path: string; members: TeamMember[] };
 
 /** A equipe ativa com os membros vigentes (líder primeiro, depois por nome). Qualquer falha ou "não é equipe ativa": nulo. */
 export async function readTeam(client: HouseClient, teamId: string, decrypt: Decrypt): Promise<TeamDetail | null> {
   if (!z.guid().safeParse(teamId).success) return null;
-  const unit = await client.from("units").select("id,name,type_id,status").eq("id", teamId).maybeSingle();
+  const unit = await client.from("units").select("id,name,path,type_id,status").eq("id", teamId).maybeSingle();
   const found = unit.error ? null : teamRow.safeParse(unit.data);
   const teamTypes = await readTeamTypeIds(client);
   if (!found?.success || found.data.status !== "active" || !teamTypes?.has(found.data.type_id)) return null;
@@ -152,5 +195,5 @@ export async function readTeam(client: HouseClient, teamId: string, decrypt: Dec
   const list = members.data
     .map((m): TeamMember => ({ profileId: m.profile_id, name: names.get(m.profile_id) ?? null, isLead: m.member_role === "lead" }))
     .toSorted((a, b) => Number(b.isLead) - Number(a.isLead) || (a.name ?? "￿").localeCompare(b.name ?? "￿", "pt-BR"));
-  return { id: found.data.id, name: found.data.name, members: list };
+  return { id: found.data.id, name: found.data.name, path: found.data.path, members: list };
 }

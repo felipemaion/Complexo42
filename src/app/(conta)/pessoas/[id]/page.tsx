@@ -4,13 +4,13 @@ import { instance } from "@config/instance";
 import { readProfileBadges } from "@/modules/badges";
 import { MedalCard } from "@/modules/badges/components/medal-card";
 import { sessionHouseClient } from "@/modules/houses";
-import { ContactButtons, photoUrl, readContactAccess } from "@/modules/profiles";
+import { ContactButtons, ContactRequestCard, parseRequestSentOutcome, photoUrl, readContactAccess, readContactRequestState, requestCardView } from "@/modules/profiles";
 import { readPublicProfile } from "@/modules/public-profile";
 import { readPersonSkills, SkillChips } from "@/modules/skills";
 import { requireUserClient } from "@/server/auth/session";
 import { decryptField } from "@/server/crypto";
 import { cardClass, noticeClass, PageShell } from "@/modules/ui";
-import { viewContactAction } from "./actions";
+import { requestContactAction, viewContactAction } from "./actions";
 import { resolveBadges } from "./badge-views";
 import { GrantBadge } from "./grant-badge";
 
@@ -19,9 +19,9 @@ export const metadata: Metadata = { title: instance.publicProfile.title, robots:
 // Perfil público (#305): foto, nome e as medalhas que o dono deixou visíveis, na ordem dele. Só para membro ativo; o banco
 // (`public_profile`) devolve o mesmo vazio para "não existe", "inativo" e "sem permissão", e a página responde o mesmo 404.
 // Contato, formação, atividade e respostas nunca passam por aqui.
-export default async function PublicProfilePage({ params, searchParams }: Readonly<{ params: Promise<{ id: string }>; searchParams: Promise<{ medalha?: string }> }>) {
+export default async function PublicProfilePage({ params, searchParams }: Readonly<{ params: Promise<{ id: string }>; searchParams: Promise<{ medalha?: string; contato?: string }> }>) {
   const { id } = await params;
-  const { medalha } = await searchParams;
+  const { medalha, contato } = await searchParams;
   const { user, client: authClient } = await requireUserClient();
   const client = await sessionHouseClient();
   if (!client) notFound();
@@ -34,6 +34,9 @@ export default async function PublicProfilePage({ params, searchParams }: Readon
   const [shown, skills, medals] = await Promise.all([resolveBadges(client, person.id, person.badges), readPersonSkills(client, person.id), readProfileBadges(client, person.id)]);
   // Só mostra "ver contato" de OUTRA pessoa e só dos contatos que a regra libera (sem auditar nem ler o valor).
   const access = person.id === user.id ? null : await readContactAccess(authClient, person.id);
+  // Pedido de contato (#534): só entre colegas de equipe; o banco diz o estado (recusado aparece como pendente).
+  const requestState = person.id === user.id ? null : await readContactRequestState(authClient, person.id);
+  const requestView = requestState ? requestCardView(requestState) : null;
   return (
     <PageShell width="form">
       <section className={cardClass()} aria-labelledby="perfil-publico-nome">
@@ -85,6 +88,17 @@ export default async function PublicProfilePage({ params, searchParams }: Readon
         </section>
       )}
       <GrantBadge client={client} userId={user.id} profileId={person.id} outcome={medalha} />
+      {requestView && (
+        <div className={cardClass()}>
+          <ContactRequestCard
+            view={requestView}
+            targetId={person.id}
+            outcome={parseRequestSentOutcome(contato)}
+            action={requestContactAction}
+            text={instance.contactRequest}
+          />
+        </div>
+      )}
       {access && (access.whatsapp || access.social || access.email) && (
         <div className={cardClass()}>
           <ContactButtons targetId={person.id} access={access} action={viewContactAction} text={instance.contactView} />

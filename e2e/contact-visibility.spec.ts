@@ -19,8 +19,8 @@ const SERVICE_KEY = process.env.E2E_LIVE_SERVICE_KEY;
 const LIVE = Boolean(API && ANON_KEY && SERVICE_KEY);
 
 test("sem sessão, a tela manda para o login", async ({ page }) => {
-  await page.goto("/perfil/contato");
-  await expect(page).toHaveURL(/\/entrar\?next=%2Fperfil%2Fcontato$/);
+  await page.goto("/conta/contato");
+  await expect(page).toHaveURL(/\/entrar\?next=%2Fconta%2Fcontato$/);
 });
 
 test.describe("quem vê meu contato com o Supabase local", () => {
@@ -49,7 +49,7 @@ test.describe("quem vê meu contato com o Supabase local", () => {
     await page.goto(`/auth/confirmar?token_hash=${link.hashed_token}&type=${link.verification_type}`);
     await page.getByRole("button", { name: "Entrar" }).click();
     await acceptTermIfAsked(page);
-    await expect(page).toHaveURL(`${baseURL}/perfil`);
+    await expect(page).toHaveURL(`${baseURL}/conta/dados`);
     await page.getByLabel("Seu nome").fill(person.name);
     await page.getByLabel("Seu WhatsApp, com DDD").fill(person.phone);
     await chooseCity(page, person.city);
@@ -109,14 +109,14 @@ test.describe("quem vê meu contato com o Supabase local", () => {
     // Padrão: só a coordenação. B, colega de equipe, não vê.
     expect((await viewAsB("whatsapp")).status).toBe(403);
 
-    await pageA.goto("/inicio");
-    await pageA.getByRole("link", { name: "Quem vê meu contato" }).click();
-    await expect(pageA).toHaveURL(`${baseURL}/perfil/contato`);
+    await pageA.goto("/conta");
+    await pageA.getByRole("main").getByRole("link", { name: "Quem vê meu contato" }).click();
+    await expect(pageA).toHaveURL(`${baseURL}/conta/contato`);
     await expect(whatsappGroup().getByRole("button", { name: "Só a coordenação", exact: true })).toHaveAttribute("aria-pressed", "true");
     await expect(pageA.getByText("Ninguém viu seu contato até agora.")).toBeVisible();
 
     await whatsappGroup().getByRole("button", { name: "Minha equipe", exact: true }).click();
-    await expect(pageA).toHaveURL(`${baseURL}/perfil/contato?escolha=salva`);
+    await expect(pageA).toHaveURL(`${baseURL}/conta/contato?escolha=salva`);
     await expect(pageA.getByRole("status")).toContainText("Sua escolha foi salva");
     await expect(whatsappGroup().getByRole("button", { name: "Minha equipe", exact: true })).toHaveAttribute("aria-pressed", "true");
 
@@ -134,9 +134,9 @@ test.describe("quem vê meu contato com o Supabase local", () => {
   });
 
   test("A volta para \"só a coordenação\" e B deixa de ver na hora", async ({ baseURL }) => {
-    await pageA.goto("/perfil/contato");
+    await pageA.goto("/conta/contato");
     await whatsappGroup().getByRole("button", { name: "Só a coordenação", exact: true }).click();
-    await expect(pageA).toHaveURL(`${baseURL}/perfil/contato?escolha=salva`);
+    await expect(pageA).toHaveURL(`${baseURL}/conta/contato?escolha=salva`);
     await expect(whatsappGroup().getByRole("button", { name: "Só a coordenação", exact: true })).toHaveAttribute("aria-pressed", "true");
     expect((await viewAsB("whatsapp")).status).toBe(403);
   });

@@ -32,7 +32,7 @@ function fakeClient(result: { data: unknown; error: unknown }) {
 describe("readCoordinationMenu", () => {
   it("lê só os próprios papéis de gestor ativos", async () => {
     const { client, seen } = fakeClient({ data: [], error: null });
-    expect(await readCoordinationMenu(client, ME)).toEqual({ waitlist: false, allowlist: false });
+    expect(await readCoordinationMenu(client, ME)).toEqual({ waitlist: false, allowlist: false, regions: false });
     expect(seen.table).toBe("role_assignments");
     expect(seen.filters).toEqual([
       { method: "eq", args: ["profile_id", ME] },
@@ -42,17 +42,22 @@ describe("readCoordinationMenu", () => {
   });
 
   it("gestor abaixo da raiz: só a fila; gestor da raiz: fila e lista", async () => {
-    const below = fakeClient({ data: [{ unit: { parent_id: "a1" } }], error: null }).client;
-    expect(await readCoordinationMenu(below, ME)).toEqual({ waitlist: true, allowlist: false });
-    const root = fakeClient({ data: [{ unit: { parent_id: "a1" } }, { unit: { parent_id: null } }], error: null }).client;
-    expect(await readCoordinationMenu(root, ME)).toEqual({ waitlist: true, allowlist: true });
+    const below = fakeClient({ data: [{ unit: { parent_id: "a1", state_code: null } }], error: null }).client;
+    expect(await readCoordinationMenu(below, ME)).toEqual({ waitlist: true, allowlist: false, regions: false });
+    const root = fakeClient({ data: [{ unit: { parent_id: "a1", state_code: null } }, { unit: { parent_id: null, state_code: null } }], error: null }).client;
+    expect(await readCoordinationMenu(root, ME)).toEqual({ waitlist: true, allowlist: true, regions: true });
+  });
+
+  it("regiões só para gestor de um estado ou da raiz (#528)", async () => {
+    const state = fakeClient({ data: [{ unit: { parent_id: "a1", state_code: "SP" } }], error: null }).client;
+    expect(await readCoordinationMenu(state, ME)).toEqual({ waitlist: true, allowlist: false, regions: true });
   });
 
   it("erro ou resposta fora do formato: nenhum atalho", async () => {
     const failed = fakeClient({ data: null, error: { code: "42501" } }).client;
-    expect(await readCoordinationMenu(failed, ME)).toEqual({ waitlist: false, allowlist: false });
+    expect(await readCoordinationMenu(failed, ME)).toEqual({ waitlist: false, allowlist: false, regions: false });
     const odd = fakeClient({ data: [{ role: "manager" }], error: null }).client;
-    expect(await readCoordinationMenu(odd, ME)).toEqual({ waitlist: false, allowlist: false });
+    expect(await readCoordinationMenu(odd, ME)).toEqual({ waitlist: false, allowlist: false, regions: false });
   });
 
   it("id que não é uuid nem chega ao banco", async () => {

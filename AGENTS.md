@@ -78,6 +78,9 @@ supabase/tests/               # pgTAP: RLS e matriz de permissões (code owner)
 - Um módulo **só importa o `index.ts`** de outro módulo, nunca arquivos internos.
 - Componentes React **não** acessam o banco; quem acessa é `server/`.
 - Regra de negócio nova vai para `domain/`, com teste, antes de ir para a tela.
+- **Endereço que já redireciona não volta a ser página.** Os 308 de `next.config.ts` (rotas antigas da conta,
+  #540) ficam no cache do navegador sem prazo: quem já passou por `/perfil` iria sempre para `/conta/dados`.
+  Página nova usa endereço novo; a lista fica em `next.config.ts` e `tests/account-redirects.test.ts`.
 
 ## 2.2 Como escrever o código
 

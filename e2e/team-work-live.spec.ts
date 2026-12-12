@@ -81,23 +81,21 @@ async function signIn(page: Page, email: string): Promise<void> {
 }
 
 async function expectAccessible(page: Page, where: string): Promise<void> {
-  for (const colorScheme of ["light", "dark"] as const) {
-    await page.emulateMedia({ colorScheme, reducedMotion: "reduce" });
-    for (const width of [390, 1440]) {
-      await page.setViewportSize({ width, height: 900 });
-      const label = `${where} (${colorScheme}, ${width}px)`;
-      const overflow = await page.evaluate(() => {
-        const width = document.documentElement.clientWidth;
-        const wide = [...document.body.querySelectorAll("*")]
-          .filter((el) => el.getBoundingClientRect().right > width + 0.5)
-          .slice(0, 5)
-          .map((el) => `${el.tagName.toLowerCase()}.${String(el.className).slice(0, 60)} (${Math.round(el.getBoundingClientRect().right)})`);
-        return { extra: document.documentElement.scrollWidth - width, wide };
-      });
-      expect(overflow.extra, `rolagem horizontal em ${label}: ${overflow.wide.join(" | ")}`).toBeLessThanOrEqual(0);
-      const { violations } = await new AxeBuilder({ page }).withTags(WCAG_TAGS).exclude("iframe").analyze();
-      expect(violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`), label).toEqual([]);
-    }
+  await page.emulateMedia({ colorScheme: "dark", reducedMotion: "reduce" });
+  for (const width of [390, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    const label = `${where} (${width}px)`;
+    const overflow = await page.evaluate(() => {
+      const width = document.documentElement.clientWidth;
+      const wide = [...document.body.querySelectorAll("*")]
+        .filter((el) => el.getBoundingClientRect().right > width + 0.5)
+        .slice(0, 5)
+        .map((el) => `${el.tagName.toLowerCase()}.${String(el.className).slice(0, 60)} (${Math.round(el.getBoundingClientRect().right)})`);
+      return { extra: document.documentElement.scrollWidth - width, wide };
+    });
+    expect(overflow.extra, `rolagem horizontal em ${label}: ${overflow.wide.join(" | ")}`).toBeLessThanOrEqual(0);
+    const { violations } = await new AxeBuilder({ page }).withTags(WCAG_TAGS).exclude("iframe").analyze();
+    expect(violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`), label).toEqual([]);
   }
 }
 
@@ -167,7 +165,7 @@ test("a líder distribui, o membro entrega, a líder aprova; a recusa volta para
   // O membro: vê em "Minhas tarefas", inicia e entrega; cria tarefa só para si e não conduz a missão.
   const member = await session(browser, beto);
   await member.goto("/inicio");
-  await member.getByRole("link", { name: "Minhas tarefas" }).click();
+  await member.getByRole("navigation", { name: "Áreas" }).getByRole("link", { name: "Tarefas" }).click();
   await expect(mine(member, "Levar os sacos")).toContainText("A fazer");
   await expectAccessible(member, "minhas tarefas");
   await mine(member, "Levar os sacos").getByRole("button", { name: /^Iniciar/ }).click();
@@ -434,3 +432,42 @@ async function missionId(teamId: string): Promise<string> {
   const [row] = await (await admin(`/rest/v1/team_missions?unit_id=eq.${teamId}&select=id`)).json();
   return row.id;
 }
+
+test("o Início mostra as equipes com as tarefas abertas e leva à tarefa em um clique; sem equipe, uma frase (#540)", async ({ browser }) => {
+  test.setTimeout(180_000);
+  const root = await createPerson("raiz-inicio");
+  await makeManager(root.id, "br");
+  const ana = await createPerson("ana-inicio", PARENT_PATH);
+  const sozinha = await createPerson("sozinha-inicio", PARENT_PATH);
+  const name = `Equipe do início ${Date.now()}`;
+  const teamId = (await (await rpcAs(root, "create_team", { p_parent: await unitId(PARENT_PATH), p_name: name })).json()) as string;
+  expect((await rpcAs(root, "add_team_members", { p_team: teamId, p_profiles: [ana.id] })).ok).toBe(true);
+  const missionUuid = (await (await rpcAs(root, "create_team_mission", { p_team: teamId, p_title: "Feira", p_description: null, p_owner: root.id, p_due: "2027-04-10" })).json()) as string;
+  for (const [title, due] of [["Montar a banca", "2027-04-03"], ["Trazer as mesas", "2027-04-01"], ["Fazer os cartazes", "2027-04-05"], ["Guardar o troco", "2027-04-08"]]) {
+    expect((await rpcAs(root, "create_team_task", { p_mission: missionUuid, p_title: title, p_description: null, p_assignee: ana.id, p_due: due })).ok).toBe(true);
+  }
+
+  const page = await session(browser, ana);
+  await page.goto("/inicio");
+  const block = page.getByTestId("home-teams");
+  await expect(block.getByRole("heading", { name: "Minha equipe", exact: true })).toBeVisible();
+  await expect(block.getByRole("heading", { name })).toBeVisible();
+  await expect(block).toContainText("4 tarefas abertas com você");
+  // As três mais próximas pelo prazo; a quarta fica no link da equipe.
+  await expect(block.getByTestId("home-task")).toHaveText([/Trazer as mesas/, /Montar a banca/, /Fazer os cartazes/]);
+  await expect(block.getByRole("link", { name: "Ver as 4 tarefas na equipe" })).toBeVisible();
+  await expectAccessible(page, "início com equipe");
+  await block.getByRole("link", { name: "Trazer as mesas" }).click();
+  // Cai no cartão da própria tarefa, pela âncora.
+  await expect(page).toHaveURL(new RegExp(`/tarefas/equipes/${teamId}#tarefa-[0-9a-f-]+$`));
+  const anchor = new URL(page.url()).hash.slice(1);
+  await expect(page.locator(`[id="${anchor}"]`)).toContainText("Trazer as mesas");
+  await expect(page.locator(`[id="${anchor}"]`)).toBeInViewport();
+
+  const alone = await session(browser, sozinha);
+  await alone.goto("/inicio");
+  // Sem equipe, o título fica no singular, como o de quem tem uma.
+  await expect(alone.getByTestId("home-teams").getByRole("heading", { name: "Minha equipe", exact: true })).toBeVisible();
+  await expect(alone.getByTestId("home-teams")).toContainText("Você ainda não está em uma equipe.");
+  await expect(alone.getByTestId("home-teams").getByRole("link")).toHaveCount(0);
+});

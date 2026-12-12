@@ -118,6 +118,10 @@ const rows: OwnDataRows = {
     { viewer_id: VIEWER, viewer_name_enc: "enc:quemviu", kind: "whatsapp", viewed_at: "2026-11-19T15:00:00+00:00" },
     { viewer_id: null, viewer_name_enc: null, kind: "email", viewed_at: "2026-11-19T16:00:00+00:00" },
   ],
+  contact_requests: [
+    { side: "requester", status: "pending", kinds: [], created_at: "2026-11-19T17:00:00+00:00", decided_at: null },
+    { side: "owner", status: "granted", kinds: ["whatsapp", "email"], created_at: "2026-11-19T18:00:00+00:00", decided_at: "2026-11-19T18:30:00+00:00" },
+  ],
 };
 
 const plain: Record<string, string> = {
@@ -158,14 +162,24 @@ const build = (over: Partial<Parameters<typeof buildOwnDataExport>[0]> = {}) =>
     generatedAt: AT,
     description: "Cópia dos seus dados.",
     houseNames: { "casa-um": "Casa Um" },
+    contactRequestOtherSide: "Membro da equipe",
     decrypt: fakeDecrypt().decrypt,
     ...over,
   });
 
 describe("buildOwnDataExport", () => {
+  it("pedido de contato: quem pediu nunca leva a data da decisão, nem se o banco a mandar (#534)", async () => {
+    const out = await build({
+      rows: { ...rows, contact_requests: [{ side: "requester", status: "not_granted", kinds: [], created_at: "2026-11-19T17:00:00+00:00", decided_at: "2026-11-19T17:10:00+00:00" }] },
+    });
+    expect(out.pedidosDeContato).toEqual([
+      { lado: "voce_pediu", outraPessoa: "Membro da equipe", situacao: "not_granted", tipos: [], pedidoEm: "2026-11-19T17:00:00+00:00", decididoEm: null },
+    ]);
+  });
+
   it("traz todos os campos, decifrados, com as chaves em português", async () => {
     expect(await build()).toEqual({
-      sobre: { formato: 15, geradoEm: "2026-11-20T01:30:00.000Z", descricao: "Cópia dos seus dados." },
+      sobre: { formato: 16, geradoEm: "2026-11-20T01:30:00.000Z", descricao: "Cópia dos seus dados." },
       conta: { emailDeLogin: "maria@exemplo.org" },
       perfil: {
         nome: "Maria Aparecida",
@@ -259,6 +273,18 @@ describe("buildOwnDataExport", () => {
       quemViuSeuContato: [
         { quem: "Joana Coordena", contato: "whatsapp", em: "2026-11-19T15:00:00+00:00" },
         { quem: null, contato: "email", em: "2026-11-19T16:00:00+00:00" },
+      ],
+      // Pedidos de contato (#534): a outra ponta só como "membro da equipe"; quem pediu nunca tem a data da decisão.
+      pedidosDeContato: [
+        { lado: "voce_pediu", outraPessoa: "Membro da equipe", situacao: "pending", tipos: [], pedidoEm: "2026-11-19T17:00:00+00:00", decididoEm: null },
+        {
+          lado: "pediram_a_voce",
+          outraPessoa: "Membro da equipe",
+          situacao: "granted",
+          tipos: ["whatsapp", "email"],
+          pedidoEm: "2026-11-19T18:00:00+00:00",
+          decididoEm: "2026-11-19T18:30:00+00:00",
+        },
       ],
     });
   });
@@ -433,6 +459,7 @@ describe("buildOwnDataExport", () => {
         roles: [],
         audit_events: [],
         contact_views: [],
+        contact_requests: [],
       },
       loginEmail: null,
     });

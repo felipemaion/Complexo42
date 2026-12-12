@@ -7,7 +7,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 
-truncate public.badge_images, public.profile_badges, public.badges, public.news, public.questionnaire_data_grants, public.role_assignments, public.unit_members, public.house_members, public.team_tasks, public.team_missions, public.units;
+truncate public.badge_images, public.profile_badges, public.badges, public.news, public.questionnaire_data_grants, public.role_assignments, public.unit_members, public.house_members, public.team_tasks, public.team_missions, public.unit_coverage, public.contact_requests, public.units;
 
 -- ---------------------------------------------------------------------------------------
 -- Árvore
@@ -74,6 +74,7 @@ insert into people values
   ('spokes_a',    '00000000-0000-0000-0000-000000000008'),  -- porta-voz apoiado pela equipe A
   ('revoked_mgr', '00000000-0000-0000-0000-000000000009'),  -- ex-manager de MG (revogado)
   ('outsider',    '00000000-0000-0000-0000-00000000000a'),  -- logado, sem papel nem vínculo
+  ('atenas_ok',   '00000000-0000-0000-0000-0000000005a6'),  -- só a casa que cumpre o porta-voz (#526), sem equipe
   ('stu_a',       '00000000-0000-0000-0000-000000000010'),  -- membro da equipe A
   ('stu_b',       '00000000-0000-0000-0000-000000000011'),  -- membro da equipe B
   ('stu_c',       '00000000-0000-0000-0000-000000000012'),  -- membro da equipe C (outra região)
@@ -218,6 +219,9 @@ insert into public.house_members (profile_id, house_key, join_method, accepted_a
   (pg_temp.person('wait_honly'), 'casa-t1', 'self', null, null);
 insert into public.house_members (profile_id, house_key, join_method, accepted_at, consent_version)
 values (pg_temp.person('stu_ah'), 'casa-t1', 'questionnaire', now(), 'termo-exemplo-1');
+-- O porta-voz só se concede a quem é da casa que cumpre o papel (#526): a matriz concede a esta pessoa.
+insert into public.house_members (profile_id, house_key, join_method, accepted_at)
+values (pg_temp.person('atenas_ok'), 'atenas', 'self', now());
 -- Contato entre colegas de casa (#119): só depois de 7 dias de casa aceita pelos dois.
 update public.house_members set joined_at = now() - interval '8 days', accepted_at = now() - interval '8 days'
 where profile_id in (pg_temp.person('stu_ah'), pg_temp.person('stu_bh'), pg_temp.person('stu_ah2'));
@@ -350,7 +354,8 @@ insert into matrix (actor, action, target, expected) values
   ('abc_mgr', 'unit', 'sp', true),
   ('abc_mgr', 'unit', 'zl', false),
   ('abc_mgr', 'grant_monitor', 'team_a', true),
-  ('abc_mgr', 'grant_spokesperson', 'team_a', true),
+  ('abc_mgr', 'grant_spokesperson', 'team_a', false),  -- #526: um porta-voz por equipe, e a equipe A já tem
+  ('abc_mgr', 'grant_spokesperson', 'team_b', true),
   ('abc_mgr', 'grant_monitor', 'abc', false),
   ('abc_mgr', 'grant_manager', 'zl', false),
   ('abc_mgr', 'grant_manager', 'sp', false),
@@ -373,7 +378,9 @@ insert into matrix (actor, action, target, expected) values
   ('team_a_mon', 'grant_monitor', 'team_b', false),
   ('team_a_mon', 'grant_spokesperson', 'team_a', false),
   -- Coordenador da casa 1 no ABC (ADR 0011): os membros ATIVOS da casa 1, com vínculo aceito,
-  -- cujo vínculo de território está no ABC ou abaixo, de qualquer equipe
+  -- cujo vínculo de território está no ABC ou abaixo, de qualquer equipe. O ABC é região (incubadora):
+  -- ali ele é também monitor (#582) e vê como monitor (outra casa, sem aceite, quem não é de casa).
+  -- O caminho só da casa segue nos coordenadores do estado (house_sp, house_mg) e da raiz (house_nat).
   ('house_mon', 'profile', 'stu_ah', true),
   ('house_mon', 'contact', 'stu_ah', true),
   ('house_mon', 'profile', 'stu_bh', true),
@@ -381,19 +388,19 @@ insert into matrix (actor, action, target, expected) values
   -- ... mas não: outra casa no mesmo território; a mesma casa fora do território (outra
   -- região, outro estado, sem território); casa sem aceite ou encerrada; quem não é da casa;
   -- quem não está ativo
-  ('house_mon', 'profile', 'stu_ah2', false),
-  ('house_mon', 'contact', 'stu_ah2', false),
+  ('house_mon', 'profile', 'stu_ah2', true),
+  ('house_mon', 'contact', 'stu_ah2', true),
   ('house_mon', 'profile', 'stu_ch', false),
   ('house_mon', 'contact', 'stu_ch', false),
   ('house_mon', 'profile', 'stu_mh', false),
   ('house_mon', 'profile', 'stu_h', false),
   ('house_mon', 'contact', 'stu_h', false),
-  ('house_mon', 'profile', 'stu_hpend', false),
-  ('house_mon', 'contact', 'stu_hpend', false),
+  ('house_mon', 'profile', 'stu_hpend', true),
+  ('house_mon', 'contact', 'stu_hpend', true),
   ('house_mon', 'profile', 'stu_hleft', false),
   ('house_mon', 'contact', 'stu_hleft', false),
-  ('house_mon', 'profile', 'stu_a', false),
-  ('house_mon', 'contact', 'stu_a', false),
+  ('house_mon', 'profile', 'stu_a', true),
+  ('house_mon', 'contact', 'stu_a', true),
   ('house_mon', 'profile', 'stu_hsusp', false),
   ('house_mon', 'contact', 'stu_hsusp', false),
   ('house_mon', 'profile', 'stu_hwait', false),
@@ -402,8 +409,16 @@ insert into matrix (actor, action, target, expected) values
   ('house_mon', 'contact', 'stu_hmoved', false),
   -- Não tem escopo territorial: não gerencia unidade, não decide acesso, não concede nem
   -- revoga; vê a estrutura do território (abaixo e o caminho até a raiz), sem dado pessoal
-  ('house_mon', 'manage', 'abc', false),
-  ('house_mon', 'manage', 'team_a', false),
+  ('house_mon', 'manage', 'abc', true),
+  ('house_mon', 'manage', 'team_a', true),
+  -- Monitor derivado (#582): só a região. O estado, a outra região e as equipes dela não.
+  ('house_mon', 'manage', 'sp', false),
+  ('house_mon', 'manage', 'zl', false),
+  ('house_mon', 'manage', 'team_c', false),
+  ('house_mon', 'manage', 'central', false),
+  ('house_sp', 'manage', 'sp', false),
+  ('house_sp', 'manage', 'abc', false),
+  ('house_nat', 'manage', 'team_a', false),
   ('house_mon', 'unit', 'abc', true),
   ('house_mon', 'unit', 'team_a', true),
   ('house_mon', 'unit', 'sp', true),
@@ -413,15 +428,19 @@ insert into matrix (actor, action, target, expected) values
   ('house_mon', 'decide', 'wait_hpend', false),
   ('house_mon', 'grant_monitor', 'team_a', false),
   ('house_mon', 'grant_house_coordinator', 'team_a', false),
+  -- Monitor derivado (#582) não concede nada, como o monitor nomeado.
+  ('house_mon', 'grant_manager', 'team_a', false),
+  ('house_mon', 'grant_spokesperson', 'team_a', false),
+  ('house2_mon', 'grant_monitor', 'team_b', false),
   ('house_mon', 'revoke', 'team_a', false),
   ('house_mon', 'import', 'br', false),
   ('house_mon', 'audit_decision', 'stu_ah', false),
   -- Coordenador da casa 2 no mesmo território: só a casa 2
   ('house2_mon', 'profile', 'stu_ah2', true),
   ('house2_mon', 'contact', 'stu_ah2', true),
-  ('house2_mon', 'profile', 'stu_ah', false),
-  ('house2_mon', 'contact', 'stu_ah', false),
-  ('house2_mon', 'profile', 'stu_bh', false),
+  ('house2_mon', 'profile', 'stu_ah', true),
+  ('house2_mon', 'contact', 'stu_ah', true),
+  ('house2_mon', 'profile', 'stu_bh', true),
   -- Coordenador da casa 1 em SP (estadual): as regiões do estado; MG não
   ('house_sp', 'profile', 'stu_ah', true),
   ('house_sp', 'profile', 'stu_ch', true),
@@ -475,7 +494,7 @@ insert into matrix (actor, action, target, expected) values
   ('nat_mgr', 'revoke_role_mon', 'br', false),
   ('sp_mgr', 'revoke_hc', 'br', false),
   ('sp_mgr', 'revoke_hc', 'abc', true),
-  ('sp_mgr', 'revoke_hc', 'sp', false),
+  ('sp_mgr', 'revoke_hc', 'sp', true),     -- #540: o estadual revoga o líder de casa do próprio estado
   ('nat_mon', 'revoke_hc', 'br', false),
   ('house_nat', 'revoke_hc', 'br', false),
   ('mon_wait', 'revoke_hc', 'br', false),
@@ -492,11 +511,13 @@ insert into matrix (actor, action, target, expected) values
   ('nat_mgr', 'selfgrant_house_coordinator', 'br', false),
   ('nat_mon', 'grant_house_coordinator', 'br', false),
   ('mon_wait', 'grant_house_coordinator', 'br', false),
-  ('mg_mgr', 'grant_house_coordinator', 'mg', false),
-  ('abc_mgr', 'grant_house_coordinator', 'abc', false),
+  ('mg_mgr', 'grant_house_coordinator', 'mg', true),    -- #540: o estadual nomeia o líder de casa do próprio estado
+  ('mg_mgr', 'grant_house_coordinator', 'sp', false),   -- ... nunca em outro estado
+  ('abc_mgr', 'grant_house_coordinator', 'abc', true),   -- #526: o coordenador regional nomeia o líder de casa da incubadora
   ('sp_mgr', 'grant_house_coordinator', 'abc', true),
   ('sp_mgr', 'grant_house_coordinator', 'team_c', true),
-  ('sp_mgr', 'grant_house_coordinator', 'sp', false),
+  ('sp_mgr', 'grant_house_coordinator', 'sp', true),
+  ('sp_mgr', 'grant_house_coordinator', 'mg', false),
   ('sp_mgr', 'grant_house_coordinator', 'central', false),
   ('sp_mgr', 'selfgrant_house_coordinator', 'abc', false),
   ('abc_mgr', 'grant_house_coordinator', 'team_a', true),
@@ -711,7 +732,7 @@ insert into matrix (actor, action, target, expected) values
   ('team_a_mon', 'contact_email', 'stu_a', true),
   ('team_a_mon', 'contact_social', 'stu_ah', true),
   ('house_mon', 'contact_email', 'stu_bh', true),
-  ('house_mon', 'contact_email', 'stu_ah2', false),
+  ('house_mon', 'contact_email', 'stu_ah2', true),
   ('sp_mgr', 'contact_email', 'stu_m', false),
   -- Colega de equipe: sem autorização não vê; com `team`, vê só aquele contato
   ('stu_ah', 'contact', 'stu_a', false),
@@ -869,7 +890,7 @@ insert into matrix (actor, action, target, expected) values
   ('mon_susp', 'team_run', 'team_b', false),
   ('spokes_a', 'team_see', 'team_a', false),
   ('spokes_a', 'team_run', 'team_a', false),
-  ('house_mon', 'team_see', 'team_a', false),
+  ('house_mon', 'team_see', 'team_a', true),
   ('tech', 'team_see', 'team_a', false),
   ('tech', 'team_run', 'team_a', false),
   ('outsider', 'team_see', 'team_a', false),
@@ -882,7 +903,7 @@ insert into matrix (actor, action, target, expected) values
   ('abc_mgr', 'history', 'stu_a', true),
   ('team_a_mon', 'history', 'stu_m', false),
   ('spokes_a', 'history', 'stu_a', false),
-  ('house_mon', 'history', 'stu_ah', false),
+  ('house_mon', 'history', 'stu_ah', true),
   ('tech', 'history', 'stu_a', false),
   ('outsider', 'history', 'stu_a', false),
   ('revoked_mgr', 'history', 'stu_m', false),
@@ -926,6 +947,9 @@ begin
     when p_action = 'block' then app.can_block_member(pg_temp.person(p_target))
     when p_action = 'unblock' then app.can_unblock_member(pg_temp.person(p_target))
     when p_action = 'quest_data' then app.can_read_questionnaire_data(pg_temp.person(p_target))
+    when p_action = 'house_list' then exists (
+      select 1 from house_roles as h, lateral public.house_members_in(h.house_key, h.unit_id) as m
+      where h.name = p_actor and m.profile_id = pg_temp.person(p_target))
     when p_action = 'audit_import' then app.can_read_audit('allowlist_imported', null)
     when p_action = 'audit_decision' then
       app.can_read_audit('access_granted', pg_temp.person(p_target))
@@ -941,7 +965,8 @@ begin
     when p_action = 'audit_terms' then
       app.can_read_audit('questionnaire_consented', null, pg_temp.person(p_target), null)
     when p_action like 'grant\_%' then
-      app.can_grant_role(substr(p_action, 7), pg_temp.unit(p_target), pg_temp.person('outsider'))
+      app.can_grant_role(substr(p_action, 7), pg_temp.unit(p_target),
+                         pg_temp.person(case when p_action = 'grant_spokesperson' then 'atenas_ok' else 'outsider' end))
     when p_action like 'selfgrant\_%' then
       app.can_grant_role(substr(p_action, 11), pg_temp.unit(p_target), pg_temp.person(p_actor))
     when p_action = 'revoke' then
@@ -981,7 +1006,41 @@ grant select on fixture_houses to authenticated;
 insert into public.house_members (profile_id, house_key, join_method, accepted_at)
 select id, 'casa-t1', 'self', now() from people where name = 'team_a_mon' and not exists (select 1 from public.house_members h where h.profile_id = people.id and h.left_at is null);
 
-select plan((select count(*)::int from matrix) + 172);
+-- Membros da casa (#540, PR 7b): os papéis de casa de cada pessoa, lidos como dono, para `house_list` chamar
+-- `house_members_in` com cada um deles (a função recorta pelo papel da tela).
+create temp table house_roles as
+select p.name, r.house_key, r.unit_id
+from public.role_assignments as r join people as p on p.id = r.profile_id
+where r.role = 'house_coordinator';
+grant select on house_roles to authenticated;
+insert into matrix (actor, action, target, expected) values
+  ('house_mon', 'house_list', 'stu_ah', true),        -- casa 1, equipe A (ABC)
+  ('house_mon', 'house_list', 'stu_bh', true),        -- casa 1, equipe B (ABC)
+  ('house_mon', 'house_list', 'stu_ah2', false),      -- casa 2
+  ('house_mon', 'house_list', 'stu_hpend', false),    -- casa 1 sem aceite
+  ('house_mon', 'house_list', 'stu_ch', false),       -- casa 1 em outra região de SP
+  ('house_mon', 'house_list', 'stu_mh', false),       -- casa 1 em MG
+  ('house_mon', 'house_list', 'stu_h', false),        -- casa 1 sem território
+  ('house_mon', 'house_list', 'stu_a', false),        -- equipe A, outra casa
+  ('house2_mon', 'house_list', 'stu_ah2', true),
+  ('house2_mon', 'house_list', 'stu_ah', false),
+  ('house_sp', 'house_list', 'stu_ah', true),
+  ('house_sp', 'house_list', 'stu_ch', true),
+  ('house_sp', 'house_list', 'stu_mh', false),
+  ('house_nat', 'house_list', 'stu_ah', true),
+  ('house_nat', 'house_list', 'stu_mh', true),
+  ('house_mg', 'house_list', 'stu_mh', true),
+  ('house_mg', 'house_list', 'stu_ah', false),
+  ('house_rev', 'house_list', 'stu_ah', false),       -- papel revogado
+  ('house_wait', 'house_list', 'stu_ah', false),      -- coordenador na espera
+  ('team_a_mon', 'house_list', 'stu_ah', false),      -- monitor não usa a lista da casa
+  ('abc_mgr', 'house_list', 'stu_ah', false),
+  ('sp_mgr', 'house_list', 'stu_ah', false),
+  ('nat_mgr', 'house_list', 'stu_ah', false),
+  ('stu_ah', 'house_list', 'stu_bh', false),
+  ('outsider', 'house_list', 'stu_ah', false);
+
+select plan((select count(*)::int from matrix) + 207);
 
 -- Nenhum id usado nos testes é nulo (#113): toda unidade e toda pessoa citada na matriz
 -- existe nas tabelas lidas como dono, e as 10 unidades da árvore foram capturadas.
@@ -991,7 +1050,7 @@ select is_empty(
      union all
      select target from matrix
      where action in ('profile', 'contact', 'contact_social', 'contact_email', 'edit', 'decide',
-                      'block', 'unblock',
+                      'block', 'unblock', 'house_list',
                       'audit_decision', 'audit_house', 'audit_house_other', 'audit_terms')
        and target not in (select name from people)
      union all
@@ -1527,7 +1586,11 @@ select is_empty(
   'os vínculos de quem não está ativo não foram alterados'
 );
 
--- Coordenador da casa 1 no ABC pela RLS (ADR 0011): os vínculos e perfis da casa no território
+-- Coordenador da casa 1 no ABC pela RLS (ADR 0011): os vínculos e perfis da casa no território.
+-- No ABC como região ele é também monitor (#582, parte 1). Para este bloco cobrir o caminho só da casa pela
+-- RLS, o ABC deixa de ser região até o fim dele: e a monitoria derivada some junto (o my_scopes vazio abaixo).
+insert into public.unit_types (key, label, level) values ('zona_teste', 'Zona de teste', 2);
+update public.units set type_id = (select id from public.unit_types where key = 'zona_teste') where slug = 'abc';
 set local role authenticated;
 select pg_temp.login('house_mon');
 select set_eq(
@@ -1536,7 +1599,7 @@ select set_eq(
   'coordenador da casa 1 no ABC lê os vínculos aceitos da casa 1 de quem é do ABC e está ativo (não o histórico de outra casa)'
 );
 select is_empty($$ select 1 from app.my_scopes() $$,
-  'coordenador de casa não tem escopo territorial (my_scopes vazio)');
+  'coordenador de casa fora de região não tem escopo territorial: a unidade deixou de ser região, a monitoria sumiu (#582)');
 select is_empty(
   $$ select 1 from public.house_members where house_key <> 'casa-t1' and not (profile_id = (select auth.uid()) and house_key like 'g-%') $$,
   'coordenador da casa 1 NÃO lê os vínculos da casa 2'
@@ -1698,32 +1761,57 @@ select lives_ok(
   $$ update public.house_members set left_at = now() $$,
   'gestor de SP encerra vínculos de casa em massa: a casa ainda sem aceite não é alcançada'
 );
--- Concessão do papel de coordenador de casa (ADR 0011 §5)
+-- Concessão do papel de coordenador de casa (ADR 0011 §5 e item 7): só a quem tem vínculo de casa aceito e aberto
+-- com AQUELA casa e território vigente na unidade ou abaixo, seja quem for que nomeie (#540). Os vínculos de casa de
+-- stu_ch e stu_hleft (equipe C, na zl) foram encerrados em massa acima: reabertos para caberem na regra.
+reset role;
+insert into public.house_members (profile_id, house_key, join_method, accepted_at) values
+  (pg_temp.person('stu_ch'), 'casa-t1', 'self', now()),
+  (pg_temp.person('stu_hleft'), 'casa-t1', 'self', now());
+set local role authenticated;
+select pg_temp.login('sp_mgr');
 select lives_ok(
   $$ insert into public.role_assignments (profile_id, role, unit_id, house_key, granted_by)
-     values (pg_temp.person('stu_c'), 'house_coordinator', pg_temp.unit('zl'), 'casa-t1',
+     values (pg_temp.person('stu_ch'), 'house_coordinator', pg_temp.unit('zl'), 'casa-t1',
              pg_temp.person('sp_mgr')) $$,
-  'gestor de SP concede coordenador de casa numa região do estado'
-);
-select lives_ok(
-  $$ insert into public.role_assignments (profile_id, role, unit_id, house_key, granted_by)
-     values (pg_temp.person('stu_c'), 'house_coordinator', pg_temp.unit('zl'), 'casa-t2',
-             pg_temp.person('sp_mgr')) $$,
-  'a mesma pessoa pode coordenar outra casa no mesmo território'
-);
-select lives_ok(
-  $$ insert into public.role_assignments (profile_id, role, unit_id, house_key, granted_by)
-     values (pg_temp.person('stu_b'), 'house_coordinator', pg_temp.unit('zl'), 'casa-t1',
-             pg_temp.person('sp_mgr')) $$,
-  'pode haver mais de um coordenador da mesma casa no mesmo território'
+  'gestor de SP concede coordenador de casa numa região do estado a quem é da casa e da região'
 );
 select throws_ok(
   $$ insert into public.role_assignments (profile_id, role, unit_id, house_key, granted_by)
      values (pg_temp.person('stu_c'), 'house_coordinator', pg_temp.unit('zl'), 'casa-t1',
              pg_temp.person('sp_mgr')) $$,
+  '42501', null,
+  'gestor de SP NÃO concede, numa região abaixo, a quem não é da casa (#540)'
+);
+select throws_ok(
+  $$ insert into public.role_assignments (profile_id, role, unit_id, house_key, granted_by)
+     values (pg_temp.person('stu_ch'), 'house_coordinator', pg_temp.unit('zl'), 'casa-t2',
+             pg_temp.person('sp_mgr')) $$,
+  '42501', null,
+  'a mesma pessoa NÃO coordena uma casa que não é a dela (#540)'
+);
+select throws_ok(
+  $$ insert into public.role_assignments (profile_id, role, unit_id, house_key, granted_by)
+     values (pg_temp.person('stu_bh'), 'house_coordinator', pg_temp.unit('zl'), 'casa-t1',
+             pg_temp.person('sp_mgr')) $$,
+  '42501', null,
+  'gestor de SP NÃO concede na zl a quem é da casa mas de outra região (#540)'
+);
+select lives_ok(
+  $$ insert into public.role_assignments (profile_id, role, unit_id, house_key, granted_by)
+     values (pg_temp.person('stu_hleft'), 'house_coordinator', pg_temp.unit('zl'), 'casa-t1',
+             pg_temp.person('sp_mgr')) $$,
+  'pode haver mais de um coordenador da mesma casa no mesmo território'
+);
+select throws_ok(
+  $$ insert into public.role_assignments (profile_id, role, unit_id, house_key, granted_by)
+     values (pg_temp.person('stu_ch'), 'house_coordinator', pg_temp.unit('zl'), 'casa-t1',
+             pg_temp.person('sp_mgr')) $$,
   '23505', null,
   'o mesmo papel ativo (pessoa, casa e território) não se repete'
 );
+-- A restrição de tabela, sem a RLS (que já recusaria pela regra da casa).
+reset role;
 select throws_ok(
   $$ insert into public.role_assignments (profile_id, role, unit_id, granted_by)
      values (pg_temp.person('stu_c'), 'house_coordinator', pg_temp.unit('zl'),
@@ -1731,6 +1819,8 @@ select throws_ok(
   '23514', null,
   'coordenador de casa sem casa é recusado'
 );
+set local role authenticated;
+select pg_temp.login('sp_mgr');
 select throws_ok(
   $$ insert into public.role_assignments (profile_id, role, unit_id, house_key, granted_by)
      values (pg_temp.person('stu_c'), 'monitor', pg_temp.unit('zl'), 'casa-t1',
@@ -1754,10 +1844,30 @@ select throws_ok(
 );
 select throws_ok(
   $$ insert into public.role_assignments (profile_id, role, unit_id, house_key, granted_by)
+     values (pg_temp.person('stu_c'), 'house_coordinator', pg_temp.unit('team_c'), 'casa-t1',
+             pg_temp.person('sp_mgr')) $$,
+  '42501', null,
+  'coordenador de casa numa equipe é recusado, mesmo com a casa aberta (#540)'
+);
+select throws_ok(
+  $$ insert into public.role_assignments (profile_id, role, unit_id, house_key, granted_by)
      values (pg_temp.person('stu_c'), 'house_coordinator', pg_temp.unit('sp'), 'casa-t1',
              pg_temp.person('sp_mgr')) $$,
   '42501', null,
-  'gestor de SP NÃO concede coordenador de casa no próprio nível'
+  'gestor de SP NÃO concede coordenador de casa no próprio estado a quem não é da casa (#540)'
+);
+select lives_ok(
+  $$ insert into public.role_assignments (profile_id, role, unit_id, house_key, granted_by)
+     values (pg_temp.person('stu_ch'), 'house_coordinator', pg_temp.unit('sp'), 'casa-t1',
+             pg_temp.person('sp_mgr')) $$,
+  'gestor de SP concede coordenador de casa no próprio estado a quem é da casa e do estado (#540)'
+);
+select throws_ok(
+  $$ insert into public.role_assignments (profile_id, role, unit_id, house_key, granted_by)
+     values (pg_temp.person('stu_mh'), 'house_coordinator', pg_temp.unit('mg'), 'casa-t1',
+             pg_temp.person('sp_mgr')) $$,
+  '42501', null,
+  'gestor de SP NÃO concede coordenador de casa em outro estado'
 );
 select throws_ok(
   $$ insert into public.role_assignments (profile_id, role, unit_id, house_key, granted_by)
@@ -1775,7 +1885,7 @@ select throws_ok(
 );
 select lives_ok(
   $$ update public.role_assignments set revoked_at = now()
-     where role = 'house_coordinator' and profile_id = pg_temp.person('stu_b') $$,
+     where role = 'house_coordinator' and profile_id = pg_temp.person('stu_hleft') $$,
   'gestor de SP revoga um coordenador de casa abaixo dele'
 );
 select lives_ok(
@@ -1803,12 +1913,14 @@ select is_empty(
                                                                'stu_hsusp', 'stu_hwait', 'stu_h')) $$,
   'outra casa, outra região, outro estado, sem aceite, sem território e quem não está ativo: nada foi encerrado'
 );
+-- O ABC volta a ser região (fim do bloco do caminho só da casa).
+update public.units set type_id = (select id from public.unit_types where key = 'region') where slug = 'abc';
 select results_eq(
   $$ select profile_id, revoked_at is not null from public.role_assignments
      where role = 'house_coordinator'
-       and profile_id in (pg_temp.person('stu_b'), pg_temp.person('house_nat'), pg_temp.person('house_mg'))
+       and profile_id in (pg_temp.person('stu_hleft'), pg_temp.person('house_nat'), pg_temp.person('house_mg'))
      order by 1 $$,
-  $$ values (pg_temp.person('stu_b'), true), (pg_temp.person('house_nat'), false),
+  $$ values (pg_temp.person('stu_hleft'), true), (pg_temp.person('house_nat'), false),
             (pg_temp.person('house_mg'), false) $$,
   'o gestor de SP revogou só o coordenador de casa abaixo dele'
 );
@@ -1998,6 +2110,108 @@ select pg_temp.login('stu_a');
 select ok(app.can_run_team(pg_temp.unit('team_a')), 'o líder conduz as missões da própria equipe');
 select ok(not app.can_run_team(pg_temp.unit('team_b')), 'o líder NÃO conduz outra equipe');
 select ok(not app.can_manage_unit(pg_temp.unit('team_a')), 'ser líder NÃO dá gestão da equipe');
+reset role;
+
+-- O papel do ABC foi revogado mais acima: volta antes dos casos de cobertura e de área, senão o negativo do
+-- gestor da própria região rodaria sem papel e não provaria nada.
+insert into public.role_assignments (profile_id, role, unit_id) values (pg_temp.person('abc_mgr'), 'manager', pg_temp.unit('abc'));
+
+-- Cobertura das regiões (#528, ADR 0020): só o gestor do estado da região, ou acima, redesenha.
+set local role authenticated;
+select pg_temp.login('sp_mgr');
+select ok(app.can_set_coverage(pg_temp.unit('abc')), 'o gestor estadual redesenha a região do seu estado');
+select pg_temp.login('root_mgr2');  -- o manager da raiz vigente nesta altura do arquivo
+select ok(app.can_set_coverage(pg_temp.unit('abc')), 'o gestor nacional redesenha qualquer região');
+select pg_temp.login('abc_mgr');
+select ok(app.can_manage_unit(pg_temp.unit('abc')), 'o gestor da região tem o papel de volta (o negativo abaixo vale)');
+select ok(not app.can_set_coverage(pg_temp.unit('abc')), 'o gestor da própria região NÃO redesenha');
+select pg_temp.login('mg_mgr');
+select ok(not app.can_set_coverage(pg_temp.unit('abc')), 'gestor de outro estado NÃO redesenha (fora do escopo)');
+select pg_temp.login('team_a_mon');
+select ok(not app.can_set_coverage(pg_temp.unit('abc')), 'monitor NÃO redesenha');
+-- Onde se cria equipe (#528, ADR 0020 §6): estadual só o manager do estado; nacional só o da raiz.
+select pg_temp.login('sp_mgr');
+select ok(app.can_create_team_under(pg_temp.unit('sp')), 'o gestor estadual cria equipe estadual');
+select ok(not app.can_create_team_under(pg_temp.unit('br')), 'o gestor estadual NÃO cria equipe nacional');
+select pg_temp.login('root_mgr2');
+select ok(app.can_create_team_under(pg_temp.unit('br')), 'o gestor nacional cria equipe nacional');
+select pg_temp.login('sp_mgr');
+select ok(app.can_create_team_under(pg_temp.unit('abc')), 'quem coordena a região (aqui, o estadual) cria equipe nela');
+select pg_temp.login('team_a_mon');
+select ok(not app.can_create_team_under(pg_temp.unit('sp')), 'monitor de equipe NÃO cria equipe estadual');
+reset role;
+
+-- Criar região (#528, PR 4a): só o manager do estado ou acima. O id de SP fica guardado antes, porque quem é de outro
+-- estado não enxerga a unidade pela RLS (e a recusa tem de ser por escopo, não por estado inexistente).
+create temp table sp_unit as select pg_temp.unit('sp') as id;
+grant select on sp_unit to authenticated;
+set local role authenticated;
+select pg_temp.login('sp_mgr');
+select lives_ok($$ select public.create_region((select id from sp_unit), 'Região da matriz') $$, 'o gestor estadual cria região no seu estado');
+select pg_temp.login('root_mgr2');
+select lives_ok($$ select public.create_region((select id from sp_unit), 'Região da nacional') $$, 'o gestor nacional cria região em qualquer estado');
+select pg_temp.login('abc_mgr');
+select throws_ok($$ select public.create_region((select id from sp_unit), 'Região do regional') $$, '42501', null, 'o coordenador regional NÃO cria região');
+select pg_temp.login('mg_mgr');
+select throws_ok($$ select public.create_region((select id from sp_unit), 'Região de fora') $$, '42501', null, 'gestor de outro estado NÃO cria região (fora do escopo)');
+select pg_temp.login('team_a_mon');
+select throws_ok($$ select public.create_region((select id from sp_unit), 'Região do monitor') $$, '42501', null, 'monitor NÃO cria região');
+reset role;
+
+-- Cobertura do estado inteiro (#541): a mesma regra de `app.can_set_coverage`, região por região do pedido. Só prévia
+-- (p_dry_run), para não mexer na cobertura que os casos abaixo usam.
+create temp table abc_unit as select pg_temp.unit('abc') as id;
+grant select on abc_unit to authenticated;
+create function pg_temp.state_coverage_preview() returns jsonb language sql as $$
+  select public.set_state_coverage((select id from sp_unit),
+    jsonb_build_object((select id from abc_unit)::text, jsonb_build_object('municipalities', '[]'::jsonb)),
+    public.state_coverage_version((select id from sp_unit)), '{}', true)
+$$;
+set local role authenticated;
+select pg_temp.login('sp_mgr');
+select lives_ok($$ select pg_temp.state_coverage_preview() $$, 'o gestor estadual redesenha as regiões do seu estado');
+select pg_temp.login('root_mgr2');
+select lives_ok($$ select pg_temp.state_coverage_preview() $$, 'o gestor nacional redesenha as regiões de qualquer estado');
+select pg_temp.login('abc_mgr');
+select throws_ok($$ select pg_temp.state_coverage_preview() $$, '42501', null, 'o coordenador regional NÃO redesenha o estado');
+select pg_temp.login('mg_mgr');
+select throws_ok($$ select pg_temp.state_coverage_preview() $$, '42501', null, 'gestor de outro estado NÃO redesenha (fora do escopo)');
+select pg_temp.login('team_a_mon');
+select throws_ok($$ select pg_temp.state_coverage_preview() $$, '42501', null, 'monitor NÃO redesenha o estado');
+-- A versão da cobertura do estado (o Salvar do mapa a devolve): só quem redesenha o estado a lê.
+select pg_temp.login('sp_mgr');
+select lives_ok($$ select public.state_coverage_version((select id from sp_unit)) $$, 'o gestor estadual lê a versão da cobertura do seu estado');
+select pg_temp.login('abc_mgr');
+select throws_ok($$ select public.state_coverage_version((select id from sp_unit)) $$, '42501', null, 'o coordenador regional NÃO lê a versão do estado');
+select pg_temp.login('mg_mgr');
+select throws_ok($$ select public.state_coverage_version((select id from sp_unit)) $$, '42501', null, 'gestor de outro estado NÃO lê a versão');
+select pg_temp.login('team_a_mon');
+select throws_ok($$ select public.state_coverage_version((select id from sp_unit)) $$, '42501', null, 'monitor NÃO lê a versão do estado');
+reset role;
+
+-- Visibilidade pela área (#528, parte 3c): `stu_area` está numa equipe estadual (sob SP) e mora no município que a
+-- região ABC cobre. A coordenação do ABC vê e acompanha; não age. Outro estado não vê.
+insert into people values ('stu_area', '00000000-0000-0000-0000-0000005280c1');
+insert into public.unit_coverage (unit_id, municipality_code) values (pg_temp.unit('abc'), 3547809);
+insert into auth.users (id) values (pg_temp.person('stu_area'));
+insert into public.profiles (id, display_name_enc, municipality_code, consent_version)
+values (pg_temp.person('stu_area'), 'v1.AAAAAAAAAAAAAAAA.BBBBBBBBBBBBBBBBBBBBBB', 3547809, 'v1');
+update public.profiles set access_status = 'active', status = 'active' where id = pg_temp.person('stu_area');
+insert into public.consent_acceptances (user_id, version) values (pg_temp.person('stu_area'), app.current_consent_version());
+insert into public.house_members (profile_id, house_key, join_method, accepted_at)
+values (pg_temp.person('stu_area'), 'casa-t1', 'self', now());
+select pg_temp.add_unit('team', 'sp', 'team_sp');
+update public.unit_members set left_at = now(), left_reason = 'moved' where profile_id = pg_temp.person('stu_area') and left_at is null;
+insert into public.unit_members (unit_id, profile_id)
+values ((select id from public.units where slug = 'team_sp'), pg_temp.person('stu_area'));
+set local role authenticated;
+select pg_temp.login('abc_mgr');
+select ok(app.can_view_profile(pg_temp.person('stu_area')), 'a coordenação do ABC vê quem está em equipe estadual na sua área');
+select ok(app.can_view_contact(pg_temp.person('stu_area'), 'whatsapp'), 'e o contato');
+select ok(not app.can_block_member(pg_temp.person('stu_area')), 'mas NÃO bloqueia (agir fica com quem coordena a equipe)');
+select pg_temp.login('mg_mgr');
+select ok(not app.can_view_profile(pg_temp.person('stu_area')), 'gestor de outro estado NÃO vê (fora do escopo)');
+select ok(not app.can_read_audit('member_moved', pg_temp.person('stu_area')), 'nem lê o rastro (fora do escopo)');
 reset role;
 
 select * from finish();

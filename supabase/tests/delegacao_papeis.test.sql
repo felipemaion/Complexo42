@@ -29,6 +29,8 @@ update public.profiles set access_status = 'active', status = 'active' where id 
 insert into public.consent_acceptances (user_id, version) select id, app.current_consent_version() from people;
 insert into public.house_members (profile_id, house_key, join_method, joined_at, accepted_at)
 select id, 'esparta', 'self', now() - interval '8 days', now() - interval '8 days' from people;
+-- A porta-voz é da casa que cumpre o papel (#526).
+update public.house_members set house_key = 'atenas' where profile_id = (select id from people where name = 'dani');
 
 create function pg_temp.person(p_name text) returns uuid language sql stable as $$ select id from people where name = p_name $$;
 create function pg_temp.unit(p_code text) returns uuid language sql stable as $$

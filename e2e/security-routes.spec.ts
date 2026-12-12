@@ -46,7 +46,7 @@ test("a lista pública só cita rotas que existem (sem entrada esquecida)", () =
 
 test("há rotas protegidas a conferir (a leitura dos arquivos funcionou)", () => {
   expect(protectedRoutes.length).toBeGreaterThan(15);
-  expect(protectedRoutes).toEqual(expect.arrayContaining(["/inicio", "/perfil", "/meus-dados", "/coordenacao", "/excluir-conta"]));
+  expect(protectedRoutes).toEqual(expect.arrayContaining(["/inicio", "/conta/dados", "/meus-dados", "/coordenacao", "/conta/excluir"]));
 });
 
 for (const route of protectedRoutes) {

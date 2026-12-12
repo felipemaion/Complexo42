@@ -6,8 +6,8 @@
 import { chartSpokes, houseZones, spokePoint, type ChartAxis } from "../domain/chart";
 import type { HouseByPoles } from "../domain/chart";
 
-/** Uma casa na legenda e nas zonas: cor clara e escura (CSS `light-dark()`, segue o tema do aparelho). */
-export type ChartHouse = { id: string; name: string; color: { light: string; dark: string } };
+/** Uma casa na legenda e nas zonas, com a cor dela sobre o fundo escuro do tema. */
+export type ChartHouse = { id: string; name: string; color: string };
 
 export type ChartHouses = {
   /** Mapa polos → casa da config da instância; define qual quadrante é de qual casa. */
@@ -45,7 +45,6 @@ const currentZoneOpacity = 0.3;
 const otherZoneOpacity = 0.1;
 
 const pointsOf = (points: readonly { x: number; y: number }[]) => points.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(" ");
-const colorOf = (color: ChartHouse["color"]) => `light-dark(${color.light}, ${color.dark})`;
 
 export function SpiderChart({ chart, title, houses, compare }: Readonly<Props>) {
   const spokes = chartSpokes(chart);
@@ -63,7 +62,7 @@ export function SpiderChart({ chart, title, houses, compare }: Readonly<Props>) 
           const isCurrent = zone.houseId === houses?.currentHouseId;
           return (
             <g key={zone.polesKey} data-testid="house-zone" data-house={zone.houseId}>
-              <path d={zone.path} style={{ fill: colorOf(house.color) }} fillOpacity={isCurrent ? currentZoneOpacity : otherZoneOpacity} />
+              <path d={zone.path} style={{ fill: house.color }} fillOpacity={isCurrent ? currentZoneOpacity : otherZoneOpacity} />
             </g>
           );
         })}
@@ -130,7 +129,7 @@ export function SpiderChart({ chart, title, houses, compare }: Readonly<Props>) 
                 width={width}
                 height={labelHeight}
                 rx={labelHeight / 3}
-                style={{ fill: "var(--c-surface)", stroke: colorOf(house.color) }}
+                style={{ fill: "var(--c-surface)", stroke: house.color }}
                 strokeWidth={1}
               />
               <text x={zone.label.x} y={zone.label.y} textAnchor="middle" dominantBaseline="central" fontSize={13} fontWeight={700} fill="currentColor">
@@ -154,7 +153,7 @@ export function SpiderChart({ chart, title, houses, compare }: Readonly<Props>) 
             const isCurrent = house.id === houses.currentHouseId;
             return (
               <li key={house.id} className={`flex items-center gap-1.5 ${isCurrent ? "font-bold" : ""}`} data-current={isCurrent ? "true" : undefined}>
-                <span aria-hidden="true" className="inline-block size-3 rounded-sm" style={{ background: colorOf(house.color) }} />
+                <span aria-hidden="true" className="inline-block size-3 rounded-sm" style={{ background: house.color }} />
                 {house.name}
                 {isCurrent && ` · ${houses.currentLabel}`}
               </li>

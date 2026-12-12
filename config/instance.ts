@@ -60,10 +60,10 @@ export const instance = parseInstanceConfig({
     signedInTitle: "Início",
     greeting: "Olá, {name}",
     connectedAs: "Conectado como",
-    // Navegação das páginas logadas (#205).
-    navLabel: "Navegação da conta",
-    navHome: "Início",
-    navBack: "Voltar",
+    // Abas do cabeçalho e trilha da página (#540): a trilha substitui o "Voltar" do #205.
+    navLabel: "Áreas",
+    navTabs: { home: "Início", tasks: "Tarefas", house: "Minha casa", coordination: "Coordenação", account: "Conta" },
+    navTrail: "Você está em",
     confirmTitle: "Entrar",
     confirmMessage: "Toque no botão abaixo para concluir a entrada.",
     confirmButton: "Entrar",
@@ -160,7 +160,7 @@ export const instance = parseInstanceConfig({
     title: "Seus dados",
     intro: "Preencha os campos abaixo e toque em salvar. Seu nome, seu WhatsApp e suas redes ficam guardados de forma protegida.",
     nameLabel: "Seu nome completo",
-    completeNameNotice: "Complete seu nome com o sobrenome. Toque em \"Ver ou mudar meus dados\" para ajustar; o resto do app continua liberado.",
+    completeNameNotice: "Complete seu nome com o sobrenome em Conta, \"Ver ou mudar meus dados\". O resto do app continua liberado.",
     nameHint: "Nome e sobrenome, como você é conhecido. Exemplo: Maria Souza. Até 80 letras.",
     whatsappLabel: "Seu WhatsApp, com DDD",
     whatsappHint: "Só números de celular. Exemplo: (11) 91234-5678",
@@ -255,6 +255,7 @@ export const instance = parseInstanceConfig({
     failed: "Não foi possível gerar o arquivo agora. Tente de novo em alguns minutos.",
     fileDescription:
       "Cópia dos dados que a plataforma guarda sobre você (Lei Geral de Proteção de Dados, art. 18). Nome e WhatsApp ficam cifrados no banco e foram decifrados só para gerar este arquivo.",
+    contactRequestOtherSide: "Membro da equipe",
   },
   // "Excluir minha conta" (#18, LGPD art. 18, VI). A palavra da confirmação é CONFIRMATION_WORD
   // (src/modules/privacy): os textos que a citam precisam usar a mesma.
@@ -263,7 +264,7 @@ export const instance = parseInstanceConfig({
     title: "Excluir minha conta",
     warnings: [
       "Vamos apagar a sua conta e tudo o que guardamos sobre você: nome, WhatsApp, redes, cidade, equipe, casa e papéis.",
-      "Não dá para desfazer. Se quiser uma cópia dos seus dados, baixe antes na página inicial.",
+      "Não dá para desfazer. Se quiser uma cópia dos seus dados, baixe antes em Conta, no termo aceito.",
       "Fica só uma contagem anônima das atividades, sem nada que identifique você. As cópias de segurança são apagadas sozinhas em até 35 dias.",
     ],
     reauthMessage:
@@ -279,6 +280,14 @@ export const instance = parseInstanceConfig({
     goodbyeMessage:
       "Apagamos a sua conta e os seus dados. Obrigado por ter participado. Se quiser voltar um dia, é só se cadastrar de novo.",
     goodbyeLink: "Ir para a página inicial",
+  },
+  // A área da conta (#540): tudo o que é configuração da própria pessoa, numa lista sem nada escondido.
+  account: {
+    title: "Sua conta",
+    groups: { data: "Seus dados", privacy: "Privacidade", security: "Segurança", term: "Termo e dados", exit: "Excluir conta" },
+    termLink: "Ler o termo",
+    termTitle: "Termo aceito",
+    termIntro: "Este é o termo que você aceitou para usar a plataforma. Para baixar seus dados ou excluir sua conta, use Sua conta.",
   },
   // "Quem vê meu contato" (#119, ADR 0010): a escolha de cada pessoa e a lista de quem viu.
   contactVisibility: {
@@ -334,6 +343,41 @@ export const instance = parseInstanceConfig({
     empty: "Nenhum vínculo registrado.",
     failed: "Não foi possível carregar o histórico agora. Tente de novo em alguns minutos.",
     reasons: { moved: "foi para outra unidade", removed: "a coordenação tirou da equipe", unknown: "motivo não registrado" },
+  },
+  // Pedido de contato entre colegas de equipe (#534): pedir no perfil do colega; liberar, recusar e revogar em
+  // "Quem vê meu contato". Recusa silenciosa: quem pediu não fica sabendo; o pedido sem resposta vale 7 dias.
+  contactRequest: {
+    title: "Pedido de contato",
+    intro: "Quer falar com essa pessoa? Peça para ver o contato dela. Ela escolhe se libera e o quê.",
+    requestButton: "Pedir contato",
+    requestAgainButton: "Pedir de novo",
+    pending: "Aguardando a pessoa. Se ela liberar, o contato aparece aqui. O pedido vale por 7 dias.",
+    granted: "A pessoa liberou: {kinds}.",
+    notGranted: "Não liberado.",
+    notGrantedRetry: "Não liberado. Você pode pedir de novo a partir de {date}.",
+    sent: "Pronto! Seu pedido foi enviado.",
+    sendFailed: "Não foi possível enviar o pedido agora. Tente de novo em alguns minutos.",
+    kinds: { whatsapp: "WhatsApp", social: "redes sociais", email: "e-mail" },
+    and: "e",
+    receivedTitle: "Pedidos de contato",
+    receivedIntro:
+      "Colegas da sua equipe que pediram para ver seu contato. Marque o que quer liberar, ou recuse: a pessoa não fica sabendo da recusa. Um pedido sem resposta some em 7 dias.",
+    receivedEmpty: "Nenhum pedido de contato agora.",
+    grantedGroup: "Contatos que você liberou ({count})",
+    pendingLine: "{name} pediu para ver seu contato.",
+    grantedLine: "{name} vê: {kinds}.",
+    unknownPerson: "Um membro da sua equipe",
+    kindsLegend: "O que liberar para {name}",
+    grantButton: "Liberar",
+    refuseButton: "Recusar",
+    revokeButton: "Deixar de liberar",
+    outcomes: {
+      liberado: "Pronto! O contato foi liberado.",
+      recusado: "Pedido recusado. A pessoa não recebe aviso.",
+      revogado: "Pronto! A pessoa não vê mais seu contato.",
+      "sem-tipo": "Marque ao menos um contato para liberar.",
+      erro: "Não foi possível salvar agora. O pedido pode ter expirado. Tente de novo em alguns minutos.",
+    },
   },
   // "Ver contato" no perfil público (#48, ADR 0010): o botão só aparece a quem pode ver; cada clique é registrado.
   contactView: {
@@ -398,9 +442,7 @@ export const instance = parseInstanceConfig({
       backButton: "Voltar à casa sugerida",
     },
     submitting: "Calculando o seu resultado...",
-    acceptedTitle: "Sua casa",
-    homeLink: "Escolher sua casa",
-    ownHouseLink: "Sua casa",
+    acceptedTitle: "Minha casa",
     inviteMessage: "Você ainda não tem uma casa. Responda ao questionário para descobrir a sua.",
     rateLimitedWait: "Você acabou de enviar as suas respostas. Espere {minutes} min antes de tentar de novo, ou escolha a casa direto.",
     consentStoredNotice:
@@ -627,6 +669,8 @@ export const instance = parseInstanceConfig({
       menuLink: "Buscar pessoas",
       title: "Buscar pessoas",
       intro: "Busque por nome, por e-mail, por habilidades ou por turma. Você só encontra quem está no seu escopo. A lista não mostra contato.",
+      // Coordenador de casa (#540, PR 7b): sem nome nem e-mail.
+      introHouse: "Busque por habilidades ou por turma. Você só encontra quem é da sua casa no seu território. A lista não mostra contato.",
       queryLabel: "Nome ou e-mail",
       queryHelp: "Parte do nome, com ou sem acento. Com @, é busca por e-mail: digite o endereço inteiro. A busca por e-mail ignora os outros filtros.",
       found: "Pessoas encontradas: {count}.",
@@ -647,6 +691,7 @@ export const instance = parseInstanceConfig({
       cohortAny: "Qualquer turma",
       submitButton: "Buscar pessoas",
       choose: "Digite um nome ou e-mail, ou escolha ao menos uma habilidade ou turma.",
+      chooseHouse: "Escolha ao menos uma habilidade ou turma.",
       noResults: "Ninguém encontrado no seu escopo com esses critérios.",
       more: "Ver mais pessoas",
       unreadableName: "(nome indisponível)",
@@ -666,6 +711,7 @@ export const instance = parseInstanceConfig({
   // Telas da coordenação do questionário (#174, ADR 0014): resultados, casos para analisar e delegações.
   // `{name}`, `{count}`, `{first}`, `{second}` e `{code}` são trocados na tela.
   questionnaireCoordination: {
+    columnActions: "Ações",
     linkResults: "Resultados do questionário",
     linkQueue: "Casos para analisar",
     linkDelegations: "Delegar acesso ao questionário",
@@ -864,9 +910,31 @@ export const instance = parseInstanceConfig({
     detail: {
       membersTitle: "Membros",
       membersEmpty: "Esta equipe ainda não tem membros.",
-      leadLabel: "Líder",
-      makeLead: "Tornar líder",
-      removeLead: "Tirar o líder",
+      leadLabel: "Coordenador da equipe",
+      makeLead: "Tornar coordenador",
+      removeLead: "Tirar o coordenador",
+      // Papéis pela casa (#526). `{house}` é o nome da casa que cumpre o papel (houses[].teamRole).
+      rolesTitle: "Papéis na equipe",
+      roleLabels: {
+        lead: "Coordenador da equipe",
+        spokesperson: "Porta-voz",
+        researcher: "Pesquisador",
+        mediator: "Mediador",
+        militant: "Militante",
+      },
+      makeSpokesperson: "Tornar porta-voz",
+      replaceLead: "Passar a coordenação para esta pessoa",
+      replaceSpokesperson: "Passar o porta-voz para esta pessoa",
+      rulesHint: "Só quem é de {leadHouse} pode ser coordenador; só quem é de {spokespersonHouse}, porta-voz.",
+      spokespersonByAbove: "Quem nomeia o porta-voz é a coordenação acima da equipe.",
+      removeSpokesperson: "Tirar o porta-voz",
+      leadNone: "Sem coordenador. Escolha alguém de {house} na lista de membros.",
+      leadNoCandidate: "Ninguém de {house} na equipe: ela fica sem coordenador.",
+      spokespersonNone: "Sem porta-voz. Escolha alguém de {house} na lista de membros.",
+      spokespersonNoCandidate: "Ninguém de {house} na equipe: ela fica sem porta-voz.",
+      offRuleLead: "Fora da regra da casa: o coordenador deve ser de {house}. Para trocar, use “Passar a coordenação para esta pessoa” em alguém de {house}.",
+      offRuleSpokesperson: "Fora da regra da casa: o porta-voz deve ser de {house}. Para trocar, use “Passar o porta-voz para esta pessoa” em alguém de {house}.",
+      offRuleBadge: "Fora da regra da casa",
       removeButton: "Tirar da equipe",
       unnamed: "Nome indisponível",
       archiveTitle: "Arquivar a equipe",
@@ -889,8 +957,10 @@ export const instance = parseInstanceConfig({
     },
     done: {
       created: "Equipe criada.",
-      leadSet: "Líder definido.",
-      leadRemoved: "A equipe ficou sem líder.",
+      leadSet: "Coordenador definido.",
+      leadRemoved: "A equipe ficou sem coordenador.",
+      spokespersonSet: "Porta-voz definido.",
+      spokespersonRemoved: "A equipe ficou sem porta-voz.",
       removed: "Pessoa tirada da equipe.",
       notInTeam: "Essa pessoa já não estava na equipe.",
       archived: "Equipe arquivada.",
@@ -901,17 +971,30 @@ export const instance = parseInstanceConfig({
       invalid: "Confira os dados: o nome tem de 2 a 80 letras, e só equipe sem membros pode ser arquivada.",
       forbidden: "Você não pode mexer nesta equipe.",
       not_member: "Essa pessoa não está na equipe.",
+      wrong_house: "Essa pessoa não é da casa que cumpre esse papel.",
       failed: "Não deu certo agora. Tente de novo.",
     },
   },
   // Página de erro (#429): em arquivo próprio, que o navegador pode importar sozinho.
   errorPage,
+  // Página que não existe (#540): o mesmo texto para endereço errado e para tela fora do escopo, sem dizer qual.
+  notFoundPage: {
+    title: "Página não encontrada",
+    text: "Esta página não existe.",
+    coordinationText: "Esta página não existe ou não faz parte da sua coordenação.",
+  },
   // Missões e tarefas de equipe (#431, ADR 0019). `{date}` e `{name}` são trocados na tela.
   teamWork: {
     title: "Minhas tarefas",
     mineEmpty: "Você não tem tarefas agora.",
     teamsTitle: "Minhas equipes",
     teamsEmpty: "Você ainda não está em uma equipe.",
+    // Resumo do Início (#540): as tarefas abertas da pessoa em cada equipe. Com uma equipe só, o título no singular.
+    homeTeamTitle: "Minha equipe",
+    homeOpen: "{count} tarefas abertas com você",
+    homeOpenOne: "1 tarefa aberta com você",
+    homeNoneOpen: "Nenhuma tarefa aberta com você nesta equipe.",
+    homeMore: "Ver as {count} tarefas na equipe",
     teamLink: "Missões e tarefas",
     missionsTitle: "Missões",
     missionsEmpty: "Nenhuma missão ainda.",
@@ -1033,23 +1116,50 @@ export const instance = parseInstanceConfig({
     },
   },
   coordination: {
-    homeLink: "Coordenação",
     title: "Coordenação",
     intro: "Escolha o que você quer fazer.",
     backLink: "Voltar para a coordenação",
     homeBackLink: "Voltar para o início",
+    // Seletor (#540): quem coordena em mais de um escopo escolhe em qual vai agir.
+    pickerIntro: "Você coordena em mais de um lugar. Escolha onde quer agir agora.",
+    switchLink: "Trocar de coordenação",
+    // Título de cada tela da coordenação por papel e escopo (#540). {unit}: a UF no estado, o nome da
+    // unidade no resto; {house}: o nome da casa.
+    scopes: {
+      national: "Coordenação nacional",
+      state: "Coordenação estadual · {unit}",
+      region: "Incubadora regional · {unit}",
+      monitoring: "Monitoria · {unit}",
+      house: "Coordenação da casa · {house}",
+      houseInUnit: "Coordenação da casa · {house} · {unit}",
+    },
+    // Membros da casa (#540, PR 7b): só leitura; o contato fica no perfil de cada um.
+    houseMembers: {
+      menuLink: "Membros da casa",
+      title: "Membros da casa",
+      intro: "Quem está na casa neste território. Abra o perfil para ver as habilidades e o contato.",
+      count: "{count} pessoas",
+      countOne: "1 pessoa",
+      empty: "Ainda não há ninguém da casa neste território.",
+      unitLabel: "Equipe ou lugar",
+      sinceLabel: "Na casa desde",
+      unreadableName: "Nome indisponível",
+      you: "(você)",
+      failed: "Não deu para carregar a lista agora. Tente de novo em instantes.",
+      backLink: "Voltar para a coordenação da casa",
+    },
     allowlist: {
       menuLink: "Enviar lista de pessoas autorizadas",
       title: "Lista de pessoas autorizadas",
       intro:
-        "Envie o arquivo com os e-mails de quem pode entrar. Pode ser uma planilha salva como CSV ou um arquivo de texto com um e-mail por linha. Quem estava esperando com um desses e-mails é liberado na hora.",
+        "Envie o arquivo com os e-mails de quem pode entrar: todo mundo que fez a formação, com ou sem aprovação. Pode ser uma planilha salva como CSV ou um arquivo de texto com um e-mail por linha. Quem estava esperando com um desses e-mails é liberado na hora.",
       privacyNote:
         "Os e-mails não ficam guardados: o sistema guarda só um código que não dá para transformar de volta em e-mail. Enviar a mesma pessoa duas vezes não tem problema.",
       fileLabel: "Arquivo com os e-mails (.csv ou .txt)",
       fileHint: "Até 1,5 MB e até 35.000 e-mails por arquivo. Lista maior? Divida em partes.",
       sourceLabel: "De onde veio esta lista?",
       sources: {
-        academy: "Lista de quem concluiu a formação",
+        academy: "Lista de quem fez a formação",
         form: "Lista do formulário de inscrição",
         manual: "Outra lista",
       },
@@ -1152,6 +1262,165 @@ export const instance = parseInstanceConfig({
         failed: "Não foi possível concluir agora. Nada foi alterado: tente de novo em alguns minutos.",
       },
     },
+    // Coordenação estadual pelo mapa do Brasil (#541): a nacional vê quais estados têm coordenação, nomeia e retira.
+    states: {
+      menuLink: "Quem coordena cada estado",
+      title: "Coordenação estadual",
+      intro: "Veja quais estados têm coordenação, nomeie quem coordena cada um ou retire.",
+      mapLabel: "Mapa do Brasil",
+      legendWith: "Com coordenação ({n})",
+      legendWithout: "Sem coordenação ({n})",
+      mapHint: "Clique num estado para ver quem coordena, nomear ou retirar.",
+      mapHintTouch: "Toque no mapa ou escolha na lista.",
+      pickTitle: "Escolha um estado",
+      pickHint: "Clique no mapa ou na lista abaixo.",
+      statusWith: "Com coordenação",
+      statusWithout: "Sem coordenação",
+      since: "Coordenação estadual · desde {data}",
+      remove: "Retirar",
+      removeLabel: "Retirar {nome} da coordenação de {estado}",
+      confirmRemove: "{nome} deixa de coordenar {estado} e perde o papel de coordenação estadual. Confirma?",
+      confirmButton: "Confirmar retirada",
+      cancel: "Cancelar",
+      livesOutside: "Mora em outro estado ({uf})",
+      chosen: "Estado escolhido: {estado}, {situacao}.",
+      noName: "(sem nome no perfil)",
+      emailLabel: "Nomear pelo e-mail da pessoa",
+      button: "Nomear",
+      note: "Usa a mesma concessão de papel que já existe: a pessoa precisa ter conta.",
+      done: "Pedido concluído. Se o e-mail é de alguém com conta, a pessoa já coordena o estado.",
+      removed: "Coordenação retirada.",
+      listTitle: "Lista dos estados",
+      errors: {
+        invalid_email: "Digite um e-mail válido.",
+        self: "Você não pode nomear a si mesmo.",
+        forbidden: "Você não pode fazer essa mudança.",
+        rate_limited: "Muitas tentativas em pouco tempo. Tente de novo mais tarde.",
+        failed: "Não foi possível concluir agora. Nada foi alterado: tente de novo em alguns minutos.",
+      },
+    },
+    // Regiões da coordenação estadual (#528, ADR 0020): criar região, nomear o coordenador e marcar as áreas.
+    regions: {
+      menuLink: "Regiões do estado",
+      title: "Regiões do estado",
+      intro: "Crie as regiões do estado, nomeie quem coordena cada uma e escolha os municípios e distritos que ela cobre.",
+      noStates: "Você não coordena nenhum estado.",
+      statesTitle: "Estado",
+      regionsTitle: "Regiões",
+      noRegions: "Este estado ainda não tem regiões.",
+      createTitle: "Criar região",
+      nameLabel: "Nome da região",
+      createButton: "Criar região",
+      createdNotice: "Região criada.",
+      backToRegions: "Voltar às regiões",
+      coordinatorTitle: "Coordenação da região",
+      coordinator: {
+        emailLabel: "E-mail de login de quem vai coordenar",
+        button: "Nomear coordenador",
+        done: "Pedido concluído. Se o e-mail é de alguém ativo na sua área, a pessoa já coordena a região.",
+        errors: {
+          invalid_email: "Digite um e-mail válido.",
+          self: "Você não pode nomear a si mesmo. Quem coordena o estado recebe a coordenação de uma região da coordenação nacional.",
+          forbidden: "Você não pode fazer essa mudança.",
+          rate_limited: "Muitas tentativas em pouco tempo. Tente de novo mais tarde.",
+          failed: "Não foi possível concluir agora. Nada foi alterado: tente de novo em alguns minutos.",
+        },
+      },
+      coordinatorsList: "Quem coordena esta região",
+      noCoordinators: "Ninguém coordena esta região ainda.",
+      noName: "(sem nome no perfil)",
+      coverageTitle: "Áreas da região",
+      coverage: {
+        intro:
+          "Busque e marque os municípios inteiros, ou abra os distritos para dividir uma cidade. Área que estava em outra região passa para esta. Veja a prévia antes de salvar: nada muda até você salvar.",
+        marked: "Áreas marcadas",
+        none: "Nenhuma área marcada.",
+        whole: "município inteiro",
+        remove: "Tirar",
+        searchLabel: "Buscar município",
+        noMatch: "Nenhum município do estado com esse nome.",
+        districts: "Distritos",
+        noDistricts: "Este município não tem distritos cadastrados.",
+        preview: "Ver prévia",
+        save: "Salvar áreas",
+        saved: "Áreas salvas.",
+        previewTitle: "Prévia (nada foi salvo)",
+        livesInArea: "Moram na área (inclui quem está em equipe)",
+        otherRegions: "Outras regiões",
+        membersMoved: "Pessoas que mudam de unidade",
+        membersToState: "Voltam para a coordenação estadual",
+        teamsMoved: "Equipes que mudam de unidade",
+        mixedTitle: "Equipes com integrantes em mais de uma área: escolha onde cada uma fica",
+        decisionRequired: "precisa de decisão",
+        errors: {
+          forbidden: "Só a coordenação do estado, ou a nacional, muda as áreas das regiões.",
+          decision_required: "Há equipe com integrantes em mais de uma área. Veja a prévia e escolha onde cada uma fica.",
+          invalid_area:
+            "Alguma área não é deste estado, foi marcada junto com o município inteiro dela, ou passou do limite de áreas por região.",
+          invalid_decision: "As equipes mudaram desde a prévia. Veja a prévia de novo e escolha outra vez.",
+          failed: "Não foi possível concluir agora. Nada foi alterado: tente de novo em alguns minutos.",
+        },
+        stale: "A situação das equipes mudou desde a prévia. As escolhas foram limpas e a prévia foi refeita: confira e escolha de novo.",
+      },
+      // Mapa do estado (#541): pincel por região, capital por distrito, contagem ao vivo e uma gravação para tudo.
+      map: {
+        title: "Mapa das regiões",
+        intro:
+          "Escolha a região no pincel e clique nos municípios para pintar. Clicar de novo com a mesma cor tira a região; o pincel \"Sem região\" devolve a área à coordenação estadual. A contagem muda na hora; nada é gravado até você salvar.",
+        brushLabel: "Pincel",
+        brushMobileLabel: "Colocando em:",
+        coordinates: "Coordena: {nomes}",
+        noCoordinator: "Sem coordenação",
+        moreCoordinators: "+{count}",
+        unnamedCoordinators: "Coordena: {count} pessoas",
+        erase: "Sem região",
+        zoomIn: "Aproximar o mapa",
+        zoomOut: "Afastar o mapa",
+        zoomReset: "Ver o mapa inteiro",
+        stateView: "Municípios do estado",
+        capitalView: "Capital por distrito",
+        backToState: "Voltar aos municípios",
+        paintCapital: "Pintar a capital inteira",
+        stateHint:
+          "Clique num município para pintar com a região do pincel. Clique na capital para dividir por distrito. Os municípios pequenos ficam mais fáceis com o zoom ou pela lista.",
+        capitalHint: "Clique num distrito para pintar com a região do pincel. Clicar de novo na mesma cor tira a região.",
+        people: "Pessoas: {count}",
+        unassigned: "Sem região: fica com a coordenação estadual",
+        split: "dividido por distrito",
+        noRegion: "Sem região",
+        outdated:
+          "Outra pessoa, ou outra aba, mudou as áreas deste estado enquanto você editava. Nada foi salvo: o mapa foi recarregado com a divisão atual. Refaça a sua mudança.",
+        listTitle: "Áreas por região",
+        listIntro: "Toque num município para pôr na região do pincel; tocar de novo tira. É a mesma divisão do mapa.",
+        searchLabel: "Buscar município ou distrito",
+        searchHint: "Enter põe o primeiro achado na região do pincel (nunca tira) e limpa a busca. Os achados ficam contornados no mapa.",
+        found: "Áreas achadas: {count}.",
+        municipalities: "Municípios: {count}",
+        districts: "Distritos",
+        selectMany: "Selecionar vários",
+        selectDone: "Terminar seleção",
+        selected: "{count} selecionados",
+        apply: "Aplicar: {pincel}",
+        viewLabel: "Ver",
+        listTab: "Lista",
+        mapTab: "Mapa",
+        noMatch: "Nenhuma área com esse nome.",
+        previewTitle: "Prévia antes de salvar",
+        previewing: "Calculando a prévia…",
+        noChanges: "Nenhuma mudança desde a última gravação.",
+        mixedTitle: "Uma equipe vai ficar dividida",
+        mixedIntro: "Ela tem integrantes em mais de uma área. Escolha onde cada uma fica; a prévia é refeita na hora.",
+        save: "Salvar a divisão",
+        undo: "Desfazer mudanças",
+        saved: "Divisão salva.",
+      },
+      createErrors: {
+        invalid_name: "O nome deve ter de 2 a 80 caracteres.",
+        name_taken: "Já existe uma região com esse nome neste estado. Escolha outro nome.",
+        forbidden: "Só a coordenação do estado, ou a nacional, cria região aqui.",
+        failed: "Não foi possível criar agora. Nada foi alterado: tente de novo em alguns minutos.",
+      },
+    },
     // Papéis por escopo (#22, ADR 0002): só para baixo e dentro da própria área.
     roles: {
       menuLink: "Papéis da coordenação",
@@ -1171,9 +1440,36 @@ export const instance = parseInstanceConfig({
       columnRole: "Papel",
       columnUnit: "Unidade",
       columnDate: "Desde",
+      columnActions: "Ações",
       noName: "Sem nome",
       revokeButton: "Retirar",
       revokedNotice: "Papel retirado.",
+      // Líder de casa da incubadora (#526): só o coordenador regional, na própria região.
+      houseLeaders: {
+        title: "Líderes de casa da incubadora",
+        intro:
+          "Escolha quem lidera cada casa na sua incubadora. Só pode ser quem já é da casa e está na incubadora. A resposta é a mesma em qualquer caso.",
+        regionLabel: "Incubadora",
+        chooseRegion: "Escolha a incubadora",
+        houseLabel: "Casa",
+        chooseHouse: "Escolha a casa",
+        button: "Nomear líder de casa",
+        done: "Pedido concluído. Se o e-mail é de alguém ativo dessa casa na incubadora, a pessoa já é líder dela.",
+        activeTitle: "Líderes de casa nomeados",
+        empty: "Nenhum líder de casa nomeado.",
+        columnHouse: "Casa",
+        invalid: "Confira o e-mail, a incubadora e a casa.",
+        territory: {
+          title: "Líderes de casa",
+          intro:
+            "Escolha quem lidera cada casa num dos territórios da lista. Só pode ser quem já é da casa e está nesse território. A resposta é a mesma em qualquer caso.",
+          unitLabel: "Território",
+          chooseRegion: "Escolha o território",
+          wholeState: "Todo o estado",
+          done: "Pedido concluído. Se o e-mail é de alguém ativo dessa casa no território, a pessoa já é líder dela.",
+          invalid: "Confira o e-mail, o território e a casa.",
+        },
+      },
       errors: {
         invalid_email: "Digite um e-mail válido.",
         invalid_role: "Escolha um papel da lista.",
@@ -1190,9 +1486,11 @@ export const instance = parseInstanceConfig({
   houses: [
     {
       id: "esparta",
+      // Papel que a casa cumpre na equipe (#526); a migration 20261212110000 grava o mesmo em `houses.team_role`.
+      teamRole: "lead",
       name: "Esparta",
-      // Cor do gráfico (#201): clara e escura. Siracusa é provisória (aguarda o stakeholder).
-      color: { light: "#c0392b", dark: "#f0786b" },
+      // Cor do gráfico (#201), sobre o fundo escuro do tema. Siracusa é provisória (aguarda o stakeholder).
+      color: "#f0786b",
       description: "A Casa dos líderes e organizadores, lugar de personalidades audaciosas e arrojadas, que abrem caminhos para os grupos e organizam suas equipes.",
       activities: ["[PREENCHER] Atividade exemplo 1A", "[PREENCHER] Atividade exemplo 1B"],
       firstSteps: {
@@ -1202,9 +1500,11 @@ export const instance = parseInstanceConfig({
     },
     {
       id: "atenas",
+      // Papel que a casa cumpre na equipe (#526); a migration 20261212110000 grava o mesmo em `houses.team_role`.
+      teamRole: "spokesperson",
       name: "Atenas",
-      // Cor do gráfico (#201): clara e escura. Siracusa é provisória (aguarda o stakeholder).
-      color: { light: "#2f5fb8", dark: "#7aa8f5" },
+      // Cor do gráfico (#201), sobre o fundo escuro do tema. Siracusa é provisória (aguarda o stakeholder).
+      color: "#7aa8f5",
       description: "A Casa dos comunicadores e porta-vozes, lugar de personalidades comunicadoras e cativantes, que traduzem os conceitos com o público.",
       activities: ["[PREENCHER] Atividade exemplo 2A", "[PREENCHER] Atividade exemplo 2B"],
       firstSteps: {
@@ -1214,9 +1514,11 @@ export const instance = parseInstanceConfig({
     },
     {
       id: "alexandria",
+      // Papel que a casa cumpre na equipe (#526); a migration 20261212110000 grava o mesmo em `houses.team_role`.
+      teamRole: "researcher",
       name: "Alexandria",
-      // Cor do gráfico (#201): clara e escura. Siracusa é provisória (aguarda o stakeholder).
-      color: { light: "#6b2d8f", dark: "#c9a0ee" },
+      // Cor do gráfico (#201), sobre o fundo escuro do tema. Siracusa é provisória (aguarda o stakeholder).
+      color: "#c9a0ee",
       description: "A Casa dos intelectuais e criadores, lugar de personalidades brilhantes e reflexivas, que vão na fonte de conhecimento e transmitem aos demais.",
       activities: ["[PREENCHER] Atividade exemplo 3A"],
       firstSteps: {
@@ -1226,9 +1528,11 @@ export const instance = parseInstanceConfig({
     },
     {
       id: "siracusa",
+      // Papel que a casa cumpre na equipe (#526); a migration 20261212110000 grava o mesmo em `houses.team_role`.
+      teamRole: "mediator",
       name: "Siracusa",
-      // Cor do gráfico (#201): clara e escura. Siracusa é provisória (aguarda o stakeholder).
-      color: { light: "#1f8a52", dark: "#5ccf8f" },
+      // Cor do gráfico (#201), sobre o fundo escuro do tema. Siracusa é provisória (aguarda o stakeholder).
+      color: "#5ccf8f",
       description: "A Casa dos guardiões e articuladores, lugar de personalidades leais e acolhedoras, que cuidam das pessoas e mantêm o grupo unido por dentro.",
       activities: ["[PREENCHER] Atividade exemplo 4A"],
       firstSteps: {

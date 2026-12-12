@@ -4,7 +4,7 @@ import "server-only";
 import { z } from "zod";
 import type { CoordinationClient, CoordinationMenu } from "../types";
 
-const roleRows = z.array(z.object({ unit: z.object({ parent_id: z.string().nullable() }) }));
+const roleRows = z.array(z.object({ unit: z.object({ parent_id: z.string().nullable(), state_code: z.string().nullable() }) }));
 
 /**
  * Quais atalhos da coordenação mostrar. **Só conforto (R15):** esconder o atalho não protege
@@ -12,19 +12,25 @@ const roleRows = z.array(z.object({ unit: z.object({ parent_id: z.string().nulla
  * e `import_allowlist` e `decide_access` recusam (42501) quem não pode.
  *
  * Lê os próprios papéis ativos (a RLS de `role_assignments` mostra os seus): com papel de
- * gestor (`manager`) em alguma unidade, a fila; na raiz, também a lista de autorizados.
+ * gestor (`manager`) em alguma unidade, a fila; na raiz, também a lista de autorizados; num estado ou na raiz, as
+ * regiões (#528: `create_region` só aceita o gestor do estado ou acima).
  * Falha na leitura esconde os atalhos (falha fechada).
  */
 export async function readCoordinationMenu(client: CoordinationClient, userId: string): Promise<CoordinationMenu> {
   const { data, error } = await client
     .from("role_assignments")
-    .select("unit:units!inner(parent_id)")
+    .select("unit:units!inner(parent_id,state_code)")
     .eq("profile_id", z.guid().parse(userId))
     .eq("role", "manager")
     .is("revoked_at", null);
   const rows = error ? null : roleRows.safeParse(data);
-  if (!rows?.success) return { waitlist: false, allowlist: false };
-  return { waitlist: rows.data.length > 0, allowlist: rows.data.some((row) => row.unit.parent_id === null) };
+  if (!rows?.success) return { waitlist: false, allowlist: false, regions: false };
+  const units = rows.data.map((row) => row.unit);
+  return {
+    waitlist: units.length > 0,
+    allowlist: units.some((unit) => unit.parent_id === null),
+    regions: units.some((unit) => unit.parent_id === null || unit.state_code !== null),
+  };
 }
 
 const municipalityRows = z.array(z.object({ code: z.number().int(), name: z.string() }));

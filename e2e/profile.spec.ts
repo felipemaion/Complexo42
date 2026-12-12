@@ -12,9 +12,9 @@ import { uniqueEmail, uniquePhone } from "./unique-email";
 const MAILPIT = process.env.E2E_MAILPIT_URL;
 const LIVE = Boolean(process.env.E2E_LIVE_SUPABASE_URL && MAILPIT);
 
-test("/perfil sem sessão manda para o login, voltando ao formulário depois", async ({ page }) => {
-  await page.goto("/perfil");
-  await expect(page).toHaveURL(/\/entrar\?next=%2Fperfil$/);
+test("/conta/dados sem sessão manda para o login, voltando ao formulário depois", async ({ page }) => {
+  await page.goto("/conta/dados");
+  await expect(page).toHaveURL(/\/entrar\?next=%2Fconta%2Fdados$/);
 });
 
 test("/foto/<id> sem sessão manda para o login (a foto nunca é pública, #308)", async ({ page }) => {
@@ -62,12 +62,12 @@ test.describe("formulário com o Supabase local", () => {
   test("quem ainda não tem perfil cai no formulário; erros, máscara e distrito", async ({ browser, request, baseURL }) => {
     const page = await signIn(browser, request, emailA);
     await acceptTermIfAsked(page);
-    await expect(page).toHaveURL(`${baseURL}/perfil`);
+    await expect(page).toHaveURL(`${baseURL}/conta/dados`);
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("Seus dados");
 
     // Foto (#308) vem DESLIGADA (profile.photoEnabled): sem seção na tela, e o envio responde 404.
     await expect(page.getByRole("heading", { name: /foto/i })).toHaveCount(0);
-    const photoOff = await page.request.post("/perfil/foto", {
+    const photoOff = await page.request.post("/conta/dados/foto", {
       headers: { origin: baseURL! },
       multipart: { photo: { name: "eu.jpg", mimeType: "image/jpeg", buffer: Buffer.from([0xff, 0xd8, 0xff, 0xe0]) } },
     });
@@ -84,7 +84,7 @@ test.describe("formulário com o Supabase local", () => {
     // digita antes da resposta chegar tem o texto trocado pelo do envio anterior: foi o que esvaziava a máscara do
     // WhatsApp (#337). Por isso todo envio que não sai da página espera a resposta e o botão voltar ao normal.
     const submitAndWait = async () => {
-      const answered = page.waitForResponse((r) => r.request().method() === "POST" && new URL(r.url()).pathname === "/perfil");
+      const answered = page.waitForResponse((r) => r.request().method() === "POST" && new URL(r.url()).pathname === "/conta/dados");
       await save.click();
       await answered;
       await expect(save).toHaveText("Salvar meus dados");
@@ -186,7 +186,7 @@ test.describe("formulário com o Supabase local", () => {
     // O Auth exige 60 s entre dois e-mails do mesmo IP só para o mesmo endereço; aqui é outro.
     const page = await signIn(browser, request, emailB);
     await acceptTermIfAsked(page);
-    await expect(page).toHaveURL(`${baseURL}/perfil`);
+    await expect(page).toHaveURL(`${baseURL}/conta/dados`);
     await page.getByLabel("Seu nome").fill("Outra Pessoa");
     await page.getByLabel("Seu WhatsApp, com DDD").fill(phone);
     await chooseCity(page, "Osasco");

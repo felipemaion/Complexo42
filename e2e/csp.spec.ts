@@ -158,8 +158,15 @@ test.describe("CSP com nonce (#152)", () => {
       );
       for (const img of imagens) expect(img.ok, `${path} ${img.src}`).toBe(true);
       expect(await page.evaluate(() => document.fonts.status), path).toBe("loaded");
-      const fontes = await page.evaluate(() => [...document.fonts].filter((f) => f.status === "error").map((f) => f.family));
+      const faces = await page.evaluate(() => [...document.fonts].map((f) => ({ family: f.family.replace(/^["']|["']$/g, ""), status: f.status })));
+      // As famílias " Fallback" são faces `local("Arial")` que o next/font gera (adjustFontFallback) só para medir a troca
+      // sem pular o layout: não são arquivos servidos pelo app. No runner Linux não há Arial, e a face vira "error" quando a
+      // fonte principal demora (#559). Ficam de fora; as fontes servidas continuam conferidas abaixo e no requestfailed.
+      const fontes = faces.filter((f) => f.status === "error" && !f.family.endsWith(" Fallback")).map((f) => f.family);
       expect(fontes, path).toEqual([]);
+      for (const family of ["bodyFont", "titleFont"]) {
+        expect(faces.some((f) => f.family === family && f.status === "loaded"), `${path} ${family} carregada`).toBe(true);
+      }
     }
     expect(falhas.filter((f) => !f.includes("127.0.0.1:9"))).toEqual([]);
   });

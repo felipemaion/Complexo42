@@ -97,8 +97,8 @@ nunca pede o totem a essa leitura (`readOwnHouseCard`; regra em `domain/home-car
 depois os polos "b", na mesma ordem, de modo que os opostos ficam frente a frente (meia volta). Cada
 raio vale a intensidade do polo (0 a 100). **Zonas das casas** (#201, protótipo aprovado): o quadrante entre os
 polos dos eixos 1 e 2 que formam cada casa é colorido, com o nome da casa dentro, e uma legenda destaca a casa da
-pessoa ("sua casa"). Os quadrantes seguem o `houseByPoles`; a cor de cada casa (clara e escura, `light-dark()`)
-vem de `houses[].color` em `config/instance.ts`, com contraste de 3:1 ou mais nos dois temas (a casa roxa,
+pessoa ("sua casa"). Os quadrantes seguem o `houseByPoles`; a cor de cada casa
+vem de `houses[].color` em `config/instance.ts`, com contraste de 3:1 ou mais sobre o fundo escuro do tema (a casa roxa,
 terceira da lista, tem 4,5:1 ou mais, tirada do tom do próprio escudo; nenhuma casa é amarela: vermelho, azul,
 roxo e verde). Cada casa tem o escudo em `public/casas/<id>-{512,128}.{webp,png}` (quadrado, WebP com PNG de
 reserva, gerado por `scripts/otimizar-escudos.mjs`), mostrado ao lado do nome da casa (início, `/casa`, resultado)

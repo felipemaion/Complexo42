@@ -81,10 +81,10 @@ async function joinThroughQuestionnaire(page: Page, request: APIRequestContext, 
   // O resultado é pontuado, cifrado e assinado no app e conferido no banco (pgcrypto em `extensions`).
   await expect(page.getByText("Sugerimos esta casa para você")).toBeVisible();
   await page.getByRole("button", { name: "Aceitar" }).click();
-  await expect(page.getByText("Sua casa", { exact: true })).toBeVisible();
+  await expect(page.getByRole("main").getByText("Minha casa", { exact: true })).toBeVisible();
 
   await page.getByTestId("continue-link").click();
-  await expect(page).toHaveURL(`${baseURL}/perfil`);
+  await expect(page).toHaveURL(`${baseURL}/conta/dados`);
   await page.getByLabel("Seu nome").fill(name);
   // Devolve o trecho do WhatsApp digitado (9 + 8 dígitos): a varredura de dados em claro o procura no banco (#155).
   const phone = uniquePhone();
@@ -123,11 +123,9 @@ test("ambiente de testes: faixa na página, robots.txt que proíbe tudo e noinde
   expect(response?.headers()["x-robots-tag"]).toBe("noindex, nofollow");
   const banner = page.getByRole("complementary", { name: "Aviso do ambiente" });
   await expect(banner).toHaveText("AMBIENTE DE TESTES — dados fictícios");
-  for (const colorScheme of ["light", "dark"] as const) {
-    await page.emulateMedia({ colorScheme });
-    const { violations } = await new AxeBuilder({ page }).include("aside").withTags(["wcag2a", "wcag2aa"]).analyze();
-    expect(violations.map((v) => v.id), colorScheme).toEqual([]);
-  }
+  await page.emulateMedia({ colorScheme: "dark" });
+  const { violations } = await new AxeBuilder({ page }).include("aside").withTags(["wcag2a", "wcag2aa"]).analyze();
+  expect(violations.map((v) => v.id)).toEqual([]);
   const robots = await request.get(`${SITE}/robots.txt`, { maxRedirects: 0 });
   expect(robots.status()).toBe(200);
   expect(await robots.text()).toBe("User-agent: *\nDisallow: /\n");
@@ -233,7 +231,7 @@ test("banco novo: bootstrap → login → termo → questionário → casa → a
   scan();
 
   // "Baixar meus dados": o arquivo da 2ª pessoa traz o nome dela (decifrado só na resposta), e nada da coordenação.
-  await member.goto("/inicio");
+  await member.goto("/conta");
   const [file] = await Promise.all([member.waitForEvent("download"), member.getByRole("button", { name: "Baixar meus dados" }).click()]);
   const chunks: Buffer[] = [];
   for await (const chunk of await file.createReadStream()) chunks.push(chunk as Buffer);
@@ -245,7 +243,7 @@ test("banco novo: bootstrap → login → termo → questionário → casa → a
   for (const other of [coordinatorEmail, "Coordenação Staging", coordinatorWhatsapp]) expect(exported).not.toContain(other);
 
   // "Excluir minha conta": a 2ª pessoa se exclui pela interface (login de menos de 10 minutos, a palavra EXCLUIR).
-  await member.goto("/excluir-conta");
+  await member.goto("/conta/excluir");
   await member.getByLabel(/escreva EXCLUIR/).fill("EXCLUIR");
   await member.getByRole("button", { name: "Excluir minha conta para sempre" }).click();
   await expect(member).toHaveURL(`${baseURL}/conta-excluida`);
