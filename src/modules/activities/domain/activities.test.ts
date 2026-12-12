@@ -1,0 +1,88 @@
+import { describe, expect, it } from "vitest";
+import { activitySteps, isNationalPending, parseActivityForm, singleList, type Activity } from "./activities";
+
+const ID = "00000000-0000-4000-8000-000000000001";
+const PERSON = "00000000-0000-4000-8000-000000000002";
+
+const activity = (over: Partial<Activity> = {}): Activity => ({
+  id: ID, title: "Ler", description: null, dueOn: "2026-12-20", status: "open", origin: "house", individual: false, response: null, ...over,
+});
+
+describe("activitySteps", () => {
+  it.each([
+    [{}, ["start"]],
+    [{ response: "doing" as const }, ["deliver"]],
+    [{ individual: true }, ["start", "refuse"]],
+    [{ individual: true, response: "doing" as const }, ["deliver", "refuse"]],
+    [{ response: "delivered" as const }, []],
+    [{ response: "approved" as const }, []],
+    [{ status: "closed" as const }, []],
+  ])("%o → %o", (over, steps) => {
+    expect(activitySteps(activity(over))).toEqual(steps);
+  });
+});
+
+describe("destaque da Nacional", () => {
+  it("vale até a pessoa entregar", () => {
+    expect(isNationalPending(activity({ origin: "national" }))).toBe(true);
+    expect(isNationalPending(activity({ origin: "national", response: "doing" }))).toBe(true);
+    expect(isNationalPending(activity({ origin: "national", response: "delivered" }))).toBe(false);
+    expect(isNationalPending(activity({ origin: "national", status: "closed" }))).toBe(false);
+    expect(isNationalPending(activity({ origin: "state" }))).toBe(false);
+  });
+});
+
+describe("singleList", () => {
+  it("uma lista só: a Nacional pendente no topo, depois por prazo, aprovadas no fim", () => {
+    const tasks = [
+      { id: "t1", dueOn: "2026-12-15", status: "todo" },
+      { id: "t2", dueOn: "2026-12-01", status: "approved" },
+    ];
+    const activities = [activity({ id: "a1", dueOn: "2026-12-18" }), activity({ id: "a2", dueOn: "2026-12-30", origin: "national" })];
+    expect(singleList(tasks, activities).map((entry) => entry.item.id)).toEqual(["a2", "t1", "a1", "t2"]);
+  });
+});
+
+describe("parseActivityForm", () => {
+  const form = (fields: Record<string, string>) => {
+    const data = new FormData();
+    for (const [key, value] of Object.entries(fields)) data.set(key, value);
+    return data;
+  };
+  const publish = { acao: "publish", alvo: `${ID}|atenas`, titulo: " Ler o capítulo ", descricao: "", prazo: "2026-12-20", pessoa: "" };
+
+  it("publicar: a unidade e a casa vêm do alvo", () => {
+    expect(parseActivityForm(form(publish))).toEqual({
+      action: "publish", rpc: "create_activity",
+      args: { p_unit: ID, p_house: "atenas", p_assignee: null, p_title: "Ler o capítulo", p_description: "", p_due: "2026-12-20" },
+    });
+    expect(parseActivityForm(form({ ...publish, alvo: `${ID}|`, pessoa: PERSON }))).toMatchObject({ args: { p_house: null, p_assignee: PERSON } });
+  });
+
+  it.each([
+    [{ acao: "start", atividade: ID }, "start_activity", { p_activity: ID }],
+    [{ acao: "deliver", atividade: ID }, "deliver_activity", { p_activity: ID }],
+    [{ acao: "refuse", atividade: ID, motivo: "no_time" }, "refuse_activity", { p_activity: ID, p_reason: "no_time" }],
+    [{ acao: "approve", atividade: ID, pessoa: PERSON }, "approve_activity_response", { p_activity: ID, p_person: PERSON }],
+    [{ acao: "return", atividade: ID, pessoa: PERSON }, "return_activity_response", { p_activity: ID, p_person: PERSON }],
+    [{ acao: "due", atividade: ID, prazo: "2026-12-31" }, "set_activity_due", { p_activity: ID, p_due: "2026-12-31" }],
+    [{ acao: "close", atividade: ID }, "close_activity", { p_activity: ID }],
+    [{ acao: "cancel", atividade: ID }, "cancel_activity", { p_activity: ID }],
+  ])("%o", (fields, rpc, args) => {
+    expect(parseActivityForm(form(fields))).toMatchObject({ rpc, args });
+  });
+
+  it.each([
+    [{}],
+    [{ acao: "apagar", atividade: ID }],
+    [{ acao: "start", atividade: "1; drop" }],
+    [{ acao: "refuse", atividade: ID, motivo: "texto livre" }],
+    [{ acao: "approve", atividade: ID }],
+    [{ ...publish, alvo: "x|atenas" }],
+    [{ ...publish, titulo: "  " }],
+    [{ ...publish, prazo: "amanhã" }],
+    [{ ...publish, pessoa: "eu" }],
+  ])("recusa %o", (fields) => {
+    expect(parseActivityForm(form(fields as Record<string, string>))).toBeNull();
+  });
+});
