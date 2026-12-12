@@ -838,6 +838,8 @@ export const instance = parseInstanceConfig({
       emptyFiltered: "Nenhum relato com esse filtro.",
       nextPage: "Próxima página",
       firstPage: "Voltar ao começo",
+      autoFilterHint: "Ao escolher, a lista se atualiza.",
+      continuedFrom: "Continuação da fila, depois do relato de {data}.",
     },
   },
   portfolio: {

@@ -24,6 +24,9 @@ begin
   if not app.can_read_problem_reports() then
     raise exception 'sem permissão' using errcode = 'insufficient_privilege';
   end if;
+  if p_status not in ('new', 'handled') then
+    raise exception 'estado desconhecido' using errcode = 'invalid_parameter_value';
+  end if;
   return query
     select r.id, r.reporter_id, p.display_name_enc, r.route, r.message, r.status, r.created_at
     from public.problem_reports as r

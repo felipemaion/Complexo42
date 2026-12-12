@@ -14,6 +14,7 @@ import {
 } from "@/modules/feedback";
 import { requireUserClient } from "@/server/auth/session";
 import { buttonClass, cardClass, fieldClass, noticeClass, PageShell, textLinkClass } from "@/modules/ui";
+import { FilterForm } from "@/modules/feedback/components/filter-form";
 import { setProblemReportStatusAction } from "./actions";
 
 export const metadata: Metadata = { title: instance.problemReport.queue.title };
@@ -50,7 +51,7 @@ export default async function ProblemReportsPage({ searchParams }: { searchParam
         </p>
       )}
       {/* GET: o filtro vai no endereço, e a fila filtrada se compartilha. Filtrar volta à primeira página. */}
-      <form method="get" action={PROBLEM_REPORTS_PATH} role="search" className="flex flex-col gap-3 sm:flex-row sm:items-end">
+      <FilterForm hint={text.autoFilterHint} action={PROBLEM_REPORTS_PATH} role="search" className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-end">
         <label className="flex min-w-0 flex-col gap-1 text-base font-semibold sm:flex-1">
           {text.statusLabel}
           <select name="estado" key={status ?? "all"} defaultValue={status ? QUEUE_STATUS_WORDS[status] : ""} className={selectClass}>
@@ -73,12 +74,14 @@ export default async function ProblemReportsPage({ searchParams }: { searchParam
         <button type="submit" className={buttonClass("secondary")}>
           {text.filterButton}
         </button>
-      </form>
+      </FilterForm>
       {filtered && (
         <Link href={PROBLEM_REPORTS_PATH} className={`${textLinkClass()} self-start`}>
           {text.clearFilter}
         </Link>
       )}
+      {/* Para quem chega por um link no meio da fila. */}
+      {query.cursor && <p className="text-base text-ink-muted">{text.continuedFrom.replace("{data}", dateTime.format(new Date(query.cursor.createdAt)))}</p>}
       {reports.length === 0 ? (
         <p className="text-lg">{filtered ? text.emptyFiltered : text.empty}</p>
       ) : (
