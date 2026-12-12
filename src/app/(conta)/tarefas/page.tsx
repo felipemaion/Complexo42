@@ -25,17 +25,23 @@ export default async function MyTasksPage({ searchParams }: Readonly<{ searchPar
     <PageShell width="form">
       <h1 className="text-3xl font-bold sm:text-4xl">{text.title}</h1>
       {query.de === "atividade" ? <ActivityOutcome ok={query.ok} error={query.erro} /> : <Outcome ok={query.ok} error={query.erro} />}
-      {tasks === null || teams === null || activities === null ? (
+      {tasks === null || teams === null ? (
         <p role="alert" className={noticeClass("error")}>
           {text.errors.failed}
         </p>
       ) : (
         <>
-          {tasks.length === 0 && activities.length === 0 ? (
+          {/* A falha nas atividades avisa e não esconde as tarefas de equipe. */}
+          {activities === null && (
+            <p role="alert" className={noticeClass("error")}>
+              {instance.activities.errors.load}
+            </p>
+          )}
+          {tasks.length === 0 && activities?.length === 0 ? (
             <p className="text-lg text-ink-muted">{text.mineEmpty}</p>
           ) : (
             <ul className="flex flex-col gap-3">
-              {singleList(tasks, activities).map((entry) => {
+              {singleList(tasks, activities ?? []).map((entry) => {
                 if (entry.kind === "activity") return <ActivityCard key={entry.item.id} activity={entry.item} />;
                 const task = entry.item;
                 return (
