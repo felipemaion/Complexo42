@@ -21,7 +21,7 @@ export function parseMyDataStatus(raw: unknown): MyDataStatus | null {
 }
 
 /** Versão do formato do arquivo. Mudou um campo? Suba a versão. */
-export const exportFormatVersion = 17;
+export const exportFormatVersion = 18;
 
 const timestamp = z.string().min(1);
 
@@ -59,6 +59,8 @@ export const ownDataRowsSchema = z.object({
   badge_prefs: z.array(z.object({ badge_kind: z.string(), position: z.number().int(), shown: z.boolean() })).default([]),
   /** "Reportar problema" (#604): o que a própria pessoa escreveu e em que tela. Vazio em export antigo. */
   problem_reports: z.array(z.object({ route: z.string(), message: z.string(), status: z.string(), created_at: timestamp })).default([]),
+  /** Portfólio (#70): o link vem cifrado, com o `id` da linha para o AAD. Vazio em export antigo. */
+  portfolio_items: z.array(z.object({ id: z.string(), url_enc: z.string(), kind: z.enum(["video", "image", "text", "other"]), title: z.string(), created_at: timestamp })).default([]),
   /** Medalhas recebidas (#34), inclusive as revogadas. Vazio em export antigo. */
   badges: z
     .array(
@@ -299,6 +301,8 @@ export type OwnDataExport = {
   termosDoQuestionario: { versao: string; aceitoEm: string }[];
   /** "Reportar problema" (#604). */
   relatosDeProblema: { tela: string; mensagem: string; situacao: "novo" | "tratado"; em: string }[];
+  /** Portfólio por links (#70). Link nulo: não foi possível decifrar. */
+  portfolio: { titulo: string; tipo: "video" | "arte" | "texto" | "outro"; link: string | null; em: string }[];
   medalhasDoPerfil: { tipo: string; posicao: number; aparece: boolean }[];
   medalhasRecebidas: {
     medalha: string;
@@ -431,10 +435,10 @@ const axisScoresJson = z.strictObject({
  */
 export async function buildOwnDataExport(input: BuildExportInput): Promise<OwnDataExport> {
   const { rows, userId: rowId, decrypt } = input;
-  const open = async (value: string | null | undefined, table: string, column: string) => {
+  const open = async (value: string | null | undefined, table: string, column: string, row = rowId) => {
     if (value === null || value === undefined) return null;
     try {
-      return await decrypt(value, { table, column, rowId });
+      return await decrypt(value, { table, column, rowId: row });
     } catch (error) {
       input.onDecryptError?.(column, error);
       return null;
@@ -511,6 +515,13 @@ export async function buildOwnDataExport(input: BuildExportInput): Promise<OwnDa
     }
   } else if (c) {
     links = [];
+  }
+
+  const kinds = { video: "video", image: "arte", text: "texto", other: "outro" } as const;
+  const portfolio: OwnDataExport["portfolio"] = [];
+  for (const row of rows.portfolio_items) {
+    const link = await open(row.url_enc, "portfolio_items", "url_enc", row.id);
+    portfolio.push({ titulo: row.title, tipo: kinds[row.kind], link, em: row.created_at });
   }
 
   return {
@@ -599,6 +610,7 @@ export async function buildOwnDataExport(input: BuildExportInput): Promise<OwnDa
       situacao: r.status === "handled" ? "tratado" : "novo",
       em: r.created_at,
     })),
+    portfolio,
     medalhasDoPerfil: rows.badge_prefs.map((b) => ({ tipo: b.badge_kind, posicao: b.position, aparece: b.shown })),
     medalhasRecebidas: rows.badges.map((b) => ({
       medalha: b.name,

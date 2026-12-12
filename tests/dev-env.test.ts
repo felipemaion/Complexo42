@@ -179,6 +179,11 @@ describe("devcontainer", () => {
     expect(dc.image).toMatch(new RegExp(`typescript-node:\\d+-${major}-`));
   });
 
+  // #52: a tag 1-22 parou no Node 22.16, e o npm ci avisava EBADENGINE (jsdom pede 22.22.2, undici 22.19).
+  it("usa a linha da imagem que ainda recebe o Node atual", () => {
+    expect(Number(/typescript-node:(\d+)-/.exec(dc.image)?.[1])).toBeGreaterThanOrEqual(5);
+  });
+
   it("tem Docker (para o Supabase local) e encaminha as portas do app e da API", () => {
     expect(Object.keys(dc.features).some((f) => f.includes("docker-in-docker"))).toBe(true);
     expect(dc.forwardPorts).toEqual(expect.arrayContaining([3000, 54321]));

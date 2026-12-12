@@ -7,7 +7,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 /** Sinais de quem mexe na janela de troca: a tabela ou a função, os botões da tela e a rota dela. */
 const WINDOW_WRITE = /cycle_windows|set_cycle_window|(Abrir|Fechar)( a)? janela/i;
-const WINDOW_ROUTE = /coordenacao\/casas\/janela/;
+const WINDOW_ROUTE = /coordenacao\/(casas\/janela|ciclos)/;
 /** Abrem a tela da janela sem apertar nada: dispensados só pela rota, nunca se mostrarem sinal de escrita. */
 const ONLY_LOOKS = ["a11y.spec.ts"];
 const touchesWindow = (file: string, source: string) => WINDOW_WRITE.test(source) || (WINDOW_ROUTE.test(source) && !ONLY_LOOKS.includes(file));
@@ -54,7 +54,7 @@ describe("playwright.config.ts", () => {
   });
 
   it("o detector da janela pega tabela, função, botões e rota", () => {
-    for (const source of ['patch("/rest/v1/cycle_windows")', "rpc/set_cycle_window", 'name: "Abrir a janela"', 'name: "Fechar janela"', "name: /abrir janela/i", 'goto("/coordenacao/casas/janela")']) {
+    for (const source of ['patch("/rest/v1/cycle_windows")', "rpc/set_cycle_window", 'name: "Abrir a janela"', 'name: "Fechar janela"', "name: /abrir janela/i", 'goto("/coordenacao/casas/janela")', 'goto("/coordenacao/ciclos")']) {
       expect(touchesWindow("novo.spec.ts", source), source).toBe(true);
     }
     expect(touchesWindow("a11y.spec.ts", '"/coordenacao/casas/janela"')).toBe(false);
