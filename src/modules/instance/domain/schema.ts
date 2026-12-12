@@ -645,6 +645,7 @@ export const instanceConfigSchema = z.strictObject({
     label: text,
     hint: text,
     send: text,
+    sending: text,
     done: text,
     errors: z.strictObject({ invalid: text, rate_limited: text, failed: text }),
     queue: z.strictObject({
@@ -657,6 +658,9 @@ export const instanceConfigSchema = z.strictObject({
       statusHandled: text,
       markHandled: text,
       markNew: text,
+      handledNotice: text,
+      reopenedNotice: text,
+      updateFailed: text,
       noName: text,
     }),
   }),

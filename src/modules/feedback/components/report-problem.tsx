@@ -11,6 +11,7 @@ export type ReportProblemText = {
   label: string;
   hint: string;
   send: string;
+  sending: string;
   done: string;
   errors: Record<ProblemReportError, string>;
 };
@@ -50,7 +51,7 @@ function ReportForm({ action, text, route }: Props & { route: string }) {
           {text.hint}
         </p>
         <button type="submit" disabled={pending} className={buttonClass("primary")}>
-          {text.send}
+          {pending ? text.sending : text.send}
         </button>
       </form>
     </details>

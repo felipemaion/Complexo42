@@ -82,10 +82,19 @@ test.describe("relatos de problema com o Supabase local", () => {
     const page = await openSession(browser, person.email);
     await page.goto("/conta?token=segredo");
     const report = page.getByTestId("report-problem");
-    await report.getByText("Reportar problema").click();
-    await report.getByLabel("O que aconteceu?").fill(message);
+    // Só com o teclado: o botão abre com Enter, e o Tab leva ao campo e ao Enviar. Alvos de toque de 44 px ou mais.
+    await report.locator("summary").focus();
+    await page.keyboard.press("Enter");
+    await page.keyboard.press("Tab");
+    await expect(report.getByLabel("O que aconteceu?")).toBeFocused();
+    await page.keyboard.type(message);
+    await page.setViewportSize({ width: 390, height: 900 });
+    for (const target of [report.locator("summary"), report.getByRole("button", { name: "Enviar" })]) {
+      expect((await target.boundingBox())?.height).toBeGreaterThanOrEqual(44);
+    }
     await expectUsable(page, "1-formulario");
-    await report.getByRole("button", { name: "Enviar" }).click();
+    await report.getByRole("button", { name: "Enviar" }).focus();
+    await page.keyboard.press("Enter");
     await expect(report.getByRole("status")).toHaveText("Recebemos o seu relato. Obrigado!");
     await expectUsable(page, "2-enviado");
     const [saved] = await (await admin(`/rest/v1/problem_reports?reporter_id=eq.${person.id}&select=route,message,status`)).json();
@@ -107,7 +116,9 @@ test.describe("relatos de problema com o Supabase local", () => {
     await expect(card).toContainText("Novo");
     await expectUsable(triage, "3-fila");
     await card.getByRole("button", { name: /^Marcar como tratado/ }).click();
+    await expect(triage.getByRole("status")).toHaveText("Relato marcado como tratado.");
     await expect(card).toContainText("Tratado");
+    await expectUsable(triage, "4-tratado");
     const [handled] = await (await admin(`/rest/v1/problem_reports?reporter_id=eq.${person.id}&select=status,handled_by`)).json();
     expect(handled).toEqual({ status: "handled", handled_by: tech.id });
   });

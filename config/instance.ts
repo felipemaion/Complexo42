@@ -715,6 +715,7 @@ export const instance = parseInstanceConfig({
     label: "O que aconteceu?",
     hint: "Guardamos a sua mensagem, o seu nome e o endereço desta tela, sem imagem. Não escreva dados pessoais de outras pessoas.",
     send: "Enviar",
+    sending: "Enviando…",
     done: "Recebemos o seu relato. Obrigado!",
     errors: {
       invalid: "Escreva o que aconteceu, com até 1000 caracteres.",
@@ -731,6 +732,9 @@ export const instance = parseInstanceConfig({
       statusHandled: "Tratado",
       markHandled: "Marcar como tratado",
       markNew: "Voltar para novo",
+      handledNotice: "Relato marcado como tratado.",
+      reopenedNotice: "Relato voltou para novo.",
+      updateFailed: "Não foi possível mudar o relato. Tente de novo.",
       noName: "Sem nome",
     },
   },
