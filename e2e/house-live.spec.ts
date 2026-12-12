@@ -329,7 +329,7 @@ test("escolher outra casa depois do questionário: compara as casas antes de con
 // está guardado. Com respostas guardadas a expectativa é por pergunta; sem elas (respondeu antes), pelo eixo.
 // A janela de transferência é um estado único do banco (ADR 0016): cada teste põe o que precisa, direto no banco, e a deixa fechada.
 async function setWindow(open: boolean) {
-  const r = await admin("/rest/v1/house_transfer_window?singleton=eq.true", { method: "PATCH", body: JSON.stringify({ is_open: open }) });
+  const r = await admin("/rest/v1/cycle_windows?singleton=eq.true", { method: "PATCH", body: JSON.stringify({ swap_mode: open ? "open" : "closed" }) });
   expect(r.ok).toBe(true);
 }
 

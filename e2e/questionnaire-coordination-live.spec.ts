@@ -282,7 +282,7 @@ test("a coordenação nacional abre e fecha a janela de transferência; a pessoa
   await makeManager(root.id, "br");
   const state = await createPerson("sp-janela", undefined, true);
   await makeManager(state.id, "br.sp");
-  const set = (open: boolean) => admin("/rest/v1/house_transfer_window?singleton=eq.true", { method: "PATCH", body: JSON.stringify({ is_open: open }) });
+  const set = (open: boolean) => admin("/rest/v1/cycle_windows?singleton=eq.true", { method: "PATCH", body: JSON.stringify({ swap_mode: open ? "open" : "closed" }) });
   expect((await set(false)).ok).toBe(true);
 
   // Gestor de estado: sem o atalho no menu e a página é recusada (só a coordenação nacional).
@@ -306,6 +306,7 @@ test("a coordenação nacional abre e fecha a janela de transferência; a pessoa
   await expect(page.getByTestId("window-status")).toHaveAttribute("data-open", "false");
   await context.close();
 
-  const audit = (await (await admin(`/rest/v1/audit_log?actor_id=eq.${root.id}&event=in.(house_window_opened,house_window_closed)&select=event&order=id`)).json()) as { event: string }[];
-  expect(audit.map((a) => a.event)).toEqual(["house_window_opened", "house_window_closed"]);
+  // Desde a #607, abrir e fechar à mão é forçar a janela de troca do ciclo: `cycle_window_set`, com a janela e o modo.
+  const audit = (await (await admin(`/rest/v1/audit_log?actor_id=eq.${root.id}&event=eq.cycle_window_set&select=reason&order=id`)).json()) as { reason: string }[];
+  expect(audit.map((a) => a.reason)).toEqual(["swap:open", "swap:closed"]);
 });
