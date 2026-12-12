@@ -177,8 +177,9 @@ insert into declared (tbl, dentro, fora, aluno, porta_voz, lider, coordenacao, d
   ('contact_visibility', 'profile_id = {aluno}', 'profile_id = {fora}', 'S/', '/', '/', '/', '/', '/', '/', '/', '/', '/', '/'),
   -- Pedido de contato (#534): só o dono lê; quem pediu (aqui a porta-voz) vê só pela RPC `contact_request_state`.
   ('contact_requests', 'owner_id = {aluno}', 'owner_id = {fora}', 'S/', '/', '/', '/', '/', '/', '/', '/', '/', '/', '/'),
-  -- Pedido de troca de equipe (#607): a própria pessoa e a coordenação com alcance sobre a equipe atual. Escrita só por RPC.
-  ('team_swap_requests', 'profile_id = {aluno}', 'profile_id = {fora}', 'S/', '/', '/', 'S/', 'S/', 'S/S', '/', '/', '/', 'S/', '/'),
+  -- Pedido de troca de equipe (#607): a própria pessoa e a gestão (não o monitor) com alcance sobre a equipe atual.
+  -- Escrita só por RPC.
+  ('team_swap_requests', 'profile_id = {aluno}', 'profile_id = {fora}', 'S/', '/', '/', 'S/', 'S/', 'S/S', '/', '/', '/', '/', '/'),
   -- ADR 0014: a própria pessoa, a coordenação nacional e quem ela delegou.
   ('house_analysis_requests', 'profile_id = {aluno}', 'profile_id = {fora}', 'S/', '/', '/', '/', 'S/', 'S/S', '/', '/', '/', '/', '/'),
   ('questionnaire_results', 'profile_id = {aluno}', 'profile_id = {fora}', 'S/', '/', '/', '/', 'S/', 'S/S', '/', '/', '/', '/', '/'),
