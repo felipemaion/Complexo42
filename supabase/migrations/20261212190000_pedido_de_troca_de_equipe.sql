@@ -2,16 +2,20 @@
 --
 -- Na janela de troca (`app.swap_window_open`), o membro que está numa equipe pede outra equipe ativa da mesma região
 -- (mesmo pai da equipe atual, que o aceite: `app.team_accepts`) ou "qualquer outra" (`to_team_id` nulo). Sem texto
--- livre, um pedido aberto por pessoa. A coordenação com alcance sobre a equipe atual (`app.can_manage_unit`):
+-- livre, um pedido aberto por pessoa. Decide a gestão (papel manager, não monitor: desde a #583 o monitor inclui o líder
+-- de casa da região) com alcance sobre a equipe atual (`app.manages_team_swap`):
 --   - aprova: a pessoa vai para a equipe pedida;
---   - move: a pessoa vai para outra equipe, que também tem de estar no alcance de quem decide;
+--   - move: a pessoa vai para outra equipe, que também tem de estar no alcance de quem decide (como gestão);
 --   - recusa.
 -- Aprovar e mover passam por `add_team_members`, o mesmo caminho da tela de equipes (teto, região, `member_moved`).
 -- O membro pode desistir. O pedido aberto:
---   - expira quando a janela fecha. Sem tarefa agendada: toda função do pedido expira os pendentes antes de agir, e
---     com a janela fechada ninguém pede nem decide;
+--   - expira quando a janela fecha, e também o de uma abertura anterior (fechar e reabrir sem ninguém chamar no meio):
+--     vale o pedido feito depois da abertura atual (`app.swap_window_opened_at`). Sem tarefa agendada: toda função do
+--     pedido expira os pendentes antes de agir, e com a janela fechada ninguém pede nem decide;
 --   - fecha sozinho se a pessoa sair da equipe por outro caminho (a coordenação a moveu pela tela de equipes).
 -- Tudo no `audit_log`, com a pessoa como alvo: a coordenação que a acompanha lê (`app.follows_member`).
+-- `cycle_windows` ganha `swap_opened_at`: quando a troca foi aberta à mão (gatilho; abrir à mão o que já estava aberto
+-- pelas datas mantém o início das datas).
 -- Respostas neutras: PT422 `team_swap_unavailable` para tudo o que não pode, sem dizer por quê; PT409 só depois de saber
 -- que quem chama pode ver o pedido; C7605 com a janela fechada, como na troca de casa.
 
@@ -47,9 +51,7 @@ alter table public.team_swap_requests enable row level security;
 revoke all on public.team_swap_requests from public, anon, authenticated;
 grant select on public.team_swap_requests to authenticated;
 
-create policy team_swap_requests_select on public.team_swap_requests
-  for select to authenticated
-  using (profile_id = (select auth.uid()) or app.can_manage_unit(from_team_id));
+-- A política vem depois de `app.manages_team_swap` (seção 3).
 
 -- ---------------------------------------------------------------------------------------
 -- 2. Auditoria: a lista vigente (20261212150000_ciclos.sql) mais os eventos do pedido. Sem motivo (`reason` nulo).
@@ -86,6 +88,67 @@ alter table public.audit_log add constraint audit_log_event_check check (event i
 -- ---------------------------------------------------------------------------------------
 -- 3. Apoio (internas)
 -- ---------------------------------------------------------------------------------------
+-- Quem decide: a gestão (manager) com alcance sobre a equipe. Não o monitor (#583: inclui o líder de casa da região).
+create function app.manages_team_swap(p_team uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select exists (
+    select 1 from public.units as u where u.id = p_team and app.has_scope_over(u.path, array['manager'])
+  );
+$$;
+
+-- Quando a janela de troca vigente abriu: à mão, o que o gatilho gravou; no automático, o primeiro dia (início previsto
+-- - 7, meia-noite de Brasília); fechada, nulo.
+alter table public.cycle_windows add column swap_opened_at timestamptz;
+update public.cycle_windows set swap_opened_at = coalesce(changed_at, now()) where singleton and swap_mode = 'open';
+
+create function app.swap_window_opened_at()
+returns timestamptz
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select case w.swap_mode
+    when 'open' then w.swap_opened_at
+    when 'auto' then (
+      select min(((c.planned_start - 7)::timestamp) at time zone 'America/Sao_Paulo')
+      from public.cycles as c
+      where c.status in ('planned', 'running') and c.planned_start is not null
+        and app.local_today() between c.planned_start - 7 and c.planned_start + 7
+    )
+  end
+  from public.cycle_windows as w where w.singleton;
+$$;
+
+-- Abrir à mão marca o início. Se a janela já estava aberta (pelas datas), vale o início dela: o pedido feito nela segue.
+-- BEFORE: as funções acima ainda leem a linha antiga. `clock_timestamp`, como em `created_at`.
+create function app.tg_cycle_windows_swap_opened()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if new.swap_mode = 'open' and old.swap_mode <> 'open' then
+    new.swap_opened_at := case when app.swap_window_open() then app.swap_window_opened_at() end;
+    new.swap_opened_at := coalesce(new.swap_opened_at, clock_timestamp());
+  elsif new.swap_mode <> 'open' then
+    new.swap_opened_at := null;
+  end if;
+  return new;
+end;
+$$;
+
+create trigger cycle_windows_swap_opened
+  before update on public.cycle_windows
+  for each row
+  execute function app.tg_cycle_windows_swap_opened();
+
 -- A equipe ativa em que a pessoa está, ou nulo (fora de equipe: na unidade do estado ou da região).
 create function app.open_team_of(p_profile uuid)
 returns uuid
@@ -134,20 +197,26 @@ as $$
   from public.cycle_windows as w where w.singleton;
 $$;
 
--- Com a janela fechada, os pedidos abertos expiram (sem autor: foi o calendário ou a nacional, não quem chamou).
+-- Com a janela fechada, os pedidos abertos expiram; com ela aberta, os feitos antes da abertura atual (de uma abertura
+-- anterior). Sem autor: foi o calendário ou a nacional, não quem chamou.
 create function app.expire_team_swaps()
 returns void
 language plpgsql
 security definer
 set search_path = ''
 as $$
+declare
+  opened timestamptz;
 begin
   if app.swap_window_open() then
-    return;
+    opened := app.swap_window_opened_at();
+    if opened is null then
+      return;
+    end if;
   end if;
   with gone as (
     update public.team_swap_requests as r set status = 'expired', closed_at = now()
-    where r.status = 'pending'
+    where r.status = 'pending' and (opened is null or r.created_at < opened)
     returning r.profile_id
   )
   insert into public.audit_log (actor_id, event, target_id)
@@ -181,11 +250,21 @@ create trigger unit_members_close_team_swaps
   when (old.left_at is null and new.left_at is not null)
   execute function app.tg_team_swaps_on_leave();
 
+-- A política da tabela a chama como `authenticated`; só diz algo sobre quem chama.
+revoke execute on function app.manages_team_swap(uuid) from public, anon;
+grant execute on function app.manages_team_swap(uuid) to authenticated;
+revoke execute on function app.swap_window_opened_at() from public, anon, authenticated;
+revoke execute on function app.tg_cycle_windows_swap_opened() from public, anon, authenticated;
 revoke execute on function app.open_team_of(uuid) from public, anon, authenticated;
 revoke execute on function app.team_swap_options(uuid) from public, anon, authenticated;
 revoke execute on function app.swap_window_until() from public, anon, authenticated;
 revoke execute on function app.expire_team_swaps() from public, anon, authenticated;
 revoke execute on function app.tg_team_swaps_on_leave() from public, anon, authenticated;
+
+-- Leem a tabela a própria pessoa e a gestão com alcance sobre a equipe atual (quem decide).
+create policy team_swap_requests_select on public.team_swap_requests
+  for select to authenticated
+  using (profile_id = (select auth.uid()) or app.manages_team_swap(from_team_id));
 
 -- ---------------------------------------------------------------------------------------
 -- 4. O membro
@@ -298,7 +377,7 @@ $$;
 -- ---------------------------------------------------------------------------------------
 -- 5. A coordenação
 -- ---------------------------------------------------------------------------------------
--- Os pedidos abertos das equipes no alcance de quem chama, do mais antigo. O nome da pessoa o servidor busca à parte
+-- Os pedidos abertos das equipes no alcance de quem chama (como gestão), do mais antigo. O nome da pessoa o servidor busca à parte
 -- (cifrado, R13).
 create function public.team_swaps_to_decide()
 returns table (
@@ -320,15 +399,15 @@ begin
     from public.team_swap_requests as r
     join public.units as f on f.id = r.from_team_id
     left join public.units as d on d.id = r.to_team_id
-    where r.status = 'pending' and r.profile_id <> (select auth.uid()) and app.can_manage_unit(r.from_team_id)
+    where r.status = 'pending' and r.profile_id <> (select auth.uid()) and app.manages_team_swap(r.from_team_id)
     order by r.created_at, r.id;
 end;
 $$;
 
 -- Decide um pedido: 'approve' (vai para a pedida), 'move' (vai para `p_team`) ou 'refuse'.
 --   22023: decisão inválida; aprovar "qualquer outra"; mover sem destino;
---   PT422 team_swap_unavailable: o pedido não existe, é de quem chama, ou está fora do alcance; o destino está fora do
---         alcance ou não aceita a pessoa (outra região, equipe cheia ou arquivada);
+--   PT422 team_swap_unavailable: o pedido não existe, é de quem chama, ou está fora do alcance da gestão de quem chama;
+--         o destino está fora desse alcance ou não aceita a pessoa (outra região, equipe cheia ou arquivada);
 --   C7605: a janela está fechada;
 --   PT409 team_swap_closed: já foi decidido, cancelado ou expirou.
 create function public.decide_team_swap(p_request uuid, p_action text, p_team uuid default null)
@@ -352,7 +431,7 @@ begin
   perform 1 from public.cycle_windows as w where w.singleton for share;
   perform app.expire_team_swaps();
   select * into req from public.team_swap_requests as r where r.id = p_request for update;
-  if not found or req.profile_id = me or not app.can_manage_unit(req.from_team_id) then
+  if not found or req.profile_id = me or not app.manages_team_swap(req.from_team_id) then
     raise exception 'team_swap_unavailable' using errcode = 'PT422';
   end if;
   if not app.swap_window_open() then
@@ -372,7 +451,7 @@ begin
   if dest is null then
     raise exception 'sem equipe de destino' using errcode = 'invalid_parameter_value';
   end if;
-  if dest = req.from_team_id or not app.can_manage_unit(dest) then
+  if dest = req.from_team_id or not app.manages_team_swap(dest) then
     raise exception 'team_swap_unavailable' using errcode = 'PT422';
   end if;
   -- Marca antes de mover: o gatilho de saída da equipe só fecha pedido pendente.

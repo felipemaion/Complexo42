@@ -451,6 +451,7 @@ erDiagram
         text swap_mode "auto, open ou closed"
         timestamptz changed_at
         uuid changed_by FK
+        timestamptz swap_opened_at "troca aberta à mão"
     }
     questionnaire_term_versions {
         text version PK "schema app"

@@ -314,14 +314,18 @@ nulo = "qualquer outra"), `status` (`pending`, `approved`, `moved`, `refused`, `
   por pessoa (índice; o segundo dá `PT409`). A tela lê `public.my_team_swap()`: a janela (aberta?
   até quando, no automático), a equipe atual, as opções e o último pedido. **Desistir**:
   `public.cancel_team_swap()`.
-- **Decidir** (`public.decide_team_swap(id, ação, equipe)`): a coordenação com alcance sobre a
-  equipe atual (`app.can_manage_unit`), não a própria pessoa. `approve` leva para a pedida,
-  `move` para outra equipe, que também tem de estar no alcance de quem decide, e `refuse` recusa.
+- **Decidir** (`public.decide_team_swap(id, ação, equipe)`): a gestão (papel manager; não o
+  monitor, que desde a #583 inclui o líder de casa da região) com alcance sobre a equipe atual
+  (`app.manages_team_swap`), não a própria pessoa. `approve` leva para a pedida, `move` para outra
+  equipe, que também tem de estar no alcance de quem decide, e `refuse` recusa.
   Aprovar e mover passam por `add_team_members` (teto, região, `member_moved`). Fora do alcance,
   `PT422`; já fechado, `PT409`. A fila é `public.team_swaps_to_decide()`.
-- **Fecha sozinho:** com a janela fechada, o pendente expira (cada função expira antes de agir;
-  sem tarefa agendada); se a pessoa sai da equipe por outro caminho, fecha (`closed`, gatilho).
-- **Quem lê:** a tabela, a própria pessoa e a coordenação com alcance sobre a equipe atual (RLS).
+- **Fecha sozinho:** com a janela fechada, o pendente expira, e com ela aberta, o feito antes da
+  abertura atual (fechar e reabrir; `app.swap_window_opened_at`: aberta à mão, o
+  `cycle_windows.swap_opened_at` que o gatilho grava; no automático, o primeiro dia pelas datas).
+  Cada função expira antes de agir; sem tarefa agendada. Se a pessoa sai da equipe por outro
+  caminho, fecha (`closed`, gatilho).
+- **Quem lê:** a tabela, a própria pessoa e quem decide (a gestão com alcance sobre a equipe atual; RLS).
   Ninguém grava pela API. Eventos `team_swap_*` no `audit_log`, com a pessoa como alvo.
 - **Excluir a conta** apaga os pedidos (FK `cascade`).
 
@@ -612,7 +616,8 @@ guarda-se só a forma de entrada; a casa sugerida e o totem ficam em `questionna
   `cycle_reopened` ou `cycle_dates_changed` no `audit_log`, com `cycle_id` (só a nacional lê). Fechar um ciclo não
   encerra equipe.
 - **Janelas de cadastro e de troca** (`cycle_windows`, substitui a antiga `house_transfer_window`): uma linha só, com
-  `registration_mode` e `swap_mode` (`auto`, `open`, `closed`), `changed_at` e `changed_by`. Ninguém lê nem escreve a
+  `registration_mode` e `swap_mode` (`auto`, `open`, `closed`), `changed_at`, `changed_by` e `swap_opened_at` (quando a
+  troca abriu à mão; gatilho). Ninguém lê nem escreve a
   tabela direto. No automático, as janelas seguem o início previsto de um ciclo não fechado: cadastro de 1 mês antes
   até o início; troca (de casa e, pelo pedido em `team_swap_requests`, de equipe) de 7 dias antes a 7 dias depois. Sem data, ficam
   fechadas. O membro lê se estão abertas por `cycle_windows_state()` (a tela mostra ou esconde "Trocar de casa"); a
