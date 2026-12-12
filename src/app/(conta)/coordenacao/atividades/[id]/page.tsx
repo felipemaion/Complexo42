@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { instance } from "@config/instance";
-import { readActivityQueue, readActivityTargets, readManagedActivities } from "@/modules/activities";
+import { readActivityQueue, readActivityStaff, readManagedActivities } from "@/modules/activities";
 import { sessionHouseClient } from "@/modules/houses";
 import { isUuid } from "@/modules/teams";
 import { decryptField } from "@/server/crypto";
@@ -25,9 +25,9 @@ export default async function ActivityPage({ params, searchParams }: Props) {
   const [{ id }, query, client] = await Promise.all([params, searchParams, sessionHouseClient()]);
   if (!client || !isUuid(id)) notFound();
   // A guarda vem antes das leituras caras (#639).
-  const targets = await readActivityTargets(client);
-  if (targets?.length === 0) notFound();
-  const [found, queue] = targets === null ? [null, null] : await Promise.all([readManagedActivities(client, id), readActivityQueue(client, id, decryptField)]);
+  const staff = await readActivityStaff(client);
+  if (staff === false) notFound();
+  const [found, queue] = staff === null ? [null, null] : await Promise.all([readManagedActivities(client, id), readActivityQueue(client, id, decryptField)]);
   if (found?.length === 0) notFound();
   const activity = found?.[0];
   const back = (

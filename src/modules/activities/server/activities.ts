@@ -35,6 +35,12 @@ export async function readMyActivities(client: HouseClient): Promise<Activity[] 
   return rows?.map((r) => ({ id: r.id, title: r.title, description: r.description, dueOn: r.due_on, status: r.status, origin: r.origin, individual: r.individual, response: r.response_status })) ?? null;
 }
 
+/** Publica ou aprova em algum lugar? A mesma guarda das leituras caras no banco (#639). Nulo se não deu para saber. */
+export async function readActivityStaff(client: HouseClient): Promise<boolean | null> {
+  const { data, error } = await client.rpc("activity_staff", {});
+  return error || typeof data !== "boolean" ? null : data;
+}
+
 export type ActivityTarget = { unitId: string; unitName: string; house: string | null; origin: ActivityOrigin };
 
 export async function readActivityTargets(client: HouseClient): Promise<ActivityTarget[] | null> {
