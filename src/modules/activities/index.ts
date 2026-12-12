@@ -15,6 +15,7 @@ export {
 } from "./domain/activities";
 export {
   readActivityQueue,
+  readActivityStaff,
   readActivityTargets,
   readHousePeople,
   readManagedActivities,
