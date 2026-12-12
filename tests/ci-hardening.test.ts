@@ -253,7 +253,9 @@ describe("build.yml: publicação da imagem com retry só no push", () => {
   const script = linhas.slice(run + 1, fim).map((l) => l.slice(10)).join("\n").replace(",,}", "}");
   const digest = `sha256:${"a".repeat(64)}`;
 
-  function roda(falhas: number, saidaDoPush = `sha-abc1234: digest: ${digest} size: 696`) {
+  const repo = "ghcr.io/dono/complexo42";
+
+  function roda(falhas: number, saidaDoPush = `sha-abc1234: digest: ${digest} size: 696`, locais = [`${repo}@${digest}`]) {
     const dir = mkdtempSync(join(tmpdir(), "push-"));
     const chamadas = join(dir, "chamadas");
     const saida = join(dir, "output");
@@ -266,6 +268,9 @@ echo "$*" >> "${chamadas}"
 if [ "$1" = push ]; then
   [ "$(grep -c '^push ' "${chamadas}")" -le ${falhas} ] && { echo "unknown blob" >&2; exit 1; }
   echo "${saidaDoPush}"
+fi
+if [ "$1 $2" = "image inspect" ]; then
+  printf '%s\\n' ${locais.map((l) => `"${l}"`).join(" ")}
 fi
 `,
     );
@@ -311,6 +316,22 @@ fi
     expect(r.builds).toHaveLength(1);
     expect(r.pushes).toHaveLength(3);
     expect(r.output).toBe("");
+  });
+
+  it.each([
+    ["a imagem local tem outro digest", [`${repo}@sha256:${"b".repeat(64)}`]],
+    ["o digest só existe em outro repositório", [`ghcr.io/outro/complexo42@${digest}`]],
+    ["a imagem local não tem digest", [""]],
+  ])("falha, sem publicar digest, se %s", (_caso, locais) => {
+    const r = roda(0, undefined, locais);
+    expect(r.codigo).not.toBe(0);
+    expect(r.output).toBe("");
+  });
+
+  it("aceita o digest quando ele é um entre vários da imagem local", () => {
+    const r = roda(0, undefined, [`ghcr.io/outro/complexo42@sha256:${"b".repeat(64)}`, `${repo}@${digest}`]);
+    expect(r.codigo).toBe(0);
+    expect(r.output).toBe(`digest=${digest}\n`);
   });
 
   it("falha se o push não informar o digest", () => {

@@ -103,6 +103,11 @@ jobs:
           # O digest é o que o registro confirmou neste push (linha "<tag>: digest: sha256:... size: N").
           digest=$(sed -nE 's/.*: digest: (sha256:[0-9a-f]{64}) size: [0-9]+.*/\1/p' "$RUNNER_TEMP/push.log" | tail -n1)
           [ -n "$digest" ] || { echo "ERRO: o push não informou o digest"; exit 1; }
+          # Conferência cruzada: o daemon tem de guardar esse mesmo digest para este repositório. Se o texto do
+          # push mudar e o sed pegar outra coisa, falha aqui em vez de implantar o digest errado.
+          locais=$(docker image inspect -f '{{range .RepoDigests}}{{println .}}{{end}}' "$repo:$TAG")
+          grep -qxF "$repo@$digest" <<< "$locais" \
+            || { echo "ERRO: o digest do push ($digest) não confere com os da imagem local: $locais"; exit 1; }
           echo "digest=$digest" >> "$GITHUB_OUTPUT"
           echo "publicado $repo:$TAG ($digest)"
 
