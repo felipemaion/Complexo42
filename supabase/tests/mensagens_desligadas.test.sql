@@ -47,7 +47,9 @@ create function pg_temp.stored() returns integer language sql stable security de
     + (select count(*) from app.message_search_attempts))::int $$;
 grant execute on all functions in schema pg_temp to authenticated;
 
-select is(app.messages_enabled(), false, 'nasce desligado');
+select is(app.messages_enabled(), true, 'ligado pela migration das telas');
+-- Desligar é redefinir a função: o resto confere que a trava continua valendo.
+create or replace function app.messages_enabled() returns boolean language sql stable set search_path = '' as 'select false';
 
 select pg_temp.act_as('ana');
 select throws_ok($$ select public.send_message(pg_temp.person('bia'), pg_temp.msg(1), pg_temp.body('m1')) $$,
@@ -57,7 +59,7 @@ select throws_ok($$ select * from public.message_recipients(extract(epoch from n
 select throws_ok($$ select public.block_member_messages(pg_temp.person('bia')) $$,
   'PT422', 'message_unavailable', 'bloquear: indisponível');
 select throws_ok($$ select app.messages_enabled() $$, '42501', null, 'o navegador não consulta a trava direto');
-select is(pg_temp.stored(), 0, 'nada gravado: nem conversa, mensagem, bloqueio ou contagem de busca');
+select is(pg_temp.stored(), 0, 'desligado, nada gravado: nem conversa, mensagem, bloqueio ou contagem de busca');
 
 -- Ligado, só nesta transação: as mesmas chamadas passam, então a recusa acima era a trava.
 set local role postgres;
