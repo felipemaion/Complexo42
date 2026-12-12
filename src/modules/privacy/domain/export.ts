@@ -20,6 +20,14 @@ export function parseMyDataStatus(raw: unknown): MyDataStatus | null {
   return (myDataStatuses as readonly unknown[]).includes(raw) ? (raw as MyDataStatus) : null;
 }
 
+/** Códigos do banco das atividades (#527) em português; um código novo sai como veio. */
+const activityWords: Readonly<Record<string, string>> = {
+  todo: "a fazer", doing: "fazendo", delivered: "entregue", approved: "aprovada", refused: "não vai fazer",
+  open: "aberta", closed: "encerrada", cancelled: "cancelada",
+  no_time: "sem tempo", not_my_skill: "não é a minha habilidade", conflict: "conflito", other: "outro motivo",
+};
+const activityWord = (code: string): string => activityWords[code] ?? code;
+
 /** Versão do formato do arquivo. Mudou um campo? Suba a versão. */
 export const exportFormatVersion = 19;
 
@@ -698,12 +706,12 @@ export async function buildOwnDataExport(input: BuildExportInput): Promise<OwnDa
       titulo: a.title,
       origem: ({ national: "nacional", state: "estadual", house: "casa" } as const)[a.origin],
       prazo: a.due_on,
-      situacao: a.status,
-      motivoDaRecusa: a.refusal_reason,
+      situacao: activityWord(a.status),
+      motivoDaRecusa: a.refusal_reason === null ? null : activityWord(a.refusal_reason),
       entregueEm: a.delivered_at,
       aprovadaEm: a.approved_at,
     })),
-    atividadesCriadas: rows.activities_created.map((a) => ({ titulo: a.title, prazo: a.due_on, situacao: a.status, criadaEm: a.created_at })),
+    atividadesCriadas: rows.activities_created.map((a) => ({ titulo: a.title, prazo: a.due_on, situacao: activityWord(a.status), criadaEm: a.created_at })),
     registrosDeAtividades: rows.activity_events.map((e) => ({
       evento: e.event,
       feitoPorVoce: e.actor,
