@@ -49,7 +49,7 @@ begin
     where c.table_schema in ('public', 'app', 'auth')
       and t.table_type = 'BASE TABLE'
       and c.data_type = 'uuid'
-      and not (c.table_schema = 'public' and c.table_name in ('audit_log', 'team_task_events'))
+      and not (c.table_schema = 'public' and c.table_name in ('activity_events', 'audit_log', 'team_task_events'))
   loop
     execute format('select count(*) from %I.%I where %I = $1',
                    col.table_schema, col.table_name, col.column_name)
@@ -169,6 +169,13 @@ from public.unit_types as t where t.key = 'team';
 insert into public.team_missions (id, unit_id, title, owner_id, due_on, created_by) values
   ('00000000-0000-0000-0000-0000000000e2', '00000000-0000-0000-0000-0000000000e1', 'Missão',
    '00000000-0000-0000-0000-0000000000a1', current_date, '00000000-0000-0000-0000-0000000000a1');
+-- Atividades (#527): a individual de cada um, publicada pelo outro, com resposta.
+insert into public.activities (id, unit_id, house_key, assignee_id, title, due_on, created_by) values
+  ('00000000-0000-0000-0000-0000000527a1', '00000000-0000-0000-0000-0000000000e1', 'esparta', '00000000-0000-0000-0000-0000000000a1', 'de A', current_date, '00000000-0000-0000-0000-0000000000a2'),
+  ('00000000-0000-0000-0000-0000000527a2', '00000000-0000-0000-0000-0000000000e1', 'esparta', '00000000-0000-0000-0000-0000000000a2', 'de B', current_date, '00000000-0000-0000-0000-0000000000a1');
+insert into public.activity_responses (activity_id, profile_id, status, approved_by, approved_at) values
+  ('00000000-0000-0000-0000-0000000527a1', '00000000-0000-0000-0000-0000000000a1', 'approved', '00000000-0000-0000-0000-0000000000a2', now()),
+  ('00000000-0000-0000-0000-0000000527a2', '00000000-0000-0000-0000-0000000000a2', 'approved', '00000000-0000-0000-0000-0000000000a1', now());
 insert into public.team_tasks (mission_id, unit_id, title, assignee_id, assigned_by, created_by, due_on, status, approved_by, approved_at)
 select '00000000-0000-0000-0000-0000000000e2', '00000000-0000-0000-0000-0000000000e1', v.title, v.assignee::uuid, v.assigned::uuid,
        v.created::uuid, current_date, v.status, v.approver::uuid, case when v.status = 'approved' then now() end
