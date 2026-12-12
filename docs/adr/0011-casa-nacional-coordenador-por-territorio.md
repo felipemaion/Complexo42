@@ -52,6 +52,26 @@ obrigava a pessoa a ter região antes de escolher a casa.
    A alternativa de limitar a monitoria às equipes da sua casa foi descartada. No estado e na
    raiz, nada muda.
 
+7. **Emenda (#526, 2026-12-11): o papel na equipe vem da casa, e o líder de casa vem do coordenador
+   regional.**
+   - Cada casa cumpre, no máximo, um papel na equipe, definido na config (`houses[].teamRole`) e
+     gravado em `houses.team_role`: Esparta → coordenador da equipe, Atenas → porta-voz,
+     Alexandria → pesquisador, Siracusa → mediador. Quem não tem papel é militante. Pesquisador e
+     mediador não têm tabela: são os membros com a casa aceita correspondente.
+   - A nomeação **nova** do coordenador da equipe e do porta-voz só aceita quem tem a casa aceita
+     certa. Quem já ocupava o cargo fora da regra continua até ser trocado; a tela o marca "fora da
+     regra da casa" e oferece a troca. Nada some sem uma ação humana.
+   - Um coordenador e um porta-voz por equipe. O segundo da mesma casa é militante. O porta-voz
+     não tem ciclo: é da equipe até ser trocado ou sair. Equipe sem ninguém de Esparta ou de Atenas
+     fica sem coordenador ou sem porta-voz.
+   - O coordenador regional (`manager` na própria região) concede e revoga o `house_coordinator`
+     **só na própria incubadora**, inclusive o nomeado por quem está acima, e nenhum outro papel no
+     mesmo nível. Continua podendo haver mais de um líder da mesma casa no mesmo território.
+   - **Líder de casa, só membro da casa** (decisão de 2026-12-11): o nomeado tem vínculo de casa
+     aceito e aberto com **aquela** casa e vínculo de território vigente na região ou abaixo. Senão,
+     a resposta continua neutra, sem dizer o motivo. Na prática, o coordenador regional passa a
+     criar monitores da casa na própria região, limitados a quem já é da casa e da região.
+
 ## Consequências
 
 - (+) A escolha da casa acontece logo no cadastro, sem esperar a coordenação definir a região.
@@ -59,4 +79,6 @@ obrigava a pessoa a ter região antes de escolher a casa.
   casa e região.
 - (−) As funções de escopo (`app.can_view_*`) ganham um segundo caminho, "casa dentro do
   território". Isso pede uma matriz de permissões nova e revisão adversarial (R16).
+- (−) A troca de casa de quem já é coordenador ou porta-voz não tira o cargo: a coordenação vê o
+  aviso "fora da regra da casa" e decide (#526).
 - (−) Refazer o banco da #76. Nada está em produção, então não há dado a migrar.

@@ -74,6 +74,7 @@ insert into people values
   ('spokes_a',    '00000000-0000-0000-0000-000000000008'),  -- porta-voz apoiado pela equipe A
   ('revoked_mgr', '00000000-0000-0000-0000-000000000009'),  -- ex-manager de MG (revogado)
   ('outsider',    '00000000-0000-0000-0000-00000000000a'),  -- logado, sem papel nem vínculo
+  ('atenas_ok',   '00000000-0000-0000-0000-0000000005a6'),  -- só a casa que cumpre o porta-voz (#526), sem equipe
   ('stu_a',       '00000000-0000-0000-0000-000000000010'),  -- membro da equipe A
   ('stu_b',       '00000000-0000-0000-0000-000000000011'),  -- membro da equipe B
   ('stu_c',       '00000000-0000-0000-0000-000000000012'),  -- membro da equipe C (outra região)
@@ -218,6 +219,9 @@ insert into public.house_members (profile_id, house_key, join_method, accepted_a
   (pg_temp.person('wait_honly'), 'casa-t1', 'self', null, null);
 insert into public.house_members (profile_id, house_key, join_method, accepted_at, consent_version)
 values (pg_temp.person('stu_ah'), 'casa-t1', 'questionnaire', now(), 'termo-exemplo-1');
+-- O porta-voz só se concede a quem é da casa que cumpre o papel (#526): a matriz concede a esta pessoa.
+insert into public.house_members (profile_id, house_key, join_method, accepted_at)
+values (pg_temp.person('atenas_ok'), 'atenas', 'self', now());
 -- Contato entre colegas de casa (#119): só depois de 7 dias de casa aceita pelos dois.
 update public.house_members set joined_at = now() - interval '8 days', accepted_at = now() - interval '8 days'
 where profile_id in (pg_temp.person('stu_ah'), pg_temp.person('stu_bh'), pg_temp.person('stu_ah2'));
@@ -350,7 +354,8 @@ insert into matrix (actor, action, target, expected) values
   ('abc_mgr', 'unit', 'sp', true),
   ('abc_mgr', 'unit', 'zl', false),
   ('abc_mgr', 'grant_monitor', 'team_a', true),
-  ('abc_mgr', 'grant_spokesperson', 'team_a', true),
+  ('abc_mgr', 'grant_spokesperson', 'team_a', false),  -- #526: um porta-voz por equipe, e a equipe A já tem
+  ('abc_mgr', 'grant_spokesperson', 'team_b', true),
   ('abc_mgr', 'grant_monitor', 'abc', false),
   ('abc_mgr', 'grant_manager', 'zl', false),
   ('abc_mgr', 'grant_manager', 'sp', false),
@@ -507,7 +512,7 @@ insert into matrix (actor, action, target, expected) values
   ('nat_mon', 'grant_house_coordinator', 'br', false),
   ('mon_wait', 'grant_house_coordinator', 'br', false),
   ('mg_mgr', 'grant_house_coordinator', 'mg', false),
-  ('abc_mgr', 'grant_house_coordinator', 'abc', false),
+  ('abc_mgr', 'grant_house_coordinator', 'abc', true),   -- #526: o coordenador regional nomeia o líder de casa da incubadora
   ('sp_mgr', 'grant_house_coordinator', 'abc', true),
   ('sp_mgr', 'grant_house_coordinator', 'team_c', true),
   ('sp_mgr', 'grant_house_coordinator', 'sp', false),
@@ -958,7 +963,8 @@ begin
     when p_action = 'audit_terms' then
       app.can_read_audit('questionnaire_consented', null, pg_temp.person(p_target), null)
     when p_action like 'grant\_%' then
-      app.can_grant_role(substr(p_action, 7), pg_temp.unit(p_target), pg_temp.person('outsider'))
+      app.can_grant_role(substr(p_action, 7), pg_temp.unit(p_target),
+                         pg_temp.person(case when p_action = 'grant_spokesperson' then 'atenas_ok' else 'outsider' end))
     when p_action like 'selfgrant\_%' then
       app.can_grant_role(substr(p_action, 11), pg_temp.unit(p_target), pg_temp.person(p_actor))
     when p_action = 'revoke' then

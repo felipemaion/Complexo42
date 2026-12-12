@@ -53,6 +53,8 @@ update public.profiles set access_status = 'active', status = 'active' where id 
 insert into public.houses (key, active) select 'g-' || id::text, true from people on conflict do nothing;
 insert into public.house_members (profile_id, house_key, join_method, joined_at, accepted_at)
 select id, 'g-' || id::text, 'self', now() - interval '2 days', now() - interval '1 day' from people on conflict do nothing;
+-- Quem vira líder é da casa que cumpre o coordenador da equipe (#526).
+update public.house_members set house_key = 'esparta' where profile_id = pg_temp.person('m1');
 delete from public.unit_members where profile_id in (select id from people);
 insert into public.unit_members (unit_id, profile_id, member_role) values
   (pg_temp.unit('eq1'), pg_temp.person('lead'), 'lead'),

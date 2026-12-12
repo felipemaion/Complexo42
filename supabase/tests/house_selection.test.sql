@@ -546,8 +546,8 @@ select columns_are('public', 'house_members',
         'accepted_at', 'left_at', 'ended_by', 'moved'],
   'house_members guarda só a pessoa, a casa, a forma, a versão do termo, as datas'
 );
-select columns_are('public', 'houses', array['key', 'active', 'created_at'],
-  'houses guarda só a chave e a situação (nome e textos ficam na config, R17)');
+select columns_are('public', 'houses', array['key', 'active', 'created_at', 'team_role'],
+  'houses guarda só a chave, a situação e o papel na equipe (nome e textos ficam na config, R17)');
 select is(
   (select pg_get_function_identity_arguments('public.accept_house(text, text, text)'::regprocedure)),
   'p_house_key text, p_join_method text, p_term_version text',
