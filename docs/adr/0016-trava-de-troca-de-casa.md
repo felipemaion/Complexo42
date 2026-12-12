@@ -55,8 +55,9 @@ exigir a coordenação nacional. Trocas (`moved`) não contam como "tirada pela 
 O item da área de novidades fica para a issue própria.
 O pedido de troca de equipe fica em `team_swap_requests`: na janela, o membro numa equipe pede outra
 equipe ativa da mesma região, ou "qualquer outra", sem texto livre, um pedido aberto por vez, e pode
-desistir. A coordenação com alcance sobre a equipe atual aprova, recusa ou move para outra equipe do seu
-alcance, pelo mesmo caminho da tela de equipes. O pedido aberto expira quando a janela fecha e fecha
+desistir. A gestão (manager) com alcance sobre a equipe atual aprova, recusa ou move para outra equipe do
+seu alcance, pelo mesmo caminho da tela de equipes. O pedido aberto expira quando a janela fecha (também o
+de uma abertura anterior) e fecha
 sozinho se a pessoa for movida por outro caminho. Tudo vai para o `audit_log` (`team_swap_*`).
 
 ## Consequências
