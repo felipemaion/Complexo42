@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { instance } from "@config/instance";
+import { isNationalPending, readMyActivities } from "@/modules/activities";
 import { coordinationViewDeps, NewsSection, OwnHouse, readMemberTotems, readNewsFeed, readOwnHouseCard, sessionHouseClient } from "@/modules/houses";
 import { totemName } from "@/modules/questionnaire";
 import { readMyTasks, readMyTeams, teamDigest } from "@/modules/team-work";
@@ -10,6 +11,7 @@ import { firstName, loadOwnProfile, needsFullNameNotice, SocialLinkList } from "
 import { PROFILE_PATH } from "@/server/auth/routes";
 import { requireUserClient } from "@/server/auth/session";
 import { buttonClass, cardClass, noticeClass, PageShell } from "@/modules/ui";
+import { NationalCard } from "./national";
 import { HomeTeams } from "./teams";
 
 export const metadata: Metadata = { title: instance.auth.signedInTitle };
@@ -30,9 +32,9 @@ export default async function SignedInHome({ searchParams }: Props) {
   const deps = coordinationViewDeps();
   const houseClient = await sessionHouseClient();
   // Novidades (#307): as publicadas para o nível da pessoa e o cartão da janela de troca, quando aberta.
-  const [newsFeed, myTasks, myTeams] = houseClient
-    ? await Promise.all([readNewsFeed(houseClient), readMyTasks(houseClient, user.id, { openOnly: true }), readMyTeams(houseClient, user.id)])
-    : [[], null, null];
+  const [newsFeed, myTasks, myTeams, myActivities] = houseClient
+    ? await Promise.all([readNewsFeed(houseClient), readMyTasks(houseClient, user.id, { openOnly: true }), readMyTeams(houseClient, user.id), readMyActivities(houseClient)])
+    : [[], null, null, null];
   // Sem a leitura das tarefas ou das equipes, o bloco avisa a falha em vez de dizer que não há equipe.
   const teams = myTasks && myTeams ? teamDigest(myTeams, myTasks) : null;
   const houseCard = houseClient && await readOwnHouseCard(houseClient, user.id, { crypto: deps.crypto, questionnaire: deps.questionnaire, houseIds: instance.houses.map((house) => house.id) });
@@ -64,6 +66,8 @@ export default async function SignedInHome({ searchParams }: Props) {
           {instance.profile.completeNameNotice}
         </p>
       )}
+      {/* A atividade da Nacional ainda por entregar vem antes de tudo (#527). */}
+      <NationalCard activities={myActivities && myActivities.filter(isNationalPending)} />
       <HomeTeams teams={teams} />
       <NewsSection entries={newsFeed} text={instance.news} />
       {/* No computador, a casa à esquerda e as ações à direita (#324); no celular, uma coluna. */}

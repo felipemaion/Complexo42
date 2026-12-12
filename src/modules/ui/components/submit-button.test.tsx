@@ -25,3 +25,24 @@ describe("SubmitButton (#607)", () => {
     expect(html).toContain('aria-busy="true"');
   });
 });
+
+describe("nome para o leitor de tela (#527)", () => {
+  const named = () => renderToStaticMarkup(<SubmitButton className="btn" pendingLabel="Salvando…" name="Aprovar: Ana">Aprovar</SubmitButton>);
+  it("parado, diz sobre o que age; enviando, vale o texto", () => {
+    pending = false;
+    expect(named()).toContain('aria-label="Aprovar: Ana"');
+    pending = true;
+    expect(named()).not.toContain("aria-label");
+  });
+});
+
+// O mesmo nome, pela propriedade do HTML (#636).
+describe("aria-label (#636)", () => {
+  const labelled = () => renderToStaticMarkup(<SubmitButton className="btn" pendingLabel="Salvando…" aria-label="Recusar: Ana">Recusar</SubmitButton>);
+  it("vale como o `name` e também sai durante o envio", () => {
+    pending = false;
+    expect(labelled()).toContain('aria-label="Recusar: Ana"');
+    pending = true;
+    expect(labelled()).not.toContain("aria-label");
+  });
+});

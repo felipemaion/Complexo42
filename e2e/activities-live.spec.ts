@@ -1,0 +1,252 @@
+import { createCipheriv, randomBytes } from "node:crypto";
+import { mkdirSync } from "node:fs";
+import AxeBuilder from "@axe-core/playwright";
+import { expect, test, type Browser, type Page } from "@playwright/test";
+import { giveHouse } from "./give-house";
+import { uniqueEmail } from "./unique-email";
+
+// Atividades da Nacional, do estado e da casa (#527, ADR 0021), contra um Supabase local: a Nacional publica, o membro vê
+// o destaque e entrega, o coordenador da casa publica para uma pessoa e aprova. Quem não cuida recebe 404. Com
+// CAPTURAS_DIR, grava as telas a 390 e 1440. Como rodar: ver teams-admin-live.spec.ts.
+const API = process.env.E2E_LIVE_SUPABASE_URL;
+const SERVICE = process.env.E2E_LIVE_SERVICE_ROLE_KEY;
+test.skip(!API || !SERVICE, "precisa do Supabase local e da chave service_role");
+
+const SAO_PAULO = 3550308;
+const UNIT_PATH = "br.sp.abc";
+const WCAG_TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
+
+/** O formato do ADR 0003 §3, com a mesma chave de teste do app (playwright.config.ts). */
+function encryptName(name: string, rowId: string): string {
+  const iv = randomBytes(12);
+  const cipher = createCipheriv("aes-256-gcm", Buffer.from(process.env.E2E_FIELD_ENCRYPTION_KEY!, "base64"), iv);
+  cipher.setAAD(Buffer.from(`profiles.display_name_enc.${rowId}`));
+  const body = Buffer.concat([cipher.update(name, "utf8"), cipher.final(), cipher.getAuthTag()]);
+  return `v1.${iv.toString("base64url")}.${body.toString("base64url")}`;
+}
+
+const admin = (path: string, init: RequestInit = {}) =>
+  fetch(`${API}${path}`, {
+    ...init,
+    headers: { apikey: SERVICE!, Authorization: `Bearer ${SERVICE}`, "Content-Type": "application/json", ...init.headers },
+  });
+
+async function unitId(path: string): Promise<string> {
+  const [unit] = await (await admin(`/rest/v1/units?path=eq.${path}&select=id`)).json();
+  return unit.id;
+}
+
+async function createPerson(tag: string, inUnit?: string, name?: string): Promise<{ id: string; email: string; password: string }> {
+  const email = uniqueEmail(`atividades.${tag}`);
+  const password = `Atividades-${tag}-${Date.now()}-teste-longa`;
+  const user = await (await admin("/auth/v1/admin/users", { method: "POST", body: JSON.stringify({ email, password, email_confirm: true }) })).json();
+  const res = await admin("/rest/v1/profiles", {
+    method: "POST",
+    headers: { Prefer: "return=minimal" },
+    body: JSON.stringify({
+      id: user.id,
+      // Sem `name`, um valor que não decifra (a tela mostra "Nome indisponível").
+      display_name_enc: name ? encryptName(name, user.id) : "v1.AAAAAAAAAAAAAAAA.BBBBBBBBBBBBBBBBBBBBBB",
+      municipality_code: SAO_PAULO,
+      consent_version: "v1",
+      access_status: "active",
+      status: "active",
+    }),
+  });
+  expect(res.status).toBe(201);
+  await giveHouse(admin, user.id);
+  await admin("/rest/v1/consent_acceptances", { method: "POST", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ user_id: user.id, version: "v1" }) });
+  if (inUnit) {
+    await admin(`/rest/v1/unit_members?profile_id=eq.${user.id}&left_at=is.null`, { method: "PATCH", body: JSON.stringify({ left_at: new Date().toISOString() }) });
+    const placed = await admin("/rest/v1/unit_members", { method: "POST", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ unit_id: await unitId(inUnit), profile_id: user.id }) });
+    expect(placed.status).toBe(201);
+  }
+  return { id: user.id, email, password };
+}
+
+async function makeManager(personId: string, path: string): Promise<void> {
+  const res = await admin("/rest/v1/role_assignments", {
+    method: "POST",
+    headers: { Prefer: "return=minimal" },
+    body: JSON.stringify({ profile_id: personId, role: "manager", unit_id: await unitId(path) }),
+  });
+  expect(res.status).toBe(201);
+}
+
+async function signIn(page: Page, email: string): Promise<void> {
+  const link = await (await admin("/auth/v1/admin/generate_link", { method: "POST", body: JSON.stringify({ type: "magiclink", email }) })).json();
+  await page.goto(`/auth/confirmar?token_hash=${link.hashed_token ?? link.properties?.hashed_token}&type=email`);
+  await page.getByRole("button", { name: "Entrar" }).click();
+  await expect(page).toHaveURL(/\/(inicio|casa)$/);
+}
+
+async function expectAccessible(page: Page, where: string): Promise<void> {
+  await page.emulateMedia({ colorScheme: "dark", reducedMotion: "reduce" });
+  for (const width of [390, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    const label = `${where} (${width}px)`;
+    const overflow = await page.evaluate(() => {
+      const width = document.documentElement.clientWidth;
+      const wide = [...document.body.querySelectorAll("*")]
+        .filter((el) => el.getBoundingClientRect().right > width + 0.5)
+        .slice(0, 5)
+        .map((el) => `${el.tagName.toLowerCase()}.${String(el.className).slice(0, 60)} (${Math.round(el.getBoundingClientRect().right)})`);
+      return { extra: document.documentElement.scrollWidth - width, wide };
+    });
+    expect(overflow.extra, `rolagem horizontal em ${label}: ${overflow.wide.join(" | ")}`).toBeLessThanOrEqual(0);
+    const { violations } = await new AxeBuilder({ page }).withTags(WCAG_TAGS).exclude("iframe").analyze();
+    expect(violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`), label).toEqual([]);
+  }
+}
+
+
+const SHOTS = process.env.CAPTURAS_DIR;
+
+/** Tema claro, página inteira, nos dois tamanhos; só com CAPTURAS_DIR. */
+async function shot(page: Page, name: string): Promise<void> {
+  if (!SHOTS) return;
+  mkdirSync(SHOTS, { recursive: true });
+  await page.emulateMedia({ colorScheme: "light", reducedMotion: "reduce" });
+  for (const width of [390, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.screenshot({ path: `${SHOTS}/${name}-${width}.png`, fullPage: true });
+  }
+}
+
+/** Alvos de toque de 44 px nos controles da página (fora o cabeçalho). */
+async function expectTouchTargets(page: Page): Promise<void> {
+  await page.setViewportSize({ width: 390, height: 900 });
+  const small = await page.locator("main").locator("button, select, input:not([type=hidden]), summary, a").evaluateAll((elements) =>
+    elements
+      .filter((el) => (el as HTMLElement).offsetParent !== null && el.getBoundingClientRect().height < 44)
+      .map((el) => `${el.tagName} ${el.textContent?.slice(0, 40)} (${Math.round(el.getBoundingClientRect().height)})`),
+  );
+  expect(small).toEqual([]);
+}
+
+async function check(page: Page, name: string): Promise<void> {
+  await expectAccessible(page, name);
+  await expectTouchTargets(page);
+  await shot(page, name);
+  await page.setViewportSize({ width: 390, height: 900 });
+}
+
+async function newPage(browser: Browser, email: string): Promise<Page> {
+  const context = await browser.newContext({ viewport: { width: 390, height: 900 } });
+  const page = await context.newPage();
+  await signIn(page, email);
+  return page;
+}
+
+const inDays = (days: number) => {
+  const date = new Date();
+  date.setUTCDate(date.getUTCDate() + days);
+  return date.toISOString().slice(0, 10);
+};
+
+async function publish(page: Page, target: RegExp, title: string, person?: string): Promise<void> {
+  const select = page.getByLabel("Para quem");
+  const value = await select.locator("option", { hasText: target }).first().getAttribute("value");
+  await select.selectOption(value!);
+  if (person) await page.getByLabel("Só uma pessoa (opcional)").selectOption({ label: person });
+  await page.getByLabel("Título (3 a 120 letras)").fill(title);
+  await page.getByLabel("O que fazer (opcional, até 500 letras)").fill("Leia o material e conte o que entendeu no próximo encontro.");
+  await page.getByLabel("Prazo").fill(inDays(7));
+  await page.getByRole("button", { name: "Publicar atividade" }).click();
+  await expect(page.getByRole("status")).toHaveText("Atividade publicada.");
+}
+
+test("a Nacional publica, o membro entrega e o coordenador da casa aprova", async ({ browser }) => {
+  test.setTimeout(240_000);
+  const stamp = randomBytes(3).toString("hex");
+  const memberName = `Ana Fictícia ${stamp}`;
+  const national = await createPerson("nacional", undefined, `Nina Fictícia ${stamp}`);
+  await makeManager(national.id, "br");
+  const leader = await createPerson("casa", UNIT_PATH, `Lia Fictícia ${stamp}`);
+  const role = await admin("/rest/v1/role_assignments", {
+    method: "POST",
+    headers: { Prefer: "return=minimal" },
+    body: JSON.stringify({ profile_id: leader.id, role: "house_coordinator", unit_id: await unitId(UNIT_PATH), house_key: "esparta" }),
+  });
+  expect(role.status).toBe(201);
+  const member = await createPerson("membro", UNIT_PATH, memberName);
+
+  const nationalTitle = `Ler o manifesto ${stamp}`;
+  const houseTitle = `Organizar o encontro ${stamp}`;
+
+  // Antes de qualquer publicação: a lista de quem acabou de entrar.
+  const ana = await newPage(browser, member.email);
+  await ana.goto("/tarefas");
+  await expect(ana.getByRole("heading", { level: 1, name: "Minhas tarefas" })).toBeVisible();
+  await check(ana, "00-sem-atividades");
+
+  // A Nacional: entra pela coordenação e publica.
+  const nat = await newPage(browser, national.email);
+  await nat.goto("/coordenacao/nacional");
+  await nat.getByRole("link", { name: "Publicar e acompanhar atividades" }).click();
+  await expect(nat.getByRole("heading", { level: 1, name: "Atividades" })).toBeVisible();
+  await check(nat, "01-publicar");
+  await publish(nat, /Todas as pessoas do país/, nationalTitle);
+  await check(nat, "02-publicada");
+
+  // O membro: destaque no Início e uma lista só.
+  await ana.goto("/inicio");
+  await expect(ana.getByTestId("national-activities")).toContainText(nationalTitle);
+  await check(ana, "03-inicio-destaque");
+  await ana.getByRole("link", { name: "Ver e responder" }).click();
+  await check(ana, "04-minhas-tarefas");
+  const card = ana.getByTestId("my-activity").filter({ hasText: nationalTitle });
+  await card.getByRole("button", { name: `Iniciar: ${nationalTitle}` }).click();
+  await expect(ana.getByRole("status")).toHaveText("Atividade iniciada.");
+  await card.getByRole("button", { name: `Entregar: ${nationalTitle}` }).click();
+  await expect(ana.getByRole("status")).toHaveText("Entrega enviada. Falta a aprovação.");
+  await expect(card).toContainText("Entregue, aguardando aprovação");
+  await check(ana, "05-entregue");
+
+  // O coordenador da casa: publica para uma pessoa e aprova as duas entregas dela.
+  const lia = await newPage(browser, leader.email);
+  await lia.goto("/coordenacao/atividades");
+  await check(lia, "05b-publicar-casa");
+  await publish(lia, /^Casa /, houseTitle, memberName);
+  await lia.getByRole("link", { name: `Abrir: ${nationalTitle}` }).click();
+  const answer = lia.getByTestId("activity-response").filter({ hasText: memberName });
+  await check(lia, "06-fila");
+  await answer.getByRole("button", { name: `Devolver para ajustes: ${memberName}` }).click();
+  await expect(lia.getByRole("status")).toHaveText("Entrega devolvida para ajustes.");
+
+  await ana.goto("/tarefas");
+  await card.getByRole("button", { name: `Entregar: ${nationalTitle}` }).click();
+  const houseCard = ana.getByTestId("my-activity").filter({ hasText: houseTitle });
+  await houseCard.getByText("Não vou poder fazer").click();
+  await expect(houseCard.getByLabel("Motivo")).toBeVisible();
+  await expect(houseCard).toContainText("Só para você");
+  await check(ana, "07-recusa");
+  await houseCard.getByLabel("Motivo").selectOption({ index: 1 });
+  await houseCard.getByRole("button", { name: `Recusar atividade: ${houseTitle}` }).click();
+  await expect(ana.getByRole("status")).toContainText("não vai fazer");
+  await expect(houseCard).toHaveCount(0);
+
+  await lia.reload();
+  await answer.getByRole("button", { name: `Aprovar: ${memberName}` }).click();
+  await expect(lia.getByRole("status")).toHaveText("Entrega aprovada.");
+  await expect(answer).toContainText("Aprovada");
+  await check(lia, "08-aprovada");
+
+  // A Nacional encerra: o aviso diz o que acontece antes do toque.
+  await nat.goto("/coordenacao/atividades");
+  await nat.getByRole("link", { name: `Abrir: ${nationalTitle}` }).click();
+  await nat.locator("summary", { hasText: "Encerrar atividade" }).click();
+  await check(nat, "09-encerrar");
+  await nat.getByRole("button", { name: `Encerrar atividade: ${nationalTitle}` }).click();
+  await expect(nat.getByRole("status")).toHaveText("Atividade encerrada.");
+
+  // Recusa do banco: a tela volta com um aviso em linguagem comum.
+  await nat.goto("/coordenacao/atividades?erro=invalid");
+  await expect(nat.locator("main").getByRole("alert")).toContainText("Confira os campos");
+  await check(nat, "10-erro");
+
+  // Membro comum não publica nem vê a fila.
+  const address = nat.url().split("?")[0]!;
+  expect((await ana.goto(address))?.status()).toBe(404);
+  expect((await ana.goto("/coordenacao/atividades"))?.status()).toBe(404);
+});

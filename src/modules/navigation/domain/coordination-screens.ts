@@ -48,6 +48,7 @@ export const coordinationCommands = [
   "memberMap",
   "teams",
   "badges",
+  "activities",
   "results",
   "queue",
   "delegations",
@@ -66,7 +67,7 @@ const MONITOR: ReadonlySet<CoordinationCommand> = new Set(["memberMap", "teams",
  * O coordenador de casa (#540, PR 7b): a busca por habilidade e coorte, que o banco recorta à casa no território
  * (`search_people_by_skills`, `academy_cohort_candidates`), e a lista dos membros (`house_members_in`). O resto o banco recusa.
  */
-const HOUSE: ReadonlySet<CoordinationCommand> = new Set(["peopleSearch", "houseMembers"]);
+const HOUSE: ReadonlySet<CoordinationCommand> = new Set(["peopleSearch", "houseMembers", "activities"]);
 /** Só a nacional: coordenação estadual (#541), lista de autorizados, participação no programa e habilidades. */
 const NATIONAL_ONLY: ReadonlySet<CoordinationCommand> = new Set(["states", "allowlist", "academy", "skillsQueue", "skillsCatalog"]);
 /** Questionário (ADR 0014): resultados e fila para a nacional ou um delegado; delegar e a janela, só a nacional. */
@@ -92,6 +93,8 @@ export function screenCommands(scope: Pick<CoordinationScope, "kind" | "hasQuest
     (command) =>
       MANAGER.has(command) ||
       (command === "regions" && (national || scope.kind === "state")) ||
+      // Atividades (#527): só a nacional e o estado publicam; o gestor regional não publica nem aprova.
+      (command === "activities" && (national || scope.kind === "state")) ||
       (NATIONAL_ONLY.has(command) && national) ||
       (QUESTIONNAIRE_READ.has(command) && readsQuestionnaire) ||
       (QUESTIONNAIRE_NATIONAL.has(command) && national && access.questionnaireNational),
