@@ -189,7 +189,7 @@ describe("buildOwnDataExport", () => {
 
   it("traz todos os campos, decifrados, com as chaves em português", async () => {
     expect(await build()).toEqual({
-      sobre: { formato: 19, geradoEm: "2026-11-20T01:30:00.000Z", descricao: "Cópia dos seus dados." },
+      sobre: { formato: 20, geradoEm: "2026-11-20T01:30:00.000Z", descricao: "Cópia dos seus dados." },
       conta: { emailDeLogin: "maria@exemplo.org" },
       perfil: {
         nome: "Maria Aparecida",
@@ -225,8 +225,8 @@ describe("buildOwnDataExport", () => {
         { equipe: "Equipe 1", evento: "task_refused", feitoPorVoce: true, sobreVoce: true, prazoAnterior: null, prazoNovo: null, motivoDaRecusa: "no_time", em: "2026-11-27T11:00:00+00:00" },
       ],
       pedidosDeTrocaDeEquipe: [
-        { deEquipe: "Equipe 1", paraEquipe: null, situacao: "cancelled", pedidoEm: "2026-12-01T10:00:00+00:00", encerradoEm: "2026-12-01T11:00:00+00:00" },
-        { deEquipe: "Equipe 1", paraEquipe: "Equipe 2", situacao: "pending", pedidoEm: "2026-12-02T10:00:00+00:00", encerradoEm: null },
+        { deEquipe: "Equipe 1", paraEquipe: null, situacao: "cancelado", pedidoEm: "2026-12-01T10:00:00+00:00", encerradoEm: "2026-12-01T11:00:00+00:00" },
+        { deEquipe: "Equipe 1", paraEquipe: "Equipe 2", situacao: "pendente", pedidoEm: "2026-12-02T10:00:00+00:00", encerradoEm: null },
       ],
       participacaoAnterior: {
         anos: [
@@ -432,9 +432,16 @@ describe("buildOwnDataExport", () => {
 
   it("traz os pedidos de troca de equipe; \"qualquer outra\" vem como equipe nula (#607)", async () => {
     expect((await build()).pedidosDeTrocaDeEquipe).toEqual([
-      { deEquipe: "Equipe 1", paraEquipe: null, situacao: "cancelled", pedidoEm: "2026-12-01T10:00:00+00:00", encerradoEm: "2026-12-01T11:00:00+00:00" },
-      { deEquipe: "Equipe 1", paraEquipe: "Equipe 2", situacao: "pending", pedidoEm: "2026-12-02T10:00:00+00:00", encerradoEm: null },
+      { deEquipe: "Equipe 1", paraEquipe: null, situacao: "cancelado", pedidoEm: "2026-12-01T10:00:00+00:00", encerradoEm: "2026-12-01T11:00:00+00:00" },
+      { deEquipe: "Equipe 1", paraEquipe: "Equipe 2", situacao: "pendente", pedidoEm: "2026-12-02T10:00:00+00:00", encerradoEm: null },
     ]);
+  });
+
+  it("a situação de cada pedido de troca sai em português (#607)", async () => {
+    const statuses = ["pending", "approved", "moved", "refused", "cancelled", "expired", "closed"];
+    const team_swap_requests = statuses.map((status) => ({ from_team: "Equipe 1", to_team: null, status, created_at: "2026-12-01T10:00:00+00:00", closed_at: null }));
+    const out = await build({ rows: ownDataRowsSchema.parse({ ...rows, team_swap_requests }) });
+    expect(out.pedidosDeTrocaDeEquipe.map((r) => r.situacao)).toEqual(["pendente", "aprovado", "movido", "recusado", "cancelado", "expirado", "encerrado"]);
   });
 
   it("export antigo, sem os pedidos de troca de equipe, ainda é aceito (#607)", async () => {
