@@ -31,6 +31,11 @@ enabled = false
 [storage]
 enabled = false
 
+# E-mail de teste (Mailpit): os E2E leem o link mágico nele. Declarado para o CI poder mudar a porta (#435).
+[local_smtp]
+enabled = true
+port = 54324
+
 [edge_runtime]
 enabled = false
 

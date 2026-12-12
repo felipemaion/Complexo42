@@ -1,14 +1,11 @@
-// #435: o `supabase start` publica as portas 54320-54329 no host, e elas ficam dentro da faixa de portas
-// efêmeras do Linux (32768-60999). Uma conexão de saída qualquer do runner (o npm e o Playwright baixando em
-// paralelo) pode pegar uma delas como porta de origem, e a subida falha com "address already in use". Cada job
-// que sobe o Supabase reserva a faixa no kernel antes, para ela não ser dada a conexões de saída.
+// #435: os jobs que sobem o Supabase local mostram quem ocupa as portas. A troca das portas para fora da faixa
+// efêmera é travada em ci-hardening.test.ts.
 import { execFileSync } from "node:child_process";
 import { chmodSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
-const RESERVA = "sudo sysctl -w net.ipv4.ip_local_reserved_ports=54320-54329";
 const dir = ".github/workflows";
 const subidas = readdirSync(dir)
   .filter((f) => /\.ya?ml$/.test(f))
@@ -22,15 +19,9 @@ const subidas = readdirSync(dir)
 
 describe("jobs que sobem o Supabase local", () => {
   it("existem", () => expect(subidas.length).toBeGreaterThanOrEqual(2));
-
-  it.each(subidas.map((s) => [s.nome, s.job] as const))("%s reserva as portas antes do supabase start", (_nome, job) => {
-    const reserva = job.indexOf(RESERVA);
-    expect(reserva, "sem a reserva das portas 54320-54329").toBeGreaterThan(-1);
-    expect(reserva).toBeLessThan(job.indexOf("supabase start"));
-  });
 });
 
-// A reserva não bastou (run 47204088722: 54322 ocupada com a reserva aplicada). O script de diagnóstico mostra quem
+// Run 47204088722: porta do banco ocupada mesmo com a faixa reservada. O script de diagnóstico mostra quem
 // ocupa as portas, com o processo, antes do start e na falha, para a próxima ocorrência dizer a causa.
 describe("diagnóstico das portas do Supabase", () => {
   it.each(subidas.map((s) => [s.nome, s.job] as const))("%s mostra as portas antes do start e na falha", (_nome, job) => {
@@ -57,16 +48,16 @@ describe("diagnóstico das portas do Supabase", () => {
 
   it("lista o socket que segura uma porta da faixa, com o processo, e os containers", () => {
     const out = roda(
-      'ESTAB 0 0 10.1.0.5:54322 20.1.2.3:443 users:(("Runner.Worker",pid=812,fd=31))\n' +
+      'ESTAB 0 0 10.1.0.5:24322 20.1.2.3:443 users:(("Runner.Worker",pid=812,fd=31))\n' +
         'ESTAB 0 0 10.1.0.5:41000 20.1.2.3:443 users:(("node",pid=900,fd=3))',
     );
-    expect(out).toContain('10.1.0.5:54322 20.1.2.3:443 users:(("Runner.Worker"');
+    expect(out).toContain('10.1.0.5:24322 20.1.2.3:443 users:(("Runner.Worker"');
     expect(out).not.toContain(":41000");
     expect(out).toContain("docker ps -a");
   });
 
   it("diz quando a faixa está livre", () => {
-    expect(roda("")).toMatch(/nenhum socket nas portas 54320-54329/);
+    expect(roda("")).toMatch(/nenhum socket nas portas 24320-24329/);
   });
 
   it("se o ss falhar, diz que falhou em vez de dizer que a faixa está livre", () => {
