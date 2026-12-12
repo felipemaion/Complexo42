@@ -271,8 +271,8 @@ O custo é montar uma vez o conjunto visível (#414); a leitura de `profiles` é
 | Atividades: as minhas (`my_activities`) | 15 / 16 / 15 / 21 | ok |
 | Atividades: listagem pela política (50) | 1 / 2 / 1 / 2 | **Antes da #633**: ~200, com 580 linhas |
 | Atividades: contagem pela política | 1 / 2 / 1 / 2 | idem |
-| Atividades: fila de uma da Nacional (`activity_queue`) | 0,3 / 27 / 0,3 / 27 | **Antes da #639**: 3.100 a 5.300 |
-| Atividades: as que cuido ou aprovo (`managed_activities`) | 0,3 / 217 / 0,3 / 225 | **Antes da #639**: 185 a 193 s, também para o membro. Quem publica fica pouco acima de 200 ms |
+| Atividades: fila de uma da Nacional (`activity_queue`) | 0,6 / 26 / 19 / 21 | **Antes da #639**: 3.100 a 5.300 |
+| Atividades: as que cuido ou aprovo (`managed_activities`) | 0,3 / 217 / 0,4 / 165 | **Antes da #639**: 185 a 193 s, também para o membro. Quem publica fica pouco acima de 200 ms |
 
 ### Capacidade do servidor (#43)
 
