@@ -136,9 +136,63 @@ test.describe("relatos de problema com o Supabase local", () => {
     await expectUsable(triage, "3-fila");
     await card.getByRole("button", { name: /^Marcar como tratado/ }).click();
     await expect(triage.getByRole("status")).toHaveText("Relato marcado como tratado.");
-    await expect(card).toContainText("Tratado");
     await expectUsable(triage, "4-tratado");
+    // O tratado vai para o fim da fila (pode ser outra página): o filtro o traz.
+    await triage.goto("/conta/relatos?estado=tratado&periodo=7");
+    await expect(card).toContainText("Tratado");
     const [handled] = await (await admin(`/rest/v1/problem_reports?reporter_id=eq.${person.id}&message=eq.${encodeURIComponent(message)}&select=status,handled_by`)).json();
     expect(handled).toEqual({ status: "handled", handled_by: tech.id });
+  });
+
+  test("o tech_admin filtra a fila, passa de página e marca sem perder o filtro (#627)", async ({ browser }) => {
+    const author = await activeMember("volume", "Beatriz Lima Rocha");
+    const tech = await activeMember("tech2", "Caio Mendes");
+    const [root] = await (await admin("/rest/v1/units?parent_id=is.null&select=id")).json();
+    await insert("role_assignments", { profile_id: tech.id, role: "tech_admin", unit_id: root.id });
+    // 23 relatos de ontem para trás (fora da janela do limite por hora) e um tratado de 60 dias.
+    const tag = `#627-${randomBytes(3).toString("hex")}`;
+    const daysAgo = (days: number, minutes = 0) => new Date(Date.now() - days * 86_400_000 - minutes * 60_000).toISOString();
+    for (let n = 1; n <= 23; n++) {
+      await insert("problem_reports", { reporter_id: author.id, route: "/tarefas", message: `${tag} relato ${n}`, created_at: daysAgo(1, n) });
+    }
+    await insert("problem_reports", { reporter_id: author.id, route: "/mapa", message: `${tag} antigo`, status: "handled", created_at: daysAgo(60) });
+
+    const page = await openSession(browser, tech.email);
+    await page.goto("/conta/relatos");
+    const cards = page.getByTestId("problem-report");
+    await page.getByLabel("Estado").selectOption({ label: "Novo" });
+    await page.getByLabel("Período").selectOption({ label: "Últimos 7 dias" });
+    await page.getByRole("button", { name: "Filtrar" }).click();
+    await page.waitForURL(/estado=novo&periodo=7/);
+    await expect(cards).toHaveCount(20);
+    await expectUsable(page, "6-filtro");
+    const first = await cards.locator("p.whitespace-pre-wrap").allTextContents();
+
+    await page.getByRole("link", { name: "Próxima página" }).click();
+    await page.waitForURL(/apos_id=/);
+    // O endereço compartilhável não tem nada de quem relatou.
+    expect(page.url()).not.toContain(author.id);
+    const second = await cards.locator("p.whitespace-pre-wrap").allTextContents();
+    expect(second.filter((text) => first.includes(text))).toEqual([]);
+    expect([...first, ...second].filter((text) => text.startsWith(tag))).toHaveLength(23);
+    await expectUsable(page, "7-pagina-2");
+
+    // Marcar volta para a mesma página e o mesmo filtro.
+    await cards.filter({ hasText: `${tag} relato 23` }).getByRole("button", { name: /^Marcar como tratado/ }).click();
+    await expect(page.getByRole("status")).toHaveText("Relato marcado como tratado.");
+    expect(page.url()).toMatch(/estado=novo&periodo=7&apos=.+apos_id=/);
+    await expect(cards.filter({ hasText: `${tag} relato 23` })).toHaveCount(0);
+    await page.getByRole("link", { name: "Voltar ao começo" }).click();
+    await expect(cards).toHaveCount(20);
+
+    await page.getByLabel("Estado").selectOption({ label: "Tratado" });
+    await page.getByLabel("Período").selectOption({ label: "Últimos 90 dias" });
+    await page.getByRole("button", { name: "Filtrar" }).click();
+    await expect(cards.filter({ hasText: `${tag} antigo` })).toHaveCount(1);
+    await page.goto("/conta/relatos?estado=novo&periodo=7&apos=2000-01-01T00:00:00Z&apos_id=00000000-0000-4000-8000-000000000000&apos_estado=tratado");
+    await expect(page.getByText("Nenhum relato com esse filtro.")).toBeVisible();
+    await expectUsable(page, "8-vazio");
+    await page.getByRole("link", { name: "Limpar filtro" }).click();
+    await page.waitForURL((url) => url.search === "");
   });
 });

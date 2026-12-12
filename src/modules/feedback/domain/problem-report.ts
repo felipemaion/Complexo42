@@ -47,3 +47,38 @@ export function parseProblemReport(formData: FormData): { ok: true; report: Prob
   if (!parsed.success || route === null) return { ok: false, error: "invalid" };
   return { ok: true, report: { route, message: parsed.data.message } };
 }
+
+// Filtro e posição da fila (#627). Vão no endereço, para a fila filtrada ser compartilhável; nada ali identifica alguém.
+export const problemReportPeriods = [7, 30, 90] as const;
+export type QueueFilters = { status: "new" | "handled" | null; days: (typeof problemReportPeriods)[number] | null };
+/** O último relato mostrado: a página seguinte começa depois dele (paginação por chave). */
+export type QueueCursor = { handled: boolean; createdAt: string; id: string };
+export type QueueQuery = { filters: QueueFilters; cursor: QueueCursor | null };
+
+/** Valores de `estado` no endereço. */
+export const QUEUE_STATUS_WORDS = { new: "novo", handled: "tratado" } as const;
+const statusOf = (word: unknown) => (word === QUEUE_STATUS_WORDS.new ? "new" : word === QUEUE_STATUS_WORDS.handled ? "handled" : null);
+const cursorSchema = z.object({ createdAt: z.iso.datetime({ offset: true }), id: z.uuid(), group: z.enum(["novo", "tratado"]) });
+
+/** O que não se entende é ignorado: um endereço estragado mostra a fila sem aquele filtro. */
+export function parseQueueQuery(params: Readonly<Record<string, string | string[] | undefined>>): QueueQuery {
+  const cursor = cursorSchema.safeParse({ createdAt: params.apos, id: params.apos_id, group: params.apos_estado });
+  return {
+    filters: { status: statusOf(params.estado), days: problemReportPeriods.find((days) => String(days) === params.periodo) ?? null },
+    cursor: cursor.success ? { handled: cursor.data.group === QUEUE_STATUS_WORDS.handled, createdAt: cursor.data.createdAt, id: cursor.data.id } : null,
+  };
+}
+
+export function queueHref({ filters, cursor }: QueueQuery, extra: Record<string, string> = {}): string {
+  const query = new URLSearchParams();
+  if (filters.status) query.set("estado", QUEUE_STATUS_WORDS[filters.status]);
+  if (filters.days) query.set("periodo", String(filters.days));
+  if (cursor) {
+    query.set("apos", cursor.createdAt);
+    query.set("apos_id", cursor.id);
+    query.set("apos_estado", QUEUE_STATUS_WORDS[cursor.handled ? "handled" : "new"]);
+  }
+  for (const [key, value] of Object.entries(extra)) query.set(key, value);
+  const text = query.toString();
+  return text ? `${PROBLEM_REPORTS_PATH}?${text}` : PROBLEM_REPORTS_PATH;
+}
