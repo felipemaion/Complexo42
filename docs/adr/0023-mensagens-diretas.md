@@ -287,14 +287,15 @@ O texto entra junto das telas (`config/consent.ts` e `docs/TERMO_CONSENTIMENTO.m
 
 ## Entrega em partes
 
-As telas ficam desligadas por `messages.enabled` até a denúncia existir: cada merge implanta no staging.
+Cada merge implanta no staging. O banco nasce desligado (`app.messages_enabled()` devolve falso: enviar, buscar e
+bloquear respondem "indisponível" e não gravam nada) e as telas, por `messages.enabled`, até o termo.
 
 1. **Banco:** tabelas, RLS, busca, envio, leitura, apagar, bloqueio, denúncia e abertura auditada, limites, prazo,
    exclusão de conta, exportação e pgTAP.
-2. **Telas:** caixa, conversa, nova mensagem, envio, bloqueio, contadores e o item em Novidades, com capturas, parecer
+2. **Telas e ligar o banco:** termo, `app.messages_enabled()`, caixa, conversa, nova mensagem, envio, bloqueio, contadores e o item em Novidades, com capturas, parecer
    de UX e a medida da busca com 50 mil.
 3. **Telas da denúncia:** denunciar mensagem, bloquear e denunciar, fila da coordenação e abertura auditada.
-4. **Ligar:** termo, `messages.enabled`, cron do expurgo (infra, com o Oracle) e docs.
+4. **Ligar:** `messages.enabled`, cron do expurgo (infra, com o Oracle) e docs.
 
 ## Alternativas consideradas
 

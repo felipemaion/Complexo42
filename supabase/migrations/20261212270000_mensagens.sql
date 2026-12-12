@@ -113,6 +113,16 @@ stable
 set search_path = ''
 as $$ select now() - make_interval(days => app.message_retention_days()) $$;
 
+-- A trava: até as telas e o termo (parte 2), enviar, buscar destinatário e bloquear respondem "indisponível" e não
+-- gravam nada. Ligar é uma migration que redefine esta função.
+create function app.messages_enabled()
+returns boolean
+language sql
+stable
+set search_path = ''
+as $$ select false $$;
+
+revoke execute on function app.messages_enabled() from public, anon, authenticated;
 revoke execute on function app.message_retention_days(), app.message_cutoff() from public, anon;
 grant execute on function app.message_retention_days(), app.message_cutoff() to authenticated;
 
@@ -294,6 +304,9 @@ declare
   oldest_hour timestamptz;
   oldest_day timestamptz;
 begin
+  if not app.messages_enabled() then
+    raise exception 'message_unavailable' using errcode = 'PT422';
+  end if;
   if not app.is_active_member() then
     raise exception 'sem permissão' using errcode = 'insufficient_privilege';
   end if;
@@ -453,7 +466,7 @@ as $$
 declare
   caller uuid := (select auth.uid());
 begin
-  if not app.is_active_member() or p_member is null or p_member = caller
+  if not app.messages_enabled() or not app.is_active_member() or p_member is null or p_member = caller
      or not exists (select 1 from public.profiles as p where p.id = p_member) then
     raise exception 'message_unavailable' using errcode = 'PT422';
   end if;
@@ -542,6 +555,9 @@ declare
   oldest_hour timestamptz;
   oldest_day timestamptz;
 begin
+  if not app.messages_enabled() then
+    raise exception 'message_unavailable' using errcode = 'PT422';
+  end if;
   if not app.is_active_member() then
     raise exception 'sem permissão' using errcode = 'insufficient_privilege';
   end if;
