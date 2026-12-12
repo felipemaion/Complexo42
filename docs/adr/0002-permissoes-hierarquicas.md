@@ -50,7 +50,7 @@ com poder só sobre as tarefas da própria equipe (ADR 0019).
 
 | Papel | Escopo | Vê perfis (nome, habilidades, região) | Vê contato (WhatsApp, redes) | Cria missões | Valida feitos | Concede badges | Atribui papéis |
 |---|---|---|---|---|---|---|---|
-| Aluno | si mesmo | só o próprio (colega não vê colega, até decisão: pergunta 80) | o próprio; colegas só se ele autorizar (ADR 0010) | — | — | — | — |
+| Aluno | si mesmo | o próprio; dos demais membros, o perfil público (conforme #305) | o próprio; colegas só se ele autorizar (ADR 0010) | — | — | — | — |
 | Monitor | equipes atribuídas | alunos do escopo | do escopo, **auditado** | no escopo | no escopo | cria e concede, no escopo | — |
 | Porta-voz (ADR 0007) | unidade do papel e abaixo | alunos do escopo | **não** | — | — | a sua medalha | — |
 | Coordenador de casa (ADR 0011) | casa + território | membros da casa no território | idem, **auditado** | — | — | — | — |
