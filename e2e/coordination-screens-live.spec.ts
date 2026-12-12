@@ -166,6 +166,7 @@ test.describe("coordenação por escopo com o Supabase local", () => {
     await expect(heading(page)).toHaveText(`Incubadora regional · ${region.name}`);
     await expect(page.getByRole("main").getByRole("link", { name: "Equipes", exact: true })).toBeVisible();
     await expect(commands(page).filter({ hasText: "Regiões do estado" })).toHaveCount(0);
+    await expect(commands(page).filter({ hasText: "Publicar e acompanhar atividades" })).toHaveCount(0);
     expect((await page.goto("/coordenacao/estadual/sp"))?.status()).toBe(404);
   });
 
