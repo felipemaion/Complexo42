@@ -79,27 +79,23 @@ território. Daqui continuam valendo:
 - **Uma casa e uma equipe por pessoa ao mesmo tempo.**
 - **A escolha da casa**, com `join_method` (`self` ou `questionnaire`) e `accepted_at`. Sem
   aceite, o vínculo não conta.
-- **O questionário** (§2.1 e ADR 0014). A plataforma guarda **a casa sugerida e o totem**, e
-  não as respostas, que formariam um perfil psicológico desnecessário (coleta mínima, LGPD).
-  A exceção é o resultado inconclusivo, em que a coordenação nacional precisa das respostas e
-  elas ficam só até o pedido ser resolvido. O totem e as respostas ficam cifrados (ADR 0003).
+- **O questionário** (§2.1 e ADR 0014). A plataforma guarda a casa sugerida, o totem, as notas
+  por eixo e a última resposta válida (#256), estes três cifrados (ADR 0003).
 - **Os nomes das casas e o texto de "primeiros passos"** (história e objetivos, com links de
   vídeo), que ficam em `config/`. Não há nomes fixos no código (R17).
 
 ### 2.1 Questionário das casas
 
-**A chave, os eixos, o totem, o desempate e o resultado inconclusivo estão no ADR 0014**, que
-substitui o formato de 26 perguntas e quatro eixos de temperamento recebido em 2026-11-18. O
-questionário atual tem 28 perguntas, cada uma com duas alternativas (a/b) e uma **escala de
-intensidade** de seis círculos (ADR 0014 §1), e um termo de consentimento próprio.
+**Formato, chave, eixos, totem, o que é guardado e os limites de uso do resultado estão no ADR 0014**,
+que substitui o formato de temperamentos recebido em 2026-11-18. O questionário tem um termo de
+consentimento próprio.
 
 **Decisões que continuam valendo:**
 - **A pontuação roda no servidor** (ADR 0014 §1), é uma função pura, configurável e coberta por
   testes. O navegador manda só as respostas, que ficam só em memória (nunca no log nem no
-  `localStorage`); o servidor guarda a casa sugerida e o totem. Só no resultado inconclusivo as
-  respostas são guardadas, para a coordenação nacional (ADR 0014 §3).
+  `localStorage`); o que o servidor guarda está no ADR 0014 §5.
 - **Interface:**
-  - uma pergunta por tela, com o progresso visível ("3 de 28"), os seis círculos de intensidade
+  - uma pergunta por tela, com o progresso visível ("3 de 26"), os seis círculos de intensidade
     (nenhum marcado de início) e o botão "próxima";
   - o botão de voltar aparece sempre;
   - o resultado mostra a casa sugerida e o botão **"escolher outra casa"**.

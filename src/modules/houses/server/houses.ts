@@ -114,7 +114,7 @@ export type SubmitContext = {
  * Pontua as respostas NO SERVIDOR e grava o resultado (ADR 0014 §1). O navegador manda só as
  * respostas; nunca casa, totem, versão do termo nem id. O resultado vai ao banco assinado, e o
  * banco só o aceita para a pessoa da sessão: pela API direta, o navegador não impõe resultado.
- * As respostas não são guardadas (sem empate, não há pedido de análise). Totem e notas vão CIFRADOS
+ * A última resposta válida (#256), o totem e as notas vão CIFRADOS
  * (ADR 0003; AAD tabela.coluna.id-da-pessoa) e a assinatura cobre o valor cifrado.
  */
 export async function submitQuestionnaire(client: HouseClient, input: unknown, ctx: SubmitContext): Promise<SubmitAnswersResult> {
@@ -155,7 +155,7 @@ export async function submitQuestionnaire(client: HouseClient, input: unknown, c
     chart: chartAxes(ctx.questionnaire, result.scores, ["house1", "house2"]),
     // O mapa das casas só vai depois das respostas, para as zonas do gráfico (#201); a chave dos itens segue no servidor.
     byPoles: ctx.questionnaire.houseByPoles,
-    // As respostas não são guardadas; a comparação de casas as recebe de volta por este token, cifrado para a pessoa.
+    // A comparação de casas recebe as respostas de volta por este token, cifrado para a pessoa, e não do navegador.
     compareToken: await sealCompareToken(parsed.data.answers, userId, nowSeconds, ctx.encrypt),
   };
 }

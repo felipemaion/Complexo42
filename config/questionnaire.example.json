@@ -1,7 +1,7 @@
 {
   "version": "exemplo-5",
   "consentTermVersion": "termo-exemplo-1",
-  "consentTerm": "[EXEMPLO] Termo fictício, só para desenvolvimento. Este questionário ajuda a sugerir uma casa. Cada resposta é uma intensidade entre as duas alternativas; as respostas são calculadas no servidor e só a casa sugerida, um código interno e as notas por eixo são guardados (cifrados). Você pode recusar e escolher a casa diretamente.",
+  "consentTerm": "[EXEMPLO] Termo fictício, só para desenvolvimento. Este questionário ajuda a sugerir uma casa. Cada resposta é uma intensidade entre as duas alternativas; as respostas são calculadas no servidor e a casa sugerida é guardada e, cifrados, o código do totem (visto pelos membros), as notas por eixo e a sua última resposta. Você pode recusar e escolher a casa diretamente.",
   "items": [
     {
       "id": "q01",
