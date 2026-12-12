@@ -17,6 +17,7 @@ const PARENT_OF: Readonly<Record<string, string>> = {
   "/conta/contato": "/conta",
   "/conta/habilidades": "/conta",
   "/conta/relatos": "/conta",
+  "/conta/portfolio": "/conta",
   "/conta/senha": "/conta",
   "/conta/termo": "/conta",
   "/coordenacao": HOME,

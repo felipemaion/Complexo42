@@ -94,13 +94,25 @@ Ao fim de um ciclo, o porta-voz e o coordenador podem **avaliar** quem trabalhou
 
 - A pessoa adiciona **até 3 itens** de portfólio: o link de algo que ela fez (vídeo, corte,
   arte, texto), com título curto. É **autodeclarado**, diferente da medalha, que é
-  concedida por outra pessoa.
-- **A plataforma não guarda arquivos.** A pessoa publica no YouTube, Instagram etc. e cola o
-  link. A tela mostra uma prévia incorporada só de domínios de uma lista fechada
-  (`youtube-nocookie.com`, Instagram, TikTok [?]), com `frame-src` restrito na CSP.
-  Qualquer outro link aparece como link comum (`https://`, `rel="noopener noreferrer"`).
+  concedida por outra pessoa. Para trocar, apaga e adiciona de novo.
+- **A plataforma não guarda arquivos.** A pessoa publica em outro lugar e cola o link
+  (`https://`; sem usuário, senha, porta nem IP, a mesma regra das redes sociais).
+- **Prévia só do YouTube** (`EMBED_ORIGINS`: `https://www.youtube-nocookie.com`). Do link colado
+  sai só o **id do vídeo** (11 caracteres, conferidos); o endereço do `iframe` é montado pelo app
+  com a origem da lista mais esse id, **nunca** com o texto colado. O `iframe` tem `sandbox`
+  (`allow-scripts allow-same-origin allow-presentation`, sem popup nem navegação do topo) e a CSP
+  restringe `frame-src`. Instagram, TikTok e qualquer outro aparecem como link comum
+  (`rel="noopener noreferrer"`); entrar na lista pede decisão e teste.
+- **Clique para carregar** (LGPD, minimização): até a pessoa clicar em "Carregar prévia do YouTube",
+  a tela mostra só um espaço reservado e **nenhum pedido vai ao Google** (sem `iframe`, miniatura
+  ou pré-conexão). A escolha não é guardada: cada visita começa sem carregar.
+- Link colado sem `https://` ganha o prefixo antes da validação; outro esquema é recusado.
+- **Quem vê:** quem já vê o perfil pelo escopo (`app.can_view_profile`: a própria pessoa,
+  monitor e gestor do escopo, porta-voz da equipe e líder de casa), a mesma regra das
+  habilidades. Aparece em `/pessoas/[id]`; **não** é público para todo membro (o que o perfil
+  público mostra continua sendo assunto da #305).
 - `portfolio_items`: `id`, `profile_id`, `url_enc` (cifrado: o link pode identificar a
-  pessoa), `kind` (`video`, `image`, `text`, `other`), `title` (≤ 80), `position`.
+  pessoa), `kind` (`video`, `image`, `text`, `other`), `title` (≤ 80), `position` (1 a 3).
 
 ### 6. Fora do POC
 

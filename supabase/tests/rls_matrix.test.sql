@@ -17,6 +17,9 @@ select plan(4);
 create temp table declared (tbl text primary key, anon_ops text not null, auth_ops text not null);
 -- tbl | anon | authenticated
 insert into declared values
+  ('activities', '', 'S'),
+  ('activity_events', '', 'S'),
+  ('activity_responses', '', 'S'),
   ('access_allowlist', '', ''),
   ('access_waitlist_hmac', '', ''),
   ('audit_log', '', 'S'),
@@ -33,6 +36,7 @@ insert into declared values
   ('houses', '', 'S'),
   ('municipalities', '', 'S'),
   ('news', '', 's'),
+  ('portfolio_items', '', 'SiD'),
   ('profile_academy_years', '', 'S'),
   ('profile_background', '', 'Siu'),
   ('profile_badges', '', 's'),
