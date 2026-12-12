@@ -19,3 +19,16 @@ export {
 } from "./server/teams";
 export { readPersonHistory, type HistoryPeriod, type HistoryResult, type LeftReason } from "./server/history";
 export { houseNameForRole, managesAbove, teamRolesView, type MemberRole, type RoleSlot, type TeamRole, type TeamRolesView } from "./domain/team-roles";
+export {
+  ANY_TEAM,
+  parseSwapDecisionForm,
+  parseSwapRequestForm,
+  swapDay,
+  type MySwapRequest,
+  type MyTeamSwap,
+  type SwapAction,
+  type TeamRef,
+  type TeamSwapError,
+  type TeamSwapStatus,
+} from "./domain/team-swap";
+export { cancelTeamSwap, decideTeamSwap, readMyTeamSwap, readTeamSwapQueue, requestTeamSwap, type TeamSwapQueueItem, type TeamSwapResult } from "./server/team-swap";
