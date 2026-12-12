@@ -128,6 +128,16 @@ insert into public.profile_photos (profile_id, photo_enc) select person, enc fro
 insert into public.profile_academy_years (profile_id, year_hmac, year_enc, state) select person, repeat(hex, 64), enc, 'pending' from side;
 insert into public.profile_badge_prefs (profile_id, badge_kind, position) select person, 'house', 1 from side;
 insert into public.problem_reports (reporter_id, route, message) select person, '/inicio', 'matriz' from side;
+-- Mensagens diretas (ADR 0023): uma conversa de cada lado, com uma mensagem visível e outra apagada da própria caixa.
+insert into public.conversations (id, started_by) select row_id, person from side;
+insert into public.conversation_participants (conversation_id, profile_id) select row_id, person from side;
+insert into public.messages (id, conversation_id, sender_id, body_enc)
+select ('00000000-0000-4000-8000-00000000e0' || n || hex)::uuid, row_id, person, enc from side, generate_series(1, 2) as n;
+insert into public.message_hidden (message_id, profile_id, reason)
+select ('00000000-0000-4000-8000-00000000e02' || hex)::uuid, person, 'deleted' from side;
+insert into public.message_blocks (blocker_id, blocked_id) select person, (select id from people where name = 'porta_voz') from side;
+insert into public.message_retained (message_id, body_enc) select ('00000000-0000-4000-8000-00000000e01' || hex)::uuid, enc from side;
+insert into public.message_reports (conversation_id, reporter_id) select row_id, person from side;
 insert into public.portfolio_items (profile_id, url_enc, kind, title, position) select person, enc, 'video', 'matriz', 1 from side;
 insert into public.skills (name, category) values ('Habilidade da matriz', 'Teste');
 insert into public.profile_skills (profile_id, skill_id) select person, (select id from public.skills where name = 'Habilidade da matriz') from side;
@@ -186,6 +196,14 @@ insert into declared (tbl, dentro, fora, aluno, porta_voz, lider, coordenacao, d
   ('contact_visibility', 'profile_id = {aluno}', 'profile_id = {fora}', 'S/', '/', '/', '/', '/', '/', '/', '/', '/', '/', '/'),
   -- Pedido de contato (#534): só o dono lê; quem pediu (aqui a porta-voz) vê só pela RPC `contact_request_state`.
   ('contact_requests', 'owner_id = {aluno}', 'owner_id = {fora}', 'S/', '/', '/', '/', '/', '/', '/', '/', '/', '/', '/'),
+  -- Mensagens diretas (ADR 0023): nem a coordenação lê a tabela; a conversa denunciada sai só pela função auditada.
+  ('conversations', 'started_by = {aluno}', 'started_by = {fora}', 'S/', '/', '/', '/', '/', '/', '/', '/', '/', '/', '/'),
+  ('conversation_participants', 'profile_id = {aluno}', 'profile_id = {fora}', 'S/', '/', '/', '/', '/', '/', '/', '/', '/', '/', '/'),
+  ('messages', 'sender_id = {aluno}', 'sender_id = {fora}', 'S/', '/', '/', '/', '/', '/', '/', '/', '/', '/', '/'),
+  ('message_hidden', 'profile_id = {aluno}', 'profile_id = {fora}', 'S/', '/', '/', '/', '/', '/', '/', '/', '/', '/', '/'),
+  ('message_blocks', 'blocker_id = {aluno}', 'blocker_id = {fora}', 'S/', '/', '/', '/', '/', '/', '/', '/', '/', '/', '/'),
+  ('message_retained', $$message_id::text like '%e01a'$$, $$message_id::text like '%e01f'$$, '/', '/', '/', '/', '/', '/', '/', '/', '/', '/', '/'),
+  ('message_reports', 'reporter_id = {aluno}', 'reporter_id = {fora}', '/', '/', '/', '/', '/', '/', '/', '/', '/', '/', '/'),
   -- Pedido de troca de equipe (#607): a própria pessoa e a gestão (não o monitor) com alcance sobre a equipe atual.
   -- Escrita só por RPC.
   ('team_swap_requests', 'profile_id = {aluno}', 'profile_id = {fora}', 'S/', '/', '/', 'S/', 'S/', 'S/S', '/', '/', '/', '/', '/'),

@@ -349,9 +349,11 @@ describe("buildOwnDataExport", () => {
         { table: "questionnaire_results", column: "scores_enc", rowId: USER },
         // O link do portfólio (#70): o AAD usa o id da linha do item.
         { table: "portfolio_items", column: "url_enc", rowId: "item-1" },
+        // A mensagem (ADR 0023): o AAD usa o id da própria linha.
+        { table: "messages", column: "body_enc", rowId: "msg-1" },
       ]),
     );
-    expect(seen).toHaveLength(17);
+    expect(seen).toHaveLength(20);
   });
 
   it("não leva HMAC, valor cifrado nem o id interno, mesmo se o banco mandar a mais", async () => {
@@ -514,6 +516,9 @@ describe("buildOwnDataExport", () => {
         team_events: [],
         team_swap_requests: [],
         news_reads: [],
+        messages: [],
+        blocked_members: [],
+        message_reports: [],
         memberships: [],
         house_memberships: [],
         questionnaire_consents: [],

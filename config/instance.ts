@@ -587,6 +587,10 @@ export const instance = parseInstanceConfig({
       failed: "Não foi possível salvar agora. Tente de novo.",
     },
   },
+  // Mensagens diretas (ADR 0023). O prazo também está no banco (`app.message_retention_days()`): mudar pede migration.
+  messages: {
+    retentionDays: 180,
+  },
   news: {
     title: "Novidades",
     windowOpenTitle: "A troca de casa está aberta",
