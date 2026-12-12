@@ -30,10 +30,10 @@
   | até ~16/11 | Alinhamento: diagrama da estrutura organizacional e dos papéis |
   | até ~30/11 | Arquitetura da solução e plano de testes (inclui pentest) |
   | início de janeiro | Plataforma pronta (cadastro, habilidades, busca, equipes) |
-  | fim de janeiro | Cadastro dos ex-alunos e direcionamento aos grupos |
+  | a definir pela Nacional (previsão entre o fim de janeiro e o início de fevereiro) | Cadastro dos ex-alunos e direcionamento aos grupos |
   | março em diante | Atividades, missões e medalhas; montagem das equipes até ~julho |
 
-  **Plano B** (do próprio stakeholder): se não ficar pronto, o cadastro de janeiro é feito
+  **Plano B** (do próprio stakeholder): se não ficar pronto, o cadastro é feito
   num formulário. Por isso o cadastro e a busca por habilidade têm prioridade sobre missões
   e medalhas.
 - **Segurança definida:** dados pessoais cifrados (ADR 0003) e acesso hierárquico por escopo

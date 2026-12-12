@@ -1,14 +1,14 @@
 # Roadmap
 
 > Retrato das Issues abertas. **A fonte da verdade são as Issues, os Milestones e o quadro do GitHub Projects.**
-> Ordem por data: o piloto (M6) vem antes de equipes, missões e medalhas, porque o cadastro abre no fim de janeiro e as equipes começam em março.
+> Ordem por data: o piloto (M6) vem antes de equipes, missões e medalhas, porque o cadastro abre antes de as equipes começarem, em março.
 
 | Milestone | Data-alvo | Entrega |
 |---|---|---|
 | M0 · Fundação e decisões | 2026-11-30 | Staging no ar com deploy automático da `main` (ADR 0009); produção, backup e monitoramento pendentes (nova data a definir). |
 | M1 · Cadastro do aluno | 2026-12-20 | Entrada: termo → questionário das casas (26 perguntas, pesos 1-3-5) → casa (sugestão com escolha livre, comparação 2×2 com média real; troca pela própria pessoa só na janela) → perfil (com formação, atividade profissional e miniatura do rosto). Login por link, Google ou senha opcional, com lista de autorizados; baixar e excluir os próprios dados. |
 | M2 · Busca e painel da coordenação | 2027-01-05 | Papéis por escopo, busca por habilidade, catálogo de habilidades e seeds em volume. |
-| M6 · Piloto e lançamento | 2027-01-17 | Produção pronta: revisão de segurança, carga, chaves, runbook ensaiado, teste com 10–20 pessoas e go/no-go em 17/01; lançamento no fim de janeiro. |
+| M6 · Piloto e lançamento | a definir | Produção pronta: revisão de segurança, carga, chaves, runbook ensaiado, teste com 10–20 pessoas e go/no-go; abertura do cadastro a definir pela Nacional (previsão entre o fim de janeiro e o início de fevereiro). |
 | M3 · Equipes e turmas | 2027-01-31 | Equipes com histórico, porta-voz, portfólio, ver contato e mapa de calor — prontos antes de março. |
 | M4 · Missões e pontos | 2027-02-21 | Catálogo de missões com etapas e pontos, entregas, validação e livro-razão de pontos (ADR 0006). |
 | M5 · Badges, placar e acompanhamento | 2027-03-14 | Badges revogáveis, placar de equipes por escopo e painel de acompanhamento. |
@@ -22,9 +22,9 @@
 | 30/11 | Staging e CI/CD no ar. Produção, backup e monitoramento pendentes (nova data a definir); diagrama e plano de testes |
 | 20/12 | Cadastro completo no staging |
 | 05/01 | Busca por habilidade e painel |
-| 12–16/01 | Teste com 10–20 pessoas em produção |
-| **17/01** | **Go/no-go** do lançamento (plano B: formulário) |
-| fim de janeiro | Anúncio e abertura do cadastro |
+| antes do go/no-go | Teste com 10–20 pessoas em produção |
+| antes da abertura | **Go/no-go** do lançamento (plano B: formulário) |
+| a definir pela Nacional (previsão entre o fim de janeiro e o início de fevereiro) | Anúncio e abertura do cadastro |
 | 31/01 | Equipes prontas para março |
 | março | Início das atividades e missões |
 
