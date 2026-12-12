@@ -149,7 +149,13 @@ insert into perf_query values
   (17, 'coordenação: fila de espera (50)',
       'select * from public.list_waitlist(50)'),
   (18, 'coordenação: papéis dados',
-      'select id, profile_id, role, granted_by, granted_at, unit_id from public.role_assignments where revoked_at is null and house_key is null order by granted_at desc');
+      'select id, profile_id, role, granted_by, granted_at, unit_id from public.role_assignments where revoked_at is null and house_key is null order by granted_at desc'),
+  (19, 'atividades: as minhas (RPC)', 'select * from public.my_activities()'),
+  (20, 'atividades: as que cuido ou aprovo (RPC)', 'select * from public.managed_activities()'),
+  (21, 'atividades: fila de uma da Nacional (RPC)',
+      format('select * from public.activity_queue(%L)', (select id from public.activities where house_key is null and status = 'open' and id::text like '5eed0003-%' order by id limit 1))),
+  (22, 'atividades: listagem pela política (50)', 'select id, title, due_on from public.activities order by due_on limit 50'),
+  (23, 'atividades: contagem pela política (can_see_activity)', 'select count(*) from public.activities');
 
 create temp table perf_result (
   ordem serial, consulta text, papel text, mediana_ms numeric, pior_ms numeric, linhas bigint, seq_scans text

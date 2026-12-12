@@ -357,6 +357,62 @@ commit;
 }
 
 /**
+ * Atividades da Nacional, do estado, de casa e para uma pessoa só (#527), com as respostas de 1 em cada 10 perfis. Ids
+ * derivados e sem sorteio. A trilha (`activity_events`) fica de fora: não entra nas leituras medidas e é só-inserção.
+ */
+export function activitiesSql() {
+  return `begin;
+create temp table v_vol on commit drop as
+select p.id, substring(u.email from 'vol-([0-9]+)@')::int as n
+from public.profiles as p join auth.users as u on u.id = p.id
+where p.id::text like '5eed0000-%';
+
+create temp table v_act on commit drop as
+with root as (select id from public.units where parent_id is null),
+     sp as (select id from public.units where path = 'br.sp'::extensions.ltree),
+     targets as (
+       select 'nacional' as kind, k, root.id as unit_id, null::text as house_key, null::uuid as assignee_id from root, generate_series(0, 19) as k
+       union all
+       select 'estado', k, sp.id, null, null from sp, generate_series(0, 19) as k
+       union all
+       select 'casa:' || h.key, k, sp.id, h.key, null from sp, public.houses as h, generate_series(0, 9) as k
+       union all
+       select 'pessoa:' || v.n, 1, sp.id, m.house_key, v.id
+       from sp, v_vol as v
+       join public.house_members as m on m.profile_id = v.id and m.left_at is null and m.accepted_at is not null
+       where v.n % 100 = 1
+     )
+select ('5eed0003-0000-4000-8000-' || substr(md5(kind || ':' || k), 1, 12))::uuid as id, kind, k::int as k, unit_id, house_key, assignee_id,
+  case when assignee_id is null and k % 20 = 0 then 'cancelled' when assignee_id is null and k % 20 < 4 then 'closed' else 'open' end as status
+from targets;
+
+insert into public.activities (id, unit_id, house_key, assignee_id, title, due_on, status, closed_at)
+select id, unit_id, house_key, assignee_id, 'Atividade fictícia ' || (k + 1), date '2027-03-01' + (k % 90), status,
+  case when status <> 'open' then now() end
+from v_act
+on conflict do nothing;
+
+insert into public.activity_responses (activity_id, profile_id, status, refusal_reason, delivered_at, approved_at)
+select r.activity_id, r.profile_id, r.status, case when r.status = 'refused' then 'no_time' end,
+  case when r.status in ('delivered', 'approved') then now() end, case when r.status = 'approved' then now() end
+from (
+  select a.id as activity_id, v.id as profile_id, (array['doing', 'delivered', 'approved'])[1 + (v.n / 10) % 3] as status
+  from v_act as a
+  join v_vol as v on (v.n + a.k) % 10 = 0
+  where a.assignee_id is null
+    and (a.house_key is null or exists (
+      select 1 from public.house_members as m where m.profile_id = v.id and m.left_at is null and m.house_key = a.house_key))
+  union all
+  select a.id, a.assignee_id, 'refused'
+  from v_act as a join v_vol as v on v.id = a.assignee_id
+  where v.n % 200 = 1
+) as r
+on conflict do nothing;
+commit;
+`;
+}
+
+/**
  * Apaga só o que é deste seed: o trabalho das equipes do volume e as contas (o `on delete cascade` leva perfis, habilidades,
  * contatos e vínculos). A trilha das missões é só-inserção: o gatilho é desligado e religado na mesma transação, o que só o
  * dono da tabela faz, e este script só roda no banco local.
@@ -370,6 +426,7 @@ delete from public.team_task_events where mission_id::text like '5eed0001-%';
 alter table public.team_task_events enable trigger team_task_events_append_only;
 delete from public.team_tasks where mission_id::text like '5eed0001-%';
 delete from public.team_missions where id::text like '5eed0001-%';
+delete from public.activities where id::text like '5eed0003-%';
 delete from auth.users where email like 'vol-%@${volumeEmailDomain}';
 commit;
 `;

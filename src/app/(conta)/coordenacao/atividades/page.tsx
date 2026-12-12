@@ -3,7 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { instance } from "@config/instance";
 import { COORDINATION_PATH } from "@/modules/access";
-import { activityDescriptionMaxLength, activityTitleMaxLength, readActivityTargets, readHousePeople, readManagedActivities, type ActivityTarget } from "@/modules/activities";
+import { activityDescriptionMaxLength, activityTitleMaxLength, readActivityStaff, readActivityTargets, readHousePeople, readManagedActivities, type ActivityTarget } from "@/modules/activities";
 import { sessionHouseClient } from "@/modules/houses";
 import { decryptField } from "@/server/crypto";
 import { activityPath } from "@/server/auth/routes";
@@ -23,16 +23,16 @@ function targetLabel(target: ActivityTarget): string {
   return target.origin === "national" ? text.targetNational : text.targetState.replace("{unit}", target.unitName);
 }
 
-// Publicar e acompanhar atividades (#527, ADR 0021). Quem não publica em lugar nenhum recebe 404; conforto, não segurança
+// Publicar e acompanhar atividades (#527, ADR 0021). Quem não publica nem aprova em lugar nenhum recebe 404; conforto, não segurança
 // (R15): cada função do banco confere o escopo.
 export default async function ActivitiesPage({ searchParams }: Readonly<{ searchParams: Promise<{ erro?: string; ok?: string }> }>) {
   await requireUserClient();
   const client = await sessionHouseClient();
   if (!client) notFound();
-  const [targets, query] = await Promise.all([readActivityTargets(client), searchParams]);
-  // A guarda vem antes da lista, que é cara (#639): quem gere ou aprova sempre tem onde publicar. Sem essa leitura, não roda.
-  if (targets?.length === 0) notFound();
-  const activities = targets === null ? null : await readManagedActivities(client);
+  const [staff, query] = await Promise.all([readActivityStaff(client), searchParams]);
+  // A guarda vem antes da lista, que é cara (#639). Sem conseguir conferir, não roda.
+  if (staff === false) notFound();
+  const [targets, activities] = staff === null ? [null, null] : await Promise.all([readActivityTargets(client), readManagedActivities(client)]);
   const houses = await Promise.all(
     (targets ?? [])
       .filter((target) => target.house !== null)

@@ -144,7 +144,9 @@ Nome e WhatsApp saem cifrados pelo mesmo código do app (`src/server/crypto`) co
 capital com 35% e o resto da RMSP em Zipf, 1 a 8 habilidades por perfil (a maioria 2 a 4, as primeiras do catálogo mais
 populares), distrito onde o município tem mais de um, uma casa aceita e uma equipe de SP (o vínculo de estado que a ativação abre é fechado). Depois dos perfis, as equipes ganham
 trabalho: a cada 20 membros, uma missão com uma tarefa por pessoa, nos vários estados do quadro, parte das missões concluída, e
-a trilha de eventos (50 mil perfis dão 2,5 mil missões, 50 mil tarefas e 183 mil eventos). O catálogo tem só 3 equipes em SP,
+a trilha de eventos (50 mil perfis dão 2,5 mil missões, 50 mil tarefas e 183 mil eventos). Depois, as **atividades** (#527): 20 da
+Nacional, 20 de SP, 10 por casa e 1 por 100 perfis só para uma pessoa, com a resposta de 1 em cada 10 perfis às coletivas
+(50 mil perfis dão 580 atividades e 250 mil respostas; o banco vai a 255 MB; carga em 20 s, medida em 12/12). O catálogo tem só 3 equipes em SP,
 então cada uma fica muito maior que uma equipe real (~16,7 mil membros com 50 mil). `points_ledger`, entregas e missões
 individuais ainda não têm tabela (#30, #32): entram quando existirem. A mesma `--seed` gera as mesmas pessoas; rodar de novo ignora o que já existe; `--clean` apaga só
 as contas `vol-*` e o trabalho das equipes do volume (para a trilha só-inserção das missões, desliga e religa o gatilho na
@@ -230,7 +232,7 @@ foram usados na medição com 500 mil e **ficam**, por decisão de 03/12:
 | `house_members_house_open_idx` | 0, 3,2 MB | 5 (do script de contas de teste) |
 | `house_members_ended_by_idx` | 0, 3,2 MB | 0 |
 
-Os números não decidem. O staging tem 23 perfis, e com tabela minúscula o planejador prefere a varredura. As 18 consultas
+Os números não decidem. O staging tem 23 perfis, e com tabela minúscula o planejador prefere a varredura. As consultas
 do script não cobrem todos os caminhos do app. E dois desses índices servem chave estrangeira (`municipality_code` e
 `ended_by`), usados quando a linha referenciada é apagada. Rever com `pg_stat_user_indexes` em produção, depois de uso
 real; somam ~28 MB com 500 mil.
@@ -259,6 +261,18 @@ Limit (actual time=90.038..90.042 rows=50 loops=1)  Buffers: shared hit=4126 rea
 ```
 
 O custo é montar uma vez o conjunto visível (#414); a leitura de `profiles` é inteira porque o escopo cobre quase todos.
+
+**Atividades com 50 mil (#74; medida em 12/12/2026, `perf-baseline.sql`, mesmo formato da tabela acima).**
+
+| Consulta | 50 mil (ms) | Situação |
+|---|---|---|
+| Pessoas: listagem por escopo (50) | 9 / 64 / 45 / 60 | dentro da meta de 200 ms |
+| Pessoas: contagem no escopo | 10 / 54 / 43 / 56 | dentro da meta |
+| Atividades: as minhas (`my_activities`) | 15 / 16 / 15 / 21 | ok |
+| Atividades: listagem pela política (50) | 1 / 2 / 1 / 2 | **Antes da #633**: ~200, com 580 linhas |
+| Atividades: contagem pela política | 1 / 2 / 1 / 2 | idem |
+| Atividades: fila de uma da Nacional (`activity_queue`) | 0,6 / 26 / 19 / 21 | **Antes da #639**: 3.100 a 5.300 |
+| Atividades: as que cuido ou aprovo (`managed_activities`) | 0,3 / 217 / 0,4 / 165 | **Antes da #639**: 185 a 193 s, também para o membro. Quem publica fica pouco acima de 200 ms |
 
 ### Capacidade do servidor (#43)
 
