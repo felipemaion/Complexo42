@@ -48,6 +48,7 @@ export const coordinationCommands = [
   "memberMap",
   "teams",
   "badges",
+  "activities",
   "results",
   "queue",
   "delegations",
@@ -59,14 +60,14 @@ export const coordinationCommands = [
 export type CoordinationCommand = (typeof coordinationCommands)[number];
 
 /** Os de todo gestor, em qualquer escopo: o banco recorta cada um à unidade e às de baixo. */
-const MANAGER: ReadonlySet<CoordinationCommand> = new Set(["waitlist", "memberBlock", "roles", "news", "peopleSearch", "memberMap", "teams", "badges"]);
+const MANAGER: ReadonlySet<CoordinationCommand> = new Set(["waitlist", "memberBlock", "roles", "news", "peopleSearch", "memberMap", "teams", "badges", "activities"]);
 /** O monitor (#28, #29, #35, #24): equipes, medalhas e o mapa, no escopo dele. O resto é de gestor e o banco recusa. */
 const MONITOR: ReadonlySet<CoordinationCommand> = new Set(["memberMap", "teams", "badges"]);
 /**
  * O coordenador de casa (#540, PR 7b): a busca por habilidade e coorte, que o banco recorta à casa no território
  * (`search_people_by_skills`, `academy_cohort_candidates`), e a lista dos membros (`house_members_in`). O resto o banco recusa.
  */
-const HOUSE: ReadonlySet<CoordinationCommand> = new Set(["peopleSearch", "houseMembers"]);
+const HOUSE: ReadonlySet<CoordinationCommand> = new Set(["peopleSearch", "houseMembers", "activities"]);
 /** Só a nacional: coordenação estadual (#541), lista de autorizados, participação no programa e habilidades. */
 const NATIONAL_ONLY: ReadonlySet<CoordinationCommand> = new Set(["states", "allowlist", "academy", "skillsQueue", "skillsCatalog"]);
 /** Questionário (ADR 0014): resultados e fila para a nacional ou um delegado; delegar e a janela, só a nacional. */

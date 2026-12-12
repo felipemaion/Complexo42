@@ -14,7 +14,7 @@ const region = scope("region", "/coordenacao/regional/u-region");
 const monitoring = scope("monitoring", "/coordenacao/monitoria/u-region");
 const house = scope("house", "/coordenacao/casa/casa-b/u-root");
 
-const MANAGER = ["waitlist", "memberBlock", "roles", "news", "peopleSearch", "memberMap", "teams", "badges"];
+const MANAGER = ["waitlist", "memberBlock", "roles", "news", "peopleSearch", "memberMap", "teams", "badges", "activities"];
 
 describe("coordinationEntry", () => {
   it("sem escopo, ou com a leitura falhando, não há tela", () => {
@@ -64,8 +64,8 @@ describe("screenAt", () => {
 
 describe("screenCommands", () => {
   it("casa: a busca por habilidade e coorte e os membros, mesmo com delegação ou com a permissão nacional", () => {
-    expect(screenCommands(house, { questionnaireNational: false })).toEqual(["peopleSearch", "houseMembers"]);
-    expect(screenCommands({ ...house, hasQuestionnaireDelegation: true }, { questionnaireNational: true })).toEqual(["peopleSearch", "houseMembers"]);
+    expect(screenCommands(house, { questionnaireNational: false })).toEqual(["peopleSearch", "houseMembers", "activities"]);
+    expect(screenCommands({ ...house, hasQuestionnaireDelegation: true }, { questionnaireNational: true })).toEqual(["peopleSearch", "houseMembers", "activities"]);
   });
 
   it("monitoria: só equipes, medalhas e o mapa, mesmo com delegação ou com a permissão nacional", () => {

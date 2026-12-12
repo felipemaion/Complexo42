@@ -7,6 +7,7 @@ import { coordinationEntry, screenAt, screenCommands, type CoordinationCommand }
 import { readCoordinationScopes } from "@/modules/navigation/server";
 import { REGIONS_PATH, STATES_PATH } from "@/modules/regions";
 import { buttonClass, cardClass, PageShell, textLinkClass } from "@/modules/ui";
+import { ACTIVITIES_PATH } from "@/server/auth/routes";
 import type { CurrentUser } from "@/server/auth/session";
 import type { ScopesClient } from "@/modules/navigation/server";
 
@@ -28,6 +29,7 @@ const COMMAND: Readonly<Record<CoordinationCommand, { href: string; label: strin
   memberMap: { href: "/coordenacao/mapa", label: instance.memberMap.menuLink },
   teams: { href: "/coordenacao/equipes", label: instance.teams.menuLink },
   badges: { href: "/coordenacao/medalhas", label: instance.badgesAdmin.menuLink },
+  activities: { href: ACTIVITIES_PATH, label: instance.activities.menuLink },
   results: { href: "/coordenacao/casas/resultados", label: questionnaire.linkResults },
   queue: { href: "/coordenacao/casas/analise", label: questionnaire.linkQueue },
   delegations: { href: "/coordenacao/casas/delegacoes", label: questionnaire.linkDelegations },

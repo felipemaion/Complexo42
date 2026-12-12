@@ -61,7 +61,7 @@ as $$
   limit 500;
 $$;
 
--- As atividades que a pessoa cuida ou em que tem entrega para aprovar. As contagens só incluem respostas que ela vê.
+-- As atividades que a pessoa cuida ou em que há resposta de quem ela aprova (a tela não some depois de aprovar ou devolver). As contagens só incluem respostas que ela vê.
 create function public.managed_activities(p_activity uuid default null)
 returns table (id uuid, title text, description text, due_on date, status text, origin text, house_key text, unit_name text,
   delivered integer, approved integer, can_manage boolean)
@@ -86,7 +86,7 @@ as $$
     and (app.can_manage_activity(a.unit_id, a.house_key)
       or (a.status <> 'cancelled' and exists (
         select 1 from public.activity_responses as r
-        where r.activity_id = a.id and r.status = 'delivered' and app.can_approve_response(a.unit_id, a.house_key, r.profile_id))))
+        where r.activity_id = a.id and app.can_approve_response(a.unit_id, a.house_key, r.profile_id))))
   order by a.status <> 'open', c.delivered = 0, a.due_on, a.created_at
   limit 200;
 $$;

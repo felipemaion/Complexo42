@@ -1,7 +1,7 @@
 // Peças das telas de tarefas (#431): botões e formulários que chamam `workAction`. Sem JavaScript no navegador.
 import { instance } from "@config/instance";
 import { refusalReasons, type MyAction } from "@/modules/team-work";
-import { buttonClass, fieldClass, noticeClass } from "@/modules/ui";
+import { buttonClass, fieldClass, noticeClass, SubmitButton } from "@/modules/ui";
 import { workAction } from "./actions";
 
 const text = instance.teamWork;
@@ -23,9 +23,9 @@ export function ActionButton({ action, target, back, label, about, children }: R
     <form action={workAction}>
       <Hidden action={action} target={target} back={back} />
       {children}
-      <button type="submit" className={buttonClass("secondary", "md")} aria-label={`${label}: ${about}`}>
+      <SubmitButton className={buttonClass("secondary", "md")} pendingLabel={instance.activities.saving} name={`${label}: ${about}`}>
         {label}
-      </button>
+      </SubmitButton>
     </form>
   );
 }
@@ -64,9 +64,9 @@ export function OwnActions({ actions, taskId, title, back }: Readonly<{ actions:
                 ))}
               </select>
             </Field>
-            <button type="submit" className={buttonClass("secondary", "md")} aria-label={`${text.refuse}: ${title}`}>
+            <SubmitButton className={buttonClass("secondary", "md")} pendingLabel={instance.activities.saving} name={`${text.refuse}: ${title}`}>
               {text.refuse}
-            </button>
+            </SubmitButton>
           </form>
         </details>
       )}

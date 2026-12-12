@@ -2,7 +2,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(17);
+select plan(18);
 
 truncate public.badge_images, public.profile_badges, public.badges, public.news, public.questionnaire_data_grants,
   public.role_assignments, public.unit_members, public.contact_requests, public.house_members, public.team_tasks,
@@ -80,11 +80,16 @@ select is((select count(*)::int from public.activity_queue(pg_temp.ref('nacional
 
 -- O líder de casa aprova a resposta de quem é da casa dele, mesmo numa atividade da Nacional (ADR 0021, pergunta 3).
 select pg_temp.act_as('lider');
-select results_eq($$ select title, delivered, can_manage from public.managed_activities() order by title $$,
+select results_eq($$ select title, delivered, can_manage from public.managed_activities() order by title collate "C" $$,
   $$ values ('Da Nacional', 1, false), ('Da casa', 0, true) $$, 'cuida da própria e vê a entrega a aprovar');
 select results_eq($$ select status, can_approve, can_return from public.activity_queue(pg_temp.ref('nacional')) $$,
   $$ values ('delivered', true, true) $$, 'a fila traz o que dá para fazer');
 
+-- Depois de devolver, a atividade continua na lista de quem aprova.
+select public.return_activity_response(pg_temp.ref('nacional'), pg_temp.person('ana'));
+select is((select count(*)::int from public.managed_activities(pg_temp.ref('nacional'))), 1, 'a tela não some depois de devolver');
+select pg_temp.act_as('ana');
+select public.deliver_activity(pg_temp.ref('nacional'));
 select pg_temp.act_as('nat');
 select public.close_activity(pg_temp.ref('nacional'));
 select results_eq($$ select can_approve, can_return from public.activity_queue(pg_temp.ref('nacional')) $$,

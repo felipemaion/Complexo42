@@ -49,12 +49,12 @@ describe("parseActivityForm", () => {
     for (const [key, value] of Object.entries(fields)) data.set(key, value);
     return data;
   };
-  const publish = { acao: "publish", alvo: `${ID}|atenas`, titulo: " Ler o capítulo ", descricao: "", prazo: "2026-12-20", pessoa: "" };
+  const publish = { acao: "publish", alvo: `${ID}|casa-a`, titulo: " Ler o capítulo ", descricao: "", prazo: "2026-12-20", pessoa: "" };
 
   it("publicar: a unidade e a casa vêm do alvo", () => {
     expect(parseActivityForm(form(publish))).toEqual({
       action: "publish", rpc: "create_activity",
-      args: { p_unit: ID, p_house: "atenas", p_assignee: null, p_title: "Ler o capítulo", p_description: "", p_due: "2026-12-20" },
+      args: { p_unit: ID, p_house: "casa-a", p_assignee: null, p_title: "Ler o capítulo", p_description: "", p_due: "2026-12-20" },
     });
     expect(parseActivityForm(form({ ...publish, alvo: `${ID}|`, pessoa: PERSON }))).toMatchObject({ args: { p_house: null, p_assignee: PERSON } });
   });
@@ -78,7 +78,7 @@ describe("parseActivityForm", () => {
     [{ acao: "start", atividade: "1; drop" }],
     [{ acao: "refuse", atividade: ID, motivo: "texto livre" }],
     [{ acao: "approve", atividade: ID }],
-    [{ ...publish, alvo: "x|atenas" }],
+    [{ ...publish, alvo: "x|casa-a" }],
     [{ ...publish, titulo: "  " }],
     [{ ...publish, prazo: "amanhã" }],
     [{ ...publish, pessoa: "eu" }],
