@@ -66,8 +66,11 @@ obrigava a pessoa a ter região antes de escolher a casa.
      fica sem coordenador ou sem porta-voz.
    - O coordenador regional (`manager` na própria região) concede e revoga o `house_coordinator`
      **só na própria incubadora**, inclusive o nomeado por quem está acima, e nenhum outro papel no
-     mesmo nível. O líder de casa não precisa ser da região nem ter feito a Academia. Continua
-     podendo haver mais de um líder da mesma casa no mesmo território.
+     mesmo nível. Continua podendo haver mais de um líder da mesma casa no mesmo território.
+   - **Líder de casa, só membro da casa** (decisão de 2026-12-11): o nomeado tem vínculo de casa
+     aceito e aberto com **aquela** casa e vínculo de território vigente na região ou abaixo. Senão,
+     a resposta continua neutra, sem dizer o motivo. Na prática, o coordenador regional passa a
+     criar monitores da casa na própria região, limitados a quem já é da casa e da região.
 
 ## Consequências
 

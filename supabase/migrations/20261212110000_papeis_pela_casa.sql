@@ -11,8 +11,9 @@
 -- 4. Pesquisador e mediador não têm tabela: são os membros com a casa aceita de Alexandria e de Siracusa (pela config).
 --    Militante: todo membro sem papel. `team_member_roles(equipe)` devolve o papel de cada membro à coordenação.
 -- 5. O coordenador regional (manager NA região) concede e revoga o líder de casa (`house_coordinator`) só na própria
---    incubadora, e nenhum outro papel no mesmo nível. Pode haver mais de um líder da mesma casa no mesmo território
---    (regra anterior, mantida).
+--    incubadora, e nenhum outro papel no mesmo nível. O nomeado tem vínculo de casa aceito e aberto com AQUELA casa e
+--    está no território da região (decisão de 11/12/2026). Pode haver mais de um líder da mesma casa no mesmo
+--    território (regra anterior, mantida).
 
 -- ---------------------------------------------------------------------------------------
 -- 1. A casa e o papel na equipe
@@ -71,6 +72,29 @@ $$;
 
 revoke execute on function app.manages_region_itself(uuid) from public, anon;
 grant execute on function app.manages_region_itself(uuid) to authenticated;
+
+-- O líder de casa nomeado é da casa (vínculo aceito e aberto com ELA) e do território (vínculo vigente na unidade ou
+-- abaixo). Decisão de 11/12/2026: o coordenador regional só nomeia quem já é da casa e da região.
+create or replace function app.house_leader_fits(p_person uuid, p_unit uuid, p_house text)
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select p_house is not null
+    and app.open_house_of(p_person) = p_house
+    and exists (
+      select 1
+      from public.unit_members as m
+      join public.units as mu on mu.id = m.unit_id
+      join public.units as ru on ru.id = p_unit
+      where m.profile_id = p_person and m.left_at is null and mu.path operator(extensions.<@) ru.path
+    );
+$$;
+
+revoke execute on function app.house_leader_fits(uuid, uuid, text) from public, anon;
+grant execute on function app.house_leader_fits(uuid, uuid, text) to authenticated;
 
 -- ---------------------------------------------------------------------------------------
 -- 2. Quem concede: o porta-voz só da casa certa e um por unidade; o líder de casa pelo coordenador regional
@@ -148,6 +172,20 @@ as $$
       )
     );
 $$;
+
+-- Pela API direta (insert com RLS), o coordenador regional também só nomeia quem é da casa e da região.
+alter policy role_assignments_insert on public.role_assignments
+  with check (
+    granted_by = (select auth.uid())
+    and revoked_at is null
+    and app.can_grant_role(role, unit_id, profile_id)
+    and (house_key is null or app.is_open_house(house_key))
+    and (
+      role <> 'house_coordinator'
+      or not app.manages_region_itself(unit_id)
+      or app.house_leader_fits(profile_id, unit_id, house_key)
+    )
+  );
 
 -- Cópia integral de 20261119230000_national_houses.sql, com o coordenador regional (#526).
 create or replace function app.can_revoke_role(target_unit uuid, granter uuid, role text)
@@ -254,7 +292,7 @@ begin
     return;
   end if;
   if p_profile is not null then
-    if p_profile = caller or not exists (
+    if p_profile = caller or not app.is_active_profile(p_profile) or not exists (
       select 1 from public.unit_members as m where m.unit_id = p_team and m.profile_id = p_profile and m.left_at is null
     ) then
       raise exception 'a pessoa não está na equipe' using errcode = 'no_data_found';
@@ -272,14 +310,19 @@ begin
 end;
 $$;
 
+-- Um porta-voz vigente por unidade, também no banco (as funções já garantem; o índice fecha a corrida).
+create unique index role_assignments_one_spokesperson on public.role_assignments (unit_id)
+  where role = 'spokesperson' and revoked_at is null;
+
 comment on function public.set_team_spokesperson(uuid, uuid) is
   'Define (ou tira) o porta-voz da equipe: um só, membro vigente da casa que cumpre o papel (#526).';
 
 -- ---------------------------------------------------------------------------------------
 -- 5. Líder de casa da incubadora, por e-mail (tela de papéis, #22)
 -- ---------------------------------------------------------------------------------------
--- Resposta neutra como `grant_role_by_email` (não diz se a conta existe). A pessoa não precisa ser da região nem ter
--- feito a Academia (#526).
+-- Resposta neutra como `grant_role_by_email`: não diz se a conta existe nem por que não nomeou. Só é nomeado quem tem
+-- vínculo de casa aceito e aberto com AQUELA casa e vínculo de território vigente na região ou abaixo (decisão de
+-- 11/12/2026). Na prática, o coordenador regional cria monitores da casa na própria região, limitados a quem já é dela.
 create or replace function public.grant_house_leader_by_email(p_email text, p_unit uuid, p_house text)
 returns void
 language plpgsql
@@ -298,7 +341,8 @@ begin
   perform app.count_role_grant_attempt();
   target := app.account_by_email(p_email);
   if target is null or p_unit is null or p_house is null or not app.is_open_house(p_house)
-     or not app.is_active_profile(target) or not app.can_grant_role('house_coordinator', p_unit, target) then
+     or not app.is_active_profile(target) or not app.can_grant_role('house_coordinator', p_unit, target)
+     or not app.house_leader_fits(target, p_unit, p_house) then
     return;
   end if;
   if exists (

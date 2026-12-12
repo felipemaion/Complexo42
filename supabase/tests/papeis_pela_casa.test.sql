@@ -5,7 +5,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(38);
+select plan(49);
 
 -- Duas regiões abaixo de SP (os estados vêm da migration) e uma equipe na primeira.
 insert into public.units (type_id, parent_id, slug, name, path)
@@ -30,7 +30,8 @@ insert into people values
   ('sira',  '00000000-0000-0000-0000-00000052600a', 'siracusa'),
   ('semc',  '00000000-0000-0000-0000-00000052600b', null),          -- membro sem casa aceita
   ('velho', '00000000-0000-0000-0000-00000052600c', 'siracusa'),    -- líder de antes da regra (fora da casa certa)
-  ('cand',  '00000000-0000-0000-0000-00000052600d', 'alexandria');  -- candidata a líder de casa (fora da equipe)
+  ('cand',  '00000000-0000-0000-0000-00000052600d', 'alexandria'),  -- candidata a líder de casa (na região, fora da equipe)
+  ('zcand', '00000000-0000-0000-0000-00000052600e', 'alexandria');  -- da mesma casa, mas de outra região (zl26)
 grant select on people to authenticated;
 
 insert into auth.users (id, email) select id, name || '526@exemplo.org' from people;
@@ -76,6 +77,10 @@ delete from public.unit_members where profile_id in (select id from people);
 insert into public.unit_members (unit_id, profile_id, member_role)
 select pg_temp.unit('eq26'), id, case when name = 'velho' then 'lead' else 'member' end
 from people where name in ('esp1', 'esp2', 'ate1', 'ate2', 'alex', 'sira', 'semc', 'velho');
+-- O território das candidatas a líder de casa: `cand` na região abc26, `zcand` na zl26.
+insert into public.unit_members (unit_id, profile_id, member_role) values
+  (pg_temp.unit('abc26'), pg_temp.person('cand'), 'member'),
+  (pg_temp.unit('zl26'), pg_temp.person('zcand'), 'member');
 
 -- ---------------------------------------------------------------------------------------
 -- A casa e o papel (catálogo da instância)
@@ -143,6 +148,16 @@ select throws_ok($$ select public.set_team_spokesperson(pg_temp.unit('eq26'), pg
   'quem não está na equipe não vira porta-voz');
 select lives_ok($$ select public.set_team_spokesperson(pg_temp.unit('eq26'), pg_temp.person('ate1')) $$, 'Atenas vira porta-voz');
 select lives_ok($$ select public.set_team_spokesperson(pg_temp.unit('eq26'), pg_temp.person('ate2')) $$, 'trocar de porta-voz');
+reset role;
+update public.profiles set access_status = 'blocked' where id = pg_temp.person('ate1');
+set local role authenticated;
+select pg_temp.login('rmgr');
+select throws_ok($$ select public.set_team_spokesperson(pg_temp.unit('eq26'), pg_temp.person('ate1')) $$, 'P0002', null,
+  'perfil inativo não vira porta-voz');
+reset role;
+update public.profiles set access_status = 'active' where id = pg_temp.person('ate1');
+set local role authenticated;
+select pg_temp.login('rmgr');
 select is(pg_temp.spokespeople(), array['ate2'], 'um porta-voz por equipe: o anterior foi revogado');
 select ok(not app.can_grant_role('spokesperson', pg_temp.unit('eq26'), pg_temp.person('ate1')),
   'com porta-voz na equipe, conceder outro (sem trocar) é recusado');
@@ -168,6 +183,20 @@ select results_eq(
 -- Líder de casa: o coordenador regional, só na própria incubadora
 -- ---------------------------------------------------------------------------------------
 select pg_temp.login('rmgr');
+-- Resposta neutra (sem erro e sem dizer o motivo) quando não nomeia.
+select lives_ok($$ select public.grant_house_leader_by_email('ninguem526@exemplo.org', pg_temp.unit('abc26'), 'alexandria') $$,
+  'e-mail sem conta: resposta neutra');
+select is(pg_temp.leaders('abc26'), '{}'::text[], '... e ninguém é nomeado');
+select lives_ok($$ select public.grant_house_leader_by_email('zcand526@exemplo.org', pg_temp.unit('abc26'), 'alexandria') $$,
+  'da casa, mas de outra região: resposta neutra');
+select is(pg_temp.leaders('abc26'), '{}'::text[], '... e não é nomeada');
+select lives_ok($$ select public.grant_house_leader_by_email('sira526@exemplo.org', pg_temp.unit('abc26'), 'alexandria') $$,
+  'da região, mas de outra casa: resposta neutra');
+select is(pg_temp.leaders('abc26'), '{}'::text[], '... e não é nomeada');
+select throws_ok(
+  $$ insert into public.role_assignments (profile_id, role, unit_id, house_key, granted_by)
+     values (pg_temp.person('zcand'), 'house_coordinator', pg_temp.unit('abc26'), 'alexandria', pg_temp.person('rmgr')) $$,
+  '42501', null, 'pela API direta (RLS), fora da região também não');
 select lives_ok($$ select public.grant_house_leader_by_email('cand526@exemplo.org', pg_temp.unit('abc26'), 'alexandria') $$,
   'o coordenador regional nomeia o líder de casa da incubadora');
 select is(pg_temp.leaders('abc26'), array['cand:alexandria'], '... e o papel foi concedido');
@@ -179,6 +208,9 @@ select ok(not app.can_grant_role('house_coordinator', pg_temp.unit('SP'), pg_tem
 select pg_temp.login('rmon');
 select ok(not app.can_grant_role('house_coordinator', pg_temp.unit('abc26'), pg_temp.person('cand')),
   'o monitor da região não nomeia líder de casa');
+select lives_ok($$ select public.grant_house_leader_by_email('alex526@exemplo.org', pg_temp.unit('abc26'), 'alexandria') $$,
+  'chamador sem permissão: resposta neutra');
+select is(pg_temp.leaders('abc26'), array['cand:alexandria'], '... e nada muda');
 
 -- Revogar: o coordenador regional revoga o líder de casa da incubadora, mesmo nomeado pelo estado; o de outra região não.
 select pg_temp.login('spm');
@@ -195,6 +227,11 @@ update public.role_assignments set revoked_at = now()
 where role = 'house_coordinator' and unit_id = pg_temp.unit('abc26') and house_key = 'siracusa';
 reset role;
 select is(pg_temp.leaders('abc26'), array['cand:alexandria'], 'o coordenador regional revoga o nomeado pelo estado');
+
+-- Um porta-voz vigente por unidade também no banco (o índice fecha a corrida entre duas nomeações).
+select throws_ok(
+  $$ insert into public.role_assignments (profile_id, role, unit_id) values (pg_temp.person('ate2'), 'spokesperson', pg_temp.unit('eq26')) $$,
+  '23505', null, 'o banco recusa um segundo porta-voz vigente');
 
 select * from finish();
 rollback;
