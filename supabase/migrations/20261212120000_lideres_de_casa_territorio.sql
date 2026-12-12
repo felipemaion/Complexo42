@@ -4,10 +4,10 @@
 --   * o coordenador regional, na própria região (#526);
 --   * o estadual, no próprio estado (decisão do Felipe, 12/12/2026) e nas regiões abaixo dele;
 --   * o nacional, na raiz e em qualquer estado ou região.
--- O papel só cabe na raiz, num estado ou numa região, nunca numa equipe (`app.house_leader_unit`). Quem nomeia na
--- própria unidade (regional ou estadual) só nomeia quem é da casa e do território (`house_leader_fits`), também pela
--- API direta; pela tela (`grant_house_leader_by_email`), a regra vale para todos. Pela API direta, o manager acima da
--- unidade (e o da raiz, na raiz) ainda nomeia qualquer pessoa (ADR 0011 §5).
+-- O papel só cabe na raiz, num estado ou numa região, nunca numa equipe (`app.house_leader_unit`). E só a quem é da
+-- casa e do território (`house_leader_fits`: vínculo de casa aceito e aberto com AQUELA casa e de território vigente
+-- na unidade ou abaixo), seja quem for que nomeie e por qualquer caminho: a função da tela e o insert direto pela RLS
+-- (decisão do Felipe, 12/12/2026; ADR 0011 §5 e item 7).
 
 -- O manager ativo NA própria unidade (não acima), e a unidade é uma região ou um estado: quem nomeia o líder de casa
 -- ali. Substitui `app.manages_region_itself` (#526), que só valia para a região.
@@ -157,11 +157,9 @@ alter policy role_assignments_insert on public.role_assignments
     and revoked_at is null
     and app.can_grant_role(role, unit_id, profile_id)
     and (house_key is null or app.is_open_house(house_key))
-    and (role <> 'house_coordinator' or app.house_leader_unit(unit_id))
     and (
       role <> 'house_coordinator'
-      or not app.manages_house_leader_unit(unit_id)
-      or app.house_leader_fits(profile_id, unit_id, house_key)
+      or (app.house_leader_unit(unit_id) and app.house_leader_fits(profile_id, unit_id, house_key))
     )
   );
 

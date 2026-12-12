@@ -36,7 +36,12 @@ obrigava a pessoa a ter região antes de escolher a casa.
 4. **A coordenação territorial não muda:** `monitor` e `manager` de uma unidade veem todos dessa
    unidade e abaixo, de qualquer casa.
 5. **Quem concede:** o papel de coordenador de casa é concedido pelas mesmas regras do ADR
-   0002, ou seja, por um `manager` acima do território. Ninguém concede papel a si mesmo.
+   0002, ou seja, por um `manager` acima do território (e, desde o item 7, também pelo
+   coordenador regional e pelo estadual na própria unidade). Ninguém concede papel a si mesmo.
+   - **Só a quem é da casa (decisão do gestor em 2026-12-12, #540):** o nomeado sempre tem vínculo
+     de casa aceito e aberto com **aquela** casa e vínculo de território vigente na unidade ou
+     abaixo, seja quem for que nomeie e por qualquer caminho (a função da tela ou o insert direto
+     pela RLS). Assim, uma pessoa não coordena uma casa que não é a dela.
    - **Exceção da raiz (aprovada pelo gestor no PR #141):** o coordenador de casa **nacional**
      (na unidade raiz) é concedido pelo `manager` ativo da própria raiz, que não tem ninguém
      acima. O mesmo manager ativo da raiz também o **revoga**, mesmo sem ter sido quem
@@ -74,10 +79,10 @@ obrigava a pessoa a ter região antes de escolher a casa.
    - **Estadual e nacional (#540, decisão de 2026-12-12):** o coordenador estadual (`manager` no
      estado) também concede e revoga o `house_coordinator` **no próprio estado**, além das regiões
      abaixo dele, nunca em outro estado. Pode haver mais de um por casa, e o nomeado pode ser um
-     coordenador regional daquele estado. A regra do membro da casa vale igual: vínculo aceito com
-     aquela casa e território vigente no estado ou abaixo. O nacional nomeia na raiz (o
-     coordenador nacional de cada casa) e em qualquer estado ou região. O papel só cabe na raiz,
-     num estado ou numa região, nunca numa equipe.
+     coordenador regional daquele estado. O nacional nomeia na raiz (o coordenador nacional de
+     cada casa) e em qualquer estado ou região. A regra do membro da casa vale para todos eles, na
+     própria unidade ou abaixo (§5). O papel só cabe na raiz, num estado ou numa região, nunca
+     numa equipe.
 
 ## Consequências
 
