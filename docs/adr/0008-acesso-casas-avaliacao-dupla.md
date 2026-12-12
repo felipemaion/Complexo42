@@ -5,13 +5,16 @@
 - **Data:** 2026-11-18
 - **Complementa:** ADR 0002 (permissões), ADR 0005 (hierarquia genérica) e ADR 0007
   (equipes e avaliação). O §2.1 foi reescrito pelo ADR 0014.
+- **Emenda (#610, 2026-12-12):** o critério de entrada é **ter feito a Academia, sem exigir
+  aprovação**, qualquer que seja o ano ou o número de vezes (antes: "concluiu"). Vale no primeiro
+  momento e pode ser revisto.
 
 ## Contexto
 
 Na segunda reunião com o stakeholder, ficou definido:
 
 1. **O link de cadastro será divulgado nos grupos da Academia e vai vazar.** Mesmo assim,
-   só deve ter acesso quem concluiu a Academia. Quem não concluiu fica numa lista de espera.
+   só deve ter acesso quem fez a Academia. Quem não está na lista fica numa lista de espera.
 2. **Ao entrar, cada pessoa é direcionada a uma "casa" de formação.** São trilhas como
    porta-vozes, coordenação de equipe, produção intelectual e produção de conteúdo. A
    instância piloto tem **quatro** casas. A pessoa escolhe a casa se já sabe o que quer
@@ -36,6 +39,9 @@ access_allowlist(id, email_hmac, source, added_by, added_at)
   source: 'form' | 'academy' | 'manual'
 profiles.access_status: 'pending' | 'active' | 'waitlisted' | 'blocked'
 ```
+
+- **Quem entra na lista importada (#610):** todo mundo que fez a Academia, aprovado ou não, de
+  qualquer ano. Quem monta a planilha não filtra por aprovação, ano nem número de vezes.
 
 - **A lista guarda só o HMAC do e-mail normalizado** (minúsculas e sem espaços, com a mesma
   chave HMAC e o domínio `em` do ADR 0003). Não guarda o nome nem o e-mail em claro: a planilha de origem fica

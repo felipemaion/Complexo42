@@ -149,3 +149,22 @@
     }
   }
 }
+
+@layer components {
+  /* Tabela larga (#595): faixa dourada na borda onde ainda há coluna escondida. São quatro camadas de
+     fundo: as sombras ficam presas à caixa (scroll) e as capas, da cor da superfície, andam com o conteúdo
+     (local) e tapam a sombra quando a rolagem chega àquela ponta, ou quando tudo cabe. O navegador atualiza
+     sozinho na rolagem e no redimensionamento: sem JavaScript, sem mudar o layout e sem animação. */
+  .table-scroll {
+    --edge: color-mix(in srgb, var(--c-primary) 40%, transparent);
+    background-image:
+      linear-gradient(to right, var(--c-surface) 50%, transparent),
+      linear-gradient(to left, var(--c-surface) 50%, transparent),
+      linear-gradient(to right, var(--c-primary) 0 3px, var(--edge) 3px, transparent),
+      linear-gradient(to left, var(--c-primary) 0 3px, var(--edge) 3px, transparent);
+    background-position: left, right, left, right;
+    background-size: 4rem 100%, 4rem 100%, 2rem 100%, 2rem 100%;
+    background-repeat: no-repeat;
+    background-attachment: local, local, scroll, scroll;
+  }
+}
