@@ -349,6 +349,8 @@ test("a coordenação nacional cria, inicia, fecha e reabre um ciclo; tudo fica 
   await expect(planned).toContainText("Início previsto em 10/03/2027.");
   await expect(planned).toContainText("de 03/03/2027 a 17/03/2027");
   const cycle = await planned.getAttribute("data-cycle");
+  // O resumo no topo leva a cada bloco.
+  await expect(page.getByTestId("cycles-summary")).toContainText(/Próximo: ciclo \d+/);
 
   // As datas mudam: tirar o início deixa o ciclo sem calendário.
   await planned.getByLabel("Início previsto").fill("");
@@ -369,6 +371,10 @@ test("a coordenação nacional cria, inicia, fecha e reabre um ciclo; tudo fica 
   await expect(done).toHaveText("Ciclo fechado. As equipes continuam como estão.");
   await expect(page.getByTestId("cycle-closed")).toHaveAttribute("data-cycle", cycle!);
 
+  // Cancelar fecha a explicação sem mudar nada; depois, reabrir de verdade.
+  await page.getByTestId("cycle-closed").getByText("Reabrir ciclo", { exact: true }).click();
+  await page.getByTestId("cycle-closed").getByRole("button", { name: "Cancelar" }).click();
+  await expect(page.getByTestId("cycle-closed").getByRole("button", { name: /^Sim, reabrir o ciclo \d+$/ })).toBeHidden();
   await page.getByTestId("cycle-closed").getByText("Reabrir ciclo", { exact: true }).click();
   await page.getByTestId("cycle-closed").getByRole("button", { name: /^Sim, reabrir o ciclo \d+$/ }).click();
   await expect(done).toHaveText("Ciclo reaberto.");
