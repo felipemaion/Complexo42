@@ -8,6 +8,11 @@
 - **Emenda (#526, 2026-12-11):** não há ciclo. O porta-voz é da equipe até ser trocado ou sair, e
   é da casa que cumpre o papel (ADR 0011, item 7). Onde este texto fala em "ciclo", leia "o período
   do porta-voz" (`granted_at` a `revoked_at`).
+- **Emenda (#607, 2026-12-12):** a incubadora passa a ter **ciclos** (ADR 0016, itens 7 a 11), abertos e
+  fechados pela coordenação nacional; a troca de equipe acontece na janela de cada ciclo, por pedido do
+  membro ou pela coordenação. Esses ciclos são da incubadora, não da equipe nem do porta-voz: as equipes
+  continuam **sem duração própria** (fechar um ciclo não encerra equipe), e o porta-voz continua sem ciclo
+  (emenda da #526).
 
 ## Contexto
 

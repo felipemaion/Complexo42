@@ -412,9 +412,20 @@ erDiagram
         timestamptz archived_at
         uuid archived_by FK
     }
-    house_transfer_window {
+    cycles {
+        uuid id PK
+        int number "único"
+        text status "planned, running ou closed"
+        date planned_start "opcional"
+        date planned_end "opcional"
+        timestamptz started_at
+        timestamptz closed_at
+        uuid created_by FK
+    }
+    cycle_windows {
         boolean singleton PK "uma linha só"
-        boolean is_open "aberta ou fechada, sem datas"
+        text registration_mode "auto, open ou closed"
+        text swap_mode "auto, open ou closed"
         timestamptz changed_at
         uuid changed_by FK
     }
