@@ -13,7 +13,7 @@ Na prática, isso vira quatro camadas:
 
 ### Decisões que materializam isso
 
-- **ADR 0003:** nome, WhatsApp e redes ficam **cifrados** (AES-256-GCM), com a chave fora do
+- **ADR 0003:** nome, WhatsApp, redes e mensagens ficam **cifrados** (AES-256-GCM), com a chave fora do
   banco. Um dump do banco não identifica ninguém.
 - **ADR 0002:** cada monitor e gestor vê só o seu escopo (equipe, UF, nacional), com
   ver contato auditado.

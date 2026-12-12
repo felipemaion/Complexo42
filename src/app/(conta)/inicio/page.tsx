@@ -9,6 +9,7 @@ import { readMyTasks, readMyTeams, teamDigest } from "@/modules/team-work";
 import { log } from "@/server/log";
 import { firstName, loadOwnProfile, needsFullNameNotice, SocialLinkList } from "@/modules/profiles";
 import { PROFILE_PATH } from "@/server/auth/routes";
+import { countUnreadMessages, type MessagesClient } from "@/modules/messages/server/messages";
 import { requireUserClient } from "@/server/auth/session";
 import { buttonClass, cardClass, noticeClass, PageShell } from "@/modules/ui";
 import { readMyTeamSwap } from "@/modules/teams";
@@ -47,7 +48,8 @@ export default async function SignedInHome({ searchParams }: Props) {
     : [{ items: [], windowOpen: false }, null, null, null, null];
   const swap = mySwap?.ok ? mySwap.swap : null;
   const swapNote = swap?.request?.status === "pending" ? "pending" : swap?.windowOpen && swap.team ? "open" : null;
-  const newsFeed = buildNewsFeed({ ...newsParts, national: myActivities && myActivities.filter(isNationalPending), teamSwap: swapNote });
+  const unreadMessages = instance.messages.enabled ? await countUnreadMessages(client as unknown as MessagesClient) : 0;
+  const newsFeed = buildNewsFeed({ ...newsParts, unreadMessages, national: myActivities && myActivities.filter(isNationalPending), teamSwap: swapNote });
   // Sem a leitura das tarefas ou das equipes, o bloco avisa a falha em vez de dizer que não há equipe.
   const teams = myTasks && myTeams ? teamDigest(myTeams, myTasks) : null;
   const houseCard = houseClient && await readOwnHouseCard(houseClient, user.id, { crypto: deps.crypto, questionnaire: deps.questionnaire, houseIds: instance.houses.map((house) => house.id) });

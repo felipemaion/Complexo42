@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useEffect, useRef, useState } from "react";
 import { isScopeScreenPath } from "../domain/coordination-screens";
 import { pageTrail } from "../domain/parent-path";
 import { activeTab, type Tab, type TabKey } from "../domain/tabs";
@@ -9,6 +10,14 @@ import { activeTab, type Tab, type TabKey } from "../domain/tabs";
 type Props = {
   readonly tabs: readonly Tab[];
   readonly labels: { readonly nav: string; readonly tabs: Readonly<Record<TabKey, string>> };
+  /** Contador de uma aba: o número de agora e o que o leitor de tela ouve depois dele. */
+  readonly counter?: {
+    readonly tab: TabKey;
+    readonly count: number;
+    readonly one: string;
+    readonly many: string;
+    readonly load: () => Promise<number>;
+  };
 };
 
 const tabClass = "inline-flex min-h-11 items-center border-b-[3px] px-2 pt-2 pb-1.5 font-semibold whitespace-nowrap no-underline hover:text-ink";
@@ -17,8 +26,9 @@ const tabClass = "inline-flex min-h-11 items-center border-b-[3px] px-2 pt-2 pb-
  * Abas fixas do cabeçalho (#540): sempre à vista, também no celular, onde quebram linha (sem menu
  * sanfona nem hambúrguer). A aba atual vai pela cor, pelo traço e por `aria-current`.
  */
-export function AccountNav({ tabs, labels }: Props) {
+export function AccountNav({ tabs, labels, counter }: Props) {
   const pathname = usePathname();
+  const count = useTabCount(counter, pathname);
   const current = activeTab(pathname);
   return (
     <nav aria-label={labels.nav} className="order-last -mb-3 basis-full">
@@ -34,6 +44,16 @@ export function AccountNav({ tabs, labels }: Props) {
                 data-testid={`tab-${tab.key}`}
               >
                 {labels.tabs[tab.key]}
+                {counter?.tab === tab.key && count > 0 && (
+                  <>
+                    {/* O nome acessível é o texto visível e mais o que o número é (WCAG 2.5.3). */}
+                    {" "}
+                    <span className="ms-1 rounded-full bg-primary px-2 text-sm text-on-primary" data-testid={`tab-${tab.key}-count`}>
+                      {count > 99 ? "99+" : count}
+                    </span>
+                    <span className="sr-only"> {count === 1 ? counter.one : counter.many}</span>
+                  </>
+                )}
               </Link>
             </li>
           );
@@ -41,6 +61,36 @@ export function AccountNav({ tabs, labels }: Props) {
       </ul>
     </nav>
   );
+}
+
+/**
+ * O número acompanha a navegação (ADR 0023: sem tempo real nem consulta periódica). A moldura não é refeita ao trocar de
+ * página, então quem refaz a conta é a aba: uma leitura por troca, e a do carregamento vem pronta do servidor.
+ */
+function useTabCount(counter: Props["counter"], pathname: string): number {
+  const [loaded, setLoaded] = useState<number | null>(null);
+  const first = useRef(true);
+  const load = counter?.load;
+  useEffect(() => {
+    if (first.current) {
+      first.current = false;
+      return;
+    }
+    let current = true;
+    void load?.().then((value) => {
+      if (current) setLoaded(value);
+    });
+    return () => {
+      current = false;
+    };
+  }, [pathname, load]);
+  // A moldura refeita (depois de uma ação) traz um número novo: ele vale mais que o último lido aqui.
+  const [seen, setSeen] = useState(counter?.count);
+  if (seen !== counter?.count) {
+    setSeen(counter?.count);
+    setLoaded(null);
+  }
+  return loaded ?? counter?.count ?? 0;
 }
 
 type TrailProps = {

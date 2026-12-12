@@ -70,3 +70,13 @@ describe("visibleTabs", () => {
     });
   });
 });
+
+describe("aba Mensagens (ADR 0023)", () => {
+  it("só com as mensagens ligadas, depois de Tarefas", () => {
+    expect(visibleTabs({ hasCoordination: true, hasMessages: true }).map((tab) => tab.key)).toEqual(["home", "tasks", "messages", "house", "coordination", "account"]);
+    expect(visibleTabs({ hasCoordination: false }).map((tab) => tab.key)).not.toContain("messages");
+  });
+  it("marca a aba nas telas de mensagem", () => {
+    for (const path of ["/mensagens", "/mensagens/nova", "/mensagens/abc"]) expect(activeTab(path)).toBe("messages");
+  });
+});

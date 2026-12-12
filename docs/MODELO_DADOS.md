@@ -354,7 +354,7 @@ Texto livre que a própria pessoa escreve pelo botão do fim de toda tela logada
 - **Retenção:** prazo ainda não definido (#604).
 
 ### Mensagens diretas (ADR 0023)
-Texto entre duas pessoas, apagado 180 dias depois do envio. O banco existe, desligado (`app.messages_enabled()`) até as telas e o termo. Regras e telas em
+Texto entre duas pessoas, apagado 180 dias depois do envio. Ligado por `app.messages_enabled()` e `messages.enabled`; as telas leem a outra pessoa por `message_peer` e `blocked_members` (só nome e casa). Regras e telas em
 [`adr/0023-mensagens-diretas.md`](adr/0023-mensagens-diretas.md).
 
 | Tabela | Campos | Quem lê |

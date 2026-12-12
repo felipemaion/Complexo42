@@ -88,7 +88,7 @@ begin
     'blocks', (select jsonb_agg(to_jsonb(b)) from public.message_blocks as b),
     'inbox', (select jsonb_agg(to_jsonb(i) - 'conversation_id' order by i.peer_id) from public.inbox() as i),
     'unread', public.unread_messages(),
-    'search', (select jsonb_agg(r.id order by r.id) from public.message_recipients(issued, signature) as r),
+    'search', (select jsonb_agg(r ->> 0 order by r ->> 0) from jsonb_array_elements(public.message_recipients(issued, signature)) as r),
     'export', public.export_own_data(),
     'queue', pg_temp.queue(),
     'queue_count', (select count(*) from public.problem_reports),

@@ -63,3 +63,12 @@ describe("safeNewsLink", () => {
     expect(safeNewsLink(value)).toBeNull();
   });
 });
+
+describe("aviso de mensagens não lidas (ADR 0023)", () => {
+  const base = { national: [], teamSwap: null, windowOpen: false, items: [] };
+  it("entra com o número e some quando zera", () => {
+    expect(buildNewsFeed({ ...base, unreadMessages: 3 })).toEqual([{ kind: "messages", count: 3 }]);
+    expect(buildNewsFeed({ ...base, unreadMessages: 0 })).toEqual([]);
+    expect(buildNewsFeed(base)).toEqual([]);
+  });
+});
