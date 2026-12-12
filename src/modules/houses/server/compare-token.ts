@@ -1,5 +1,5 @@
-// Token das respostas da comparação de casas (#240): as respostas não são guardadas (ADR 0014); o servidor as sela, ao pontuar o
-// questionário, num valor cifrado para a pessoa (AAD com o id dela) que o navegador só carrega. A comparação o abre no servidor.
+// Token das respostas da comparação de casas (#240): o navegador não manda respostas; o servidor as sela, ao pontuar o questionário
+// ou ao ler as guardadas (ADR 0014), num valor cifrado para a pessoa (AAD com o id dela) que o navegador só carrega. A comparação o abre no servidor.
 import "server-only";
 import { z } from "zod";
 import { answerValues, type Answers } from "@/modules/questionnaire";

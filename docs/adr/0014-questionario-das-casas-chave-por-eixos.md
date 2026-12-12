@@ -1,7 +1,8 @@
 # ADR 0014: Questionário das casas por eixos, totem e fila de análise
 
 - **Status:** Aceito em 2026-11-27, aprovado pelo gestor (R4). Cria dois dados novos (o totem
-  e, só no caso inconclusivo, as respostas), ambos **cifrados** (ADR 0003), e uma delegação de
+  e as respostas: no início só no caso inconclusivo, desde a #256 a última
+  resposta válida de cada pessoa), ambos **cifrados** (ADR 0003), e uma delegação de
   acesso. Os itens marcados com [?] dependem do stakeholder.
 - **Data:** 2026-11-26 (proposto); 2026-11-27 (aceito)
 - **Substitui:** o formato e a pontuação do ADR 0008 §2.1 (quatro eixos de temperamento).
@@ -131,8 +132,8 @@ coordenação nacional, a qualquer momento, ou pela própria pessoa na janela de
 - O servidor abre um **pedido de análise** para a coordenação nacional, com os eixos empatados
   e as **respostas completas**. Há dois tipos: `full` (resultado inconclusivo: a coordenação decide
   casa e totem) e `totem` (a casa já saiu e foi gravada, com o totem nulo; a coordenação decide só o
-  totem, e a casa da resolução tem de ser a do resultado). São os **únicos** casos em que as respostas
-  são guardadas; com resultado conclusivo guarda-se só a casa e o totem. A pessoa vê a casa
+  totem, e a casa da resolução tem de ser a do resultado). O pedido leva uma **cópia própria** das
+  respostas, que a coordenação lê; a última resposta guardada no resultado (§1, #256) ela não lê. A pessoa vê a casa
   normalmente, e o totem pendente não aparece para ela. Os limites são por tipo: o pedido de totem
   renova depois de 10 segundos e o completo depois de 1 hora (a casa já é conclusiva; um tipo não segura o
   outro). O prazo de 30 dias conta da **primeira abertura** (`opened_at`): renovar não estende a guarda das
@@ -145,7 +146,7 @@ coordenação nacional, a qualquer momento, ou pela própria pessoa na janela de
   que faltam (calculados no servidor a partir da abertura do pedido). Termo não reconhecido pelo banco
   vira "leia o termo de novo". Só o pedido de análise tem limite: o resultado conclusivo nunca esbarra nele.
 - A tela diz que a coordenação nacional vai analisar e deixa a pessoa **escolher a casa direto**.
-- As respostas ficam guardadas **só enquanto o pedido está aberto** e são apagadas quando:
+- A cópia das respostas no pedido fica **só enquanto ele está aberto** e é apagada quando:
   a coordenação nacional resolve (e define casa e totem); a pessoa aceita uma casa (só no pedido `full`); ela refaz o
   questionário com resultado conclusivo; ela é bloqueada ou suspensa; ou passam **30 dias** (o
   prazo). Depois do prazo as respostas deixam de ser lidas na hora (a política de leitura
@@ -157,14 +158,15 @@ coordenação nacional, a qualquer momento, ou pela própria pessoa na janela de
   escopo dele. Sempre só pedido de **pessoa ativa** e nunca o **próprio**.
 - Abrir e resolver o pedido geram `house_analysis_requested` e `house_analysis_resolved` no
   `audit_log`, sem as respostas.
-- O termo do questionário precisa dizer isso: as respostas vão ao servidor para o cálculo e só
-  são guardadas se o resultado não for conclusivo [?] (texto jurídico).
+- O termo do questionário precisa dizer que as respostas vão ao servidor para o cálculo e que a
+  última resposta válida fica guardada cifrada (#256) [?] (texto jurídico).
 
 ### 4. Quem lê o quê
 
 | Dado | Quem lê |
 |---|---|
 | Casa sugerida e notas dos eixos (`questionnaire_results`) | A própria pessoa, a coordenação nacional e quem ela delegou (abaixo) |
+| **Última resposta válida** (`questionnaire_results.answers_enc`, #256) | Ninguém pela API (coluna sem leitura). Só o servidor, para a própria pessoa: troca de casa e "Baixar meus dados" |
 | **Medalha do totem** (só o código do totem, decifrado pelo servidor) | **Todo membro logado** (revisão de 2026-11-28, #303) |
 | Pedido de análise e respostas (`house_analysis_requests`) | A própria pessoa, a coordenação nacional e quem ela delegou |
 | Eventos `house_analysis_requested/resolved` do `audit_log` | A coordenação nacional e quem ela delegou sobre aquela pessoa (o gestor territorial comum **não**, nem pelo alvo) |
@@ -214,9 +216,12 @@ O totem, as notas dos eixos e as respostas são dado pessoal e ficam **cifrados*
 - `questionnaire_results.totem_enc`, AAD `questionnaire_results.totem_enc.<profile_id>` (nulo enquanto o totem está pendente);
 - `questionnaire_results.scores_enc` (JSON das quatro notas, -100..100), AAD
   `questionnaire_results.scores_enc.<profile_id>`; nulo só em resultado antigo, de antes da escala;
+- `questionnaire_results.answers_enc` (a última resposta válida, #256), AAD
+  `questionnaire_results.answers_enc.<profile_id>`; um novo resultado a substitui, um decidido pela
+  coordenação a apaga;
 - `house_analysis_requests.answers_enc` (JSON das respostas), AAD
   `house_analysis_requests.answers_enc.<profile_id>` (a linha é a da pessoa: só um pedido aberto
-  por pessoa, e as respostas só existem com ele aberto).
+  por pessoa, e essa cópia só existe com ele aberto).
 Quem cifra e decifra é o **servidor do app** (`src/server/crypto`); o banco só guarda o valor e
 confere o formato. A assinatura do resultado (§1) cobre o valor cifrado, e é ela que garante que
 as respostas são as completas e válidas (o banco não as decifra, então não as valida). A
@@ -224,7 +229,20 @@ coordenação lê pelo servidor, que consulta com o JWT dela (a RLS decide quem 
 banco nunca recebe nem devolve o valor em claro, o log do Postgres e o `pg_stat_statements` não
 expõem esses dados; ficam as chaves (`FIELD_ENCRYPTION_KEY`, `QUESTIONNAIRE_SIGNING_KEY`) e o
 backup cifrado como único ponto de cuidado. A exclusão da conta apaga tudo em cascata. "Baixar
-meus dados" decifra e entrega o totem, as notas dos eixos e as respostas (formato 8).
+meus dados" decifra e entrega o totem, as notas dos eixos e as respostas.
+
+## Limites
+
+> Proposta (#395), **a aprovar pelo gestor**. O código de hoje já a cumpre, e duas guardas a fixam:
+> `tests/questionnaire-result-privacy.test.ts` (quem lê ou importa o resultado no `src`) e
+> `supabase/tests/questionnaire_readers.test.sql` (funções, políticas e visões do banco que o tocam).
+> Um leitor novo só passa se entrar na lista.
+
+O resultado é **só uma sugestão de casa**, sem pretensão científica; a pessoa pode escolher outra. Ele
+**nunca** entra em avaliação, liberação de acesso, montagem de equipe, bloqueio nem ranking. O que
+libera o acesso é ter uma casa aceita, escolhida direto ou pela sugestão (ADR 0017), e não as
+respostas nem as notas. Os usos são os deste ADR: sugerir e comparar casas, a medalha do totem, as
+telas da coordenação (§4) e "Baixar meus dados".
 
 ## Alternativas consideradas
 
@@ -236,9 +254,11 @@ meus dados" decifra e entrega o totem, as notas dos eixos e as respostas (format
 - **Decifrar no banco (pgcrypto, chave no banco):** poria a chave de dados no Postgres; o ADR 0003
   a mantém só no servidor do app.
 - **Guardar as notas dos eixos cifradas junto do resultado** (decisão do gestor): é o que permite
-  o gráfico sem guardar as respostas. As notas são dado pessoal e seguem o ADR 0003 (§5).
-- **Guardar sempre as respostas:** formaria um perfil psicológico sem necessidade. Só o caso
-  inconclusivo precisa delas.
+  o gráfico sem ler as respostas. As notas são dado pessoal e seguem o ADR 0003 (§5).
+- **Guardar sempre as respostas** (recusada em 27/11: formaria um perfil psicológico sem necessidade;
+  **revista na #256**, decisão do gestor): a troca de casa (#268) precisa delas para mostrar, pergunta a
+  pergunta, o que se espera na casa nova. Fica só a última, cifrada, sem leitura pela API nem pela
+  coordenação (§4).
 - **Atribuir a casa por sorteio ou pelo polo "padrão" em empate:** esconderia uma decisão que é
   da coordenação.
 - **Pontuar no navegador** (primeira versão): entrega a chave real ao cliente e deixa o
@@ -264,7 +284,8 @@ perfil dela com o **perfil médio dos membros da casa** e **o que se espera nest
   membros" e a zona da casa. Os ids dos membros só existem na resposta ao servidor do app. A função devolve no máximo 5000
   linhas por chamada (a média de uma casa maior é de uma amostra estável). Chamadas simultâneas da mesma casa dividem uma
   consulta só, e uma falha do banco fica guardada por 10 s.
-- **Sem oráculo da chave:** as respostas NÃO são guardadas, então a comparação não as recebe do navegador. Ao pontuar, o servidor
+- **Sem oráculo da chave:** a comparação não recebe respostas do navegador. Ao pontuar (ou, na troca de casa, ao ler as guardadas),
+  o servidor
   sela as respostas num **token cifrado para a pessoa** (AAD `compare_tokens.answers.<id>`, vale 30 min) e o navegador só o
   carrega; `compareHouseAction` aceita só `{ casa, token }` (campo a mais é recusado) e abre o token no servidor. Ninguém varre a
   chave com respostas fabricadas, e o limite é de 30 comparações por pessoa a cada 10 minutos. O log só traz a contagem de linhas
@@ -276,9 +297,7 @@ perfil dela com o **perfil médio dos membros da casa** e **o que se espera nest
 - (+) A regra é um dado do config: trocar a chave não muda o código.
 - (+) O navegador não vê a chave nem impõe resultado; o difícil tem fila, prazo e auditoria.
 - (−) Uma chave de assinatura a mais para guardar e instalar nos dois lados (app e banco).
-- (−) Quando há empate sem desempate, depende de a coordenação nacional (ou de um delegado) resolver os pedidos. A
-  tela da fila ainda não existe (acompanha em issue própria); hoje a resolução é a função
-  `resolve_house_analysis`.
+- (−) Os pedidos de análise antigos dependem de a coordenação nacional (ou um delegado) resolvê-los na fila.
 - (−) O termo do questionário precisa de revisão para cobrir o envio das respostas.
 - (−) Ler totem ou pedido exige passar pelo servidor (não há leitura direta útil no banco). A
   rotação de chaves (ADR 0003 §5) precisa recifrar também `totem_enc` e `answers_enc`.
@@ -309,6 +328,6 @@ totens. O Felipe decidiu que a medalha do totem é **vista por todos os membros*
 - **Troca aceita:** como a função é chamável pela API, um membro ativo pode obter o totem **cifrado** dos
   outros por fora do app. É aceitável porque o totem é visível a todos os membros por decisão de 28/11 e o
   texto cifrado não se decifra sem a chave do servidor (ADR 0003). Notas, respostas e o pedido de análise não
-  passam por essa função. A exibição nos cartões de outros membros entra com o perfil público (#305); por ora
-  a medalha aparece na página da própria pessoa.
+  passam por essa função. A medalha aparece na página inicial da pessoa e no
+  perfil público (#305).
 - O termo e `docs/LGPD_E_SEGURANCA.md` mudam junto: o totem passa a ser visível aos membros.
