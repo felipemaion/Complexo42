@@ -4,7 +4,7 @@ import { listPortfolio, maxPortfolioItems, PORTFOLIO_FIELDS, type PortfolioClien
 import { PortfolioForm } from "@/modules/portfolio/components/portfolio-form";
 import { PortfolioList } from "@/modules/portfolio/components/portfolio-list";
 import { requireUserClient } from "@/server/auth/session";
-import { buttonClass, cardClass, noticeClass, PageShell } from "@/modules/ui";
+import { buttonClass, noticeClass, PageShell } from "@/modules/ui";
 import { addPortfolioItemAction, removePortfolioItemAction } from "./actions";
 
 export const metadata: Metadata = { title: instance.portfolio.title };
@@ -42,17 +42,15 @@ export default async function PortfolioPage({ searchParams }: { searchParams: Pr
           )}
         </PortfolioList>
       )}
-      {items !== null &&
-        (items.length >= maxPortfolioItems ? (
-          <p className="text-lg">{text.full}</p>
-        ) : (
-          <section className={cardClass()} aria-labelledby="portfolio-novo">
-            <h2 id="portfolio-novo" className="text-2xl font-bold">
-              {text.newTitle}
-            </h2>
-            <PortfolioForm action={addPortfolioItemAction} text={text} />
-          </section>
-        ))}
+      {items !== null && (
+        <PortfolioForm
+          // Depois de remover, o aviso do último acréscimo não vale mais.
+          key={typeof feito === "string" ? feito : "novo"}
+          action={addPortfolioItemAction}
+          text={text}
+          full={items.length >= maxPortfolioItems}
+        />
+      )}
     </PageShell>
   );
 }

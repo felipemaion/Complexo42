@@ -26,7 +26,7 @@ export function PortfolioList({ items, text, children }: Props) {
             />
           )}
           {item.view ? (
-            <a href={item.view.href} target="_blank" rel="noopener noreferrer" className={`${textLinkClass()} break-all`}>
+            <a href={item.view.href} target="_blank" rel="noopener noreferrer" className={`${textLinkClass()} self-start break-all`}>
               {item.view.text}
               <span className="sr-only"> ({text.newTab})</span>
             </a>
