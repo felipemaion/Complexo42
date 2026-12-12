@@ -647,6 +647,8 @@ export const instanceConfigSchema = z.strictObject({
     send: text,
     sending: text,
     done: text,
+    again: text,
+    rateLimitedIn: text,
     errors: z.strictObject({ invalid: text, rate_limited: text, failed: text }),
     queue: z.strictObject({
       link: text,

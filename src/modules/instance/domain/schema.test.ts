@@ -272,7 +272,7 @@ const valid = {
     },
   },
   problemReport: {
-    button: "t", label: "t", hint: "t", send: "t", sending: "t", done: "t", errors: { invalid: "t", rate_limited: "t", failed: "t" },
+    button: "t", label: "t", hint: "t", send: "t", sending: "t", done: "t", again: "t", rateLimitedIn: "t", errors: { invalid: "t", rate_limited: "t", failed: "t" },
     queue: { link: "t", title: "t", intro: "t", empty: "t", screenLabel: "t", statusNew: "t", statusHandled: "t", markHandled: "t", markNew: "t", handledNotice: "t", reopenedNotice: "t", updateFailed: "t", noName: "t" },
   },
   questionnaireCoordination: {

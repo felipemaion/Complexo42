@@ -96,9 +96,27 @@ test.describe("relatos de problema com o Supabase local", () => {
     await report.getByRole("button", { name: "Enviar" }).focus();
     await page.keyboard.press("Enter");
     await expect(report.getByRole("status")).toHaveText("Recebemos o seu relato. Obrigado!");
+    // Enviado: o formulário fecha; fica a confirmação e "Relatar outro problema".
+    await expect(report.getByLabel("O que aconteceu?")).toHaveCount(0);
     await expectUsable(page, "2-enviado");
-    const [saved] = await (await admin(`/rest/v1/problem_reports?reporter_id=eq.${person.id}&select=route,message,status`)).json();
+    const [saved] = await (await admin(`/rest/v1/problem_reports?reporter_id=eq.${person.id}&select=route,message,status&order=created_at`)).json();
     expect(saved).toEqual({ route: "/conta", message, status: "new" });
+
+    // Mais 4 na hora; o 6º bate no limite e a tela diz quando tentar de novo.
+    const sendAnother = async (text: string) => {
+      await report.getByRole("button", { name: "Relatar outro problema" }).click();
+      await expect(report.getByLabel("O que aconteceu?")).toBeFocused();
+      await report.getByLabel("O que aconteceu?").fill(text);
+      await report.getByRole("button", { name: "Enviar" }).click();
+    };
+    for (let i = 2; i <= 5; i++) {
+      await sendAnother(`Outro problema ${i}`);
+      await expect(report.getByRole("status")).toBeVisible();
+    }
+    await sendAnother("O sexto");
+    await expect(report.getByRole("alert")).toHaveText(/Tente de novo em (59|60) min\./);
+    await expect(report.getByLabel("O que aconteceu?")).toHaveValue("O sexto");
+    await expectUsable(page, "5-limite");
 
     // Quem não é tech_admin não vê o link nem abre a fila.
     await expect(page.getByRole("link", { name: "Abrir a fila" })).toHaveCount(0);
@@ -119,7 +137,7 @@ test.describe("relatos de problema com o Supabase local", () => {
     await expect(triage.getByRole("status")).toHaveText("Relato marcado como tratado.");
     await expect(card).toContainText("Tratado");
     await expectUsable(triage, "4-tratado");
-    const [handled] = await (await admin(`/rest/v1/problem_reports?reporter_id=eq.${person.id}&select=status,handled_by`)).json();
+    const [handled] = await (await admin(`/rest/v1/problem_reports?reporter_id=eq.${person.id}&message=eq.${encodeURIComponent(message)}&select=status,handled_by`)).json();
     expect(handled).toEqual({ status: "handled", handled_by: tech.id });
   });
 });

@@ -717,9 +717,11 @@ export const instance = parseInstanceConfig({
     send: "Enviar",
     sending: "Enviando…",
     done: "Recebemos o seu relato. Obrigado!",
+    again: "Relatar outro problema",
+    rateLimitedIn: "Você já enviou 5 relatos na última hora. Tente de novo em {min} min.",
     errors: {
       invalid: "Escreva o que aconteceu, com até 1000 caracteres.",
-      rate_limited: "Você já enviou muitos relatos na última hora. Tente de novo mais tarde.",
+      rate_limited: "Você já enviou muitos relatos na última hora. Tente de novo em até 60 min.",
       failed: "Não foi possível enviar agora. Tente de novo.",
     },
     queue: {
