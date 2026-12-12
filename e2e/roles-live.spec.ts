@@ -152,7 +152,7 @@ test.describe("papéis com o Supabase local", () => {
     await expect(section).toContainText("Incubadora ABC");
 
     await section.getByLabel("E-mail de login da pessoa").fill(person.email);
-    await section.getByLabel("Casa").selectOption("atenas");
+    await section.locator(`select[name="casa"]`).selectOption("atenas");
     await section.getByRole("button", { name: "Nomear líder de casa" }).click();
     await expect(page.getByTestId("house-leader-done")).toBeVisible();
     const leaders = async () =>

@@ -47,9 +47,9 @@ function SlotLine({ label, slot, holderName, house, none, noCandidate, offRule }
     <div className="flex flex-col gap-1" data-testid="role-slot">
       <p className="text-lg">
         <span className="font-semibold">{label}:</span>{" "}
-        {slot.holder ? holderName : <span className="text-ink-muted">{(slot.candidates ? none : noCandidate).replace("{house}", house)}</span>}
+        {slot.holder ? holderName : <span className="text-ink-muted">{(slot.candidates ? none : noCandidate).replaceAll("{house}", house)}</span>}
       </p>
-      {slot.offRule && <p className={noticeClass("info")}>{offRule.replace("{house}", house)}</p>}
+      {slot.offRule && <p className={noticeClass("info")}>{offRule.replaceAll("{house}", house)}</p>}
     </div>
   );
 }
@@ -116,7 +116,7 @@ export default async function TeamPage({
             house={leadHouse}
             none={text.detail.leadNone}
             noCandidate={text.detail.leadNoCandidate}
-            offRule={text.detail.offRule}
+            offRule={text.detail.offRuleLead}
           />
           <SlotLine
             label={text.detail.roleLabels.spokesperson}
@@ -125,8 +125,12 @@ export default async function TeamPage({
             house={spokespersonHouse}
             none={text.detail.spokespersonNone}
             noCandidate={text.detail.spokespersonNoCandidate}
-            offRule={text.detail.offRule}
+            offRule={text.detail.offRuleSpokesperson}
           />
+          <p className="text-base text-ink-muted" data-testid="roles-hint">
+            {text.detail.rulesHint.replace("{leadHouse}", leadHouse).replace("{spokespersonHouse}", spokespersonHouse)}
+            {!canSetSpokesperson && ` ${text.detail.spokespersonByAbove}`}
+          </p>
         </section>
       )}
       <section aria-labelledby="team-members" className="flex flex-col gap-3">
@@ -143,6 +147,13 @@ export default async function TeamPage({
               const isSpokesperson = role?.teamRole === "spokesperson";
               const showLead = member.isLead || view === null || view.canBeLead(member.profileId);
               const showSpokesperson = canSetSpokesperson && (isSpokesperson || view.canBeSpokesperson(member.profileId));
+              // Com o cargo ocupado, o botão diz que passa o cargo (troca, não acrescenta).
+              const leadText = member.isLead ? text.detail.removeLead : view?.lead.holder ? text.detail.replaceLead : text.detail.makeLead;
+              const spokespersonText = isSpokesperson
+                ? text.detail.removeSpokesperson
+                : view?.spokesperson.holder
+                  ? text.detail.replaceSpokesperson
+                  : text.detail.makeSpokesperson;
               return (
                 <li key={member.profileId} className={`${cardClass()} min-w-0`} data-testid="team-member" data-person-id={member.profileId}>
                   <p className="text-lg font-bold break-words">
@@ -153,7 +164,10 @@ export default async function TeamPage({
                   </p>
                   {role && (
                     <p className="flex flex-wrap items-center gap-2 text-base" data-testid="member-role" data-role={role.teamRole}>
-                      <span className="font-semibold text-ink-muted">{text.detail.roleLabels[role.teamRole]}</span>
+                      <span className="font-semibold text-ink-muted">
+                        {text.detail.roleLabels[role.teamRole]}
+                        {role.houseRole && ` · ${houseNameForRole(role.houseRole, instance.houses) ?? ""}`}
+                      </span>
                       {!role.houseFits && (
                         <span className="rounded-full bg-soft px-2 text-base font-semibold" data-testid="off-rule">
                           {text.detail.offRuleBadge}
@@ -166,8 +180,8 @@ export default async function TeamPage({
                       <form action={setLeadAction}>
                         <input type="hidden" name="equipe" value={team.id} />
                         <input type="hidden" name="pessoa" value={member.isLead ? "" : member.profileId} />
-                        <button type="submit" className={buttonClass("secondary", "md")} aria-label={`${member.isLead ? text.detail.removeLead : text.detail.makeLead}: ${name}`}>
-                          {member.isLead ? text.detail.removeLead : text.detail.makeLead}
+                        <button type="submit" className={buttonClass("secondary", "md")} aria-label={`${leadText}: ${name}`}>
+                          {leadText}
                         </button>
                       </form>
                     )}
@@ -178,9 +192,9 @@ export default async function TeamPage({
                         <button
                           type="submit"
                           className={buttonClass("secondary", "md")}
-                          aria-label={`${isSpokesperson ? text.detail.removeSpokesperson : text.detail.makeSpokesperson}: ${name}`}
+                          aria-label={`${spokespersonText}: ${name}`}
                         >
-                          {isSpokesperson ? text.detail.removeSpokesperson : text.detail.makeSpokesperson}
+                          {spokespersonText}
                         </button>
                       </form>
                     )}

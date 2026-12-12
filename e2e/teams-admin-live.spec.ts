@@ -165,8 +165,9 @@ test("a gestora cria a equipe, adiciona pessoas marcadas na busca, nomeia pela c
   // Papéis pela casa (#526): só quem é de Esparta pode ser coordenador, só quem é de Atenas pode ser porta-voz.
   const roleOf = (id: string) => member(page, id).getByTestId("member-role");
   await expect(page.getByTestId("team-roles")).toContainText("Sem coordenador. Escolha alguém de Esparta");
-  await expect(member(page, caio.id).getByRole("button", { name: /^Tornar coordenador/ })).toHaveCount(0);
-  await expect(member(page, ana.id).getByRole("button", { name: /^Tornar porta-voz/ })).toHaveCount(0);
+  await expect(roleOf(caio.id)).toContainText("Militante · Atenas");
+  await expect(member(page, caio.id).getByRole("button", { name: /^(Tornar coordenador|Passar a coordenação)/ })).toHaveCount(0);
+  await expect(member(page, ana.id).getByRole("button", { name: /^(Tornar porta-voz|Passar o porta-voz)/ })).toHaveCount(0);
   await member(page, caio.id).getByRole("button", { name: /^Tornar porta-voz/ }).click();
   await expect(page.getByText("Porta-voz definido.")).toBeVisible();
   await expect(roleOf(caio.id)).toHaveAttribute("data-role", "spokesperson");
@@ -176,7 +177,7 @@ test("a gestora cria a equipe, adiciona pessoas marcadas na busca, nomeia pela c
   await member(page, ana.id).getByRole("button", { name: /^Tornar coordenador/ }).click();
   await expect(page.getByText("Coordenador definido.")).toBeVisible();
   await expect(roleOf(ana.id)).toHaveAttribute("data-role", "lead");
-  await member(page, beto.id).getByRole("button", { name: /^Tornar coordenador/ }).click();
+  await member(page, beto.id).getByRole("button", { name: /^Passar a coordenação/ }).click();
   await expect(roleOf(beto.id)).toHaveAttribute("data-role", "lead");
   await expect(roleOf(ana.id)).toHaveAttribute("data-role", "militant");
   await member(page, beto.id).getByRole("button", { name: /^Tirar o coordenador/ }).click();
@@ -193,8 +194,9 @@ test("a gestora cria a equipe, adiciona pessoas marcadas na busca, nomeia pela c
   expect(old.ok).toBe(true);
   await page.reload();
   await expect(member(page, caio.id).getByTestId("off-rule")).toBeVisible();
-  await expect(page.getByTestId("team-roles")).toContainText("Fora da regra da casa: este papel é de quem é de Esparta");
-  await member(page, ana.id).getByRole("button", { name: /^Tornar coordenador/ }).click();
+  await expect(page.getByTestId("team-roles")).toContainText("Fora da regra da casa: o coordenador deve ser de Esparta");
+  await expect(page.getByTestId("team-roles")).not.toContainText("{house}");
+  await member(page, ana.id).getByRole("button", { name: /^Passar a coordenação/ }).click();
   await expect(roleOf(ana.id)).toHaveAttribute("data-role", "lead");
   await expect(page.getByTestId("off-rule")).toHaveCount(0);
 
