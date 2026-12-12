@@ -5,7 +5,7 @@ create extension if not exists pgtap with schema extensions;
 
 select plan(49);
 
-truncate public.badge_images, public.profile_badges, public.badges, public.news, public.questionnaire_data_grants,
+truncate public.badge_images, public.profile_badges, public.badges, public.news_reads, public.news, public.questionnaire_data_grants,
   public.role_assignments, public.unit_members, public.contact_requests, public.team_swap_requests, public.house_members, public.team_tasks,
   public.team_missions, public.unit_coverage, public.activity_responses, public.activities, public.units;
 

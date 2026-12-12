@@ -28,7 +28,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 
-truncate public.badge_images, public.profile_badges, public.badges, public.news, public.questionnaire_data_grants, public.role_assignments, public.unit_members, public.contact_requests, public.team_swap_requests, public.house_members,
+truncate public.badge_images, public.profile_badges, public.badges, public.news_reads, public.news, public.questionnaire_data_grants, public.role_assignments, public.unit_members, public.contact_requests, public.team_swap_requests, public.house_members,
   public.team_tasks, public.team_missions, public.unit_coverage, public.activity_responses, public.activities, public.units;
 
 create function pg_temp.add_unit(p_type text, p_parent text, p_slug text, p_state char(2) default null) returns void language sql as $$
@@ -138,7 +138,8 @@ select s.person, 'termo-exemplo-1', h.house_key, 'questionnaire', 'undecided'
 from side as s join public.house_members as h on h.profile_id = s.person;
 insert into public.house_analysis_requests (profile_id, term_version, tied_axes, answers_enc, status)
 select person, 'termo-exemplo-1', array['house1'], enc, 'open' from side;
-insert into public.news (unit_id, title, body) select unit, 'Novidade', 'Texto' from side;
+insert into public.news (unit_id, title, body, expires_at) select unit, 'Novidade', 'Texto', now() + interval '14 days' from side;
+insert into public.news_reads (profile_id, news_id) select s.person, n.id from side as s join public.news as n on n.unit_id = s.unit;
 -- Um ciclo (#607), para a leitura dos membros.
 insert into public.cycles (number) values (1);
 insert into public.badges (id, scope_unit_id, name) select row_id, unit, 'Medalha ' || hex from side;
@@ -209,6 +210,8 @@ insert into declared (tbl, dentro, fora, aluno, porta_voz, lider, coordenacao, d
   -- MODELO_DADOS, "Novidades" (#307): o membro ativo lê a da própria unidade e as de cima. Gestão sem vínculo na equipe
   -- não a lê na tabela (a tela de gestão usa `list_managed_news`).
   ('news', 'unit_id = {team_a}', 'unit_id = {team_m}', 'S/', 'S/', 'S/', '/', '/', '/', '/', '/', '/', '/', '/'),
+  -- Lidas (#307, ADR 0022): só a própria pessoa lê as suas; grava só `mark_news_read`.
+  ('news_reads', 'profile_id = {aluno}', 'profile_id = {fora}', 'S/', '/', '/', '/', '/', '/', '/', '/', '/', '/', '/'),
   -- MODELO_DADOS, `badges` e `profile_badges` (#34): o catálogo é de todo membro ativo; a concedida, na tabela, só a
   -- própria pessoa e monitor ou gestor da unidade da medalha. Líder, porta-voz e coordenador de casa não.
   ('badges', 'scope_unit_id = {team_a}', 'scope_unit_id = {team_m}', 'S/S', 'S/S', 'S/S', 'S/S', 'S/S', 'S/S', '/', '/', '/', 'S/S', 'S/S'),

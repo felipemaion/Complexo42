@@ -62,7 +62,7 @@ select ok((select relrowsecurity from pg_class where oid = 'public.news'::regcla
 select ok(not has_table_privilege('authenticated', 'public.news', 'insert')
   and not has_table_privilege('authenticated', 'public.news', 'update')
   and not has_table_privilege('authenticated', 'public.news', 'delete'), 'ninguém escreve direto');
-select ok(not has_function_privilege('anon', 'public.publish_news(uuid,text,text,text,timestamptz)', 'execute'), 'anon não publica');
+select ok(not has_function_privilege('anon', 'public.publish_news(uuid,text,text,text,timestamptz,text)', 'execute'), 'anon não publica');
 select ok(not has_function_privilege('anon', 'public.archive_news(uuid)', 'execute'), 'anon não arquiva');
 
 -- ---------------------------------------------------------------------------------------
@@ -116,7 +116,7 @@ select is((select count(*)::int from public.news where title = 'Encontro da A'),
 reset role;
 create temp table bnews as select id from public.news where title = 'Só da B';
 grant select on bnews to authenticated;
-update public.news set expires_at = now() - interval '1 hour' where title = 'Aviso nacional';
+update public.news set published_at = now() - interval '2 days', expires_at = now() - interval '1 hour' where title = 'Aviso nacional';
 set local role authenticated;
 select pg_temp.login('reg');
 select throws_ok($$ select public.archive_news((select id from bnews)) $$, '42501', null, 'gestor da A NÃO arquiva a novidade da B (irmã)');
