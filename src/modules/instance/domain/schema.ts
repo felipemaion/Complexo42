@@ -495,6 +495,7 @@ export const instanceConfigSchema = z.strictObject({
     medals: z.strictObject({ details: text, failed: text }),
   }),
   /** Novidades da página inicial (#307): o cartão da janela de troca de casa e o rótulo do link das publicadas. */
+  cycles: z.strictObject({ menuLink: text, title: text, intro: text, cycleName: text, runningTitle: text, runningNone: text, startedOn: text, plannedTitle: text, plannedNone: text, lastClosedTitle: text, closedOn: text, datesLegend: text, startLabel: text, endLabel: text, noDates: text, datesBoth: text, datesStart: text, datesEnd: text, saveDates: text, createButton: text, startButton: text, startBlocked: text, closeButton: text, reopenButton: text, reopenHint: text, reopenBlocked: text, startExplain: text, closeExplain: text, closeConfirm: text, reopenConfirm: text, cancel: text, untilDate: text, opensOn: text, forcedNote: text, noDatesNote: text, windowsTitle: text, windowsIntro: text, registration: z.strictObject({ title: text, rule: text, datesRange: text, stateOpen: text, stateClosed: text, modes: z.strictObject({ auto: text, open: text, closed: text }) }), swap: z.strictObject({ title: text, rule: text, datesRange: text, stateOpen: text, stateClosed: text, modes: z.strictObject({ auto: text, open: text, closed: text }) }), modeLegend: text, saveMode: text, done: z.strictObject({ created: text, started: text, closed: text, reopened: text, dates: text, window: text }), errors: z.strictObject({ invalid: text, forbidden: text, planned_exists: text, running_exists: text, wrong_state: text, failed: text }) }),
   news: z.strictObject({
     title: text,
     windowOpenTitle: text,
@@ -672,8 +673,6 @@ export const instanceConfigSchema = z.strictObject({
     linkResults: text,
     linkQueue: text,
     linkDelegations: text,
-    linkWindow: text,
-    window: z.strictObject({ title: text, intro: text, statusOpen: text, statusClosed: text, openButton: text, closeButton: text, failed: text }),
     backLink: text,
     noName: text,
     results: z.strictObject({

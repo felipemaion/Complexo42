@@ -31,7 +31,7 @@ const COMMAND: Readonly<Record<CoordinationCommand, { href: string; label: strin
   results: { href: "/coordenacao/casas/resultados", label: questionnaire.linkResults },
   queue: { href: "/coordenacao/casas/analise", label: questionnaire.linkQueue },
   delegations: { href: "/coordenacao/casas/delegacoes", label: questionnaire.linkDelegations },
-  window: { href: "/coordenacao/casas/janela", label: questionnaire.linkWindow },
+  window: { href: "/coordenacao/ciclos", label: instance.cycles.menuLink },
   academy: { href: "/coordenacao/participacao", label: instance.academy.queue.menuLink },
   skillsQueue: { href: "/coordenacao/habilidades", label: instance.skills.queue.menuLink },
   skillsCatalog: { href: "/coordenacao/habilidades/catalogo", label: instance.skills.catalog.menuLink },
