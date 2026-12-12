@@ -139,18 +139,21 @@ test.describe("páginas logadas com o Supabase local", () => {
     await page.getByLabel("Nome da habilidade").fill(longName);
     await page.getByRole("button", { name: "Sugerir habilidade" }).click();
     await expect(page.getByTestId("my-suggestion").first()).toBeVisible();
-    // A mesma palavra também aparece em "Minhas habilidades", na lista das próprias sugestões.
-    await expectAccessible(page, "/conta/habilidades");
-    for (const path of ["/coordenacao/nacional", "/coordenacao/autorizados", "/coordenacao/bloqueio", "/coordenacao/espera", "/coordenacao/habilidades", "/coordenacao/pessoas", "/coordenacao/equipes"]) {
-      await page.goto(path);
-      await expect(page).toHaveURL(new RegExp(`${path}$`));
-      await expectAccessible(page, path);
+    try {
+      // A mesma palavra também aparece em "Minhas habilidades", na lista das próprias sugestões.
+      await expectAccessible(page, "/conta/habilidades");
+      for (const path of ["/coordenacao/nacional", "/coordenacao/autorizados", "/coordenacao/bloqueio", "/coordenacao/espera", "/coordenacao/habilidades", "/coordenacao/pessoas", "/coordenacao/equipes"]) {
+        await page.goto(path);
+        await expect(page).toHaveURL(new RegExp(`${path}$`));
+        await expectAccessible(page, path);
+      }
+    } finally {
+      // Rejeita a sugestão criada aqui, para a fila não acumular a cada execução.
+      await page.goto("/coordenacao/habilidades");
+      const mine = page.getByTestId("suggestion-row").filter({ hasText: longName });
+      await mine.getByRole("button", { name: "Rejeitar" }).click();
+      await expect(mine).toHaveCount(0);
     }
-    // Rejeita a sugestão criada aqui, para a fila não acumular a cada execução.
-    await page.goto("/coordenacao/habilidades");
-    const mine = page.getByTestId("suggestion-row").filter({ hasText: longName });
-    await mine.getByRole("button", { name: "Rejeitar" }).click();
-    await expect(mine).toHaveCount(0);
   });
 
   test("telas das casas na coordenação passam no axe, sem rolagem horizontal", async ({ browser }) => {
