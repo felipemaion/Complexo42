@@ -1,3 +1,4 @@
+import { createCipheriv, randomBytes } from "node:crypto";
 import { expect, test, type Browser, type Page } from "@playwright/test";
 import { giveHouse } from "./give-house";
 import { uniqueEmail } from "./unique-email";
@@ -10,6 +11,15 @@ import { uniqueEmail } from "./unique-email";
 const API = process.env.E2E_LIVE_SUPABASE_URL;
 const SERVICE_KEY = process.env.E2E_LIVE_SERVICE_KEY ?? process.env.E2E_LIVE_SERVICE_ROLE_KEY;
 const LIVE = Boolean(API && process.env.E2E_LIVE_ANON_KEY && SERVICE_KEY);
+
+/** O formato do ADR 0003 §3, com a mesma chave de teste do app (playwright.config.ts). */
+function encryptName(name: string, rowId: string): string {
+  const iv = randomBytes(12);
+  const cipher = createCipheriv("aes-256-gcm", Buffer.from(process.env.E2E_FIELD_ENCRYPTION_KEY!, "base64"), iv);
+  cipher.setAAD(Buffer.from(`profiles.display_name_enc.${rowId}`));
+  const body = Buffer.concat([cipher.update(name, "utf8"), cipher.final(), cipher.getAuthTag()]);
+  return `v1.${iv.toString("base64url")}.${body.toString("base64url")}`;
+}
 
 test("sem sessão, a tela de papéis manda para o login", async ({ page }) => {
   await page.goto("/coordenacao/papeis");
@@ -44,7 +54,7 @@ test.describe("papéis com o Supabase local", () => {
   }
 
   /** Pessoa ativa em São Paulo (entra na unidade do estado), já com o aceite do termo v1. */
-  async function activeMember(tag: string, managerOf?: string): Promise<{ email: string; id: string }> {
+  async function activeMember(tag: string, managerOf?: string, at: { house?: string; inUnit?: string; name?: string } = {}): Promise<{ email: string; id: string }> {
     const email = uniqueEmail(`papeis.${tag}`);
     const user = await (await admin("/auth/v1/admin/users", { method: "POST", body: JSON.stringify({ email, email_confirm: true }) })).json();
     const profile = await admin("/rest/v1/profiles", {
@@ -52,7 +62,7 @@ test.describe("papéis com o Supabase local", () => {
       headers: { Prefer: "return=minimal" },
       body: JSON.stringify({
         id: user.id,
-        display_name_enc: "v1.AAAAAAAAAAAAAAAA.BBBBBBBBBBBBBBBBBBBBBB",
+        display_name_enc: at.name ? encryptName(at.name, user.id) : "v1.AAAAAAAAAAAAAAAA.BBBBBBBBBBBBBBBBBBBBBB",
         municipality_code: SAO_PAULO,
         consent_version: "v1",
         access_status: "active",
@@ -60,7 +70,13 @@ test.describe("papéis com o Supabase local", () => {
       }),
     });
     expect(profile.status).toBe(201);
-    await giveHouse(admin, user.id);
+    await giveHouse(admin, user.id, at.house);
+    if (at.inUnit) {
+      // A casa já põe a pessoa na unidade da área (o estado); sai dela antes de entrar na região.
+      await admin(`/rest/v1/unit_members?profile_id=eq.${user.id}&left_at=is.null`, { method: "PATCH", body: JSON.stringify({ left_at: new Date().toISOString() }) });
+      const placed = await admin("/rest/v1/unit_members", { method: "POST", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ unit_id: await unitId(at.inUnit), profile_id: user.id }) });
+      expect(placed.status).toBe(201);
+    }
     const consent = await admin("/rest/v1/consent_acceptances", {
       method: "POST",
       headers: { Prefer: "return=minimal" },
@@ -144,13 +160,24 @@ test.describe("papéis com o Supabase local", () => {
 
   test("coordenador regional nomeia o líder de uma casa na incubadora e retira (#526)", async ({ browser }) => {
     const manager = await activeMember("regional", "br.sp.abc");
-    const person = await activeMember("lider-casa");
+    // Líder de casa só de quem já é da casa e da região (#526): `person` é de Atenas e está na região; `outside` é de
+    // Atenas, mas de fora dela, e não é nomeada (resposta neutra, a mesma).
+    const person = await activeMember("lider-casa", undefined, { house: "atenas", inUnit: "br.sp.abc", name: "Líder Fictícia" });
+    const outside = await activeMember("lider-fora", undefined, { house: "atenas" });
     const abc = await unitId("br.sp.abc");
     const page = await openSession(browser, manager.email);
     await page.goto("/coordenacao/papeis");
     const section = page.getByTestId("house-leaders");
     await expect(section).toContainText("Incubadora ABC");
 
+    await section.getByLabel("E-mail de login da pessoa").fill(outside.email);
+    await section.locator(`select[name="casa"]`).selectOption("atenas");
+    await section.getByRole("button", { name: "Nomear líder de casa" }).click();
+    await expect(page.getByTestId("house-leader-done")).toBeVisible();
+    const outsideRoles = (await (await admin(`/rest/v1/role_assignments?profile_id=eq.${outside.id}&role=eq.house_coordinator&select=id`)).json()) as unknown[];
+    expect(outsideRoles).toEqual([]);
+
+    await page.goto("/coordenacao/papeis");
     await section.getByLabel("E-mail de login da pessoa").fill(person.email);
     await section.locator(`select[name="casa"]`).selectOption("atenas");
     await section.getByRole("button", { name: "Nomear líder de casa" }).click();
@@ -170,6 +197,8 @@ test.describe("papéis com o Supabase local", () => {
     await page.goto("/coordenacao/papeis");
     const row = page.getByTestId("house-leader-row").filter({ has: page.locator(`input[value="${granted?.id}"]`) });
     await expect(row).toContainText("Atenas");
+    // Da região, o nome do líder é legível pelo coordenador regional (antes da regra, quem vinha de fora aparecia "Sem nome").
+    await expect(row).toContainText("Líder Fictícia");
     await row.getByRole("button", { name: /^Retirar/ }).click();
     await expect(page.getByRole("status")).toHaveText("Papel retirado.");
     const [revoked] = await leaders();

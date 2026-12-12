@@ -1428,12 +1428,12 @@ export const instance = parseInstanceConfig({
       houseLeaders: {
         title: "Líderes de casa da incubadora",
         intro:
-          "Escolha quem lidera cada casa na sua incubadora. A resposta é a mesma exista ou não uma conta com o e-mail.",
+          "Escolha quem lidera cada casa na sua incubadora. Só pode ser quem já é da casa e está na incubadora. A resposta é a mesma em qualquer caso.",
         regionLabel: "Incubadora",
         houseLabel: "Casa",
         chooseHouse: "Escolha a casa",
         button: "Nomear líder de casa",
-        done: "Pedido concluído. Se o e-mail é de uma conta ativa, a pessoa já é líder dessa casa na incubadora.",
+        done: "Pedido concluído. Se o e-mail é de alguém ativo dessa casa na incubadora, a pessoa já é líder dela.",
         activeTitle: "Líderes de casa nomeados",
         empty: "Nenhum líder de casa nomeado.",
         columnHouse: "Casa",
