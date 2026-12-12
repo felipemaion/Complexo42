@@ -298,6 +298,9 @@ bloquear respondem "indisponível" e não gravam nada) e as telas, por `messages
    `messages.enabled`, no mesmo momento. Se alguém já tiver aceitado a `v1`, o termo sobe de versão.
 4. **Expurgo:** cron diário (infra, com o Oracle) e docs.
 
+A parte 3 só liga as mensagens quando o CI rodar, com elas ligadas, o E2E inteiro (o fluxo, o bloqueio silencioso e o
+404 para quem não participa), sem chave só de teste.
+
 ## Alternativas consideradas
 
 - **Tempo real (Realtime do Supabase):** +200 a 300 MB de RAM e mais superfície de ataque (ADR 0009, #120).
