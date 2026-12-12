@@ -5,7 +5,7 @@ create extension if not exists pgtap with schema extensions;
 -- A trava do banco (mensagens_desligadas.test.sql) é ligada só nesta transação.
 create or replace function app.messages_enabled() returns boolean language sql stable set search_path = '' as 'select true';
 
-select plan(71);
+select plan(72);
 
 create function pg_temp.add_unit(p_type text, p_parent text, p_slug text, p_state char(2) default null) returns void language sql as $$
   insert into public.units (type_id, parent_id, slug, name, state_code, path)
@@ -206,7 +206,7 @@ declare result text; issued bigint := extract(epoch from now())::bigint; signatu
 begin
   perform pg_temp.act_as(p_name);
   select string_agg(p.name, ',' order by p.name) into result
-  from public.message_recipients(issued, signature) as r join people as p on p.id = r.id;
+  from jsonb_array_elements(public.message_recipients(issued, signature)) as r join people as p on p.id = (r ->> 0)::uuid;
   perform set_config('role', 'postgres', true);
   return result;
 end $$;
@@ -221,11 +221,13 @@ create function pg_temp.houses(p_name text) returns text language plpgsql as $$
 declare result text; issued bigint := extract(epoch from now())::bigint; signature text := pg_temp.sign(p_name, issued);
 begin
   perform pg_temp.act_as(p_name);
-  select string_agg(distinct r.house_key, ',') into result from public.message_recipients(issued, signature) as r;
+  select string_agg(distinct r ->> 2, ',') into result from jsonb_array_elements(public.message_recipients(issued, signature)) as r;
   perform set_config('role', 'postgres', true);
   return result;
 end $$;
 select is(pg_temp.houses('caio'), 'atenas', 'o resultado traz a casa');
+-- A API corta conjuntos em 1000 linhas (`max_rows`): a lista sai num valor só, inteira.
+select function_returns('public', 'message_recipients', array['bigint', 'text'], 'jsonb', 'a busca não é cortada pela API');
 insert into app.message_search_attempts (profile_id) select pg_temp.person('dani') from generate_series(1, 60);
 select throws_ok($$ select pg_temp.found('dani') $$, '54000', null, '60 buscas por hora');
 reset role;

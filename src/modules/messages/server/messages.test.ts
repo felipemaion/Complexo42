@@ -30,7 +30,10 @@ function client(replies: Record<string, Reply>, rows: unknown[] = []) {
     order: () => query,
     limit: async () => ({ data: rows, error: null }),
   };
-  return { rpc, from: vi.fn(() => query) } as unknown as MessagesClient & { rpc: typeof rpc };
+  const own = { ...query, limit: async () => ({ data: [{ peer_id: PEER }], error: null }) };
+  own.select = () => own;
+  own.eq = () => own;
+  return { rpc, from: vi.fn((table: string) => (table === "messages" ? query : own)) } as unknown as MessagesClient & { rpc: typeof rpc };
 }
 
 describe("enviar", () => {
@@ -71,17 +74,18 @@ describe("caixa e conversa", () => {
       { id: "m2", sender_id: ME, body_enc: null, created_at: "2026-12-12T11:00:00+00:00", read_at: AT, erased_at: AT },
       { id: "m1", sender_id: PEER, body_enc: "enc:m1:Oi", created_at: "2026-12-12T10:00:00+00:00", read_at: null, erased_at: null },
     ];
-    const db = client({ message_peer: { data: [{ peer_id: PEER, name_enc: `enc:${PEER}:Joana`, house_key: "casa", i_blocked: false, received: true }], error: null } }, rows);
-    const view = await readConversation(db, ME, { conversationId: CONVERSATION, peerId: PEER }, deps());
+    const db = client({ message_peer: { data: [{ conversation_id: CONVERSATION, peer_id: PEER, name_enc: `enc:${PEER}:Joana`, house_key: "casa", i_blocked: false, received: true }], error: null } }, rows);
+    const view = await readConversation(db, ME, CONVERSATION, null, deps());
     expect(view?.messages.map((m) => [m.id, m.text, m.fromMe, m.erased])).toEqual([["m1", "Oi", false, false], ["m2", null, true, true]]);
     expect(view?.peer).toEqual({ id: PEER, name: "Joana", house: "casa", blocked: false, received: true });
   });
 });
 
 describe("buscar para quem escrever", () => {
+  // O banco devolve um valor só, de tuplas [id, nome cifrado, casa]: a API cortaria um conjunto em 1000 linhas.
   const names = [
-    { id: PEER, display_name_enc: `enc:${PEER}:Joana Lima`, house_key: "casa" },
-    { id: ME, display_name_enc: `enc:${ME}:João Souza`, house_key: "casa" },
+    [PEER, `enc:${PEER}:Joana Lima`, "casa"],
+    [ME, `enc:${ME}:João Souza`, "casa"],
   ];
   it("assina por quem busca e a hora, filtra aqui e não manda o termo ao banco", async () => {
     const d = deps();
@@ -94,7 +98,7 @@ describe("buscar para quem escrever", () => {
     expect(JSON.stringify(db.rpc.mock.calls)).not.toContain("joao");
   });
   it("no máximo 20, avisando que há mais", async () => {
-    const many = Array.from({ length: 25 }, (_, i) => ({ id: `p${i}`, display_name_enc: `enc:p${i}:Joana ${String(i).padStart(2, "0")}`, house_key: "casa" }));
+    const many = Array.from({ length: 25 }, (_, i) => [`p${i}`, `enc:p${i}:Joana ${String(i).padStart(2, "0")}`, "casa"]);
     const result = await findRecipients(client({ message_recipients: { data: many, error: null } }), ME, "joana", deps());
     expect(result.ok && [result.people.length, result.truncated]).toEqual([20, true]);
   });
