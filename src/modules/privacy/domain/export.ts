@@ -26,7 +26,7 @@ const activityWords: Readonly<Record<string, string>> = {
   open: "aberta", closed: "encerrada", cancelled: "cancelada",
   no_time: "sem tempo", not_my_skill: "não é a minha habilidade", conflict: "conflito", other: "outro motivo",
 };
-const activityWord = (code: string): string => activityWords[code] ?? code;
+const activityWord = (code: string): string => lookupOwn(activityWords, code) ?? code;
 
 /** Versão do formato do arquivo. Mudou um campo? Suba a versão. */
 export const exportFormatVersion = 19;
