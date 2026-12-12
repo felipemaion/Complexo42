@@ -15,7 +15,7 @@ import {
   type WindowsAdmin,
 } from "@/modules/cycles";
 import { lookupOwn } from "@/lib/lookup-own";
-import { buttonClass, cardClass, CloseDetailsButton, fieldClass, noticeClass, PageShell, SubmitButton, textLinkClass } from "@/modules/ui";
+import { buttonClass, cardClass, CloseDetailsButton, ConfirmDetails, fieldClass, noticeClass, PageShell, SubmitButton, textLinkClass } from "@/modules/ui";
 import { closeCycleAction, createCycleAction, reopenCycleAction, saveDatesAction, setWindowAction, startCycleAction } from "./actions";
 
 export const metadata: Metadata = { title: instance.cycles.title };
@@ -110,12 +110,11 @@ function ConfirmCycle({ cycle, action, label, explain, confirm, variant }: Reado
   const number = String(cycle.number);
   // O primeiro botão é neutro (só abre a explicação); a cor do perigo fica no que confirma.
   return (
-    <details className="group">
-      <summary className={`${buttonClass("secondary", "lg")} inline-flex cursor-pointer list-none group-open:sr-only [&::-webkit-details-marker]:hidden`}>
-        {label}
-      </summary>
+    <ConfirmDetails summaryClassName={`${buttonClass("secondary", "lg")} inline-flex`} label={label}>
       <div className="flex flex-col gap-3">
-        <p className={noticeClass("info")}>{fill(explain, { number })}</p>
+        <p className={noticeClass("info")} tabIndex={-1} data-focus-on-open>
+          {fill(explain, { number })}
+        </p>
         <form action={action} className="flex flex-col gap-3 sm:flex-row">
           <input type="hidden" name={CYCLE_FIELDS.cycle} value={cycle.id} />
           <SubmitButton className={buttonClass(variant, "lg")} pendingLabel={t.saving}>
@@ -124,7 +123,7 @@ function ConfirmCycle({ cycle, action, label, explain, confirm, variant }: Reado
           <CloseDetailsButton className={buttonClass("secondary", "lg")}>{t.cancel}</CloseDetailsButton>
         </form>
       </div>
-    </details>
+    </ConfirmDetails>
   );
 }
 
