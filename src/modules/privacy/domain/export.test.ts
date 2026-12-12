@@ -18,6 +18,7 @@ const VIEWER = "7d1c0a2b-9e8f-4a6b-8c5d-3e2f1a0b9c8d";
 
 const rows: OwnDataRows = {
   badge_prefs: [{ badge_kind: "totem", position: 1, shown: true }],
+  portfolio_items: [{ id: "item-1", url_enc: "enc:https://exemplo.org/a", kind: "image", title: "Arte", created_at: "2026-11-19T17:00:00+00:00" }],
   problem_reports: [{ route: "/inicio", message: "o botão não responde", status: "handled", created_at: "2026-11-19T17:00:00+00:00" }],
   profile: {
     display_name_enc: "enc:nome",
@@ -132,6 +133,7 @@ const plain: Record<string, string> = {
   "enc:redes": JSON.stringify(["https://exemplo.org/maria"]),
   "enc:quemviu": "Joana Coordena",
   "enc:totem": "AB",
+  "enc:https://exemplo.org/a": "https://exemplo.org/a",
   "enc:respostas": JSON.stringify({ q01: -3, q02: 2 }),
   "enc:notas": JSON.stringify({ house1: -40, house2: 75, totem1: 0, totem2: -100 }),
   "enc:nivel": "college_complete",
@@ -180,7 +182,7 @@ describe("buildOwnDataExport", () => {
 
   it("traz todos os campos, decifrados, com as chaves em português", async () => {
     expect(await build()).toEqual({
-      sobre: { formato: 17, geradoEm: "2026-11-20T01:30:00.000Z", descricao: "Cópia dos seus dados." },
+      sobre: { formato: 18, geradoEm: "2026-11-20T01:30:00.000Z", descricao: "Cópia dos seus dados." },
       conta: { emailDeLogin: "maria@exemplo.org" },
       perfil: {
         nome: "Maria Aparecida",
@@ -259,6 +261,7 @@ describe("buildOwnDataExport", () => {
       termosDeConsentimento: [{ versao: "v1", aceitoEm: "2026-11-19T11:00:00+00:00" }],
       termosDoQuestionario: [{ versao: "termo-1", aceitoEm: "2026-11-19T11:20:00+00:00" }],
       relatosDeProblema: [{ tela: "/inicio", mensagem: "o botão não responde", situacao: "tratado", em: "2026-11-19T17:00:00+00:00" }],
+      portfolio: [{ titulo: "Arte", tipo: "arte", link: "https://exemplo.org/a", em: "2026-11-19T17:00:00+00:00" }],
       medalhasDoPerfil: [{ tipo: "totem", posicao: 1, aparece: true }],
       habilidades: [{ nome: "Teatro", grupo: "Artes" }],
       sugestoesDeHabilidade: [{ nome: "Cestaria", estado: "open", sugeridaEm: "2026-11-28T10:00:00+00:00", decididaEm: null }],
@@ -315,9 +318,11 @@ describe("buildOwnDataExport", () => {
         { table: "questionnaire_results", column: "answers_enc", rowId: USER },
         { table: "house_analysis_requests", column: "answers_enc", rowId: USER },
         { table: "questionnaire_results", column: "scores_enc", rowId: USER },
+        // O link do portfólio (#70): o AAD usa o id da linha do item.
+        { table: "portfolio_items", column: "url_enc", rowId: "item-1" },
       ]),
     );
-    expect(seen).toHaveLength(16);
+    expect(seen).toHaveLength(17);
   });
 
   it("não leva HMAC, valor cifrado nem o id interno, mesmo se o banco mandar a mais", async () => {
@@ -440,6 +445,7 @@ describe("buildOwnDataExport", () => {
       rows: {
         badge_prefs: [],
         problem_reports: [],
+        portfolio_items: [],
         profile: null,
         contact: null,
         profile_photo: null,

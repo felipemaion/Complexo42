@@ -127,6 +127,8 @@ insert into public.profile_academy_years (profile_id, year_hmac, year_enc, state
   ('00000000-0000-0000-0000-0000000000a1', repeat('a', 64), pg_temp.enc('AnoA'), 'approved', now()),
   ('00000000-0000-0000-0000-0000000000a2', repeat('b', 64), pg_temp.enc('AnoB'), 'pending', null);
 insert into app.profile_save_attempts (profile_id) values ('00000000-0000-0000-0000-0000000000a1');
+insert into public.portfolio_items (profile_id, url_enc, kind, title, position)
+select p.id, pg_temp.enc('Link'), 'video', 't', 1 from public.profiles as p where p.id in ('00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-0000000000a2');
 insert into public.problem_reports (reporter_id, route, message)
 select p.id, '/inicio', 'relato' from public.profiles as p where p.id in ('00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-0000000000a2');
 insert into public.profile_skills (profile_id, skill_id)

@@ -19,7 +19,7 @@
 | Turmas no programa (#397; cada ano é uma turma, #517 e #519): participa, participou ou tem inscrição? Se sim, os **anos** (as turmas listadas em `config/`, de 2020 a 2027, uma por ano), cada um com a **situação** (pendente, aprovado ou recusado). **Opcional.** **Finalidade:** reconhecer a experiência e ajudar a coordenação a achar pessoas por turma e montar equipes | `profile_academy_years.year_enc` (o ano, cifrado) e `year_hmac` (índice cego); `state` em claro | AES-256-GCM no ano | O dono; a coordenação do escopo (`app.can_view_background`); a fila e a decisão, ano a ano, são só da coordenação nacional. Fora do perfil público |
 | WhatsApp | `profile_contacts.whatsapp_enc` + `whatsapp_hmac` | AES-256-GCM + HMAC | Coordenação do escopo, ao clicar em "ver contato" (auditado); equipe e casa só se a pessoa autorizar (ADR 0010) ou liberar o pedido do colega (#534) |
 | Redes sociais (máx. 5 URLs https) | `profile_contacts.social_links_enc` | AES-256-GCM | Coordenação do escopo (auditado); equipe e casa só se a pessoa autorizar (ADR 0010) ou liberar o pedido do colega (#534) |
-| Portfólio (máx. 3 links https) | `portfolio_items.url_enc` | AES-256-GCM | Escopo, porta-voz da equipe (ADR 0007 §5) |
+| Portfólio (máx. 3 links https, com título) | `portfolio_items.url_enc` (o `title` fica em claro) | AES-256-GCM no link | A própria pessoa; escopo, porta-voz da equipe e líder de casa (`app.can_view_profile`; ADR 0007 §5) |
 | Totem do questionário (ADR 0014) | `questionnaire_results.totem_enc` | AES-256-GCM | O código do totem (a medalha): todo membro logado, desde 2026-11-28 (#303; até lá, só a coordenação e a própria pessoa em "Baixar meus dados"). As notas e o resto: a pessoa, a coordenação nacional e quem ela delegou (`questionnaire_data_grants`) |
 | Respostas do pedido de análise (ADR 0014) | `house_analysis_requests.answers_enc` | AES-256-GCM (JSON) | A pessoa, a coordenação nacional e quem ela delegou; só com o pedido aberto |
 | Avaliação reservada | `member_evaluations.grade_enc`, `note_enc` | AES-256-GCM | **Só quem avaliou**; gestor por pedido auditado (ADR 0007 §4) [jurídico] |
@@ -967,8 +967,8 @@ da medalha e data, sem ids nem quem recebeu). Excluir a conta apaga as recebidas
 demais.
 
 ### `portfolio_items` e `member_evaluations` (ADR 0007)
-`portfolio_items`: `id`, `profile_id`, `url_enc`, `kind`, `title` (≤ 80), `position`
-(máx. 3 por pessoa).
+`portfolio_items`: `id`, `profile_id`, `url_enc` (🔒), `kind` (`video`, `image`, `text`, `other`), `title` (1 a 80, em claro; a tela avisa que quem vê o perfil lê), `position` (1 a 3, única por pessoa: é o limite de 3).
+Cada pessoa adiciona e apaga os próprios (sem edição); lê quem `app.can_view_profile` deixa. O servidor valida o link (`https`, sem usuário, porta nem IP) **antes de cifrar** e de novo ao mostrar; a prévia incorporada é só do YouTube, montada a partir do id do vídeo, e só carrega com o clique de quem está vendo (antes disso nada vai ao Google) (ADR 0007 §5). Sai em "Baixar meus dados" e **Excluir a conta** apaga (`cascade`).
 `member_evaluations`: `id`, `profile_id`, `evaluator_id`, `unit_id`, `axis` (`team`,
 `house`), `mission_id` null, `cycle_ends_on`, `grade_enc`, `note_enc` null, `created_at`
 (avaliação dupla, ADR 0008 §3). Só INSERT; leitura por
