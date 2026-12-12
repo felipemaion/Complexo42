@@ -107,9 +107,10 @@ function CycleButton({ cycle, action, label, variant }: Readonly<{ cycle: Cycle;
 /** Fechar e reabrir em dois passos: o primeiro botão só abre a explicação; o segundo, que diz o que vai acontecer, confirma. */
 function ConfirmCycle({ cycle, action, label, explain, confirm, variant }: Readonly<{ cycle: Cycle; action: (form: FormData) => Promise<void>; label: string; explain: string; confirm: string; variant: "secondary" | "danger" }>) {
   const number = String(cycle.number);
+  // O primeiro botão é neutro (só abre a explicação); a cor do perigo fica no que confirma.
   return (
-    <details className="group flex flex-col gap-3 [&[open]>summary]:mb-3">
-      <summary className={`${buttonClass(variant, "lg")} w-fit cursor-pointer list-none [&::-webkit-details-marker]:hidden`}>
+    <details className="group [&[open]>summary]:mb-3">
+      <summary className={`${buttonClass("secondary", "lg")} inline-flex cursor-pointer list-none [&::-webkit-details-marker]:hidden`}>
         <span className="group-open:hidden">{label}</span>
         <span className="hidden group-open:inline">{t.cancel}</span>
       </summary>

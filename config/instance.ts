@@ -531,14 +531,14 @@ export const instance = parseInstanceConfig({
     cancel: "Cancelar",
     untilDate: "Até {date}.",
     opensOn: "Abre em {date}.",
-    forcedNote: "Modo manual: fica assim até você mudar.",
+    forcedNote: "Modo manual: fica assim até você mudar. Para voltar às datas, escolha o automático abaixo e salve.",
     noDatesNote: "Sem data prevista, o automático fica fechado.",
     windowsTitle: "Janelas",
     windowsIntro: "No automático, as janelas seguem o início previsto do próximo ciclo ou do ciclo em andamento. Sem data, ficam fechadas.",
     registration: {
       title: "Cadastro",
       rule: "Abre 1 mês antes do início e fecha no início. Por enquanto só informa: não bloqueia o primeiro acesso.",
-      datesRange: "Pelas datas: de {from} a {to}.",
+      datesRange: "de {from} a {to}.",
       stateOpen: "Aberto agora.",
       stateClosed: "Fechado agora.",
       modes: {
@@ -550,7 +550,7 @@ export const instance = parseInstanceConfig({
     swap: {
       title: "Troca de casa e de equipe",
       rule: "Abre 1 semana antes do início e fecha 1 semana depois. Fora dela, ninguém troca sozinho.",
-      datesRange: "Pelas datas: de {from} a {to}.",
+      datesRange: "de {from} a {to}.",
       stateOpen: "Aberta agora.",
       stateClosed: "Fechada agora.",
       modes: {
