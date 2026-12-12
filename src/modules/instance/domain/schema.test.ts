@@ -249,6 +249,7 @@ const valid = {
       approved: "t", refused: "t", errors: { invalid: "t", forbidden: "t", not_pending: "t", failed: "t" }, backLink: "t",
     },
   },
+  cycles: { menuLink: "x", title: "x", intro: "x", cycleName: "x", runningTitle: "x", runningNone: "x", startedOn: "x", plannedTitle: "x", plannedNone: "x", lastClosedTitle: "x", closedOn: "x", datesLegend: "x", startLabel: "x", endLabel: "x", noDates: "x", datesBoth: "x", datesStart: "x", datesEnd: "x", saveDates: "x", createButton: "x", startButton: "x", startBlocked: "x", closeButton: "x", reopenButton: "x", reopenHint: "x", reopenBlocked: "x", saving: "x", loading: "x", summaryTitle: "x", summaryRunning: "x", summaryNoRunning: "x", summaryPlanned: "x", summaryNoPlanned: "x", summaryLastClosed: "x", summaryManual: "x", startExplain: "x", closeExplain: "x", closeConfirm: "x", reopenConfirm: "x", cancel: "x", untilDate: "x", opensOn: "x", forcedNote: "x", noDatesNote: "x", windowsTitle: "x", windowsIntro: "x", registration: { title: "x", rule: "x", datesRange: "x", stateOpen: "x", stateClosed: "x", modes: { auto: "x", open: "x", closed: "x" } }, swap: { title: "x", rule: "x", datesRange: "x", stateOpen: "x", stateClosed: "x", modes: { auto: "x", open: "x", closed: "x" } }, modeLegend: "x", saveMode: "x", done: { created: "x", started: "x", closed: "x", reopened: "x", dates: "x", window: "x" }, errors: { invalid: "x", forbidden: "x", planned_exists: "x", running_exists: "x", wrong_state: "x", failed: "x" } },
   news: {
     title: "t", windowOpenTitle: "t", windowOpenBody: "t", windowOpenLink: "t", linkLabel: "t",
     admin: {
@@ -277,7 +278,7 @@ const valid = {
   },
   questionnaireCoordination: {
     columnActions: "t",
-    linkResults: "t", linkQueue: "t", linkDelegations: "t", linkWindow: "t", window: { title: "t", intro: "t", statusOpen: "t", statusClosed: "t", openButton: "t", closeButton: "t", failed: "t" }, backLink: "t", noName: "t",
+    linkResults: "t", linkQueue: "t", linkDelegations: "t", backLink: "t", noName: "t",
     results: {
       title: "t", intro: "t", houseFilterLabel: "t", houseFilterAll: "t", filterButton: "t", empty: "t",
       columnPerson: "t", columnHouse: "t", columnDate: "t", openLink: "t",
