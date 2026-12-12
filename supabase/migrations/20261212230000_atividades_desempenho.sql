@@ -253,7 +253,8 @@ declare
   watch_all boolean;
   publishes boolean;
 begin
-  if not app.is_activity_staff() then
+  -- Saída cedo (#639). Além de quem publica, o monitor e o gestor de região também leem a fila (sem aprovar).
+  if not (app.is_activity_staff() or exists (select 1 from app.my_scopes() as s where s.role in ('monitor', 'manager'))) then
     return;
   end if;
   select * into activity from public.activities as a where a.id = p_activity;
