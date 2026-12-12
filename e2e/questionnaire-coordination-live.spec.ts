@@ -290,7 +290,9 @@ test("a coordenação nacional abre e fecha a janela de transferência; a pessoa
   const statePage = await stateContext.newPage();
   await signIn(statePage, state.email);
   await statePage.goto("/coordenacao");
-  await expect(statePage.getByRole("link", { name: "Janela de transferência de casa" })).toHaveCount(0);
+  await expect(statePage.getByRole("link", { name: "Ciclos e janelas" })).toHaveCount(0);
+  expect((await statePage.goto("/coordenacao/ciclos"))?.status()).toBe(404);
+  // O endereço antigo leva à tela dos ciclos, mas só depois do guard: quem não é a nacional recebe 404.
   expect((await statePage.goto("/coordenacao/casas/janela"))?.status()).toBe(404);
   await stateContext.close();
 
@@ -298,15 +300,86 @@ test("a coordenação nacional abre e fecha a janela de transferência; a pessoa
   const page = await context.newPage();
   await signIn(page, root.email);
   await page.goto("/coordenacao");
-  await page.getByRole("link", { name: "Janela de transferência de casa" }).click();
-  await expect(page.getByTestId("window-status")).toHaveAttribute("data-open", "false");
-  await page.getByRole("button", { name: "Abrir a janela" }).click();
-  await expect(page.getByTestId("window-status")).toHaveAttribute("data-open", "true");
-  await page.getByRole("button", { name: "Fechar a janela" }).click();
-  await expect(page.getByTestId("window-status")).toHaveAttribute("data-open", "false");
+  await page.getByRole("link", { name: "Ciclos e janelas" }).click();
+  await expect(page).toHaveURL(/\/coordenacao\/ciclos$/);
+  const swap = page.getByTestId("window-swap");
+  await expect(swap).toHaveAttribute("data-open", "false");
+  const setMode = async (label: string, open: boolean) => {
+    await page.getByTestId("window-swap").getByRole("radio", { name: label }).check();
+    await page.getByTestId("window-swap").getByRole("button", { name: "Salvar modo" }).click();
+    await expect(page.getByTestId("cycles-done")).toBeVisible();
+    await expect(page.getByTestId("window-swap")).toHaveAttribute("data-open", open ? "true" : "false");
+  };
+  await setMode("Aberta", true);
+  await setMode("Fechada", false);
+  // O endereço antigo leva à tela nova.
+  await page.goto("/coordenacao/casas/janela");
+  await expect(page).toHaveURL(/\/coordenacao\/ciclos$/);
   await context.close();
 
   // Desde a #607, abrir e fechar à mão é forçar a janela de troca do ciclo: `cycle_window_set`, com a janela e o modo.
   const audit = (await (await admin(`/rest/v1/audit_log?actor_id=eq.${root.id}&event=eq.cycle_window_set&select=reason&order=id`)).json()) as { reason: string }[];
   expect(audit.map((a) => a.reason)).toEqual(["swap:open", "swap:closed"]);
+});
+
+test("a coordenação nacional cria, inicia, fecha e reabre um ciclo; tudo fica no audit_log (#607)", async ({ browser }) => {
+  test.setTimeout(120_000);
+  const root = await createPerson("raiz-ciclo", undefined, true);
+  await makeManager(root.id, "br");
+  // Banco compartilhado entre execuções: fecha o que outra execução deixou planejado ou em andamento.
+  const now = new Date().toISOString();
+  const reset = await admin("/rest/v1/cycles?status=in.(planned,running)", {
+    method: "PATCH",
+    body: JSON.stringify({ status: "closed", started_at: now, closed_at: now }),
+  });
+  expect(reset.ok).toBe(true);
+
+  const context = await browser.newContext();
+  const page = await context.newPage();
+  await signIn(page, root.email);
+  await page.goto("/coordenacao/ciclos");
+  const done = page.getByTestId("cycles-done");
+
+  // Novo ciclo com início previsto: a tela mostra as datas das janelas automáticas.
+  const create = page.getByTestId("cycle-create");
+  await create.getByLabel("Início previsto").fill("2027-03-10");
+  await create.getByRole("button", { name: "Novo ciclo" }).click();
+  await expect(done).toHaveText("Ciclo criado.");
+  const planned = page.getByTestId("cycle-planned");
+  await expect(planned).toContainText("Início previsto em 10/03/2027.");
+  await expect(planned).toContainText("de 03/03/2027 a 17/03/2027");
+  const cycle = await planned.getAttribute("data-cycle");
+
+  // As datas mudam: tirar o início deixa o ciclo sem calendário.
+  await planned.getByLabel("Início previsto").fill("");
+  await planned.getByRole("button", { name: "Salvar datas" }).click();
+  await expect(done).toHaveText("Datas salvas.");
+  await expect(page.getByTestId("cycle-planned")).toContainText("Sem datas");
+
+  await page.getByTestId("cycle-planned").getByRole("button", { name: "Iniciar ciclo" }).click();
+  await expect(done).toHaveText("Ciclo iniciado.");
+  await expect(page.getByTestId("cycle-running")).toHaveAttribute("data-cycle", cycle!);
+  // Com um ciclo em andamento, o último fechado não reabre.
+  await expect(page.getByTestId("cycle-closed").getByText("Reabrir ciclo", { exact: true })).toHaveCount(0);
+
+  await page.getByTestId("cycle-running").getByText("Fechar ciclo", { exact: true }).click();
+  // Fechar em dois passos: a explicação diz o que acontece, e o botão de confirmar diz qual ciclo.
+  await expect(page.getByTestId("cycle-running")).toContainText("As equipes e as casas continuam como estão");
+  await page.getByTestId("cycle-running").getByRole("button", { name: /^Sim, fechar o ciclo \d+$/ }).click();
+  await expect(done).toHaveText("Ciclo fechado. As equipes continuam como estão.");
+  await expect(page.getByTestId("cycle-closed")).toHaveAttribute("data-cycle", cycle!);
+
+  await page.getByTestId("cycle-closed").getByText("Reabrir ciclo", { exact: true }).click();
+  await page.getByTestId("cycle-closed").getByRole("button", { name: /^Sim, reabrir o ciclo \d+$/ }).click();
+  await expect(done).toHaveText("Ciclo reaberto.");
+  await expect(page.getByTestId("cycle-running")).toHaveAttribute("data-cycle", cycle!);
+  await page.getByTestId("cycle-running").getByText("Fechar ciclo", { exact: true }).click();
+  // Fechar em dois passos: a explicação diz o que acontece, e o botão de confirmar diz qual ciclo.
+  await expect(page.getByTestId("cycle-running")).toContainText("As equipes e as casas continuam como estão");
+  await page.getByTestId("cycle-running").getByRole("button", { name: /^Sim, fechar o ciclo \d+$/ }).click();
+  await expect(done).toHaveText("Ciclo fechado. As equipes continuam como estão.");
+  await context.close();
+
+  const audit = (await (await admin(`/rest/v1/audit_log?actor_id=eq.${root.id}&cycle_id=eq.${cycle}&select=event&order=id`)).json()) as { event: string }[];
+  expect(audit.map((a) => a.event)).toEqual(["cycle_created", "cycle_dates_changed", "cycle_started", "cycle_closed", "cycle_reopened", "cycle_closed"]);
 });
