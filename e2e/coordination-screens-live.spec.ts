@@ -237,7 +237,7 @@ test.describe("coordenação por escopo com o Supabase local", () => {
     await page.getByRole("navigation", { name: "Áreas" }).getByRole("link", { name: "Coordenação" }).click();
     await expect(page).toHaveURL(`${baseURL}${screen}`);
     await expect(heading(page)).toHaveText(/^Coordenação da casa · Esparta · /);
-    await expect(commands(page)).toHaveText(["Buscar pessoas", "Membros da casa"]);
+    await expect(commands(page)).toHaveText(["Buscar pessoas", "Membros da casa", "Publicar e acompanhar atividades"]);
     await expectAccessible(page, "tela da casa");
 
     await commands(page).filter({ hasText: "Membros da casa" }).click();

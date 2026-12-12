@@ -25,3 +25,13 @@ describe("SubmitButton (#607)", () => {
     expect(html).toContain('aria-busy="true"');
   });
 });
+
+describe("nome para o leitor de tela (#527)", () => {
+  const named = () => renderToStaticMarkup(<SubmitButton className="btn" pendingLabel="Salvando…" name="Aprovar: Ana">Aprovar</SubmitButton>);
+  it("parado, diz sobre o que age; enviando, vale o texto", () => {
+    pending = false;
+    expect(named()).toContain('aria-label="Aprovar: Ana"');
+    pending = true;
+    expect(named()).not.toContain("aria-label");
+  });
+});
