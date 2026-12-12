@@ -23,7 +23,7 @@ vi.mock("@/modules/activities", () => ({
 }));
 vi.mock("@/modules/houses", () => ({ sessionHouseClient: async () => ({}) }));
 vi.mock("@/server/auth/session", () => ({ requireUserClient: async () => ({ user: { id: "u" }, client: {} }) }));
-vi.mock("@/server/crypto", () => ({ decryptField: async () => "" }));
+vi.mock("@/server/crypto", async (original) => ({ ...(await original<object>()), decryptField: async () => "" }));
 vi.mock("../../tarefas/activity-actions", () => ({ activityAction: async () => undefined }));
 
 const { default: ListPage } = await import("./page");
