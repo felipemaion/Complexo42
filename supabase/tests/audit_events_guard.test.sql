@@ -98,7 +98,7 @@ $$;
 select cmp_ok((select count(distinct event)::int from pg_temp.events_written()), '>=', 15,
   'a leitura do código das funções acha os eventos que elas gravam (sanidade do próprio teste)');
 select ok(
-  (select array_agg(event) from pg_temp.events_written() where event in ('house_window_opened', 'members_attached_to_state', 'data_exported', 'access_blocked')) @> array['house_window_opened', 'members_attached_to_state', 'data_exported', 'access_blocked'],
+  (select array_agg(event) from pg_temp.events_written() where event in ('cycle_created', 'members_attached_to_state', 'data_exported', 'access_blocked')) @> array['cycle_created', 'members_attached_to_state', 'data_exported', 'access_blocked'],
   'acha eventos conhecidos, inclusive o de um `case` (access_blocked)'
 );
 select is_empty(

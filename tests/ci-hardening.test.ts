@@ -1,7 +1,7 @@
 // Garante os critérios da #60: actions fixadas por SHA, checkout sem credencial
 // persistida e Dependabot atualizando as actions.
-import { spawnSync } from "node:child_process";
-import { chmodSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { execFileSync, spawnSync } from "node:child_process";
+import { chmodSync, copyFileSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -211,5 +211,33 @@ describe("scripts/playwright-chromium.sh: apt só quando falta lib, falhando fec
     expect(r.npx).toContain("playwright install-deps chromium");
     expect(r.status).toBe(1);
     expect(r.saida).toMatch(/::error::/);
+  });
+});
+
+// #435: as portas 5432x caem na faixa efêmera do Linux (32768-60999) e o agente do runner já segurou a 54324.
+// No CI o Supabase sobe em portas abaixo dela; o job não depende de nenhuma 5432x estar livre.
+describe("ci.yml: portas do Supabase fora da faixa efêmera", () => {
+  const jobs = readFileSync(join(WORKFLOWS_DIR, "ci.yml"), "utf8")
+    .split(/\n(?=  [a-z][\w-]*:\n)/)
+    .filter((job) => /supabase start/.test(job));
+
+  it("todo job troca as portas antes do supabase start", () => {
+    expect(jobs.length).toBeGreaterThanOrEqual(2);
+    for (const job of jobs) {
+      const troca = job.indexOf("bash scripts/ci-portas-supabase.sh");
+      expect(troca).toBeGreaterThan(-1);
+      expect(troca).toBeLessThan(job.indexOf("supabase start -x"));
+    }
+  });
+
+  it("depois da troca, toda porta do config.toml (inclusive a do Mailpit) fica abaixo de 32768", () => {
+    const config = join(mkdtempSync(join(tmpdir(), "portas-ci-")), "config.toml");
+    copyFileSync("supabase/config.toml", config);
+    execFileSync("bash", ["scripts/ci-portas-supabase.sh", config]);
+    const depois = readFileSync(config, "utf8");
+    const portas = [...depois.matchAll(/^(?:[a-z]+_)?port\s*=\s*(\d+)/gm)].map((m) => Number(m[1]));
+    expect(portas.length).toBeGreaterThanOrEqual(4);
+    expect(portas.filter((porta) => porta >= 32768)).toEqual([]);
+    expect(depois).toMatch(/\n\[local_smtp\]\nenabled = true\nport = 24324\n/);
   });
 });

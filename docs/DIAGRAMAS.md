@@ -96,7 +96,7 @@ flowchart LR
     AL["Importar a lista de autorizados<br/>can_import_allowlist"]
     HM["Encerrar vínculo de casa<br/>can_manage_house_member"]
   end
-  M -->|"só o próprio"| PF
+  M -->|"o próprio; dos demais, o perfil público (conforme #305)"| PF
   M -->|"o próprio; colega só se autorizou"| CT
   M -->|"a sua cadeia até a raiz"| UN
   MO -->|"unidade e abaixo"| PF
@@ -125,7 +125,7 @@ Resumo em tabela (o que as funções permitem hoje):
 
 | Papel | Perfil | Contato | Auditoria | Concede papéis |
 |---|---|---|---|---|
-| Membro | o próprio | o próprio; colegas se ele autorizou (equipe; casa há 7 dias no mesmo território, ADR 0010) | os próprios eventos de casa | não |
+| Membro | o próprio; dos demais, o perfil público (conforme #305) | o próprio; colegas se ele autorizou (equipe; casa há 7 dias no mesmo território, ADR 0010) | os próprios eventos de casa | não |
 | Monitor | escopo | escopo | não | não |
 | Porta-voz | escopo | **não** | não | não |
 | Manager | escopo | escopo | membros do escopo | monitor, manager, porta-voz e coordenador de casa, abaixo |
@@ -433,9 +433,20 @@ erDiagram
         timestamptz archived_at
         uuid archived_by FK
     }
-    house_transfer_window {
+    cycles {
+        uuid id PK
+        int number "único"
+        text status "planned, running ou closed"
+        date planned_start "opcional"
+        date planned_end "opcional"
+        timestamptz started_at
+        timestamptz closed_at
+        uuid created_by FK
+    }
+    cycle_windows {
         boolean singleton PK "uma linha só"
-        boolean is_open "aberta ou fechada, sem datas"
+        text registration_mode "auto, open ou closed"
+        text swap_mode "auto, open ou closed"
         timestamptz changed_at
         uuid changed_by FK
     }
@@ -709,8 +720,6 @@ erDiagram
 
 ## O que ainda não existe
 
-- Colegas verem o perfil uns dos outros: hoje não veem; decisão de produto na pergunta 80 de
-  [`PERGUNTAS_STAKEHOLDER.md`](PERGUNTAS_STAKEHOLDER.md).
 - Núcleos, cargos internos, reuniões e presença: só o ADR 0013 (aceito), nas issues #168 a
   #170, bloqueadas por missões e pontos; pendem só as perguntas 91 a 93 (padrão conservador).
 - Porta-voz do ciclo e avaliação (dupla): sem código ainda, nas issues #69 e #72. O painel da casa

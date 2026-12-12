@@ -211,14 +211,15 @@ export async function readAcceptedHouse(client: HouseClient, userId: string, hou
   return row && houseIds.includes(row.house_key) ? row.house_key : null;
 }
 
-const windowRow = z.nullable(z.object({ is_open: z.boolean() }));
+const windowRows = z.array(z.object({ registration_open: z.boolean(), swap_open: z.boolean() }));
 
 /**
- * Se a janela de transferência de casa está aberta (ADR 0016), lida do banco com a sessão da pessoa. Sem
- * linha, fechada. A decisão de trocar ou não é do banco (`accept_house`); isto só mostra ou esconde o link.
+ * Se a janela de troca do ciclo está aberta (ADR 0016, #607), calculada pelo banco com a sessão da pessoa
+ * (`cycle_windows_state`). Sem linha, fechada. A decisão de trocar ou não é do banco (`accept_house`); isto só mostra
+ * ou esconde o link.
  */
 export async function readTransferWindow(client: HouseClient): Promise<boolean> {
-  const { data, error } = await client.from("house_transfer_window").select("is_open").maybeSingle();
+  const { data, error } = await client.rpc("cycle_windows_state", {});
   if (error) throw withDbDigest(new Error(`transfer_window_read_failed:${errorCode(error)}`), error);
-  return windowRow.parse(data)?.is_open ?? false;
+  return windowRows.parse(data ?? [])[0]?.swap_open ?? false;
 }

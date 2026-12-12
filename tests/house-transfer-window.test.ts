@@ -41,7 +41,7 @@ describe("janela de transferência", () => {
   it("só a coordenação nacional vê o controle da janela (o banco decide; a tela é conforto)", () => {
     // A tela de cada escopo (#540, PR 5): o atalho só entra na nacional e com a permissão que o banco informa.
     const screen = readFileSync("src/app/(conta)/coordenacao/scope-screen.tsx", "utf8");
-    expect(screen).toContain("/coordenacao/casas/janela");
+    expect(screen).toContain("/coordenacao/ciclos");
     expect(screen).toMatch(/kind === "national" && \(await readCoordinationLinks\(\)\)\.national/);
     const rule = readFileSync("src/modules/navigation/domain/coordination-screens.ts", "utf8");
     expect(rule).toMatch(/QUESTIONNAIRE_NATIONAL\.has\(command\) && national && access\.questionnaireNational/);

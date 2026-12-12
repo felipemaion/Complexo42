@@ -80,7 +80,7 @@ export default async function SkillsPage({
           </h2>
           <ul className="flex flex-col gap-2">
             {suggestions.map((suggestion) => (
-              <li key={suggestion.id} className="rounded-control border border-line bg-surface p-3 text-lg" data-testid="my-suggestion">
+              <li key={suggestion.id} className="break-words rounded-control border border-line bg-surface p-3 text-lg" data-testid="my-suggestion">
                 {suggestion.name} — {statusText[suggestion.status]}
               </li>
             ))}

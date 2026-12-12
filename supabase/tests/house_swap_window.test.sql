@@ -1,6 +1,6 @@
--- Janela de transferência de casa (issue #302, ADR 0016): um estado aberto/fechado, sem datas, que só a
--- coordenação nacional (gestor da raiz) liga e desliga. Aberta, quem quiser troca a própria casa
--- (`accept_house`); fechada, não (C7605). A coordenação nacional troca a casa de alguém a qualquer
+-- Troca de casa pela janela de troca do ciclo (issue #302, ADR 0016; desde a #607, `cycle_windows`). Aqui a
+-- coordenação nacional (gestor da raiz) força a janela aberta ou fechada (as datas do ciclo estão em
+-- cycles.test.sql). Aberta, quem quiser troca a própria casa (`accept_house`); fechada, não (C7605). A coordenação nacional troca a casa de alguém a qualquer
 -- momento (`coordination_set_house`); gestor de estado e coordenador de casa não. Abrir, fechar e
 -- toda troca vão para o audit_log. Pessoas fictícias, só dentro desta transação.
 begin;
@@ -53,30 +53,29 @@ insert into public.house_members (profile_id, house_key, join_method, accepted_a
 -- ---------------------------------------------------------------------------------------
 select hasnt_column('public', 'house_members', 'locked_until', 'a trava individual de 4 meses não existe mais');
 select hasnt_function('app', 'house_lock_interval', 'nem o intervalo da trava');
-select columns_are('public', 'house_transfer_window', array['singleton', 'is_open', 'changed_at', 'changed_by'],
-  'a janela guarda só o estado, quando e quem mudou (sem datas de prazo)');
-select is((select count(*)::int from public.house_transfer_window), 1, 'há uma só linha de estado');
-select is((select is_open from public.house_transfer_window), false, 'a janela nasce fechada');
+select columns_are('public', 'cycle_windows', array['singleton', 'registration_mode', 'swap_mode', 'changed_at', 'changed_by'],
+  'as janelas guardam só o modo de cada uma, quando e quem mudou');
+select is((select count(*)::int from public.cycle_windows), 1, 'há uma só linha de estado');
+select is((select swap_mode from public.cycle_windows), 'auto', 'a troca nasce no automático (sem ciclo com data, fechada)');
 select ok(
-  not has_table_privilege('authenticated', 'public.house_transfer_window', 'insert')
-  and not has_table_privilege('authenticated', 'public.house_transfer_window', 'update')
-  and not has_table_privilege('authenticated', 'public.house_transfer_window', 'delete')
-  and not has_function_privilege('anon', 'public.set_house_transfer_window(boolean)', 'execute'),
+  not has_table_privilege('authenticated', 'public.cycle_windows', 'insert')
+  and not has_table_privilege('authenticated', 'public.cycle_windows', 'update')
+  and not has_table_privilege('authenticated', 'public.cycle_windows', 'delete')
+  and not has_function_privilege('anon', 'public.set_cycle_window(text, text)', 'execute'),
   'o estado só muda pela função; anônimo não a chama'
 );
 
 select ok(
-  has_column_privilege('authenticated', 'public.house_transfer_window', 'is_open', 'select')
-  and not has_column_privilege('authenticated', 'public.house_transfer_window', 'changed_by', 'select')
-  and not has_column_privilege('authenticated', 'public.house_transfer_window', 'changed_at', 'select'),
-  'o membro lê só is_open; quem mudou fica no audit_log, não na tabela'
+  not has_table_privilege('authenticated', 'public.cycle_windows', 'select')
+  and has_function_privilege('authenticated', 'public.cycle_windows_state()', 'execute'),
+  'o membro lê se está aberta pela função; quem mudou fica no audit_log, não na tabela'
 );
 select ok(
-  pg_get_functiondef('public.accept_house(text, text, text)'::regprocedure) ~* 'house_transfer_window[^;]*for share',
+  pg_get_functiondef('public.accept_house(text, text, text)'::regprocedure) ~* 'cycle_windows[^;]*for share',
   'accept_house lê a janela com FOR SHARE: um fechamento concorrente não deixa passar a troca'
 );
 select ok(
-  pg_get_functiondef('public.set_house_transfer_window(boolean)'::regprocedure) ~* 'update public.house_transfer_window[^;]*where singleton',
+  pg_get_functiondef('public.set_cycle_window(text, text)'::regprocedure) ~* 'update public.cycle_windows[^;]*where singleton',
   'o UPDATE da janela tem WHERE (o PostgREST usa pg-safeupdate e recusa UPDATE sem WHERE)'
 );
 
@@ -85,24 +84,24 @@ select ok(
 -- ---------------------------------------------------------------------------------------
 set local role authenticated;
 select pg_temp.login('p_a');
-select is((select is_open from public.house_transfer_window), false, 'quem é membro lê o estado da janela');
+select is((select swap_open from public.cycle_windows_state()), false, 'quem é membro lê o estado da janela');
 select throws_ok($$ select public.accept_house('casa-y', 'self', null) $$, 'C7605', null,
   'janela fechada: a pessoa não troca de casa');
 select is(public.accept_house('casa-x', 'self', null),
   (select id from public.house_members where profile_id = pg_temp.person('p_a') and left_at is null),
   'repetir a mesma casa continua devolvendo o vínculo (clique repetido)');
-select throws_ok($$ update public.house_transfer_window set is_open = true $$, '42501', null,
+select throws_ok($$ update public.cycle_windows set swap_mode = 'open' where singleton $$, '42501', null,
   'a pessoa não abre a janela direto na tabela');
-select throws_ok($$ select public.set_house_transfer_window(true) $$, '42501', null,
+select throws_ok($$ select public.set_cycle_window('swap', 'open') $$, '42501', null,
   'a pessoa comum não abre a janela');
 select pg_temp.login('sp_mgr');
-select throws_ok($$ select public.set_house_transfer_window(true) $$, '42501', null,
+select throws_ok($$ select public.set_cycle_window('swap', 'open') $$, '42501', null,
   'gestor de estado não abre a janela: só a coordenação nacional');
 select pg_temp.login('coord');
-select throws_ok($$ select public.set_house_transfer_window(true) $$, '42501', null,
+select throws_ok($$ select public.set_cycle_window('swap', 'open') $$, '42501', null,
   'coordenador de casa não abre a janela');
 set local role anon;
-select throws_ok($$ select public.set_house_transfer_window(true) $$, '42501', null, 'anônimo não abre a janela');
+select throws_ok($$ select public.set_cycle_window('swap', 'open') $$, '42501', null, 'anônimo não abre a janela');
 set local role authenticated;
 select pg_temp.login('p_new');
 select isnt(public.accept_house('casa-y', 'self', null), null,
@@ -112,13 +111,13 @@ select isnt(public.accept_house('casa-y', 'self', null), null,
 -- A coordenação nacional abre; abrir e fechar vão para o audit_log; só a nacional troca por cima
 -- ---------------------------------------------------------------------------------------
 select pg_temp.login('root_mgr');
-select is(public.set_house_transfer_window(true), true, 'a nacional abre a janela');
-select is(public.set_house_transfer_window(true), true, 'abrir de novo é idempotente');
-select is((select is_open from public.house_transfer_window), true, 'o estado ficou aberto');
+select lives_ok($$ select public.set_cycle_window('swap', 'open') $$, 'a nacional abre a janela');
+select lives_ok($$ select public.set_cycle_window('swap', 'open') $$, 'abrir de novo é idempotente');
+select is((select swap_open from public.cycle_windows_state()), true, 'o estado ficou aberto');
 reset role;
-select is((select changed_by from public.house_transfer_window), pg_temp.person('root_mgr'), 'guarda quem mudou (só o dono lê a coluna)');
+select is((select changed_by from public.cycle_windows), pg_temp.person('root_mgr'), 'guarda quem mudou (ninguém lê a coluna pela API)');
 select is(
-  (select count(*)::int from public.audit_log where event = 'house_window_opened' and actor_id = pg_temp.person('root_mgr')),
+  (select count(*)::int from public.audit_log where event = 'cycle_window_set' and reason = 'swap:open' and actor_id = pg_temp.person('root_mgr')),
   1, 'abrir grava um evento, com o ator, e repetir não grava outro'
 );
 
@@ -141,12 +140,12 @@ select is(
 -- Fechar: volta a recusar.
 set local role authenticated;
 select pg_temp.login('sp_mgr');
-select throws_ok($$ select public.set_house_transfer_window(false) $$, '42501', null, 'gestor de estado também não fecha');
+select throws_ok($$ select public.set_cycle_window('swap', 'closed') $$, '42501', null, 'gestor de estado também não fecha');
 select pg_temp.login('root_mgr');
-select is(public.set_house_transfer_window(false), false, 'a nacional fecha a janela');
+select lives_ok($$ select public.set_cycle_window('swap', 'closed') $$, 'a nacional fecha a janela');
 reset role;
 select is(
-  (select count(*)::int from public.audit_log where event = 'house_window_closed' and actor_id = pg_temp.person('root_mgr')),
+  (select count(*)::int from public.audit_log where event = 'cycle_window_set' and reason = 'swap:closed' and actor_id = pg_temp.person('root_mgr')),
   1, 'fechar grava o evento, com o ator'
 );
 set local role authenticated;
@@ -190,10 +189,10 @@ select ok(
 -- ---------------------------------------------------------------------------------------
 set local role authenticated;
 select pg_temp.login('root_mgr');
-select is((select count(*)::int from public.audit_log where event in ('house_window_opened', 'house_window_closed')), 2,
+select is((select count(*)::int from public.audit_log where event = 'cycle_window_set'), 2,
   'a nacional lê os eventos da janela');
 select pg_temp.login('sp_mgr');
-select is((select count(*)::int from public.audit_log where event in ('house_window_opened', 'house_window_closed')), 0,
+select is((select count(*)::int from public.audit_log where event = 'cycle_window_set'), 0,
   'gestor de estado não lê os eventos da janela');
 select pg_temp.login('p_b');
 select ok(
