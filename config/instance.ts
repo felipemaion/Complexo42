@@ -1152,14 +1152,14 @@ export const instance = parseInstanceConfig({
       menuLink: "Enviar lista de pessoas autorizadas",
       title: "Lista de pessoas autorizadas",
       intro:
-        "Envie o arquivo com os e-mails de quem pode entrar. Pode ser uma planilha salva como CSV ou um arquivo de texto com um e-mail por linha. Quem estava esperando com um desses e-mails é liberado na hora.",
+        "Envie o arquivo com os e-mails de quem pode entrar: todo mundo que fez a formação, com ou sem aprovação. Pode ser uma planilha salva como CSV ou um arquivo de texto com um e-mail por linha. Quem estava esperando com um desses e-mails é liberado na hora.",
       privacyNote:
         "Os e-mails não ficam guardados: o sistema guarda só um código que não dá para transformar de volta em e-mail. Enviar a mesma pessoa duas vezes não tem problema.",
       fileLabel: "Arquivo com os e-mails (.csv ou .txt)",
       fileHint: "Até 1,5 MB e até 35.000 e-mails por arquivo. Lista maior? Divida em partes.",
       sourceLabel: "De onde veio esta lista?",
       sources: {
-        academy: "Lista de quem concluiu a formação",
+        academy: "Lista de quem fez a formação",
         form: "Lista do formulário de inscrição",
         manual: "Outra lista",
       },
