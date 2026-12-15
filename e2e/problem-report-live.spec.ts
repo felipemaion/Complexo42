@@ -177,7 +177,8 @@ test.describe("relatos de problema com o Supabase local", () => {
     // Quem chega pelo link sabe que está no meio da fila.
     await expect(page.getByText(/^Continuação da fila, depois do relato de \d{2}\/\d{2}\/\d{4}/)).toBeVisible();
     const second = await cards.locator("p.whitespace-pre-wrap").allTextContents();
-    expect(second.filter((text) => first.includes(text))).toEqual([]);
+    // Só os deste teste: o relato de uma denúncia de mensagem (ADR 0023) tem texto fixo e se repete.
+    expect(second.filter((text) => text.startsWith(tag) && first.includes(text))).toEqual([]);
     expect([...first, ...second].filter((text) => text.startsWith(tag))).toHaveLength(23);
     await expectUsable(page, "7-pagina-2");
 

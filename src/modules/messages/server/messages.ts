@@ -24,7 +24,7 @@ export type MessagesClient = {
   rpc(name: string, args?: Record<string, unknown>): Result;
 };
 
-type Deps = {
+export type Deps = {
   encrypt: (text: string, context: FieldContext) => Promise<string>;
   decrypt: (value: string, context: FieldContext) => Promise<string>;
   sign: (message: string) => string;
@@ -32,7 +32,7 @@ type Deps = {
   now: () => Date;
   newId: () => string;
 };
-const defaultDeps: Deps = {
+export const defaultDeps: Deps = {
   encrypt: encryptField,
   decrypt: decryptField,
   sign: signQuestionnaireMessage,
@@ -44,7 +44,7 @@ const defaultDeps: Deps = {
 export type Failure = { status: "error" } & MessageError;
 export type Outcome = { status: "done" } | Failure;
 
-const errorCode = (error: DbError) => error.code?.slice(0, 16) ?? "unknown";
+export const errorCode = (error: DbError) => error.code?.slice(0, 16) ?? "unknown";
 
 function failure(event: string, error: DbError, log: Logger): Failure {
   const parsed = messageError(error);
@@ -62,9 +62,9 @@ async function open(value: string | null, context: FieldContext, deps: Deps): Pr
     return null;
   }
 }
-const openName = (value: string | null, id: string | null, deps: Deps) =>
+export const openName = (value: string | null, id: string | null, deps: Deps) =>
   id === null ? Promise.resolve(null) : open(value, { table: "profiles", column: "display_name_enc", rowId: id }, deps);
-const openBody = (value: string | null, id: string, deps: Deps) => open(value, { table: "messages", column: "body_enc", rowId: id }, deps);
+export const openBody = (value: string | null, id: string, deps: Deps) => open(value, { table: "messages", column: "body_enc", rowId: id }, deps);
 
 const timestamp = z.string();
 

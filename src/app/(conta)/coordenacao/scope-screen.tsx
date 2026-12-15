@@ -18,6 +18,7 @@ const questionnaire = instance.questionnaireCoordination;
 const COMMAND: Readonly<Record<CoordinationCommand, { href: string; label: string }>> = {
   waitlist: { href: WAITLIST_QUEUE_PATH, label: instance.coordination.waitlist.menuLink },
   memberBlock: { href: MEMBER_BLOCK_PATH, label: instance.coordination.memberBlock.menuLink },
+  messageReports: { href: "/coordenacao/denuncias", label: instance.messages.review.menuLink },
   roles: { href: ROLE_GRANTS_PATH, label: instance.coordination.roles.menuLink },
   states: { href: STATES_PATH, label: instance.coordination.states.menuLink },
   regions: { href: REGIONS_PATH, label: instance.coordination.regions.menuLink },
@@ -47,7 +48,7 @@ export async function CoordinationScopeScreen({ href, user, client }: Readonly<{
   const scope = screenAt(scopes, href);
   if (!scope) notFound();
   const questionnaireNational = scope.kind === "national" && (await readCoordinationLinks()).national;
-  const commands = screenCommands(scope, { questionnaireNational });
+  const commands = screenCommands(scope, { questionnaireNational }).filter((command) => command !== "messageReports" || instance.messages.enabled);
   const hasPicker = coordinationEntry(scopes).kind === "picker";
   return (
     <PageShell width="content">

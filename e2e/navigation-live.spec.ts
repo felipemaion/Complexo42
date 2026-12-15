@@ -16,7 +16,7 @@ const LIVE = Boolean(API && process.env.E2E_LIVE_ANON_KEY && SERVICE_KEY);
 const text = {
   navLabel: "Áreas",
   navTrail: "Você está em",
-  navTabs: { home: "Início", tasks: "Tarefas", house: "Minha casa", coordination: "Coordenação", account: "Conta" },
+  navTabs: { home: "Início", tasks: "Tarefas", messages: "Mensagens", house: "Minha casa", coordination: "Coordenação", account: "Conta" },
 };
 const ACCOUNT_TITLE = "Sua conta";
 const COORDINATION_TITLE = "Coordenação";
@@ -77,8 +77,8 @@ test.describe("navegação com o Supabase local", () => {
   test("participante sem papel: as abas fixas sem a Coordenação, e a aba atual marcada", async ({ browser, baseURL }) => {
     const page = await signedIn(browser, { isManager: false });
     await expect(page).toHaveURL(`${baseURL}/inicio`);
-    const { home, tasks, house, account } = text.navTabs;
-    await expect(tabNames(page)).toHaveText([home, tasks, house, account]);
+    const { home, tasks, messages, house, account } = text.navTabs;
+    await expect(tabNames(page)).toHaveText([home, tasks, messages, house, account]);
     await expect(tabNames(page).filter({ hasText: home })).toHaveAttribute("aria-current", "page");
 
     await tabNames(page).filter({ hasText: house }).click();
@@ -104,8 +104,8 @@ test.describe("navegação com o Supabase local", () => {
 
   test("gestora: a aba Coordenação aparece e a trilha sobe da página de dentro, mesmo por link direto", async ({ browser, baseURL }) => {
     const page = await signedIn(browser, { isManager: true });
-    const { home, tasks, house, coordination, account } = text.navTabs;
-    await expect(tabNames(page)).toHaveText([home, tasks, house, coordination, account]);
+    const { home, tasks, messages, house, coordination, account } = text.navTabs;
+    await expect(tabNames(page)).toHaveText([home, tasks, messages, house, coordination, account]);
 
     await page.goto("/coordenacao/casas/resultados");
     await expect(tabNames(page).filter({ hasText: coordination })).toHaveAttribute("aria-current", "true");

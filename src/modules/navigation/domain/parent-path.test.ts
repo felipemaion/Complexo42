@@ -28,6 +28,8 @@ describe("parentPath", () => {
     expect(parentPath("/coordenacao/casas/delegacoes")).toBe("/coordenacao");
     expect(parentPath("/coordenacao/autorizados")).toBe("/coordenacao");
     expect(parentPath("/coordenacao/bloqueio")).toBe("/coordenacao");
+    expect(parentPath("/coordenacao/denuncias")).toBe("/coordenacao");
+    expect(parentPath("/coordenacao/denuncias/11111111-2222-4333-8444-555555555555")).toBe("/coordenacao/denuncias");
     expect(parentPath("/coordenacao/espera")).toBe("/coordenacao");
   });
 

@@ -38,6 +38,7 @@ export function isScopeScreenPath(pathname: string): boolean {
 export const coordinationCommands = [
   "waitlist",
   "memberBlock",
+  "messageReports",
   "roles",
   "states",
   "regions",
@@ -60,7 +61,7 @@ export const coordinationCommands = [
 export type CoordinationCommand = (typeof coordinationCommands)[number];
 
 /** Os de todo gestor, em qualquer escopo: o banco recorta cada um à unidade e às de baixo. */
-const MANAGER: ReadonlySet<CoordinationCommand> = new Set(["waitlist", "memberBlock", "roles", "news", "peopleSearch", "memberMap", "teams", "badges"]);
+const MANAGER: ReadonlySet<CoordinationCommand> = new Set(["waitlist", "memberBlock", "messageReports", "roles", "news", "peopleSearch", "memberMap", "teams", "badges"]);
 /** O monitor (#28, #29, #35, #24): equipes, medalhas e o mapa, no escopo dele. O resto é de gestor e o banco recusa. */
 const MONITOR: ReadonlySet<CoordinationCommand> = new Set(["memberMap", "teams", "badges"]);
 /**

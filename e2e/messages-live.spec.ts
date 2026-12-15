@@ -1,5 +1,4 @@
 import { createCipheriv, randomBytes } from "node:crypto";
-import { readFileSync } from "node:fs";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Browser, type Page } from "@playwright/test";
 import { giveHouse } from "./give-house";
@@ -8,15 +7,10 @@ import { uniqueEmail } from "./unique-email";
 // Mensagens diretas (ADR 0023, parte 2), contra o Supabase local: achar pelo nome, enviar, contador e "Lida", apagar,
 // denunciar, bloquear sem o outro perceber e desbloquear. Para rodar com o banco, ver o topo de
 // e2e/coordination-live.spec.ts. Com CAPTURAS_DIR, grava as telas do PR (pessoas fictícias).
-//
-// Enquanto as mensagens estiverem desligadas (ADR 0023, até a parte 3), o CI roda só o teste do desligado. Para rodar o
-// fluxo: `messages.enabled: true` em config/instance.ts e, no banco local, `app.messages_enabled()` devolvendo true.
 const API = process.env.E2E_LIVE_SUPABASE_URL;
 const SERVICE_KEY = process.env.E2E_LIVE_SERVICE_KEY ?? process.env.E2E_LIVE_SERVICE_ROLE_KEY;
 const LIVE = Boolean(API && process.env.E2E_LIVE_ANON_KEY && SERVICE_KEY);
 const CAPTURES = process.env.CAPTURAS_DIR;
-// A chave vem do próprio arquivo: importar a config puxaria módulos só de servidor para o Playwright.
-const ENABLED = /\n  messages: \{[\s\S]*?\n    enabled: true,/.test(readFileSync("config/instance.ts", "utf8"));
 
 /** Sem rolagem horizontal nem violação de acessibilidade no celular (390 px) e no desktop (1440 px). */
 async function expectUsable(page: Page, name: string): Promise<void> {
@@ -77,17 +71,7 @@ test.describe("mensagens diretas com o Supabase local", () => {
     return page;
   }
 
-  test("desligadas: sem aba, sem tela e sem busca (#120)", async ({ browser }) => {
-    test.skip(ENABLED, "as mensagens estão ligadas");
-    const person = await activeMember("desligada", "Dora Exemplo");
-    const page = await openSession(browser, person.email);
-    await expect(page.getByTestId("tab-home")).toBeVisible();
-    await expect(page.getByTestId("tab-messages")).toHaveCount(0);
-    for (const path of ["/mensagens", "/mensagens/nova", "/conta/bloqueados"]) expect((await page.goto(path))?.status(), path).toBe(404);
-  });
-
   test("duas pessoas trocam mensagens, uma denuncia e bloqueia, a outra não percebe (#120)", async ({ browser }) => {
-    test.skip(!ENABLED, "as mensagens estão desligadas até a parte 3 do ADR 0023");
     test.setTimeout(180_000);
     const tag = randomBytes(4).toString("hex").replace(/\d/g, (d) => "ghijklmnop"[Number(d)]!);
     const ana = await activeMember("ana", `Ana Exemplo ${tag}`);
@@ -204,8 +188,54 @@ test.describe("mensagens diretas com o Supabase local", () => {
     await expect(other.getByTestId("conversation-peer")).toHaveCount(0);
   });
 
+  test("a coordenação abre só o que foi denunciado, com motivo, e encerra (#120)", async ({ browser }) => {
+    test.setTimeout(120_000);
+    const tag = randomBytes(4).toString("hex").replace(/\d/g, (d) => "ghijklmnop"[Number(d)]!);
+    const hugo = await activeMember("hugo", `Hugo Exemplo ${tag}`);
+    const iara = await activeMember("iara", `Iara Exemplo ${tag}`);
+    const nat = await activeMember("nat", `Nara Exemplo ${tag}`);
+    const [root] = (await (await admin("/rest/v1/units?select=id&parent_id=is.null&limit=1")).json()) as { id: string }[];
+    await insert("role_assignments", { profile_id: nat.id, role: "manager", unit_id: root!.id });
+    const h = await openSession(browser, hugo.email);
+    const i = await openSession(browser, iara.email);
+    const n = await openSession(browser, nat.email);
+
+    await h.goto(`/mensagens/nova?para=${iara.id}`);
+    await h.getByLabel("Sua mensagem").fill(`Sei onde você mora ${tag}`);
+    await h.getByRole("button", { name: "Enviar" }).click();
+    await h.waitForURL(/\/mensagens\/[0-9a-f-]{36}$/);
+    await i.goto("/mensagens");
+    await i.getByTestId("inbox-item").filter({ hasText: tag }).click();
+    await i.locator("summary", { hasText: /Opções(?! da conversa)/ }).click();
+    await i.getByLabel("Motivo (opcional)").selectOption({ label: "Ameaça" });
+    await i.getByRole("button", { name: "Enviar denúncia" }).click();
+    await expect(i.getByTestId("message-done")).toHaveText("Denúncia enviada.");
+
+    // Quem participa não tem a tela; a coordenação vê a denúncia na fila, sem o texto.
+    await n.goto("/coordenacao/denuncias");
+    const report = n.getByTestId("report").filter({ hasText: `Hugo Exemplo ${tag}` });
+    await expect(report).toContainText("Denúncia de mensagem");
+    await expect(n.getByText(`Sei onde você mora ${tag}`)).toHaveCount(0);
+    await expectUsable(n, "14-denuncias");
+    await report.getByRole("link", { name: "Analisar" }).click();
+    await expect(n.getByText(`Sei onde você mora ${tag}`)).toHaveCount(0);
+    await expectUsable(n, "15-denuncia-fechada");
+    await n.getByLabel("Motivo para abrir a conversa").selectOption({ label: "Ameaça" });
+    await n.getByRole("button", { name: "Abrir conversa" }).click();
+    await expect(n.getByTestId("reported-message")).toContainText([`Sei onde você mora ${tag}`]);
+    await expect(n.getByTestId("reported-message")).toContainText("Mensagem denunciada");
+    expect(n.url()).not.toContain("motivo");
+    await expectUsable(n, "16-denuncia-aberta");
+
+    // O denunciado não vê a denúncia nem a tela; encerrada, sai da fila.
+    await h.goto("/coordenacao/denuncias");
+    await expect(h.getByTestId("report")).toHaveCount(0);
+    await n.getByRole("button", { name: "Providência tomada" }).click();
+    await expect(n.getByRole("status")).toContainText("Denúncia encerrada.");
+    await expect(n.getByTestId("report").filter({ hasText: `Hugo Exemplo ${tag}` })).toHaveCount(0);
+  });
+
   test("os limites dizem quando tentar de novo, e nada se perde (#120)", async ({ browser }) => {
-    test.skip(!ENABLED, "as mensagens estão desligadas até a parte 3 do ADR 0023");
     test.setTimeout(120_000);
     const tag = randomBytes(4).toString("hex").replace(/\d/g, (d) => "ghijklmnop"[Number(d)]!);
     const elis = await activeMember("elis", `Elis Exemplo ${tag}`);
