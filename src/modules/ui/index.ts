@@ -4,5 +4,5 @@ export { SubmitButton } from "./components/submit-button";
 export { CloseDetailsButton } from "./components/close-details-button";
 export { ConfirmDetails } from "./components/confirm-details";
 export { TableScroll } from "./components/table-scroll";
-export { buttonClass, cardClass, fieldClass, noticeClass, pageContainerClass, textLinkClass } from "./domain/styles";
+export { buttonClass, cardClass, fieldClass, footerContainerClass, noticeClass, pageContainerClass, textLinkClass } from "./domain/styles";
 export type { ButtonSize, ButtonVariant, NoticeTone, PageWidth } from "./domain/styles";
