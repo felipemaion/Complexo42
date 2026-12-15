@@ -14,7 +14,7 @@ const region = scope("region", "/coordenacao/regional/u-region");
 const monitoring = scope("monitoring", "/coordenacao/monitoria/u-region");
 const house = scope("house", "/coordenacao/casa/casa-b/u-root");
 
-const MANAGER = ["waitlist", "memberBlock", "roles", "news", "peopleSearch", "memberMap", "teams", "badges"];
+const MANAGER = ["waitlist", "memberBlock", "messageReports", "roles", "news", "peopleSearch", "memberMap", "teams", "badges"];
 
 describe("coordinationEntry", () => {
   it("sem escopo, ou com a leitura falhando, não há tela", () => {
@@ -85,7 +85,7 @@ describe("screenCommands", () => {
   });
 
   it("estadual: os de todo gestor e as regiões do estado", () => {
-    expect(screenCommands(sp, { questionnaireNational: false })).toEqual(["waitlist", "memberBlock", "roles", "regions", ...MANAGER.slice(3), "activities"]);
+    expect(screenCommands(sp, { questionnaireNational: false })).toEqual(["waitlist", "memberBlock", "messageReports", "roles", "regions", ...MANAGER.slice(4), "activities"]);
   });
 
   it("delegação do questionário: resultados e fila na tela do papel delegado, nunca delegar nem a janela", () => {

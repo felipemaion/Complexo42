@@ -10,6 +10,10 @@ const day = 86_400_000;
 export const reportReasons = ["harassment", "threat", "spam", "other"] as const;
 export type ReportReason = (typeof reportReasons)[number];
 
+/** Como a coordenação encerra uma denúncia. */
+export const reportOutcomes = ["action_taken", "dismissed"] as const;
+export type ReportOutcome = (typeof reportOutcomes)[number];
+
 export type ParsedMessage = { ok: true; text: string } | { ok: false; error: "empty" | "too_long" };
 
 export function parseMessageText(raw: unknown): ParsedMessage {

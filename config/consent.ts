@@ -40,6 +40,7 @@ export const consentTerm = parseConsentTerm({
           text: "Guardamos só a última, cifrada, para você comparar as casas e trocar de casa. A coordenação não vê as respostas guardadas.",
         },
         { label: "Missões, pontos, medalhas e avaliações", text: "Para acompanhar sua participação." },
+        { label: "Mensagens que você envia e recebe", text: "Para você conversar com outros membros." },
       ],
       paragraphs: ["Não pedimos CPF, RG, endereço completo, data de nascimento nem foto de documento."],
     },
@@ -50,19 +51,29 @@ export const consentTerm = parseConsentTerm({
         "Sua equipe e sua casa veem seu contato só se você autorizar, em “Quem vê meu contato”. Você pode mudar isso quando quiser.",
         "Todos os membros logados veem a sua medalha do totem. As notas do questionário, só a coordenação nacional e quem ela autorizar. Elas também entram, sem o seu nome, na média arredondada da casa, mostrada a quem compara as casas (só quando a casa tem membros suficientes).",
         "As avaliações são internas: não aparecem para os colegas.",
+        "Suas mensagens são vistas por você e pela outra pessoa.",
+        "Outros membros podem achar você pelo nome para escrever; veem só seu nome e sua casa.",
+        "Se a outra pessoa denunciar uma mensagem ou a conversa, a coordenação pode ler a conversa inteira até o momento da denúncia, inclusive o que você apagou da sua caixa e o que não chegou porque você estava bloqueado. Cada abertura fica registrada.",
         "Ninguém de fora da organização tem acesso.",
       ],
     },
     {
       heading: "Como protegemos",
       paragraphs: [
-        "Nome, WhatsApp e redes ficam cifrados: mesmo quem tiver acesso ao banco de dados não consegue lê-los sem a chave, que fica só com os responsáveis técnicos. Toda a comunicação é protegida (HTTPS). Avisaremos você e a autoridade (ANPD) se houver um incidente de segurança.",
+        "Nome, WhatsApp, redes e mensagens ficam cifrados: mesmo quem tiver acesso ao banco de dados não consegue lê-los sem a chave, que fica só com os responsáveis técnicos. Toda a comunicação é protegida (HTTPS). Avisaremos você e a autoridade (ANPD) se houver um incidente de segurança.",
       ],
     },
     {
       heading: "Por quanto tempo",
       paragraphs: [
-        "Enquanto sua conta existir. Quando você excluir a conta, apagamos seus dados na hora. Só fica uma contagem anônima das atividades, sem nada que identifique você.",
+        "Enquanto sua conta existir. Quando você excluir a conta, apagamos seus dados na hora, menos as mensagens que você enviou (abaixo). Só fica uma contagem anônima das atividades, sem nada que identifique você.",
+      ],
+      bullets: [
+        "As mensagens são apagadas 180 dias depois do envio.",
+        "Ao apagar para os dois, o texto sai na hora das duas caixas e é apagado de vez em 7 dias, se não houver denúncia.",
+        "Se houver denúncia, a conversa é guardada até ela ser resolvida, no máximo 180 dias depois da denúncia.",
+        "Se você excluir sua conta, as mensagens que você enviou continuam com quem as recebeu, sem o seu nome, até o prazo.",
+        "As cópias de segurança guardam as mensagens por até 4 semanas depois de apagadas.",
       ],
     },
     {
