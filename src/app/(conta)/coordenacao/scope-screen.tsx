@@ -1,12 +1,12 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { instance } from "@config/instance";
-import { ALLOWLIST_UPLOAD_PATH, COORDINATION_PATH, MEMBER_BLOCK_PATH, ROLE_GRANTS_PATH, WAITLIST_QUEUE_PATH } from "@/modules/access";
+import { ALLOWLIST_UPLOAD_PATH, MEMBER_BLOCK_PATH, ROLE_GRANTS_PATH, WAITLIST_QUEUE_PATH } from "@/modules/access";
 import { readCoordinationLinks } from "@/modules/houses";
-import { coordinationEntry, screenAt, screenCommands, type CoordinationCommand } from "@/modules/navigation";
+import { screenAt, screenCommands, type CoordinationCommand } from "@/modules/navigation";
 import { readCoordinationScopes } from "@/modules/navigation/server";
 import { REGIONS_PATH, STATES_PATH } from "@/modules/regions";
-import { buttonClass, cardClass, PageShell, textLinkClass } from "@/modules/ui";
+import { buttonClass, cardClass, PageShell } from "@/modules/ui";
 import { ACTIVITIES_PATH } from "@/server/auth/routes";
 import type { CurrentUser } from "@/server/auth/session";
 import type { ScopesClient } from "@/modules/navigation/server";
@@ -49,7 +49,6 @@ export async function CoordinationScopeScreen({ href, user, client }: Readonly<{
   if (!scope) notFound();
   const questionnaireNational = scope.kind === "national" && (await readCoordinationLinks()).national;
   const commands = screenCommands(scope, { questionnaireNational }).filter((command) => command !== "messageReports" || instance.messages.enabled);
-  const hasPicker = coordinationEntry(scopes).kind === "picker";
   return (
     <PageShell width="content">
       <h1 className="text-3xl font-bold sm:text-4xl">{scope.title}</h1>
@@ -62,11 +61,6 @@ export async function CoordinationScopeScreen({ href, user, client }: Readonly<{
           </Link>
         ))}
       </div>
-      {hasPicker && (
-        <Link href={COORDINATION_PATH} className={`${textLinkClass()} self-center`}>
-          {instance.coordination.switchLink}
-        </Link>
-      )}
     </PageShell>
   );
 }
