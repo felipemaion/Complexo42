@@ -97,6 +97,15 @@ describe("buscar para quem escrever", () => {
     expect(db.rpc).toHaveBeenCalledWith("message_recipients", { p_issued_at: issued, p_signature: `assinado(message_recipients|${ME}|${issued})` });
     expect(JSON.stringify(db.rpc.mock.calls)).not.toContain("joao");
   });
+  it("o nome que não abre fica de fora, e o log diz o perfil e o motivo, sem nome", async () => {
+    const d = deps();
+    const rows = [...names, ["p-corrompido", "lixo", "casa"], ["p-vazio", null, "casa"]];
+    const result = await findRecipients(client({ message_recipients: { data: rows, error: null } }), ME, "joana", d);
+    expect(result.ok && result.people.map((person) => person.id)).toEqual([PEER]);
+    expect(d.log.warn).toHaveBeenCalledWith("message_recipient_skipped", { profile: "p-corrompido", reason: "unreadable" });
+    expect(d.log.warn).toHaveBeenCalledWith("message_recipient_skipped", { profile: "p-vazio", reason: "missing" });
+    expect(JSON.stringify(d.log.warn.mock.calls)).not.toContain("Joana");
+  });
   it("no máximo 20, avisando que há mais", async () => {
     const many = Array.from({ length: 25 }, (_, i) => [`p${i}`, `enc:p${i}:Joana ${String(i).padStart(2, "0")}`, "casa"]);
     const result = await findRecipients(client({ message_recipients: { data: many, error: null } }), ME, "joana", deps());
