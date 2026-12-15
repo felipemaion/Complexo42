@@ -545,6 +545,7 @@ export const instanceConfigSchema = z.strictObject({
     searchButton: text,
     searching: text,
     searchShort: text,
+    newMessageNotice: text,
     searchEmpty: text,
     searchMore: text,
     writeTo: text,

@@ -275,4 +275,60 @@ test.describe("mensagens diretas com o Supabase local", () => {
     await expect(f.getByLabel("Sua mensagem")).toHaveValue("Uma conversa a mais");
     await expectUsable(f, "13-limite");
   });
+
+  // Sem Realtime (ADR 0023): consulta a cada 30 s só com a aba visível, e na hora ao voltar.
+  test("a mensagem que chega aparece sem recarregar, e não apaga o que se escrevia (#120)", async ({ browser }) => {
+    test.setTimeout(240_000);
+    const tag = randomBytes(4).toString("hex").replace(/\d/g, (d) => "ghijklmnop"[Number(d)]!);
+    const [hugo, ines] = [await activeMember("hugo", `Hugo Exemplo ${tag}`), await activeMember("ines", `Inês Exemplo ${tag}`)];
+    const h = await openSession(browser, hugo.email);
+    const i = await openSession(browser, ines.email);
+    const send = async (text: string) => {
+      await h.getByLabel("Sua mensagem").fill(text);
+      await h.getByRole("button", { name: "Enviar" }).click();
+      await expect(h.getByLabel("Sua mensagem")).toHaveValue("");
+      await expect(h.getByTestId("message").last()).toContainText(text);
+    };
+    const visibility = (page: Page, state: "visible" | "hidden") =>
+      page.evaluate((value) => {
+        Object.defineProperty(document, "visibilityState", { configurable: true, get: () => value });
+        document.dispatchEvent(new Event("visibilitychange"));
+      }, state);
+    const arrival = { timeout: 45_000 };
+
+    await h.goto(`/mensagens/nova?para=${ines.id}`);
+    await h.getByLabel("Sua mensagem").fill("Primeira");
+    await h.getByRole("button", { name: "Enviar" }).click();
+    await h.waitForURL(/\/mensagens\/[0-9a-f-]{36}/);
+
+    // Menu (no Início) e caixa de entrada.
+    await i.goto("/inicio");
+    await expect(i.getByTestId("tab-messages-count")).toHaveText("1");
+    await send("Segunda");
+    await expect(i.getByTestId("tab-messages-count")).toHaveText("2", arrival);
+    await expect(i.getByTestId("tab-notice")).toHaveText("Chegou mensagem nova.");
+    await i.getByTestId("tab-messages").click();
+    await send("Terceira");
+    await expect(i.getByTestId("inbox-item")).toContainText("Terceira", arrival);
+
+    // Conversa aberta, com um texto pela metade.
+    await i.getByTestId("inbox-item").click();
+    await i.getByLabel("Sua mensagem").fill("Estou escrevendo");
+    await send("Quarta");
+    await expect(i.getByTestId("message").last()).toContainText("Quarta", arrival);
+    await expect(i.getByTestId("new-message-notice")).toHaveText("Chegou mensagem nova.");
+    await expect(i.getByLabel("Sua mensagem")).toHaveValue("Estou escrevendo");
+    await expect(i.getByLabel("Sua mensagem")).toBeFocused();
+    // A minha vira "Lida" para quem enviou, sem recarregar.
+    await expect(h.getByTestId("message").last()).toContainText("Lida", arrival);
+    await expectUsable(i, "17-chegou");
+
+    // Aba escondida: nada; ao voltar, na hora.
+    await visibility(i, "hidden");
+    await send("Quinta");
+    await i.waitForTimeout(32_000);
+    await expect(i.getByTestId("message").last()).toContainText("Quarta");
+    await visibility(i, "visible");
+    await expect(i.getByTestId("message").last()).toContainText("Quinta", { timeout: 10_000 });
+  });
 });

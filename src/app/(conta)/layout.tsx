@@ -50,7 +50,7 @@ export default async function AccountLayout({ children }: Readonly<{ children: R
             <AccountNav
               tabs={tabs}
               labels={{ nav: text.navLabel, tabs: text.navTabs }}
-              counter={messages ? { tab: "messages", count: unread, one: instance.messages.unreadTabOne, many: instance.messages.unreadTab, load: unreadCountAction } : undefined}
+              counter={messages ? { tab: "messages", count: unread, one: instance.messages.unreadTabOne, many: instance.messages.unreadTab, load: unreadCountAction, arrived: instance.messages.newMessageNotice } : undefined}
             />
           )}
         </div>

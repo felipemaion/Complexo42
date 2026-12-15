@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import { useVisiblePolling } from "@/modules/ui";
 import { isScopeScreenPath } from "../domain/coordination-screens";
 import { pageTrail } from "../domain/parent-path";
 import { activeTab, type Tab, type TabKey } from "../domain/tabs";
@@ -17,6 +18,8 @@ type Props = {
     readonly one: string;
     readonly many: string;
     readonly load: () => Promise<number>;
+    /** O que o leitor de tela ouve quando o número sobe sozinho. */
+    readonly arrived: string;
   };
 };
 
@@ -28,7 +31,9 @@ const tabClass = "inline-flex min-h-11 items-center border-b-[3px] px-1.5 pt-2 p
  */
 export function AccountNav({ tabs, labels, counter }: Props) {
   const pathname = usePathname();
-  const count = useTabCount(counter, pathname);
+  const { count, grew } = useTabCount(counter, pathname);
+  // Na conversa aberta quem avisa é ela: aqui seria o mesmo aviso duas vezes.
+  const isConversation = /^\/mensagens\/[0-9a-f-]{36}$/.test(pathname);
   const current = activeTab(pathname);
   return (
     <nav aria-label={labels.nav} className="order-last -mb-3 basis-full">
@@ -59,16 +64,22 @@ export function AccountNav({ tabs, labels, counter }: Props) {
           );
         })}
       </ul>
+      {counter && (
+        <p aria-live="polite" className="sr-only" data-testid="tab-notice">
+          {grew && !isConversation ? counter.arrived : ""}
+        </p>
+      )}
     </nav>
   );
 }
 
 /**
- * O número acompanha a navegação (ADR 0023: sem tempo real nem consulta periódica). A moldura não é refeita ao trocar de
- * página, então quem refaz a conta é a aba: uma leitura por troca, e a do carregamento vem pronta do servidor.
+ * O número acompanha a navegação e, com a aba visível, é consultado a cada 30 s (ADR 0023). A moldura não é refeita ao
+ * trocar de página, então quem refaz a conta é a aba; a do carregamento vem pronta do servidor.
  */
-function useTabCount(counter: Props["counter"], pathname: string): number {
+function useTabCount(counter: Props["counter"], pathname: string): { count: number; grew: boolean } {
   const [loaded, setLoaded] = useState<number | null>(null);
+  const [grew, setGrew] = useState(false);
   const first = useRef(true);
   const load = counter?.load;
   useEffect(() => {
@@ -84,13 +95,23 @@ function useTabCount(counter: Props["counter"], pathname: string): number {
       current = false;
     };
   }, [pathname, load]);
-  // A moldura refeita (depois de uma ação) traz um número novo: ele vale mais que o último lido aqui.
-  const [seen, setSeen] = useState(counter?.count);
-  if (seen !== counter?.count) {
-    setSeen(counter?.count);
+  // A moldura refeita (depois de uma ação ou de a tela se atualizar) traz um número novo: ele vale mais que o último lido
+  // aqui. Compara o objeto, não o número: 0 de antes e 0 de agora também são leituras diferentes.
+  const [seen, setSeen] = useState(counter);
+  if (seen !== counter) {
+    setSeen(counter);
     setLoaded(null);
   }
-  return loaded ?? counter?.count ?? 0;
+  const count = loaded ?? counter?.count ?? 0;
+  useVisiblePolling(
+    load &&
+      (async () => {
+        const value = await load();
+        setGrew(value > count);
+        setLoaded(value);
+      }),
+  );
+  return { count, grew };
 }
 
 type TrailProps = {
