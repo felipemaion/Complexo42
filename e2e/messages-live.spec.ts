@@ -87,6 +87,14 @@ test.describe("mensagens diretas com o Supabase local", () => {
     await a.getByLabel("Para quem?").fill("bea");
     await a.getByRole("button", { name: "Buscar" }).click();
     await expect(a.getByRole("main").getByRole("alert")).toHaveText("Digite pelo menos 4 letras.");
+    // Sem resultado: diz quem aparece na busca, e o "Reportar problema" fica na coluna da tela.
+    await a.getByLabel("Para quem?").fill(`ninguem ${tag}`);
+    await a.getByRole("button", { name: "Buscar" }).click();
+    await expect(a.getByText("Ninguém com esse nome.")).toContainText("em uma casa e já aceitou o termo");
+    await expectUsable(a, "2-busca-vazia");
+    const column = await a.getByRole("heading", { level: 1 }).boundingBox();
+    const report = await a.getByTestId("report-problem").locator("summary").boundingBox();
+    expect(report!.x).toBeCloseTo(column!.x, 0);
     await a.getByLabel("Para quem?").fill(`beatriz ${tag}`);
     await a.getByRole("button", { name: "Buscar" }).click();
     await expect(a.getByTestId("recipient")).toContainText(`Beatriz Exemplo ${tag}`);

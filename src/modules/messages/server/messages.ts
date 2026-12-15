@@ -263,7 +263,8 @@ export async function findRecipients(client: MessagesClient, userId: string, ter
     await Promise.all(
       rows.slice(from, from + decryptBatch).map(async ([id, encrypted, house]) => {
         const name = await openName(encrypted, id, deps);
-        if (name === null) return;
+        // Some da busca: o log diz de quem e por quê, nunca o nome (R11).
+        if (name === null) return deps.log.warn("message_recipient_skipped", { profile: id, reason: encrypted === null ? "missing" : "unreadable" });
         const key = normalizePersonName(name);
         if (normalizedNameHas(key, words)) found.push({ id, name, house, key });
       }),

@@ -654,7 +654,7 @@ export const instance = parseInstanceConfig({
     searchButton: "Buscar",
     searching: "Buscando…",
     searchShort: "Digite pelo menos 4 letras.",
-    searchEmpty: "Ninguém com esse nome.",
+    searchEmpty: "Ninguém com esse nome. A busca só mostra quem está em uma casa e já aceitou o termo.",
     searchMore: "Há mais resultados. Digite um nome mais completo.",
     writeTo: "Para {name}",
     messageActions: "Opções",

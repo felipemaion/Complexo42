@@ -4,7 +4,7 @@ import { AppLogo } from "@/modules/houses/components/house-shield";
 import { readUnreadCount } from "./unread";
 import { AccountNav, coordinationEntry, hasCoordinationTab, PageTrail, visibleTabs } from "@/modules/navigation";
 import { readCoordinationScopes, trailLabels } from "@/modules/navigation/server";
-import { buttonClass, pageContainerClass } from "@/modules/ui";
+import { buttonClass, footerContainerClass, pageContainerClass } from "@/modules/ui";
 import { signOut } from "@/server/auth/actions";
 import { sendProblemReportAction } from "./report-actions";
 import { unreadCountAction } from "./mensagens/actions";
@@ -58,7 +58,7 @@ export default async function AccountLayout({ children }: Readonly<{ children: R
       {hasHouse && <PageTrail label={text.navTrail} pageLabels={trailLabels} hideOnScopeScreens={singleScope} className={pageContainerClass("wide")} />}
       {children}
       {/* "Reportar problema" (#604): no fim de toda tela logada. */}
-      <footer className={`${pageContainerClass("wide")} pb-8 pt-4`}>
+      <footer className={`${footerContainerClass()} pb-8 pt-4`}>
         <ReportProblem action={sendProblemReportAction} text={instance.problemReport} />
       </footer>
     </>

@@ -20,6 +20,11 @@ export function pageContainerClass(width: PageWidth): string {
   return `mx-auto w-full ${pageWidthClass[width]} px-4 sm:px-6 lg:px-10`;
 }
 
+/** Rodapé das telas logadas: acompanha a largura da página que está na tela, para ficar na mesma coluna. */
+export function footerContainerClass(): string {
+  return `${pageContainerClass("wide")} [body:has(main.max-w-form)_&]:max-w-form [body:has(main.max-w-content)_&]:max-w-content`;
+}
+
 const buttonVariantClass: Readonly<Record<ButtonVariant, string>> = {
   primary: "justify-center text-center border-transparent bg-primary text-on-primary hover:brightness-110",
   secondary: "justify-center text-center border-field bg-surface text-ink hover:bg-soft",
