@@ -1,7 +1,9 @@
 // Seeds em volume (#74): o gerador é puro e determinístico, a cifra passa pelo mesmo caminho do app (contexto/AAD por
 // linha) e a trava recusa tudo que não for o banco local, com `--sim-local` explícito. O banco em si é conferido à mão
 // (sem Docker no CI para 50 mil linhas): aqui se prova a forma do que seria enviado.
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { academyYears } from "@/modules/academy/domain/years";
 import {
   assertLocalTarget,
   batchRanges,
@@ -22,6 +24,7 @@ import {
   type VolumeCatalog,
   teamWorkSql,
   activitiesSql,
+  readCohortYears,
 } from "../scripts/volume-seed.mjs";
 
 const SKILLS = Array.from({ length: 47 }, (_, i) => `00000000-0000-4000-8000-${String(i).padStart(12, "0")}`);
@@ -185,6 +188,64 @@ describe("buildVolumePerson", () => {
   });
 });
 
+describe("turmas no volume", () => {
+  const years = [2020, 2021, 2022, 2023];
+  const people = Array.from({ length: 4000 }, (_, i) => buildVolumePerson(i + 1, { ...catalog, academyYears: years }, 1));
+  const entries = people.flatMap((p) => p.academy);
+
+  it("os anos vêm das turmas de config/instance.ts", () => {
+    const source = readFileSync(new URL("../config/instance.ts", import.meta.url), "utf8");
+    expect(readCohortYears(source)).toEqual(academyYears());
+    expect(() => readCohortYears("export const x = 1;")).toThrow();
+  });
+
+  it("a maioria declara um ano, alguns dois, e há quem não declare; anos da configuração, sem repetir", () => {
+    const share = (n: number) => people.filter((p) => p.academy.length === n).length / people.length;
+    expect(share(0)).toBeGreaterThan(0.1);
+    expect(share(1)).toBeGreaterThan(0.6);
+    expect(share(2)).toBeGreaterThan(0.05);
+    expect(share(0) + share(1) + share(2)).toBeCloseTo(1);
+    expect(people.every((p) => new Set(p.academy.map((a) => a.year)).size === p.academy.length)).toBe(true);
+    expect(new Set(entries.map((a) => a.year))).toEqual(new Set(years));
+  });
+
+  it("a maioria aprovada, com fila pendente e poucos recusados", () => {
+    const share = (state: string) => entries.filter((a) => a.state === state).length / entries.length;
+    expect(share("approved")).toBeGreaterThan(0.6);
+    expect(share("pending")).toBeGreaterThan(0.15);
+    expect(share("refused")).toBeGreaterThan(0);
+    expect(share("refused")).toBeLessThan(0.1);
+  });
+
+  it("não muda o resto da pessoa; sem anos no catálogo, fica sem turma", () => {
+    const { academy, ...rest } = people[41]!;
+    const { academy: none, ...before } = buildVolumePerson(42, catalog, 1);
+    expect(academy).toBeDefined();
+    expect(none).toEqual([]);
+    expect(rest).toEqual(before);
+  });
+
+  it("o lote cifra o ano com o contexto da linha, usa o índice cego e é idempotente", async () => {
+    const contexts: { table: string; column: string; rowId: string; plain: string }[] = [];
+    const batch = people.slice(0, 20);
+    const sql = await buildBatchSql(batch, {
+      consentVersion: "v1",
+      crypto: {
+        encrypt: async (plain, context) => {
+          contexts.push({ ...context, plain });
+          return "v1.AAAAAAAAAAAAAAAA.BBBBBBBBBBBBBBBBBBBBBB";
+        },
+        blindIndex: async () => "a".repeat(64),
+        academyYearIndex: async (id, year) => `${id}:${year}`,
+      },
+    });
+    const expected = batch.flatMap((p) => p.academy.map((a) => ({ table: "profile_academy_years", column: "year_enc", rowId: p.id, plain: String(a.year) })));
+    expect(contexts.filter((c) => c.table === "profile_academy_years")).toEqual(expected);
+    for (const p of batch) for (const a of p.academy) expect(sql).toContain(`${p.id}:${a.year}`);
+    expect(sql).toMatch(/insert into public\.profile_academy_years[^;]+on conflict do nothing/);
+  });
+});
+
 describe("batchRanges", () => {
   it("divide 1..N em lotes sem sobra nem repetição", () => {
     expect(batchRanges(10, 4)).toEqual([
@@ -213,6 +274,7 @@ describe("buildBatchSql", () => {
       return `v1.AAAAAAAAAAAAAAAA.${Buffer.from(plain).toString("base64url")}XXXXXXXXXXXXXXXXXXXXXXXX`;
     },
     blindIndex: async (whatsapp: string) => Buffer.from(whatsapp).toString("hex").padEnd(64, "0").slice(0, 64),
+    academyYearIndex: async (id: string, year: number) => `${id}:${year}`,
   };
   const batch = [1, 2, 3].map((i) => buildVolumePerson(i, catalog, 1));
 
