@@ -438,6 +438,8 @@ test("a linha do tempo: a líder vê a recusa e o motivo; o membro só vê que v
   // B3: criar já distribuindo é uma linha só.
   await expect(entry(lead, "Tarefa criada e distribuída")).toHaveCount(1);
   await expect(entry(lead, "Tarefa criada e distribuída")).toContainText("Chamar músicos");
+  await expect(entry(lead, "Tarefa criada e distribuída")).toContainText(`Para ${recusador}`);
+  await expect(entry(lead, "Tarefa criada e distribuída")).not.toContainText("Sobre ");
   await expect(lead.getByText("Tarefa distribuída", { exact: true })).toHaveCount(0);
   await expectAccessible(lead, "linha do tempo, líder");
 
