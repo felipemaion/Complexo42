@@ -980,6 +980,8 @@ export const instanceConfigSchema = z.strictObject({
     closeForm: text,
     noMembers: text,
     meCoordinator: text,
+    ownerYou: text,
+    ownerCoordination: text,
     noMembersLink: text,
     sectionsLabel: text,
     peopleNav: text,

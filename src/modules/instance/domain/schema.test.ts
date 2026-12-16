@@ -409,6 +409,8 @@ const valid = {
     closeForm: "Fechar",
     noMembers: "Sem membros.",
     meCoordinator: "Eu",
+    ownerYou: "Você",
+    ownerCoordination: "Coordenação",
     noMembersLink: "Adicionar pessoas",
     sectionsLabel: "Nesta equipe",
     peopleNav: "Pessoas",

@@ -784,7 +784,7 @@ test("sem JavaScript: a recusa volta com o aviso e o formulário aberto, e o env
   await form.getByLabel(/^Título/).fill("  a  ");
   await form.getByLabel("Prazo", { exact: true }).fill("2027-09-01");
   await form.getByRole("button", { name: "Criar tarefa" }).click();
-  await expect(page).toHaveURL(/\?erro=invalid/);
+  await expect(page).toHaveURL(/\?erro=text/);
   await expect(page.getByRole("alert").filter({ hasText: "Não deu para fazer" })).toBeVisible();
   await form.getByLabel("Quem fica responsável").selectOption(ana.id);
   await form.getByLabel(/^Título/).fill("Lixar o muro");

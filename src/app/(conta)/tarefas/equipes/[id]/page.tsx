@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { instance } from "@config/instance";
 import { sessionHouseClient } from "@/modules/houses";
 import { CONTACT_VISIBILITY_PATH } from "@/modules/profiles";
-import { colleagues, dueAfterMission, missionOwners, myActions, readTeamWork, teamActions, toRedistribute, type Mission, type Person, type TeamTask, type TeamWork } from "@/modules/team-work";
+import { colleagues, dueAfterMission, missionOwners, myActions, ownerName, readTeamWork, teamActions, toRedistribute, type Mission, type Person, type TeamTask, type TeamWork } from "@/modules/team-work";
 import { readManagedTeams } from "@/modules/teams";
 import { missionBoardPath, personPath, taskAnchor, TASKS_PATH, teamTimelinePath } from "@/server/auth/routes";
 import { requireUserClient } from "@/server/auth/session";
@@ -141,7 +141,7 @@ function MissionCard({ mission, team, me, openTask }: Readonly<{ mission: Missio
       <h3 className="text-xl font-bold break-words">{mission.title}</h3>
       {mission.description && <p className="text-base break-words whitespace-pre-line">{mission.description}</p>}
       <p className="text-base break-words text-ink-muted">
-        {text.missionStatus[mission.status]} · {text.owner.replace("{name}", nameOf(team.people, mission.ownerId))} · {text.dueOn.replace("{date}", dateBr(mission.dueOn))}
+        {text.missionStatus[mission.status]} · {text.owner.replace("{name}", () => ownerName(team.people, mission.ownerId, me, { noOne: text.noOne, unnamed: text.unnamed, you: text.ownerYou, coordination: text.ownerCoordination }))} · {text.dueOn.replace("{date}", dateBr(mission.dueOn))}
       </p>
       <Link href={missionBoardPath(team.id, mission.id)} className={`${textLinkClass()} self-start`} aria-label={`${text.boardLink}: ${mission.title}`}>
         {text.boardLink}
