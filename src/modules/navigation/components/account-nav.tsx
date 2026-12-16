@@ -25,11 +25,14 @@ type Props = {
   };
 };
 
-const tabClass = "inline-flex min-h-11 items-center border-b-[3px] px-1.5 pt-2 pb-1.5 text-sm sm:px-2 sm:text-base font-semibold whitespace-nowrap no-underline hover:text-ink";
+const tabClass = "inline-flex min-h-11 items-center border-b-[3px] px-1 pt-2 pb-1.5 text-sm sm:px-2 sm:text-base font-semibold whitespace-nowrap no-underline hover:text-ink";
 
 /**
- * Abas fixas do cabeçalho (#540): sempre à vista, também no celular, onde quebram linha (sem menu
- * sanfona nem hambúrguer). A aba atual vai pela cor, pelo traço e por `aria-current`.
+ * Abas fixas do cabeçalho (#540): sempre à vista, sem menu sanfona nem hambúrguer. A aba atual vai pela cor, pelo
+ * traço e por `aria-current`. No celular ficam numa linha só (relatório de UX 2026-12-16, A14: quebrar em duas
+ * deixava "Conta" sozinha e o cabeçalho com ~140 px): cinco cabem em 390; com seis, só a linha rola de lado, com a
+ * faixa dourada na ponta onde há aba escondida (`table-scroll`) e a aba atual trazida para a vista. A folga interna
+ * (`p-2`, desfeita por `-m-2`) é para o contorno de foco não ser cortado pela rolagem.
  */
 export function AccountNav({ tabs, labels, counter }: Props) {
   const pathname = usePathname();
@@ -37,9 +40,16 @@ export function AccountNav({ tabs, labels, counter }: Props) {
   // Na conversa aberta quem avisa é ela: aqui seria o mesmo aviso duas vezes.
   const isConversation = /^\/mensagens\/[0-9a-f-]{36}$/.test(pathname);
   const current = activeTab(pathname);
+  const row = useRef<HTMLUListElement>(null);
+  useEffect(() => {
+    const list = row.current;
+    const active = list?.querySelector<HTMLElement>("[aria-current]");
+    // Só a linha rola (nunca a página): a aba atual vai para o meio, se a linha não couber inteira.
+    if (list && active && list.scrollWidth > list.clientWidth) list.scrollLeft = active.offsetLeft - (list.clientWidth - active.offsetWidth) / 2;
+  }, [current]);
   return (
-    <nav aria-label={labels.nav} className="order-last -mb-3 basis-full">
-      <ul className="flex flex-wrap gap-x-1 sm:gap-x-2">
+    <nav aria-label={labels.nav} className="order-last -mb-3 min-w-0 basis-full">
+      <ul ref={row} className="table-scroll relative -m-2 flex overflow-x-auto p-2 sm:m-0 sm:flex-wrap sm:gap-x-2 sm:overflow-visible sm:p-0">
         {tabs.map((tab) => {
           const isCurrent = tab.key === current;
           return (
