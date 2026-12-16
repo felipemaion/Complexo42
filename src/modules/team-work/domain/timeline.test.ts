@@ -42,6 +42,15 @@ describe("criada e distribuída numa linha só (B3)", () => {
   });
 });
 
+describe("eventos dos subitens (ADR 0025, T3)", () => {
+  it("marcar e desmarcar entram na linha do tempo, com rótulo", () => {
+    for (const event of ["task_item_done", "task_item_undone"] as const) {
+      expect(timelineEvents).toContain(event);
+      expect(instance.teamWork.events[event]).toMatch(/\S/);
+    }
+  });
+});
+
 describe("eventos de dependência (ADR 0024)", () => {
   it("a linha do tempo aceita ligar e desligar tarefas e mudar a marca de aprovação, com rótulo", () => {
     for (const event of ["task_dependency_added", "task_dependency_removed", "task_approval_required", "task_approval_not_required"] as const) {
