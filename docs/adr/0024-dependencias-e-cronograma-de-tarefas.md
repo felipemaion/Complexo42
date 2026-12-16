@@ -1,0 +1,112 @@
+# ADR 0024 — Dependências entre tarefas e cronograma da missão
+
+- **Status:** Aceito (2026-12-16). As decisões de produto (P1 a P6) são do gestor, que aceitou as recomendações da
+  proposta.
+- **Estende:** ADR 0019 (missões e tarefas de equipe). Issue #719.
+
+## Contexto
+
+O gestor pediu três coisas para as tarefas das missões:
+
+- uma tarefa poder depender de outra ("B só começa quando A terminar");
+- um cronograma (Gantt) da missão, com barras, setas de dependência, o dia de hoje e as atrasadas em destaque;
+- uma visualização que aproveite a tela de cada aparelho.
+
+Hoje a tarefa tem só prazo (`due_on`): não tem início nem ligação com outra tarefa.
+
+## Decisão
+
+### 1. Dependência
+
+- Um tipo só: **terminar → começar**, sem folga nem outros tipos.
+- **Só dentro da mesma missão**, e portanto da mesma equipe (P6). A chave estrangeira composta
+  `(task_id, mission_id)` garante isso, sem depender só da função.
+- **Sem ciclo:** a função que liga trava a linha da missão, o que serializa quem liga tarefas ao mesmo tempo, e recusa
+  a ligação se a anterior já alcança a seguinte. No máximo **10 anteriores** por tarefa.
+- A seguinte precisa estar em A fazer e a anterior não pode estar cancelada. Tarefa aprovada não ganha nem perde
+  ligação.
+- **"Terminou" = entregue ou aprovada (P1).** A regra mora num lugar só em cada camada:
+  - no banco, `app.team_task_is_finished(status)`;
+  - na tela, a constante `FINISHED_STATUSES` do domínio.
+- **Esperar é obrigatório (P2).** `start_team_task` recusa iniciar enquanto alguma anterior não terminou e diz qual.
+  A chave fica numa função só, `app.team_task_must_wait()`: trocar o retorno por `false` transforma a espera em aviso.
+  Quem conduz a equipe desfaz a ligação se for preciso.
+- **Anterior cancelada:** a ligação fica guardada, mas deixa de contar.
+- **Anterior devolvida** (Entregue → Fazendo): volta a segurar só quem ainda não começou.
+- **Atraso não muda data nenhuma (P4).** A tela marca a seguinte como **"prazo em risco"** quando a anterior está
+  vencida ou vence no dia em que a seguinte começa, ou depois.
+- **Quem liga e desliga (P5):**
+  - a coordenação ou o líder, em qualquer tarefa da missão;
+  - o membro comum, só entre duas tarefas que ele criou para si (a mesma regra de mudar o prazo, ADR 0019 §7).
+
+### 2. Início da tarefa
+
+- Campo opcional **"Começa em"** (`starts_on`), com a regra `starts_on ≤ due_on` (P3).
+- Se ficar vazio, a tela calcula o início:
+  1. o dia seguinte ao maior prazo das anteriores;
+  2. sem anteriores, o dia da criação;
+  3. nunca depois do próprio prazo.
+- O valor calculado não é gravado.
+
+### 3. Dados
+
+```
+team_task_dependencies(task_id, depends_on, mission_id, unit_id, created_by null, created_at)
+  pk (task_id, depends_on); check task_id <> depends_on
+  fk (task_id, mission_id) e (depends_on, mission_id) → team_tasks (id, mission_id)
+team_tasks + starts_on date null
+team_task_events + related_task_id uuid null; eventos task_dependency_added e task_dependency_removed
+```
+
+- Sem dado pessoal novo: só ids e datas.
+- Exclusão da conta: `created_by` fica nulo, como nas outras tabelas da missão.
+- Os eventos entram na linha do tempo como os demais. O "Baixar meus dados" já cobre os eventos em que a pessoa é atora.
+
+### 4. Acesso (RLS)
+
+- **Leitura:** `app.can_see_team_work(unit_id)`. O ex-membro não vê, como no resto da missão.
+- **Escrita:** nenhuma direta. Só `public.add_team_task_dependency` e `public.remove_team_task_dependency`, em
+  `security definer`, que conferem a regra e gravam o evento na mesma transação.
+- **Matriz de permissões, casos negativos:**
+  - outra equipe lendo ou ligando;
+  - membro ligando tarefa alheia;
+  - ligação que cruza missões;
+  - ciclo;
+  - escrita direta;
+  - iniciar enquanto espera.
+
+### 5. Telas
+
+- **Missão:** abas **Quadro | Lista | Cronograma** (links, funcionam sem JavaScript). Resumo com "N de M aprovadas",
+  atrasadas, esperando e sem responsável. Filtros por pessoa e por situação.
+- **Cronograma a partir de 768 px:** Gantt em HTML e SVG, sem biblioteca.
+  - A coluna de nomes fica fixa e só a área do gráfico rola para o lado.
+  - As barras são links, com nome acessível que diz a situação e as datas.
+  - As setas ficam num SVG decorativo; a mesma informação aparece em texto.
+  - Linha de hoje e linha do prazo da missão.
+  - Atrasada e "esperando outra" levam padrão de desenho e palavra, nunca só cor.
+- **Cronograma no celular:** linha do tempo vertical, nunca um Gantt com rolagem lateral, porque em 390 px as barras
+  ficariam ilegíveis e a rolagem seria nos dois sentidos.
+  - Grupos: Atrasadas → semanas pelo prazo → Concluídas.
+  - Cada cartão traz "Espera:" e "Libera:".
+  - É também a alternativa do Gantt para leitor de tela.
+- **Cálculos em funções puras do módulo** (`schedule.ts`, `gantt-layout.ts`): início, espera, risco, ordem das linhas
+  (a anterior antes da seguinte) e posições.
+
+## Alternativas consideradas
+
+- **Biblioteca de Gantt:** peso, estilo próprio e acessibilidade que não controlamos, para um gráfico que é uma grade
+  com barras.
+- **Gantt com rolagem lateral no celular:** a visão geral não cabe em 390 px; no celular a pergunta é "o que vem agora
+  e o que está travado".
+- **Empurrar os prazos das seguintes quando a anterior atrasa:** mudaria um prazo combinado com outra pessoa sem ela
+  saber, e geraria eventos que ninguém pediu.
+- **Início obrigatório:** daria trabalho a mais em toda tarefa, para um dado que o cálculo já aproxima.
+- **Dependência entre missões:** fora do pedido; complicaria a RLS e o cronograma.
+
+## Consequências
+
+- (+) A equipe vê a ordem do trabalho e o que está travado; quem coordena vê o risco antes do prazo vencer.
+- (+) As regras de "terminou" e de "esperar" mudam num lugar só em cada camada.
+- (−) Mais uma tabela e duas funções na matriz de permissões.
+- (−) O início calculado é estimativa: muda quando o prazo da anterior muda.
