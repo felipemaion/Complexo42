@@ -1015,3 +1015,76 @@ test("o Início mostra as equipes com as tarefas abertas e leva à tarefa em um 
   await expect(alone.getByTestId("home-teams")).toContainText("Você ainda não está em uma equipe.");
   await expect(alone.getByTestId("home-teams").getByRole("link")).toHaveCount(0);
 });
+
+test("proposta de tarefa: o membro propõe, a líder aceita com responsável e prazo ou recusa; o colega não vê (#704)", async ({ browser }) => {
+  test.setTimeout(240_000);
+  const stamp = Date.now();
+  const root = await createPerson("proposta.raiz");
+  await makeManager(root.id, "br");
+  const ana = await createPerson("proposta.ana", PARENT_PATH, `Ana Fictícia ${stamp}`);
+  const beto = await createPerson("proposta.beto", PARENT_PATH, `Beto Fictício ${stamp}`);
+  const caio = await createPerson("proposta.caio", PARENT_PATH, `Caio Fictício ${stamp}`);
+  const created = await rpcAs(root, "create_team", { p_parent: await unitId(PARENT_PATH), p_name: `Equipe das propostas ${stamp}` });
+  expect(created.ok).toBe(true);
+  const teamId = (await created.json()) as string;
+  expect((await rpcAs(root, "add_team_members", { p_team: teamId, p_profiles: [ana.id, beto.id, caio.id] })).ok).toBe(true);
+  expect((await rpcAs(root, "set_team_lead", { p_team: teamId, p_profile: ana.id })).ok).toBe(true);
+  expect((await rpcAs(ana, "create_team_mission", { p_team: teamId, p_title: "Mapa do bairro", p_description: null, p_owner: ana.id, p_due: "2027-01-10" })).ok).toBe(true);
+  const teamUrl = `/tarefas/equipes/${teamId}`;
+
+  const shot = async (page: Page, name: string) => {
+    await expectAccessible(page, name);
+    const dir = process.env.CAPTURAS_DIR;
+    if (!dir) return;
+    for (const width of [390, 1440]) {
+      await page.setViewportSize({ width, height: 900 });
+      await page.screenshot({ path: `${dir}/${name}-${width}.png`, fullPage: true });
+    }
+    await page.setViewportSize({ width: 390, height: 900 });
+  };
+  const propose = async (page: Page, title: string) => {
+    const form = mission(page, "Mapa do bairro").getByTestId("new-proposal");
+    if ((await form.getAttribute("open")) === null) await form.locator("summary").click();
+    await form.getByLabel(/^Título/).fill(title);
+    await form.getByRole("button", { name: "Enviar proposta" }).click();
+    await expect(page.getByTestId("proposal").filter({ hasText: title })).toBeVisible();
+  };
+
+  const member = await session(browser, beto);
+  await member.setViewportSize({ width: 390, height: 900 });
+  await member.goto(teamUrl);
+  await mission(member, "Mapa do bairro").getByTestId("new-proposal").locator("summary").click();
+  await shot(member, "20-propor");
+  await propose(member, "Mapear escolas");
+  await propose(member, "Mapear praças");
+  await expect(member.getByTestId("proposal").first()).toContainText("Aguardando a coordenação.");
+  await expect(member.getByRole("button", { name: /^Recusar/ })).toHaveCount(0);
+  await shot(member, "21-autor-esperando");
+
+  const colleague = await session(browser, caio);
+  await colleague.goto(teamUrl);
+  await expect(mission(colleague, "Mapa do bairro")).toBeVisible();
+  await expect(colleague.getByTestId("proposal")).toHaveCount(0);
+
+  const lead = await session(browser, ana);
+  await lead.setViewportSize({ width: 390, height: 900 });
+  await lead.goto(teamUrl);
+  await expect(mission(lead, "Mapa do bairro").getByTestId("new-proposal")).toHaveCount(0);
+  await shot(lead, "22-lider-decide");
+  const schools = lead.getByTestId("proposal").filter({ hasText: "Mapear escolas" });
+  await schools.getByLabel("Quem fica responsável").selectOption(beto.id);
+  await schools.getByLabel("Prazo", { exact: true }).fill("2027-01-05");
+  await schools.getByRole("button", { name: "Aceitar" }).click();
+  await expect(lead.getByText("Proposta aceita.")).toBeVisible();
+  await expect(task(lead, "Mapear escolas")).toContainText("A fazer");
+  await lead.getByTestId("proposal").filter({ hasText: "Mapear praças" }).getByRole("button", { name: /^Recusar/ }).click();
+  await expect(lead.getByText("Proposta recusada.")).toBeVisible();
+  await expect(lead.getByTestId("proposal")).toHaveCount(0);
+
+  await member.goto(teamUrl);
+  await expect(task(member, "Mapear escolas")).toContainText("A fazer");
+  await expect(member.getByTestId("proposal")).toHaveCount(0);
+  await member.goto(`${teamUrl}/linha-do-tempo`);
+  await expect(member.getByText("Proposta recusada").first()).toBeVisible();
+  await shot(member, "23-linha-do-tempo");
+});

@@ -18,6 +18,8 @@ export const refusalMessages: ReadonlyMap<string, WorkError> = new Map<string, W
   ["a tarefa não pode mais ser cancelada", "stale"],
   ["não há o que reatribuir", "stale"],
   ["equipe inválida", "team"],
+  ["não há proposta a aceitar", "stale"],
+  ["não há proposta a recusar", "stale"],
 ]);
 
 export function refusalFor(code: unknown, message: unknown): WorkError {
