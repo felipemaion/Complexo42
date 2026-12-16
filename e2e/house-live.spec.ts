@@ -21,12 +21,12 @@ test.skip(!API || !SERVICE, "precisa do Supabase local e da chave service_role")
 const questionnaire = JSON.parse(readFileSync("config/questionnaire.example.json", "utf8")) as QuestionnaireConfig;
 
 /**
- * O totem é do membro (#303, ADR 0014 revisão de 28/11): na /inicio aparece a medalha com o nome do totem, lido e decifrado no
+ * O totem é do membro (#303, ADR 0014 revisão de 28/11): em Minha casa (/casa) aparece a medalha com o nome do totem, lido e decifrado no
  * servidor. As notas dos eixos, as respostas e o texto cifrado nunca vão à tela (nem ao HTML das telas da pessoa).
  */
 async function expectTotemAsMedalOnly(page: Page, totemCode: string) {
   const name = questionnaire.totemLabels[totemCode]!.name;
-  await page.goto("/inicio");
+  await page.goto("/casa");
   const medal = page.getByTestId("totem-medal");
   await expect(medal).toBeVisible();
   await expect(medal).toHaveAttribute("alt", name);
