@@ -90,7 +90,7 @@ select is((select string_agg(name, ',') from public.activity_badge_options()), n
 reset role;
 select pg_temp.act_as('nat');
 select is((select string_agg(name, ',' order by name) from public.activity_badge_options()), 'Mineira,Presença', 'só as que já pode conceder');
-select throws_ok($$ select pg_temp.publish_with('x', 'sp', 'mineira') $$, '22023', null, 'a medalha precisa valer para quem recebe');
+select throws_ok($$ select pg_temp.publish_with('x', 'br', 'mineira') $$, '22023', null, 'a medalha precisa valer para quem recebe');
 select lives_ok($$ select pg_temp.publish_with('com', 'br', 'medalha') $$, 'publica com medalha');
 reset role;
 select pg_temp.act_as('lider');
