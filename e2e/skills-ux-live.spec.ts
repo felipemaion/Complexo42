@@ -105,7 +105,7 @@ test("acha por sinônimo, destaca o termo, tira com um toque e avisa o que não 
   const person = await createPerson("seleciona");
   const page = await signIn(browser, person.email);
   await page.goto("/conta/habilidades");
-  await expect(page.getByTestId("skills-counter")).toContainText("Suas 0 de 10");
+  await expect(page.getByTestId("skills-counter")).toContainText("0 de 10 escolhidas");
   await noHorizontalScroll(page);
 
   await page.getByLabel("Buscar habilidade").fill(alias.toUpperCase());
@@ -115,7 +115,7 @@ test("acha por sinônimo, destaca o termo, tira com um toque e avisa o que não 
   await expect(label).toContainText("achada por:");
   await expect(label.locator("mark")).toHaveText(new RegExp(alias, "i"));
   await option.check();
-  await expect(page.getByTestId("skills-counter")).toContainText("Suas 1 de 10");
+  await expect(page.getByTestId("skills-counter")).toContainText("1 de 10 escolhidas");
   await expect(page.getByTestId("skills-unsaved")).toBeVisible();
 
   // Tirar pelo chip, com um toque: desmarca a caixa e o aviso some (voltou ao salvo).
@@ -137,7 +137,7 @@ test("acha por sinônimo, destaca o termo, tira com um toque e avisa o que não 
     await page.getByRole("checkbox", { name: skill.name, exact: true }).check();
   }
   await page.getByLabel("Buscar habilidade").fill("");
-  await expect(page.getByTestId("skills-counter")).toContainText("Suas 6 de 10");
+  await expect(page.getByTestId("skills-counter")).toContainText("6 de 10 escolhidas");
   await expect(page.getByTestId("chosen-skill").filter({ visible: true })).toHaveCount(3);
   await expect(page.getByRole("button", { name: "+3" })).toBeVisible();
   await noHorizontalScroll(page);
@@ -246,14 +246,14 @@ test("com dez escolhidas de nome longo, a barra fixa deixa a lista alcançável"
   for (const viewport of [{ width: 1280, height: 720 }, PHONE]) {
     const page = await signIn(browser, person.email, viewport);
     await page.goto("/conta/habilidades");
-    await expect(page.getByTestId("skills-counter")).toContainText("Suas 10 de 10");
+    await expect(page.getByTestId("skills-counter")).toContainText("10 de 10 escolhidas");
     if (viewport === PHONE) await page.getByRole("button", { name: "+7" }).click();
     const bar = await page.getByTestId("skills-chosen-bar").boundingBox();
     // Até meia janela: o meio, onde a rolagem deixa o item, fica livre.
     expect(bar!.height, `barra a ${viewport.width}px`).toBeLessThanOrEqual(viewport.height * 0.5);
     const box = page.getByRole("checkbox", { checked: true }).last();
     await box.uncheck({ timeout: 5000 });
-    await expect(page.getByTestId("skills-counter")).toContainText("Suas 9 de 10");
+    await expect(page.getByTestId("skills-counter")).toContainText("9 de 10 escolhidas");
     const { violations } = await new AxeBuilder({ page }).withTags(WCAG_TAGS).analyze();
     expect(violations.map((v) => `${v.id}: ${v.nodes.slice(0, 5).map((n) => n.target.join(" ")).join(", ")}`)).toEqual([]);
     await page.context().close();

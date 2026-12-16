@@ -334,7 +334,7 @@ test.describe("regiões com o Supabase local", () => {
     await expect(page.getByRole("list", { name: "Distritos · São Paulo" }).getByRole("button").first()).toBeVisible();
     await map.locator(`[data-map="state"] [data-code="3550308"]`).dispatchEvent("click");
     await expect(map.locator(`[data-map="capital"] path`).first()).toBeVisible();
-    await page.getByRole("button", { name: "Voltar aos municípios" }).click();
+    await page.getByRole("button", { name: "Voltar para os municípios" }).click();
 
     // Tocar de novo com a mesma região tira a área.
     await brush(page).click();
