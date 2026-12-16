@@ -49,6 +49,14 @@ export function TeamSearch({ query, found, escopo }: Readonly<{ query: string; f
   );
 }
 
+/**
+ * Nome acessível de um link da linha: com a unidade, porque há equipes de nome igual em unidades diferentes e o leitor
+ * de tela ouviria "Abrir: Equipe 1" várias vezes (relatório de UX 2026-12-16, A13).
+ */
+export function teamLinkLabel(action: string, team: Readonly<{ name: string; parentName: string | null }>): string {
+  return team.parentName ? `${action}: ${team.name}, ${team.parentName}` : `${action}: ${team.name}`;
+}
+
 /** `counts` falso quando a leitura das missões falhou: a lista continua, sem números que pareceriam zero. */
 export function TeamList({ teams, counts }: Readonly<{ teams: readonly TeamOverview[]; counts: boolean }>) {
   return (
@@ -63,7 +71,7 @@ export function TeamList({ teams, counts }: Readonly<{ teams: readonly TeamOverv
       <ul>
         {teams.map((team) => (
           <li key={team.id} className={`border-b border-line py-2 last:border-b-0 ${columns}`} data-testid="team-item">
-            <Link href={`${TEAMS_PATH}/${team.id}`} className={`${textLinkClass()} inline-flex min-h-11 items-center justify-self-start font-bold break-words`} aria-label={`${text.openLink}: ${team.name}`}>
+            <Link href={`${TEAMS_PATH}/${team.id}`} className={`${textLinkClass()} inline-flex min-h-11 items-center justify-self-start font-bold break-words`} aria-label={teamLinkLabel(text.openLink, team)}>
               {team.name}
             </Link>
             <span className="block text-base break-words text-ink-muted">{team.parentName}</span>
@@ -83,7 +91,7 @@ export function TeamList({ teams, counts }: Readonly<{ teams: readonly TeamOverv
                 </>
               )}
             </span>
-            <Link href={teamWorkPath(team.id)} className={`${textLinkClass()} inline-flex min-h-11 items-center justify-self-start`} aria-label={`${instance.teamWork.teamLink}: ${team.name}`}>
+            <Link href={teamWorkPath(team.id)} className={`${textLinkClass()} inline-flex min-h-11 items-center justify-self-start`} aria-label={teamLinkLabel(instance.teamWork.teamLink, team)}>
               {text.workLink}
             </Link>
           </li>

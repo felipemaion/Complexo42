@@ -156,7 +156,10 @@ export function PageTrail({ label, pageLabels, hideOnScopeScreens = false, class
         {named.map((page, index) => (
           <li key={page} className="flex items-center gap-x-2">
             {index > 0 && <span aria-hidden="true">›</span>}
-            <Link href={page === "/coordenacao" && scopeScreen ? scopeScreen : page}>{pageLabels[page]}</Link>
+            {/* Alvo de toque de 28 px (o mínimo da WCAG 2.2 é 24; o texto pequeno dava 23). */}
+            <Link href={page === "/coordenacao" && scopeScreen ? scopeScreen : page} className="inline-flex min-h-7 items-center">
+              {pageLabels[page]}
+            </Link>
           </li>
         ))}
         {currentLabel !== undefined && (
