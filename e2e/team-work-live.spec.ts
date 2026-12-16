@@ -156,6 +156,12 @@ test("a líder distribui, o membro entrega, a líder aprova; a recusa volta para
   // #666: o formulário de missão fica recolhido atrás do botão.
   await expect(create.getByLabel(/^Título/)).toBeHidden();
   await create.getByText("Nova missão").click();
+  // Envio recusado (sem responsável): o formulário volta aberto, com o aviso.
+  await create.getByLabel(/^Título/).fill("Sem responsável");
+  await create.getByLabel("Prazo", { exact: true }).fill("2027-01-10");
+  await create.getByRole("button", { name: "Salvar missão" }).click();
+  await expect(lead.getByText("Não deu para fazer: confira os dados")).toBeVisible();
+  await expect(create.getByLabel(/^Título/)).toBeVisible();
   await create.getByLabel(/^Título/).fill("Mutirão da praça");
   await create.getByLabel("Prazo", { exact: true }).fill("2027-01-10");
   await create.getByLabel("Responsável pela missão").selectOption(ana.id);
@@ -163,7 +169,7 @@ test("a líder distribui, o membro entrega, a líder aprova; a recusa volta para
   await expect(lead.getByText("Missão criada.")).toBeVisible();
   // #666: a missão nova já mostra o formulário da primeira tarefa, na tela, e o de missão volta a recolher.
   const first = mission(lead, "Mutirão da praça");
-  await expect(first.getByLabel(/^Título/)).toBeInViewport();
+  await expect(first.getByTestId("new-task").getByLabel(/^Título/)).toBeInViewport();
   await expect(first.getByText("Agora adicione a primeira tarefa desta missão.")).toBeVisible();
   await expect(create.getByLabel(/^Título/)).toBeHidden();
   await expectAccessible(lead, "primeira tarefa aberta");
