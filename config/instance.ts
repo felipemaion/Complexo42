@@ -500,7 +500,7 @@ export const instance = parseInstanceConfig({
   // Ciclos da incubadora (#607, ADR 0016): a tela da coordenação nacional.
   cycles: {
     menuLink: "Ciclos e janelas",
-    title: "Ciclos da incubadora",
+    title: "Ciclos e janelas",
     intro: "Crie o próximo ciclo, inicie, feche e, para corrigir um erro, reabra o último. As datas são opcionais e podem mudar. Fechar um ciclo não encerra nenhuma equipe. Tudo fica registrado.",
     cycleName: "Ciclo {number}",
     runningTitle: "Ciclo em andamento",
@@ -799,8 +799,8 @@ export const instance = parseInstanceConfig({
     },
     backLink: "Voltar para o início",
     queue: {
-      menuLink: "Turmas na Academia: confirmar",
-      title: "Turmas na Academia",
+      menuLink: "Confirmar turmas na Academia",
+      title: "Confirmar turmas na Academia",
       intro: "Turmas aguardando a confirmação da coordenação nacional, das pessoas mais antigas na fila para as mais novas. Cada uma se decide separadamente.",
       empty: "Nenhuma resposta aguardando.",
       yearsLabel: "Turma",
@@ -1019,9 +1019,9 @@ export const instance = parseInstanceConfig({
   },
   questionnaireCoordination: {
     columnActions: "Ações",
-    linkResults: "Questionário: resultados",
-    linkQueue: "Questionário: casos para analisar",
-    linkDelegations: "Questionário: delegar acesso",
+    linkResults: "Resultados do questionário",
+    linkQueue: "Casos do questionário para analisar",
+    linkDelegations: "Delegar acesso ao questionário",
     backLink: "Voltar para a coordenação",
     noName: "(sem nome: perfil incompleto ou nome indisponível)",
     results: {
@@ -1060,7 +1060,7 @@ export const instance = parseInstanceConfig({
       backLink: "Voltar para a lista",
     },
     queue: {
-      title: "Casos para analisar",
+      title: "Casos do questionário para analisar",
       intro: "Casos esperando a decisão da coordenação (pedidos de análise antigos). Abrir um caso fica registrado.",
       empty: "Não há casos abertos.",
       columnPerson: "Pessoa",
@@ -1270,7 +1270,7 @@ export const instance = parseInstanceConfig({
   teams: {
     // Missões e tarefas ficam dentro de cada equipe (#667): o rótulo diz onde achá-las.
     menuLink: "Equipes, missões e tarefas",
-    title: "Equipes",
+    title: "Equipes, missões e tarefas",
     intro: "Abra uma equipe para escolher quem participa e quem lidera. Para adicionar pessoas, marque-as na busca de pessoas.",
     createTitle: "Criar equipe",
     parentLabel: "Dentro de",
@@ -1377,8 +1377,8 @@ export const instance = parseInstanceConfig({
   // Missões e tarefas de equipe (#431, ADR 0019). `{date}` e `{name}` são trocados na tela.
   /** Atividades da Nacional, do estado e da casa (#527). */
   activities: {
-    title: "Atividades",
-    menuLink: "Atividades: chamadas abertas a todos",
+    title: "Atividades abertas a todos",
+    menuLink: "Atividades abertas a todos",
     intro: "Publique uma atividade para o país, o seu estado ou a sua casa, e aprove o que as pessoas entregam.",
     origins: { national: "Da Nacional", state: "Do seu estado", house: "Da sua casa" },
     nationalCardTitle: "A Nacional pediu",
@@ -1614,7 +1614,7 @@ export const instance = parseInstanceConfig({
     // Missões abertas entre as equipes coordenadas (#678).
     missions: {
       menuLink: "Missões abertas das equipes",
-      title: "Missões abertas",
+      title: "Missões abertas das equipes",
       intro: "As missões das equipes que você coordena. Para aprovar uma entrega, abra a missão.",
       all: "Todas",
       onlyToApprove: "Só com entrega para aprovar",
@@ -1663,7 +1663,7 @@ export const instance = parseInstanceConfig({
       backLink: "Voltar para a coordenação da casa",
     },
     allowlist: {
-      menuLink: "Enviar lista de pessoas autorizadas",
+      menuLink: "Lista de pessoas autorizadas",
       title: "Lista de pessoas autorizadas",
       intro:
         "Envie o arquivo com os e-mails de quem pode entrar: todo mundo que fez a formação, com ou sem aprovação. Pode ser uma planilha salva como CSV ou um arquivo de texto com um e-mail por linha. Quem estava esperando com um desses e-mails é liberado na hora.",
@@ -1778,8 +1778,8 @@ export const instance = parseInstanceConfig({
     },
     // Coordenação estadual pelo mapa do Brasil (#541): a nacional vê quais estados têm coordenação, nomeia e retira.
     states: {
-      menuLink: "Quem coordena: cada estado",
-      title: "Coordenação estadual",
+      menuLink: "Coordenação de cada estado",
+      title: "Coordenação de cada estado",
       intro: "Veja quais estados têm coordenação, nomeie quem coordena cada um ou retire.",
       mapLabel: "Mapa do Brasil",
       legendWith: "Com coordenação ({n})",
@@ -1817,7 +1817,7 @@ export const instance = parseInstanceConfig({
     regions: {
       menuLink: "Regiões do estado",
       // Na nacional a tela pede o estado antes (#667: "Regiões do estado" ali não dizia qual).
-      menuLinkNational: "Regiões: escolher o estado",
+      menuLinkNational: "Regiões do estado",
       title: "Regiões do estado",
       intro: "Crie as regiões do estado, nomeie quem coordena cada uma e escolha os municípios e distritos que ela cobre.",
       noStates: "Você não coordena nenhum estado.",
@@ -1939,7 +1939,7 @@ export const instance = parseInstanceConfig({
     },
     // Papéis por escopo (#22, ADR 0002): só para baixo e dentro da própria área.
     roles: {
-      menuLink: "Quem coordena: dar e retirar papéis",
+      menuLink: "Papéis da coordenação",
       title: "Papéis da coordenação",
       intro:
         "Dê um papel a alguém da sua área numa unidade abaixo da sua, ou retire um papel que você pode revogar. Por segurança, a resposta é a mesma exista ou não uma conta com o e-mail, e há um limite de tentativas por hora.",
