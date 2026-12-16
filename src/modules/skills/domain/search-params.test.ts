@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseSearchParams, searchQueryString } from "./search-params";
+import { activeFilterCount, parseSearchParams, searchQueryString } from "./search-params";
 
 const A = "8f1c2a4e-0b5d-4c3a-9e7f-1a2b3c4d5e6f";
 const B = "9a1c2a4e-0b5d-4c3a-9e7f-1a2b3c4d5e70";
@@ -67,5 +67,25 @@ describe("coorte nos filtros (#519)", () => {
     expect(parseSearchParams({ t: ["2021", "todas"] }).cohorts).toBe("all");
     expect(searchQueryString({ skillIds: [], mode: "all", cohorts: "all" })).toBe("t=todas");
     expect(parseSearchParams({ t: "abc" }).cohorts).toBeUndefined();
+  });
+});
+
+// "Mais filtros" (relatório de UX 2026-12-16, B5): o resumo diz quantos filtros estão em uso e abre sozinho quando há
+// algum, para nenhum filtro valer escondido. O modo só conta junto com as habilidades, que ele combina.
+describe("filtros em uso", () => {
+  it("sem filtro, zero", () => {
+    expect(activeFilterCount({ skillIds: [], mode: "all" })).toBe(0);
+    expect(activeFilterCount({ skillIds: [], mode: "any" })).toBe(0);
+  });
+
+  it("habilidades contam uma vez, com o modo junto", () => {
+    expect(activeFilterCount({ skillIds: ["a", "b"], mode: "any" })).toBe(1);
+  });
+
+  it("cada outro filtro conta um", () => {
+    expect(
+      activeFilterCount({ skillIds: ["a"], mode: "all", state: "SP", municipality: 3550308, unit: "u1", noTeam: true, cohorts: [2021] }),
+    ).toBe(6);
+    expect(activeFilterCount({ skillIds: [], mode: "all", cohorts: "all" })).toBe(1);
   });
 });

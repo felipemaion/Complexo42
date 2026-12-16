@@ -154,6 +154,8 @@ test("o autocomplete acha por sinônimo, os filtros ficam na URL e a busca grava
   await makeManager(root.id, "br");
   await signIn(page, root.email);
   await page.goto("/coordenacao/pessoas");
+  // Habilidades, UF e o resto ficam em "Mais filtros" (UX B5).
+  await page.getByText("Mais filtros").click();
   // "oratória" é sinônimo de "Falar em público" (sem acento e sem caixa).
   await page.getByRole("combobox", { name: "Buscar habilidade" }).fill("ORATORIA");
   await page.getByRole("option").first().click();

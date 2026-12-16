@@ -101,6 +101,7 @@ test("a nacional decide ano a ano: aprova 2021 e recusa 2023; a pessoa vê cada 
   // Busca por turma (#519): sozinha, só o ano confirmado conta (o recusado não), e "qualquer turma" acha também.
   const found = nationalPage.locator(`[data-testid="person-result"][data-person-id="${person.id}"]`);
   await nationalPage.goto("/coordenacao/pessoas");
+  await nationalPage.getByText("Mais filtros").click();
   await nationalPage.getByLabel("2021 · 1ª Turma", { exact: true }).check();
   await nationalPage.getByRole("button", { name: "Buscar pessoas" }).click();
   await expect(nationalPage).toHaveURL(/[?&]t=2021/);
