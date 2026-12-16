@@ -220,6 +220,8 @@ test("a gestora cria a equipe, adiciona pessoas marcadas na busca, nomeia pela c
   // Arquivar a equipe vazia: sai da lista e a página dela vira 404.
   await page.getByRole("button", { name: "Arquivar equipe" }).click();
   await expect(page.getByText("Equipe arquivada.")).toBeVisible();
+  // Pela busca: a lista é paginada, e a falta na primeira página não provaria nada.
+  await page.goto(`/coordenacao/equipes?q=${encodeURIComponent(teamName)}`);
   await expect(page.locator('[data-testid="team-item"]', { hasText: teamName })).toHaveCount(0);
   expect((await page.goto(`/coordenacao/equipes/${teamId}`))?.status()).toBe(404);
   await context.close();
