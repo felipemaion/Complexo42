@@ -450,6 +450,7 @@ export const instance = parseInstanceConfig({
       "Suas respostas ficam guardadas de forma cifrada, só para comparar com as casas se você quiser trocar. Você pode baixá-las ou apagá-las junto com a conta.",
     transferClosedNotice: "A troca de casa está fechada no momento. A coordenação avisa quando abrir.",
     changeHouseLink: "Trocar de casa",
+    viewHouseLink: "Ver minha casa",
     continueLink: "Continuar",
     errors: {
       unavailable: "Esta casa não está disponível no momento. Fale com a coordenação.",

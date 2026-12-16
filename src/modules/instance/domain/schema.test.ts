@@ -202,6 +202,7 @@ const valid = {
     consentStoredNotice: "t",
     transferClosedNotice: "t",
     changeHouseLink: "t",
+    viewHouseLink: "t",
     continueLink: "t",
     errors: {
       unavailable: "t",

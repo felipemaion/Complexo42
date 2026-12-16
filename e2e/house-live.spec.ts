@@ -30,6 +30,12 @@ async function expectTotemAsMedalOnly(page: Page, totemCode: string) {
   const medal = page.getByTestId("totem-medal");
   await expect(medal).toBeVisible();
   await expect(medal).toHaveAttribute("alt", name);
+  // No Início, só o escudo, o nome e o link: nada de medalha nem gráfico (#203).
+  await page.goto("/inicio");
+  await expect(page.getByTestId("own-house").getByTestId("house-shield")).toBeVisible();
+  await expect(page.getByRole("link", { name: "Ver minha casa" })).toHaveAttribute("href", "/casa");
+  await expect(page.getByTestId("totem-medal")).toHaveCount(0);
+  await expect(page.getByTestId("spider-chart")).toHaveCount(0);
   const sources = [await page.content(), ...(await Promise.all(["/casa", "/inicio"].map(async (path) => (await page.request.get(path)).text())))];
   for (const source of sources) {
     for (const internal of ["totem_enc", "scores_enc", "answers_enc"]) expect(source).not.toContain(internal);
