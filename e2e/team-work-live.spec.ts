@@ -610,7 +610,7 @@ test("para fazer agora: o cartão conta a entrega, leva às missões entre equip
 
 test("tela da equipe: o botão aberto diz Fechar, o envio recusado guarda o digitado e equipe sem membros explica (#671)", async ({ browser }) => {
   test.setTimeout(240_000);
-  const root = await createPerson("aberto.raiz");
+  const root = await createPerson("aberto.raiz", undefined, "Clara Coordena");
   await makeManager(root.id, "br");
   const ana = await createPerson("aberto.ana", PARENT_PATH);
   const teamId = (await (await rpcAs(root, "create_team", { p_parent: await unitId(PARENT_PATH), p_name: `Equipe vazia ${Date.now()}` })).json()) as string;
@@ -629,6 +629,7 @@ test("tela da equipe: o botão aberto diz Fechar, o envio recusado guarda o digi
   await newMission.getByLabel("Responsável pela missão").selectOption({ label: "Eu (coordenação)" });
   await newMission.getByRole("button", { name: "Salvar missão" }).click();
   await expect(manager.getByText("Missão criada.")).toBeVisible();
+  await expect(mission(manager, "Abrir a equipe")).toContainText("Responsável: Você (coordenação)");
   // A tarefa precisa de um membro: no lugar do seletor vazio, a explicação e o caminho para resolver.
   const firstTask = mission(manager, "Abrir a equipe").getByTestId("new-task");
   await expect(firstTask).toContainText(empty);
@@ -656,6 +657,10 @@ test("tela da equipe: o botão aberto diz Fechar, o envio recusado guarda o digi
   await newMission.getByRole("button", { name: "Salvar missão" }).click();
   await expect(manager.getByText("Missão criada.")).toBeVisible();
   await expect(manager.getByText("Não deu para fazer")).toHaveCount(0);
+  // Quem é membro vê o nome de quem coordena: o `team_roster` inclui o responsável por missão.
+  const member = await session(browser, ana);
+  await member.goto(teamUrl);
+  await expect(mission(member, "Abrir a equipe")).toContainText("Responsável: Clara Coordena");
 
   const card = mission(manager, "Pintar a quadra");
   const toggle = card.getByTestId("new-task").locator("summary");

@@ -23,9 +23,15 @@ describe("refusalFor (#684): o motivo da recusa vira um código fechado", () => 
 
   it("nunca devolve o texto do banco", () => expect(workErrors).toContain(refusalFor("22023", "a missão secreta X")));
 
-  // Se uma migração mudar o texto da exceção, o aviso cairia no genérico sem ninguém ver.
-  it("todo motivo mapeado existe nas migrações", () => {
-    const sql = readdirSync("supabase/migrations").map((file) => readFileSync(`supabase/migrations/${file}`, "utf8")).join("\n");
-    for (const message of refusalMessages.keys()) expect(sql, message).toContain(`'${message}'`);
+  // Se uma migração mudar o texto da exceção, o aviso cairia no genérico sem ninguém ver. Vale a última definição de cada
+  // função: a mensagem que só existia numa versão antiga não conta.
+  it("todo motivo mapeado existe na definição atual de alguma função", () => {
+    const latest = new Map<string, string>();
+    for (const file of readdirSync("supabase/migrations").sort()) {
+      const sql = readFileSync(`supabase/migrations/${file}`, "utf8");
+      for (const [body, name] of sql.matchAll(/create (?:or replace )?function ((?:public|app)\.\w+)\([\s\S]*?\n\$\$;/g)) latest.set(name!, body);
+    }
+    const current = [...latest.values()].join("\n");
+    for (const message of refusalMessages.keys()) expect(current, message).toContain(`'${message}'`);
   });
 });
