@@ -208,6 +208,10 @@ test.describe("coordenação por escopo com o Supabase local", () => {
     await expect(page.locator('[data-testid="scope-nav"] [aria-current]')).toHaveCount(0);
     await expect(page.getByTestId("scope-nav-all")).toHaveText("Mostrando todas as suas coordenações");
     await expectAccessible(page, "submenu numa tela de comando");
+    // No 404 da área (um escopo que não é da pessoa), o submenu fica para sair dali, mas sem a frase.
+    expect((await page.goto("/coordenacao/estadual/rj"))?.status()).toBe(404);
+    await expect(nav).toHaveCount(2);
+    await expect(page.getByTestId("scope-nav-all")).toHaveCount(0);
     // Na entrada o seletor já é a mesma lista: o submenu não se repete.
     await page.goto("/coordenacao");
     await expect(page.getByTestId("scope-nav")).toHaveCount(0);

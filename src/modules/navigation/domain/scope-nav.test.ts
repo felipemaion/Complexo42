@@ -1,7 +1,9 @@
 // Submenu das coordenações (#660): um item por tela de escopo, o atual pela rota, e nas telas de comando nenhum.
+import { readdirSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import type { CoordinationScope, CoordinationScopeKind } from "./coordination-scopes";
-import { scopeNav } from "./scope-nav";
+import { COMMAND_SECTIONS, SCOPE_SECTIONS, scopeNav } from "./scope-nav";
 
 function scope(kind: CoordinationScopeKind, href: string, title = href): CoordinationScope {
   return { kind, unitId: "u-a", houseKey: null, title, href, hasQuestionnaireDelegation: false };
@@ -51,6 +53,21 @@ describe("scopeNav", () => {
     const nav = scopeNav([national, house], "/coordenacao/pessoas");
     expect(nav?.items.every((item) => item.current === null)).toBe(true);
     expect(nav?.showingAll).toBe(true);
+  });
+
+  it("no 404 da área (escopo que não é da pessoa, página que não existe) não diz que mostra todas", () => {
+    for (const path of ["/coordenacao/estadual/rj", "/coordenacao/casa/casa-b/u-1", "/coordenacao/nao-existe", "/coordenacao/nacionalx"]) {
+      const nav = scopeNav([national, house], path);
+      expect(nav?.items.every((item) => item.current === null), path).toBe(true);
+      expect(nav?.showingAll, path).toBe(false);
+    }
+    expect(scopeNav([national, house], "/coordenacao/casas/resultados/x")?.showingAll).toBe(true);
+  });
+
+  it("as seções de comando e de escopo são as pastas da área, sem faltar nem sobrar nenhuma", () => {
+    const area = join(process.cwd(), "src/app/(conta)/coordenacao");
+    const folders = readdirSync(area, { withFileTypes: true }).filter((entry) => entry.isDirectory()).map((entry) => entry.name);
+    expect([...COMMAND_SECTIONS, ...SCOPE_SECTIONS].sort()).toEqual(folders.sort());
   });
 
   it("só as telas de escopo entram (o mesmo critério do seletor)", () => {
