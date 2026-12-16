@@ -22,15 +22,22 @@ export default async function MyTasksPage({ searchParams }: Readonly<{ searchPar
   const { user } = await requireUserClient();
   const client = await sessionHouseClient();
   if (!client) notFound();
-  const [tasks, teams, activities, managed, work, query] = await Promise.all([
+  const [tasks, teams, activities, managed, query] = await Promise.all([
     readMyTasks(client, user.id),
     readMyTeams(client, user.id),
     readMyActivities(client),
     readManagedTeams(client, user.id),
-    readOpenWork(client),
     searchParams,
   ]);
+  // Só as equipes que a pessoa coordena ou de que é membro: sem o filtro, a Nacional leria o país inteiro (#673).
+  const work = await readOpenWork(client, [...managed.teams, ...(teams ?? [])].map((team) => team.id));
   const text = instance.teamWork;
+  // Falha só na leitura das missões: avisa no lugar dos números e não esconde as tarefas da pessoa.
+  const workError = work === null && (
+    <p role="alert" className={noticeClass("error")}>
+      {text.errors.failed}
+    </p>
+  );
   const led = (teams ?? []).filter((team) => team.isLead).map((team) => ({ id: team.id, name: team.name, parentName: null }));
   // A da coordenação vem depois e vence a repetida: ela traz o nome da unidade de cima.
   const coordinated = coordinationOverview([...led, ...managed.teams], work?.missions ?? [], work?.tasks ?? [], user.id);
@@ -45,7 +52,7 @@ export default async function MyTasksPage({ searchParams }: Readonly<{ searchPar
     <PageShell width="form">
       <h1 className="text-3xl font-bold sm:text-4xl">{text.title}</h1>
       {query.de === "atividade" ? <ActivityOutcome ok={query.ok} error={query.erro} /> : <Outcome ok={query.ok} error={query.erro} />}
-      {list === null || teams === null || work === null ? (
+      {list === null || teams === null ? (
         <p role="alert" className={noticeClass("error")}>
           {text.errors.failed}
         </p>
@@ -53,10 +60,10 @@ export default async function MyTasksPage({ searchParams }: Readonly<{ searchPar
         <>
           {coordinated.length > 0 && <TaskTabs path={TASKS_PATH} run={run} mine={list.length} coordinated={coordinated.length} />}
           {run ? (
-            <RunTeams teams={coordinated} />
+            workError || <RunTeams teams={coordinated} />
           ) : (
             <>
-              {teams.length > 0 && <TaskForMe userId={user.id} missions={forMe} open={Boolean(query.abrir)} />}
+              {workError || (teams.length > 0 && <TaskForMe userId={user.id} missions={forMe} open={Boolean(query.abrir)} />)}
               {/* A falha nas atividades avisa e não esconde as tarefas de equipe. */}
               {activities === null && (
                 <p role="alert" className={noticeClass("error")}>

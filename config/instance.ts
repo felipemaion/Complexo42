@@ -1420,13 +1420,13 @@ export const instance = parseInstanceConfig({
     mineEmpty: "Você não tem tarefas agora.",
     // Aba Tarefas (#673): "Minhas" e, para quem coordena equipes, "Que eu coordeno".
     tabsLabel: "Suas tarefas",
-    tabMine: "Minhas ({count})",
-    tabRun: "Que eu coordeno ({count})",
+    tabMine: "Minhas (itens: {count})",
+    tabRun: "Que eu coordeno (equipes: {count})",
     forMe: "Tarefa para mim",
     forMeMission: "Missão",
     forMeNoMission: "Ainda não há missão aberta nas suas equipes. Quem conduz a equipe cria a missão.",
-    runSummary: "Missões abertas: {missions} · Tarefas em aberto: {tasks}",
-    runToApprove: "Para aprovar: {count}",
+    runSummary: "Missões abertas: {missions} · Tarefas ainda não aprovadas: {tasks}",
+    runToApprove: "Entregas esperando sua aprovação: {count}",
     teamsTitle: "Minhas equipes",
     teamsEmpty: "Você ainda não está em uma equipe.",
     // Resumo do Início (#540): as tarefas abertas da pessoa em cada equipe. Com uma equipe só, o título no singular.
