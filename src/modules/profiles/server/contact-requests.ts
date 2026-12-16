@@ -5,6 +5,7 @@ import { z } from "zod";
 import { log as appLog, type Logger } from "@/server/log";
 import { withDbDigest } from "@/server/db-error";
 import {
+  contactRequestWindowMs,
   isLiveReceivedRequest,
   parseContactRequestState,
   parseReceivedRequests,
@@ -60,6 +61,18 @@ export async function listReceivedContactRequests(client: ProfileDbClient, userI
     .in("status", ["pending", "granted"]);
   if (error) throw withDbDigest(new Error(`contact_requests_read_failed:${errorCode(error)}`), error);
   return parseReceivedRequests(data).filter((r) => isLiveReceivedRequest(r, now));
+}
+
+/** Quantos pedidos pendentes no prazo a pessoa tem (#591), sem trazer linha nenhuma. Falha: sem contador. */
+export async function countPendingContactRequests(client: ProfileDbClient, userId: string, now: Date, deps: Deps = defaultDeps): Promise<number> {
+  const { count, error } = await client
+    .from("contact_requests")
+    .select("id", { count: "exact", head: true })
+    .eq("owner_id", uuid.parse(userId))
+    .eq("status", "pending")
+    .gt("created_at", new Date(now.getTime() - contactRequestWindowMs).toISOString());
+  if (error) deps.log.warn("contact_requests_count_failed", { reason: errorCode(error) });
+  return error ? 0 : (count ?? 0);
 }
 
 /** `closed`: o pedido não está mais pendente (expirou, já foi decidido ou não é de quem chama). */

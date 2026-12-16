@@ -1,6 +1,6 @@
 // Pedido de contato (#534). Só apresentação: formulários comuns (POST para server actions, funcionam sem JavaScript);
 // quem valida e decide é o servidor e o banco. Recusa silenciosa: o cartão de quem pediu nunca diz "recusado".
-import { buttonClass, noticeClass } from "@/modules/ui";
+import { buttonClass, CountBadge, noticeClass } from "@/modules/ui";
 import type { ContactKind } from "../domain/contact";
 import { contactKinds } from "../domain/contact";
 import { GrantButton } from "./grant-button";
@@ -100,6 +100,7 @@ export function ReceivedContactRequests({ requests, outcome, decideAction, revok
     <section id="pedidos-de-contato" aria-labelledby="pedidos-de-contato-titulo" className="flex flex-col gap-4" data-testid="received-contact-requests">
       <h2 id="pedidos-de-contato-titulo" className="text-2xl font-bold">
         {text.receivedTitle}
+        <CountBadge count={requests.filter(({ request }) => request.status === "pending").length} />
       </h2>
       {outcome && (
         <p role={success ? "status" : "alert"} className={noticeClass(success ? "success" : "error")}>

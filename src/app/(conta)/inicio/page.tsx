@@ -7,9 +7,10 @@ import { buildNewsFeed, coordinationViewDeps, OwnHouse, readNewsParts, readOwnHo
 import { readMyTasks, readMyTeams, teamDigest } from "@/modules/team-work";
 import { firstName, loadOwnProfile, needsFullNameNotice, SocialLinkList } from "@/modules/profiles";
 import { PROFILE_PATH } from "@/server/auth/routes";
+import { readApprovalCount } from "../counters";
 import { readUnreadCount } from "../unread";
 import { requireUserClient } from "@/server/auth/session";
-import { buttonClass, cardClass, noticeClass, PageShell } from "@/modules/ui";
+import { buttonClass, cardClass, CountBadge, noticeClass, PageShell } from "@/modules/ui";
 import { readMyTeamSwap } from "@/modules/teams";
 import { ClearReadParam } from "./clear-read-param";
 import { NewsArea } from "./news";
@@ -47,6 +48,7 @@ export default async function SignedInHome({ searchParams }: Props) {
   const swap = mySwap?.ok ? mySwap.swap : null;
   const swapNote = swap?.request?.status === "pending" ? "pending" : swap?.windowOpen && swap.team ? "open" : null;
   const unreadMessages = instance.messages.enabled ? await readUnreadCount() : 0;
+  const toApprove = await readApprovalCount();
   const newsFeed = buildNewsFeed({ ...newsParts, unreadMessages, national: myActivities && myActivities.filter(isNationalPending), teamSwap: swapNote });
   // Sem a leitura das tarefas ou das equipes, o bloco avisa a falha em vez de dizer que não há equipe.
   const teams = myTasks && myTeams ? teamDigest(myTeams, myTasks) : null;
@@ -77,6 +79,13 @@ export default async function SignedInHome({ searchParams }: Props) {
       )}
       {readResult && <ClearReadParam />}
       {/* A área de novidades vem antes de tudo: a Nacional primeiro (#527), depois a troca de equipe e de casa e as publicadas. */}
+      {/* Entregas esperando a aprovação de quem olha (#637): some no zero. */}
+      {toApprove > 0 && (
+        <Link href="/coordenacao/atividades" className={action} data-testid="approvals-link">
+          {instance.activities.approvalsTitle}
+          <CountBadge count={toApprove} />
+        </Link>
+      )}
       <NewsArea entries={newsFeed} />
       <HomeTeams teams={teams} />
       {/* No computador, a casa à esquerda e as ações à direita (#324); no celular, uma coluna. */}

@@ -1,6 +1,7 @@
 import { instance } from "@config/instance";
 import { ReportProblem } from "@/modules/feedback/components/report-problem";
 import { AppLogo } from "@/modules/houses/components/house-shield";
+import { readApprovalCount, readContactCount } from "./counters";
 import { readUnreadCount } from "./unread";
 import { AccountNav, CoordinationScopeNav, coordinationEntry, hasCoordinationTab, PageTrail, visibleTabs } from "@/modules/navigation";
 import { readCoordinationScopes, trailLabels } from "@/modules/navigation/server";
@@ -22,7 +23,18 @@ export default async function AccountLayout({ children }: Readonly<{ children: R
   const scopes = hasHouse ? await readCoordinationScopes(client, user.id) : null;
   const messages = hasHouse && instance.messages.enabled;
   const tabs = hasHouse ? visibleTabs({ hasCoordination: hasCoordinationTab(scopes), hasMessages: messages }) : [];
-  const unread = messages ? await readUnreadCount() : 0;
+  const coordination = tabs.some((tab) => tab.key === "coordination");
+  const [unread, contact, deliveries] = await Promise.all([
+    messages ? readUnreadCount() : 0,
+    hasHouse ? readContactCount() : 0,
+    coordination ? readApprovalCount() : 0,
+  ]);
+  // Os contadores das abas (#591, #637 e as não lidas): somem no zero.
+  const counters = [
+    { tab: "messages" as const, field: "count" as const, count: unread, one: instance.messages.unreadTabOne, many: instance.messages.unreadTab, arrived: instance.messages.newMessageNotice },
+    { tab: "account" as const, field: "contact" as const, count: contact, one: instance.contactRequest.pendingOne, many: instance.contactRequest.pendingMany, arrived: instance.contactRequest.pendingArrived },
+    { tab: "coordination" as const, field: "deliveries" as const, count: deliveries, one: instance.activities.approvalsOne, many: instance.activities.approvalsMany, arrived: instance.activities.approvalsArrived },
+  ];
   const singleScope = coordinationEntry(scopes).kind === "direct";
   const text = instance.auth;
   return (
@@ -49,7 +61,8 @@ export default async function AccountLayout({ children }: Readonly<{ children: R
             <AccountNav
               tabs={tabs}
               labels={{ nav: text.navLabel, tabs: text.navTabs, short: text.navTabsShort }}
-              counter={messages ? { tab: "messages", count: unread, one: instance.messages.unreadTabOne, many: instance.messages.unreadTab, url: "/mensagens/pulso?de=contador", arrived: instance.messages.newMessageNotice } : undefined}
+              counters={counters}
+              countsUrl={messages ? "/mensagens/pulso?de=contador" : undefined}
             />
           )}
         </div>

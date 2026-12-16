@@ -4,6 +4,7 @@ export { PageShell } from "./components/page-shell";
 export { CreateDetails } from "./components/create-details";
 export { useVisiblePolling } from "./components/use-visible-polling";
 export { SubmitButton } from "./components/submit-button";
+export { CountBadge } from "./components/count-badge";
 export { CloseDetailsButton } from "./components/close-details-button";
 export { ConfirmDetails } from "./components/confirm-details";
 export { TableScroll } from "./components/table-scroll";
