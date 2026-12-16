@@ -42,6 +42,8 @@ Bloqueadas, aguardando a Nacional:
 
 ## M0 · Fundação e decisões
 
+Concluída: #6 (`main` protegida, CODEOWNERS e MFA ligado).
+
 - #7 Termo de consentimento e página 'Seus dados'
 - #38 Épico: infraestrutura da POC (ADR 0009)
 - #52 Ambiente de dev: scripts e devcontainer

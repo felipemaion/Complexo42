@@ -1,6 +1,6 @@
 # Planejamento do POC
 
-> Versão 0.3 (2026-12-12). Itens marcados **[?]**
+> Versão 0.4 (2026-12-16). Itens marcados **[?]**
 > dependem de resposta em `PERGUNTAS_STAKEHOLDER.md`.
 
 ## 0. Contexto
