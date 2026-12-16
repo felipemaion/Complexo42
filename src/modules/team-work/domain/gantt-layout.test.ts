@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { ganttLayout, type GanttRow } from "./gantt-layout";
 
 const scale = { dayWidthPx: 10, rowHeightPx: 40, barHeightPx: 20, headerHeightPx: 30, arrowGapPx: 6 };
-const row = (id: string, start: string, dueOn: string, dependsOn: string[] = []): GanttRow => ({ task: { id, dueOn, dependsOn }, start });
+const row = (id: string, start: string, dueOn: string, dependsOn: string[] = [], threatenedBy: string[] = []): GanttRow => ({ task: { id, dueOn, dependsOn }, start, threatenedBy });
 // 2026-12-14 é segunda-feira: o eixo começa nela.
 const dates = { today: "2026-12-16", missionDue: "2026-12-24" };
 
@@ -43,11 +43,15 @@ describe("ganttLayout: setas", () => {
       { from: "a", to: "b", isConflict: false, points: [[20, 50], [26, 50], [26, 90], [40, 90]] },
     ]);
   });
-  it("sem folga: contorna pela divisa de cima da linha seguinte e marca conflito se a anterior vence depois", () => {
-    const layout = ganttLayout([row("a", "2026-12-14", "2026-12-17"), row("b", "2026-12-16", "2026-12-20", ["a"])], dates, scale);
+  it("sem folga: contorna pela divisa de cima da linha seguinte e marca conflito quando a anterior ameaça a seguinte", () => {
+    const layout = ganttLayout([row("a", "2026-12-14", "2026-12-17"), row("b", "2026-12-16", "2026-12-20", ["a"], ["a"])], dates, scale);
     expect(layout.arrows).toEqual([
       { from: "a", to: "b", isConflict: true, points: [[40, 50], [46, 50], [46, 70], [14, 70], [14, 90], [20, 90]] },
     ]);
+  });
+  it("anterior que vence depois do início, mas já terminou, não é conflito (mesma regra do risco)", () => {
+    const layout = ganttLayout([row("a", "2026-12-14", "2026-12-17"), row("b", "2026-12-16", "2026-12-20", ["a"])], dates, scale);
+    expect(layout.arrows[0]?.isConflict).toBe(false);
   });
   it("encostadas (vence num dia, começa no seguinte) não é conflito", () => {
     const layout = ganttLayout([row("a", "2026-12-14", "2026-12-15"), row("b", "2026-12-16", "2026-12-20", ["a"])], dates, scale);

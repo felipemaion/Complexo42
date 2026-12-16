@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addDays, agendaGroups, scheduleTasks, type PlannedTask } from "./schedule";
+import { addDays, agendaGroups, scheduleTasks, type PlannedTask, type ProposedTask } from "./schedule";
 
 const today = "2026-12-16"; // uma quarta-feira
 
@@ -81,6 +81,31 @@ describe("scheduleTasks: atraso e risco", () => {
   it("tarefa entregue não fica em risco", () => {
     const entries = scheduleTasks([task("a", { dueOn: "2026-12-15", status: "doing" }), task("c", { status: "delivered", dependsOn: ["a"] })], today);
     expect(byId(entries, "c")?.isAtRisk).toBe(false);
+  });
+});
+
+describe("scheduleTasks: proposta (#717)", () => {
+  const proposed: ProposedTask = { id: "p", title: "proposta", status: "proposed", dueOn: null, startsOn: null, createdOn: "2026-12-01", dependsOn: [] };
+
+  it("tarefa proposta, sem prazo, fica fora do cronograma", () =>
+    expect(scheduleTasks([task("a"), proposed], today).map((e) => e.task.id)).toEqual(["a"]));
+  it("ligação para uma proposta não segura nem muda o início", () => {
+    const c = byId(scheduleTasks([proposed, task("c", { dependsOn: ["p"] })], today), "c");
+    expect([c?.waitingOn, c?.start]).toEqual([[], "2026-12-01"]);
+  });
+});
+
+describe("scheduleTasks: quem ameaça o prazo (a mesma regra do risco e da seta em conflito)", () => {
+  it("lista só as anteriores que põem a seguinte em risco", () => {
+    const entries = scheduleTasks(
+      [task("a", { dueOn: "2026-12-15", status: "doing" }), task("b", { dueOn: "2026-12-18" }), task("c", { startsOn: "2026-12-22", dueOn: "2027-01-10", dependsOn: ["a", "b"] })],
+      today,
+    );
+    expect([byId(entries, "c")?.threatenedBy, byId(entries, "c")?.isAtRisk]).toEqual([["a"], true]);
+  });
+  it("anterior que já terminou não ameaça, mesmo vencendo depois do início da seguinte", () => {
+    const entries = scheduleTasks([task("a", { dueOn: "2026-12-28", status: "delivered" }), task("c", { startsOn: "2026-12-22", dueOn: "2027-01-10", dependsOn: ["a"] })], today);
+    expect([byId(entries, "c")?.threatenedBy, byId(entries, "c")?.isAtRisk]).toEqual([[], false]);
   });
 });
 
