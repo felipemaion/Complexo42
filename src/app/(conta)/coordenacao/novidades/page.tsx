@@ -7,7 +7,7 @@ import { managedNewsShown, newsDateBounds, readManagedNews, readNewsUnits } from
 import { ScopeAllLink, scopeForPath, scopeParam } from "@/modules/navigation";
 import { readCoordinationScopes, readSubtreeUnitIds } from "@/modules/navigation/server";
 import { requireUserClient } from "@/server/auth/session";
-import { buttonClass, cardClass, fieldClass, noticeClass, PageShell, textLinkClass } from "@/modules/ui";
+import { buttonClass, cardClass, CreateDetails, fieldClass, noticeClass, PageShell, textLinkClass } from "@/modules/ui";
 import { readNewsAccess } from "./access";
 import { archiveNewsAction, publishNewsAction } from "./actions";
 
@@ -74,78 +74,6 @@ export default async function NewsAdminPage({ searchParams }: Readonly<{ searchP
           {text.archived}
         </p>
       )}
-      {units.length === 0 && houseOptions.length === 0 ? (
-        <p className={noticeClass("info")}>{text.unitsEmpty}</p>
-      ) : (
-        <form action={publishNewsAction} className={cardClass()}>
-          {escopo && <input type="hidden" name="escopo" value={escopo} />}
-          <div className="flex flex-col gap-2">
-            <label htmlFor="news-unit" className="text-lg font-bold">
-              {text.unitLabel}
-            </label>
-            <select id="news-unit" name="unidade" required className={fieldClass()}>
-              {units.length > 0 && (
-                <optgroup label={text.unitGroup}>
-                  {units.map((unit) => (
-                    <option key={unit.id} value={unit.id}>
-                      {unit.name}
-                    </option>
-                  ))}
-                </optgroup>
-              )}
-              {houseOptions.length > 0 && (
-                <optgroup label={text.houseGroup}>
-                  {houseOptions.map((option) => (
-                    <option key={option.value} value={option.value}>
-                      {option.label}
-                    </option>
-                  ))}
-                </optgroup>
-              )}
-            </select>
-          </div>
-          <div className="flex flex-col gap-2">
-            <label htmlFor="news-title" className="text-lg font-bold">
-              {text.titleLabel}
-            </label>
-            <input id="news-title" name="titulo" type="text" required maxLength={80} autoComplete="off" className={fieldClass()} />
-          </div>
-          <div className="flex flex-col gap-2">
-            <label htmlFor="news-body" className="text-lg font-bold">
-              {text.bodyLabel}
-            </label>
-            <textarea id="news-body" name="texto" required maxLength={280} rows={4} className={fieldClass()} />
-          </div>
-          <div className="flex flex-col gap-2">
-            <label htmlFor="news-link" className="text-lg font-bold">
-              {text.linkLabel}
-            </label>
-            <input id="news-link" name="link" type="url" maxLength={300} autoComplete="off" placeholder="https://" className={fieldClass()} />
-          </div>
-          <div className="flex flex-col gap-2">
-            <label htmlFor="news-expires" className="text-lg font-bold">
-              {text.expiresLabel}
-            </label>
-            <input
-              id="news-expires"
-              name="validade"
-              type="date"
-              required
-              min={dates.min}
-              max={dates.max}
-              defaultValue={dates.initial}
-              aria-describedby="news-expires-help"
-              className={fieldClass()}
-            />
-            <p id="news-expires-help" className={noticeClass("info")} data-testid="news-expiry-notice">
-              {manager ? `${text.expiryNotice} ${text.expiryLegacy}` : text.expiryNotice}
-            </p>
-          </div>
-          <button type="submit" className={buttonClass("primary", "lg")}>
-            {text.publishButton}
-          </button>
-        </form>
-      )}
       <section aria-labelledby="news-list" className="flex flex-col gap-3">
         <h2 id="news-list" className="text-xl font-bold">
           {text.listTitle}
@@ -184,6 +112,80 @@ export default async function NewsAdminPage({ searchParams }: Readonly<{ searchP
           </p>
         )}
       </section>
+      {units.length === 0 && houseOptions.length === 0 ? (
+        <p className={noticeClass("info")}>{text.unitsEmpty}</p>
+      ) : (
+        <CreateDetails key={news[0]?.id ?? ""} label={text.createToggle} closeLabel={instance.teamWork.closeForm} open={Boolean(error)}>
+          <form action={publishNewsAction} aria-label={text.createToggle} className={cardClass()}>
+            {escopo && <input type="hidden" name="escopo" value={escopo} />}
+            <div className="flex flex-col gap-2">
+              <label htmlFor="news-unit" className="text-lg font-bold">
+                {text.unitLabel}
+              </label>
+              <select id="news-unit" name="unidade" required className={fieldClass()}>
+                {units.length > 0 && (
+                  <optgroup label={text.unitGroup}>
+                    {units.map((unit) => (
+                      <option key={unit.id} value={unit.id}>
+                        {unit.name}
+                      </option>
+                    ))}
+                  </optgroup>
+                )}
+                {houseOptions.length > 0 && (
+                  <optgroup label={text.houseGroup}>
+                    {houseOptions.map((option) => (
+                      <option key={option.value} value={option.value}>
+                        {option.label}
+                      </option>
+                    ))}
+                  </optgroup>
+                )}
+              </select>
+            </div>
+            <div className="flex flex-col gap-2">
+              <label htmlFor="news-title" className="text-lg font-bold">
+                {text.titleLabel}
+              </label>
+              <input id="news-title" name="titulo" type="text" required maxLength={80} autoComplete="off" className={fieldClass()} />
+            </div>
+            <div className="flex flex-col gap-2">
+              <label htmlFor="news-body" className="text-lg font-bold">
+                {text.bodyLabel}
+              </label>
+              <textarea id="news-body" name="texto" required maxLength={280} rows={4} className={fieldClass()} />
+            </div>
+            <div className="flex flex-col gap-2">
+              <label htmlFor="news-link" className="text-lg font-bold">
+                {text.linkLabel}
+              </label>
+              <input id="news-link" name="link" type="url" maxLength={300} autoComplete="off" placeholder="https://" className={fieldClass()} />
+            </div>
+            <div className="flex flex-col gap-2">
+              <label htmlFor="news-expires" className="text-lg font-bold">
+                {text.expiresLabel}
+              </label>
+              <input
+                id="news-expires"
+                name="validade"
+                type="date"
+                required
+                min={dates.min}
+                max={dates.max}
+                defaultValue={dates.initial}
+                aria-describedby="news-expires-help"
+                className={fieldClass()}
+              />
+              <p id="news-expires-help" className={noticeClass("info")} data-testid="news-expiry-notice">
+                {manager ? `${text.expiryNotice} ${text.expiryLegacy}` : text.expiryNotice}
+              </p>
+            </div>
+            <button type="submit" className={buttonClass("primary", "lg")}>
+              {text.publishButton}
+            </button>
+          </form>
+        </CreateDetails>
+      )}
       <Link href={COORDINATION_PATH} className={`${textLinkClass()} self-center`}>
         {text.backLink}
       </Link>
