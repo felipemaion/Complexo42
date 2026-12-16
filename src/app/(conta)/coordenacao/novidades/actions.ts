@@ -4,12 +4,19 @@
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { archiveNews, parseNewsForm, publishNews } from "@/modules/houses";
+import { scopedHref } from "@/modules/navigation";
 import { HOME_PATH } from "@/server/auth/routes";
 import { requireUserClient } from "@/server/auth/session";
 import { log } from "@/server/log";
 import { readNewsAccess } from "./access";
 
 const NEWS_ADMIN_PATH = "/coordenacao/novidades";
+
+/** Volta à tela no mesmo recorte de escopo (#661). */
+function back(formData: FormData, params: Record<string, string>): string {
+  const escopo = formData.get("escopo");
+  return scopedHref(NEWS_ADMIN_PATH, typeof escopo === "string" ? escopo : null, params);
+}
 
 async function requireManager() {
   // Conforto, não segurança (R15): o banco recusa quem não é gestor da unidade nem líder da casa.
@@ -20,16 +27,16 @@ async function requireManager() {
 
 export async function publishNewsAction(formData: FormData): Promise<void> {
   const client = await requireManager();
-  const parsed = parseNewsForm(Object.fromEntries(formData));
-  if (!parsed.ok) redirect(`${NEWS_ADMIN_PATH}?erro=invalid`);
+  const parsed = parseNewsForm(Object.fromEntries([...formData].filter(([key]) => key !== "escopo")));
+  if (!parsed.ok) redirect(back(formData, { erro: "invalid" }));
   const result = await publishNews(client, parsed.value);
   if (!result.ok) {
     log.warn("news_publish_refused", { reason: result.error });
-    redirect(`${NEWS_ADMIN_PATH}?erro=${result.error}`);
+    redirect(back(formData, { erro: result.error }));
   }
   revalidatePath(NEWS_ADMIN_PATH);
   revalidatePath(HOME_PATH);
-  redirect(`${NEWS_ADMIN_PATH}?ok=publicada`);
+  redirect(back(formData, { ok: "publicada" }));
 }
 
 export async function archiveNewsAction(formData: FormData): Promise<void> {
@@ -37,9 +44,9 @@ export async function archiveNewsAction(formData: FormData): Promise<void> {
   const result = await archiveNews(client, { id: formData.get("id") });
   if (!result.ok) {
     log.warn("news_archive_refused", { reason: result.error });
-    redirect(`${NEWS_ADMIN_PATH}?erro=${result.error}`);
+    redirect(back(formData, { erro: result.error }));
   }
   revalidatePath(NEWS_ADMIN_PATH);
   revalidatePath(HOME_PATH);
-  redirect(`${NEWS_ADMIN_PATH}?ok=arquivada`);
+  redirect(back(formData, { ok: "arquivada" }));
 }

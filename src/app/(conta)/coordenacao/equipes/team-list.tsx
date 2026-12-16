@@ -1,6 +1,7 @@
 // Lista de equipes da coordenação (#675): uma linha por equipe, com busca e o que está pendente. Sem JavaScript.
 import Link from "next/link";
 import { instance } from "@config/instance";
+import { scopedHref } from "@/modules/navigation";
 import type { TeamOverview } from "@/modules/team-work";
 import { buttonClass, fieldClass, textLinkClass } from "@/modules/ui";
 import { teamWorkPath } from "@/server/auth/routes";
@@ -21,10 +22,11 @@ function Count({ label, value }: Readonly<{ label: string; value: number }>) {
   );
 }
 
-export function TeamSearch({ query, found }: Readonly<{ query: string; found: number }>) {
+export function TeamSearch({ query, found, escopo }: Readonly<{ query: string; found: number; escopo: string | null }>) {
   return (
     <>
       <form action={TEAMS_PATH} role="search" className="flex max-w-xl flex-col gap-2">
+        {escopo && <input type="hidden" name="escopo" value={escopo} />}
         <label htmlFor="team-search" className="text-lg font-bold">
           {text.searchLabel}
         </label>
@@ -38,7 +40,7 @@ export function TeamSearch({ query, found }: Readonly<{ query: string; found: nu
       {query && (
         <p className="flex flex-wrap items-center gap-3 text-base">
           <span role="status">{found === 0 ? text.searchEmpty : text.searchCount.replace("{count}", String(found))}</span>
-          <Link href={TEAMS_PATH} className={textLinkClass()}>
+          <Link href={scopedHref(TEAMS_PATH, escopo)} className={textLinkClass()}>
             {text.searchClear}
           </Link>
         </p>

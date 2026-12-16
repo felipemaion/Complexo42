@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { instance } from "@config/instance";
 import { ALLOWLIST_UPLOAD_PATH, MEMBER_BLOCK_PATH, ROLE_GRANTS_PATH, WAITLIST_QUEUE_PATH } from "@/modules/access";
 import { readCoordinationLinks, sessionHouseClient } from "@/modules/houses";
-import { groupCommands, pendingCards, screenAt, screenCommands, type CommandGroup, type CoordinationCommand } from "@/modules/navigation";
+import { groupCommands, pendingCards, scopedHref, scopeParam, screenAt, screenScopes, screenCommands, type CommandGroup, type CoordinationCommand } from "@/modules/navigation";
 import { readCoordinationScopes, readPending } from "@/modules/navigation/server";
 import { REGIONS_PATH, STATES_PATH } from "@/modules/regions";
 import { PageShell } from "@/modules/ui";
@@ -69,8 +69,10 @@ export async function CoordinationScopeScreen({ href, user, client }: Readonly<{
   const totals = houseClient ? await readPending(houseClient) : null;
   const cards = pendingCards(totals ?? new Map(), commands);
   /** O endereço e o nome de cada comando nesta tela: os membros são relativos à casa; as regiões, na nacional, pedem o estado. */
+  const several = screenScopes(scopes).length > 1;
   const link = (command: CoordinationCommand) => ({
-    href: command === "houseMembers" ? `${scope.href}/membros` : COMMAND[command].href,
+    // Com duas ou mais coordenações, a tela que recorta abre no escopo de onde a pessoa veio (#661).
+    href: command === "houseMembers" ? `${scope.href}/membros` : scopedHref(COMMAND[command].href, several ? scopeParam(scope.href) : null),
     label: command === "regions" && scope.kind === "national" ? instance.coordination.regions.menuLinkNational : COMMAND[command].label,
   });
   return (
