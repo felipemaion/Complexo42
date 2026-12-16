@@ -20,9 +20,11 @@ export {
   readHousePeople,
   readManagedActivities,
   readMyActivities,
+  readTeamMemberActivities,
   runActivityCall,
   type ActivityError,
   type ActivityTarget,
   type ManagedActivity,
+  type MemberActivity,
   type QueuedResponse,
 } from "./server/activities";

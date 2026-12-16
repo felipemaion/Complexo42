@@ -310,3 +310,50 @@ test("o coordenador regional publica para a própria região e aprova (#704)", a
   await expect(rui.getByRole("status")).toBeVisible();
   await check(rui, "13-regional-aprovada");
 });
+
+test("o coordenador da equipe vê as atividades dos membros e de qual casa vieram (#704)", async ({ browser }) => {
+  test.setTimeout(240_000);
+  const stamp = randomBytes(3).toString("hex");
+  const lead = await createPerson("equipe.lider", UNIT_PATH, `Lu Fictícia ${stamp}`);
+  const member = await createPerson("equipe.membro", UNIT_PATH, `Duda Fictícia ${stamp}`);
+  const national = await createPerson("equipe.nacional", undefined, `Noa Fictícia ${stamp}`);
+  await makeManager(national.id, "br");
+  const role = await admin("/rest/v1/role_assignments", {
+    method: "POST",
+    headers: { Prefer: "return=minimal" },
+    body: JSON.stringify({ profile_id: national.id, role: "house_coordinator", unit_id: await unitId(UNIT_PATH), house_key: "esparta" }),
+  });
+  expect(role.status).toBe(201);
+  const types = await (await admin("/rest/v1/unit_types?key=eq.team&select=id")).json();
+  const created = await admin("/rest/v1/units", {
+    method: "POST",
+    headers: { Prefer: "return=representation" },
+    body: JSON.stringify({ type_id: types[0].id, parent_id: await unitId(UNIT_PATH), slug: `eq${stamp}`, name: `Equipe ${stamp}`, path: `${UNIT_PATH}.eq${stamp}` }),
+  });
+  expect(created.status).toBe(201);
+  const teamId = (await created.json())[0].id as string;
+  for (const [person, memberRole] of [[lead, "lead"], [member, "member"]] as const) {
+    await admin(`/rest/v1/unit_members?profile_id=eq.${person.id}&left_at=is.null`, { method: "PATCH", body: JSON.stringify({ left_at: new Date().toISOString() }) });
+    const placed = await admin("/rest/v1/unit_members", { method: "POST", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ unit_id: teamId, profile_id: person.id, member_role: memberRole }) });
+    expect(placed.status).toBe(201);
+  }
+
+  const publisher = await newPage(browser, national.email);
+  await publisher.goto("/coordenacao/atividades");
+  const houseTitle = `Encontro da casa ${stamp}`;
+  await publish(publisher, /^Casa /, houseTitle);
+
+  const lu = await newPage(browser, lead.email);
+  await lu.goto(`/tarefas/equipes/${teamId}`);
+  await lu.getByRole("link", { name: "Atividades dos membros" }).click();
+  const card = lu.getByTestId("member-activities").filter({ hasText: `Duda Fictícia ${stamp}` });
+  await expect(card).toContainText(houseTitle);
+  await expect(card).toContainText("Casa Esparta");
+  await check(lu, "30-atividades-dos-membros");
+
+  const duda = await newPage(browser, member.email);
+  await duda.goto(`/tarefas/equipes/${teamId}`);
+  await expect(duda.getByRole("link", { name: "Atividades dos membros" })).toHaveCount(0);
+  const response = await duda.goto(`/tarefas/equipes/${teamId}/atividades`);
+  expect(response!.status()).toBe(404);
+});

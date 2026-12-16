@@ -15,6 +15,7 @@ export const teamWorkPath = (teamId: string): string => `${TASKS_PATH}/equipes/$
 export const taskAnchor = (taskId: string): string => `tarefa-${taskId}`;
 export const teamTaskPath = (teamId: string, taskId: string): string => `${teamWorkPath(teamId)}#${taskAnchor(taskId)}`;
 /** A linha do tempo da equipe (#433); com `?missao=`, só a de uma missão. */
+export const teamActivitiesPath = (teamId: string): string => `${teamWorkPath(teamId)}/atividades`;
 export const teamTimelinePath = (teamId: string, missionId?: string): string => `${teamWorkPath(teamId)}/linha-do-tempo${missionId ? `?missao=${missionId}` : ""}`;
 /** O quadro de uma missão (#432). */
 export const missionBoardPath = (teamId: string, missionId: string): string => `${teamWorkPath(teamId)}/missoes/${missionId}`;

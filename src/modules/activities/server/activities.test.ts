@@ -24,12 +24,12 @@ describe("readMyActivities", () => {
 });
 
 describe("readTeamMemberActivities (#704)", () => {
-  const row = { profile_id: "p", activity_id: "a", title: "Ler", due_on: "2026-12-20", origin: "house", house_key: "atenas", response_status: null };
+  const row = { profile_id: "p", activity_id: "a", title: "Ler", due_on: "2026-12-20", origin: "house", house_key: "casa-a", response_status: null };
 
   it("pede a equipe e traduz a linha", async () => {
     const { client, call } = rpc({ data: [row] });
     await expect(readTeamMemberActivities(client, "t")).resolves.toEqual([
-      { personId: "p", activityId: "a", title: "Ler", dueOn: "2026-12-20", origin: "house", house: "atenas", response: null },
+      { personId: "p", activityId: "a", title: "Ler", dueOn: "2026-12-20", origin: "house", house: "casa-a", response: null },
     ]);
     expect(call).toHaveBeenCalledWith("team_member_activities", { p_team: "t" });
   });
