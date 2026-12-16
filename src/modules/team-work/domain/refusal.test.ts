@@ -12,6 +12,8 @@ describe("refusalFor (#684): o motivo da recusa vira um código fechado", () => 
     ["prazo inválido", "due"],
     ["a tarefa não está entregue", "stale"],
     ["equipe inválida", "team"],
+    ["não há proposta a aceitar", "stale"],
+    ["não há proposta a recusar", "stale"],
   ])("22023 %s → %s", (message, reason) => expect(refusalFor("22023", message)).toBe(reason));
 
   it("sem permissão, motivo desconhecido e falha qualquer", () => {
