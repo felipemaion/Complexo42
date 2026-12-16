@@ -5,6 +5,7 @@
 // para log nem para erro (R11).
 import "server-only";
 import { z } from "zod";
+import { chunks, readAllPages } from "@/lib/read-pages";
 import { decryptField } from "@/server/crypto";
 import {
   grantableRoles,
@@ -77,6 +78,11 @@ async function rows<T>(query: PromiseLike<{ data: unknown; error: unknown }>, sc
   return parsed.data;
 }
 
+/** Os ids vão no endereço da consulta e a resposta é cortada em 1000: em lotes (#685). */
+async function inLots<T>(ids: readonly string[], read: (lot: string[]) => Promise<T[]>): Promise<T[]> {
+  return (await Promise.all(chunks(ids).map(read))).flat();
+}
+
 const personRows = z.array(z.object({ id: z.string(), display_name_enc: z.string().nullable(), state_code: z.string().nullable() }));
 
 async function decryptName(row: { id: string; display_name_enc: string | null }, decrypt: Decrypt): Promise<string | null> {
@@ -93,7 +99,7 @@ async function decryptName(row: { id: string; display_name_enc: string | null },
 export async function readNames(client: CoordinationClient, ids: readonly string[], decrypt: Decrypt): Promise<Map<string, string | null>> {
   const unique = [...new Set(ids)];
   if (unique.length === 0) return new Map();
-  const found = await rows(client.from("profiles").select("id,display_name_enc").in("id", unique), nameRows, "profiles");
+  const found = await inLots(unique, (ids) => rows(client.from("profiles").select("id,display_name_enc").in("id", ids), nameRows, "profiles"));
   return new Map(await Promise.all(found.map(async (row): Promise<[string, string | null]> => [row.id, await decryptName(row, decrypt)])));
 }
 
@@ -106,7 +112,7 @@ export type PersonSummary = { name: string | null; homeState: string | null };
 export async function readPeople(client: CoordinationClient, ids: readonly string[], decrypt: Decrypt): Promise<Map<string, PersonSummary>> {
   const unique = [...new Set(ids)];
   if (unique.length === 0) return new Map();
-  const found = await rows(client.from("profiles").select("id,display_name_enc,state_code").in("id", unique), personRows, "profiles");
+  const found = await inLots(unique, (ids) => rows(client.from("profiles").select("id,display_name_enc,state_code").in("id", ids), personRows, "profiles"));
   const people = await Promise.all(
     found.map(async (row): Promise<[string, PersonSummary]> => [row.id, { name: await decryptName(row, decrypt), homeState: row.state_code }]),
   );
@@ -125,15 +131,23 @@ export async function readRoleGrantsScreen(client: CoordinationClient, userId: s
       managerRows,
       "own_roles",
     ),
-    rows(client.from("units").select("id,name,path,status").order("path", { ascending: true }), unitRows, "units"),
     rows(
-      client
-        .from("role_assignments")
-        .select("id,profile_id,role,granted_by,granted_at,unit_id,unit:units!inner(path)")
-        .is("revoked_at", null)
-        .is("house_key", null)
-        .in("role", [...grantableRoles])
-        .order("granted_at", { ascending: false }),
+      readAllPages((from, to) => client.from("units").select("id,name,path,status").order("path", { ascending: true }).order("id", { ascending: true }).range(from, to)),
+      unitRows,
+      "units",
+    ),
+    rows(
+      readAllPages((from, to) =>
+        client
+          .from("role_assignments")
+          .select("id,profile_id,role,granted_by,granted_at,unit_id,unit:units!inner(path)")
+          .is("revoked_at", null)
+          .is("house_key", null)
+          .in("role", [...grantableRoles])
+          .order("granted_at", { ascending: false })
+          .order("id", { ascending: false })
+          .range(from, to),
+      ),
       assignmentRows,
       "assignments",
     ),
@@ -211,7 +225,9 @@ export async function readHouseLeadersScreen(client: CoordinationClient, userId:
   const managerPaths = mine.map((row) => row.unit.path);
   if (managerPaths.length === 0) return { units: [], regional: false, leaders: [] };
   const all = await rows(
-    client.from("units").select("id,name,path,status,type:unit_types!inner(key)").order("path", { ascending: true }),
+    readAllPages((from, to) =>
+      client.from("units").select("id,name,path,status,type:unit_types!inner(key)").order("path", { ascending: true }).order("id", { ascending: true }).range(from, to),
+    ),
     leaderUnitRows,
     "units",
   );
@@ -223,12 +239,16 @@ export async function readHouseLeadersScreen(client: CoordinationClient, userId:
   if (offered.length === 0) return { units: [], regional: false, leaders: [] };
   const labels = new Map(offered.map((unit) => [unit.id, unitTrail(known, unit.path)]));
   const found = await rows(
-    client
-      .from("role_assignments")
-      .select("id,profile_id,house_key,granted_at,unit_id")
-      .eq("role", "house_coordinator")
-      .is("revoked_at", null)
-      .order("granted_at", { ascending: false }),
+    readAllPages((from, to) =>
+      client
+        .from("role_assignments")
+        .select("id,profile_id,house_key,granted_at,unit_id")
+        .eq("role", "house_coordinator")
+        .is("revoked_at", null)
+        .order("granted_at", { ascending: false })
+        .order("id", { ascending: false })
+        .range(from, to),
+    ),
     leaderRows,
     "house_leaders",
   );

@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { instance } from "@config/instance";
 import { sessionHouseClient } from "@/modules/houses";
 import { CONTACT_VISIBILITY_PATH } from "@/modules/profiles";
-import { colleagues, dueAfterMission, myActions, readTeamWork, teamActions, toRedistribute, type Mission, type Person, type TeamTask, type TeamWork } from "@/modules/team-work";
+import { colleagues, dueAfterMission, missionOwners, myActions, ownerName, readTeamWork, teamActions, toRedistribute, type Mission, type Person, type TeamTask, type TeamWork } from "@/modules/team-work";
 import { readManagedTeams } from "@/modules/teams";
 import { missionBoardPath, personPath, taskAnchor, TASKS_PATH, teamTimelinePath } from "@/server/auth/routes";
 import { requireUserClient } from "@/server/auth/session";
@@ -21,7 +21,7 @@ const text = instance.teamWork;
 const disclosureClass = "w-fit cursor-pointer list-none [&::-webkit-details-marker]:hidden";
 const nameOf = (people: Person[], id: string | null) => (id === null ? text.noOne : (people.find((p) => p.id === id)?.name ?? text.unnamed));
 
-function PersonSelect({ people, label, empty, required = false }: Readonly<{ people: Person[]; label: string; empty: string; required?: boolean }>) {
+function PersonSelect({ people, label, empty, required = false }: Readonly<{ people: readonly { id: string; name: string | null }[]; label: string; empty: string; required?: boolean }>) {
   return (
     <Field label={label}>
       <select name="pessoa" required={required} defaultValue="" className={inputClass}>
@@ -135,13 +135,13 @@ function MissionCard({ mission, team, me, openTask }: Readonly<{ mission: Missio
   const open = mission.status === "open";
   const isMember = team.people.some((p) => p.id === me && p.isMember);
   const assignees = team.people.filter((p) => p.isMember && (team.canRun || p.id === me));
-  const owners = team.people.filter((p) => p.isMember || p.id === me);
+  const owners = missionOwners(team.people, me, team.canRun, text.meCoordinator);
   return (
     <li id={`missao-${mission.id}`} className={`${cardClass()} min-w-0`} data-testid="mission">
       <h3 className="text-xl font-bold break-words">{mission.title}</h3>
       {mission.description && <p className="text-base break-words whitespace-pre-line">{mission.description}</p>}
       <p className="text-base break-words text-ink-muted">
-        {text.missionStatus[mission.status]} · {text.owner.replace("{name}", nameOf(team.people, mission.ownerId))} · {text.dueOn.replace("{date}", dateBr(mission.dueOn))}
+        {text.missionStatus[mission.status]} · {text.owner.replace("{name}", () => ownerName(team.people, mission.ownerId, me, { noOne: text.noOne, unnamed: text.unnamed, you: text.ownerYou, coordination: text.ownerCoordination }))} · {text.dueOn.replace("{date}", dateBr(mission.dueOn))}
       </p>
       <Link href={missionBoardPath(team.id, mission.id)} className={`${textLinkClass()} self-start`} aria-label={`${text.boardLink}: ${mission.title}`}>
         {text.boardLink}
@@ -245,7 +245,7 @@ export default async function TeamWorkPage({ params, searchParams }: Readonly<{ 
   const team = await readTeamWork(client, id, user.id, managed.teams.some((t) => t.id === id), decryptField);
   if (!team) notFound();
   const unassigned = toRedistribute(team.missions.filter((m) => m.status === "open").flatMap((m) => m.tasks), user.id, team.canRun);
-  const owners = team.people.filter((p) => p.isMember || p.id === user.id);
+  const owners = missionOwners(team.people, user.id, team.canRun, text.meCoordinator);
   const isMember = team.people.some((p) => p.id === user.id && p.isMember);
   return (
     <PageShell width="form">
@@ -305,21 +305,15 @@ export default async function TeamWorkPage({ params, searchParams }: Readonly<{ 
         // A chave muda quando nasce uma missão: o formulário volta recolhido, mesmo aberto à mão.
         <details key={team.missions.length} id="nova-missao" className="group min-w-0" open={query.abrir === "missao"} data-testid="new-mission">
           <FormToggle label={text.newMission} />
-          {owners.length === 0 ? (
-            <div className="pt-3">
-              <NoMembers teamId={team.id} />
-            </div>
-          ) : (
-            <KeptForm errors={text.errors} label={text.newMission} className={`${cardClass()} mt-3`}>
-              <Hidden action="create_mission" back={team.id} />
-              <input type="hidden" name="equipe" value={team.id} />
-              <TextFields max={1000} />
-              <PersonSelect people={owners} label={text.ownerLabel} empty={text.choose} required />
-              <KeptSubmit className={buttonClass("primary", "md")} pendingLabel={instance.activities.saving}>
-                {text.createMission}
-              </KeptSubmit>
-            </KeptForm>
-          )}
+          <KeptForm errors={text.errors} label={text.newMission} className={`${cardClass()} mt-3`}>
+            <Hidden action="create_mission" back={team.id} />
+            <input type="hidden" name="equipe" value={team.id} />
+            <TextFields max={1000} />
+            <PersonSelect people={owners} label={text.ownerLabel} empty={text.choose} required />
+            <KeptSubmit className={buttonClass("primary", "md")} pendingLabel={instance.activities.saving}>
+              {text.createMission}
+            </KeptSubmit>
+          </KeptForm>
         </details>
       )}
       {isMember && <Colleagues team={team} me={user.id} />}

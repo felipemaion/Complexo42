@@ -1,6 +1,6 @@
 // Peças das telas de tarefas (#431): botões e formulários que chamam `workAction`. Sem JavaScript no navegador.
 import { instance } from "@config/instance";
-import { refusalReasons, type MyAction } from "@/modules/team-work";
+import { refusalReasons, workErrors, type MyAction } from "@/modules/team-work";
 import { buttonClass, fieldClass, noticeClass, SubmitButton } from "@/modules/ui";
 import { workAction } from "./actions";
 
@@ -74,11 +74,9 @@ export function OwnActions({ actions, taskId, title, back }: Readonly<{ actions:
   );
 }
 
-const errorKeys = ["invalid", "forbidden", "failed"] as const;
-
 /** Aviso do resultado; `ok` e `erro` da URL só escolhem um texto fixo. */
 export function Outcome({ ok, error }: Readonly<{ ok?: string; error?: string }>) {
-  const failure = errorKeys.find((key) => key === error);
+  const failure = workErrors.find((key) => key === error);
   const done = Object.entries(text.done).find(([key]) => key === ok)?.[1];
   return (
     <>

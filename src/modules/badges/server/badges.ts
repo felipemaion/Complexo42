@@ -3,6 +3,7 @@
 // e gravada. Só o código curto do erro sobe; nome, descrição, justificativa e imagem nunca vão para o log (R11).
 import "server-only";
 import { z } from "zod";
+import { range, readAllPages } from "@/lib/read-pages";
 import type { HouseClient } from "@/modules/houses";
 import { lookupOwn } from "@/lib/lookup-own";
 import { effectiveScopeRole, scopeRoleNames } from "@/lib/scope-roles";
@@ -141,14 +142,19 @@ export async function readManagedBadges(client: HouseClient, userId: string): Pr
   if (!parsed?.success) return none;
   const mine = parsed.data.filter((row) => effectiveScopeRole(row.role, row.unit.type.key) !== null);
   if (mine.length === 0) return none;
-  const all = await client.from("units").select("id,name,path").eq("status", "active").order("path", { ascending: true });
+  // Por páginas (#685): cada equipe é uma linha de `units` e pode ter medalha; o PostgREST corta sem avisar.
+  const all = await readAllPages((from, to) =>
+    range(client.from("units").select("id,name,path").eq("status", "active").order("path", { ascending: true }).order("id", { ascending: true }), from, to),
+  );
   const units = all.error ? null : unitRows.safeParse(all.data);
   if (!units?.success) return none;
   const roots = mine.map((row) => row.unit.path);
   const inScope = units.data.filter((unit) => roots.some((root) => unit.path === root || unit.path.startsWith(`${root}.`)));
   const nameById = new Map(inScope.map((unit) => [unit.id, unit.name]));
   // A RLS mostra o catálogo inteiro a todo membro: o recorte do escopo é feito aqui, sem mandar a lista de unidades na URL.
-  const catalog = await client.from("badges").select("id,scope_unit_id,name,description,rule_type").order("name", { ascending: true });
+  const catalog = await readAllPages((from, to) =>
+    range(client.from("badges").select("id,scope_unit_id,name,description,rule_type").order("name", { ascending: true }).order("id", { ascending: true }), from, to),
+  );
   const badges = catalog.error ? null : badgeRows.safeParse(catalog.data);
   if (!badges?.success) return none;
   return {

@@ -25,7 +25,12 @@ function fake(tables: Record<string, Reply> = {}, rpc: Reply = {}) {
         const filters: unknown[][] = [];
         reads.push({ table, columns, filters });
         const reply = { data: tables[table]?.data ?? null, error: tables[table]?.error ?? null };
-        const query: HouseQuery = {
+        const query: HouseQuery & { range(from: number, to: number): Promise<Reply> } = {
+          // O PostgREST corta em 1000 sem avisar.
+          range: async (from, to) => (
+            filters.push(["range", from, to]),
+            { ...reply, data: Array.isArray(reply.data) ? reply.data.slice(from, Math.min(to + 1, from + 1000)) : reply.data }
+          ),
           eq: (...a) => (filters.push(["eq", ...a]), query),
           is: (...a) => (filters.push(["is", ...a]), query),
           not: (...a) => (filters.push(["not", ...a]), query),
@@ -35,7 +40,8 @@ function fake(tables: Record<string, Reply> = {}, rpc: Reply = {}) {
           limit: (...a) => (filters.push(["limit", ...a]), query),
           maybeSingle: async () => reply,
           // oxlint-disable-next-line unicorn/no-thenable
-          then: (resolve, reject) => Promise.resolve(reply).then(resolve, reject),
+          then: (resolve, reject) =>
+            Promise.resolve({ ...reply, data: Array.isArray(reply.data) ? reply.data.slice(0, 1000) : reply.data }).then(resolve, reject),
         };
         return query;
       },
@@ -163,6 +169,15 @@ describe("readManagedBadges", () => {
     const asHouse = (key: string) => ({ ...managerOfState, role_assignments: { data: [{ role: "house_coordinator", unit: { id: STATE, path: "br.sp", type: { key } } }] } });
     expect((await readManagedBadges(fake(asHouse("region")).client, ME)).units).toEqual([{ id: STATE, name: "São Paulo" }]);
     expect(await readManagedBadges(fake(asHouse("state")).client, ME)).toEqual({ units: [], badges: [] });
+  });
+
+  it("lê unidades e catálogo por páginas: com mais de 1000 equipes e medalhas, nada some (#685)", async () => {
+    const teams = Array.from({ length: 2500 }, (_, n) => ({ id: `t${n}`, name: `Equipe ${n}`, path: `br.sp.t${n}` }));
+    const teamBadges = teams.map((team, n) => ({ id: `b${n}`, scope_unit_id: team.id, name: `M${n}`, description: "", rule_type: "manual" }));
+    const f = fake({ ...managerOfState, units: { data: [...units, ...teams] }, badges: { data: [...badgeRows, ...teamBadges] } });
+    const { units: found, badges } = await readManagedBadges(f.client, ME);
+    expect(found).toHaveLength(2501);
+    expect(badges).toHaveLength(2501);
   });
 
   it("sem papel, ou com falha de leitura, não mostra nada", async () => {

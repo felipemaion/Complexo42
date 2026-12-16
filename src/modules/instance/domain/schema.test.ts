@@ -263,7 +263,7 @@ const valid = {
     admin: {
       menuLink: "t", title: "t", intro: "t", unitLabel: "t", unitGroup: "t", houseGroup: "t", houseOption: "t", titleLabel: "t",
       bodyLabel: "t", linkLabel: "t", expiresLabel: "t", expiryNotice: "t", expiryLegacy: "t",
-      publishButton: "t", published: "t", listTitle: "t", houseLabel: "t", expiresOn: "t", empty: "t", unitsEmpty: "t", archiveButton: "t", archived: "t",
+      publishButton: "t", published: "t", listTitle: "t", houseLabel: "t", expiresOn: "t", empty: "t", more: "t", unitsEmpty: "t", archiveButton: "t", archived: "t",
       errors: { invalid: "t", forbidden: "t", failed: "t" }, backLink: "t",
     },
   },
@@ -408,6 +408,9 @@ const valid = {
     inMission: "em {mission}",
     closeForm: "Fechar",
     noMembers: "Sem membros.",
+    meCoordinator: "Eu",
+    ownerYou: "Você",
+    ownerCoordination: "Coordenação",
     noMembersLink: "Adicionar pessoas",
     sectionsLabel: "Nesta equipe",
     peopleNav: "Pessoas",
@@ -523,6 +526,7 @@ const valid = {
     },
     errors: {
       invalid: "Não deu para fazer: confira os dados e se a tarefa ou a missão ainda está nesse estado. Missão com tarefas em aberto não se conclui.",
+      assignee: "a", openTasks: "a", missionClosed: "a", text: "a", due: "a", stale: "a", team: "a",
       forbidden: "Você não pode fazer isso nesta equipe.",
       failed: "Não deu certo agora. Tente de novo.",
     },

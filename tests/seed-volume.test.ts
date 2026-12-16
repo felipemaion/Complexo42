@@ -15,6 +15,7 @@ import {
   isFictionalEmail,
   nonFictionalAccountsSql,
   parseVolumeArgs,
+  psqlInContainer,
   readDbPort,
   volumeEmail,
   volumeId,
@@ -98,6 +99,19 @@ describe("assertLocalTarget (nunca em servidor)", () => {
   });
   it("recusa URL ilegível", () => {
     expect(() => assertLocalTarget({ ...ok, dbUrl: "isto não é url" })).toThrow();
+  });
+});
+
+describe("psqlInContainer (máquina sem psql)", () => {
+  const toml = 'project_id = "complexo42"\n[db]\nport = 54322\n';
+
+  it("usa o psql do contêiner do banco deste projeto, no banco que a URL pede", () => {
+    const argv = psqlInContainer(toml, "postgresql://postgres:postgres@127.0.0.1:54322/postgres");
+    expect(argv).toEqual(["exec", "-i", "supabase_db_complexo42", "psql", "-U", "postgres", "-d", "postgres"]);
+  });
+
+  it("recusa sem project_id, em vez de adivinhar o contêiner", () => {
+    expect(() => psqlInContainer("[db]\nport = 54322\n", "postgresql://127.0.0.1:54322/postgres")).toThrow(/project_id/);
   });
 });
 

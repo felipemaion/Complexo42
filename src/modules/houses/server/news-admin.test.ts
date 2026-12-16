@@ -19,7 +19,7 @@ function fake(tables: Record<string, Reply> = {}, rpc: Reply = {}) {
         const filters: unknown[][] = [];
         reads.push({ table, columns, filters });
         const reply = { data: tables[table]?.data ?? null, error: tables[table]?.error ?? null };
-        const query: HouseQuery = {
+        const query: HouseQuery & { range(from: number, to: number): Promise<Reply> } = {
           eq: (...a) => (filters.push(["eq", ...a]), query),
           is: (...a) => (filters.push(["is", ...a]), query),
           not: (...a) => (filters.push(["not", ...a]), query),
@@ -28,8 +28,14 @@ function fake(tables: Record<string, Reply> = {}, rpc: Reply = {}) {
           order: (...a) => (filters.push(["order", ...a]), query),
           limit: (...a) => (filters.push(["limit", ...a]), query),
           maybeSingle: async () => reply,
+          // O PostgREST corta em 1000 sem avisar.
+          range: async (from, to) => (
+            filters.push(["range", from, to]),
+            { ...reply, data: Array.isArray(reply.data) ? reply.data.slice(from, Math.min(to + 1, from + 1000)) : reply.data }
+          ),
           // oxlint-disable-next-line unicorn/no-thenable
-          then: (resolve, reject) => Promise.resolve(reply).then(resolve, reject),
+          then: (resolve, reject) =>
+            Promise.resolve({ ...reply, data: Array.isArray(reply.data) ? reply.data.slice(0, 1000) : reply.data }).then(resolve, reject),
         };
         return query;
       },
@@ -141,6 +147,13 @@ describe("readNewsUnits (as unidades onde a pessoa pode publicar)", () => {
     expect(f.reads.map((r) => r.table)).toEqual(["role_assignments"]);
   });
 
+  it("lê todas as páginas: com mais de 1000 unidades, nenhuma de baixo some (#685)", async () => {
+    const many = Array.from({ length: 2500 }, (_, n) => ({ id: `t${n}`, name: `Equipe ${n}`, path: `br.sp.t${n}` }));
+    const f = fake({ role_assignments: roles, units: { data: [...units.data, ...many] } });
+    expect(await readNewsUnits(f.client, ME)).toHaveLength(2502);
+    expect(f.reads.filter((r) => r.table === "units").length).toBeGreaterThan(2);
+  });
+
   it("falha na leitura: lista vazia (falha fechada)", async () => {
     expect(await readNewsUnits(fake({ role_assignments: { error: { code: "XX" } } }).client, ME)).toEqual([]);
     expect(await readNewsUnits(fake({ role_assignments: roles, units: { error: { code: "XX" } } }).client, ME)).toEqual([]);
@@ -152,15 +165,36 @@ describe("readManagedNews (a lista de gestão vem do escopo de gestor, pela fun�
 
   it("chama list_managed_news e devolve a unidade com o nome", async () => {
     const f = fake({}, { data: [row] });
-    expect(await readManagedNews(f.client)).toEqual([
-      { id: U1, unitId: U2, unitName: "Equipe 2", houseKey: "casa-a", title: "T", publishedAt: "2026-11-28T10:00:00Z", expiresAt: "2026-12-12T10:00:00Z" },
-    ]);
+    expect(await readManagedNews(f.client, null)).toEqual({
+      news: [{ id: U1, unitId: U2, unitName: "Equipe 2", houseKey: "casa-a", title: "T", publishedAt: "2026-11-28T10:00:00Z", expiresAt: "2026-12-12T10:00:00Z" }],
+      more: false,
+    });
     expect(f.rpcCalls).toEqual([{ fn: "list_managed_news", args: {} }]);
     expect(f.reads).toEqual([]);
   });
+
+  it("o recorte vai para o banco, antes do limite (#685)", async () => {
+    const f = fake({}, { data: [] });
+    await readManagedNews(f.client, { unitId: U1, houseKey: null });
+    await readManagedNews(f.client, { unitId: U1, houseKey: "casa-a" });
+    expect(f.rpcCalls).toEqual([
+      { fn: "list_managed_news", args: { p_unit: U1 } },
+      { fn: "list_managed_news", args: { p_unit: U1, p_house: "casa-a" } },
+    ]);
+  });
+
+  it("a 51ª linha só diz que há mais: mostra 50", async () => {
+    const rows = Array.from({ length: 51 }, (_, n) => ({ ...row, id: `id-${n}` }));
+    const { news, more } = await readManagedNews(fake({}, { data: rows }).client, null);
+    expect(news).toHaveLength(50);
+    expect(news.at(-1)?.id).toBe("id-49");
+    expect(more).toBe(true);
+  });
+
   it("erro ou forma inesperada: lista vazia", async () => {
-    expect(await readManagedNews(fake({}, { error: { code: "XX" } }).client)).toEqual([]);
-    expect(await readManagedNews(fake({}, { data: [{ id: 1 }] }).client)).toEqual([]);
-    expect(await readManagedNews(fake({}, { data: null }).client)).toEqual([]);
+    const none = { news: [], more: false };
+    expect(await readManagedNews(fake({}, { error: { code: "XX" } }).client, null)).toEqual(none);
+    expect(await readManagedNews(fake({}, { data: [{ id: 1 }] }).client, null)).toEqual(none);
+    expect(await readManagedNews(fake({}, { data: null }).client, null)).toEqual(none);
   });
 });

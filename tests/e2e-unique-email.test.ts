@@ -39,8 +39,8 @@ const forbidden: readonly [string, RegExp][] = [
   ["telefone montado à mão", /\b\d{2} 9\d{0,4}\$\{|\+55\d{2}9\d{0,4}\$\{/],
 ];
 
-/** A única exceção: a consulta às contas do seed em volume, cujo endereço é do script do seed. */
-const seedAccounts = "'vol-%@";
+/** As únicas exceções: as consultas às contas dos dois seeds, cujos endereços são dos scripts dos seeds. */
+const seedAccounts = ["'vol-%@", "'perfil-ficticio-%@"];
 
 describe("guarda dos E2E", () => {
   const files = readdirSync("e2e").filter((file) => file.endsWith(".ts") && file !== "unique-email.ts");
@@ -49,7 +49,7 @@ describe("guarda dos E2E", () => {
     const offenders = files.flatMap((file) =>
       readFileSync(`e2e/${file}`, "utf8")
         .split("\n")
-        .flatMap((line, n) => (pattern.test(line) && !line.includes(seedAccounts) ? [`${file}:${n + 1}`] : [])),
+        .flatMap((line, n) => (pattern.test(line) && !seedAccounts.some((account) => line.includes(account)) ? [`${file}:${n + 1}`] : [])),
     );
     expect(offenders).toEqual([]);
   });

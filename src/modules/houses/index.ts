@@ -8,7 +8,7 @@ export type { FlowContext, FlowEvent, FlowState, HouseActionResult, HouseClient,
 export { readAcceptedHouse, readTransferWindow } from "./server/houses";
 export { markNewsRead, readNewsParts } from "./server/news";
 export { buildNewsFeed, type NewsEntry } from "./domain/news-feed";
-export { archiveNews, publishNews, readHouseLeaderTargets, readManagedNews, readNewsUnits, type HouseLeaderTarget, type ManagedNews } from "./server/news-admin";
+export { archiveNews, publishNews, readHouseLeaderTargets, managedNewsShown, readManagedNews, readNewsUnits, type HouseLeaderTarget, type ManagedNews, type NewsScope } from "./server/news-admin";
 export { newsDateBounds, parseNewsForm } from "./domain/news-form";
 export { getQuestionnaire } from "./server/questionnaire";
 export { readChangeHouse } from "./server/change-house-session";
