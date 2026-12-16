@@ -4,13 +4,14 @@
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { sessionHouseClient } from "@/modules/houses";
-import { formToReopen, parseWorkForm, runWorkCall } from "@/modules/team-work";
+import { formToReopen, parseWorkForm, runWorkCall, type WorkError } from "@/modules/team-work";
 import { isUuid } from "@/modules/teams";
 import { HOME_PATH, missionBoardPath, TASKS_PATH, teamWorkPath } from "@/server/auth/routes";
 import { requireUserClient } from "@/server/auth/session";
 import { log } from "@/server/log";
 
-export async function workAction(formData: FormData): Promise<void> {
+/** Roda o formulário e diz para onde voltar; `error` quando foi recusado. */
+async function perform(formData: FormData): Promise<{ url: string; error?: WorkError }> {
   await requireUserClient();
   const client = await sessionHouseClient();
   if (!client) redirect(HOME_PATH);
@@ -26,12 +27,23 @@ export async function workAction(formData: FormData): Promise<void> {
     return form ? `&abrir=${form}#${form === "missao" ? "nova-missao" : `missao-${form}`}` : "";
   };
   const call = parseWorkForm(formData);
-  if (!call) redirect(`${path}?erro=invalid${filter}${reopen({ ok: false })}`);
+  if (!call) return { url: `${path}?erro=invalid${filter}${reopen({ ok: false })}`, error: "invalid" };
   const result = await runWorkCall(client, call);
   if (!result.ok) {
     log.warn("team_work_refused", { reason: result.error });
-    redirect(`${path}?erro=${result.error}${filter}${reopen(result)}`);
+    return { url: `${path}?erro=${result.error}${filter}${reopen(result)}`, error: result.error };
   }
   revalidatePath(path);
-  redirect(`${path}?ok=${formData.get("acao") as string}${filter}${reopen(result)}`);
+  return { url: `${path}?ok=${formData.get("acao") as string}${filter}${reopen(result)}` };
+}
+
+export async function workAction(formData: FormData): Promise<void> {
+  redirect((await perform(formData)).url);
+}
+
+/** Igual a `workAction`, mas a recusa volta como código, para o formulário aberto guardar o que foi digitado (#671). */
+export async function keptWorkAction(formData: FormData): Promise<{ error: WorkError }> {
+  const { url, error } = await perform(formData);
+  if (error) return { error };
+  redirect(url);
 }
