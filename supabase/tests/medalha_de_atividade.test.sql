@@ -3,7 +3,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(11);
+select plan(15);
 
 truncate public.badge_images, public.profile_badges, public.badges, public.news_reads, public.news, public.questionnaire_data_grants,
   public.role_assignments, public.unit_members, public.contact_requests, public.team_swap_requests, public.house_members, public.team_tasks,
@@ -110,12 +110,33 @@ select is(pg_temp.medals('ana'), 1, 'a aprovação concede a medalha');
 select public.start_activity(pg_temp.ref('com'));
 select public.deliver_activity(pg_temp.ref('com'));
 reset role;
-select pg_temp.act_as('lider');
 reset role;
+-- Outra pessoa que pode conceder aprova (monitoria na raiz), direto na linha: a regra testada é a do publicador.
+insert into public.role_assignments (profile_id, role, unit_id) values (pg_temp.person('eva'), 'monitor', pg_temp.ref('br'));
+select set_config('request.jwt.claims', json_build_object('sub', pg_temp.person('eva'), 'role', 'authenticated')::text, true);
 update public.activity_responses set status = 'approved', approved_at = now(), approved_by = pg_temp.person('lider')
 where activity_id = pg_temp.ref('com') and profile_id = pg_temp.person('nat');
 select is(pg_temp.medals('nat'), 0, 'nunca para quem publicou');
 select is((select count(*)::int from public.audit_log where event = 'badge_granted' and target_id = pg_temp.person('ana')), 1, 'com registro de auditoria');
+
+select is((select count(*)::int from public.profile_badges where profile_id = pg_temp.person('ana') and awarded_by = pg_temp.person('nat')), 1,
+  'quem concede é quem aprovou');
+select is((select actor_id from public.audit_log where event = 'badge_granted' and target_id = pg_temp.person('ana')), pg_temp.person('nat'),
+  'e é quem aparece na auditoria');
+
+-- O líder de casa aprova a resposta, mas não concede a medalha que ele não pode conceder.
+insert into public.badges (scope_unit_id, name, description, rule_type) values (pg_temp.ref('br'), 'Outra', '', 'manual');
+insert into refs select 'outra', id from public.badges where name = 'Outra';
+select pg_temp.act_as('nat');
+select pg_temp.publish_with('pelo_lider', 'br', 'outra');
+reset role;
+select pg_temp.act_as('ana');
+select public.start_activity(pg_temp.ref('pelo_lider'));
+select public.deliver_activity(pg_temp.ref('pelo_lider'));
+reset role;
+select pg_temp.act_as('lider');
+select lives_ok($$ select public.approve_activity_response(pg_temp.ref('pelo_lider'), pg_temp.person('ana')) $$, 'o líder aprova');
+select is(pg_temp.medals('ana'), 1, 'sem conceder a medalha');
 
 select * from finish();
 rollback;
