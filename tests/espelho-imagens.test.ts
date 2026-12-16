@@ -25,8 +25,8 @@ describe("imagens do CI fora do Docker Hub", () => {
     const depois = imagens(ler(copia));
     expect(depois).toHaveLength(antes.length);
     antes.forEach((original, i) => {
-      expect(depois[i]).toMatch(REGISTRO);
-      expect(depois[i].endsWith(original)).toBe(true);
+      expect(depois[i] ?? "").toMatch(REGISTRO);
+      expect((depois[i] ?? "").endsWith(original ?? "")).toBe(true);
     });
   });
 
@@ -41,7 +41,7 @@ describe("imagens do CI fora do Docker Hub", () => {
   ])("%s usa outro registro", (arquivo, padrao, quantas) => {
     const achadas = [...ler(arquivo).matchAll(padrao)].map((m) => m.slice(1).find((g) => g.includes("/") || g.includes(":")));
     expect(achadas).toHaveLength(quantas);
-    for (const a of achadas) expect(a).toMatch(REGISTRO);
+    for (const a of achadas) expect(a ?? "").toMatch(REGISTRO);
   });
 
   it.each(["deploy/kong.test.sh", "deploy/kong-log-mascara.test.sh"])("%s usa o Kong do espelho", (arquivo) => {
