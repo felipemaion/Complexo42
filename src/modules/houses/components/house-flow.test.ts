@@ -25,7 +25,9 @@ const text = instance.houseSelection;
 const questionnaire = toPublicQuestionnaire(parseQuestionnaire(example, instance.houses.map((house) => house.id)));
 const outdated = () => Promise.reject(new Error('Failed to find Server Action "abc". This request might be from an older or newer deployment.'));
 
-const mount = () => render(createElement(HouseFlow, { houses: instance.houses, questionnaire, text }));
+// Casas com atividades já entregues: o caminho "já sei o que quero fazer" só existe assim (#292).
+const delivered = instance.houses.map((house) => ({ ...house, activities: [`Atividade de ${house.name}`] }));
+const mount = (houses = delivered) => render(createElement(HouseFlow, { houses, questionnaire, text }));
 const click = (name: string) => fireEvent.click(screen.getByRole("button", { name }));
 
 async function answerEverything() {
@@ -69,9 +71,27 @@ describe("HouseFlow com a Server Action rejeitada (#315)", () => {
     actions.acceptHouseAction.mockImplementation(outdated);
     mount();
     click(text.consentDecline);
-    fireEvent.click(screen.getAllByRole("button", { name: instance.houses[0]!.activities[0]! })[0]!);
+    click(delivered[0]!.activities[0]!);
     click(text.acceptButton);
     expect((await screen.findByRole("alert")).textContent).toBe(text.errors.app_updated);
     await waitFor(() => expect((screen.getByRole("button", { name: text.acceptButton }) as HTMLButtonElement).disabled).toBe(false));
+  });
+});
+
+describe("HouseFlow: caminho direto enquanto as atividades são marcador", () => {
+  afterEach(cleanup);
+  const placeholder = instance.houses.map((house) => ({ ...house, activities: [`[PREENCHER] Atividade de ${house.name}`] }));
+
+  it("com todas as atividades por preencher, só o questionário é oferecido", () => {
+    mount(placeholder);
+    expect(screen.queryByRole("button", { name: text.consentDecline })).toBeNull();
+    expect(screen.getByRole("button", { name: text.consentAccept })).toBeTruthy();
+  });
+
+  it("com parte entregue, a lista mostra só o que não é marcador", () => {
+    mount([delivered[0]!, ...placeholder.slice(1)]);
+    click(text.consentDecline);
+    expect(screen.getByRole("button", { name: delivered[0]!.activities[0]! })).toBeTruthy();
+    expect(screen.queryByText(/PREENCHER/)).toBeNull();
   });
 });
