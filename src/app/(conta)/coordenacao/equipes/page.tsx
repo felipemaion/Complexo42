@@ -86,7 +86,7 @@ export default async function TeamsPage({ searchParams }: Readonly<{ searchParam
             {teams.map((team) => (
               <li key={team.id} className={cardClass()} data-testid="team-item">
                 <p className="text-lg font-bold">{team.name}</p>
-                {team.parentName && <p className="text-base text-ink-muted">{text.inUnit.replace("{unit}", team.parentName)}</p>}
+                {team.parentName && <p className="text-base text-ink-muted">{text.inUnit.replace("{unit}", () => team.parentName ?? "")}</p>}
                 <Link href={`/coordenacao/equipes/${team.id}`} className={buttonClass("secondary", "md")} aria-label={`${text.openLink}: ${team.name}`}>
                   {text.openLink}
                 </Link>

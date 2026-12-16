@@ -188,7 +188,7 @@ export function SkillPicker({ skills, selected, max, text, suggestInputId, resto
         <div className="flex flex-col gap-3" role="status">
           <p className="text-lg">{text.empty}</p>
           <button type="button" onClick={suggest} className={buttonClass("secondary")}>
-            {text.suggestFromSearch.replace("{term}", query.trim())}
+            {text.suggestFromSearch.replace("{term}", () => query.trim())}
           </button>
         </div>
       )}
