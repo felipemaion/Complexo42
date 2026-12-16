@@ -55,7 +55,7 @@ export function RunTeams({ teams }: Readonly<{ teams: readonly TeamOverview[] }>
 }
 
 /** "+ Tarefa para mim": a pessoa é a responsável; a função do banco confere que ela é membro da equipe da missão (R15). */
-export function TaskForMe({ userId, missions, open, mine }: Readonly<{ userId: string; missions: readonly { id: string; label: string }[]; open: boolean; mine: number }>) {
+export function TaskForMe({ userId, missions, open, mine }: Readonly<{ userId: string; missions: readonly { id: string; label: string }[]; open: boolean; mine: string }>) {
   if (missions.length === 0) return <p className="text-base text-ink-muted">{text.forMeNoMission}</p>;
   return (
     <details className="min-w-0" open={open} data-testid="task-for-me">
@@ -63,7 +63,7 @@ export function TaskForMe({ userId, missions, open, mine }: Readonly<{ userId: s
         <span aria-hidden="true">+</span>
         {text.forMe}
       </summary>
-      {/* A chave muda quando nasce uma tarefa: o formulário volta vazio e sem aviso. */}
+      {/* A chave são os ids da lista, e não o tamanho: nasceu uma tarefa, o formulário volta vazio e sem aviso. */}
       <KeptForm key={mine} errors={text.errors} className="flex flex-col gap-3 pt-3">
         <Hidden action="create_task" />
         <input type="hidden" name="pessoa" value={userId} />
@@ -80,7 +80,7 @@ export function TaskForMe({ userId, missions, open, mine }: Readonly<{ userId: s
           </select>
         </Field>
         <Field label={text.titleLabel}>
-          <input name="titulo" required minLength={3} maxLength={120} className={fieldClass()} />
+          <input name="titulo" required pattern=".*\S.*" minLength={3} maxLength={120} className={fieldClass()} />
         </Field>
         <Field label={text.dueLabel}>
           <input type="date" name="prazo" required className={fieldClass()} />

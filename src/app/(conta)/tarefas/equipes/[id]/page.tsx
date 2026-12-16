@@ -71,7 +71,7 @@ function TextFields({ title, description, due, max }: Readonly<{ title?: string;
   return (
     <>
       <Field label={text.titleLabel}>
-        <input name="titulo" required minLength={3} maxLength={120} defaultValue={title} className={inputClass} />
+        <input name="titulo" required pattern=".*\S.*" minLength={3} maxLength={120} defaultValue={title} className={inputClass} />
       </Field>
       <Field label={text.descriptionLabel}>
         <textarea name="descricao" maxLength={max} rows={3} defaultValue={description ?? ""} className={inputClass} />
