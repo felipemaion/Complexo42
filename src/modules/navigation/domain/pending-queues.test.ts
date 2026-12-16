@@ -6,7 +6,7 @@ const all = ["waitlist", "messageReports", "missions", "academy", "teams", "skil
 describe("pendingCards", () => {
   it("um cartão por fila com o que esperar, na ordem fixa, cada um com o destino da fila", () => {
     const cards = pendingCards(new Map([["skills", 2], ["waitlist", 5], ["deliveries", 1], ["academy", 3], ["swaps", 4], ["reports", 6]]), all);
-    expect(cards.map((c) => [c.queue, c.total, c.href])).toEqual([
+    expect(cards!.map((c) => [c.queue, c.total, c.href])).toEqual([
       ["waitlist", 5, "/coordenacao/espera"],
       ["reports", 6, "/coordenacao/denuncias"],
       ["deliveries", 1, "/coordenacao/missoes?aprovar=1"],

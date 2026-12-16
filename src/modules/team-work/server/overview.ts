@@ -8,7 +8,7 @@ import { OPEN_STATUSES } from "../domain/my-tasks";
 const PENDING = [...OPEN_STATUSES, "delivered"];
 
 const missionRows = z.array(z.object({ id: z.string(), title: z.string(), unit_id: z.string(), due_on: z.string() }));
-const taskRows = z.array(z.object({ unit_id: z.string(), status: z.enum(["todo", "doing", "delivered", "approved", "cancelled"]), assignee_id: z.string().nullable() }));
+const taskRows = z.array(z.object({ unit_id: z.string(), mission_id: z.string(), status: z.enum(["todo", "doing", "delivered", "approved", "cancelled"]), assignee_id: z.string().nullable() }));
 
 /** Os ids vão no endereço da consulta: em lotes, ele não estoura com a árvore inteira da Nacional. */
 const BATCH = 100;
@@ -20,7 +20,7 @@ export async function readOpenWork(client: HouseClient, teamIds: readonly string
     batches.map(async (ids) => {
       const [missions, tasks] = await Promise.all([
         client.from("team_missions").select("id,title,unit_id,due_on").eq("status", "open").in("unit_id", ids).order("due_on", { ascending: true }).limit(1000),
-        client.from("team_tasks").select("unit_id,status,assignee_id").in("unit_id", ids).in("status", PENDING).limit(1000),
+        client.from("team_tasks").select("unit_id,mission_id,status,assignee_id").in("unit_id", ids).in("status", PENDING).limit(1000),
       ]);
       const found = missions.error ? null : missionRows.safeParse(missions.data);
       const items = tasks.error ? null : taskRows.safeParse(tasks.data);
@@ -34,6 +34,6 @@ export async function readOpenWork(client: HouseClient, teamIds: readonly string
       .flatMap((batch) => batch.missions)
       .map((m) => ({ id: m.id, title: m.title, teamId: m.unit_id, dueOn: m.due_on }))
       .sort((a, b) => a.dueOn.localeCompare(b.dueOn)),
-    tasks: all.flatMap((batch) => batch.tasks).map((t) => ({ teamId: t.unit_id, status: t.status, assigneeId: t.assignee_id })),
+    tasks: all.flatMap((batch) => batch.tasks).map((t) => ({ teamId: t.unit_id, missionId: t.mission_id, status: t.status, assigneeId: t.assignee_id })),
   };
 }

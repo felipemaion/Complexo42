@@ -9,7 +9,7 @@ describe("readPending", () => {
   it("chama a função do banco e devolve a contagem por fila", async () => {
     const c = client([{ queue: "waitlist", total: 2 }]);
     expect(await readPending(c)).toEqual(new Map([["waitlist", 2]]));
-    expect(c.rpc).toHaveBeenCalledWith("coordination_pending");
+    expect(c.rpc).toHaveBeenCalledWith("coordination_pending", {});
   });
 
   it("erro, formato inesperado ou fila desconhecida: null", async () => {

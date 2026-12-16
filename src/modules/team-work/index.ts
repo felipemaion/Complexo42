@@ -7,5 +7,6 @@ export { readTimeline, type TimelineItem } from "./server/timeline";
 export { formToReopen, parseWorkForm, type WorkAction, type WorkCall } from "./domain/work-forms";
 export { coordinationOverview, type CoordinatedTeam, type TeamOverview } from "./domain/overview";
 export { readOpenWork } from "./server/overview";
+export { missionsAcrossTeams, type MissionRow, type OpenMission } from "./domain/missions-overview";
 export { readMyTasks, type MyTask } from "./server/my-tasks";
 export { readMyTeams, readTeamWork, runWorkCall, type Mission, type Person, type TeamTask, type TeamWork, type WorkError } from "./server/team-work";

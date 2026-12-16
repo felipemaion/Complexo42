@@ -121,7 +121,7 @@ test.describe("coordenação por escopo com o Supabase local", () => {
     await expect(page).toHaveURL(`${baseURL}/coordenacao/nacional`);
     await expect(heading(page)).toHaveText("Coordenação nacional");
     // Agrupada por tema (#667), com os rótulos que diziam pouco reescritos.
-    await expect(page.getByRole("main").getByRole("heading", { level: 2 })).toHaveText(["Pessoas", "Equipes", "Comunicação", "Administração"]);
+    await expect(page.getByRole("main").getByRole("heading", { level: 2 })).toHaveText(["Para fazer agora", "Pessoas", "Equipes", "Comunicação", "Administração"]); // #678
     const admin = page.getByRole("region", { name: "Administração" }).getByRole("link");
     await expect(admin.filter({ hasText: "Quem coordena: cada estado" })).toHaveAttribute("href", "/coordenacao/estados");
     await expect(admin.filter({ hasText: "Quem coordena: dar e retirar papéis" })).toHaveAttribute("href", "/coordenacao/papeis");
@@ -240,7 +240,7 @@ test.describe("coordenação por escopo com o Supabase local", () => {
     await expect(page.getByTestId("trail")).toHaveCount(0);
     await expectAccessible(page, "/coordenacao/monitoria");
     // Os atalhos abrem: o banco aceita o monitor nessas telas.
-    await commands(page).filter({ hasText: "Equipes" }).click();
+    await commands(page).filter({ hasText: "Equipes, missões e tarefas" }).click();
     await expect(page).toHaveURL(`${baseURL}/coordenacao/equipes`);
     for (const outside of ["/coordenacao/monitoria/outra", `/coordenacao/regional/${region.id}`, "/coordenacao/estadual/sp"]) {
       expect((await page.goto(outside))?.status(), outside).toBe(404);

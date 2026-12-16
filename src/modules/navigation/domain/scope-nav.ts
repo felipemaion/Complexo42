@@ -36,6 +36,7 @@ export const COMMAND_SECTIONS = [
   "habilidades",
   "mapa",
   "medalhas",
+  "missoes",
   "novidades",
   "papeis",
   "participacao",

@@ -1572,6 +1572,34 @@ export const instance = parseInstanceConfig({
     },
   },
   coordination: {
+    // Topo da tela (#678): o que espera por quem está logado, um cartão por fila.
+    pending: {
+      title: "Para fazer agora",
+      none: "Nada esperando por você agora.",
+      error: "Não deu para contar o que espera por você. Os comandos abaixo continuam valendo.",
+      queues: {
+        waitlist: "Pessoas esperando liberação",
+        reports: "Denúncias abertas",
+        deliveries: "Tarefas entregues para aprovar",
+        academy: "Turmas a confirmar",
+        swaps: "Pedidos de troca de equipe",
+        skills: "Habilidades sugeridas",
+      },
+    },
+    // Missões abertas entre as equipes coordenadas (#678).
+    missions: {
+      menuLink: "Missões abertas das equipes",
+      title: "Missões abertas",
+      intro: "As missões das equipes que você coordena. Para aprovar uma entrega, abra a missão.",
+      all: "Todas",
+      onlyToApprove: "Só com entrega para aprovar",
+      empty: "Nenhuma missão aberta.",
+      emptyFiltered: "Nenhuma entrega esperando sua aprovação.",
+      due: "Prazo: {date}",
+      tasks: "Tarefas ainda não aprovadas: {tasks}",
+      toApprove: "Para aprovar: {count}",
+      showing: "Mostrando {shown} de {total} missões.",
+    },
     title: "Coordenação",
     intro: "Escolha o que você quer fazer.",
     backLink: "Voltar para a coordenação",

@@ -1163,6 +1163,13 @@ export const instanceConfigSchema = z.strictObject({
    * `{count}`, `{lines}`, `{date}`, `{city}`, `{state}` e `{name}` são trocados na tela.
    */
   coordination: z.strictObject({
+    pending: z.strictObject({
+      title: text,
+      none: text,
+      error: text,
+      queues: z.strictObject({ waitlist: text, reports: text, deliveries: text, academy: text, swaps: text, skills: text }),
+    }),
+    missions: z.strictObject({ menuLink: text, title: text, intro: text, all: text, onlyToApprove: text, empty: text, emptyFiltered: text, due: text, tasks: text, toApprove: text, showing: text }),
     title: text,
     intro: text,
     backLink: text,

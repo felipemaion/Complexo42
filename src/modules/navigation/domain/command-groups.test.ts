@@ -35,7 +35,7 @@ describe("groupCommands", () => {
     const monitor = groupCommands(screenCommands({ kind: "monitoring", hasQuestionnaireDelegation: false }, { questionnaireNational: false }));
     expect(monitor).toEqual([
       { key: "people", commands: ["memberMap"] },
-      { key: "teams", commands: ["teams", "badges"] },
+      { key: "teams", commands: ["teams", "missions", "badges"] },
     ]);
     const house = groupCommands(screenCommands({ kind: "house", hasQuestionnaireDelegation: false }, { questionnaireNational: false }));
     expect(house).toEqual([

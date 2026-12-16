@@ -337,6 +337,12 @@ nulo = "qualquer outra"), `status` (`pending`, `approved`, `moved`, `refused`, `
   com o que acontece depois e "Cancelar pedido", o resultado do último. A gestão, em "Equipes"
   (`/coordenacao/equipes`): os pedidos, no topo quando há algum, com aprovar, recusar e mover.
 
+## Para fazer agora (#678)
+
+`public.coordination_pending()` devolve, por fila, só **quantos** itens esperam por quem chama (espera de liberação,
+denúncias, entregas para aprovar, turmas, trocas de equipe, habilidades sugeridas), com o mesmo recorte de cada fila.
+Nenhum dado pessoal sai dela, e nada novo é guardado.
+
 ### `problem_reports`: "Reportar problema" (#604)
 Texto livre que a própria pessoa escreve pelo botão do fim de toda tela logada, para avisar de um problema sem precisar do GitHub. A triagem é manual; nenhuma issue é criada sozinha.
 
