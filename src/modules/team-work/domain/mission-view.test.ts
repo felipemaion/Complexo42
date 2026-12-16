@@ -38,7 +38,7 @@ describe("filterEntries", () => {
   it("por pessoa", () => {
     expect(ids(filterEntries(entries, { person: "mine", situation: "all" }, p2))).toEqual(["entregue", "espera"]);
     expect(ids(filterEntries(entries, { person: "none", situation: "all" }, p2))).toEqual(["sem"]);
-    expect(ids(filterEntries(entries, { person: p1, situation: "all" }, p2))).toEqual(["atrasada", "feita", "sem"]);
+    expect(ids(filterEntries(entries, { person: p1, situation: "all" }, p2))).toEqual(["atrasada", "feita"]);
   });
   it("por situação: abertas e entregues, atrasadas, esperando outra", () => {
     expect(ids(filterEntries(entries, { person: "all", situation: "open" }, p1))).toEqual(["atrasada", "entregue", "espera", "sem"]);
