@@ -8,7 +8,6 @@ import { Outcome, type OutcomeQuery } from "@/modules/messages/components/notice
 import { readInbox, type InboxItem, type MessagesClient } from "@/modules/messages/server/messages";
 import { buttonClass, cardClass, noticeClass, PageShell, textLinkClass } from "@/modules/ui";
 import { requireUserClient } from "@/server/auth/session";
-import { inboxPulseAction } from "./actions";
 
 export const metadata: Metadata = { title: instance.messages.title };
 
@@ -53,7 +52,7 @@ export default async function InboxPage({ searchParams }: Readonly<{ searchParam
       </div>
       <p className="text-base text-ink-muted">{t.retentionNotice.replace("{days}", String(t.retentionDays))}</p>
       <Outcome query={query} />
-      {!cursor && inbox.ok && <LiveRefresh shown={inboxPulse(inbox.items)} load={inboxPulseAction} />}
+      {!cursor && inbox.ok && <LiveRefresh shown={inboxPulse(inbox.items)} url="/mensagens/pulso?de=caixa" />}
       {!inbox.ok ? (
         <p role="alert" className={noticeClass("error")}>
           {t.errors.load}

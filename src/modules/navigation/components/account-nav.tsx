@@ -2,8 +2,8 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
-import { useVisiblePolling } from "@/modules/ui";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { readPoll, useVisiblePolling } from "@/modules/ui";
 import { isScopeScreenPath } from "../domain/coordination-screens";
 import { pageTrail } from "../domain/parent-path";
 import { activeTab, type Tab, type TabKey } from "../domain/tabs";
@@ -17,7 +17,8 @@ type Props = {
     readonly count: number;
     readonly one: string;
     readonly many: string;
-    readonly load: () => Promise<number>;
+    /** De onde vem o número de agora (`{ count }`). */
+    readonly url: string;
     /** O que o leitor de tela ouve quando o número sobe sozinho. */
     readonly arrived: string;
   };
@@ -66,7 +67,7 @@ export function AccountNav({ tabs, labels, counter }: Props) {
       </ul>
       {counter && (
         <p aria-live="polite" className="sr-only" data-testid="tab-notice">
-          {grew && !isConversation ? counter.arrived : ""}
+          {grew && !isConversation ? `${counter.arrived} ${count} ${count === 1 ? counter.one : counter.many}.` : ""}
         </p>
       )}
     </nav>
@@ -76,40 +77,47 @@ export function AccountNav({ tabs, labels, counter }: Props) {
 /**
  * O número acompanha a navegação e, com a aba visível, é consultado a cada 30 s (ADR 0023). A moldura não é refeita ao
  * trocar de página, então quem refaz a conta é a aba; a do carregamento vem pronta do servidor.
+ *
+ * Cada leitura fica marcada com a moldura de quando saiu: ela anda ao lado das ações, e a que saiu antes de "marcar como
+ * lida" não pode valer sobre a moldura refeita depois, que já traz o número novo.
  */
 function useTabCount(counter: Props["counter"], pathname: string): { count: number; grew: boolean } {
-  const [loaded, setLoaded] = useState<number | null>(null);
+  const [loaded, setLoaded] = useState<{ frame: Props["counter"]; value: number } | null>(null);
   const [grew, setGrew] = useState(false);
   const first = useRef(true);
-  const load = counter?.load;
+  const url = counter?.url;
+  const frame = useRef(counter);
+  useEffect(() => {
+    frame.current = counter;
+  }, [counter]);
+  const load = useCallback(async () => {
+    const asked = frame.current;
+    const value = url ? ((await readPoll(url)) as { count: number } | null)?.count : undefined;
+    return value === undefined ? null : { frame: asked, value };
+  }, [url]);
   useEffect(() => {
     if (first.current) {
       first.current = false;
       return;
     }
     let current = true;
-    void load?.().then((value) => {
-      if (current) setLoaded(value);
+    void load().then((read) => {
+      if (current && read) setLoaded(read);
     });
     return () => {
       current = false;
     };
   }, [pathname, load]);
-  // A moldura refeita (depois de uma ação ou de a tela se atualizar) traz um número novo: ele vale mais que o último lido
-  // aqui. Compara o objeto, não o número: 0 de antes e 0 de agora também são leituras diferentes.
-  const [seen, setSeen] = useState(counter);
-  if (seen !== counter) {
-    setSeen(counter);
-    setLoaded(null);
-  }
-  const count = loaded ?? counter?.count ?? 0;
+  const count = loaded && loaded.frame === counter ? loaded.value : (counter?.count ?? 0);
   useVisiblePolling(
-    load &&
-      (async () => {
-        const value = await load();
-        setGrew(value > count);
-        setLoaded(value);
-      }),
+    url
+      ? async () => {
+          const read = await load();
+          if (!read) return;
+          setGrew(read.value > count);
+          setLoaded(read);
+        }
+      : undefined,
   );
   return { count, grew };
 }

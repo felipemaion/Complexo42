@@ -3,23 +3,24 @@
 // rascunho, os painéis abertos e a rolagem ficam. Só pede quando a consulta leve diz que mudou.
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
-import { useVisiblePolling } from "@/modules/ui";
+import { readPoll, useVisiblePolling } from "@/modules/ui";
 import { hasNewIncoming, type Pulse } from "../domain/pulse";
 
 type Props = Readonly<{
   /** O pulso do que está na tela. */
   shown: Pulse;
-  load: () => Promise<Pulse | null>;
+  /** De onde vem o pulso de agora. */
+  url: string;
   /** O que o leitor de tela ouve quando chega mensagem aqui; a caixa de entrada deixa isso com o menu. */
   announce?: string;
 }>;
 
-export function LiveRefresh({ shown, load, announce }: Props) {
+export function LiveRefresh({ shown, url, announce }: Props) {
   const router = useRouter();
   const [said, setSaid] = useState("");
   const asked = useRef<{ shown: string; got: string } | null>(null);
   useVisiblePolling(async () => {
-    const pulse = await load();
+    const pulse = ((await readPoll(url)) as { pulse: Pulse | null } | null)?.pulse;
     // A aba pode ter sido escondida no meio do caminho: aí nada se marca como lido sem ninguém ver.
     if (!pulse || document.visibilityState !== "visible") return;
     setSaid(announce && hasNewIncoming(shown, pulse) ? announce : "");

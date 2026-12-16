@@ -8,7 +8,6 @@ import { instance } from "@config/instance";
 import type { SendState } from "@/modules/messages/components/composer";
 import type { SearchState } from "@/modules/messages/components/recipient-search";
 import { parseMessageText, parseRecipientTerm, parseReportReason } from "@/modules/messages/domain/message";
-import type { Pulse } from "@/modules/messages/domain/pulse";
 import * as messages from "@/modules/messages/server/messages";
 import { requireUserClient } from "@/server/auth/session";
 
@@ -69,21 +68,6 @@ export async function markReadAction(conversation: string, until: string): Promi
   const { client } = await session();
   await messages.markConversationRead(client, expected(id, conversation), expected(z.iso.datetime({ offset: true }), until));
   revalidatePath("/", "layout");
-}
-
-export async function unreadCountAction(): Promise<number> {
-  const { client } = await session();
-  return messages.countUnreadMessages(client);
-}
-
-export async function conversationPulseAction(conversation: string): Promise<Pulse | null> {
-  const { client, userId } = await session();
-  return messages.readConversationPulse(client, userId, expected(id, conversation));
-}
-
-export async function inboxPulseAction(): Promise<Pulse | null> {
-  const { client } = await session();
-  return messages.readInboxPulse(client);
 }
 
 export async function deleteForMeAction(form: FormData): Promise<void> {
