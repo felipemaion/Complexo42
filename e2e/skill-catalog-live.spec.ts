@@ -82,7 +82,8 @@ test("a coordenação nacional cria, renomeia e mescla; quem não é nacional re
   await signIn(page, root.email);
   await page.goto("/coordenacao/habilidades/catalogo");
   for (const name of [first, second]) {
-    const form = page.locator("section", { has: page.getByRole("heading", { name: "Nova habilidade" }) });
+    const form = page.getByTestId("create");
+    await form.locator("summary").click(); // B4: recolhido
     await form.getByLabel("Nome").fill(name);
     await form.getByLabel("Grupo").fill("Ofícios do teste");
     await form.getByRole("button", { name: "Criar habilidade" }).click();
@@ -91,7 +92,8 @@ test("a coordenação nacional cria, renomeia e mescla; quem não é nacional re
     await expect(page.locator(`[data-testid="catalog-skill"][data-name="${name}"]`)).toHaveCount(1);
   }
   // Nome repetido (sem caixa) é recusado.
-  const create = page.locator("section", { has: page.getByRole("heading", { name: "Nova habilidade" }) });
+  const create = page.getByTestId("create");
+  await create.locator("summary").click();
   await create.getByLabel("Nome").fill(first.toUpperCase());
   await create.getByLabel("Grupo").fill("Ofícios do teste");
   await create.getByRole("button", { name: "Criar habilidade" }).click();
