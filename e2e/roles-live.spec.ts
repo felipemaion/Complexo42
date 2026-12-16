@@ -169,13 +169,29 @@ test.describe("papéis com o Supabase local", () => {
     const row = page.getByTestId("role-row").filter({ has: page.locator(`input[value="${granted?.id}"]`) });
     await expect(row).toContainText("Incubadora ABC");
     await expect(row).toContainText("Monitor");
-    await row.getByRole("button", { name: "Retirar" }).click();
+    // No celular, a tabela some e cada papel vira um cartão numa lista, com o Retirar à vista (relatório de UX
+    // 2026-12-16, A9); o rótulo do botão diz de quem é o papel e onde.
+    await page.setViewportSize({ width: 390, height: 900 });
+    await expect(row).toBeHidden();
+    const card = page
+      .getByRole("list", { name: "Papéis que você pode retirar" })
+      .getByRole("listitem")
+      .filter({ has: page.locator(`input[value="${granted?.id}"]`) });
+    await expect(card).toContainText("Incubadora ABC");
+    await expect(card).toContainText("Monitor");
+    // O nome acessível leva papel e unidade: a mesma pessoa pode ter o mesmo papel em duas unidades (revisão do #705).
+    const retire = card.getByRole("button", { name: /^Retirar: .*, Monitor, .*Incubadora ABC$/ });
+    await retire.scrollIntoViewIfNeeded();
+    await expect(retire).toBeInViewport({ ratio: 1 });
+    await expectUsable(page, "lista de papéis");
+    await page.setViewportSize({ width: 390, height: 900 });
+    await retire.click();
     await expect(page.getByRole("status")).toHaveText("Papel retirado.");
     const [revoked] = await roles(person.id);
     expect(revoked?.revoked_at).not.toBeNull();
     expect(revoked?.revoked_by).toBe(manager.id);
     expect(await auditCount("role_revoked", manager.id, person.id)).toBe(1);
-    await expect(row).toHaveCount(0);
+    await expect(card).toHaveCount(0);
   });
 
   test("coordenador regional nomeia o líder de uma casa na incubadora e retira (#526)", async ({ browser }) => {
