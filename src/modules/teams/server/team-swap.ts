@@ -3,6 +3,7 @@
 // nada daqui vai para log além de códigos (R11).
 import "server-only";
 import { z } from "zod";
+import { chunks, range, readAllPages } from "@/lib/read-pages";
 import type { HouseClient } from "@/modules/houses";
 import {
   parseMyTeamSwap,
@@ -42,18 +43,26 @@ export type TeamSwapQueueItem = TeamSwapQueueRow & { /** O nome decifrado, ou nu
 
 const nameRows = z.array(z.object({ id: z.string(), display_name_enc: z.string().nullable() }));
 
-/** Os pedidos que quem chama decide, com o nome de cada pessoa. Falha: nulo. */
+/**
+ * Os pedidos que quem chama decide, com o nome de cada pessoa. Falha: nulo. A fila vem por páginas (a função ordena
+ * pela criação e pelo id) e os nomes em lotes de ids (#685): o PostgREST corta cada resposta em 1000 sem avisar.
+ */
 export async function readTeamSwapQueue(client: HouseClient, decrypt: Decrypt): Promise<TeamSwapQueueItem[] | null> {
-  const queue = await client.rpc("team_swaps_to_decide", {});
+  const queue = await readAllPages((from, to) => range(client.rpc("team_swaps_to_decide", {}), from, to));
   const rows = queue.error ? null : parseTeamSwapQueue(queue.data ?? []);
   if (!rows) return null;
   if (rows.length === 0) return [];
-  const people = await client.from("profiles").select("id,display_name_enc").in("id", [...new Set(rows.map((row) => row.profileId))]);
-  const parsed = people.error ? null : nameRows.safeParse(people.data);
-  if (!parsed?.success) return null;
+  const lots = await Promise.all(
+    chunks([...new Set(rows.map((row) => row.profileId))]).map(async (ids) => {
+      const people = await client.from("profiles").select("id,display_name_enc").in("id", ids);
+      const parsed = people.error ? null : nameRows.safeParse(people.data);
+      return parsed?.success ? parsed.data : null;
+    }),
+  );
+  if (lots.some((lot) => lot === null)) return null;
   const names = new Map(
     await Promise.all(
-      parsed.data.map(async (row): Promise<[string, string | null]> => {
+      lots.flatMap((lot) => lot ?? []).map(async (row): Promise<[string, string | null]> => {
         if (!row.display_name_enc) return [row.id, null];
         try {
           return [row.id, await decrypt(row.display_name_enc, { table: "profiles", column: "display_name_enc", rowId: row.id })];

@@ -2,6 +2,7 @@
 // (`publish_news` e `archive_news` conferem o escopo de gestor e, na de casa, o líder dela; R15, ADR 0022). Só o código curto do erro sobe, nunca a mensagem.
 import "server-only";
 import { z } from "zod";
+import { range, readAllPages } from "@/lib/read-pages";
 import type { HouseClient } from "../types";
 
 export type NewsAdminError = "invalid" | "forbidden" | "failed";
@@ -60,7 +61,10 @@ export async function readNewsUnits(client: HouseClient, userId: string): Promis
   const mine = roles.error ? null : roleRows.safeParse(roles.data);
   if (!mine?.success || mine.data.length === 0) return [];
   // Só as ativas: `publish_news` recusa a arquivada, e a mensagem de "sem permissão" enganaria.
-  const all = await client.from("units").select("id,name,path").eq("status", "active").order("path", { ascending: true });
+  // Por páginas (#685): cada equipe é uma linha de `units`, e o PostgREST corta a resposta sem avisar.
+  const all = await readAllPages((from, to) =>
+    range(client.from("units").select("id,name,path").eq("status", "active").order("path", { ascending: true }).order("id", { ascending: true }), from, to),
+  );
   const rows = all.error ? null : unitRows.safeParse(all.data);
   if (!rows?.success) return [];
   const roots = mine.data.map((row) => row.unit.path);
@@ -113,22 +117,33 @@ export type ManagedNews = {
   expiresAt: string | null;
 };
 
+/** Quantas a tela mostra; `list_managed_news` devolve uma a mais só para dizer que há mais. */
+export const managedNewsShown = 50;
+
+/** O recorte da coordenação escolhida (#661): a unidade e as de baixo, ou a casa na unidade. */
+export type NewsScope = { unitId: string; houseKey: string | null };
+
 /**
  * As novidades no ar que a pessoa pode arquivar (função `list_managed_news`, recortada por `app.manages_news`): as da
- * unidade do gestor e das de baixo, e as da casa do líder na unidade dele (ADR 0022). Não é a leitura dos membros, que
- * não mostra o que o gestor publicou numa equipe onde não é membro.
+ * unidade do gestor e das de baixo, e as da casa do líder na unidade dele (ADR 0022). O recorte do escopo vai para o
+ * banco, antes do limite (#685): filtrado aqui, depois das 50, um escopo podia aparecer vazio. Não é a leitura dos
+ * membros, que não mostra o que o gestor publicou numa equipe onde não é membro.
  */
-export async function readManagedNews(client: HouseClient): Promise<ManagedNews[]> {
-  const { data, error } = await client.rpc("list_managed_news", {});
+export async function readManagedNews(client: HouseClient, scope: NewsScope | null): Promise<{ news: ManagedNews[]; more: boolean }> {
+  const args = scope ? { p_unit: scope.unitId, ...(scope.houseKey ? { p_house: scope.houseKey } : {}) } : {};
+  const { data, error } = await client.rpc("list_managed_news", args);
   const rows = error ? null : newsRows.safeParse(data);
-  if (!rows?.success) return [];
-  return rows.data.map((row) => ({
-    id: row.id,
-    unitId: row.unit_id,
-    unitName: row.unit_name,
-    houseKey: row.house_key,
-    title: row.title,
-    publishedAt: row.published_at,
-    expiresAt: row.expires_at,
-  }));
+  if (!rows?.success) return { news: [], more: false };
+  return {
+    news: rows.data.slice(0, managedNewsShown).map((row) => ({
+      id: row.id,
+      unitId: row.unit_id,
+      unitName: row.unit_name,
+      houseKey: row.house_key,
+      title: row.title,
+      publishedAt: row.published_at,
+      expiresAt: row.expires_at,
+    })),
+    more: rows.data.length > managedNewsShown,
+  };
 }

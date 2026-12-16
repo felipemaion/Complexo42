@@ -745,6 +745,8 @@ export const instance = parseInstanceConfig({
       houseLabel: "casa {house}",
       expiresOn: "vence em {date}",
       empty: "Nenhuma novidade no ar.",
+      // A lista mostra só as mais recentes (#685); as outras seguem no ar e vencem na data delas.
+      more: "Mostrando as {count} mais recentes. As outras continuam no ar até vencer.",
       unitsEmpty: "Você não tem unidade para publicar.",
       archiveButton: "Arquivar",
       archived: "Novidade arquivada.",

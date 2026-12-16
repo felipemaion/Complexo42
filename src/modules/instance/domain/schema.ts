@@ -615,6 +615,7 @@ export const instanceConfigSchema = z.strictObject({
       houseLabel: text,
       expiresOn: text,
       empty: text,
+      more: text,
       unitsEmpty: text,
       archiveButton: text,
       archived: text,
