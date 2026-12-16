@@ -120,9 +120,14 @@ test.describe("coordenação por escopo com o Supabase local", () => {
     await page.goto("/coordenacao");
     await expect(page).toHaveURL(`${baseURL}/coordenacao/nacional`);
     await expect(heading(page)).toHaveText("Coordenação nacional");
-    await expect(commands(page).filter({ hasText: "Quem coordena cada estado" })).toHaveAttribute("href", "/coordenacao/estados");
-    await expect(commands(page).filter({ hasText: "Enviar lista de pessoas autorizadas" })).toBeVisible();
-    await expect(commands(page).filter({ hasText: "Regiões do estado" })).toBeVisible();
+    // Agrupada por tema (#667), com os rótulos que diziam pouco reescritos.
+    await expect(page.getByRole("main").getByRole("heading", { level: 2 })).toHaveText(["Pessoas", "Equipes", "Comunicação", "Administração"]);
+    const admin = page.getByRole("region", { name: "Administração" }).getByRole("link");
+    await expect(admin.filter({ hasText: "Quem coordena: cada estado" })).toHaveAttribute("href", "/coordenacao/estados");
+    await expect(admin.filter({ hasText: "Quem coordena: dar e retirar papéis" })).toHaveAttribute("href", "/coordenacao/papeis");
+    await expect(admin.filter({ hasText: "Regiões: escolher o estado" })).toHaveAttribute("href", "/coordenacao/regioes");
+    await expect(page.getByRole("region", { name: "Pessoas" }).getByRole("link", { name: "Enviar lista de pessoas autorizadas" })).toBeVisible();
+    await expect(page.getByRole("region", { name: "Comunicação" }).getByRole("link", { name: "Atividades: chamadas abertas a todos" })).toBeVisible();
     // Um papel só: sem seletor, sem o submenu das coordenações (#660) e sem a trilha "Coordenação", que voltaria à mesma tela.
     await expect(page.getByTestId("scope-nav")).toHaveCount(0);
     await expect(page.getByTestId("trail")).toHaveCount(0);
@@ -140,9 +145,10 @@ test.describe("coordenação por escopo com o Supabase local", () => {
     await expect(page).toHaveURL(`${baseURL}/coordenacao/estadual/sp`);
     await expect(heading(page)).toHaveText("Coordenação estadual · SP");
     await expect(page).toHaveTitle(/Coordenação estadual · SP/);
+    // No estado, a tela de regiões é a dele: o rótulo diz "do estado".
     await expect(commands(page).filter({ hasText: "Regiões do estado" })).toBeVisible();
     await expect(commands(page).filter({ hasText: "Pessoas esperando liberação" })).toBeVisible();
-    for (const root of ["Enviar lista de pessoas autorizadas", "Quem coordena cada estado", "Resultados do questionário"]) {
+    for (const root of ["Enviar lista de pessoas autorizadas", "Quem coordena: cada estado", "Questionário: resultados"]) {
       await expect(commands(page).filter({ hasText: root })).toHaveCount(0);
     }
     await expectAccessible(page, "/coordenacao/estadual/sp");
@@ -164,9 +170,9 @@ test.describe("coordenação por escopo com o Supabase local", () => {
     await page.goto("/coordenacao");
     await expect(page).toHaveURL(`${baseURL}/coordenacao/regional/${region.id}`);
     await expect(heading(page)).toHaveText(`Incubadora regional · ${region.name}`);
-    await expect(page.getByRole("main").getByRole("link", { name: "Equipes", exact: true })).toBeVisible();
-    await expect(commands(page).filter({ hasText: "Regiões do estado" })).toHaveCount(0);
-    await expect(commands(page).filter({ hasText: "Publicar e acompanhar atividades" })).toHaveCount(0);
+    await expect(page.getByRole("main").getByRole("link", { name: "Equipes, missões e tarefas", exact: true })).toBeVisible();
+    await expect(commands(page).filter({ hasText: /^Regiões/ })).toHaveCount(0);
+    await expect(commands(page).filter({ hasText: "Atividades" })).toHaveCount(0);
     expect((await page.goto("/coordenacao/estadual/sp"))?.status()).toBe(404);
   });
 
@@ -224,7 +230,7 @@ test.describe("coordenação por escopo com o Supabase local", () => {
     await page.getByRole("navigation", { name: "Áreas" }).getByRole("link", { name: "Coordenação" }).click();
     await expect(page).toHaveURL(`${baseURL}/coordenacao/monitoria/${region.id}`);
     await expect(heading(page)).toHaveText(`Monitoria · ${region.name}`);
-    await expect(commands(page)).toHaveText(["Mapa dos membros", "Equipes", "Medalhas"]);
+    await expect(commands(page)).toHaveText(["Mapa dos membros", "Equipes, missões e tarefas", "Medalhas"]);
     await expect(page.getByTestId("trail")).toHaveCount(0);
     await expectAccessible(page, "/coordenacao/monitoria");
     // Os atalhos abrem: o banco aceita o monitor nessas telas.
@@ -247,7 +253,7 @@ test.describe("coordenação por escopo com o Supabase local", () => {
     await expect(page).toHaveURL(`${baseURL}/coordenacao/monitoria/${region.id}`);
     await expect(heading(page)).toHaveText(`Monitoria · ${region.name}`);
     // Com duas telas, a troca é pelo submenu (#660): os comandos são só os da monitoria.
-    await expect(commands(page)).toHaveText(["Mapa dos membros", "Equipes", "Medalhas"]);
+    await expect(commands(page)).toHaveText(["Mapa dos membros", "Equipes, missões e tarefas", "Medalhas"]);
     // Cada comando abre a tela dele, sem a recusa do banco.
     const hrefs = (await commands(page).evaluateAll((links) => links.map((link) => link.getAttribute("href") ?? ""))).filter((href) => href !== "/coordenacao");
     for (const href of hrefs) {
@@ -268,7 +274,9 @@ test.describe("coordenação por escopo com o Supabase local", () => {
     await page.getByRole("navigation", { name: "Áreas" }).getByRole("link", { name: "Coordenação" }).click();
     await expect(page).toHaveURL(`${baseURL}${screen}`);
     await expect(heading(page)).toHaveText(/^Coordenação da casa · Esparta · /);
-    await expect(commands(page)).toHaveText(["Novidades da página inicial", "Buscar pessoas", "Membros da casa", "Publicar e acompanhar atividades"]);
+    // Dois grupos (#667): pessoas da casa e o que a casa publica.
+    await expect(page.getByRole("main").getByRole("heading", { level: 2 })).toHaveText(["Pessoas", "Comunicação"]);
+    await expect(commands(page)).toHaveText(["Buscar pessoas", "Membros da casa", "Novidades da página inicial", "Atividades: chamadas abertas a todos"]);
     await expectAccessible(page, "tela da casa");
 
     await commands(page).filter({ hasText: "Membros da casa" }).click();
