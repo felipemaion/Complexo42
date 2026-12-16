@@ -114,6 +114,10 @@ describe("scheduleTasks: quem ameaça o prazo (a mesma regra do risco e da seta 
     const entries = scheduleTasks([task("a", { dueOn: "2026-12-28", status: "delivered", requiresApproval: true }), task("c", { startsOn: "2026-12-22", dueOn: "2027-01-10", dependsOn: ["a"] })], today);
     expect(byId(entries, "c")?.threatenedBy).toEqual(["a"]);
   });
+  it("entregue com a marca, esperando aprovação depois do prazo, põe a seguinte em risco", () => {
+    const entries = scheduleTasks([task("a", { dueOn: "2026-12-10", status: "delivered", requiresApproval: true }), task("c", { startsOn: "2026-12-22", dueOn: "2027-01-10", dependsOn: ["a"] })], today);
+    expect([byId(entries, "c")?.threatenedBy, byId(entries, "c")?.isAtRisk]).toEqual([["a"], true]);
+  });
   it("anterior que já terminou não ameaça, mesmo vencendo depois do início da seguinte", () => {
     const entries = scheduleTasks([task("a", { dueOn: "2026-12-28", status: "delivered" }), task("c", { startsOn: "2026-12-22", dueOn: "2027-01-10", dependsOn: ["a"] })], today);
     expect([byId(entries, "c")?.threatenedBy, byId(entries, "c")?.isAtRisk]).toEqual([[], false]);
