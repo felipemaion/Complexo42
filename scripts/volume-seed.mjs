@@ -71,6 +71,17 @@ export function readDbPort(configToml) {
 }
 
 /**
+ * Argumentos do `docker` para rodar o `psql` de dentro do contêiner do banco (`supabase_db_<project_id>`), para quem não tem
+ * o cliente no host: o Docker o Supabase local já exige. A URL só escolhe o banco (quem a confere é `assertLocalTarget`).
+ */
+export function psqlInContainer(configToml, dbUrl) {
+  const projectId = /^project_id\s*=\s*"([A-Za-z0-9._-]+)"/m.exec(configToml)?.[1];
+  if (!projectId) throw new Error("não achei o project_id em supabase/config.toml");
+  const database = new URL(dbUrl).pathname.slice(1) || "postgres";
+  return ["exec", "-i", `supabase_db_${projectId}`, "psql", "-U", "postgres", "-d", database];
+}
+
+/**
  * A trava de "nunca no servidor": produção recusada, só 127.0.0.1/localhost, só a porta do banco do Supabase local
  * (a do `config.toml`), e o `--sim-local` explícito. Falha fechado em qualquer dúvida.
  */
