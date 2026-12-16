@@ -28,8 +28,9 @@ export default async function RoleGrantsPage({ searchParams }: Readonly<{ search
   if (!(await readCoordinationMenu(client, user.id)).waitlist) redirect(COORDINATION_PATH);
   const query = await searchParams;
   const [screen, houseLeaders] = await Promise.all([readRoleGrantsScreen(client, user.id), readHouseLeadersScreen(client, user.id)]);
-  const revokeLabel = (row: { name: string | null; role: keyof typeof instance.roleLabels }) =>
-    `${instance.coordination.roles.revokeButton}: ${row.name ?? instance.coordination.roles.noName}, ${instance.roleLabels[row.role]}`;
+  // Nome acessível do Retirar: pessoa, papel e unidade, porque a mesma pessoa pode ter o mesmo papel em duas unidades.
+  const revokeLabel = (row: { name: string | null; role: keyof typeof instance.roleLabels; unitLabel: string }) =>
+    `${instance.coordination.roles.revokeButton}: ${row.name ?? instance.coordination.roles.noName}, ${instance.roleLabels[row.role]}, ${row.unitLabel}`;
   const houseName = (key: string) => instance.houses.find((house) => house.id === key)?.name ?? key;
   const text = instance.coordination.roles;
   const revokeError = revokeErrors.find((code) => code === query.erro);
