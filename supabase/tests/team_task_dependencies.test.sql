@@ -4,7 +4,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(41);
+select plan(46);
 
 truncate public.badge_images, public.profile_badges, public.badges, public.questionnaire_data_grants, public.role_assignments, public.unit_members, public.contact_requests, public.team_swap_requests, public.house_members, public.news_reads, public.news,
   public.team_task_dependencies, public.team_tasks, public.team_missions, public.unit_coverage, public.activity_responses, public.activities, public.units;
@@ -158,7 +158,7 @@ select throws_ok($$ select public.start_team_task(pg_temp.id('b')) $$, '22023', 
 select pg_temp.login('m1');
 select public.deliver_team_task(pg_temp.id('a'));
 select pg_temp.login('m2');
-select lives_ok($$ select public.start_team_task(pg_temp.id('b')) $$, 'com a anterior entregue, inicia');
+select lives_ok($$ select public.start_team_task(pg_temp.id('b')) $$, 'sem a marca, a anterior entregue já libera a seguinte');
 select pg_temp.login('lead');
 select throws_ok($$ select pg_temp.link('b', 'd') $$, '22023', null, 'só tarefa em A fazer ganha anterior');
 select pg_temp.link('d', 'c');
@@ -212,6 +212,19 @@ select throws_ok($$ select public.set_team_task_start(pg_temp.id('e'), current_d
   'o responsável não muda o início de tarefa que não criou');
 select pg_temp.login('m1');
 select lives_ok($$ select public.set_team_task_start(pg_temp.id('s2'), null) $$, 'o membro limpa o início da que criou para si');
+
+-- Mudar a marca (decisão do gestor): quem pode editar a tarefa, só antes da entrega, com evento
+select pg_temp.login('lead');
+select lives_ok($$ select public.set_team_task_requires_approval(pg_temp.id('e'), true) $$, 'o líder passa a exigir a aprovação');
+select ok(exists (select 1 from public.team_task_events where task_id = pg_temp.id('e') and event = 'task_approval_required'),
+  'a mudança fica na trilha');
+select throws_ok($$ select public.set_team_task_requires_approval(pg_temp.id('a'), true) $$, '22023', null,
+  'depois da entrega a marca não muda');
+select pg_temp.login('m2');
+select throws_ok($$ select public.set_team_task_requires_approval(pg_temp.id('e'), false) $$, '42501', null,
+  'o responsável não muda a marca de tarefa que não criou');
+select pg_temp.login('m1');
+select lives_ok($$ select public.set_team_task_requires_approval(pg_temp.id('s2'), true) $$, 'o membro muda a marca na que criou para si');
 
 select * from finish();
 rollback;
