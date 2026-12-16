@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { filterQuery, filterEntries, missionSummary, parseMissionFilter } from "./mission-view";
+import { filterQuery, filterEntries, filterValues, missionSummary, parseMissionFilter } from "./mission-view";
 import { scheduleTasks, type PlannedTask } from "./schedule";
 
 const p1 = "11111111-1111-4111-8111-111111111111";
@@ -56,5 +56,10 @@ describe("missionSummary", () => {
 describe("filterQuery: a URL guarda só o que não é padrão", () => {
   it("padrão some", () => expect(filterQuery({ person: "all", situation: "all" })).toBe(""));
   it("com filtro", () => expect(filterQuery({ person: "mine", situation: "overdue" })).toBe("pessoa=minhas&situacao=atrasadas"));
+  it("os valores dos seletores, com \"todas\" no padrão", () => {
+    expect(filterValues({ person: "all", situation: "all" })).toEqual({ pessoa: "todas", situacao: "todas" });
+    expect(filterValues({ person: "none", situation: "waiting" })).toEqual({ pessoa: "ninguem", situacao: "esperando" });
+    expect(filterValues({ person: p1, situation: "open" })).toEqual({ pessoa: p1, situacao: "abertas" });
+  });
   it("pessoa por id", () => expect(filterQuery({ person: p1, situation: "all" })).toBe(`pessoa=${p1}`));
 });

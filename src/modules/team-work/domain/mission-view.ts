@@ -20,13 +20,19 @@ export function parseMissionFilter(query: Readonly<{ pessoa?: unknown; situacao?
   return { person, situation: pick(situationParam, query.situacao) ?? "all" };
 }
 
+const keyOf = (map: Record<string, string>, value: string): string | undefined => Object.entries(map).find(([, v]) => v === value)?.[0];
+
+/** Os valores dos campos `pessoa` e `situacao`, como vão na URL ("todas" é o padrão). */
+export function filterValues(filter: MissionFilter): Readonly<{ pessoa: string; situacao: string }> {
+  return { pessoa: keyOf(personParam, filter.person) ?? filter.person, situacao: keyOf(situationParam, filter.situation) ?? "todas" };
+}
+
 /** A parte da URL com os filtros que não são o padrão (sem `?`). */
 export function filterQuery(filter: MissionFilter): string {
+  const values = filterValues(filter);
   const param = new URLSearchParams();
-  const personKey = Object.entries(personParam).find(([, v]) => v === filter.person)?.[0];
-  if (filter.person !== "all") param.set("pessoa", personKey ?? filter.person);
-  const situationKey = Object.entries(situationParam).find(([, v]) => v === filter.situation)?.[0];
-  if (filter.situation !== "all" && situationKey) param.set("situacao", situationKey);
+  if (values.pessoa !== "todas") param.set("pessoa", values.pessoa);
+  if (values.situacao !== "todas") param.set("situacao", values.situacao);
   return param.toString();
 }
 
