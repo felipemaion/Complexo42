@@ -66,9 +66,13 @@ function effectiveStart(task: PlannedTask, predecessors: readonly PlannedTask[])
   return earliest(start, task.dueOn);
 }
 
-/** A anterior ameaça o prazo da seguinte (ainda aberta): não terminou e está atrasada ou vence no início dela, ou depois. */
+/**
+ * A anterior ameaça o prazo da seguinte (ainda aberta): não terminou e o prazo dela já passou ou cai no início da
+ * seguinte, ou depois. "Já passou" vale também para a entregue com a marca que ainda espera aprovação: ela segura a
+ * seguinte, embora não conte como atrasada para quem a entregou (A1, `isOverdue`).
+ */
 function threatensStart(before: PlannedTask, after: PlannedTask, start: string, today: string): boolean {
-  return isOpen(after.status) && !isFinished(before) && (isOverdue(before.dueOn, before.status, today) || before.dueOn >= start);
+  return isOpen(after.status) && !isFinished(before) && (before.dueOn < today || before.dueOn >= start);
 }
 
 const byStartThenDue = (a: ScheduledTask, b: ScheduledTask): number =>
