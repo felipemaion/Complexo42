@@ -14,7 +14,7 @@ import { readConversation, type MessagesClient, type Peer, type ShownMessage } f
 import { buttonClass, cardClass, CloseDetailsButton, ConfirmDetails, PageShell, SubmitButton, textLinkClass } from "@/modules/ui";
 import { personPath } from "@/server/auth/routes";
 import { requireUserClient } from "@/server/auth/session";
-import { blockAction, conversationPulseAction, deleteConversationAction, deleteForBothAction, deleteForMeAction, markReadAction, reportConversationAction, reportMessageAction, sendMessageAction, unblockAction } from "../actions";
+import { blockAction, deleteConversationAction, deleteForBothAction, deleteForMeAction, markReadAction, reportConversationAction, reportMessageAction, sendMessageAction, unblockAction } from "../actions";
 
 export const metadata: Metadata = { title: instance.messages.title };
 
@@ -213,7 +213,7 @@ export default async function ConversationPage({
       {!before && !query.ok && !query.erro && <ScrollToNewest when={messages.length > 4} />}
       {unread.length > 0 && newest && <MarkRead conversation={conversation.id} until={newest.at} action={markReadAction} />}
       {/* Nas anteriores a tela não se atualiza: ela mostra um trecho fixo. */}
-      {!before && <LiveRefresh shown={conversationPulse(messages)} load={conversationPulseAction.bind(null, conversation.id)} announce={t.newMessageNotice} />}
+      {!before && <LiveRefresh shown={conversationPulse(messages)} url={`/mensagens/pulso?de=${conversation.id}`} announce={t.newMessageNotice} />}
       {peer &&
         (peer.blocked ? (
           <Blocked conversation={conversation.id} peer={peer} />

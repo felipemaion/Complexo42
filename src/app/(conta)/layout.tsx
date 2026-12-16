@@ -7,7 +7,6 @@ import { readCoordinationScopes, trailLabels } from "@/modules/navigation/server
 import { buttonClass, footerContainerClass, pageContainerClass } from "@/modules/ui";
 import { signOut } from "@/server/auth/actions";
 import { sendProblemReportAction } from "./report-actions";
-import { unreadCountAction } from "./mensagens/actions";
 import { pendingHouseRedirect, requireUserClientBeforeHouse } from "@/server/auth/session";
 
 // Moldura das páginas autenticadas (#9). Toda página aqui dentro passa por requireUser
@@ -50,7 +49,7 @@ export default async function AccountLayout({ children }: Readonly<{ children: R
             <AccountNav
               tabs={tabs}
               labels={{ nav: text.navLabel, tabs: text.navTabs }}
-              counter={messages ? { tab: "messages", count: unread, one: instance.messages.unreadTabOne, many: instance.messages.unreadTab, load: unreadCountAction, arrived: instance.messages.newMessageNotice } : undefined}
+              counter={messages ? { tab: "messages", count: unread, one: instance.messages.unreadTabOne, many: instance.messages.unreadTab, url: "/mensagens/pulso?de=contador", arrived: instance.messages.newMessageNotice } : undefined}
             />
           )}
         </div>

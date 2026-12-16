@@ -1,4 +1,5 @@
 // Componentes visuais comuns (#324): só apresentação, sem dado nem regra de negócio.
+export { readPoll } from "./domain/read-poll";
 export { PageShell } from "./components/page-shell";
 export { useVisiblePolling } from "./components/use-visible-polling";
 export { SubmitButton } from "./components/submit-button";
