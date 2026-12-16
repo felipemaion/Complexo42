@@ -45,6 +45,8 @@ type Props = {
   entries: readonly WaitlistQueueEntry[];
   /** Posição atual (para manter a página ao confirmar ou cancelar). */
   cursor?: WaitlistCursor;
+  /** Parâmetros que seguem em todo link e no envio (o recorte por coordenação, #661). */
+  keep?: Readonly<Record<string, string>>;
   nextCursor: WaitlistCursor | null;
   confirmation: { profileId: string; word: DecisionWord } | null;
   action: (formData: FormData) => Promise<void>;
@@ -53,13 +55,14 @@ type Props = {
 
 const big = buttonClass("secondary", "lg");
 
-export function WaitlistQueue({ entries, cursor, nextCursor, confirmation, action, text }: Props) {
+export function WaitlistQueue({ entries, cursor, keep = {}, nextCursor, confirmation, action, text }: Props) {
+  const href = (at?: WaitlistCursor, extra: Record<string, string> = {}) => waitlistHref(at, { ...keep, ...extra });
   if (entries.length === 0) {
     return (
       <div className="flex flex-col gap-4">
         <p className={noticeClass("info")}>{text.empty}</p>
         {cursor && (
-          <Link href={waitlistHref()} className={big}>
+          <Link href={href()} className={big}>
             {text.firstPage}
           </Link>
         )}
@@ -91,10 +94,13 @@ export function WaitlistQueue({ entries, cursor, nextCursor, confirmation, actio
                   </p>
                   <input type="hidden" name={DECISION_PROFILE_FIELD} value={entry.profileId} />
                   <input type="hidden" name={DECISION_FIELD} value={confirming} />
+                  {Object.entries(keep).map(([name, value]) => (
+                    <input key={name} type="hidden" name={name} value={value} />
+                  ))}
                   <button type="submit" className={buttonClass(confirming === "liberar" ? "primary" : "danger", "lg")}>
                     {confirming === "liberar" ? text.confirmApproveButton : text.confirmBlockButton}
                   </button>
-                  <Link href={waitlistHref(cursor)} className={big}>
+                  <Link href={href(cursor)} className={big}>
                     {text.cancelButton}
                   </Link>
                 </form>
@@ -102,7 +108,7 @@ export function WaitlistQueue({ entries, cursor, nextCursor, confirmation, actio
                 <div className="grid grid-cols-2 gap-3">
                   {entry.isIdentified ? (
                     <Link
-                      href={waitlistHref(cursor, {
+                      href={href(cursor, {
                         [WAITLIST_PARAMS.confirm]: entry.profileId,
                         [WAITLIST_PARAMS.confirmDecision]: "liberar",
                       })}
@@ -117,7 +123,7 @@ export function WaitlistQueue({ entries, cursor, nextCursor, confirmation, actio
                     </button>
                   )}
                   <Link
-                    href={waitlistHref(cursor, {
+                    href={href(cursor, {
                       [WAITLIST_PARAMS.confirm]: entry.profileId,
                       [WAITLIST_PARAMS.confirmDecision]: "bloquear",
                     })}
@@ -133,12 +139,12 @@ export function WaitlistQueue({ entries, cursor, nextCursor, confirmation, actio
         })}
       </ul>
       {nextCursor && (
-        <Link href={waitlistHref(nextCursor)} className={big}>
+        <Link href={href(nextCursor)} className={big}>
           {text.nextPage}
         </Link>
       )}
       {cursor && (
-        <Link href={waitlistHref()} className={`${textLinkClass()} self-center`}>
+        <Link href={href()} className={`${textLinkClass()} self-center`}>
           {text.firstPage}
         </Link>
       )}

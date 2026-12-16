@@ -139,7 +139,8 @@ A lista importada leva todos que fizeram a Academia, com ou sem aprovação (ADR
     com `reason = import`. Devolve `{received, promoted}`.
     A inclusão de um e-mail à mão (motivo `manual`) tem teto de 30 a cada 10 minutos por
     gestor, contado no `audit_log`; passou, `program_limit_exceeded` (#86).
-  - `list_waitlist(limit, cursor)` (paginada, mais antigos primeiro, até 200 por página) e
+  - `list_waitlist(limit, cursor, p_unit)` (paginada, mais antigos primeiro, até 200 por página; `p_unit` estreita a uma
+    unidade em que quem chama é gestor, #661) e
     `decide_access(profile, 'active' | 'blocked')`: o gestor com escopo
     sobre o vínculo aberto de quem espera (sem vínculo, o gestor da raiz) aprova ou bloqueia;
     cada decisão gera `access_granted` ou `access_blocked` (`reason = manual`) e apaga a linha
@@ -1070,10 +1071,10 @@ por município do perfil; na capital, também por distrito.
 - **Como é calculada:** sem cron nem timer. A primeira chamada do dia (horário de Brasília) de `public.member_map`
   roda `app.member_map_refresh()`, que, sob uma trava, apaga a contagem anterior e grava a do dia. As outras chamadas do
   dia usam essa. Não fica histórico.
-- **Leitura:** RLS ligada, nenhuma política e nenhuma permissão para `anon` ou `authenticated`. Só `member_map(rmsp|sp)`
+- **Leitura:** RLS ligada, nenhuma política e nenhuma permissão para `anon` ou `authenticated`. Só `member_map(rmsp|sp, p_unit)`
   lê, e só para monitor ou gestor ativo. Ela devolve, para cada área do mapa, só a faixa (`< 5` (zero incluído), `5–9`,
   `10–19`, `20–49`, `50–99`, `100–199`, `200+`, regra única em `app.member_map_band`), somando as unidades do escopo de
-  quem vê. Nunca número exato nem total, para que nem a subtração entre áreas, nem entre o município e os seus
+  quem vê (ou só a de `p_unit`, que precisa ser uma unidade em que a pessoa tem papel, #661). Nunca número exato nem total, para que nem a subtração entre áreas, nem entre o município e os seus
   distritos, nem entre dias revele uma área pequena.
 - **Risco que sobra:** sondagem de limiar ao longo dos dias. Quem olha o mapa todo dia vê uma área passar de `< 5` para
   `5–9` (ou o contrário) e sabe que, naquele dia, alguém entrou ou saiu ali, mas não quem. A contagem diária e a ausência

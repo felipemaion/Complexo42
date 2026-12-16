@@ -81,13 +81,13 @@ $$;
 select ok((select relrowsecurity from pg_class where oid = 'public.member_map_counts'::regclass), 'member_map_counts tem RLS');
 select ok(not has_table_privilege('authenticated', 'public.member_map_counts', 'select')
   and not has_table_privilege('anon', 'public.member_map_counts', 'select'), 'nem authenticated nem anon leem a tabela');
-select ok(not has_function_privilege('anon', 'public.member_map(text)', 'execute'), 'anon não chama o mapa');
+select ok(not has_function_privilege('anon', 'public.member_map(text, uuid)', 'execute'), 'anon não chama o mapa');
 select ok(not has_function_privilege('authenticated', 'app.member_map_refresh()', 'execute'), 'ninguém dispara a contagem direto');
 select is(
-  (select array_agg(a order by a) from unnest((select proargnames from pg_proc where oid = 'public.member_map(text)'::regprocedure)) as a),
-  array['area_code', 'band', 'p_map'], 'a função devolve só o código da área e a faixa (nenhum número)');
+  (select array_agg(a order by a) from unnest((select proargnames from pg_proc where oid = 'public.member_map(text, uuid)'::regprocedure)) as a),
+  array['area_code', 'band', 'p_map', 'p_unit'], 'a função devolve só o código da área e a faixa (nenhum número)');
 -- A função grava a contagem do dia, então é `volatile` (como `stable`, a gravação quebraria).
-select is((select provolatile from pg_proc where oid = 'public.member_map(text)'::regprocedure), 'v'::"char",
+select is((select provolatile from pg_proc where oid = 'public.member_map(text, uuid)'::regprocedure), 'v'::"char",
   'member_map é volatile: grava a contagem do dia');
 -- A contagem é uma pessoa uma vez: o vínculo de casa mora em `house_members` (fora da conta) e `unit_members` tem no
 -- máximo um vínculo aberto por pessoa. Um segundo vínculo aberto é recusado pelo banco.
