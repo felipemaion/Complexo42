@@ -74,6 +74,8 @@ export const instanceConfigSchema = z.strictObject({
     /** Botão "Sair" da espera (#195): encerra a sessão para trocar de conta. */
     signOutButton: text,
   }),
+  /** Tela de quem foi bloqueado (#703): só baixar os dados, excluir a conta e sair. */
+  blocked: z.strictObject({ title: text, message: text, deleteLink: text, signOutButton: text }),
   /** Textos do login (#9). Botões grandes e nada escondido (pedido do stakeholder). */
   auth: z.strictObject({
     title: text,

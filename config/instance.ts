@@ -37,6 +37,14 @@ export const instance = parseInstanceConfig({
     message:
       "Recebemos o seu cadastro, mas o seu e-mail ainda não está na lista de pessoas autorizadas. A coordenação vai analisar e liberar o seu acesso. Você não precisa fazer nada agora: quando o acesso for liberado, é só entrar de novo.",
   },
+  // Quem foi bloqueado (#703, decisão da #130): só baixar os próprios dados, excluir a conta e sair.
+  blocked: {
+    title: "Seu acesso está bloqueado",
+    message:
+      "A coordenação bloqueou o acesso desta conta. Você ainda pode baixar os seus dados ou excluir a conta. Se excluir, o seu e-mail sai da lista de pessoas autorizadas: se voltar a se cadastrar, o pedido vai para análise da coordenação.",
+    deleteLink: "Excluir minha conta",
+    signOutButton: "Sair",
+  },
   auth: {
     title: "Entrar",
     intro: "Escolha um jeito de entrar. Todos são gratuitos. Com o Google ou com o link por e-mail você não precisa de senha.",

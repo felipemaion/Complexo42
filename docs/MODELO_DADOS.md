@@ -1145,8 +1145,8 @@ em todos os eventos (veja "Excluir minha conta"). Limpeza (retenção, LGPD) pre
 forma explícita; nenhum teste ou migration atual limpa o log.
 
 ### "Baixar meus dados" (#20, LGPD art. 18)
-A pessoa baixa, pelo botão da página inicial **ou da tela de espera** (#130, parte 1: quem está `waitlisted` também tem o direito
-de acesso; a rota exige só a sessão, sem o portão de acesso, e o banco lê só as linhas dela), um JSON com tudo o que a plataforma guarda sobre
+A pessoa baixa, pelo botão da página inicial, **da tela de espera** (#130, parte 1: quem está `waitlisted` também tem o direito
+de acesso) **ou da tela do bloqueio** (#703: quem está `blocked` também; a rota exige só a sessão, sem o portão de acesso, e o banco lê só as linhas dela), um JSON com tudo o que a plataforma guarda sobre
 ela. O servidor chama `public.export_own_data()` (`security definer`) com o JWT dela; a função
 lê só as linhas de `auth.uid()` (perfil, contato, vínculos de território e de casa inclusive
 encerrados, aceites do termo do questionário, o resultado do questionário (casa, **totem** e **notas por eixo**, cifrados e decifrados pelo servidor; formato 9 do arquivo), as medalhas recebidas e o nome e a data das que concedeu (#34; formato 14), os pedidos de
@@ -1169,14 +1169,17 @@ decifra (ADR 0003) e acrescenta o e-mail de login, lido da sessão.
   conteúdo nunca vai para log (R11).
 
 ### "Excluir minha conta" (#18, LGPD art. 18, VI)
-A pessoa exclui a própria conta pelo link da área Conta (ou da tela de espera), em
+A pessoa exclui a própria conta pelo link da área Conta (ou da tela de espera, ou da tela do bloqueio), em
 `/conta/excluir`. A exclusão é **real e imediata**: não há "conta desativada".
 
-- **Quem:** qualquer pessoa com sessão, inclusive quem está na espera ou ainda não preencheu o
-  perfil. A página fica fora do portão de acesso de propósito. Quem está `blocked` perde a
-  sessão no login e hoje pede a exclusão ao encarregado (pendência anotada no PR).
-- **Como:** o servidor chama `public.delete_own_account()` (`security definer`) com o JWT da
-  pessoa. A função **não recebe alvo**: apaga só `auth.uid()`. Nunca `service_role` (R6): o app
+- **Quem:** qualquer pessoa com sessão, inclusive quem está na espera, quem ainda não preencheu o
+  perfil e quem está `blocked` (#703). A página fica fora do portão de acesso de propósito. Quem está
+  bloqueado cai em `/bloqueado`, que só oferece "Baixar meus dados", "Excluir minha conta" e "Sair";
+  toda outra rota volta para lá.
+- **Como:** o servidor chama `public.delete_own_account(p_email_hmac)` (`security definer`) com o JWT da
+  pessoa e o HMAC do e-mail verificado da sessão (`auth.getUser()` + a chave do servidor, como no
+  `resolve_access`). A função **não recebe alvo**: apaga só `auth.uid()`. Se o HMAC não pode ser
+  calculado, o servidor não exclui (falha fechada). Nunca `service_role` (R6): o app
   não tem essa chave. O dono da função é quem roda as migrations: `supabase_admin`
   (superusuário) no servidor, onde o `postgres` deve ser NOLOGIN (conferir em volumes anteriores à #95: `docs/OPERACAO.md`), e `postgres` no `supabase start`
   local. Os dois apagam `auth.users` e leem `auth.sessions`.
@@ -1204,9 +1207,13 @@ A pessoa exclui a própria conta pelo link da área Conta (ou da tela de espera)
   pela API (o escopo depende de vínculo, que já não existe). O JWT de uma conta apagada vale
   até expirar; por isso um trigger recusa evento cujo `actor_id` não é uma conta existente, e
   nada mais é gravado com o uuid morto (nem pelo dono do banco).
-- **Fica de fora, por decisão:** `access_allowlist` é a lista que a organização importa (só
-  HMAC do e-mail, sem ligação com a conta). Ela não muda: se a pessoa quiser sair da lista, o
-  pedido vai à organização, que a reimporta sem ela. `access_allowlist.added_by` é uuid solto.
+- **A lista de autorizados:** `access_allowlist` é a lista que a organização importa (só HMAC do
+  e-mail, sem ligação com a conta). A exclusão de conta **não bloqueada** não mexe nela: se a pessoa
+  quiser sair da lista, o pedido vai à organização, que a reimporta sem ela. A exclusão de conta
+  **bloqueada** (#703, decisão da #130, opção A) tira dela o HMAC do e-mail da sessão, na mesma
+  transação: se a pessoa voltar com o mesmo e-mail, cai na espera, e nada dela fica guardado (nem
+  marca de bloqueio, nem HMAC). O banco não tem a chave do HMAC; sem ela ninguém calcula o de outro
+  e-mail, e nenhuma função devolve HMAC. `access_allowlist.added_by` é uuid solto.
 - **Contagem anônima de ações:** ainda não existe tabela de ações (missões, entregas, pontos);
   nada a preservar hoje. A regra abaixo diz como as futuras tratam a exclusão.
 - **Backups:** saem do ar com menos de 4 semanas (7 diários + 4 semanais, `docs/OPERACAO.md`),
