@@ -86,9 +86,9 @@ select is_empty($$
   where has_table_privilege('authenticated', 'public.team_task_dependencies', p) $$, 'a API não grava direto nas dependências');
 select ok(not has_table_privilege('anon', 'public.team_task_dependencies', 'SELECT'), 'anon não lê dependências');
 select is((select count(*)::int from pg_proc where pronamespace = 'public'::regnamespace
-    and proname in ('add_team_task_dependency', 'remove_team_task_dependency', 'set_team_task_start')
-    and has_function_privilege('authenticated', oid, 'execute') and not has_function_privilege('anon', oid, 'execute')), 3,
-  'as três funções novas são de quem está logado, não de anon');
+    and proname in ('add_team_task_dependency', 'remove_team_task_dependency', 'set_team_task_start', 'set_team_task_requires_approval')
+    and has_function_privilege('authenticated', oid, 'execute') and not has_function_privilege('anon', oid, 'execute')), 4,
+  'as quatro funções novas são de quem está logado, não de anon');
 select ok(app.team_task_is_finished('delivered', false) and app.team_task_is_finished('approved', false)
     and app.team_task_is_finished('approved', true) and not app.team_task_is_finished('delivered', true)
     and not app.team_task_is_finished('doing', false) and not app.team_task_is_finished('todo', false),
