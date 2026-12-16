@@ -634,6 +634,7 @@ test("tela da equipe: o botão aberto diz Fechar, o envio recusado guarda o digi
   await newMission.getByLabel(/^Título/).fill("   ");
   await newMission.getByLabel("Descrição (opcional)").fill("Levar tinta e rolo.");
   await newMission.getByLabel("Prazo", { exact: true }).fill("2027-01-10");
+  await newMission.getByLabel("Responsável pela missão").selectOption(ana.id);
   await newMission.getByRole("button", { name: "Salvar missão" }).click();
   await expect(newMission.getByRole("alert")).toContainText("Não deu para fazer");
   await expect(newMission.getByLabel(/^Título/)).toHaveValue("   ");
@@ -708,7 +709,7 @@ test("Tarefa para mim: a recusa guarda o digitado, a falha de rede também, e do
   await title.fill("Separar os pincéis");
   await page.route("**/tarefas", (route) => (route.request().method() === "POST" ? route.abort() : route.continue()));
   await save.click();
-  await expect(form.getByRole("alert")).toContainText("Não deu para fazer");
+  await expect(form.getByRole("alert")).toContainText("Não deu certo agora");
   await expect(title).toHaveValue("Separar os pincéis");
   await page.unroute("**/tarefas");
 

@@ -1,11 +1,11 @@
-// Peças da aba Tarefas para quem coordena e para "+ Tarefa para mim" (#673). Sem JavaScript no navegador.
+// Peças da aba Tarefas para quem coordena e para "+ Tarefa para mim" (#673). Tudo funciona sem JavaScript.
 import Link from "next/link";
 import { instance } from "@config/instance";
 import type { TeamOverview } from "@/modules/team-work";
-import { buttonClass, cardClass, fieldClass, noticeClass, SubmitButton, textLinkClass } from "@/modules/ui";
+import { buttonClass, cardClass, fieldClass, noticeClass, textLinkClass } from "@/modules/ui";
 import { teamWorkPath } from "@/server/auth/routes";
-import { workAction } from "./actions";
 import { Field, Hidden } from "./forms";
+import { KeptForm, KeptSubmit } from "./kept-form";
 
 const text = instance.teamWork;
 const tabClass = "flex min-h-11 items-center border-b-2 px-3 font-semibold no-underline";
@@ -55,7 +55,7 @@ export function RunTeams({ teams }: Readonly<{ teams: readonly TeamOverview[] }>
 }
 
 /** "+ Tarefa para mim": a pessoa é a responsável; a função do banco confere que ela é membro da equipe da missão (R15). */
-export function TaskForMe({ userId, missions, open }: Readonly<{ userId: string; missions: readonly { id: string; label: string }[]; open: boolean }>) {
+export function TaskForMe({ userId, missions, open, mine }: Readonly<{ userId: string; missions: readonly { id: string; label: string }[]; open: boolean; mine: number }>) {
   if (missions.length === 0) return <p className="text-base text-ink-muted">{text.forMeNoMission}</p>;
   return (
     <details className="min-w-0" open={open} data-testid="task-for-me">
@@ -63,7 +63,8 @@ export function TaskForMe({ userId, missions, open }: Readonly<{ userId: string;
         <span aria-hidden="true">+</span>
         {text.forMe}
       </summary>
-      <form action={workAction} className="flex flex-col gap-3 pt-3">
+      {/* A chave muda quando nasce uma tarefa: o formulário volta vazio e sem aviso. */}
+      <KeptForm key={mine} errors={text.errors} className="flex flex-col gap-3 pt-3">
         <Hidden action="create_task" />
         <input type="hidden" name="pessoa" value={userId} />
         <Field label={text.forMeMission}>
@@ -85,10 +86,10 @@ export function TaskForMe({ userId, missions, open }: Readonly<{ userId: string;
           <input type="date" name="prazo" required className={fieldClass()} />
         </Field>
         <p className="text-base text-ink-muted">{text.noPersonalData}</p>
-        <SubmitButton className={buttonClass("primary", "md")} pendingLabel={instance.activities.saving}>
+        <KeptSubmit className={buttonClass("primary", "md")} pendingLabel={instance.activities.saving}>
           {text.createTask}
-        </SubmitButton>
-      </form>
+        </KeptSubmit>
+      </KeptForm>
     </details>
   );
 }
