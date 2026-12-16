@@ -256,10 +256,11 @@ insert into declared (tbl, dentro, fora, aluno, porta_voz, lider, coordenacao, d
   ('unit_types', $$key = 'team'$$, null, 'S/', 'S/', 'S/', 'S/', 'S/', 'S/', '/', '/', '/', 'S/', 'S/');
 
 insert into declared (tbl, dentro, fora, aluno, porta_voz, lider, coordenacao, delegada, nacional, espera, bloqueado, anon, monitor, coord_casa, upd, ins_dentro, ins_fora) values
-  -- MODELO_DADOS, `house_members`, "Quem lê e encerra": a pessoa lê o próprio vínculo; a coordenação territorial acima lê e
-  -- encerra o aceito, nunca o próprio. Colega, porta-voz e líder não leem.
+  -- MODELO_DADOS, `house_members`, "Quem lê e encerra": a pessoa lê o próprio vínculo; a coordenação territorial acima lê.
+  -- Ninguém grava pela API: o encerramento é só por `end_house_membership`, que audita (#702). Colega, porta-voz e líder
+  -- não leem.
   ('house_members', 'profile_id = {aluno}', 'profile_id = {fora}',
-    'S/', '/', '/', 'SU/', 'SU/', 'SU/SU', '/', '/', '/', 'SU/', 'SU/', 'left_at = now()', null, null),
+    'S/', '/', '/', 'S/', 'S/', 'S/S', '/', '/', '/', 'S/', 'S/', 'left_at = now()', null, null),
   -- Leitura: cada um vê o seu ramo e o caminho até a raiz (migration 20261119130200). Escrita: MODELO_DADOS, "Equipes"
   -- (#28): só as funções escrevem em units, sem INSERT ou UPDATE direto.
   ('units', 'id = {team_a}', 'id = {team_m}',

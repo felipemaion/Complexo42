@@ -40,7 +40,7 @@ insert into declared values
   ('cycles', '', 's'),
   ('districts', '', 'S'),
   ('house_analysis_requests', '', 'S'),
-  ('house_members', '', 'Su'),
+  ('house_members', '', 'S'),
   ('houses', '', 'S'),
   ('municipalities', '', 'S'),
   ('news', '', 's'),
