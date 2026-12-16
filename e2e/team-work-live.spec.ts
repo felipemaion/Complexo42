@@ -659,6 +659,13 @@ test("duas coordenações: equipes e novidades abrem no escopo de onde se veio, 
   await expect(page).toHaveURL(/ok=publicada&escopo=estadual(%2F|\/)sp/);
   const item = page.getByTestId("news-admin-item").filter({ hasText: `Aviso ${stamp}` });
   await expect(item).toBeVisible();
+  await expect(page.getByTestId("trail")).toContainText("Novidades");
+  // No celular, a coordenação ativa aparece inteira no submenu, ao abrir e ao estreitar a janela.
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(current).toBeInViewport({ ratio: 1 });
+  await page.reload();
+  await expect(current).toBeInViewport({ ratio: 1 });
+  await page.setViewportSize({ width: 1280, height: 720 });
   await expectAccessible(page, "escopo: novidades SP");
   await page.goto("/coordenacao/novidades?escopo=estadual/rj");
   await expect(item).toHaveCount(0);
