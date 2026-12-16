@@ -677,7 +677,9 @@ guarda-se só a forma de entrada; a casa sugerida e o totem ficam em `questionna
 - **Quem encerra** (#702): só por `end_house_membership(profile)`, sem escrita direta na tabela.
   Encerra o vínculo aberto e aceito de um perfil ativo: o coordenador da casa da pessoa, se o
   território dela está no dele, ou o monitor ou manager acima do vínculo de território (o monitor
-  derivado do #582 não conta). Nunca o próprio vínculo. Gera `house_ended` (ator, pessoa e casa),
+  derivado do #582 não conta; só papel não revogado em unidade ativa). Nunca o próprio vínculo. Quem
+  encerra precisa alcançar **todos** os papéis ativos da pessoa: de baixo ou do lado ninguém tira a
+  coordenação de ninguém, e com papel nacional só a Nacional encerra (regra no ADR 0017). Gera `house_ended` (ator, pessoa e casa),
   que a pessoa lê. Quem tem papel e fica sem casa perde a coordenação até ter casa, e o papel de
   equipe que dependia da casa fica fora da regra (ADR 0011, item 7).
 - **`ended_by`**: quem gravou `left_at` (trigger; nulo em operação direta no banco). Se outra

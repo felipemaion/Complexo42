@@ -132,6 +132,58 @@ $$;
 -- ---------------------------------------------------------------------------------------
 -- 1. end_house_membership
 -- ---------------------------------------------------------------------------------------
+-- Alcance sobre os papéis (revisão do #718, regra decidida em 16/12; ADR 0017): encerrar o vínculo tira a coordenação
+-- da pessoa até ela ter casa, então quem encerra precisa alcançar TODOS os papéis ativos dela. Um papel da pessoa
+-- (`tr` na unidade `tu`) é alcançado por um papel de quem chama (`cr` na unidade `cu`, não revogado, em unidade ativa;
+-- monitor, gestor ou coordenador da casa do vínculo) quando `tu` está em `cu` ou abaixo e:
+--   - `cr` é o gestor da Nacional (raiz): alcança tudo, inclusive outro gestor nacional; com papel nacional, só a Nacional;
+--   - `tu` está ABAIXO de `cu`: o nível de `cr` é pelo menos o de `tr`;
+--   - `tu` é a MESMA unidade: o nível de `cr` é maior que o de `tr` (par não encerra par).
+-- Níveis: gestor e administrador técnico 3, monitor 2, coordenador de casa e porta-voz 1; papel desconhecido não é
+-- alcançado. Papel em unidade arquivada continua contando para a pessoa (protege mais).
+create function app.reaches_all_roles(p_caller uuid, p_target uuid, p_house text)
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  with rank (role, n) as (
+    values ('manager', 3), ('tech_admin', 3), ('monitor', 2), ('house_coordinator', 1), ('spokesperson', 1)
+  ),
+  caller_roles as (
+    select r.role, cu.path, coalesce((select k.n from rank as k where k.role = r.role), 0) as n
+    from public.role_assignments as r
+    join public.units as cu on cu.id = r.unit_id
+    where r.profile_id = p_caller
+      and r.revoked_at is null
+      and cu.status = 'active'
+      and (r.role in ('monitor', 'manager') or (r.role = 'house_coordinator' and r.house_key = p_house))
+  )
+  select not exists (
+    select 1
+    from public.role_assignments as t
+    join public.units as tu on tu.id = t.unit_id
+    where t.profile_id = p_target
+      and t.revoked_at is null
+      and not exists (
+        select 1
+        from caller_roles as c
+        where tu.path operator(extensions.<@) c.path
+          and (
+            (c.role = 'manager' and extensions.nlevel(c.path) = 1)
+            or (extensions.nlevel(tu.path) > extensions.nlevel(c.path) and c.n >= coalesce((select k.n from rank as k where k.role = t.role), 99))
+            or (extensions.nlevel(tu.path) = extensions.nlevel(c.path) and c.n > coalesce((select k.n from rank as k where k.role = t.role), 99))
+          )
+      )
+  );
+$$;
+
+comment on function app.reaches_all_roles(uuid, uuid, text) is
+  'Quem chama alcança todos os papéis ativos da pessoa (encerrar o vínculo de casa tira a coordenação dela; #702, ADR 0017).';
+
+revoke execute on function app.reaches_all_roles(uuid, uuid, text) from public, anon, authenticated;
+
 create function public.end_house_membership(p_profile uuid)
 returns void
 language plpgsql
@@ -168,9 +220,12 @@ begin
         where r.profile_id = caller
           and r.revoked_at is null
           and r.role in ('monitor', 'manager')
+          and ru.status = 'active'
           and mu.path operator(extensions.<@) ru.path
       )
     )
+    -- Quem tem papel perde a coordenação até ter casa: só encerra quem alcança todos os papéis dela.
+    or not app.reaches_all_roles(caller, p_profile, link_house)
   then
     raise exception 'sem permissão para encerrar este vínculo' using errcode = 'insufficient_privilege';
   end if;

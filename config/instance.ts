@@ -1692,7 +1692,7 @@ export const instance = parseInstanceConfig({
       endSaving: "Encerrando...",
       endedNotice: "Vínculo encerrado. A pessoa já pode escolher outra casa.",
       endErrors: {
-        forbidden: "Não deu para encerrar: a pessoa não está mais na lista da casa.",
+        forbidden: "Não deu para encerrar: a pessoa saiu da lista da casa ou tem um papel de coordenação fora do seu alcance. Fale com a coordenação acima.",
         failed: "Não deu para encerrar agora. Tente de novo em instantes.",
       },
     },
