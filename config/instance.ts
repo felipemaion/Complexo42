@@ -1551,7 +1551,9 @@ export const instance = parseInstanceConfig({
     homeBackLink: "Voltar para o início",
     // Seletor (#540): quem coordena em mais de um escopo escolhe em qual vai agir.
     pickerIntro: "Você coordena em mais de um lugar. Escolha onde quer agir agora.",
-    switchLink: "Trocar de coordenação",
+    // Submenu das coordenações (#660), abaixo do menu principal, para quem coordena em mais de um lugar.
+    // `showingAll`: nas telas que ainda mostram a união de todas (#661).
+    scopeNav: { label: "Suas coordenações", showingAll: "Mostrando todas as suas coordenações" },
     // Título de cada tela da coordenação por papel e escopo (#540). {unit}: a UF no estado, o nome da
     // unidade no resto; {house}: o nome da casa.
     scopes: {

@@ -1,4 +1,5 @@
 export { AccountNav, PageTrail } from "./components/account-nav";
+export { CoordinationScopeNav } from "./components/scope-nav";
 export { parentPath } from "./domain/parent-path";
 export {
   coordinationEntry,

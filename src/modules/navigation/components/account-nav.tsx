@@ -99,7 +99,7 @@ type TrailProps = {
   readonly pageLabels: Readonly<Record<string, string>>;
   /**
    * Quem tem um escopo só entra direto na tela dele: ali a trilha "Coordenação" voltaria à mesma tela, então some
-   * (o mesmo critério do "Trocar de coordenação"). Nas páginas de comando ela fica e leva de volta à tela.
+   * (quem tem mais de uma troca pelo submenu, #660). Nas páginas de comando ela fica e leva de volta à tela.
    */
   readonly hideOnScopeScreens?: boolean;
   readonly className?: string;
