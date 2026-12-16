@@ -534,6 +534,7 @@ const valid = {
     backLink: "t",
     homeBackLink: "t",
     pickerIntro: "t",
+    commandGroups: { people: "t", teams: "t", communication: "t", admin: "t" },
     scopeNav: { label: "t", showingAll: "t" },
     scopes: { national: "t", state: "t", region: "t", monitoring: "t", house: "t", houseInUnit: "t" },
     houseMembers: { menuLink: "t", title: "t", intro: "t", count: "t", countOne: "t", empty: "t", unitLabel: "t", sinceLabel: "t", unreadableName: "t", you: "t", failed: "t", backLink: "t" },
@@ -683,6 +684,7 @@ const valid = {
     },
     regions: {
       menuLink: "t",
+      menuLinkNational: "t",
       title: "t",
       intro: "t",
       noStates: "t",

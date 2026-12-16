@@ -9,6 +9,7 @@ export {
   type CoordinationCommand,
   type CoordinationEntry,
 } from "./domain/coordination-screens";
+export { commandGroupKeys, groupCommands, type CommandGroup, type CommandGroupKey } from "./domain/command-groups";
 export { hasCoordinationTab, tabKeys, visibleTabs, type Tab, type TabKey } from "./domain/tabs";
 export {
   coordinationScopeKinds,
