@@ -51,6 +51,12 @@ begin
   if not found then
     raise exception 'a missão está fechada' using errcode = 'invalid_parameter_value';
   end if;
+  -- Teto de propostas abertas por pessoa na equipe; a trava serializa envios simultâneos da mesma pessoa.
+  perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended(mission.unit_id::text || (select auth.uid())::text, 704));
+  if (select count(*) from public.team_tasks as k
+      where k.unit_id = mission.unit_id and k.created_by = (select auth.uid()) and k.status = 'proposed') >= 5 then
+    raise exception 'limite de propostas abertas' using errcode = 'invalid_parameter_value';
+  end if;
   insert into public.team_tasks (mission_id, unit_id, title, description, created_by, status)
   values (p_mission, mission.unit_id, btrim(p_title), nullif(btrim(p_description), ''), (select auth.uid()), 'proposed')
   returning id into new_id;
@@ -178,3 +184,53 @@ revoke execute on function app.tg_team_missions_close_proposals() from public;
 create trigger team_missions_close_proposals after update of status on public.team_missions for each row
   when (old.status = 'open' and new.status <> 'open')
   execute function app.tg_team_missions_close_proposals();
+
+-- A linha do tempo não conta a quem não conduz quem propôs nem quem teve a proposta recusada.
+create or replace function public.team_timeline(p_team uuid, p_mission uuid default null, p_before bigint default null, p_limit integer default 30)
+returns table (
+  id bigint, created_at timestamptz, mission_id uuid, task_id uuid, event text,
+  actor_id uuid, actor_name_enc text, subject_id uuid, subject_name_enc text,
+  old_due_on date, new_due_on date, refusal_reason text
+)
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  with viewer as (
+    select (select auth.uid()) as me, app.can_run_team(p_team) as runs
+    where app.can_see_team_work(p_team)
+  ),
+  page as (
+    select e.*, v.me, v.runs, coalesce(e.actor_id = v.me or e.subject_id = v.me, false) as own
+    from public.team_task_events as e
+    cross join viewer as v
+    where e.unit_id = p_team
+      and (p_mission is null or e.mission_id = p_mission)
+      and (p_before is null or e.id < p_before)
+      -- Proposta e recusa só para quem conduz e para o autor; antes do limite, para a página continuar cheia.
+      and (v.runs or coalesce(e.actor_id = v.me or e.subject_id = v.me, false) or e.event not in ('task_proposed', 'task_proposal_rejected'))
+    order by e.id desc
+    limit least(greatest(coalesce(p_limit, 30), 1), 101)
+  ),
+  shown as (
+    select p.id, p.created_at, p.mission_id, p.task_id,
+      case when not (p.runs or p.own) and p.event in ('task_refused', 'task_unassigned') then 'task_released' else p.event end as event,
+      case
+        when p.runs or p.own then p.actor_id
+        when p.event in ('task_refused', 'task_unassigned') or p.actor_id = p.subject_id then null
+        else p.actor_id
+      end as actor_id,
+      case when p.runs or p.subject_id = p.me then p.subject_id end as subject_id,
+      p.old_due_on, p.new_due_on,
+      case when p.runs or p.own then p.refusal_reason end as refusal_reason
+    from page as p
+  )
+  select s.id, s.created_at, s.mission_id, s.task_id, s.event,
+    s.actor_id, a.display_name_enc, s.subject_id, t.display_name_enc,
+    s.old_due_on, s.new_due_on, s.refusal_reason
+  from shown as s
+  left join public.profiles as a on a.id = s.actor_id and app.is_active_profile(a.id)
+  left join public.profiles as t on t.id = s.subject_id and app.is_active_profile(t.id)
+  order by s.id desc;
+$$;

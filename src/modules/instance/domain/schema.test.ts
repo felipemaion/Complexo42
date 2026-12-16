@@ -553,6 +553,7 @@ const valid = {
     errors: {
       invalid: "Não deu para fazer: confira os dados e se a tarefa ou a missão ainda está nesse estado. Missão com tarefas em aberto não se conclui.",
       assignee: "a", openTasks: "a", missionClosed: "a", text: "a", due: "a", stale: "a", team: "a",
+      proposalLimit: "Você já tem 5 propostas esperando a coordenação. Aguarde uma resposta para enviar outra.",
       forbidden: "Você não pode fazer isso nesta equipe.",
       failed: "Não deu certo agora. Tente de novo.",
     },

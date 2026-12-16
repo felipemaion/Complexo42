@@ -1076,7 +1076,7 @@ export const instanceConfigSchema = z.strictObject({
     status: z.strictObject({ todo: text, doing: text, delivered: text, approved: text, cancelled: text }),
     missionStatus: z.strictObject({ open: text, completed: text, cancelled: text }),
     done: z.strictObject({ create_mission: text, update_mission: text, complete_mission: text, cancel_mission: text, create_task: text, propose: text, accept_proposal: text, reject_proposal: text, reassign: text, due: text, refuse: text, start: text, deliver: text, approve: text, return: text, cancel: text }),
-    errors: z.strictObject({ invalid: text, assignee: text, openTasks: text, missionClosed: text, text: text, due: text, stale: text, team: text, forbidden: text, failed: text }),
+    errors: z.strictObject({ invalid: text, assignee: text, openTasks: text, missionClosed: text, text: text, due: text, stale: text, team: text, proposalLimit: text, forbidden: text, failed: text }),
   }),
   /** Medalhas na coordenação (#35). `{unit}`, `{seq}`, `{date}` e `{max}` são trocados na tela. */
   badgesAdmin: z.strictObject({

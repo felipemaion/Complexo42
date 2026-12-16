@@ -1624,6 +1624,7 @@ export const instance = parseInstanceConfig({
       due: "Informe um prazo válido.",
       stale: "A tarefa mudou de situação enquanto a tela estava aberta. Recarregue a página e tente de novo.",
       team: "Esta equipe não está mais ativa. Volte às suas tarefas.",
+      proposalLimit: "Você já tem 5 propostas esperando a coordenação. Aguarde uma resposta para enviar outra.",
       forbidden: "Você não pode fazer isso nesta equipe. Recarregue a página; se continuar, fale com quem conduz a equipe.",
       failed: "Não deu certo agora. Tente de novo.",
     },

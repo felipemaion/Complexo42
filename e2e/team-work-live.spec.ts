@@ -1087,4 +1087,9 @@ test("proposta de tarefa: o membro propõe, a líder aceita com responsável e p
   await member.goto(`${teamUrl}/linha-do-tempo`);
   await expect(member.getByText("Proposta recusada").first()).toBeVisible();
   await shot(member, "23-linha-do-tempo");
+  // O colega não fica sabendo quem propôs nem quem teve a proposta recusada.
+  await colleague.goto(`${teamUrl}/linha-do-tempo`);
+  await expect(colleague.getByText("Proposta aceita").first()).toBeVisible();
+  await expect(colleague.getByText("Tarefa proposta")).toHaveCount(0);
+  await expect(colleague.getByText("Proposta recusada")).toHaveCount(0);
 });
