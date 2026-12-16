@@ -1596,6 +1596,8 @@ export const instance = parseInstanceConfig({
       task_proposed: "Tarefa proposta",
       task_proposal_accepted: "Proposta aceita",
       task_proposal_rejected: "Proposta recusada",
+      task_dependency_added: "Passou a esperar outra tarefa",
+      task_dependency_removed: "Deixou de esperar outra tarefa",
     },
     reasons: {
       no_time: "Sem tempo no prazo",
