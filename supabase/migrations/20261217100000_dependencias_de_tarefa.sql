@@ -61,6 +61,8 @@ alter table public.team_task_events add constraint team_task_events_event_check 
   'mission_created', 'mission_owner_changed', 'mission_due_changed', 'mission_completed', 'mission_cancelled',
   'task_created', 'task_assigned', 'task_reassigned', 'task_unassigned', 'task_refused', 'task_due_changed',
   'task_started', 'task_delivered', 'task_returned', 'task_approved', 'task_cancelled',
+  -- Os três da proposta (#717, 20261216710000), repetidos aqui para não apagar a regra dela.
+  'task_proposed', 'task_proposal_accepted', 'task_proposal_rejected',
   'task_dependency_added', 'task_dependency_removed', 'task_approval_required', 'task_approval_not_required'));
 alter table public.team_task_events add constraint team_task_events_related_only_on_dependency
   check ((event in ('task_dependency_added', 'task_dependency_removed')) = (related_task_id is not null));
@@ -222,6 +224,34 @@ begin
   update public.team_tasks set requires_approval = p_requires where id = p_task;
   perform app.log_team_event(task.unit_id, task.mission_id, p_task,
     case when p_requires then 'task_approval_required' else 'task_approval_not_required' end);
+end;
+$$;
+
+-- Mudar o prazo (ADR 0019 §3) recusa, com mensagem clara, um prazo antes do "Começa em" (sem isso, a constraint
+-- `team_tasks_starts_before_due` daria um erro cru). O corpo é o do #717 (20261216710000), que recusa a proposta.
+create or replace function public.set_team_task_due(p_task uuid, p_due date)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  task public.team_tasks;
+begin
+  task := app.lock_team_task(p_task);
+  if not app.can_adjust_task(task) then
+    raise exception 'sem permissão para mudar o prazo' using errcode = 'insufficient_privilege';
+  end if;
+  if p_due is null or task.status in ('proposed', 'approved', 'cancelled') then
+    raise exception 'prazo inválido' using errcode = 'invalid_parameter_value';
+  end if;
+  if p_due < task.starts_on then
+    raise exception 'o prazo não pode vir antes do início' using errcode = 'invalid_parameter_value';
+  end if;
+  if p_due <> task.due_on then
+    update public.team_tasks set due_on = p_due where id = p_task;
+    perform app.log_team_event(task.unit_id, task.mission_id, p_task, 'task_due_changed', task.assignee_id, task.due_on, p_due);
+  end if;
 end;
 $$;
 
