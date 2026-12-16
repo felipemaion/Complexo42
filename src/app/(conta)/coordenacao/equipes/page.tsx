@@ -6,22 +6,23 @@ import { COORDINATION_PATH } from "@/modules/access";
 import { sessionHouseClient } from "@/modules/houses";
 import { ScopeAllLink, scopeForPath, scopeParam } from "@/modules/navigation";
 import { readCoordinationScopes, readSubtreeUnitIds } from "@/modules/navigation/server";
-import { coordinationOverview, readOpenWork } from "@/modules/team-work";
-import { filterTeams, readManagedTeams, readManagerPaths, readTeamSwapQueue } from "@/modules/teams";
+import { coordinationOverview, readDeliveredTasks, readOpenWork } from "@/modules/team-work";
+import { filterTeams, pageOf, readManagedTeams, readManagerPaths, readTeamSwapQueue } from "@/modules/teams";
 import { decryptField } from "@/server/crypto";
 import { requireUserClient } from "@/server/auth/session";
 import { buttonClass, cardClass, fieldClass, noticeClass, PageShell, textLinkClass } from "@/modules/ui";
 import { createTeamAction } from "./actions";
 import { SwapRequests } from "./swap-requests";
-import { TeamList, TeamSearch } from "./team-list";
+import { TeamList, TeamPager, TeamSearch } from "./team-list";
 
 export const metadata: Metadata = { title: instance.teams.title };
 
+const PAGE_SIZE = 30;
 const errorKeys = ["invalid", "forbidden", "not_member", "failed"] as const;
 
 // Equipes da coordenação (#28, #29): achar, abrir e, no fim, criar (#675). Quem não tem papel de monitor ou gestor recebe 404. Conforto, não
 // segurança (R15): `create_team` e as demais funções conferem o escopo no banco.
-export default async function TeamsPage({ searchParams }: Readonly<{ searchParams: Promise<{ erro?: string; ok?: string; troca?: string; "troca-erro"?: string; q?: string; escopo?: string }> }>) {
+export default async function TeamsPage({ searchParams }: Readonly<{ searchParams: Promise<{ erro?: string; ok?: string; troca?: string; "troca-erro"?: string; q?: string; pagina?: string; escopo?: string }> }>) {
   const { user, client: authClient } = await requireUserClient();
   const client = await sessionHouseClient();
   if (!client) notFound();
@@ -46,9 +47,12 @@ export default async function TeamsPage({ searchParams }: Readonly<{ searchParam
   const swapSection = decides && <SwapRequests queue={swapQueue} teams={teams} done={query.troca} error={query["troca-erro"]} escopo={escopo} />;
   const search = typeof query.q === "string" ? query.q.trim().slice(0, 80) : "";
   const shown = filterTeams(teams, search);
-  // Só das equipes que vão aparecer. Falha: a lista segue sem os números.
-  const work = await readOpenWork(client, shown.map((team) => team.id));
-  const rows = coordinationOverview(shown, work?.missions ?? [], work?.tasks ?? [], user.id);
+  // A ordem (quem tem entrega para aprovar primeiro) vale para a lista inteira; os números, só para a página (#677).
+  const delivered = await readDeliveredTasks(client, shown.map((team) => team.id));
+  const paged = pageOf(coordinationOverview(shown, [], delivered ?? [], user.id), query.pagina, PAGE_SIZE);
+  // Falha: a lista segue sem os números.
+  const work = await readOpenWork(client, paged.items.map((team) => team.id));
+  const rows = coordinationOverview(paged.items, work?.missions ?? [], work?.tasks ?? [], user.id);
   const text = instance.teams;
   const error = errorKeys.find((key) => key === query.erro);
   return (
@@ -75,8 +79,9 @@ export default async function TeamsPage({ searchParams }: Readonly<{ searchParam
           <p className="text-lg text-ink-muted">{text.empty}</p>
         ) : (
           <>
-            <TeamSearch query={search} found={rows.length} escopo={escopo} />
+            <TeamSearch query={search} found={shown.length} escopo={escopo} />
             {rows.length > 0 && <TeamList teams={rows} counts={work !== null} />}
+            <TeamPager page={paged.page} pages={paged.pages} query={search} escopo={escopo} />
           </>
         )}
       </section>

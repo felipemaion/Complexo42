@@ -11,6 +11,18 @@ const PENDING = [...OPEN_STATUSES, "delivered"];
 const missionRows = z.array(z.object({ id: z.string(), title: z.string(), unit_id: z.string(), due_on: z.string() }));
 const taskRows = z.array(z.object({ unit_id: z.string(), mission_id: z.string(), status: z.enum(["todo", "doing", "delivered", "approved", "cancelled"]), assignee_id: z.string().nullable() }));
 
+/** As entregas à espera de aprovação de todas as equipes: decidem a ordem da lista antes de cortá-la em páginas (#677). */
+export async function readDeliveredTasks(client: HouseClient, teamIds: readonly string[]) {
+  const read = await Promise.all(
+    chunks([...new Set(teamIds)]).map((ids) =>
+      readAllPages((from, to) => range(client.from("team_tasks").select("unit_id,status,assignee_id").in("unit_id", ids).eq("status", "delivered").order("id", { ascending: true }), from, to)),
+    ),
+  );
+  if (read.some((batch) => batch.error)) return null;
+  const rows = taskRows.element.omit({ mission_id: true }).array().safeParse(read.flatMap((batch) => batch.data ?? []));
+  return rows.success ? rows.data.map((t) => ({ teamId: t.unit_id, status: t.status, assigneeId: t.assignee_id })) : null;
+}
+
 export async function readOpenWork(client: HouseClient, teamIds: readonly string[]) {
   const unique = [...new Set(teamIds)];
   // Os ids vão no endereço da consulta: em lotes, ele não estoura com a árvore inteira da Nacional. Cada lote, por

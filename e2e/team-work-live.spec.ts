@@ -914,7 +914,7 @@ test("lista de equipes paginada: 30 por página, a que tem entrega para aprovar 
   await expect(page.getByText(`Equipes encontradas: 32`)).toBeVisible();
   const pager = page.getByRole("navigation", { name: "Páginas de equipes" });
   await expect(pager).toContainText("Página 1 de 2");
-  await expectAccessible(page, "paginas: equipes 1");
+  await expectAccessible(page, "escopo: equipes paginadas");
   await pager.getByRole("link", { name: "Próxima" }).click();
   await expect(page).toHaveURL(`${baseURL}/coordenacao/equipes?q=${stamp}&pagina=2`);
   await expect(items).toHaveCount(2);

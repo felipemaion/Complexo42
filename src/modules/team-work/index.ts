@@ -8,7 +8,7 @@ export { missionOwners, ownerName } from "./domain/owners";
 export { workErrors, type WorkError } from "./domain/refusal";
 export { formToReopen, parseWorkForm, type WorkAction, type WorkCall } from "./domain/work-forms";
 export { coordinationOverview, type CoordinatedTeam, type TeamOverview } from "./domain/overview";
-export { readOpenWork } from "./server/overview";
+export { readDeliveredTasks, readOpenWork } from "./server/overview";
 export { missionsAcrossTeams, type MissionRow, type OpenMission } from "./domain/missions-overview";
 export { readMyTasks, type MyTask } from "./server/my-tasks";
 export { readMyTeams, readTeamWork, runWorkCall, type Mission, type Person, type TeamTask, type TeamWork } from "./server/team-work";
