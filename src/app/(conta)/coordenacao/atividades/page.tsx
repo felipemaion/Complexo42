@@ -3,7 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { instance } from "@config/instance";
 import { COORDINATION_PATH } from "@/modules/access";
-import { activityDescriptionMaxLength, activityTitleMaxLength, readActivityStaff, readActivityTargets, readHousePeople, readManagedActivities, type ActivityTarget } from "@/modules/activities";
+import { activityDescriptionMaxLength, activityTitleMaxLength, readActivityBadges, readActivityStaff, readActivityTargets, readHousePeople, readManagedActivities, type ActivityTarget } from "@/modules/activities";
 import { sessionHouseClient } from "@/modules/houses";
 import { decryptField } from "@/server/crypto";
 import { activityPath } from "@/server/auth/routes";
@@ -33,6 +33,7 @@ export default async function ActivitiesPage({ searchParams }: Readonly<{ search
   // A guarda vem antes da lista, que é cara (#639). Sem conseguir conferir, não roda.
   if (staff === false) notFound();
   const [targets, activities] = staff === null ? [null, null] : await Promise.all([readActivityTargets(client), readManagedActivities(client)]);
+  const badges = targets?.length ? await readActivityBadges(client) : [];
   const houses = await Promise.all(
     (targets ?? [])
       .filter((target) => target.house !== null)
@@ -124,6 +125,23 @@ export default async function ActivitiesPage({ searchParams }: Readonly<{ search
             <Field label={text.dueLabel}>
               <input type="date" name="prazo" required className={inputClass} />
             </Field>
+            {badges.length > 0 && (
+              <div className="flex flex-col gap-1">
+                <Field label={text.badgeLabel}>
+                  <select name="medalha" defaultValue="" className={inputClass} aria-describedby="badge-hint">
+                    <option value="">{text.badgeNone}</option>
+                    {badges.map((badge) => (
+                      <option key={badge.id} value={badge.id}>
+                        {badge.name}
+                      </option>
+                    ))}
+                  </select>
+                </Field>
+                <p id="badge-hint" className="text-base text-ink-muted">
+                  {text.badgeHint}
+                </p>
+              </div>
+            )}
             <SubmitButton className={buttonClass("primary", "lg")} pendingLabel={text.saving}>
               {text.publish}
             </SubmitButton>

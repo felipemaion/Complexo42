@@ -14,6 +14,7 @@ export {
   type ResponseStatus,
 } from "./domain/activities";
 export {
+  readActivityBadges,
   readActivityQueue,
   readActivityStaff,
   readActivityTargets,

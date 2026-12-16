@@ -17,6 +17,7 @@ vi.mock("@/modules/activities", () => ({
   activityRefusalReasons: [],
   activitySteps: () => [],
   isNationalPending: () => false,
+  readActivityBadges: async () => [],
   readActivityStaff: reads.staff,
   readActivityTargets: reads.targets,
   readManagedActivities: reads.managed,

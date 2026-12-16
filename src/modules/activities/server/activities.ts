@@ -47,6 +47,11 @@ export async function readTeamMemberActivities(client: HouseClient, teamId: stri
   return rows?.map((r) => ({ personId: r.profile_id, activityId: r.activity_id, title: r.title, dueOn: r.due_on, origin: r.origin, house: r.house_key, response: r.response_status })) ?? null;
 }
 
+/** As medalhas que quem publica já pode conceder (#704). Falha: lista vazia, para publicar sem medalha continuar possível. */
+export async function readActivityBadges(client: HouseClient): Promise<{ id: string; name: string }[]> {
+  return (await read(client, "activity_badge_options", {}, z.object({ id: z.string(), name: z.string() }))) ?? [];
+}
+
 /** Publica ou aprova em algum lugar? A mesma guarda das leituras caras no banco (#639). Nulo se não deu para saber. */
 export async function readActivityStaff(client: HouseClient): Promise<boolean | null> {
   const { data, error } = await client.rpc("activity_staff", {});

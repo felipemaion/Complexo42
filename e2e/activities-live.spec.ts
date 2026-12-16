@@ -372,3 +372,44 @@ test("o coordenador da equipe vê as atividades dos membros e de qual casa viera
   expect(response!.status()).toBe(404);
   await closeActivity(houseTitle);
 });
+
+test("a atividade com medalha concede a medalha na aprovação (#704)", async ({ browser }) => {
+  test.setTimeout(240_000);
+  const stamp = randomBytes(3).toString("hex");
+  const national = await createPerson("medalha.nacional", undefined, `Ivo Fictício ${stamp}`);
+  await makeManager(national.id, "br");
+  const memberName = `Eva Fictícia ${stamp}`;
+  const member = await createPerson("medalha.membro", UNIT_PATH, memberName);
+  // O banco só concede a quem completou o perfil.
+  await admin(`/rest/v1/profiles?id=eq.${member.id}`, { method: "PATCH", body: JSON.stringify({ profile_completed_at: new Date().toISOString() }) });
+  const badgeName = `Presença ${stamp}`;
+  const badge = await admin("/rest/v1/badges", {
+    method: "POST",
+    headers: { Prefer: "return=minimal" },
+    body: JSON.stringify({ scope_unit_id: await unitId("br"), name: badgeName, rule_type: "manual" }),
+  });
+  expect(badge.status).toBe(201);
+  const title = `Participar do encontro ${stamp}`;
+
+  const nat = await newPage(browser, national.email);
+  await nat.goto("/coordenacao/atividades");
+  await nat.getByLabel("Medalha ao cumprir (opcional)").selectOption({ label: badgeName });
+  await check(nat, "40-publicar-com-medalha");
+  await publish(nat, /Todas as pessoas do país/, title);
+
+  const eva = await newPage(browser, member.email);
+  await eva.goto("/tarefas");
+  const card = eva.getByTestId("my-activity").filter({ hasText: title });
+  await card.getByRole("button", { name: `Iniciar: ${title}` }).click();
+  await expect(eva.getByRole("status")).toHaveText("Atividade iniciada.");
+  await card.getByRole("button", { name: `Entregar: ${title}` }).click();
+  await expect(eva.getByRole("status")).toHaveText("Entrega enviada. Falta a aprovação.");
+
+  await nat.reload();
+  await nat.getByRole("link", { name: `Abrir: ${title}` }).click();
+  await nat.getByRole("button", { name: `Aprovar: ${memberName}` }).click();
+  await expect(nat.getByRole("status")).toHaveText("Entrega aprovada.");
+
+  const awarded = await (await admin(`/rest/v1/profile_badges?profile_id=eq.${member.id}&select=badge:badges(name)`)).json();
+  expect(awarded).toEqual([{ badge: { name: badgeName } }]);
+});

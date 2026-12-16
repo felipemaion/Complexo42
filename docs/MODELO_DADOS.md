@@ -995,7 +995,8 @@ Escrita só por funções; quem vê, cria, atribui, recusa, entrega e aprova est
 Atividade é a tarefa da Nacional, do estado, da região ou da casa; não é a tarefa de equipe nem a missão do catálogo.
 `activities`: `id`, `unit_id` (alvo: raiz, estado, região ou a unidade do líder de casa), `house_key` null (só na da casa),
 `assignee_id` null (atividade para uma pessoa só), `title` (3 a 120), `description` null (≤ 500), `due_on`, `status`
-(`open`, `closed`, `cancelled`), `created_by`, `created_at`, `closed_at`.
+(`open`, `closed`, `cancelled`), `created_by`, `created_at`, `closed_at`, `badge_id` null (medalha que a aprovação concede,
+`20261216730000`).
 `activity_responses`: (`activity_id`, `profile_id`), `status` (`doing`, `delivered`, `approved`, `refused`),
 `refusal_reason` null (lista fechada), `delivered_at`, `approved_by`, `approved_at`, `updated_at`. Sem linha = a fazer.
 `activity_events`: `id`, `activity_id`, `unit_id`, `event`, `actor_id` e `subject_id` (uuid soltos), `old_due_on`,
