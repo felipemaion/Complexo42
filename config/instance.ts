@@ -1283,6 +1283,7 @@ export const instance = parseInstanceConfig({
     searchEmpty: "Nenhuma equipe encontrada.",
     searchCount: "Equipes encontradas: {count}",
     pagerLabel: "Páginas de equipes",
+    pagerTopLabel: "Páginas de equipes, no topo",
     pagePrevious: "Anterior",
     pageNext: "Próxima",
     pageStatus: "Página {page} de {pages}",

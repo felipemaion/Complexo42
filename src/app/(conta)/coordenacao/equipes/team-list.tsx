@@ -94,11 +94,11 @@ export function TeamList({ teams, counts }: Readonly<{ teams: readonly TeamOverv
 }
 
 /** Anterior e próxima, guardando a busca e o recorte. Uma página só não mostra nada. */
-export function TeamPager({ page, pages, query, escopo }: Readonly<{ page: number; pages: number; query: string; escopo: string | null }>) {
+export function TeamPager({ label, page, pages, query, escopo }: Readonly<{ label: string; page: number; pages: number; query: string; escopo: string | null }>) {
   if (pages < 2) return null;
   const href = (to: number) => scopedHref(TEAMS_PATH, escopo, { ...(query && { q: query }), ...(to > 1 && { pagina: String(to) }) });
   return (
-    <nav aria-label={text.pagerLabel} className="flex flex-wrap items-center gap-3">
+    <nav aria-label={label} className="flex flex-wrap items-center gap-3">
       {page > 1 && (
         <Link href={href(page - 1)} className={buttonClass("secondary", "md")}>
           {text.pagePrevious}

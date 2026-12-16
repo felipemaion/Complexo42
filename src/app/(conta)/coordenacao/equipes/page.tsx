@@ -17,7 +17,7 @@ import { TeamList, TeamPager, TeamSearch } from "./team-list";
 
 export const metadata: Metadata = { title: instance.teams.title };
 
-const PAGE_SIZE = 30;
+const PAGE_SIZE = 20;
 const errorKeys = ["invalid", "forbidden", "not_member", "failed"] as const;
 
 // Equipes da coordenação (#28, #29): achar, abrir e, no fim, criar (#675). Quem não tem papel de monitor ou gestor recebe 404. Conforto, não
@@ -80,8 +80,9 @@ export default async function TeamsPage({ searchParams }: Readonly<{ searchParam
         ) : (
           <>
             <TeamSearch query={search} found={shown.length} escopo={escopo} />
+            <TeamPager label={text.pagerTopLabel} page={paged.page} pages={paged.pages} query={search} escopo={escopo} />
             {rows.length > 0 && <TeamList teams={rows} counts={work !== null} />}
-            <TeamPager page={paged.page} pages={paged.pages} query={search} escopo={escopo} />
+            <TeamPager label={text.pagerLabel} page={paged.page} pages={paged.pages} query={search} escopo={escopo} />
           </>
         )}
       </section>

@@ -1122,6 +1122,7 @@ export const instanceConfigSchema = z.strictObject({
     searchClear: text,
     searchEmpty: text,
     pagerLabel: text,
+    pagerTopLabel: text,
     pagePrevious: text,
     pageNext: text,
     pageStatus: text,
