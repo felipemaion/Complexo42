@@ -1,7 +1,7 @@
 // Mensagens no servidor (ADR 0023): o texto só vai ao banco cifrado com o AAD do id da própria mensagem, o termo da
 // busca nunca vai ao banco, e nada disso vai para log.
 import { describe, expect, it, vi } from "vitest";
-import { findRecipients, readConversation, readInbox, sendMessage, type MessagesClient } from "./messages";
+import { findRecipients, readConversationPulse, readInboxPulse, readConversation, readInbox, sendMessage, type MessagesClient } from "./messages";
 
 const ME = "0b6f2d4e-3c1a-4f8e-9d2b-7a5c6e1f0a93";
 const PEER = "7d1c0a2b-9e8f-4a6b-8c5d-3e2f1a0b9c8d";
@@ -97,9 +97,36 @@ describe("buscar para quem escrever", () => {
     expect(db.rpc).toHaveBeenCalledWith("message_recipients", { p_issued_at: issued, p_signature: `assinado(message_recipients|${ME}|${issued})` });
     expect(JSON.stringify(db.rpc.mock.calls)).not.toContain("joao");
   });
+  it("o nome que não abre fica de fora, e o log diz o perfil e o motivo, sem nome", async () => {
+    const d = deps();
+    const rows = [...names, ["p-corrompido", "lixo", "casa"], ["p-vazio", null, "casa"]];
+    const result = await findRecipients(client({ message_recipients: { data: rows, error: null } }), ME, "joana", d);
+    expect(result.ok && result.people.map((person) => person.id)).toEqual([PEER]);
+    expect(d.log.warn).toHaveBeenCalledWith("message_recipient_skipped", { profile: "p-corrompido", reason: "unreadable" });
+    expect(d.log.warn).toHaveBeenCalledWith("message_recipient_skipped", { profile: "p-vazio", reason: "missing" });
+    expect(JSON.stringify(d.log.warn.mock.calls)).not.toContain("Joana");
+  });
   it("no máximo 20, avisando que há mais", async () => {
     const many = Array.from({ length: 25 }, (_, i) => [`p${i}`, `enc:p${i}:Joana ${String(i).padStart(2, "0")}`, "casa"]);
     const result = await findRecipients(client({ message_recipients: { data: many, error: null } }), ME, "joana", deps());
     expect(result.ok && [result.people.length, result.truncated]).toEqual([20, true]);
+  });
+});
+
+describe("consulta leve para atualizar a tela", () => {
+  it("conversa: só ids e estados, sem pedir nem decifrar texto", async () => {
+    const d = deps();
+    const rows = [{ id: "m1", sender_id: PEER, created_at: AT, read_at: null, erased_at: null }];
+    const pulse = await readConversationPulse(client({}, rows), ME, CONVERSATION, d);
+    expect(pulse).toEqual({ version: "m1:00", incoming: AT });
+    expect(d.decrypt).not.toHaveBeenCalled();
+  });
+  it("caixa: sem decifrar; na falha, nulo (a tela fica como está)", async () => {
+    const d = deps();
+    const failed = client({ inbox: { data: null, error: { code: "XX000" } } });
+    expect(await readInboxPulse(failed, d)).toBeNull();
+    const empty = client({ inbox: { data: [], error: null } });
+    expect(await readInboxPulse(empty, d)).toEqual({ version: "", incoming: "" });
+    expect(d.decrypt).not.toHaveBeenCalled();
   });
 });

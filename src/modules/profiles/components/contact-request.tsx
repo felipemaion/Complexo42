@@ -119,9 +119,9 @@ export function ReceivedContactRequests({ requests, outcome, decideAction, revok
                   <li key={request.id} className="flex flex-col gap-3 border-t border-line pt-4 first:border-t-0 first:pt-0" data-request-status="pending">
                     <form action={decideAction} className="flex flex-col gap-3">
                       <input type="hidden" name="pedido" value={request.id} />
-                      <p className="text-lg font-semibold">{text.pendingLine.replace("{name}", who)}</p>
+                      <p className="text-lg font-semibold">{text.pendingLine.replace("{name}", () => who)}</p>
                       <fieldset className="flex flex-col gap-2">
-                        <legend className="mb-1 text-lg">{text.kindsLegend.replace("{name}", who)}</legend>
+                        <legend className="mb-1 text-lg">{text.kindsLegend.replace("{name}", () => who)}</legend>
                         {contactKinds.map((kind) => (
                           <label key={kind} className="flex min-h-11 items-center gap-3 text-lg">
                             <input type="checkbox" name="tipo" value={kind} className="size-6 accent-primary" />
@@ -155,7 +155,7 @@ export function ReceivedContactRequests({ requests, outcome, decideAction, revok
                     <li key={request.id} data-request-status="granted">
                       <form action={revokeAction} className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                         <input type="hidden" name="pedido" value={request.id} />
-                        <p className="text-lg">{text.grantedLine.replace("{name}", who).replace("{kinds}", describeKinds(request.kinds, text.kinds, text.and))}</p>
+                        <p className="text-lg">{text.grantedLine.replace("{name}", () => who).replace("{kinds}", describeKinds(request.kinds, text.kinds, text.and))}</p>
                         <button type="submit" className={buttonClass("danger", "md")}>
                           {text.revokeButton}
                         </button>

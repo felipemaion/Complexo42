@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { readPoll, useVisiblePolling } from "@/modules/ui";
 import { isScopeScreenPath } from "../domain/coordination-screens";
 import { pageTrail } from "../domain/parent-path";
 import { activeTab, type Tab, type TabKey } from "../domain/tabs";
@@ -16,7 +17,10 @@ type Props = {
     readonly count: number;
     readonly one: string;
     readonly many: string;
-    readonly load: () => Promise<number>;
+    /** De onde vem o número de agora (`{ count }`). */
+    readonly url: string;
+    /** O que o leitor de tela ouve quando o número sobe sozinho. */
+    readonly arrived: string;
   };
 };
 
@@ -28,7 +32,9 @@ const tabClass = "inline-flex min-h-11 items-center border-b-[3px] px-1.5 pt-2 p
  */
 export function AccountNav({ tabs, labels, counter }: Props) {
   const pathname = usePathname();
-  const count = useTabCount(counter, pathname);
+  const { count, grew } = useTabCount(counter, pathname);
+  // Na conversa aberta quem avisa é ela: aqui seria o mesmo aviso duas vezes.
+  const isConversation = /^\/mensagens\/[0-9a-f-]{36}$/.test(pathname);
   const current = activeTab(pathname);
   return (
     <nav aria-label={labels.nav} className="order-last -mb-3 basis-full">
@@ -59,38 +65,61 @@ export function AccountNav({ tabs, labels, counter }: Props) {
           );
         })}
       </ul>
+      {counter && (
+        <p aria-live="polite" className="sr-only" data-testid="tab-notice">
+          {grew && !isConversation ? `${counter.arrived} ${count} ${count === 1 ? counter.one : counter.many}.` : ""}
+        </p>
+      )}
     </nav>
   );
 }
 
 /**
- * O número acompanha a navegação (ADR 0023: sem tempo real nem consulta periódica). A moldura não é refeita ao trocar de
- * página, então quem refaz a conta é a aba: uma leitura por troca, e a do carregamento vem pronta do servidor.
+ * O número acompanha a navegação e, com a aba visível, é consultado a cada 30 s (ADR 0023). A moldura não é refeita ao
+ * trocar de página, então quem refaz a conta é a aba; a do carregamento vem pronta do servidor.
+ *
+ * Cada leitura fica marcada com a moldura de quando saiu: ela anda ao lado das ações, e a que saiu antes de "marcar como
+ * lida" não pode valer sobre a moldura refeita depois, que já traz o número novo.
  */
-function useTabCount(counter: Props["counter"], pathname: string): number {
-  const [loaded, setLoaded] = useState<number | null>(null);
+function useTabCount(counter: Props["counter"], pathname: string): { count: number; grew: boolean } {
+  const [loaded, setLoaded] = useState<{ frame: Props["counter"]; value: number } | null>(null);
+  const [grew, setGrew] = useState(false);
   const first = useRef(true);
-  const load = counter?.load;
+  const url = counter?.url;
+  const frame = useRef(counter);
+  useEffect(() => {
+    frame.current = counter;
+  }, [counter]);
+  const load = useCallback(async () => {
+    const asked = frame.current;
+    const value = url ? ((await readPoll(url)) as { count: number } | null)?.count : undefined;
+    return value === undefined ? null : { frame: asked, value };
+  }, [url]);
   useEffect(() => {
     if (first.current) {
       first.current = false;
       return;
     }
     let current = true;
-    void load?.().then((value) => {
-      if (current) setLoaded(value);
+    void load().then((read) => {
+      if (current && read) setLoaded(read);
     });
     return () => {
       current = false;
     };
   }, [pathname, load]);
-  // A moldura refeita (depois de uma ação) traz um número novo: ele vale mais que o último lido aqui.
-  const [seen, setSeen] = useState(counter?.count);
-  if (seen !== counter?.count) {
-    setSeen(counter?.count);
-    setLoaded(null);
-  }
-  return loaded ?? counter?.count ?? 0;
+  const count = loaded && loaded.frame === counter ? loaded.value : (counter?.count ?? 0);
+  useVisiblePolling(
+    url
+      ? async () => {
+          const read = await load();
+          if (!read) return;
+          setGrew(read.value > count);
+          setLoaded(read);
+        }
+      : undefined,
+  );
+  return { count, grew };
 }
 
 type TrailProps = {
@@ -99,7 +128,7 @@ type TrailProps = {
   readonly pageLabels: Readonly<Record<string, string>>;
   /**
    * Quem tem um escopo só entra direto na tela dele: ali a trilha "Coordenação" voltaria à mesma tela, então some
-   * (o mesmo critério do "Trocar de coordenação"). Nas páginas de comando ela fica e leva de volta à tela.
+   * (quem tem mais de uma troca pelo submenu, #660). Nas páginas de comando ela fica e leva de volta à tela.
    */
   readonly hideOnScopeScreens?: boolean;
   readonly className?: string;

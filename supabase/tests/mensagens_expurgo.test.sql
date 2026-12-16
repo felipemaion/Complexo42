@@ -2,8 +2,6 @@
 -- transação.
 begin;
 create extension if not exists pgtap with schema extensions;
--- A trava do banco (mensagens_desligadas.test.sql) é ligada só nesta transação.
-create or replace function app.messages_enabled() returns boolean language sql stable set search_path = '' as 'select true';
 
 select plan(13);
 
@@ -82,7 +80,7 @@ select app.purge_expired_messages();
 select is((select status from public.message_reports), 'open', 'o expurgo não leva a denúncia aberta');
 select is((select body_enc from public.message_retained), pg_temp.body('m1'), 'nem o texto guardado');
 select pg_temp.act_as('dani');
-select is((select body_enc from public.open_reported_conversation((select id from report), 'harassment')), pg_temp.body('m1'),
+select is((select public.open_reported_conversation((select id from report), 'harassment') -> 'messages' -> 0 ->> 2), pg_temp.body('m1'),
   'a coordenação nacional ainda abre com o texto');
 select public.resolve_message_report((select id from report), 'action_taken');
 reset role;

@@ -8,6 +8,7 @@ import { z } from "zod";
 export const roleKeys = ["member", "monitor", "manager", "spokesperson", "tech_admin"] as const;
 
 const text = z.string().trim().min(1);
+const plural = z.strictObject({ one: text, many: text });
 const hexColor = z.string().regex(/^#[0-9a-fA-F]{6}$/, "cor no formato #RRGGBB");
 const httpsUrl = z.url({ protocol: /^https$/ });
 const slug = z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, "id em minúsculas, números e hífens");
@@ -526,6 +527,14 @@ export const instanceConfigSchema = z.strictObject({
     read: text,
     olderMessages: text,
     fieldCount: text,
+    review: z.strictObject({
+      menuLink: text, title: text, intro: text, empty: text, loadError: text, aboutMessage: text, aboutConversation: text,
+      reporter: text, reported: text, review: text, backToQueue: text, openReasonLabel: text, openReasonChoose: text, openHint: text,
+      open: text, opening: text, reportedMessage: text, noText: text, resolveTitle: text, resolveHint: text,
+      outcomes: z.strictObject({ action_taken: text, dismissed: text }),
+      resolved: text,
+      errors: z.strictObject({ reason: text, unavailable: text, failed: text }),
+    }),
     fieldLabel: text,
     fieldHint: text,
     send: text,
@@ -537,6 +546,7 @@ export const instanceConfigSchema = z.strictObject({
     searchButton: text,
     searching: text,
     searchShort: text,
+    newMessageNotice: text,
     searchEmpty: text,
     searchMore: text,
     writeTo: text,
@@ -945,6 +955,14 @@ export const instanceConfigSchema = z.strictObject({
   teamWork: z.strictObject({
     title: text,
     mineEmpty: text,
+    tabsLabel: text,
+    tabMine: text,
+    tabRun: text,
+    forMe: text,
+    forMeMission: text,
+    forMeNoMission: text,
+    runSummary: text,
+    runToApprove: text,
     teamsTitle: text,
     teamsEmpty: text,
     /** Resumo do Início (#540): `{count}` é trocado na tela. */
@@ -957,6 +975,10 @@ export const instanceConfigSchema = z.strictObject({
     missionsTitle: text,
     missionsEmpty: text,
     tasksEmpty: text,
+    firstTaskHint: text,
+    newTaskIn: text,
+    sectionsLabel: text,
+    peopleNav: text,
     unassignedTitle: text,
     unassignedHint: text,
     newMission: text,
@@ -1088,6 +1110,17 @@ export const instanceConfigSchema = z.strictObject({
     listTitle: text,
     empty: text,
     parentsEmpty: text,
+    searchLabel: text,
+    searchButton: text,
+    searchClear: text,
+    searchEmpty: text,
+    searchCount: text,
+    colTeam: text,
+    colUnit: text,
+    colMissions: text,
+    colPending: text,
+    colApprove: text,
+    workLink: text,
     openLink: text,
     inUnit: text,
     detail: z.strictObject({
@@ -1131,12 +1164,20 @@ export const instanceConfigSchema = z.strictObject({
    * `{count}`, `{lines}`, `{date}`, `{city}`, `{state}` e `{name}` são trocados na tela.
    */
   coordination: z.strictObject({
+    pending: z.strictObject({
+      title: text,
+      none: text,
+      error: text,
+      queues: z.strictObject({ waitlist: plural, reports: plural, deliveries: plural, academy: plural, swaps: plural, skills: plural }),
+    }),
+    missions: z.strictObject({ menuLink: text, title: text, intro: text, all: text, onlyToApprove: text, empty: text, emptyFiltered: text, due: text, tasks: text, toApprove: text, showing: text, fromTasks: text }),
     title: text,
     intro: text,
     backLink: text,
     homeBackLink: text,
     pickerIntro: text,
-    switchLink: text,
+    commandGroups: z.strictObject({ people: text, teams: text, communication: text, admin: text }),
+    scopeNav: z.strictObject({ label: text, showingAll: text }),
     scopes: z.strictObject({
       national: text,
       state: text,
@@ -1336,6 +1377,7 @@ export const instanceConfigSchema = z.strictObject({
     /** Regiões do estado (#528): criar região e nomear o coordenador (resposta neutra para o e-mail de outra pessoa). */
     regions: z.strictObject({
       menuLink: text,
+      menuLinkNational: text,
       title: text,
       intro: text,
       noStates: text,

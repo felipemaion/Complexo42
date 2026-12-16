@@ -8,6 +8,7 @@ import { instance } from "@config/instance";
 import { normalizedNameHas, normalizePersonName } from "@/modules/skills";
 import { decryptField, encryptField, signQuestionnaireMessage, type FieldContext } from "@/server/crypto";
 import { log as appLog, type Logger } from "@/server/log";
+import { conversationPulse, inboxPulse, type Pulse } from "../domain/pulse";
 import { daysUntilErase, maxRecipients, messageError, type MessageError, type ReportReason } from "../domain/message";
 
 type DbError = { code?: string; message?: string; details?: string };
@@ -24,7 +25,7 @@ export type MessagesClient = {
   rpc(name: string, args?: Record<string, unknown>): Result;
 };
 
-type Deps = {
+export type Deps = {
   encrypt: (text: string, context: FieldContext) => Promise<string>;
   decrypt: (value: string, context: FieldContext) => Promise<string>;
   sign: (message: string) => string;
@@ -32,7 +33,7 @@ type Deps = {
   now: () => Date;
   newId: () => string;
 };
-const defaultDeps: Deps = {
+export const defaultDeps: Deps = {
   encrypt: encryptField,
   decrypt: decryptField,
   sign: signQuestionnaireMessage,
@@ -44,7 +45,7 @@ const defaultDeps: Deps = {
 export type Failure = { status: "error" } & MessageError;
 export type Outcome = { status: "done" } | Failure;
 
-const errorCode = (error: DbError) => error.code?.slice(0, 16) ?? "unknown";
+export const errorCode = (error: DbError) => error.code?.slice(0, 16) ?? "unknown";
 
 function failure(event: string, error: DbError, log: Logger): Failure {
   const parsed = messageError(error);
@@ -62,9 +63,9 @@ async function open(value: string | null, context: FieldContext, deps: Deps): Pr
     return null;
   }
 }
-const openName = (value: string | null, id: string | null, deps: Deps) =>
+export const openName = (value: string | null, id: string | null, deps: Deps) =>
   id === null ? Promise.resolve(null) : open(value, { table: "profiles", column: "display_name_enc", rowId: id }, deps);
-const openBody = (value: string | null, id: string, deps: Deps) => open(value, { table: "messages", column: "body_enc", rowId: id }, deps);
+export const openBody = (value: string | null, id: string, deps: Deps) => open(value, { table: "messages", column: "body_enc", rowId: id }, deps);
 
 const timestamp = z.string();
 
@@ -263,7 +264,8 @@ export async function findRecipients(client: MessagesClient, userId: string, ter
     await Promise.all(
       rows.slice(from, from + decryptBatch).map(async ([id, encrypted, house]) => {
         const name = await openName(encrypted, id, deps);
-        if (name === null) return;
+        // Some da busca: o log diz de quem e por quê, nunca o nome (R11).
+        if (name === null) return deps.log.warn("message_recipient_skipped", { profile: id, reason: encrypted === null ? "missing" : "unreadable" });
         const key = normalizePersonName(name);
         if (normalizedNameHas(key, words)) found.push({ id, name, house, key });
       }),
@@ -277,6 +279,34 @@ export async function findRecipients(client: MessagesClient, userId: string, ter
 async function call(client: MessagesClient, name: string, args: Record<string, unknown>, deps: Deps): Promise<Outcome> {
   const { error } = await client.rpc(name, args);
   return error ? failure("message_action_failed", error, deps.log) : { status: "done" };
+}
+
+/** Consulta periódica: só ids e estados, com o mesmo acesso (RLS). Nada de texto nem decifragem. Nulo na falha. */
+export async function readConversationPulse(client: MessagesClient, userId: string, conversationId: string, deps: Deps = defaultDeps): Promise<Pulse | null> {
+  const { data, error } = await client
+    .from("messages")
+    .select("id, sender_id, created_at, read_at, erased_at")
+    .eq("conversation_id", conversationId)
+    .order("created_at", { ascending: false })
+    .limit(conversationPage);
+  const rows = messageRows.element.omit({ body_enc: true }).array().safeParse(data);
+  if (error || !rows.success) {
+    deps.log.error("message_pulse_failed", { reason: error ? errorCode(error) : "shape" });
+    return null;
+  }
+  return conversationPulse(rows.data.map((row) => ({ id: row.id, fromMe: row.sender_id === userId, at: row.created_at, read: row.read_at !== null, erased: row.erased_at !== null })));
+}
+
+export async function readInboxPulse(client: MessagesClient, deps: Deps = defaultDeps): Promise<Pulse | null> {
+  const { data, error } = await client.rpc("inbox", { p_before: null, p_before_id: null, p_limit: inboxPage });
+  const rows = inboxRows.safeParse(data);
+  if (error || !rows.success) {
+    deps.log.error("message_pulse_failed", { reason: error ? errorCode(error) : "shape" });
+    return null;
+  }
+  return inboxPulse(
+    rows.data.map((row) => ({ conversationId: row.conversation_id, fromMe: row.from_me, at: row.created_at, read: row.read_at !== null, erased: row.body_enc === null, unread: row.unread })),
+  );
 }
 
 export const markConversationRead = (client: MessagesClient, conversation: string, until: string, deps: Deps = defaultDeps) =>

@@ -4,10 +4,12 @@ import { notFound } from "next/navigation";
 import { z } from "zod";
 import { instance } from "@config/instance";
 import { Composer } from "@/modules/messages/components/composer";
+import { LiveRefresh } from "@/modules/messages/components/live-refresh";
 import { MarkRead, ScrollToNewest } from "@/modules/messages/components/mark-read";
 import { Outcome, type OutcomeQuery } from "@/modules/messages/components/notices";
 import { ReasonField } from "@/modules/messages/components/reason-field";
 import { messageTime } from "@/modules/messages/domain/format";
+import { conversationPulse } from "@/modules/messages/domain/pulse";
 import { readConversation, type MessagesClient, type Peer, type ShownMessage } from "@/modules/messages/server/messages";
 import { buttonClass, cardClass, CloseDetailsButton, ConfirmDetails, PageShell, SubmitButton, textLinkClass } from "@/modules/ui";
 import { personPath } from "@/server/auth/routes";
@@ -111,7 +113,7 @@ function ConversationOptions({ conversation, peer }: Readonly<{ conversation: st
         {peer && !peer.blocked && (
           <form action={blockAction} className="flex flex-col gap-2 border-t border-line pt-3">
             <Ids conversation={conversation} peer={peer.id} />
-            <p className="font-semibold break-words">{t.blockTitle.replace("{name}", peer.name ?? t.unnamed)}</p>
+            <p className="font-semibold break-words">{t.blockTitle.replace("{name}", () => peer.name ?? t.unnamed)}</p>
             <p className="text-base">{t.blockHint}</p>
             <SubmitButton className={`${buttonClass("secondary")} self-start`} pendingLabel={t.working}>
               {t.block}
@@ -208,14 +210,15 @@ export default async function ConversationPage({
         </ul>
       )}
       {/* Conversa longa abre nas mensagens novas; com um aviso no topo, ou nas anteriores, fica onde está. */}
-      {messages.length > 4 && !before && !query.ok && !query.erro && <ScrollToNewest />}
+      {!before && !query.ok && !query.erro && <ScrollToNewest when={messages.length > 4} />}
       {unread.length > 0 && newest && <MarkRead conversation={conversation.id} until={newest.at} action={markReadAction} />}
-      {/* A chave é a última mensagem MINHA: o campo recomeça vazio depois de enviar, e uma que chega não apaga o rascunho. */}
+      {/* Nas anteriores a tela não se atualiza: ela mostra um trecho fixo. */}
+      {!before && <LiveRefresh shown={conversationPulse(messages)} url={`/mensagens/pulso?de=${conversation.id}`} announce={t.newMessageNotice} />}
       {peer &&
         (peer.blocked ? (
           <Blocked conversation={conversation.id} peer={peer} />
         ) : (
-          <Composer key={messages.findLast((message) => message.fromMe)?.id ?? "vazio"} to={peer.id} text={t} action={sendMessageAction} />
+          <Composer to={peer.id} conversation={conversation.id} text={t} action={sendMessageAction} />
         ))}
     </PageShell>
   );

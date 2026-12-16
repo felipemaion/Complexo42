@@ -589,9 +589,8 @@ export const instance = parseInstanceConfig({
   },
   // Mensagens diretas (ADR 0023). O prazo também está no banco (`app.message_retention_days()`): mudar pede migration.
   messages: {
-    // Desligadas até a parte 3 do ADR 0023 (denúncia, coordenação e termo). O banco tem a trava própria
-    // (`app.messages_enabled()`): as duas ligam juntas.
-    enabled: false,
+    // O banco tem a trava própria (`app.messages_enabled()`): as duas ligam e desligam juntas.
+    enabled: true,
     retentionDays: 180,
     title: "Mensagens",
     newTitle: "Nova mensagem",
@@ -618,6 +617,32 @@ export const instance = parseInstanceConfig({
     read: "Lida",
     olderMessages: "Ver mensagens anteriores",
     fieldCount: "{count}/{max}",
+    // Coordenação → Denúncias (ADR 0023 §9).
+    review: {
+      menuLink: "Denúncias de mensagem",
+      title: "Denúncias de mensagem",
+      intro: "Você vê só a conversa que foi denunciada, até o momento da denúncia. Cada abertura fica registrada.",
+      empty: "Nenhuma denúncia aberta.",
+      loadError: "Não foi possível carregar as denúncias. Tente de novo.",
+      aboutMessage: "Denúncia de mensagem",
+      aboutConversation: "Denúncia de conversa",
+      reporter: "Quem denunciou",
+      reported: "Quem foi denunciado",
+      review: "Analisar",
+      backToQueue: "Voltar para as denúncias",
+      openReasonLabel: "Motivo para abrir a conversa",
+      openReasonChoose: "Escolha o motivo",
+      openHint: "A abertura fica registrada com o seu nome e o motivo. A pessoa denunciada não é avisada.",
+      open: "Abrir conversa",
+      opening: "Abrindo...",
+      reportedMessage: "Mensagem denunciada",
+      noText: "Sem texto: apagada",
+      resolveTitle: "Encerrar a denúncia",
+      resolveHint: "Encerrada, a conversa não pode mais ser aberta.",
+      outcomes: { action_taken: "Providência tomada", dismissed: "Sem providência" },
+      resolved: "Denúncia encerrada.",
+      errors: { reason: "Escolha o motivo para abrir.", unavailable: "Esta denúncia não está disponível.", failed: "Não foi possível agora. Tente de novo." },
+    },
     fieldLabel: "Sua mensagem",
     fieldHint: "Até {max} caracteres.",
     send: "Enviar",
@@ -629,7 +654,8 @@ export const instance = parseInstanceConfig({
     searchButton: "Buscar",
     searching: "Buscando…",
     searchShort: "Digite pelo menos 4 letras.",
-    searchEmpty: "Ninguém com esse nome.",
+    newMessageNotice: "Chegou mensagem nova.",
+    searchEmpty: "Ninguém com esse nome. A busca só mostra quem está em uma casa e já aceitou o termo.",
     searchMore: "Há mais resultados. Digite um nome mais completo.",
     writeTo: "Para {name}",
     messageActions: "Opções",
@@ -988,9 +1014,9 @@ export const instance = parseInstanceConfig({
   },
   questionnaireCoordination: {
     columnActions: "Ações",
-    linkResults: "Resultados do questionário",
-    linkQueue: "Casos para analisar",
-    linkDelegations: "Delegar acesso ao questionário",
+    linkResults: "Questionário: resultados",
+    linkQueue: "Questionário: casos para analisar",
+    linkDelegations: "Questionário: delegar acesso",
     backLink: "Voltar para a coordenação",
     noName: "(sem nome: perfil incompleto ou nome indisponível)",
     results: {
@@ -1237,9 +1263,10 @@ export const instance = parseInstanceConfig({
     },
   },
   teams: {
-    menuLink: "Equipes",
+    // Missões e tarefas ficam dentro de cada equipe (#667): o rótulo diz onde achá-las.
+    menuLink: "Equipes, missões e tarefas",
     title: "Equipes",
-    intro: "Crie equipes, escolha quem participa e quem lidera. Para adicionar pessoas, marque-as na busca de pessoas.",
+    intro: "Abra uma equipe para escolher quem participa e quem lidera. Para adicionar pessoas, marque-as na busca de pessoas.",
     createTitle: "Criar equipe",
     parentLabel: "Dentro de",
     nameLabel: "Nome da equipe (2 a 80 letras)",
@@ -1247,6 +1274,18 @@ export const instance = parseInstanceConfig({
     listTitle: "Suas equipes",
     empty: "Nenhuma equipe ainda.",
     parentsEmpty: "Você não tem unidade onde criar equipe.",
+    // Lista compacta com busca (#675).
+    searchLabel: "Buscar equipe (nome ou unidade)",
+    searchButton: "Buscar",
+    searchClear: "Limpar busca",
+    searchEmpty: "Nenhuma equipe encontrada.",
+    searchCount: "Equipes encontradas: {count}",
+    colTeam: "Equipe",
+    colUnit: "Unidade",
+    colMissions: "Missões abertas",
+    colPending: "Tarefas não aprovadas",
+    colApprove: "Para aprovar",
+    workLink: "Missões",
     openLink: "Abrir",
     inUnit: "em {unit}",
     detail: {
@@ -1329,7 +1368,7 @@ export const instance = parseInstanceConfig({
   /** Atividades da Nacional, do estado e da casa (#527). */
   activities: {
     title: "Atividades",
-    menuLink: "Publicar e acompanhar atividades",
+    menuLink: "Atividades: chamadas abertas a todos",
     intro: "Publique uma atividade para o país, o seu estado ou a sua casa, e aprove o que as pessoas entregam.",
     origins: { national: "Da Nacional", state: "Do seu estado", house: "Da sua casa" },
     nationalCardTitle: "A Nacional pediu",
@@ -1391,6 +1430,15 @@ export const instance = parseInstanceConfig({
   teamWork: {
     title: "Minhas tarefas",
     mineEmpty: "Você não tem tarefas agora.",
+    // Aba Tarefas (#673): "Minhas" e, para quem coordena equipes, "Que eu coordeno".
+    tabsLabel: "Suas tarefas",
+    tabMine: "Minhas (itens: {count})",
+    tabRun: "Que eu coordeno (equipes: {count})",
+    forMe: "Tarefa para mim",
+    forMeMission: "Missão",
+    forMeNoMission: "Ainda não há missão aberta nas suas equipes. Quem conduz a equipe cria a missão.",
+    runSummary: "Missões abertas: {missions} · Tarefas ainda não aprovadas: {tasks}",
+    runToApprove: "Entregas esperando sua aprovação: {count}",
     teamsTitle: "Minhas equipes",
     teamsEmpty: "Você ainda não está em uma equipe.",
     // Resumo do Início (#540): as tarefas abertas da pessoa em cada equipe. Com uma equipe só, o título no singular.
@@ -1403,9 +1451,13 @@ export const instance = parseInstanceConfig({
     missionsTitle: "Missões",
     missionsEmpty: "Nenhuma missão ainda.",
     tasksEmpty: "Nenhuma tarefa nesta missão.",
+    firstTaskHint: "Agora adicione a primeira tarefa desta missão.",
+    newTaskIn: "Nova tarefa em {mission}",
+    sectionsLabel: "Nesta equipe",
+    peopleNav: "Pessoas",
     unassignedTitle: "Para redistribuir",
     unassignedHint: "Abra \"Ajustar tarefa\" na missão e escolha quem assume.",
-    newMission: "Criar missão",
+    newMission: "Nova missão",
     createMission: "Salvar missão",
     editMission: "Editar ou encerrar a missão",
     saveMission: "Salvar alterações",
@@ -1520,13 +1572,47 @@ export const instance = parseInstanceConfig({
     },
   },
   coordination: {
+    // Topo da tela (#678): o que espera por quem está logado, um cartão por fila.
+    pending: {
+      title: "Para fazer agora",
+      none: "Nada esperando por você agora.",
+      error: "Não deu para contar o que espera por você. Os comandos abaixo continuam valendo.",
+      // Depois do número, no cartão.
+      queues: {
+        waitlist: { one: "pessoa esperando liberação", many: "pessoas esperando liberação" },
+        reports: { one: "denúncia aberta", many: "denúncias abertas" },
+        deliveries: { one: "tarefa entregue para aprovar", many: "tarefas entregues para aprovar" },
+        academy: { one: "turma a confirmar", many: "turmas a confirmar" },
+        swaps: { one: "pedido de troca de equipe", many: "pedidos de troca de equipe" },
+        skills: { one: "habilidade sugerida", many: "habilidades sugeridas" },
+      },
+    },
+    // Missões abertas entre as equipes coordenadas (#678).
+    missions: {
+      menuLink: "Missões abertas das equipes",
+      title: "Missões abertas",
+      intro: "As missões das equipes que você coordena. Para aprovar uma entrega, abra a missão.",
+      all: "Todas",
+      onlyToApprove: "Só com entrega para aprovar",
+      empty: "Nenhuma missão aberta.",
+      emptyFiltered: "Nenhuma entrega esperando sua aprovação.",
+      due: "Prazo: {date}",
+      tasks: "Tarefas ainda não aprovadas: {tasks}",
+      toApprove: "Para aprovar: {count}",
+      showing: "Mostrando {shown} de {total} missões.",
+      fromTasks: "Ver as missões abertas de todas as equipes",
+    },
     title: "Coordenação",
     intro: "Escolha o que você quer fazer.",
     backLink: "Voltar para a coordenação",
     homeBackLink: "Voltar para o início",
     // Seletor (#540): quem coordena em mais de um escopo escolhe em qual vai agir.
     pickerIntro: "Você coordena em mais de um lugar. Escolha onde quer agir agora.",
-    switchLink: "Trocar de coordenação",
+    // Os grupos da tela de cada coordenação (#667).
+    commandGroups: { people: "Pessoas", teams: "Equipes", communication: "Comunicação", admin: "Administração" },
+    // Submenu das coordenações (#660), abaixo do menu principal, para quem coordena em mais de um lugar.
+    // `showingAll`: nas telas que ainda mostram a união de todas (#661).
+    scopeNav: { label: "Suas coordenações", showingAll: "Mostrando todas as suas coordenações" },
     // Título de cada tela da coordenação por papel e escopo (#540). {unit}: a UF no estado, o nome da
     // unidade no resto; {house}: o nome da casa.
     scopes: {
@@ -1668,7 +1754,7 @@ export const instance = parseInstanceConfig({
     },
     // Coordenação estadual pelo mapa do Brasil (#541): a nacional vê quais estados têm coordenação, nomeia e retira.
     states: {
-      menuLink: "Quem coordena cada estado",
+      menuLink: "Quem coordena: cada estado",
       title: "Coordenação estadual",
       intro: "Veja quais estados têm coordenação, nomeie quem coordena cada um ou retire.",
       mapLabel: "Mapa do Brasil",
@@ -1706,6 +1792,8 @@ export const instance = parseInstanceConfig({
     // Regiões da coordenação estadual (#528, ADR 0020): criar região, nomear o coordenador e marcar as áreas.
     regions: {
       menuLink: "Regiões do estado",
+      // Na nacional a tela pede o estado antes (#667: "Regiões do estado" ali não dizia qual).
+      menuLinkNational: "Regiões: escolher o estado",
       title: "Regiões do estado",
       intro: "Crie as regiões do estado, nomeie quem coordena cada uma e escolha os municípios e distritos que ela cobre.",
       noStates: "Você não coordena nenhum estado.",
@@ -1827,7 +1915,7 @@ export const instance = parseInstanceConfig({
     },
     // Papéis por escopo (#22, ADR 0002): só para baixo e dentro da própria área.
     roles: {
-      menuLink: "Papéis da coordenação",
+      menuLink: "Quem coordena: dar e retirar papéis",
       title: "Papéis da coordenação",
       intro:
         "Dê um papel a alguém da sua área numa unidade abaixo da sua, ou retire um papel que você pode revogar. Por segurança, a resposta é a mesma exista ou não uma conta com o e-mail, e há um limite de tentativas por hora.",

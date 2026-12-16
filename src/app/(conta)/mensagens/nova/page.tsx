@@ -33,7 +33,7 @@ export default async function NewMessagePage({ searchParams }: Readonly<{ search
   if (peer.conversationId) redirect(`/mensagens/${peer.conversationId}`);
   return (
     <PageShell width="form">
-      <h1 className="text-3xl font-bold break-words sm:text-4xl">{t.writeTo.replace("{name}", peer.name ?? t.unnamed)}</h1>
+      <h1 className="text-3xl font-bold break-words sm:text-4xl">{t.writeTo.replace("{name}", () => peer.name ?? t.unnamed)}</h1>
       {peer.house && <p className="text-lg text-ink-muted">{houseNames[peer.house]}</p>}
       <p className="text-base text-ink-muted">{t.retentionNotice.replace("{days}", String(t.retentionDays))}</p>
       {peer.blocked ? (

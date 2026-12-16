@@ -61,6 +61,12 @@ describe("describeContactView", () => {
     );
   });
 
+  it("o nome entra como foi escrito, mesmo com $& ou um marcador", () => {
+    expect(describeContactView({ viewerName: "Ana $& $$ {date}", kind: "email", viewedAt: "2026-11-19T15:00:00Z" }, text)).toBe(
+      "Ana $& $$ {date} viu seu e-mail em 19/11/2026, 12:00",
+    );
+  });
+
   it("conta excluída aparece com o texto genérico", () => {
     expect(describeContactView({ viewerName: null, kind: "email", viewedAt: "2026-11-19T15:00:00Z" }, text)).toBe(
       "Alguém que saiu viu seu e-mail em 19/11/2026, 12:00",

@@ -16,6 +16,8 @@ import { ActionButton, dateBr, Field, Hidden, inputClass, OwnActions, Outcome } 
 export const metadata: Metadata = { title: instance.teamWork.title };
 
 const text = instance.teamWork;
+// `<summary>` com cara de botão, sem a seta do navegador (o "+" faz esse papel). Funciona sem JavaScript.
+const disclosureClass = "w-fit cursor-pointer list-none [&::-webkit-details-marker]:hidden";
 const nameOf = (people: Person[], id: string | null) => (id === null ? text.noOne : (people.find((p) => p.id === id)?.name ?? text.unnamed));
 
 function PersonSelect({ people, label, empty }: Readonly<{ people: Person[]; label: string; empty: string }>) {
@@ -97,13 +99,13 @@ function TaskCard({ task, mission, team, me }: Readonly<{ task: TeamTask; missio
   );
 }
 
-function MissionCard({ mission, team, me }: Readonly<{ mission: Mission; team: TeamWork; me: string }>) {
+function MissionCard({ mission, team, me, openTask }: Readonly<{ mission: Mission; team: TeamWork; me: string; openTask: boolean }>) {
   const open = mission.status === "open";
   const isMember = team.people.some((p) => p.id === me && p.isMember);
   const assignees = team.people.filter((p) => p.isMember && (team.canRun || p.id === me));
   const owners = team.people.filter((p) => p.isMember || p.id === me);
   return (
-    <li className={`${cardClass()} min-w-0`} data-testid="mission">
+    <li id={`missao-${mission.id}`} className={`${cardClass()} min-w-0`} data-testid="mission">
       <h3 className="text-xl font-bold break-words">{mission.title}</h3>
       {mission.description && <p className="text-base break-words whitespace-pre-line">{mission.description}</p>}
       <p className="text-base break-words text-ink-muted">
@@ -112,19 +114,14 @@ function MissionCard({ mission, team, me }: Readonly<{ mission: Mission; team: T
       <Link href={missionBoardPath(team.id, mission.id)} className={`${textLinkClass()} self-start`} aria-label={`${text.boardLink}: ${mission.title}`}>
         {text.boardLink}
       </Link>
-      {mission.tasks.length === 0 ? (
-        <p className="text-base text-ink-muted">{text.tasksEmpty}</p>
-      ) : (
-        <ul className="flex min-w-0 flex-col gap-3">
-          {mission.tasks.map((task) => (
-            <TaskCard key={task.id} task={task} mission={mission} team={team} me={me} />
-          ))}
-        </ul>
-      )}
       {open && (team.canRun || isMember) && (
-        <details className="min-w-0" data-testid="new-task">
-          <summary className="cursor-pointer py-2 text-base font-semibold">{text.newTask}</summary>
-          <form action={workAction} className="flex flex-col gap-3 pt-2">
+        <details className="min-w-0" open={openTask} data-testid="new-task">
+          <summary aria-label={text.newTaskIn.replace("{mission}", () => mission.title)} className={`${buttonClass("secondary", "md")} ${disclosureClass}`}>
+            <span aria-hidden="true">+</span>
+            {text.newTask}
+          </summary>
+          <form action={workAction} className="flex flex-col gap-3 pt-3">
+            {openTask && mission.tasks.length === 0 && <p className={noticeClass("info")}>{text.firstTaskHint}</p>}
             <Hidden action="create_task" target={mission.id} back={team.id} />
             <TextFields max={500} />
             {team.canRun ? <PersonSelect people={assignees} label={text.assigneeLabel} empty={text.choose} /> : <input type="hidden" name="pessoa" value={me} />}
@@ -133,6 +130,15 @@ function MissionCard({ mission, team, me }: Readonly<{ mission: Mission; team: T
             </button>
           </form>
         </details>
+      )}
+      {mission.tasks.length === 0 ? (
+        <p className="text-base text-ink-muted">{text.tasksEmpty}</p>
+      ) : (
+        <ul className="flex min-w-0 flex-col gap-3">
+          {mission.tasks.map((task) => (
+            <TaskCard key={task.id} task={task} mission={mission} team={team} me={me} />
+          ))}
+        </ul>
       )}
       {open && team.canRun && (
         <details className="min-w-0" data-testid="edit-mission">
@@ -194,7 +200,7 @@ function Colleagues({ team, me }: Readonly<{ team: TeamWork; me: string }>) {
 
 // As missões e tarefas de uma equipe (#431, ADR 0019). Quem não é membro nem coordena recebe 404. Os botões são só
 // conforto (R15): cada função do banco confere quem chama.
-export default async function TeamWorkPage({ params, searchParams }: Readonly<{ params: Promise<{ id: string }>; searchParams: Promise<{ erro?: string; ok?: string }> }>) {
+export default async function TeamWorkPage({ params, searchParams }: Readonly<{ params: Promise<{ id: string }>; searchParams: Promise<{ erro?: string; ok?: string; abrir?: string }> }>) {
   const { user } = await requireUserClient();
   const client = await sessionHouseClient();
   if (!client) notFound();
@@ -209,10 +215,27 @@ export default async function TeamWorkPage({ params, searchParams }: Readonly<{ 
     <PageShell width="form">
       <h1 className="text-3xl font-bold break-words sm:text-4xl">{team.name}</h1>
       <Outcome ok={query.ok} error={query.erro} />
-      <Link href={teamTimelinePath(team.id)} className={`${textLinkClass()} self-start`}>
-        {text.timelineLink}
-      </Link>
-      {isMember && <Colleagues team={team} me={user.id} />}
+      <nav aria-label={text.sectionsLabel}>
+        <ul className="flex flex-wrap gap-x-4">
+          <li>
+            <a href="#missions" className={textLinkClass()}>
+              {text.missionsTitle}
+            </a>
+          </li>
+          {isMember && (
+            <li>
+              <a href="#colleagues" className={textLinkClass()}>
+                {text.peopleNav}
+              </a>
+            </li>
+          )}
+          <li>
+            <Link href={teamTimelinePath(team.id)} className={textLinkClass()}>
+              {text.timelineLink}
+            </Link>
+          </li>
+        </ul>
+      </nav>
       {unassigned.length > 0 && (
         <section aria-labelledby="unassigned" className={cardClass()} data-testid="unassigned">
           <h2 id="unassigned" className="text-xl font-bold">
@@ -237,17 +260,19 @@ export default async function TeamWorkPage({ params, searchParams }: Readonly<{ 
         ) : (
           <ul className="flex min-w-0 flex-col gap-4">
             {team.missions.map((mission) => (
-              <MissionCard key={mission.id} mission={mission} team={team} me={user.id} />
+              <MissionCard key={mission.id} mission={mission} team={team} me={user.id} openTask={query.abrir === mission.id} />
             ))}
           </ul>
         )}
       </section>
       {team.canRun && (
-        <section aria-labelledby="new-mission" className={cardClass()} data-testid="new-mission">
-          <h2 id="new-mission" className="text-xl font-bold">
+        // A chave muda quando nasce uma missão: o formulário volta recolhido, mesmo aberto à mão.
+        <details key={team.missions.length} id="nova-missao" className="min-w-0" open={query.abrir === "missao"} data-testid="new-mission">
+          <summary className={`${buttonClass("secondary", "md")} ${disclosureClass}`}>
+            <span aria-hidden="true">+</span>
             {text.newMission}
-          </h2>
-          <form action={workAction} className="flex flex-col gap-3">
+          </summary>
+          <form action={workAction} aria-label={text.newMission} className={`${cardClass()} mt-3`}>
             <Hidden action="create_mission" back={team.id} />
             <input type="hidden" name="equipe" value={team.id} />
             <TextFields max={1000} />
@@ -256,8 +281,9 @@ export default async function TeamWorkPage({ params, searchParams }: Readonly<{ 
               {text.createMission}
             </button>
           </form>
-        </section>
+        </details>
       )}
+      {isMember && <Colleagues team={team} me={user.id} />}
       <Link href={TASKS_PATH} className={`${textLinkClass()} self-center`}>
         {text.title}
       </Link>

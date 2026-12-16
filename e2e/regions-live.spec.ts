@@ -258,7 +258,7 @@ test.describe("regiões com o Supabase local", () => {
       const page = await openSession(browser, person.email);
       await page.goto(REGIONS);
       await expect(page).toHaveURL(landing);
-      await expect(page.getByRole("link", { name: "Regiões do estado" })).toHaveCount(0);
+      await expect(page.getByRole("main").getByRole("link", { name: /^Regiões/ })).toHaveCount(0);
     });
   }
 

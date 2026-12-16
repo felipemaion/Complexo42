@@ -138,6 +138,7 @@ test("a gestora cria a equipe, adiciona pessoas marcadas na busca, nomeia pela c
 
   // Criar: a equipe nasce abaixo da unidade escolhida e abre na própria tela.
   await page.goto("/coordenacao/equipes");
+  await page.getByTestId("new-team").locator("summary").click(); // #675: recolhido no fim
   await page.getByLabel("Dentro de").selectOption(parent);
   await page.getByLabel(/^Nome da equipe/).fill(teamName);
   await page.getByRole("button", { name: "Criar equipe" }).click();
@@ -237,6 +238,7 @@ test("quem não tem papel recebe 404, e o gestor de outro estado não vê a equi
   const rootPage = await rootContext.newPage();
   await signIn(rootPage, root.email);
   await rootPage.goto("/coordenacao/equipes");
+  await rootPage.getByTestId("new-team").locator("summary").click(); // #675: recolhido no fim
   await rootPage.getByLabel("Dentro de").selectOption(parent);
   await rootPage.getByLabel(/^Nome da equipe/).fill(`Equipe fechada ${Date.now()}`);
   await rootPage.getByRole("button", { name: "Criar equipe" }).click();

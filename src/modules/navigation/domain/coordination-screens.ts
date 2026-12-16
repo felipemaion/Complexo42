@@ -38,6 +38,7 @@ export function isScopeScreenPath(pathname: string): boolean {
 export const coordinationCommands = [
   "waitlist",
   "memberBlock",
+  "messageReports",
   "roles",
   "states",
   "regions",
@@ -47,6 +48,7 @@ export const coordinationCommands = [
   "houseMembers",
   "memberMap",
   "teams",
+  "missions",
   "badges",
   "activities",
   "results",
@@ -60,9 +62,9 @@ export const coordinationCommands = [
 export type CoordinationCommand = (typeof coordinationCommands)[number];
 
 /** Os de todo gestor, em qualquer escopo: o banco recorta cada um à unidade e às de baixo. */
-const MANAGER: ReadonlySet<CoordinationCommand> = new Set(["waitlist", "memberBlock", "roles", "news", "peopleSearch", "memberMap", "teams", "badges"]);
+const MANAGER: ReadonlySet<CoordinationCommand> = new Set(["waitlist", "memberBlock", "messageReports", "roles", "news", "peopleSearch", "memberMap", "teams", "missions", "badges"]);
 /** O monitor (#28, #29, #35, #24): equipes, medalhas e o mapa, no escopo dele. O resto é de gestor e o banco recusa. */
-const MONITOR: ReadonlySet<CoordinationCommand> = new Set(["memberMap", "teams", "badges"]);
+const MONITOR: ReadonlySet<CoordinationCommand> = new Set(["memberMap", "teams", "missions", "badges"]);
 /**
  * O coordenador de casa (#540, PR 7b): a busca por habilidade e coorte, que o banco recorta à casa no território
  * (`search_people_by_skills`, `academy_cohort_candidates`), a lista dos membros (`house_members_in`) e as novidades da

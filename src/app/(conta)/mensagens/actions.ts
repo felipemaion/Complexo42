@@ -50,6 +50,8 @@ export async function sendMessageAction(_state: SendState, form: FormData): Prom
     return { error: result.error, minutes: result.error === "rate_limited" ? result.minutes : undefined, draft };
   }
   revalidatePath("/", "layout");
+  // Já na conversa: só esvazia o campo. A tela se atualiza sozinha, então o campo não pode depender do que ela mostra.
+  if (field(form, "conversa") === result.conversationId) return { draft: "" };
   redirect(conversationPath(result.conversationId));
 }
 
@@ -66,11 +68,6 @@ export async function markReadAction(conversation: string, until: string): Promi
   const { client } = await session();
   await messages.markConversationRead(client, expected(id, conversation), expected(z.iso.datetime({ offset: true }), until));
   revalidatePath("/", "layout");
-}
-
-export async function unreadCountAction(): Promise<number> {
-  const { client } = await session();
-  return messages.countUnreadMessages(client);
 }
 
 export async function deleteForMeAction(form: FormData): Promise<void> {

@@ -14,7 +14,7 @@ const region = scope("region", "/coordenacao/regional/u-region");
 const monitoring = scope("monitoring", "/coordenacao/monitoria/u-region");
 const house = scope("house", "/coordenacao/casa/casa-b/u-root");
 
-const MANAGER = ["waitlist", "memberBlock", "roles", "news", "peopleSearch", "memberMap", "teams", "badges"];
+const MANAGER = ["waitlist", "memberBlock", "messageReports", "roles", "news", "peopleSearch", "memberMap", "teams", "missions", "badges"];
 
 describe("coordinationEntry", () => {
   it("sem escopo, ou com a leitura falhando, não há tela", () => {
@@ -69,8 +69,8 @@ describe("screenCommands", () => {
   });
 
   it("monitoria: só equipes, medalhas e o mapa, mesmo com delegação ou com a permissão nacional", () => {
-    expect(screenCommands(monitoring, { questionnaireNational: false })).toEqual(["memberMap", "teams", "badges"]);
-    expect(screenCommands({ ...monitoring, hasQuestionnaireDelegation: true }, { questionnaireNational: true })).toEqual(["memberMap", "teams", "badges"]);
+    expect(screenCommands(monitoring, { questionnaireNational: false })).toEqual(["memberMap", "teams", "missions", "badges"]);
+    expect(screenCommands({ ...monitoring, hasQuestionnaireDelegation: true }, { questionnaireNational: true })).toEqual(["memberMap", "teams", "missions", "badges"]);
   });
 
   it("regional: só os comandos de todo gestor", () => {
@@ -85,7 +85,7 @@ describe("screenCommands", () => {
   });
 
   it("estadual: os de todo gestor e as regiões do estado", () => {
-    expect(screenCommands(sp, { questionnaireNational: false })).toEqual(["waitlist", "memberBlock", "roles", "regions", ...MANAGER.slice(3), "activities"]);
+    expect(screenCommands(sp, { questionnaireNational: false })).toEqual(["waitlist", "memberBlock", "messageReports", "roles", "regions", ...MANAGER.slice(4), "activities"]);
   });
 
   it("delegação do questionário: resultados e fila na tela do papel delegado, nunca delegar nem a janela", () => {

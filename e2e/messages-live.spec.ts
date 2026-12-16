@@ -1,5 +1,4 @@
 import { createCipheriv, randomBytes } from "node:crypto";
-import { readFileSync } from "node:fs";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Browser, type Page } from "@playwright/test";
 import { giveHouse } from "./give-house";
@@ -8,15 +7,10 @@ import { uniqueEmail } from "./unique-email";
 // Mensagens diretas (ADR 0023, parte 2), contra o Supabase local: achar pelo nome, enviar, contador e "Lida", apagar,
 // denunciar, bloquear sem o outro perceber e desbloquear. Para rodar com o banco, ver o topo de
 // e2e/coordination-live.spec.ts. Com CAPTURAS_DIR, grava as telas do PR (pessoas fictícias).
-//
-// Enquanto as mensagens estiverem desligadas (ADR 0023, até a parte 3), o CI roda só o teste do desligado. Para rodar o
-// fluxo: `messages.enabled: true` em config/instance.ts e, no banco local, `app.messages_enabled()` devolvendo true.
 const API = process.env.E2E_LIVE_SUPABASE_URL;
 const SERVICE_KEY = process.env.E2E_LIVE_SERVICE_KEY ?? process.env.E2E_LIVE_SERVICE_ROLE_KEY;
 const LIVE = Boolean(API && process.env.E2E_LIVE_ANON_KEY && SERVICE_KEY);
 const CAPTURES = process.env.CAPTURAS_DIR;
-// A chave vem do próprio arquivo: importar a config puxaria módulos só de servidor para o Playwright.
-const ENABLED = /\n  messages: \{[\s\S]*?\n    enabled: true,/.test(readFileSync("config/instance.ts", "utf8"));
 
 /** Sem rolagem horizontal nem violação de acessibilidade no celular (390 px) e no desktop (1440 px). */
 async function expectUsable(page: Page, name: string): Promise<void> {
@@ -77,17 +71,7 @@ test.describe("mensagens diretas com o Supabase local", () => {
     return page;
   }
 
-  test("desligadas: sem aba, sem tela e sem busca (#120)", async ({ browser }) => {
-    test.skip(ENABLED, "as mensagens estão ligadas");
-    const person = await activeMember("desligada", "Dora Exemplo");
-    const page = await openSession(browser, person.email);
-    await expect(page.getByTestId("tab-home")).toBeVisible();
-    await expect(page.getByTestId("tab-messages")).toHaveCount(0);
-    for (const path of ["/mensagens", "/mensagens/nova", "/conta/bloqueados"]) expect((await page.goto(path))?.status(), path).toBe(404);
-  });
-
   test("duas pessoas trocam mensagens, uma denuncia e bloqueia, a outra não percebe (#120)", async ({ browser }) => {
-    test.skip(!ENABLED, "as mensagens estão desligadas até a parte 3 do ADR 0023");
     test.setTimeout(180_000);
     const tag = randomBytes(4).toString("hex").replace(/\d/g, (d) => "ghijklmnop"[Number(d)]!);
     const ana = await activeMember("ana", `Ana Exemplo ${tag}`);
@@ -103,6 +87,14 @@ test.describe("mensagens diretas com o Supabase local", () => {
     await a.getByLabel("Para quem?").fill("bea");
     await a.getByRole("button", { name: "Buscar" }).click();
     await expect(a.getByRole("main").getByRole("alert")).toHaveText("Digite pelo menos 4 letras.");
+    // Sem resultado: diz quem aparece na busca, e o "Reportar problema" fica na coluna da tela.
+    await a.getByLabel("Para quem?").fill(`ninguem ${tag}`);
+    await a.getByRole("button", { name: "Buscar" }).click();
+    await expect(a.getByText("Ninguém com esse nome.")).toContainText("em uma casa e já aceitou o termo");
+    await expectUsable(a, "2-busca-vazia");
+    const column = await a.getByRole("heading", { level: 1 }).boundingBox();
+    const report = await a.getByTestId("report-problem").locator("summary").boundingBox();
+    expect(report!.x).toBeCloseTo(column!.x, 0);
     await a.getByLabel("Para quem?").fill(`beatriz ${tag}`);
     await a.getByRole("button", { name: "Buscar" }).click();
     await expect(a.getByTestId("recipient")).toContainText(`Beatriz Exemplo ${tag}`);
@@ -204,8 +196,54 @@ test.describe("mensagens diretas com o Supabase local", () => {
     await expect(other.getByTestId("conversation-peer")).toHaveCount(0);
   });
 
+  test("a coordenação abre só o que foi denunciado, com motivo, e encerra (#120)", async ({ browser }) => {
+    test.setTimeout(120_000);
+    const tag = randomBytes(4).toString("hex").replace(/\d/g, (d) => "ghijklmnop"[Number(d)]!);
+    const hugo = await activeMember("hugo", `Hugo Exemplo ${tag}`);
+    const iara = await activeMember("iara", `Iara Exemplo ${tag}`);
+    const nat = await activeMember("nat", `Nara Exemplo ${tag}`);
+    const [root] = (await (await admin("/rest/v1/units?select=id&parent_id=is.null&limit=1")).json()) as { id: string }[];
+    await insert("role_assignments", { profile_id: nat.id, role: "manager", unit_id: root!.id });
+    const h = await openSession(browser, hugo.email);
+    const i = await openSession(browser, iara.email);
+    const n = await openSession(browser, nat.email);
+
+    await h.goto(`/mensagens/nova?para=${iara.id}`);
+    await h.getByLabel("Sua mensagem").fill(`Sei onde você mora ${tag}`);
+    await h.getByRole("button", { name: "Enviar" }).click();
+    await h.waitForURL(/\/mensagens\/[0-9a-f-]{36}$/);
+    await i.goto("/mensagens");
+    await i.getByTestId("inbox-item").filter({ hasText: tag }).click();
+    await i.locator("summary", { hasText: /Opções(?! da conversa)/ }).click();
+    await i.getByLabel("Motivo (opcional)").selectOption({ label: "Ameaça" });
+    await i.getByRole("button", { name: "Enviar denúncia" }).click();
+    await expect(i.getByTestId("message-done")).toHaveText("Denúncia enviada.");
+
+    // Quem participa não tem a tela; a coordenação vê a denúncia na fila, sem o texto.
+    await n.goto("/coordenacao/denuncias");
+    const report = n.getByTestId("report").filter({ hasText: `Hugo Exemplo ${tag}` });
+    await expect(report).toContainText("Denúncia de mensagem");
+    await expect(n.getByText(`Sei onde você mora ${tag}`)).toHaveCount(0);
+    await expectUsable(n, "14-denuncias");
+    await report.getByRole("link", { name: "Analisar" }).click();
+    await expect(n.getByText(`Sei onde você mora ${tag}`)).toHaveCount(0);
+    await expectUsable(n, "15-denuncia-fechada");
+    await n.getByLabel("Motivo para abrir a conversa").selectOption({ label: "Ameaça" });
+    await n.getByRole("button", { name: "Abrir conversa" }).click();
+    await expect(n.getByTestId("reported-message")).toContainText([`Sei onde você mora ${tag}`]);
+    await expect(n.getByTestId("reported-message")).toContainText("Mensagem denunciada");
+    expect(n.url()).not.toContain("motivo");
+    await expectUsable(n, "16-denuncia-aberta");
+
+    // O denunciado não vê a denúncia nem a tela; encerrada, sai da fila.
+    await h.goto("/coordenacao/denuncias");
+    await expect(h.getByTestId("report")).toHaveCount(0);
+    await n.getByRole("button", { name: "Providência tomada" }).click();
+    await expect(n.getByRole("status")).toContainText("Denúncia encerrada.");
+    await expect(n.getByTestId("report").filter({ hasText: `Hugo Exemplo ${tag}` })).toHaveCount(0);
+  });
+
   test("os limites dizem quando tentar de novo, e nada se perde (#120)", async ({ browser }) => {
-    test.skip(!ENABLED, "as mensagens estão desligadas até a parte 3 do ADR 0023");
     test.setTimeout(120_000);
     const tag = randomBytes(4).toString("hex").replace(/\d/g, (d) => "ghijklmnop"[Number(d)]!);
     const elis = await activeMember("elis", `Elis Exemplo ${tag}`);
@@ -236,5 +274,73 @@ test.describe("mensagens diretas com o Supabase local", () => {
     await expect(f.getByRole("main").getByRole("alert")).toHaveText(/Você atingiu o limite\. Tente de novo em (59|60) minutos\./);
     await expect(f.getByLabel("Sua mensagem")).toHaveValue("Uma conversa a mais");
     await expectUsable(f, "13-limite");
+  });
+
+  // Sem Realtime (ADR 0023): consulta a cada 30 s só com a aba visível, e na hora ao voltar.
+  test("a mensagem que chega aparece sem recarregar, e não apaga o que se escrevia (#120)", async ({ browser }) => {
+    test.setTimeout(240_000);
+    const tag = randomBytes(4).toString("hex").replace(/\d/g, (d) => "ghijklmnop"[Number(d)]!);
+    const [hugo, ines] = [await activeMember("hugo", `Hugo Exemplo ${tag}`), await activeMember("ines", `Inês Exemplo ${tag}`)];
+    const h = await openSession(browser, hugo.email);
+    const i = await openSession(browser, ines.email);
+    const send = async (text: string) => {
+      await h.getByLabel("Sua mensagem").fill(text);
+      await h.getByRole("button", { name: "Enviar" }).click();
+      await expect(h.getByLabel("Sua mensagem")).toHaveValue("");
+      await expect(h.getByTestId("message").last()).toContainText(text);
+    };
+    const visibility = (page: Page, state: "visible" | "hidden") =>
+      page.evaluate((value) => {
+        Object.defineProperty(document, "visibilityState", { configurable: true, get: () => value });
+        document.dispatchEvent(new Event("visibilitychange"));
+      }, state);
+    const arrival = { timeout: 45_000 };
+
+    await h.goto(`/mensagens/nova?para=${ines.id}`);
+    await h.getByLabel("Sua mensagem").fill("Primeira");
+    await h.getByRole("button", { name: "Enviar" }).click();
+    await h.waitForURL(/\/mensagens\/[0-9a-f-]{36}/);
+
+    // Menu (no Início) e caixa de entrada.
+    await i.goto("/inicio");
+    await expect(i.getByTestId("tab-messages-count")).toHaveText("1");
+    await send("Segunda");
+    await expect(i.getByTestId("tab-messages-count")).toHaveText("2", arrival);
+    // Com o número: o leitor de tela repete o aviso quando ele sobe de novo.
+    await expect(i.getByTestId("tab-notice")).toHaveText("Chegou mensagem nova. 2 não lidas.");
+    await i.getByTestId("tab-messages").click();
+    await send("Terceira");
+    await expect(i.getByTestId("inbox-item")).toContainText("Terceira", arrival);
+
+    // Conversa aberta, com um texto pela metade.
+    await i.getByTestId("inbox-item").click();
+    await i.getByLabel("Sua mensagem").fill("Estou escrevendo");
+    await send("Quarta");
+    await expect(i.getByTestId("message").last()).toContainText("Quarta", arrival);
+    await expect(i.getByTestId("new-message-notice")).toHaveText("Chegou mensagem nova.");
+    await expect(i.getByLabel("Sua mensagem")).toHaveValue("Estou escrevendo");
+    await expect(i.getByLabel("Sua mensagem")).toBeFocused();
+    // A minha vira "Lida" para quem enviou, sem recarregar.
+    await expect(h.getByTestId("message").last()).toContainText("Lida", arrival);
+    await expectUsable(i, "17-chegou");
+
+    // Uma consulta que não volta não segura o Enviar.
+    await i.route("**/mensagens/pulso**", () => {});
+    await visibility(i, "hidden");
+    const asked = i.waitForRequest("**/mensagens/pulso**");
+    await visibility(i, "visible");
+    await asked;
+    await i.getByRole("button", { name: "Enviar" }).click();
+    await expect(i.getByLabel("Sua mensagem")).toHaveValue("", { timeout: 10_000 });
+    await i.unrouteAll({ behavior: "ignoreErrors" });
+    await i.reload();
+
+    // Aba escondida: nada; ao voltar, na hora.
+    await visibility(i, "hidden");
+    await send("Quinta");
+    await i.waitForTimeout(32_000);
+    await expect(i.getByTestId("message").last()).toContainText("Estou escrevendo");
+    await visibility(i, "visible");
+    await expect(i.getByTestId("message").last()).toContainText("Quinta", { timeout: 10_000 });
   });
 });
