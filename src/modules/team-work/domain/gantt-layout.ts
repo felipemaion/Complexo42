@@ -13,6 +13,8 @@ export type GanttScale = Readonly<{
   headerHeightPx: number;
   /** Quanto a seta anda na horizontal antes de dobrar. */
   arrowGapPx: number;
+  /** Largura mínima desenhada: a tarefa de um dia não vira um ponto. O eixo e as setas acompanham. */
+  minBarWidthPx?: number;
 }>;
 
 export type GanttBar = Readonly<{ id: string; row: number; x: number; y: number; width: number; height: number }>;
@@ -66,7 +68,7 @@ export function ganttLayout(rows: readonly GanttRow[], dates: Readonly<{ today: 
     row,
     x: xOf(r.start),
     y: scale.headerHeightPx + row * scale.rowHeightPx + (scale.rowHeightPx - scale.barHeightPx) / 2,
-    width: (daysBetween(r.start, r.task.dueOn) + 1) * scale.dayWidthPx,
+    width: Math.max((daysBetween(r.start, r.task.dueOn) + 1) * scale.dayWidthPx, scale.minBarWidthPx ?? 0),
     height: scale.barHeightPx,
   }));
   const barById = new Map(bars.map((b) => [b.id, b]));
@@ -88,7 +90,7 @@ export function ganttLayout(rows: readonly GanttRow[], dates: Readonly<{ today: 
   return {
     firstDay,
     lastDay,
-    width: dayCount * scale.dayWidthPx,
+    width: Math.max(dayCount * scale.dayWidthPx, ...bars.map((b) => b.x + b.width)),
     height: scale.headerHeightPx + rows.length * scale.rowHeightPx,
     weeks,
     bars,

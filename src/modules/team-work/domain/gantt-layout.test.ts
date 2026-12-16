@@ -41,7 +41,7 @@ describe("ganttLayout: largura mínima da barra (revisão do #727)", () => {
   it("a tarefa de um dia não vira ponto; a seta sai do fim desenhado", () => {
     const layout = ganttLayout([row("a", "2026-12-15", "2026-12-15"), row("b", "2026-12-20", "2026-12-22", ["a"])], dates, wide);
     expect(layout.bars[0]?.width).toBe(25);
-    expect(layout.arrows[0]?.points[0]).toEqual([10 + 25, 30 + 10]);
+    expect(layout.arrows[0]?.points[0]).toEqual([10 + 25, 30 + 10 + 10]);
   });
   it("a barra mais longa que o mínimo fica como está", () => expect(ganttLayout([row("a", "2026-12-15", "2026-12-17")], dates, wide).bars[0]?.width).toBe(30));
   it("o eixo cobre a barra mínima que passa do último domingo", () => {

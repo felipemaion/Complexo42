@@ -51,16 +51,24 @@ function barName(entry: Entry, tasks: readonly TeamTask[]): string {
   return waiting ? `${base}. ${text.waitingOn.replace("{titles}", () => waiting)}` : base;
 }
 
-/** A cor da barra pela situação; a palavra está no nome do link e na coluna de nomes. */
-function barTone(status: string): string {
-  if (status === "doing") return "bg-primary border-2 border-primary";
-  if (status === "delivered") return "bg-soft border-2 border-primary";
-  if (status === "approved") return "bg-success border-2 border-success";
-  return "bg-surface border-2 border-ink-muted";
+/**
+ * Fundo e borda da barra num lugar só (a ordem das classes no CSS gerado decidiria um conflito). A atrasada leva a borda
+ * e a listra de perigo; a que espera, o contorno tracejado. A palavra está no nome do link e na coluna de nomes.
+ */
+function barTone(status: string, isOverdue: boolean, isWaiting: boolean): string {
+  let fill = "bg-surface";
+  let border = "border-ink-muted";
+  if (status === "doing") [fill, border] = ["bg-primary", "border-primary"];
+  if (status === "delivered") [fill, border] = ["bg-soft", "border-primary"];
+  if (status === "approved") [fill, border] = ["bg-success", "border-success"];
+  if (isOverdue) border = "border-danger text-danger";
+  return `${fill} border-2 ${border} ${isWaiting ? "border-dashed" : "border-solid"}`;
 }
 /** Atrasada: listras na cor do texto da barra (`text-danger`), que não tem texto. */
 const HATCH = "repeating-linear-gradient(135deg, currentColor 0 4px, transparent 4px 9px)";
-const SCALE: GanttScale = { dayWidthPx: 28, rowHeightPx: 56, barHeightPx: 24, headerHeightPx: 32, arrowGapPx: 8 };
+const SCALE: GanttScale = { dayWidthPx: 28, rowHeightPx: 56, barHeightPx: 24, headerHeightPx: 32, arrowGapPx: 8, minBarWidthPx: 56 };
+/** A faixa abaixo das barras com os nomes das linhas: "Hoje" numa altura, "Prazo da missão" na outra, sem se sobrepor. */
+const FOOTER_PX = 56;
 
 /** O Gantt: a coluna de nomes fica fixa; só a área das barras rola para o lado. */
 export function MissionGantt({ entries, tasks, teamId, today, missionDue }: Readonly<{ entries: readonly Entry[]; tasks: readonly TeamTask[]; teamId: string; today: string; missionDue: string }>) {
@@ -79,14 +87,19 @@ export function MissionGantt({ entries, tasks, teamId, today, missionDue }: Read
           ))}
         </ol>
         <div className="min-w-0 overflow-x-auto" role="region" aria-label={text.ganttRegion} tabIndex={0}>
-          <div className="relative" style={{ width: layout.width, height: layout.height }}>
+          <div className="relative" style={{ width: layout.width, height: layout.height + FOOTER_PX }}>
             {layout.weeks.map((week) => (
               <div key={week.date} aria-hidden="true" className="absolute top-0 bottom-0 border-l border-line" style={{ left: week.x }}>
                 <span className="block px-1 text-base text-ink-muted">{dateBr(week.date).slice(0, 5)}</span>
               </div>
             ))}
-            <div aria-hidden="true" className="absolute top-0 bottom-0 border-l-2 border-ink" style={{ left: layout.todayX }} data-testid="gantt-today" />
-            <div aria-hidden="true" className="absolute top-0 bottom-0 border-l-2 border-dashed border-danger" style={{ left: layout.missionDueX }} />
+            <div aria-hidden="true" className="absolute top-0 border-l-2 border-ink" style={{ left: layout.todayX, height: layout.height + FOOTER_PX / 2 }} data-testid="gantt-today">
+              <span className="absolute bottom-0 left-1 whitespace-nowrap text-base font-semibold">{text.ganttToday}</span>
+            </div>
+            <div aria-hidden="true" className="absolute top-0 bottom-0 border-l-2 border-dashed border-danger" style={{ left: layout.missionDueX }}>
+              {/* À esquerda da linha: o prazo da missão costuma ser o fim do eixo, e o nome não cabe à direita. */}
+              <span className="absolute right-1 bottom-0 whitespace-nowrap text-base font-semibold">{text.ganttMissionDue}</span>
+            </div>
             <svg aria-hidden="true" className="pointer-events-none absolute inset-0" width={layout.width} height={layout.height}>
               <defs>
                 <marker id="seta" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="8" markerHeight="8" orient="auto">
@@ -117,7 +130,7 @@ export function MissionGantt({ entries, tasks, teamId, today, missionDue }: Read
                   href={`${teamWorkPath(teamId)}#${taskAnchor(bar.id)}`}
                   aria-label={barName(entry, tasks)}
                   data-testid="gantt-bar"
-                  className={`absolute rounded-control focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-focus ${barTone(entry.task.status)} ${entry.isOverdue ? "border-danger text-danger" : ""} ${entry.waitingOn.length > 0 ? "border-dashed" : ""}`}
+                  className={`absolute rounded-control focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-focus ${barTone(entry.task.status, entry.isOverdue, entry.waitingOn.length > 0)}`}
                   style={{ left: bar.x, top: bar.y, width: bar.width, height: bar.height, backgroundImage: entry.isOverdue ? HATCH : undefined }}
                 />
               );

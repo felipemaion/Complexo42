@@ -527,6 +527,7 @@ test("cronograma (ADR 0024): Gantt com barras que são links no desktop e agenda
   const room = await make("Reservar a sala", day(-2));
   const invite = await make("Convidar os vizinhos", day(5));
   await make("Fazer a ata", day(12));
+  await make("Confirmar o som", day(0));
   const signup = await make("Abrir a inscrição", day(-5));
   expect((await rpcAs(ana, "add_team_task_dependency", { p_task: invite, p_depends_on: room })).ok).toBe(true);
   for (const step of ["start_team_task", "deliver_team_task"]) expect((await rpcAs(beto, step, { p_task: signup })).ok).toBe(true);
@@ -541,7 +542,7 @@ test("cronograma (ADR 0024): Gantt com barras que são links no desktop e agenda
   await expect(member.getByRole("link", { name: "Cronograma" })).toHaveAttribute("aria-current", "page");
 
   // Desktop: uma barra por tarefa, cada uma um link que diz a situação, as datas e o que espera.
-  await expect(member.getByTestId("gantt-bar")).toHaveCount(4);
+  await expect(member.getByTestId("gantt-bar")).toHaveCount(5);
   await expect(member.getByRole("link", { name: /^Reservar a sala: a fazer · atrasada, de / })).toHaveCount(1);
   await expect(member.getByRole("link", { name: /^Convidar os vizinhos: a fazer · espera outra tarefa · em risco, de .*\. Espera: Reservar a sala$/ })).toHaveCount(1);
   await expect(member.getByTestId("agenda")).toBeHidden();
@@ -552,6 +553,8 @@ test("cronograma (ADR 0024): Gantt com barras que são links no desktop e agenda
   await expect(member.getByTestId("gantt")).toBeHidden();
   await expect(member.getByTestId("agenda-overdue").getByRole("heading", { name: "Reservar a sala" })).toHaveCount(1);
   await expect(member.getByTestId("agenda-overdue")).toContainText("Libera: Convidar os vizinhos");
+  // A semana de hoje é dita em palavra, não só por destaque.
+  await expect(member.getByTestId("agenda-week").getByRole("heading", { name: /^Esta semana, de / })).toHaveCount(1);
   await expect(member.getByTestId("agenda-done").getByRole("heading", { name: "Abrir a inscrição" })).toBeHidden();
   await member.getByTestId("agenda-done").locator("summary").click();
   await expect(member.getByTestId("agenda-done").getByRole("heading", { name: "Abrir a inscrição" })).toBeVisible();
