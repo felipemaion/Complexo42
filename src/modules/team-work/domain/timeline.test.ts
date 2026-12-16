@@ -13,8 +13,8 @@ describe("parseTimelineQuery", () => {
 });
 
 describe("timelinePage", () => {
-  const rows = [{ id: 9 }, { id: 7 }, { id: 4 }];
-  it("veio um a mais: mostra o tamanho da página e devolve o cursor", () => expect(timelinePage(rows, 2)).toEqual({ items: [{ id: 9 }, { id: 7 }], next: 7 }));
+  const rows = [9, 7, 4].map((id) => ({ id, event: "task_started", taskId: "t", at: "x" }));
+  it("veio um a mais: mostra o tamanho da página e devolve o cursor", () => expect(timelinePage(rows, 2)).toEqual({ items: rows.slice(0, 2), next: 7 }));
   it("fim da lista: sem cursor", () => expect(timelinePage(rows, 3)).toEqual({ items: rows, next: null }));
 });
 

@@ -472,6 +472,7 @@ const valid = {
     timelineReason: "Motivo: {reason}",
     timelineMission: "Missão: {title}",
     timelineTask: "Tarefa: {title}",
+    timelineCreatedAssigned: "Tarefa criada e distribuída",
     events: {
       mission_created: "Missão criada",
       mission_owner_changed: "Responsável pela missão mudou",

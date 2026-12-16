@@ -1046,6 +1046,7 @@ export const instanceConfigSchema = z.strictObject({
     timelineReason: text,
     timelineMission: text,
     timelineTask: text,
+    timelineCreatedAssigned: text,
     events: z.strictObject({ mission_created: text, mission_owner_changed: text, mission_due_changed: text, mission_completed: text, mission_cancelled: text, task_created: text, task_assigned: text, task_reassigned: text, task_unassigned: text, task_refused: text, task_released: text, task_due_changed: text, task_started: text, task_delivered: text, task_returned: text, task_approved: text, task_cancelled: text }),
     reasons: z.strictObject({ no_time: text, not_my_skill: text, conflict: text, other: text }),
     status: z.strictObject({ todo: text, doing: text, delivered: text, approved: text, cancelled: text }),
