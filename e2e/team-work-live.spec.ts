@@ -828,6 +828,10 @@ test("duas coordenações: equipes e novidades abrem no escopo de onde se veio, 
   await expect(current).toHaveText("Coordenação estadual · RJ");
   await expect(page.getByTestId("map-rmsp")).toBeVisible();
   await expectAccessible(page, "escopo: mapa RJ");
+  await expect(page.getByTestId("trail")).toContainText("Mapa");
+  await page.getByRole("link", { name: "Ver de todas as coordenações" }).click();
+  await expect(page).toHaveURL(`${baseURL}/coordenacao/mapa`);
+  await expect(page.getByRole("link", { name: "Ver de todas as coordenações" })).toHaveCount(0);
 
   // Novidades: publica dentro do recorte e continua nele.
   await page.goto("/coordenacao/estadual/sp");
