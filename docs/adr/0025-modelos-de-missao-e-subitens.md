@@ -99,27 +99,43 @@ team_missions + template_id null
 team_task_events + related_item_id null; eventos task_item_done e task_item_undone
 ```
 
+- **`team_task_events_event_check`:** a migration que acrescenta `task_item_done` e `task_item_undone` parte da lista
+  mais recente, com os eventos do #717 (`task_proposed`, `task_proposal_accepted`, `task_proposal_rejected`) e do
+  #723 (`task_approval_required`, `task_approval_not_required`). Depois dos merges, conferir que nenhum evento sumiu.
 - **Chaves estrangeiras compostas** prendem o subitem à tarefa, à missão e à equipe, e a dependência do modelo ao mesmo
   modelo, como no ADR 0024 §3.
 - **Sem dado pessoal novo:** só títulos, com o aviso "não inclua dados pessoais", e ids.
-- **Exclusão da conta:** `owner_id`, `done_by` e `created_by` viram nulo. O modelo sem dono continua valendo (T8), e um
-  gestor acima da âncora o arquiva.
+- **Exclusão da conta:**
+  - `done_by` e `created_by` viram nulo.
+  - **Modelo "Só eu" é apagado** (decisão do gestor, LGPD). É rascunho pessoal e sem dono ficaria invisível para
+    todos.
+  - **Modelo compartilhado fica, sem o autor** (`owner_id` nulo). Continua valendo (T8), e um gestor acima da âncora o
+    arquiva.
 
 ### 6. Acesso (RLS)
 
-- **Uma fonte só para a regra (R15):** `app.can_use_mission_template(modelo)`. Pode usar quem é dono ou tem uma das
-  esferas marcadas com papel na âncora ou abaixo dela (`app.has_scope_over` sobre o caminho da âncora). Em qualquer caso,
-  o modelo precisa estar ativo.
+- **Uma fonte só para a regra (R15):** `app.can_use_mission_template(modelo)`. O modelo precisa estar ativo, e pode usar:
+  - **pela esfera:** quem tem um papel ativo numa unidade com `path <@` o caminho da âncora (a âncora ou abaixo dela),
+    de um tipo que corresponde a uma esfera marcada (§3). Por exemplo, `house` com `house_coordinator`, e `regional`
+    com `manager` numa região.
+    - **Não** se usa `app.has_scope_over`, que responde no sentido oposto (papel no caminho ou **acima** dele).
+    - Um modelo ancorado num estado, com a esfera `house`, vale para o coordenador de casa numa região desse estado, e
+      **não** para o gestor nacional, que está acima da âncora.
+  - **pelo dono:** só enquanto ele ainda tem o poder de criar na âncora, ou seja, papel de coordenação com alcance
+    sobre ela ou a liderança da equipe-âncora. Quem perde esse poder perde o modelo, para usar e para editar.
+  - Para os outros, o modelo compartilhado continua valendo (T8), e a coordenação acima da âncora pode arquivá-lo.
 - **Usar numa equipe** exige também `app.can_run_team(equipe)`, e a equipe precisa estar dentro da âncora.
 - **Criar:**
   - a coordenação (`manager`, `monitor`, `house_coordinator`), com a âncora dentro do próprio alcance;
   - o líder de equipe, com a âncora na própria equipe e a esfera `team`.
-- **Editar:** só o dono.
+- **Editar:** só o dono, e só enquanto ele tem poder na âncora (o mesmo ramo de `can_use_mission_template`).
 - **Arquivar:** o dono ou um gestor acima da âncora (cobre o dono que saiu).
 - **Leitura:** as tabelas filhas são lidas por junção com a função. `team_task_items` segue `app.can_see_team_work`.
 - **Escrita:** nenhuma direta. Tudo passa por funções `security definer`, e a `permissions_matrix` ganha as linhas novas
   (R16).
 - **pgTAP cobre:**
+  - o alcance nos dois sentidos: a casa abaixo da âncora vê o modelo, e o nacional acima de um modelo estadual não vê;
+  - o dono que perdeu o poder na âncora não usa nem edita, e os outros continuam usando o modelo compartilhado;
   - esfera fora da lista;
   - âncora fora do alcance;
   - equipe fora da âncora;
@@ -145,7 +161,8 @@ team_task_events + related_item_id null; eventos task_item_done e task_item_undo
   - checklist com "2 de 5 subitens feitos", em texto e barra;
   - cada caixa é um formulário próprio, que funciona sem JavaScript;
   - o cartão do quadro, a lista e a barra do Gantt mostram "2/5".
-- **Seed:** o modelo "Campanha de doação de sangue", nacional, para todas as esferas e sem dono, com 4 tarefas:
+- **Seed:** o modelo "Campanha de doação de sangue", nacional, para todas as esferas e sem dono, com 4 tarefas. Ele não
+  aparece em "Meus modelos" de ninguém, e o gestor nacional pode arquivá-lo (T8).
   1. Escolher o local (dia +0 a +7).
   2. Levantar os pré-requisitos para doação (dia +0 a +5), com subitens.
   3. Preparar o material de divulgação (dia +8 a +14), depois de 1 e 2, com subitens.
