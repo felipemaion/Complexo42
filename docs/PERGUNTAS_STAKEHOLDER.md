@@ -28,7 +28,7 @@ A **sugestão padrão**, quando há, vale até a resposta.
 | 67 | Quem entra | Quem fez a Academia, sem exigir aprovação, ano ou número de vezes. Pode ser revisto | #610 |
 | 17 | Idade mínima | 18 anos no piloto | `LGPD_E_SEGURANCA.md` |
 | 62 | Ciclos | A coordenação nacional abre, fecha e reabre à mão; calendário opcional. Equipe não tem duração própria | #607 |
-| 103 | Cadastro fora do período | Vai para a espera, mesmo na lista de autorizados | #612 |
+| 103 | Cadastro fora do período | Sem ciclo aberto, vai para a espera, mesmo na lista de autorizados | #612 |
 | 82 | Trocar de casa e de equipe | Janela de 1 semana antes a 1 semana depois do início do ciclo. Na equipe, o membro pede e só a gestão aprova, recusa ou move | #607, #634 |
 | — | Tirar alguém da casa | O coordenador de casa pode, com confirmação e registro; a pessoa escolhe outra na hora | #588 |
 | — | Equipe sem coordenador ou porta-voz | Permitida, com alerta para a coordenação | #608 |

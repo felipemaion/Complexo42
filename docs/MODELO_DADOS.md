@@ -666,7 +666,8 @@ guarda-se só a forma de entrada; a casa sugerida e o totem ficam em `questionna
   fechadas. O membro lê se estão abertas por `cycle_windows_state()` (a tela mostra ou esconde "Trocar de casa"); a
   nacional lê os modos por `cycle_admin_state()` e os muda por `set_cycle_window(janela, modo)`, que grava
   `cycle_window_set` (motivo `janela:modo`, sem alvo) e não repete o evento se nada muda. O cadastro, por ora, só
-  informa; decidido que passa a bloquear (#612). Os eventos antigos `house_window_opened`/`house_window_closed` continuam válidos no histórico.
+  informa; decidido que passa a bloquear, e que um ciclo aberto conta como período mesmo sem datas (#612,
+  ADR 0016 item 11). Os eventos antigos `house_window_opened`/`house_window_closed` continuam válidos no histórico.
 - **Troca pela coordenação** só por `coordination_set_house(profile, house_key)`: a **coordenação
   nacional**, a qualquer momento (com a janela aberta ou fechada); gestor de estado, coordenador de casa e a
   delegação de leitura não trocam; gera `house_changed` (`coordination`). Ver ADR 0016.

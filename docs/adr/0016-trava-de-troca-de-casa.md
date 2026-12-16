@@ -36,7 +36,10 @@
    quiser, inclusive sem pedido. Fora da janela, ninguém troca sozinho.
 10. As equipes continuam **sem duração própria**: fechar um ciclo não encerra equipe.
 11. Fora do período de cadastro, quem entra pela primeira vez vai para a espera, mesmo estando na lista
-    de autorizados (decisão de 2026-12-16, #612). **Ainda não no código:** hoje o período só informa.
+    de autorizados (#612). **Fora do período é sem ciclo aberto:** um ciclo aberto pela nacional conta como
+    período aberto, mesmo sem datas, além do mês anterior ao início previsto (item 8). O fechamento forçado
+    da janela pela nacional continua valendo (decisões de 2026-12-16). **Ainda não no código:** hoje o
+    período só informa e, no automático, exige datas.
 
 ## Estado do código (a partir da #607)
 

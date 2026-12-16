@@ -93,7 +93,7 @@ executa com **medalhas virtuais**. Tudo isso com o mínimo de dados pessoais e c
 8. **Ciclos da incubadora** (#607): a coordenação nacional abre, fecha e reabre à mão. Calendário
    opcional, com datas editáveis. O cadastro abre 1 mês antes do ciclo; a troca de casa e de
    equipe vale de 1 semana antes a 1 semana depois do início. Fechar um ciclo não encerra equipe. Fora do período
-   de cadastro, quem entra pela primeira vez vai para a espera (#612).
+   de cadastro (sem ciclo aberto), quem entra pela primeira vez vai para a espera (#612).
 9. **Portfólio por links** (ADR 0007 §5): até 3 itens, com prévia, sem guardar arquivos.
 10. **Avaliação reservada** (ADR 0007 §4, ADR 0008 §3, #72): da equipe e da casa. A **nota oculta**
     é dada pelo líder de casa e vista pela coordenação estadual e pela nacional, com auditoria; se

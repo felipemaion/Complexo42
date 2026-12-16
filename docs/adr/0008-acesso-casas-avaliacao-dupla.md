@@ -68,8 +68,8 @@ profiles.access_status: 'pending' | 'active' | 'waitlisted' | 'blocked'
   espera; a importação da lista não a libera sozinha (o HMAC dela não fica guardado), só a fila.
 - **Bloqueado que exclui a conta** (2026-12-16, #130; falta no código): o e-mail sai da lista de
   autorizados e, se a pessoa voltar, cai na espera. Nada dela é guardado.
-- **Fora do período de cadastro do ciclo** (2026-12-16, #612; falta no código): quem entra pela
-  primeira vez vai para a espera, mesmo estando na lista; a abertura do cadastro libera.
+- **Fora do período de cadastro** (2026-12-16, #612, ADR 0016 item 11; falta no código): sem ciclo
+  aberto, quem entra pela primeira vez vai para a espera, mesmo estando na lista; a abertura libera.
 - **Testes obrigatórios:**
   - quem está `waitlisted` não lê nenhuma tabela além do próprio perfil;
   - um e-mail fora da lista nunca vira `active` sem aprovação;
