@@ -161,7 +161,7 @@ test("a líder distribui, o membro entrega, a líder aprova; a recusa volta para
   await create.getByLabel(/^Título/).fill("  a  ");
   await create.getByLabel("Prazo", { exact: true }).fill("2027-01-10");
   await create.getByRole("button", { name: "Salvar missão" }).click();
-  await expect(lead.getByText("Não deu para fazer: confira os dados")).toBeVisible();
+  await expect(lead.getByText("Não deu para fazer: confira o título")).toBeVisible();
   await expect(create.getByLabel(/^Título/)).toBeVisible();
   await create.getByLabel(/^Título/).fill("Mutirão da praça");
   await create.getByLabel("Prazo", { exact: true }).fill("2027-01-10");
@@ -237,7 +237,7 @@ test("a líder distribui, o membro entrega, a líder aprova; a recusa volta para
   const edit = mission(lead, "Mutirão da praça").getByTestId("edit-mission");
   await edit.locator("summary").click();
   await edit.getByRole("button", { name: /^Concluir missão/ }).click();
-  await expect(lead.getByRole("alert").filter({ hasText: "Não deu para fazer" })).toBeVisible();
+  await expect(lead.getByRole("alert").filter({ hasText: "A missão ainda tem tarefas em aberto" })).toBeVisible();
 
   // Fora da equipe: 404 na tela, lista vazia e recusa do banco.
   const outsider = await session(browser, fora);
@@ -610,21 +610,31 @@ test("para fazer agora: o cartão conta a entrega, leva às missões entre equip
 
 test("tela da equipe: o botão aberto diz Fechar, o envio recusado guarda o digitado e equipe sem membros explica (#671)", async ({ browser }) => {
   test.setTimeout(240_000);
-  const root = await createPerson("aberto.raiz");
+  const root = await createPerson("aberto.raiz", undefined, "Clara Coordena");
   await makeManager(root.id, "br");
   const ana = await createPerson("aberto.ana", PARENT_PATH);
   const teamId = (await (await rpcAs(root, "create_team", { p_parent: await unitId(PARENT_PATH), p_name: `Equipe vazia ${Date.now()}` })).json()) as string;
   const teamUrl = `/tarefas/equipes/${teamId}`;
   const empty = "Esta equipe ainda não tem membros.";
 
-  // Sem ninguém na equipe, no lugar do seletor vazio vem a explicação e o caminho para resolver.
+  // Sem ninguém na equipe, quem coordena pode ser o responsável pela missão (ADR 0019 §2, #684).
   const manager = await session(browser, root);
   await manager.goto(teamUrl);
   const newMission = manager.getByTestId("new-mission");
   await newMission.locator("summary").click();
-  await expect(newMission).toContainText(empty);
-  await expect(newMission.getByRole("link", { name: "Adicionar pessoas" })).toHaveAttribute("href", `/coordenacao/equipes/${teamId}`);
-  await expect(newMission.getByLabel("Responsável pela missão")).toHaveCount(0);
+  await expect(newMission).not.toContainText(empty);
+  await expect(newMission.getByLabel("Responsável pela missão").locator("option")).toHaveText(["Escolha", "Eu (coordenação)"]);
+  await newMission.getByLabel(/^Título/).fill("Abrir a equipe");
+  await newMission.getByLabel("Prazo", { exact: true }).fill("2027-01-10");
+  await newMission.getByLabel("Responsável pela missão").selectOption({ label: "Eu (coordenação)" });
+  await newMission.getByRole("button", { name: "Salvar missão" }).click();
+  await expect(manager.getByText("Missão criada.")).toBeVisible();
+  await expect(mission(manager, "Abrir a equipe")).toContainText("Responsável: Você (coordenação)");
+  // A tarefa precisa de um membro: no lugar do seletor vazio, a explicação e o caminho para resolver.
+  const firstTask = mission(manager, "Abrir a equipe").getByTestId("new-task");
+  await expect(firstTask).toContainText(empty);
+  await expect(firstTask.getByRole("link", { name: "Adicionar pessoas" })).toHaveAttribute("href", `/coordenacao/equipes/${teamId}`);
+  await expect(firstTask.getByLabel("Quem fica responsável")).toHaveCount(0);
   await expectAccessible(manager, "equipe sem membros");
 
   // O envio recusado não apaga o que foi digitado; o mesmo envio completo passa e limpa o formulário e o aviso.
@@ -647,6 +657,10 @@ test("tela da equipe: o botão aberto diz Fechar, o envio recusado guarda o digi
   await newMission.getByRole("button", { name: "Salvar missão" }).click();
   await expect(manager.getByText("Missão criada.")).toBeVisible();
   await expect(manager.getByText("Não deu para fazer")).toHaveCount(0);
+  // Quem é membro vê o nome de quem coordena: o `team_roster` inclui o responsável por missão.
+  const member = await session(browser, ana);
+  await member.goto(teamUrl);
+  await expect(mission(member, "Abrir a equipe")).toContainText("Responsável: Clara Coordena");
 
   const card = mission(manager, "Pintar a quadra");
   const toggle = card.getByTestId("new-task").locator("summary");
@@ -770,7 +784,7 @@ test("sem JavaScript: a recusa volta com o aviso e o formulário aberto, e o env
   await form.getByLabel(/^Título/).fill("  a  ");
   await form.getByLabel("Prazo", { exact: true }).fill("2027-09-01");
   await form.getByRole("button", { name: "Criar tarefa" }).click();
-  await expect(page).toHaveURL(/\?erro=invalid/);
+  await expect(page).toHaveURL(/\?erro=text/);
   await expect(page.getByRole("alert").filter({ hasText: "Não deu para fazer" })).toBeVisible();
   await form.getByLabel("Quem fica responsável").selectOption(ana.id);
   await form.getByLabel(/^Título/).fill("Lixar o muro");

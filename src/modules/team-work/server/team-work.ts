@@ -5,14 +5,13 @@ import { z } from "zod";
 import type { HouseClient } from "@/modules/houses";
 import type { TaskView } from "../domain/my-tasks";
 import type { WorkCall } from "../domain/work-forms";
-
-export type WorkError = "invalid" | "forbidden" | "failed";
+import { refusalFor, type WorkError } from "../domain/refusal";
 
 export async function runWorkCall(client: HouseClient, call: WorkCall): Promise<{ ok: true; id?: string } | { ok: false; error: WorkError }> {
   const { data, error } = await client.rpc(call.rpc, call.args);
   if (!error) return typeof data === "string" ? { ok: true, id: data } : { ok: true };
-  const code = (error as { code?: unknown }).code;
-  return { ok: false, error: code === "42501" ? "forbidden" : code === "22023" ? "invalid" : "failed" };
+  const { code, message } = error as { code?: unknown; message?: unknown };
+  return { ok: false, error: refusalFor(code, message) };
 }
 
 const teamRows = z.array(z.object({ member_role: z.string(), unit: z.object({ id: z.string(), name: z.string(), status: z.string(), type: z.object({ is_team: z.boolean() }) }) }));
