@@ -498,6 +498,12 @@ test("a aba Tarefas: quem coordena vê \"Que eu coordeno\" sem ser membro; o mem
   await row(manager).getByRole("link", { name }).click();
   await expect(manager).toHaveURL(new RegExp(`/tarefas/equipes/${teamId}$`));
 
+  // O título da missão entra no rótulo como foi escrito (um "$&" não é marcador).
+  expect((await rpcAs(ana, "create_team_mission", { p_team: teamId, p_title: "Rifa $& $$", p_description: null, p_owner: ana.id, p_due: "2027-06-10" })).ok).toBe(true);
+  const author = await session(browser, ana);
+  await author.goto(`/tarefas/equipes/${teamId}`);
+  await expect(mission(author, "Rifa $& $$").getByTestId("new-task").locator("summary")).toHaveAccessibleName("Nova tarefa em Rifa $& $$");
+
   // A líder coordena só a própria equipe.
   const lead = await session(browser, ana);
   await lead.goto("/tarefas?aba=coordeno");
