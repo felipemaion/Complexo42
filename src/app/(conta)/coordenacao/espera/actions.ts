@@ -18,6 +18,7 @@ import {
   waitlistHref,
   type WaitlistDoneStatus,
 } from "@/modules/access";
+import { SCOPE_PARAM, scopeHrefFromParam } from "@/modules/navigation";
 import { requireUserClient } from "@/server/auth/session";
 import { log } from "@/server/log";
 
@@ -40,5 +41,7 @@ export async function decideAccessAction(formData: FormData): Promise<void> {
   const done = await decide(formData);
   revalidatePath(WAITLIST_QUEUE_PATH);
   // Volta ao começo da fila: a pessoa decidida sai da lista.
-  redirect(waitlistHref(undefined, { [WAITLIST_PARAMS.done]: done }));
+  const escopo = formData.get(SCOPE_PARAM);
+  const keep: Record<string, string> = typeof escopo === "string" && scopeHrefFromParam(escopo) ? { [SCOPE_PARAM]: escopo } : {};
+  redirect(waitlistHref(undefined, { [WAITLIST_PARAMS.done]: done, ...keep }));
 }

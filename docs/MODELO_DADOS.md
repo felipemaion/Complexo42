@@ -139,7 +139,8 @@ A lista importada leva todos que fizeram a Academia, com ou sem aprovação (ADR
     com `reason = import`. Devolve `{received, promoted}`.
     A inclusão de um e-mail à mão (motivo `manual`) tem teto de 30 a cada 10 minutos por
     gestor, contado no `audit_log`; passou, `program_limit_exceeded` (#86).
-  - `list_waitlist(limit, cursor)` (paginada, mais antigos primeiro, até 200 por página) e
+  - `list_waitlist(limit, cursor, p_unit)` (paginada, mais antigos primeiro, até 200 por página; `p_unit` estreita a uma
+    unidade em que quem chama é gestor, #661) e
     `decide_access(profile, 'active' | 'blocked')`: o gestor com escopo
     sobre o vínculo aberto de quem espera (sem vínculo, o gestor da raiz) aprova ou bloqueia;
     cada decisão gera `access_granted` ou `access_blocked` (`reason = manual`) e apaga a linha
@@ -1070,10 +1071,10 @@ por município do perfil; na capital, também por distrito.
 - **Como é calculada:** sem cron nem timer. A primeira chamada do dia (horário de Brasília) de `public.member_map`
   roda `app.member_map_refresh()`, que, sob uma trava, apaga a contagem anterior e grava a do dia. As outras chamadas do
   dia usam essa. Não fica histórico.
-- **Leitura:** RLS ligada, nenhuma política e nenhuma permissão para `anon` ou `authenticated`. Só `member_map(rmsp|sp)`
+- **Leitura:** RLS ligada, nenhuma política e nenhuma permissão para `anon` ou `authenticated`. Só `member_map(rmsp|sp, p_unit)`
   lê, e só para monitor ou gestor ativo. Ela devolve, para cada área do mapa, só a faixa (`< 5` (zero incluído), `5–9`,
   `10–19`, `20–49`, `50–99`, `100–199`, `200+`, regra única em `app.member_map_band`), somando as unidades do escopo de
-  quem vê. Nunca número exato nem total, para que nem a subtração entre áreas, nem entre o município e os seus
+  quem vê (ou só a de `p_unit`, que precisa ser uma unidade em que a pessoa tem papel, #661). Nunca número exato nem total, para que nem a subtração entre áreas, nem entre o município e os seus
   distritos, nem entre dias revele uma área pequena.
 - **Risco que sobra:** sondagem de limiar ao longo dos dias. Quem olha o mapa todo dia vê uma área passar de `< 5` para
   `5–9` (ou o contrário) e sabe que, naquele dia, alguém entrou ou saiu ali, mas não quem. A contagem diária e a ausência
@@ -1253,7 +1254,7 @@ Toda política RLS usa as funções `app.can_*`, e toda mudança atualiza
     - **Arquivar:** o gestor com escopo e, na de casa, o líder dela (`app.manages_news`).
   - **Quem lê** (RLS `app.sees_news`): o membro ativo, a novidade da própria unidade e as de cima; a de casa, só quem é daquela casa (vínculo aceito). O texto é puro, sem HTML.
   - **Auditoria:** `news_published` e `news_archived` guardam quem, quando e **qual novidade** (o id em `target_id`, sem chave estrangeira), nunca o texto.
-  - **Gestão:** a tela de gestão lista pelo que a pessoa pode arquivar (`list_managed_news()`, com a casa), não pela pertença à unidade.
+  - **Gestão:** a tela de gestão lista pelo que a pessoa pode arquivar (`list_managed_news(unidade, casa)`, com a casa), não pela pertença à unidade; o recorte da coordenação escolhida vai como argumento e entra antes do limite de 50 (#685).
   - **Janela de troca de casa:** o cartão "troca de casa aberta" não é linha desta tabela; vem da janela de troca (`cycle_windows_state()`).
 - **Novidades lidas (#307, ADR 0022):** `public.news_reads`.
   - **O que guarda:** a pessoa, a novidade e quando ela marcou "Marcar como lida". É uma linha por par; não é campo pessoal novo.

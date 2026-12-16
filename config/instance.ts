@@ -745,6 +745,8 @@ export const instance = parseInstanceConfig({
       houseLabel: "casa {house}",
       expiresOn: "vence em {date}",
       empty: "Nenhuma novidade no ar.",
+      // A lista mostra só as mais recentes (#685); as outras seguem no ar e vencem na data delas.
+      more: "Mostrando as {count} mais recentes. As outras continuam no ar até vencer.",
       unitsEmpty: "Você não tem unidade para publicar.",
       archiveButton: "Arquivar",
       archived: "Novidade arquivada.",
@@ -1454,7 +1456,10 @@ export const instance = parseInstanceConfig({
     firstTaskHint: "Agora adicione a primeira tarefa desta missão.",
     inMission: "em {mission}",
     closeForm: "Fechar",
-    noMembers: "Esta equipe ainda não tem membros. Adicione pessoas antes de criar missões e tarefas.",
+    noMembers: "Esta equipe ainda não tem membros. Adicione pessoas antes de criar tarefas.",
+    meCoordinator: "Eu (coordenação)",
+    ownerYou: "Você (coordenação)",
+    ownerCoordination: "Coordenação",
     noMembersLink: "Adicionar pessoas",
     sectionsLabel: "Nesta equipe",
     peopleNav: "Pessoas",
@@ -1569,8 +1574,15 @@ export const instance = parseInstanceConfig({
       cancel: "Tarefa cancelada.",
     },
     errors: {
-      invalid: "Não deu para fazer: confira os dados e se a tarefa ou a missão ainda está nesse estado. Missão com tarefas em aberto não se conclui.",
-      forbidden: "Você não pode fazer isso nesta equipe.",
+      invalid: "Não deu para fazer. Recarregue a página, confira os campos e tente de novo.",
+      assignee: "Essa pessoa não pode ser responsável: talvez tenha saído da equipe. Recarregue a página e escolha outra.",
+      openTasks: "A missão ainda tem tarefas em aberto. Aprove ou cancele essas tarefas antes de concluir.",
+      missionClosed: "Esta missão já foi encerrada. Recarregue a página para ver a situação atual.",
+      text: "Não deu para fazer: confira o título (de 3 a 120 letras) e o tamanho da descrição.",
+      due: "Informe um prazo válido.",
+      stale: "A tarefa mudou de situação enquanto a tela estava aberta. Recarregue a página e tente de novo.",
+      team: "Esta equipe não está mais ativa. Volte às suas tarefas.",
+      forbidden: "Você não pode fazer isso nesta equipe. Recarregue a página; se continuar, fale com quem conduz a equipe.",
       failed: "Não deu certo agora. Tente de novo.",
     },
   },
@@ -1615,7 +1627,7 @@ export const instance = parseInstanceConfig({
     commandGroups: { people: "Pessoas", teams: "Equipes", communication: "Comunicação", admin: "Administração" },
     // Submenu das coordenações (#660), abaixo do menu principal, para quem coordena em mais de um lugar.
     // `showingAll`: nas telas que ainda mostram a união de todas (#661).
-    scopeNav: { label: "Suas coordenações", showingAll: "Mostrando todas as suas coordenações" },
+    scopeNav: { label: "Suas coordenações", showingAll: "Mostrando todas as suas coordenações", seeAll: "Ver de todas as coordenações" },
     // Título de cada tela da coordenação por papel e escopo (#540). {unit}: a UF no estado, o nome da
     // unidade no resto; {house}: o nome da casa.
     scopes: {

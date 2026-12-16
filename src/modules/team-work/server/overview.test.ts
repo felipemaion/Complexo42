@@ -14,7 +14,11 @@ function fake(tables: Record<string, Result>) {
         eq: () => query,
         in: (column: string, values: string[]) => (filters.push([table, column, values]), query),
         order: () => query,
-        limit: async () => tables[table],
+        // Como o PostgREST: no máximo 1000 por resposta, sem aviso.
+        range: async (from: number, to: number) => {
+          const reply = tables[table];
+          return Array.isArray(reply?.data) ? { ...reply, data: reply.data.slice(from, Math.min(to + 1, from + 1000)) } : reply;
+        },
       };
       return query;
     },
@@ -32,16 +36,24 @@ describe("readOpenWork", () => {
       team_tasks: ok([{ unit_id: "a", mission_id: "m1", status: "delivered", assignee_id: null }]),
     });
     expect(await readOpenWork(client, ["a", "b", "a"])).toEqual({ missions: [{ id: "m1", title: "Feira", teamId: "a", dueOn: "2027-01-10" }], tasks: [{ teamId: "a", missionId: "m1", status: "delivered", assigneeId: null }] });
-    expect(filters.filter(([, column]) => column === "unit_id")).toEqual([
-      ["team_missions", "unit_id", ["a", "b"]],
-      ["team_tasks", "unit_id", ["a", "b"]],
-    ]);
+    // Cada página repete a consulta: os filtros, sem repetição.
+    expect(new Set(filters.filter(([, column]) => column === "unit_id").map((f) => JSON.stringify(f)))).toEqual(
+      new Set([JSON.stringify(["team_missions", "unit_id", ["a", "b"]]), JSON.stringify(["team_tasks", "unit_id", ["a", "b"]])]),
+    );
   });
 
   it("muitas equipes vão em lotes, para o endereço da consulta não estourar", async () => {
     const { client, filters } = fake(empty);
     await readOpenWork(client, Array.from({ length: 250 }, (_, i) => `t${i}`));
     expect(filters.filter(([table, column]) => table === "team_tasks" && column === "unit_id").map(([, , ids]) => ids.length)).toEqual([100, 100, 50]);
+  });
+
+  it("lê por páginas: com mais de 1000 tarefas no lote, as contagens não saem menores (#685)", async () => {
+    const tasks = Array.from({ length: 2500 }, () => ({ unit_id: "a", mission_id: "m1", status: "todo", assignee_id: null }));
+    const missions = Array.from({ length: 1200 }, (_, i) => ({ id: `m${i}`, title: "Feira", unit_id: "a", due_on: "2027-01-10" }));
+    const read = await readOpenWork(fake({ team_missions: ok(missions), team_tasks: ok(tasks) }).client, ["a"]);
+    expect(read?.tasks).toHaveLength(2500);
+    expect(read?.missions).toHaveLength(1200);
   });
 
   it("sem equipe, não consulta nada", async () => {

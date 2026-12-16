@@ -27,6 +27,7 @@ export const trailLabels: Readonly<Record<string, string>> = {
   "/coordenacao/espera": instance.coordination.waitlist.title,
   "/coordenacao/equipes": instance.teams.title,
   "/coordenacao/habilidades": instance.skills.queue.title,
+  "/coordenacao/mapa": instance.memberMap.title,
   "/coordenacao/medalhas": instance.badgesAdmin.title,
   "/coordenacao/novidades": instance.news.admin.title,
   "/coordenacao/missoes": instance.coordination.missions.title,

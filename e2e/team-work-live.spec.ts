@@ -156,12 +156,12 @@ test("a líder distribui, o membro entrega, a líder aprova; a recusa volta para
   // #666: o formulário de missão fica recolhido atrás do botão.
   await expect(create.getByLabel(/^Título/)).toBeHidden();
   await create.locator("summary").click();
-  // Envio recusado (título só com espaços): o formulário volta aberto, com o aviso.
+  // Envio recusado (título curto depois de aparado): o formulário volta aberto, com o aviso.
   await create.getByLabel("Responsável pela missão").selectOption(ana.id);
-  await create.getByLabel(/^Título/).fill("   ");
+  await create.getByLabel(/^Título/).fill("  a  ");
   await create.getByLabel("Prazo", { exact: true }).fill("2027-01-10");
   await create.getByRole("button", { name: "Salvar missão" }).click();
-  await expect(lead.getByText("Não deu para fazer: confira os dados")).toBeVisible();
+  await expect(lead.getByText("Não deu para fazer: confira o título")).toBeVisible();
   await expect(create.getByLabel(/^Título/)).toBeVisible();
   await create.getByLabel(/^Título/).fill("Mutirão da praça");
   await create.getByLabel("Prazo", { exact: true }).fill("2027-01-10");
@@ -237,7 +237,7 @@ test("a líder distribui, o membro entrega, a líder aprova; a recusa volta para
   const edit = mission(lead, "Mutirão da praça").getByTestId("edit-mission");
   await edit.locator("summary").click();
   await edit.getByRole("button", { name: /^Concluir missão/ }).click();
-  await expect(lead.getByRole("alert").filter({ hasText: "Não deu para fazer" })).toBeVisible();
+  await expect(lead.getByRole("alert").filter({ hasText: "A missão ainda tem tarefas em aberto" })).toBeVisible();
 
   // Fora da equipe: 404 na tela, lista vazia e recusa do banco.
   const outsider = await session(browser, fora);
@@ -610,34 +610,44 @@ test("para fazer agora: o cartão conta a entrega, leva às missões entre equip
 
 test("tela da equipe: o botão aberto diz Fechar, o envio recusado guarda o digitado e equipe sem membros explica (#671)", async ({ browser }) => {
   test.setTimeout(240_000);
-  const root = await createPerson("aberto.raiz");
+  const root = await createPerson("aberto.raiz", undefined, "Clara Coordena");
   await makeManager(root.id, "br");
   const ana = await createPerson("aberto.ana", PARENT_PATH);
   const teamId = (await (await rpcAs(root, "create_team", { p_parent: await unitId(PARENT_PATH), p_name: `Equipe vazia ${Date.now()}` })).json()) as string;
   const teamUrl = `/tarefas/equipes/${teamId}`;
   const empty = "Esta equipe ainda não tem membros.";
 
-  // Sem ninguém na equipe, no lugar do seletor vazio vem a explicação e o caminho para resolver.
+  // Sem ninguém na equipe, quem coordena pode ser o responsável pela missão (ADR 0019 §2, #684).
   const manager = await session(browser, root);
   await manager.goto(teamUrl);
   const newMission = manager.getByTestId("new-mission");
   await newMission.locator("summary").click();
-  await expect(newMission).toContainText(empty);
-  await expect(newMission.getByRole("link", { name: "Adicionar pessoas" })).toHaveAttribute("href", `/coordenacao/equipes/${teamId}`);
-  await expect(newMission.getByLabel("Responsável pela missão")).toHaveCount(0);
+  await expect(newMission).not.toContainText(empty);
+  await expect(newMission.getByLabel("Responsável pela missão").locator("option")).toHaveText(["Escolha", "Eu (coordenação)"]);
+  await newMission.getByLabel(/^Título/).fill("Abrir a equipe");
+  await newMission.getByLabel("Prazo", { exact: true }).fill("2027-01-10");
+  await newMission.getByLabel("Responsável pela missão").selectOption({ label: "Eu (coordenação)" });
+  await newMission.getByRole("button", { name: "Salvar missão" }).click();
+  await expect(manager.getByText("Missão criada.")).toBeVisible();
+  await expect(mission(manager, "Abrir a equipe")).toContainText("Responsável: Você (coordenação)");
+  // A tarefa precisa de um membro: no lugar do seletor vazio, a explicação e o caminho para resolver.
+  const firstTask = mission(manager, "Abrir a equipe").getByTestId("new-task");
+  await expect(firstTask).toContainText(empty);
+  await expect(firstTask.getByRole("link", { name: "Adicionar pessoas" })).toHaveAttribute("href", `/coordenacao/equipes/${teamId}`);
+  await expect(firstTask.getByLabel("Quem fica responsável")).toHaveCount(0);
   await expectAccessible(manager, "equipe sem membros");
 
   // O envio recusado não apaga o que foi digitado; o mesmo envio completo passa e limpa o formulário e o aviso.
   expect((await rpcAs(root, "add_team_members", { p_team: teamId, p_profiles: [ana.id] })).ok).toBe(true);
   await manager.reload();
   await newMission.locator("summary").click();
-  await newMission.getByLabel(/^Título/).fill("   ");
+  await newMission.getByLabel(/^Título/).fill("  a  ");
   await newMission.getByLabel("Descrição (opcional)").fill("Levar tinta e rolo.");
   await newMission.getByLabel("Prazo", { exact: true }).fill("2027-01-10");
   await newMission.getByLabel("Responsável pela missão").selectOption(ana.id);
   await newMission.getByRole("button", { name: "Salvar missão" }).click();
   await expect(newMission.getByRole("alert")).toContainText("Não deu para fazer");
-  await expect(newMission.getByLabel(/^Título/)).toHaveValue("   ");
+  await expect(newMission.getByLabel(/^Título/)).toHaveValue("  a  ");
   await expect(newMission.getByLabel("Descrição (opcional)")).toHaveValue("Levar tinta e rolo.");
   await expect(newMission.getByLabel("Prazo", { exact: true })).toHaveValue("2027-01-10");
   // Sem responsável o navegador nem envia (#684).
@@ -647,6 +657,10 @@ test("tela da equipe: o botão aberto diz Fechar, o envio recusado guarda o digi
   await newMission.getByRole("button", { name: "Salvar missão" }).click();
   await expect(manager.getByText("Missão criada.")).toBeVisible();
   await expect(manager.getByText("Não deu para fazer")).toHaveCount(0);
+  // Quem é membro vê o nome de quem coordena: o `team_roster` inclui o responsável por missão.
+  const member = await session(browser, ana);
+  await member.goto(teamUrl);
+  await expect(mission(member, "Abrir a equipe")).toContainText("Responsável: Clara Coordena");
 
   const card = mission(manager, "Pintar a quadra");
   const toggle = card.getByTestId("new-task").locator("summary");
@@ -655,11 +669,11 @@ test("tela da equipe: o botão aberto diz Fechar, o envio recusado guarda o digi
   const form = card.getByTestId("new-task");
   await expect(form.getByLabel("Quem fica responsável")).toHaveAttribute("required", "");
   await form.getByLabel("Quem fica responsável").selectOption(ana.id);
-  await form.getByLabel(/^Título/).fill("   ");
+  await form.getByLabel(/^Título/).fill("  a  ");
   await form.getByLabel("Prazo", { exact: true }).fill("2027-01-05");
   await form.getByRole("button", { name: "Criar tarefa" }).click();
   await expect(form.getByRole("alert")).toContainText("Não deu para fazer");
-  await expect(form.getByLabel(/^Título/)).toHaveValue("   ");
+  await expect(form.getByLabel(/^Título/)).toHaveValue("  a  ");
   await form.getByLabel(/^Título/).fill("Comprar tinta");
   await form.getByRole("button", { name: "Criar tarefa" }).click();
   await expect(manager.getByText("Tarefa criada.")).toBeVisible();
@@ -698,11 +712,11 @@ test("Tarefa para mim: a recusa guarda o digitado, a falha de rede também, e do
   await form.locator("summary").click();
   const title = form.getByLabel(/^Título/);
   const save = form.locator('button[type="submit"]');
-  await title.fill("   ");
+  await title.fill("  a  ");
   await form.getByLabel("Prazo", { exact: true }).fill("2027-09-01");
   await save.click();
   await expect(form.getByRole("alert")).toContainText("Não deu para fazer");
-  await expect(title).toHaveValue("   ");
+  await expect(title).toHaveValue("  a  ");
   await expect(form.getByLabel("Prazo", { exact: true })).toHaveValue("2027-09-01");
 
   // Sem rede: avisa e não perde nada.
@@ -731,6 +745,32 @@ test("Tarefa para mim: a recusa guarda o digitado, a falha de rede também, e do
   await expect(title).toHaveValue("");
 });
 
+test("o título só com espaços para no navegador, e o formulário zera mesmo se outra tarefa sai da lista no mesmo envio (#684)", async ({ browser }) => {
+  test.setTimeout(240_000);
+  const { ana, teamId } = await teamWithMission("chave");
+  const missionUuid = await missionId(teamId);
+  const old = (await (await rpcAs(ana, "create_team_task", { p_mission: missionUuid, p_title: "Sai da lista", p_description: null, p_assignee: ana.id, p_due: "2027-09-01" })).json()) as string;
+  const page = await session(browser, ana);
+  await page.goto("/tarefas");
+  await expect(mine(page, "Sai da lista")).toHaveCount(1);
+  const form = page.getByTestId("task-for-me");
+  await form.locator("summary").click();
+  const title = form.getByLabel(/^Título/);
+  await title.fill("   ");
+  expect(await title.evaluate((el: HTMLInputElement) => el.validity.patternMismatch)).toBe(true);
+  await title.fill("Entra na lista");
+  await form.getByLabel("Prazo", { exact: true }).fill("2027-09-01");
+  expect((await rpcAs(ana, "cancel_team_task", { p_task: old })).ok).toBe(true);
+  await form.getByRole("button", { name: "Criar tarefa" }).click();
+  await expect(mine(page, "Entra na lista")).toHaveCount(1);
+  await expect(mine(page, "Sai da lista")).toHaveCount(0);
+  await expect(title).toHaveValue("");
+
+  // O mesmo atributo na tela da equipe.
+  await page.goto(`/tarefas/equipes/${teamId}`);
+  await expect(mission(page, "Mural").getByTestId("new-task").locator('input[name="titulo"]')).toHaveAttribute("pattern", ".*\\S.*");
+});
+
 test("sem JavaScript: a recusa volta com o aviso e o formulário aberto, e o envio certo cria a tarefa (#684)", async ({ browser }) => {
   test.setTimeout(240_000);
   const { ana, teamId } = await teamWithMission("semjs");
@@ -741,10 +781,10 @@ test("sem JavaScript: a recusa volta com o aviso e o formulário aberto, e o env
   const form = mission(page, "Mural").getByTestId("new-task");
   await form.locator("summary").click();
   await form.getByLabel("Quem fica responsável").selectOption(ana.id);
-  await form.getByLabel(/^Título/).fill("   ");
+  await form.getByLabel(/^Título/).fill("  a  ");
   await form.getByLabel("Prazo", { exact: true }).fill("2027-09-01");
   await form.getByRole("button", { name: "Criar tarefa" }).click();
-  await expect(page).toHaveURL(/\?erro=invalid/);
+  await expect(page).toHaveURL(/\?erro=text/);
   await expect(page.getByRole("alert").filter({ hasText: "Não deu para fazer" })).toBeVisible();
   await form.getByLabel("Quem fica responsável").selectOption(ana.id);
   await form.getByLabel(/^Título/).fill("Lixar o muro");
@@ -804,6 +844,34 @@ test("duas coordenações: equipes e novidades abrem no escopo de onde se veio, 
     await expect(current).toHaveCount(0);
     await expect(page.getByTestId("scope-nav-all")).toBeVisible();
   }
+
+  // Espera: só quem está na coordenação escolhida, e a confirmação continua no recorte.
+  for (const [tag, path, uf] of [["escopo.sp", "br.sp", "SP"], ["escopo.rj", "br.rj", "RJ"]] as const) {
+    const person = await createPerson(tag, path, `Espera ${uf} ${stamp}`);
+    const res = await admin(`/rest/v1/profiles?id=eq.${person.id}`, { method: "PATCH", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ access_status: "waitlisted" }) });
+    expect(res.ok).toBe(true);
+  }
+  await page.goto("/coordenacao/estadual/sp");
+  await page.getByTestId("command-groups").getByRole("link", { name: "Pessoas esperando liberação" }).click();
+  await expect(page).toHaveURL(`${baseURL}/coordenacao/espera?escopo=estadual/sp`);
+  await expect(current).toHaveText("Coordenação estadual · SP");
+  const waiting = page.getByTestId("waitlist-entry");
+  await expect(waiting.filter({ hasText: `Espera SP ${stamp}` })).toBeVisible();
+  await expect(waiting.filter({ hasText: `Espera RJ ${stamp}` })).toHaveCount(0);
+  await expectAccessible(page, "escopo: espera SP");
+  await page.getByRole("link", { name: `Bloquear: Espera SP ${stamp}` }).click();
+  await expect(page).toHaveURL(/escopo=estadual(%2F|\/)sp/);
+  await waiting.filter({ hasText: `Espera SP ${stamp}` }).getByRole("button").click();
+  await expect(page).toHaveURL(/feito=bloqueado&escopo=estadual(%2F|\/)sp/);
+
+  await page.goto("/coordenacao/mapa?escopo=estadual/rj");
+  await expect(current).toHaveText("Coordenação estadual · RJ");
+  await expect(page.getByTestId("map-rmsp")).toBeVisible();
+  await expectAccessible(page, "escopo: mapa RJ");
+  await expect(page.getByTestId("trail")).toContainText("Mapa");
+  await page.getByRole("link", { name: "Ver de todas as coordenações" }).click();
+  await expect(page).toHaveURL(`${baseURL}/coordenacao/mapa`);
+  await expect(page.getByRole("link", { name: "Ver de todas as coordenações" })).toHaveCount(0);
 
   // Novidades: publica dentro do recorte e continua nele.
   await page.goto("/coordenacao/estadual/sp");

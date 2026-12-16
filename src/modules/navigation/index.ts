@@ -11,7 +11,8 @@ export {
   type CoordinationEntry,
 } from "./domain/coordination-screens";
 export { pendingCards, pendingQueueKeys, type PendingCard, type PendingQueue } from "./domain/pending-queues";
-export { SCOPE_PARAM, scopedHref, scopeFromParam, scopeHrefFromParam, scopeParam } from "./domain/scope-param";
+export { SCOPE_PARAM, scopedHref, scopeForPath, scopeFromParam, scopeHrefFromParam, scopeParam } from "./domain/scope-param";
+export { ScopeAllLink } from "./components/scope-all-link";
 export { commandGroupKeys, groupCommands, type CommandGroup, type CommandGroupKey } from "./domain/command-groups";
 export { hasCoordinationTab, tabKeys, visibleTabs, type Tab, type TabKey } from "./domain/tabs";
 export {

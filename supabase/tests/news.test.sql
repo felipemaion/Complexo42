@@ -133,7 +133,7 @@ select is((select count(*)::int from public.audit_log where event in ('news_publ
 select is((select count(*)::int from public.audit_log where event = 'news_archived' and target_id = (select id from public.news where title = 'Encontro da A')), 1, 'news_archived guarda o id da novidade arquivada');
 
 -- A lista de gestão vem do escopo de gestor, não da pertença à unidade
-select ok(not has_function_privilege('anon', 'public.list_managed_news()', 'execute'), 'anon não lista as novidades de gestão');
+select ok(not has_function_privilege('anon', 'public.list_managed_news(uuid, text)', 'execute'), 'anon não lista as novidades de gestão');
 set local role authenticated;
 select pg_temp.login('nat');
 select is((select count(*)::int from public.list_managed_news() where title = 'Só da B'), 1, 'gestor da raiz vê na lista o que está abaixo, sem ser membro de lá');

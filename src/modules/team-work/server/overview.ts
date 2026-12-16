@@ -1,6 +1,7 @@
 // Missões abertas e tarefas em aberto que a pessoa pode ver (#673). Cliente com o JWT dela (R14): a RLS decide o que volta.
 import "server-only";
 import { z } from "zod";
+import { chunks, range, readAllPages } from "@/lib/read-pages";
 import type { HouseClient } from "@/modules/houses";
 import { OPEN_STATUSES } from "../domain/my-tasks";
 
@@ -10,17 +11,23 @@ const PENDING = [...OPEN_STATUSES, "delivered"];
 const missionRows = z.array(z.object({ id: z.string(), title: z.string(), unit_id: z.string(), due_on: z.string() }));
 const taskRows = z.array(z.object({ unit_id: z.string(), mission_id: z.string(), status: z.enum(["todo", "doing", "delivered", "approved", "cancelled"]), assignee_id: z.string().nullable() }));
 
-/** Os ids vão no endereço da consulta: em lotes, ele não estoura com a árvore inteira da Nacional. */
-const BATCH = 100;
-
 export async function readOpenWork(client: HouseClient, teamIds: readonly string[]) {
   const unique = [...new Set(teamIds)];
-  const batches = Array.from({ length: Math.ceil(unique.length / BATCH) }, (_, i) => unique.slice(i * BATCH, (i + 1) * BATCH));
+  // Os ids vão no endereço da consulta: em lotes, ele não estoura com a árvore inteira da Nacional. Cada lote, por
+  // páginas (#685): acima de 1000 linhas o PostgREST corta sem avisar, e as contagens sairiam menores.
   const read = await Promise.all(
-    batches.map(async (ids) => {
+    chunks(unique).map(async (ids) => {
       const [missions, tasks] = await Promise.all([
-        client.from("team_missions").select("id,title,unit_id,due_on").eq("status", "open").in("unit_id", ids).order("due_on", { ascending: true }).limit(1000),
-        client.from("team_tasks").select("unit_id,mission_id,status,assignee_id").in("unit_id", ids).in("status", PENDING).limit(1000),
+        readAllPages((from, to) =>
+          range(
+            client.from("team_missions").select("id,title,unit_id,due_on").eq("status", "open").in("unit_id", ids).order("due_on", { ascending: true }).order("id", { ascending: true }),
+            from,
+            to,
+          ),
+        ),
+        readAllPages((from, to) =>
+          range(client.from("team_tasks").select("unit_id,mission_id,status,assignee_id").in("unit_id", ids).in("status", PENDING).order("id", { ascending: true }), from, to),
+        ),
       ]);
       const found = missions.error ? null : missionRows.safeParse(missions.data);
       const items = tasks.error ? null : taskRows.safeParse(tasks.data);

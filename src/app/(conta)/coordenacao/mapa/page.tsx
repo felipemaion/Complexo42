@@ -4,6 +4,8 @@ import { notFound } from "next/navigation";
 import { instance } from "@config/instance";
 import { COORDINATION_PATH } from "@/modules/access";
 import { sessionHouseClient } from "@/modules/houses";
+import { ScopeAllLink, scopeForPath } from "@/modules/navigation";
+import { readCoordinationScopes } from "@/modules/navigation/server";
 import { bandFill, MAP_BANDS, readMemberMap, rmspMap, spDistrictsMap, type MapArea } from "@/modules/member-map";
 import { requireUserClient } from "@/server/auth/session";
 import { cardClass, noticeClass, PageShell, textLinkClass } from "@/modules/ui";
@@ -60,15 +62,17 @@ function MapFigure({ id, title, geo, areas }: Readonly<{ id: string; title: stri
 
 // Mapa dos membros (#24): por município da RMSP e por distrito da capital, a faixa de pessoas ativas no escopo de quem
 // vê. O banco (`member_map`) decide quem pode (monitor ou gestor) e só devolve faixas; quem não pode recebe 404.
-export default async function MemberMapPage() {
-  await requireUserClient();
+export default async function MemberMapPage({ searchParams }: Readonly<{ searchParams: Promise<{ escopo?: string }> }>) {
+  const { user, client: authClient } = await requireUserClient();
   const client = await sessionHouseClient();
   if (!client) notFound();
-  const [rmsp, sp] = await Promise.all([readMemberMap(client, "rmsp"), readMemberMap(client, "sp")]);
+  const scope = scopeForPath(await readCoordinationScopes(authClient, user.id), "/coordenacao/mapa", (await searchParams).escopo);
+  const [rmsp, sp] = await Promise.all([readMemberMap(client, "rmsp", scope?.unitId), readMemberMap(client, "sp", scope?.unitId)]);
   if ((!rmsp.ok && rmsp.error === "forbidden") || (!sp.ok && sp.error === "forbidden")) notFound();
   return (
     <PageShell width="content">
       <h1 className="text-3xl font-bold sm:text-4xl">{text.title}</h1>
+      {scope && <ScopeAllLink href="/coordenacao/mapa" />}
       <p className="max-w-prose text-lg text-ink-muted">{text.intro}</p>
       {!rmsp.ok || !sp.ok ? (
         <p role="alert" className={noticeClass("error")}>

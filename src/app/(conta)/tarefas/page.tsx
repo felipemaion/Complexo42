@@ -63,7 +63,7 @@ export default async function MyTasksPage({ searchParams }: Readonly<{ searchPar
             workError || <RunTeams teams={coordinated} />
           ) : (
             <>
-              {workError || (teams.length > 0 && <TaskForMe userId={user.id} missions={forMe} open={Boolean(query.abrir)} mine={list.length} />)}
+              {workError || (teams.length > 0 && <TaskForMe userId={user.id} missions={forMe} open={Boolean(query.abrir)} mine={list.map((entry) => entry.item.id).join()} />)}
               {/* A falha nas atividades avisa e não esconde as tarefas de equipe. */}
               {activities === null && (
                 <p role="alert" className={noticeClass("error")}>

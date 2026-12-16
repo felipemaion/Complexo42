@@ -3,8 +3,8 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { instance } from "@config/instance";
 import { COORDINATION_PATH } from "@/modules/access";
-import { newsDateBounds, readManagedNews, readNewsUnits } from "@/modules/houses";
-import { scopeFromParam, scopeParam } from "@/modules/navigation";
+import { managedNewsShown, newsDateBounds, readManagedNews, readNewsUnits } from "@/modules/houses";
+import { ScopeAllLink, scopeForPath, scopeParam } from "@/modules/navigation";
 import { readCoordinationScopes, readSubtreeUnitIds } from "@/modules/navigation/server";
 import { requireUserClient } from "@/server/auth/session";
 import { buttonClass, cardClass, fieldClass, noticeClass, PageShell, textLinkClass } from "@/modules/ui";
@@ -33,14 +33,19 @@ export default async function NewsAdminPage({ searchParams }: Readonly<{ searchP
   if (!access) notFound();
   const { user, houseClient, manager, leaderTargets } = access;
   const query = await searchParams;
-  const [allUnits, allNews] = await Promise.all([manager ? readNewsUnits(houseClient, user.id) : [], readManagedNews(houseClient)]);
-  // O recorte do escopo (#661): na casa, a unidade e a casa; nos demais, a unidade e as de baixo.
-  const scope = scopeFromParam(await readCoordinationScopes(session.client, user.id), query.escopo);
-  const within = scope && scope.kind !== "house" ? await readSubtreeUnitIds(houseClient, scope.unitId) : null;
+  // O recorte do escopo (#661): na casa, a unidade e a casa; nos demais, a unidade e as de baixo. A lista de novidades
+  // vem recortada do banco, antes do limite (#685).
+  const scope = scopeForPath(await readCoordinationScopes(session.client, user.id), "/coordenacao/novidades", query.escopo);
+  const newsScope = scope ? { unitId: scope.unitId, houseKey: scope.houseKey } : null;
+  const [allUnits, managed, within] = await Promise.all([
+    manager ? readNewsUnits(houseClient, user.id) : [],
+    readManagedNews(houseClient, newsScope),
+    scope && scope.kind !== "house" ? readSubtreeUnitIds(houseClient, scope.unitId) : null,
+  ]);
   const inScope = (unitId: string, houseKey: string | null) =>
     !scope || (scope.kind === "house" ? unitId === scope.unitId && houseKey === scope.houseKey : Boolean(within?.has(unitId)));
   const units = scope?.kind === "house" ? [] : allUnits.filter((unit) => inScope(unit.id, null));
-  const news = allNews.filter((item) => inScope(item.unitId, item.houseKey));
+  const { news, more } = managed;
   const escopo = scope ? scopeParam(scope.href) : null;
   const text = instance.news.admin;
   const dates = newsDateBounds();
@@ -52,6 +57,7 @@ export default async function NewsAdminPage({ searchParams }: Readonly<{ searchP
   return (
     <PageShell width="form">
       <h1 className="text-3xl font-bold sm:text-4xl">{text.title}</h1>
+      {escopo && <ScopeAllLink href="/coordenacao/novidades" />}
       <p className="max-w-prose text-lg text-ink-muted">{text.intro}</p>
       {error && (
         <p role="alert" className={noticeClass("error")}>
@@ -171,6 +177,11 @@ export default async function NewsAdminPage({ searchParams }: Readonly<{ searchP
               </li>
             ))}
           </ul>
+        )}
+        {more && (
+          <p className={noticeClass("info")} data-testid="news-admin-more">
+            {text.more.replace("{count}", String(managedNewsShown))}
+          </p>
         )}
       </section>
       <Link href={COORDINATION_PATH} className={`${textLinkClass()} self-center`}>

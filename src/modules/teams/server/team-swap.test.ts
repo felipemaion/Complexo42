@@ -15,7 +15,13 @@ function fake(rpc: Reply = {}, tables: Record<string, Reply> = {}) {
   const rpcCalls: { fn: string; args: Record<string, unknown> }[] = [];
   const reads: { table: string; filters: unknown[][] }[] = [];
   const client: HouseClient = {
-    rpc: async (fn, args) => (rpcCalls.push({ fn, args }), { data: rpc.data ?? null, error: rpc.error ?? null }),
+    rpc: (fn, args) => {
+      rpcCalls.push({ fn, args });
+      const reply = { data: rpc.data ?? null, error: rpc.error ?? null };
+      // Como o PostgREST: no máximo 1000 por resposta, sem aviso; `range` pede a fatia.
+      const slice = (from: number, to: number) => ({ ...reply, data: Array.isArray(reply.data) ? reply.data.slice(from, Math.min(to + 1, from + 1000)) : reply.data });
+      return { range: async (from: number, to: number) => slice(from, to), then: (resolve, reject) => Promise.resolve(slice(0, 999)).then(resolve, reject) };
+    },
     from: (table) => ({
       select: () => {
         const filters: unknown[][] = [];
@@ -116,6 +122,16 @@ describe("readTeamSwapQueue", () => {
     expect(empty.reads).toEqual([]);
     const broken = fake({ data: [row] }, { profiles: { data: [{ id: PERSON, display_name_enc: "cifra" }] } });
     expect(await readTeamSwapQueue(broken.client, async () => Promise.reject(new Error("chave")))).toMatchObject([{ name: null }]);
+  });
+
+  it("lê a fila por páginas e os nomes em lotes: com mais de 1000 pedidos, nenhum some (#685)", async () => {
+    const people = Array.from({ length: 1500 }, (_, n) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`);
+    const rows = people.map((id) => ({ ...row, id: id.replace("8000", "9000"), profile_id: id }));
+    const { client, reads } = fake({ data: rows }, { profiles: { data: people.map((id) => ({ id, display_name_enc: null })) } });
+    expect(await readTeamSwapQueue(client, decrypt)).toHaveLength(1500);
+    const lots = reads.map((read) => (read.filters.find(([step]) => step === "in")?.[2] as string[]).length);
+    expect(Math.max(...lots)).toBeLessThanOrEqual(100);
+    expect(lots.reduce((a, b) => a + b, 0)).toBe(1500);
   });
 
   it("erro na fila ou nos nomes: nulo", async () => {

@@ -27,7 +27,11 @@ async function perform(formData: FormData): Promise<{ url: string; error?: WorkE
     return form ? `&abrir=${form}#${form === "missao" ? "nova-missao" : `missao-${form}`}` : "";
   };
   const call = parseWorkForm(formData);
-  if (!call) return { url: `${path}?erro=invalid${filter}${reopen({ ok: false })}`, error: "invalid" };
+  if (!call) {
+    // Nos formulários com título a falha de forma é do texto; nos outros não há campo para apontar.
+    const error = formData.has("titulo") ? "text" : "invalid";
+    return { url: `${path}?erro=${error}${filter}${reopen({ ok: false })}`, error };
+  }
   const result = await runWorkCall(client, call);
   if (!result.ok) {
     log.warn("team_work_refused", { reason: result.error });
