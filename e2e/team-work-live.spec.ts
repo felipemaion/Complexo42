@@ -155,7 +155,7 @@ test("a líder distribui, o membro entrega, a líder aprova; a recusa volta para
   const create = lead.getByTestId("new-mission");
   // #666: o formulário de missão fica recolhido atrás do botão.
   await expect(create.getByLabel(/^Título/)).toBeHidden();
-  await create.getByText("Nova missão").click();
+  await create.locator("summary").click();
   // Envio recusado (sem responsável): o formulário volta aberto, com o aviso.
   await create.getByLabel(/^Título/).fill("Sem responsável");
   await create.getByLabel("Prazo", { exact: true }).fill("2027-01-10");
@@ -175,7 +175,7 @@ test("a líder distribui, o membro entrega, a líder aprova; a recusa volta para
   // #671: o botão diz em qual missão cria, e só o salvar do formulário é a ação primária do cartão.
   const toggle = first.getByTestId("new-task").locator("summary");
   // Aberto, o botão diz que um toque fecha.
-  await expect(toggle).toHaveAccessibleName("Fechar: Nova tarefa em Mutirão da praça");
+  await expect(toggle).toHaveAccessibleName("Fechar Nova tarefa em Mutirão da praça");
   await expect(toggle).not.toHaveClass(/bg-primary/);
   await expect(first.getByRole("button", { name: "Criar tarefa" })).toHaveClass(/bg-primary/);
   await expectAccessible(lead, "primeira tarefa aberta");
@@ -645,8 +645,8 @@ test("tela da equipe: o botão aberto diz Fechar, o envio recusado guarda o digi
 
   const card = mission(manager, "Pintar a quadra");
   const toggle = card.getByTestId("new-task").locator("summary");
-  await expect(toggle).toHaveAccessibleName("Fechar: Nova tarefa em Pintar a quadra");
-  await expect(toggle.getByText("Fechar", { exact: true })).toBeVisible();
+  await expect(toggle).toHaveAccessibleName("Fechar Nova tarefa em Pintar a quadra");
+  await expect(toggle).toHaveText(/× Fechar/, { useInnerText: true });
   const form = card.getByTestId("new-task");
   await form.getByLabel(/^Título/).fill("Comprar tinta");
   await form.getByLabel("Prazo", { exact: true }).fill("2027-01-05");
@@ -658,8 +658,9 @@ test("tela da equipe: o botão aberto diz Fechar, o envio recusado guarda o digi
   await expect(manager.getByText("Tarefa criada.")).toBeVisible();
   await expect(manager.getByText("Não deu para fazer")).toHaveCount(0);
   await expect(form.getByLabel(/^Título/)).toHaveValue("");
-  await toggle.click();
+  // Criada a tarefa, o formulário volta recolhido, como antes.
   await expect(toggle).toHaveAccessibleName("Nova tarefa em Pintar a quadra");
+  await expect(toggle).not.toHaveText(/Fechar/, { useInnerText: true });
 
   // A missão fica e a equipe esvazia: o formulário de tarefa também explica.
   expect((await rpcAs(root, "remove_team_member", { p_team: teamId, p_profile: ana.id })).ok).toBe(true);

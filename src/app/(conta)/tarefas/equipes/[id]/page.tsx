@@ -11,6 +11,7 @@ import { requireUserClient } from "@/server/auth/session";
 import { decryptField } from "@/server/crypto";
 import { buttonClass, cardClass, noticeClass, PageShell, textLinkClass } from "@/modules/ui";
 import { workAction } from "../../actions";
+import { KeptForm } from "../../kept-form";
 import { ActionButton, dateBr, Field, Hidden, inputClass, OwnActions, Outcome } from "../../forms";
 
 export const metadata: Metadata = { title: instance.teamWork.title };
@@ -32,6 +33,37 @@ function PersonSelect({ people, label, empty }: Readonly<{ people: Person[]; lab
         ))}
       </select>
     </Field>
+  );
+}
+
+/** Botão que abre e fecha um formulário sem JavaScript: aberto, diz que um toque fecha (#671). */
+function FormToggle({ label, context }: Readonly<{ label: string; context?: string }>) {
+  const suffix = context ? ` ${context}` : "";
+  return (
+    <summary className={`${buttonClass("secondary", "md")} ${disclosureClass}`}>
+      <span className="group-open:hidden">
+        <span aria-hidden="true">+ </span>
+        {label}
+        {suffix && <span className="sr-only">{suffix}</span>}
+      </span>
+      <span className="hidden group-open:inline">
+        <span aria-hidden="true">× </span>
+        {text.closeForm}
+        <span className="sr-only">{` ${label}${suffix}`}</span>
+      </span>
+    </summary>
+  );
+}
+
+/** No lugar de um seletor de responsável vazio: o motivo e onde resolver. Só quem coordena chega aqui. */
+function NoMembers({ teamId }: Readonly<{ teamId: string }>) {
+  return (
+    <div className={noticeClass("info")}>
+      <p>{text.noMembers}</p>
+      <Link href={`/coordenacao/equipes/${teamId}`} className={textLinkClass()}>
+        {text.noMembersLink}
+      </Link>
+    </div>
   );
 }
 
@@ -115,20 +147,24 @@ function MissionCard({ mission, team, me, openTask }: Readonly<{ mission: Missio
         {text.boardLink}
       </Link>
       {open && (team.canRun || isMember) && (
-        <details className="min-w-0" open={openTask} data-testid="new-task">
-          <summary aria-label={text.newTaskIn.replace("{mission}", () => mission.title)} className={`${buttonClass("secondary", "md")} ${disclosureClass}`}>
-            <span aria-hidden="true">+</span>
-            {text.newTask}
-          </summary>
-          <form action={workAction} className="flex flex-col gap-3 pt-3">
-            {openTask && mission.tasks.length === 0 && <p className={noticeClass("info")}>{text.firstTaskHint}</p>}
-            <Hidden action="create_task" target={mission.id} back={team.id} />
-            <TextFields max={500} />
-            {team.canRun ? <PersonSelect people={assignees} label={text.assigneeLabel} empty={text.choose} /> : <input type="hidden" name="pessoa" value={me} />}
-            <button type="submit" className={buttonClass("primary", "md")}>
-              {text.createTask}
-            </button>
-          </form>
+        <details className="group min-w-0" open={openTask} data-testid="new-task">
+          <FormToggle label={text.newTask} context={text.inMission.replace("{mission}", () => mission.title)} />
+          {assignees.length === 0 ? (
+            <div className="pt-3">
+              <NoMembers teamId={team.id} />
+            </div>
+          ) : (
+            // A chave muda quando nasce uma tarefa: o formulário volta vazio e sem aviso.
+            <KeptForm key={mission.tasks.length} errors={text.errors} className="flex flex-col gap-3 pt-3">
+              {openTask && mission.tasks.length === 0 && <p className={noticeClass("info")}>{text.firstTaskHint}</p>}
+              <Hidden action="create_task" target={mission.id} back={team.id} />
+              <TextFields max={500} />
+              {team.canRun ? <PersonSelect people={assignees} label={text.assigneeLabel} empty={text.choose} /> : <input type="hidden" name="pessoa" value={me} />}
+              <button type="submit" className={buttonClass("primary", "md")}>
+                {text.createTask}
+              </button>
+            </KeptForm>
+          )}
         </details>
       )}
       {mission.tasks.length === 0 ? (
@@ -144,14 +180,14 @@ function MissionCard({ mission, team, me, openTask }: Readonly<{ mission: Missio
         <details className="min-w-0" data-testid="edit-mission">
           <summary className="cursor-pointer py-2 text-base font-semibold">{text.editMission}</summary>
           <div className="flex min-w-0 flex-col gap-4 pt-2">
-            <form action={workAction} className="flex flex-col gap-3">
+            <KeptForm errors={text.errors} className="flex flex-col gap-3">
               <Hidden action="update_mission" target={mission.id} back={team.id} />
               <TextFields title={mission.title} description={mission.description} due={mission.dueOn} max={1000} />
               <PersonSelect people={owners} label={text.ownerLabel} empty={text.keepOwner} />
               <button type="submit" className={buttonClass("secondary", "md")}>
                 {text.saveMission}
               </button>
-            </form>
+            </KeptForm>
             <ActionButton action="complete_mission" target={mission.id} back={team.id} label={text.completeMission} about={mission.title} />
             <ActionButton action="cancel_mission" target={mission.id} back={team.id} label={text.cancelMission} about={mission.title} />
           </div>
@@ -267,20 +303,23 @@ export default async function TeamWorkPage({ params, searchParams }: Readonly<{ 
       </section>
       {team.canRun && (
         // A chave muda quando nasce uma missão: o formulário volta recolhido, mesmo aberto à mão.
-        <details key={team.missions.length} id="nova-missao" className="min-w-0" open={query.abrir === "missao"} data-testid="new-mission">
-          <summary className={`${buttonClass("secondary", "md")} ${disclosureClass}`}>
-            <span aria-hidden="true">+</span>
-            {text.newMission}
-          </summary>
-          <form action={workAction} aria-label={text.newMission} className={`${cardClass()} mt-3`}>
-            <Hidden action="create_mission" back={team.id} />
-            <input type="hidden" name="equipe" value={team.id} />
-            <TextFields max={1000} />
-            <PersonSelect people={owners} label={text.ownerLabel} empty={text.choose} />
-            <button type="submit" className={buttonClass("primary", "md")}>
-              {text.createMission}
-            </button>
-          </form>
+        <details key={team.missions.length} id="nova-missao" className="group min-w-0" open={query.abrir === "missao"} data-testid="new-mission">
+          <FormToggle label={text.newMission} />
+          {owners.length === 0 ? (
+            <div className="pt-3">
+              <NoMembers teamId={team.id} />
+            </div>
+          ) : (
+            <KeptForm errors={text.errors} label={text.newMission} className={`${cardClass()} mt-3`}>
+              <Hidden action="create_mission" back={team.id} />
+              <input type="hidden" name="equipe" value={team.id} />
+              <TextFields max={1000} />
+              <PersonSelect people={owners} label={text.ownerLabel} empty={text.choose} />
+              <button type="submit" className={buttonClass("primary", "md")}>
+                {text.createMission}
+              </button>
+            </KeptForm>
+          )}
         </details>
       )}
       {isMember && <Colleagues team={team} me={user.id} />}
