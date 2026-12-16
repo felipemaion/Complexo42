@@ -5,3 +5,4 @@ export { rmspMap } from "./geo/rmsp";
 export { spDistrictsMap } from "./geo/sp-districts";
 export { spStateMap } from "./geo/sp-state";
 export { brazilStatesMap } from "./geo/brazil-states";
+export { readMapCoverage } from "./server/coverage";

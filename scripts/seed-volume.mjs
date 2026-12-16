@@ -7,7 +7,7 @@
 // banco do Supabase local (a de `supabase/config.toml`), falta de `--sim-local` e banco que já tenha conta que não seja
 // fictícia (a demo e os bancos com gente de verdade ficam de fora). Nome e WhatsApp saem cifrados pelo mesmo código do
 // app (src/server/crypto, R13) com a chave de TESTE do `.env.local`. Pré-requisitos: `npm run setup`, o Supabase local
-// de pé com as migrations (`npm run db:start`) e o cliente `psql` instalado. Rode via npm, que passa as opções do Node.
+// de pé com as migrations (`npm run db:start`); sem `psql` no host, usa o do contêiner do banco. Rode via npm, que passa as opções do Node.
 // Pode rodar de novo à vontade: as inserções ignoram o que já existe.
 import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
@@ -23,16 +23,22 @@ import {
   cleanSql,
   nonFictionalAccountsSql,
   parseVolumeArgs,
+  psqlInContainer,
   readCohortYears,
   readDbPort,
   teamWorkSql,
 } from "./volume-seed.mjs";
 
+const config = readFileSync(new URL("../supabase/config.toml", import.meta.url), "utf8");
+
+// Sem `psql` no host, roda o do contêiner do banco.
 function psql(db, { sql, input }) {
-  const argv = ["-X", "-q", "-v", "ON_ERROR_STOP=1", "-At", "-F", "\t", db];
-  if (sql !== undefined) argv.push("-c", sql);
-  const run = spawnSync("psql", argv, { encoding: "utf8", input, maxBuffer: 256 * 1024 * 1024 });
-  if (run.error) throw new Error("não consegui rodar o `psql`: instale o cliente (ex.: brew install libpq) e tente de novo.");
+  const flags = ["-X", "-q", "-v", "ON_ERROR_STOP=1", "-At", "-F", "\t"];
+  if (sql !== undefined) flags.push("-c", sql);
+  const options = { encoding: "utf8", input, maxBuffer: 256 * 1024 * 1024 };
+  let run = spawnSync("psql", [...flags, db], options);
+  if (run.error?.code === "ENOENT") run = spawnSync("docker", [...psqlInContainer(config, db), ...flags], options);
+  if (run.error) throw new Error("não consegui rodar o `psql`, nem no host nem no contêiner do banco (o Docker está de pé?).");
   if (run.status !== 0) throw new Error(`psql falhou: ${(run.stderr || "").split("\n").find(Boolean) ?? "sem mensagem"}`);
   return run.stdout.split("\n").filter(Boolean);
 }
@@ -55,7 +61,6 @@ function readCatalog(db) {
 
 async function main() {
   const args = parseVolumeArgs(process.argv.slice(2));
-  const config = readFileSync(new URL("../supabase/config.toml", import.meta.url), "utf8");
   assertLocalTarget({ dbUrl: args.db, localPort: readDbPort(config), simLocal: args.simLocal, nodeEnv: process.env.NODE_ENV });
 
   const strangers = Number(rows(args.db, nonFictionalAccountsSql())[0]?.[0]);

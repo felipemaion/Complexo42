@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { chunks, ID_BATCH, PAGE_SIZE, range, readAllPages } from "./read-pages";
+import { chunks, ID_BATCH, MAX_PAGES, PAGE_SIZE, range, readAllPages } from "./read-pages";
 
 /** Uma tabela atrás do PostgREST: devolve a fatia pedida, cortada em `maxRows` sem avisar. */
 function table(rows: unknown[], maxRows = PAGE_SIZE) {
@@ -44,6 +44,22 @@ describe("readAllPages", () => {
     let n = 0;
     const page = async (from: number) => (n++ === 1 ? { data: null, error: boom } : { data: many(2500).slice(from, from + PAGE_SIZE), error: null });
     expect(await readAllPages(page)).toEqual({ data: null, error: boom });
+  });
+
+  it("servidor que nunca devolve página vazia: para no teto de voltas, com erro e sem as linhas", async () => {
+    const full = many(PAGE_SIZE);
+    const page = vi.fn(async () => ({ data: full, error: null }));
+    const { data, error } = await readAllPages(page);
+    expect(page).toHaveBeenCalledTimes(MAX_PAGES);
+    expect(data).toBeNull();
+    expect(error).toEqual(new Error("read_pages_too_many"));
+  });
+
+  it("no limite exato do teto, a última volta vazia ainda conta como fim", async () => {
+    const { page } = table(many(PAGE_SIZE * (MAX_PAGES - 1)));
+    const { data, error } = await readAllPages(page);
+    expect(error).toBeNull();
+    expect(data).toHaveLength(PAGE_SIZE * (MAX_PAGES - 1));
   });
 
   it("resposta que não é lista: erro", async () => {

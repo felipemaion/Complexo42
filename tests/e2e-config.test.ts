@@ -49,8 +49,8 @@ describe("playwright.config.ts", () => {
   it("o seed em volume roda sozinho, depois de todo o resto (#467)", () => {
     // 2.000 perfis no banco enchem a busca dos outros specs, e um catálogo que muda no meio quebra a segunda carga.
     expect(project("volume").dependencies).toEqual(["chromium", "janela"]);
-    expect(project("volume").testMatch).toBe("**/seed-volume-live.spec.ts");
-    expect(project("chromium").testIgnore).toContain("**/seed-volume-live.spec.ts");
+    expect(project("volume").testMatch).toBe("**/seed-{volume,profiles}-live.spec.ts");
+    expect(project("chromium").testIgnore).toContain("**/seed-{volume,profiles}-live.spec.ts");
   });
 
   it("o detector da janela pega tabela, função, botões e rota", () => {
