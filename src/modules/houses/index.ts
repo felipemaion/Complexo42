@@ -14,6 +14,7 @@ export { getQuestionnaire } from "./server/questionnaire";
 export { readChangeHouse } from "./server/change-house-session";
 export { sessionHouseClient } from "./server/session";
 export { requireCoordinationScreen, coordinationViewDeps, readCoordinationLinks } from "./server/coordination-session";
+export { hasOpenCases } from "./server/open-cases";
 export { canSeeResults, choseOtherHouse, listCases, listDelegationCandidates, listDelegations, listResults, openCase, openResult } from "./server/coordination-views";
 export { changeHouse, grantQuestionnaireAccess, resolveAnalysis, revokeQuestionnaireAccess } from "./server/coordination";
 export type { CaseRow, CandidateRow, DelegationRow, ResultRow } from "./server/coordination-views";

@@ -132,7 +132,8 @@ test("resultados, fila, delegação e 404 (ADR 0014, #174)", async ({ browser })
   await signIn(page, root.email);
   await page.goto("/coordenacao");
   await expect(page.getByRole("link", { name: "Resultados do questionário" })).toBeVisible();
-  await expect(page.getByRole("link", { name: "Casos do questionário para analisar" })).toBeVisible();
+  // Sem caso aberto, a fila não ocupa o menu.
+  await expect(page.getByRole("link", { name: "Casos do questionário para analisar" })).toHaveCount(0);
   await expect(page.getByRole("link", { name: "Delegar acesso ao questionário" })).toBeVisible();
 
   // Lista: as três pessoas com resultado (a do estado de Minas também: a nacional vê todas), com casa e totem.
