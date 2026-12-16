@@ -509,7 +509,7 @@ test("a aba Tarefas: quem coordena vê \"Que eu coordeno\" sem ser membro; o mem
   const manager = await session(browser, root);
   await manager.goto("/tarefas");
   await expect(manager.getByTestId("task-for-me")).toHaveCount(0);
-  await tabs(manager).getByRole("link", { name: /^Que eu coordeno \(equipes: \d+\)$/ }).click();
+  await tabs(manager).getByRole("link", { name: /^Que eu coordeno \(\d+\)$/ }).click();
   await expect(tabs(manager).getByRole("link", { name: /^Que eu coordeno/ })).toHaveAttribute("aria-current", "page");
   await expect(row(manager)).toContainText("Missões abertas: 1 · Tarefas ainda não aprovadas: 1");
   await expect(row(manager)).toContainText("Entregas esperando sua aprovação: 1");
@@ -526,7 +526,7 @@ test("a aba Tarefas: quem coordena vê \"Que eu coordeno\" sem ser membro; o mem
   // A líder coordena só a própria equipe.
   const lead = await session(browser, ana);
   await lead.goto("/tarefas?aba=coordeno");
-  await expect(tabs(lead).getByRole("link", { name: "Que eu coordeno (equipes: 1)" })).toBeVisible();
+  await expect(tabs(lead).getByRole("link", { name: "Que eu coordeno (1)" })).toBeVisible();
   await expect(lead.getByTestId("run-team")).toHaveCount(1);
 
   // Fora de qualquer equipe: nem aba, nem botão, nem nome da equipe.
