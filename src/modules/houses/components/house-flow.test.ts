@@ -99,6 +99,11 @@ describe("HouseFlow: quem recusa o termo nunca fica sem caminho", () => {
     click(text.consentDecline);
     expect(screen.getByRole("button", { name: delivered[0]!.activities[0]! })).toBeTruthy();
     expect(names().slice(1).every(Boolean)).toBe(true);
+    // Atividades e nomes de casa não se misturam na mesma lista.
+    const [byActivity, byHouse] = screen.getAllByRole("list");
+    expect(byActivity!.textContent).toBe(delivered[0]!.activities[0]);
+    expect(byHouse!.textContent).toBe(instance.houses.slice(1).map((house) => house.name).join(""));
+    expect(screen.getByText(text.orByHouse)).toBeTruthy();
     expect(screen.queryByText(/PREENCHER/)).toBeNull();
   });
 
@@ -107,5 +112,6 @@ describe("HouseFlow: quem recusa o termo nunca fica sem caminho", () => {
     click(text.consentDecline);
     expect(screen.getByRole("heading", { name: text.activitiesTitle })).toBeTruthy();
     expect(names().some(Boolean)).toBe(false);
+    expect(screen.queryByText(text.orByHouse)).toBeNull();
   });
 });
