@@ -560,6 +560,52 @@ test("a lista de equipes é compacta e tem busca; na equipe, as missões vêm pr
   await expectAccessible(member, "lista: equipe por dentro");
 });
 
+test("para fazer agora: o cartão conta a entrega, leva às missões entre equipes e zera depois de aprovar (#678)", async ({ browser }) => {
+  test.setTimeout(240_000);
+  const stamp = Date.now();
+  const root = await createPerson("agora.raiz");
+  await makeManager(root.id, "br");
+  const ana = await createPerson("agora.ana", PARENT_PATH);
+  const beto = await createPerson("agora.beto", PARENT_PATH);
+  const teamId = (await (await rpcAs(root, "create_team", { p_parent: await unitId(PARENT_PATH), p_name: `Equipe do agora ${stamp}` })).json()) as string;
+  expect((await rpcAs(root, "add_team_members", { p_team: teamId, p_profiles: [ana.id, beto.id] })).ok).toBe(true);
+  expect((await rpcAs(root, "set_team_lead", { p_team: teamId, p_profile: ana.id })).ok).toBe(true);
+  const missionUuid = (await (await rpcAs(ana, "create_team_mission", { p_team: teamId, p_title: `Coleta ${stamp}`, p_description: null, p_owner: ana.id, p_due: "2027-08-10" })).json()) as string;
+  const taskUuid = (await (await rpcAs(ana, "create_team_task", { p_mission: missionUuid, p_title: "Separar o lixo", p_description: null, p_assignee: beto.id, p_due: "2027-08-01" })).json()) as string;
+  expect((await rpcAs(beto, "start_team_task", { p_task: taskUuid })).ok).toBe(true);
+  expect((await rpcAs(beto, "deliver_team_task", { p_task: taskUuid })).ok).toBe(true);
+
+  const manager = await session(browser, root);
+  await manager.goto("/coordenacao/nacional");
+  const pending = manager.getByTestId("pending");
+  const card = pending.getByRole("link", { name: /^\d+ tarefas? entregues? para aprovar$/ });
+  await expect(card).toBeVisible();
+  await expectAccessible(manager, "agora: nacional");
+  await card.click();
+  await expect(manager).toHaveURL(/\/coordenacao\/missoes\?aprovar=1$/);
+  const row = manager.getByTestId("open-mission").filter({ hasText: `Coleta ${stamp}` });
+  await expect(row).toContainText("Para aprovar: 1");
+  await expect(row).toContainText(`Equipe do agora ${stamp}`);
+  await expectAccessible(manager, "agora: missoes para aprovar");
+  await row.getByRole("link", { name: `Coleta ${stamp}` }).click();
+  await task(manager, "Separar o lixo").getByRole("button", { name: /^Aprovar/ }).click();
+  await expect(manager.getByText("Tarefa aprovada.")).toBeVisible();
+  await manager.goto("/coordenacao/missoes?aprovar=1");
+  await expect(manager.getByTestId("open-mission").filter({ hasText: `Coleta ${stamp}` })).toHaveCount(0);
+  await manager.goto("/coordenacao/missoes");
+  await expect(manager.getByTestId("open-mission").filter({ hasText: `Coleta ${stamp}` })).toContainText("Tarefas ainda não aprovadas: 0");
+
+  // A líder, sem papel de coordenação, chega lá pela aba Tarefas.
+  const lead = await session(browser, ana);
+  await lead.goto("/tarefas?aba=coordeno");
+  await lead.getByRole("link", { name: "Ver as missões abertas de todas as equipes" }).click();
+  await expect(lead.getByTestId("open-mission").filter({ hasText: `Coleta ${stamp}` })).toBeVisible();
+
+  // Quem não coordena equipe nenhuma: a tela não existe.
+  const plain = await session(browser, beto);
+  expect((await plain.goto("/coordenacao/missoes"))?.status()).toBe(404);
+});
+
 async function missionId(teamId: string): Promise<string> {
   const [row] = await (await admin(`/rest/v1/team_missions?unit_id=eq.${teamId}&select=id`)).json();
   return row.id;

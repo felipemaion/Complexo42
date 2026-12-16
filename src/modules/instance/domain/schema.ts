@@ -8,6 +8,7 @@ import { z } from "zod";
 export const roleKeys = ["member", "monitor", "manager", "spokesperson", "tech_admin"] as const;
 
 const text = z.string().trim().min(1);
+const plural = z.strictObject({ one: text, many: text });
 const hexColor = z.string().regex(/^#[0-9a-fA-F]{6}$/, "cor no formato #RRGGBB");
 const httpsUrl = z.url({ protocol: /^https$/ });
 const slug = z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, "id em minúsculas, números e hífens");
@@ -1163,6 +1164,13 @@ export const instanceConfigSchema = z.strictObject({
    * `{count}`, `{lines}`, `{date}`, `{city}`, `{state}` e `{name}` são trocados na tela.
    */
   coordination: z.strictObject({
+    pending: z.strictObject({
+      title: text,
+      none: text,
+      error: text,
+      queues: z.strictObject({ waitlist: plural, reports: plural, deliveries: plural, academy: plural, swaps: plural, skills: plural }),
+    }),
+    missions: z.strictObject({ menuLink: text, title: text, intro: text, all: text, onlyToApprove: text, empty: text, emptyFiltered: text, due: text, tasks: text, toApprove: text, showing: text, fromTasks: text }),
     title: text,
     intro: text,
     backLink: text,

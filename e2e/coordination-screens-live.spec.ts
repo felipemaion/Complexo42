@@ -88,7 +88,8 @@ async function expectAccessible(page: Page, where: string): Promise<void> {
 }
 
 const heading = (page: Page) => page.getByRole("main").getByRole("heading", { level: 1 });
-const commands = (page: Page) => page.getByRole("main").getByRole("link");
+// Só os comandos: os cartões de "Para fazer agora" também são links do main (#678).
+const commands = (page: Page) => page.getByTestId("command-groups").getByRole("link");
 
 test.describe("coordenação por escopo com o Supabase local", () => {
   test.skip(!LIVE, "precisa do Supabase local e das chaves locais (ver o topo do arquivo)");
@@ -121,7 +122,7 @@ test.describe("coordenação por escopo com o Supabase local", () => {
     await expect(page).toHaveURL(`${baseURL}/coordenacao/nacional`);
     await expect(heading(page)).toHaveText("Coordenação nacional");
     // Agrupada por tema (#667), com os rótulos que diziam pouco reescritos.
-    await expect(page.getByRole("main").getByRole("heading", { level: 2 })).toHaveText(["Pessoas", "Equipes", "Comunicação", "Administração"]);
+    await expect(page.getByRole("main").getByRole("heading", { level: 2 })).toHaveText(["Para fazer agora", "Pessoas", "Equipes", "Comunicação", "Administração"]); // #678
     const admin = page.getByRole("region", { name: "Administração" }).getByRole("link");
     await expect(admin.filter({ hasText: "Quem coordena: cada estado" })).toHaveAttribute("href", "/coordenacao/estados");
     await expect(admin.filter({ hasText: "Quem coordena: dar e retirar papéis" })).toHaveAttribute("href", "/coordenacao/papeis");
@@ -234,13 +235,13 @@ test.describe("coordenação por escopo com o Supabase local", () => {
     await page.getByRole("navigation", { name: "Áreas" }).getByRole("link", { name: "Coordenação" }).click();
     await expect(page).toHaveURL(`${baseURL}/coordenacao/monitoria/${region.id}`);
     await expect(heading(page)).toHaveText(`Monitoria · ${region.name}`);
-    await expect(commands(page)).toHaveText(["Mapa dos membros", "Equipes, missões e tarefas", "Medalhas"]);
+    await expect(commands(page)).toHaveText(["Mapa dos membros", "Equipes, missões e tarefas", "Missões abertas das equipes", "Medalhas"]);
     // #671: cada linha tem a seta de "abre outra tela", só visual (o nome do link não muda).
-    await expect(commands(page).locator('svg[aria-hidden="true"]')).toHaveCount(3);
+    await expect(commands(page).locator('svg[aria-hidden="true"]')).toHaveCount(4);
     await expect(page.getByTestId("trail")).toHaveCount(0);
     await expectAccessible(page, "/coordenacao/monitoria");
     // Os atalhos abrem: o banco aceita o monitor nessas telas.
-    await commands(page).filter({ hasText: "Equipes" }).click();
+    await commands(page).filter({ hasText: "Equipes, missões e tarefas" }).click();
     await expect(page).toHaveURL(`${baseURL}/coordenacao/equipes`);
     for (const outside of ["/coordenacao/monitoria/outra", `/coordenacao/regional/${region.id}`, "/coordenacao/estadual/sp"]) {
       expect((await page.goto(outside))?.status(), outside).toBe(404);
@@ -259,7 +260,7 @@ test.describe("coordenação por escopo com o Supabase local", () => {
     await expect(page).toHaveURL(`${baseURL}/coordenacao/monitoria/${region.id}`);
     await expect(heading(page)).toHaveText(`Monitoria · ${region.name}`);
     // Com duas telas, a troca é pelo submenu (#660): os comandos são só os da monitoria.
-    await expect(commands(page)).toHaveText(["Mapa dos membros", "Equipes, missões e tarefas", "Medalhas"]);
+    await expect(commands(page)).toHaveText(["Mapa dos membros", "Equipes, missões e tarefas", "Missões abertas das equipes", "Medalhas"]);
     // Cada comando abre a tela dele, sem a recusa do banco.
     const hrefs = (await commands(page).evaluateAll((links) => links.map((link) => link.getAttribute("href") ?? ""))).filter((href) => href !== "/coordenacao");
     for (const href of hrefs) {

@@ -27,7 +27,7 @@ describe("groupCommands", () => {
     expect(groups.admin).toEqual(expect.arrayContaining(["roles", "states", "regions"]));
     expect(groups.people).toEqual(expect.arrayContaining(["results", "queue", "delegations"]));
     expect(groups.communication).toEqual(expect.arrayContaining(["news", "activities", "messageReports"]));
-    expect(groups.teams).toEqual(expect.arrayContaining(["teams", "window", "badges"]));
+    expect(groups.teams).toEqual(expect.arrayContaining(["teams", "missions", "window", "badges"]));
   });
 
   it("só entram os comandos recebidos, e grupo sem comando some", () => {
@@ -35,7 +35,7 @@ describe("groupCommands", () => {
     const monitor = groupCommands(screenCommands({ kind: "monitoring", hasQuestionnaireDelegation: false }, { questionnaireNational: false }));
     expect(monitor).toEqual([
       { key: "people", commands: ["memberMap"] },
-      { key: "teams", commands: ["teams", "badges"] },
+      { key: "teams", commands: ["teams", "missions", "badges"] },
     ]);
     const house = groupCommands(screenCommands({ kind: "house", hasQuestionnaireDelegation: false }, { questionnaireNational: false }));
     expect(house).toEqual([
