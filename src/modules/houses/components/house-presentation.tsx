@@ -1,6 +1,7 @@
 // Apresentação de uma casa: descrição e "primeiros passos" com vídeos, tudo de config/ (R17).
 // Só apresentação, sem estado: serve à tela do fluxo e à de quem já aceitou.
 
+import { isPlaceholder } from "../domain/placeholder";
 import { HouseHero } from "./house-shield";
 
 export type HouseView = {
@@ -21,8 +22,7 @@ type Props = {
 };
 
 export function HousePresentation({ house, title, firstStepsTitle, videosTitle }: Readonly<Props>) {
-  // Texto que a instância ainda não entregou não vai para a tela do membro.
-  const firstSteps = house.firstSteps.text.startsWith("[PREENCHER]") ? null : house.firstSteps.text;
+  const firstSteps = isPlaceholder(house.firstSteps.text) ? null : house.firstSteps.text;
   const hasFirstSteps = firstSteps !== null || house.firstSteps.videoUrls.length > 0;
   return (
     // No computador, o brasão à esquerda e o texto à direita (#324); no celular, um embaixo do outro.

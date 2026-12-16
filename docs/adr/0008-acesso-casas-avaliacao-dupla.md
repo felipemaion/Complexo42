@@ -101,7 +101,8 @@ consentimento próprio.
   - o resultado mostra a casa sugerida e o botão **"escolher outra casa"**.
 - **O aceite do termo** é registrado com a versão do texto e a data, sem assinatura nem
   e-mail, porque a conta já identifica a pessoa. Quem recusar o termo escolhe a casa
-  diretamente (`join_method = self`).
+  diretamente (`join_method = self`). Enquanto todas as atividades das casas forem marcador
+  (`[PREENCHER]`, #292), o caminho direto não é oferecido e só resta o questionário.
 - **O texto das perguntas, a chave e o termo não entram no repositório público** enquanto a
   licença não for confirmada (pergunta 73).
   - Em `config/` fica um **questionário fictício** com o mesmo formato, usado no

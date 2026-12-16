@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { expect, test, type Page, type Request } from "@playwright/test";
 import { scoreQuestionnaire, type Answers } from "../src/modules/questionnaire/domain/score";
 import type { QuestionnaireConfig } from "../src/modules/questionnaire/domain/schema";
+import { openHousePresentation } from "./choose-house";
 import { uniqueEmail } from "./unique-email";
 
 // Escolha da casa de ponta a ponta (#76, ADR 0008 §2 e §2.1; casa nacional, ADR 0011), contra um
@@ -443,6 +444,8 @@ test("sabe → atividade → apresentação → escolher outra → aceitar (self
   await page.goto("/casa");
   const requests = recordRequests(page);
 
+  await expect(page.getByRole("button", { name: "Aceito e quero responder" })).toBeVisible();
+  test.skip((await page.getByRole("button", { name: "Não aceito, prefiro escolher a casa" }).count()) === 0, "atividades ainda são marcador (#292)");
   await page.getByRole("button", { name: "Não aceito, prefiro escolher a casa" }).click();
   await page.getByRole("button", { name: "[PREENCHER] Atividade exemplo 2A" }).click();
   await expect(page.getByText("Conheça a casa")).toBeVisible();
@@ -477,6 +480,8 @@ test("recusar o termo leva à escolha direta e não grava aceite", async ({ page
   await page.goto("/casa");
   const requests = recordRequests(page);
 
+  await expect(page.getByRole("button", { name: "Aceito e quero responder" })).toBeVisible();
+  test.skip((await page.getByRole("button", { name: "Não aceito, prefiro escolher a casa" }).count()) === 0, "atividades ainda são marcador (#292)");
   await page.getByRole("button", { name: "Não aceito, prefiro escolher a casa" }).click();
   await expect(page.getByRole("heading", { name: "O que você quer fazer?" })).toBeVisible();
   await page.getByRole("button", { name: "[PREENCHER] Atividade exemplo 1A" }).click();
@@ -494,6 +499,8 @@ test("quem ainda não está ativo vê o motivo e nada é gravado", async ({ page
   // Suspensa depois do login: o banco recusa a escolha (accept_house exige perfil ativo).
   await admin(`/rest/v1/profiles?id=eq.${member.id}`, { method: "PATCH", body: JSON.stringify({ status: "suspended" }) });
   await page.goto("/casa");
+  await expect(page.getByRole("button", { name: "Aceito e quero responder" })).toBeVisible();
+  test.skip((await page.getByRole("button", { name: "Não aceito, prefiro escolher a casa" }).count()) === 0, "atividades ainda são marcador (#292)");
   await page.getByRole("button", { name: "Não aceito, prefiro escolher a casa" }).click();
   await page.getByRole("button", { name: "[PREENCHER] Atividade exemplo 1A" }).click();
   await page.getByRole("button", { name: "Aceitar" }).click();
@@ -505,13 +512,12 @@ test("quem ainda está só no estado (sem região) escolhe a casa (ADR 0011)", a
   const member = await createMember("e", false);
   await signIn(page, member.email);
   await page.goto("/casa");
-  await page.getByRole("button", { name: "Não aceito, prefiro escolher a casa" }).click();
-  await page.getByRole("button", { name: "[PREENCHER] Atividade exemplo 1A" }).click();
+  const house = await openHousePresentation(page);
   await page.getByRole("button", { name: "Aceitar" }).click();
   await expect(page.getByRole("main").getByText("Minha casa", { exact: true }).first()).toBeVisible();
   await expect(page.getByRole("main").getByRole("alert")).toHaveCount(0);
   expect(await houseRows(member.id)).toEqual([
-    { join_method: "self", accepted_at: expect.any(String), consent_version: null, house_key: "esparta" },
+    { join_method: house.joinMethod, accepted_at: expect.any(String), consent_version: house.joinMethod === "self" ? null : expect.any(String), house_key: house.id },
   ]);
 });
 
@@ -519,8 +525,7 @@ test("tirada da casa pela coordenação, a pessoa vê o motivo e não volta sozi
   const member = await createMember("x");
   await signIn(page, member.email);
   await page.goto("/casa");
-  await page.getByRole("button", { name: "Não aceito, prefiro escolher a casa" }).click();
-  await page.getByRole("button", { name: "[PREENCHER] Atividade exemplo 1A" }).click();
+  await openHousePresentation(page);
   await page.getByRole("button", { name: "Aceitar" }).click();
   await expect(page.getByRole("main").getByText("Minha casa", { exact: true }).first()).toBeVisible();
   // Encerrado fora do JWT da pessoa (ended_by fica nulo, como numa operação da coordenação).
@@ -530,8 +535,7 @@ test("tirada da casa pela coordenação, a pessoa vê o motivo e não volta sozi
   });
   expect(ended.ok).toBe(true);
   await page.goto("/casa");
-  await page.getByRole("button", { name: "Não aceito, prefiro escolher a casa" }).click();
-  await page.getByRole("button", { name: "[PREENCHER] Atividade exemplo 2A" }).click();
+  await openHousePresentation(page);
   await page.getByRole("button", { name: "Aceitar" }).click();
   await expect(page.getByRole("main").getByRole("alert")).toHaveText(/A coordenação tirou você da sua casa/);
   expect(await houseRows(member.id)).toEqual([]);
