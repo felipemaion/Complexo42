@@ -15,6 +15,8 @@ test.skip(!API || !SERVICE, "precisa do Supabase local e da chave service_role")
 
 const SAO_PAULO = 3550308;
 const PARENT_PATH = "br.sp.abc";
+/** Com CAPTURAS_DIR, guarda as telas que passaram no axe (capturas do PR). */
+const CAPTURES = process.env.CAPTURAS_DIR;
 const WCAG_TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
 
 /** O formato do ADR 0003 §3, com a mesma chave de teste do app (playwright.config.ts). */
@@ -97,6 +99,7 @@ async function expectAccessible(page: Page, where: string): Promise<void> {
     expect(overflow.extra, `rolagem horizontal em ${label}: ${overflow.wide.join(" | ")}`).toBeLessThanOrEqual(0);
     const { violations } = await new AxeBuilder({ page }).withTags(WCAG_TAGS).exclude("iframe").analyze();
     expect(violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`), label).toEqual([]);
+    if (CAPTURES) await page.screenshot({ path: `${CAPTURES}/${where.replaceAll(" ", "-")}-${width}.png`, fullPage: true });
   }
 }
 
@@ -419,6 +422,89 @@ test("o quadro: cada um move só o que pode, pelo teclado; \"só as minhas\"; fo
 
   const outsider = await session(browser, fora);
   expect((await outsider.goto(boardUrl))?.status()).toBe(404);
+});
+
+/** O cartão pelo título (heading), não pelo texto: "Espera: …" e as opções do painel repetem títulos de outras tarefas. */
+const byTitle = (page: Page, where: string, title: string) => {
+  const heading = page.getByRole("heading", { name: title, exact: true });
+  return where === "team-task" ? page.getByTestId("team-task").filter({ has: heading }) : page.getByTestId(where).getByTestId("board-task").filter({ has: heading });
+};
+
+test("dependências (ADR 0024): a líder liga e marca \"Requer aprovação\"; a seguinte espera a aprovação; risco em texto", async ({ browser }) => {
+  test.setTimeout(240_000);
+  const root = await createPerson("dep.raiz");
+  await makeManager(root.id, "br");
+  const ana = await createPerson("dep.ana", PARENT_PATH, "Ana Exemplo");
+  const beto = await createPerson("dep.beto", PARENT_PATH, "Beto Exemplo");
+  const teamId = (await (await rpcAs(root, "create_team", { p_parent: await unitId(PARENT_PATH), p_name: `Equipe das dependências ${Date.now()}` })).json()) as string;
+  expect((await rpcAs(root, "add_team_members", { p_team: teamId, p_profiles: [ana.id, beto.id] })).ok).toBe(true);
+  expect((await rpcAs(root, "set_team_lead", { p_team: teamId, p_profile: ana.id })).ok).toBe(true);
+  const missionUuid = (await (await rpcAs(ana, "create_team_mission", { p_team: teamId, p_title: "Mutirão de limpeza", p_description: null, p_owner: ana.id, p_due: "2027-03-30" })).json()) as string;
+  const teamUrl = `/tarefas/equipes/${teamId}`;
+  const boardUrl = `${teamUrl}/missoes/${missionUuid}`;
+
+  // A líder cria pela tela, com a caixa "Requer aprovação da entrega".
+  const lead = await session(browser, ana);
+  await lead.goto(teamUrl);
+  const form = mission(lead, "Mutirão de limpeza").getByTestId("new-task");
+  await form.locator("summary").click();
+  await form.getByLabel("Título (3 a 120 letras)").fill("Escolher o local");
+  await form.getByLabel("Prazo").fill("2027-02-05");
+  await form.getByLabel("Quem fica responsável").selectOption({ label: "Beto Exemplo" });
+  await form.getByRole("checkbox", { name: "Requer aprovação da entrega" }).check();
+  await form.getByRole("button", { name: "Criar tarefa" }).click();
+  await expect(byTitle(lead, "team-task", "Escolher o local").getByTestId("requires-approval")).toHaveText("Requer aprovação da entrega");
+  for (const [title, due] of [["Divulgar o mutirão", "2027-02-20"], ["Comprar material", "2027-02-15"], ["Montar as mesas", "2027-03-10"]] as const) {
+    expect((await rpcAs(ana, "create_team_task", { p_mission: missionUuid, p_title: title, p_description: null, p_assignee: beto.id, p_due: due })).ok).toBe(true);
+  }
+
+  // Liga pelo painel, pelo teclado; a seguinte passa a dizer o que espera.
+  await lead.reload();
+  const panel = byTitle(lead, "team-task", "Divulgar o mutirão").getByTestId("dependencies");
+  await panel.locator("summary").press("Enter");
+  await panel.getByLabel("Passar a esperar").selectOption({ label: "Escolher o local" });
+  await panel.getByRole("button", { name: "Ligar: Divulgar o mutirão" }).press("Enter");
+  await expect(lead.getByRole("status")).toHaveText("Ligação feita: a tarefa passa a esperar a outra.");
+  await expect(byTitle(lead, "team-task", "Divulgar o mutirão").getByTestId("waiting-on")).toHaveText("Espera: Escolher o local");
+  // Risco: "Montar as mesas" começa antes do prazo de "Comprar material".
+  const tables = await taskId(missionUuid, "Montar as mesas");
+  expect((await rpcAs(ana, "add_team_task_dependency", { p_task: tables, p_depends_on: await taskId(missionUuid, "Comprar material") })).ok).toBe(true);
+  expect((await rpcAs(ana, "set_team_task_start", { p_task: tables, p_start: "2027-02-10" })).ok).toBe(true);
+  await lead.reload();
+  await expect(byTitle(lead, "team-task", "Montar as mesas").getByTestId("at-risk")).toContainText("Em risco");
+  await expect(byTitle(lead, "team-task", "Montar as mesas").getByTestId("at-risk")).toContainText("Comprar material ainda não terminou");
+  await byTitle(lead, "team-task", "Divulgar o mutirão").getByTestId("dependencies").locator("summary").click();
+  await expectAccessible(lead, "equipe com dependências");
+
+  // O membro não vê "Iniciar" enquanto espera; entregar a anterior não basta, porque ela requer aprovação.
+  const member = await session(browser, beto);
+  await member.goto(boardUrl);
+  await expect(byTitle(member, "column-todo", "Divulgar o mutirão").getByTestId("waiting-on")).toHaveText("Espera: Escolher o local");
+  await expect(byTitle(member, "column-todo", "Divulgar o mutirão").getByRole("button", { name: /^Iniciar/ })).toHaveCount(0);
+  await byTitle(member, "column-todo", "Escolher o local").getByRole("button", { name: /^Iniciar/ }).click();
+  await byTitle(member, "column-doing", "Escolher o local").getByRole("button", { name: /^Entregar/ }).click();
+  await expect(byTitle(member, "column-delivered", "Escolher o local")).toHaveCount(1);
+  await expect(byTitle(member, "column-todo", "Divulgar o mutirão").getByRole("button", { name: /^Iniciar/ })).toHaveCount(0);
+  await expectAccessible(member, "quadro com dependências");
+  expect((await rpcAs(beto, "start_team_task", { p_task: await taskId(missionUuid, "Divulgar o mutirão") })).ok).toBe(false);
+
+  // Aprovada, libera; a líder muda a marca de outra tarefa e desliga uma ligação.
+  await lead.goto(boardUrl);
+  await byTitle(lead, "column-delivered", "Escolher o local").getByRole("button", { name: /^Aprovar/ }).click();
+  await expect(byTitle(lead, "column-approved", "Escolher o local")).toHaveCount(1);
+  await member.reload();
+  await expect(byTitle(member, "column-todo", "Divulgar o mutirão").getByTestId("waiting-on")).toHaveCount(0);
+  await expect(byTitle(member, "column-todo", "Divulgar o mutirão").getByRole("button", { name: /^Iniciar/ })).toHaveCount(1);
+  await lead.goto(teamUrl);
+  const material = byTitle(lead, "team-task", "Comprar material").getByTestId("dependencies");
+  await material.locator("summary").click();
+  await material.getByRole("button", { name: "Exigir aprovação da entrega: Comprar material" }).click();
+  await expect(byTitle(lead, "team-task", "Comprar material").getByTestId("requires-approval")).toHaveCount(1);
+  const mesas = byTitle(lead, "team-task", "Montar as mesas").getByTestId("dependencies");
+  await mesas.locator("summary").click();
+  await mesas.getByRole("button", { name: "Deixar de esperar: Comprar material → Montar as mesas" }).click();
+  await expect(lead.getByRole("status")).toHaveText("A tarefa deixou de esperar a outra.");
+  await expect(byTitle(lead, "team-task", "Montar as mesas").getByTestId("at-risk")).toHaveCount(0);
 });
 
 async function taskId(mission: string, title: string): Promise<string> {
