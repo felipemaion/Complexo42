@@ -132,7 +132,7 @@ test.describe("coordenação com o Supabase local", () => {
     const { page } = await openSession(browser, manager.email);
     await expect(page).toHaveURL(`${baseURL}/inicio`);
     await page.getByRole("navigation", { name: "Áreas" }).getByRole("link", { name: "Coordenação" }).click();
-    await page.getByRole("link", { name: "Enviar lista de pessoas autorizadas" }).click();
+    await page.getByRole("link", { name: "Lista de pessoas autorizadas" }).click();
     await expect(page).toHaveURL(`${baseURL}/coordenacao/autorizados`);
 
     const csv = `Nome;E-mail\nPessoa A;${person.email.toUpperCase()}\nSem e-mail;fulano@\nOutra;${uniqueEmail("outra")}\n`;
