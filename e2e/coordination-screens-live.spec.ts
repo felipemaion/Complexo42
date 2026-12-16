@@ -88,7 +88,8 @@ async function expectAccessible(page: Page, where: string): Promise<void> {
 }
 
 const heading = (page: Page) => page.getByRole("main").getByRole("heading", { level: 1 });
-const commands = (page: Page) => page.getByRole("main").getByRole("link");
+// Só os comandos: os cartões de "Para fazer agora" também são links do main (#678).
+const commands = (page: Page) => page.getByTestId("command-groups").getByRole("link");
 
 test.describe("coordenação por escopo com o Supabase local", () => {
   test.skip(!LIVE, "precisa do Supabase local e das chaves locais (ver o topo do arquivo)");

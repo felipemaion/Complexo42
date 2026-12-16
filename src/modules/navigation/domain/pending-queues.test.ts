@@ -17,7 +17,12 @@ describe("pendingCards", () => {
   });
 
   it("fila zerada ou sem o comando na tela não vira cartão", () => {
-    expect(pendingCards(new Map([["waitlist", 0], ["skills", 2], ["deliveries", 1]]), ["waitlist", "missions"])).toEqual([{ queue: "deliveries", total: 1, href: "/coordenacao/missoes?aprovar=1" }]);
+    expect(pendingCards(new Map([["waitlist", 0], ["skills", 2], ["deliveries", 1]]), ["waitlist", "missions"])).toEqual([{ queue: "deliveries", total: 1, cap: null, href: "/coordenacao/missoes?aprovar=1" }]);
+  });
+
+  it("acima do teto da lista marca que a fila mostra só parte", () => {
+    const cards = pendingCards(new Map([["reports", 201], ["skills", 200], ["academy", 301], ["waitlist", 900]]), all);
+    expect(cards!.map((c) => [c.queue, c.total, c.cap])).toEqual([["waitlist", 900, null], ["reports", 201, 200], ["academy", 301, 300], ["skills", 200, null]]);
   });
 
   it("tela sem nenhuma fila (coordenação de casa): null, para nem mostrar a seção", () => {

@@ -578,7 +578,7 @@ test("para fazer agora: o cartão conta a entrega, leva às missões entre equip
   const manager = await session(browser, root);
   await manager.goto("/coordenacao/nacional");
   const pending = manager.getByTestId("pending");
-  const card = pending.getByRole("link", { name: /Tarefas entregues para aprovar/ });
+  const card = pending.getByRole("link", { name: /^\d+ tarefas? entregues? para aprovar$/ });
   await expect(card).toBeVisible();
   await expectAccessible(manager, "agora: nacional");
   await card.click();
@@ -594,6 +594,12 @@ test("para fazer agora: o cartão conta a entrega, leva às missões entre equip
   await expect(manager.getByTestId("open-mission").filter({ hasText: `Coleta ${stamp}` })).toHaveCount(0);
   await manager.goto("/coordenacao/missoes");
   await expect(manager.getByTestId("open-mission").filter({ hasText: `Coleta ${stamp}` })).toContainText("Tarefas ainda não aprovadas: 0");
+
+  // A líder, sem papel de coordenação, chega lá pela aba Tarefas.
+  const lead = await session(browser, ana);
+  await lead.goto("/tarefas?aba=coordeno");
+  await lead.getByRole("link", { name: "Ver as missões abertas de todas as equipes" }).click();
+  await expect(lead.getByTestId("open-mission").filter({ hasText: `Coleta ${stamp}` })).toBeVisible();
 
   // Quem não coordena equipe nenhuma: a tela não existe.
   const plain = await session(browser, beto);
