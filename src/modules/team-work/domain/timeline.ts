@@ -9,6 +9,7 @@ export const timelineEvents = [
   "task_proposed", "task_proposal_accepted", "task_proposal_rejected",
   "task_dependency_added", "task_dependency_removed",
   "task_approval_required", "task_approval_not_required",
+  "task_item_done", "task_item_undone",
 ] as const;
 export type TimelineEvent = (typeof timelineEvents)[number];
 

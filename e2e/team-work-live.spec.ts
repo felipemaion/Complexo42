@@ -1300,3 +1300,63 @@ test("proposta de tarefa: o membro propõe, a líder aceita com responsável e p
   await expect(colleague.getByText("Tarefa proposta")).toHaveCount(0);
   await expect(colleague.getByText("Proposta recusada")).toHaveCount(0);
 });
+
+test("subitens (ADR 0025): a líder monta a lista, o responsável marca, o quadro mostra 2/3 e entregar pede confirmação", async ({ browser }) => {
+  test.setTimeout(240_000);
+  const root = await createPerson("sub.raiz");
+  await makeManager(root.id, "br");
+  const ana = await createPerson("sub.ana", PARENT_PATH, "Ana Exemplo");
+  const beto = await createPerson("sub.beto", PARENT_PATH, "Beto Exemplo");
+  const teamId = (await (await rpcAs(root, "create_team", { p_parent: await unitId(PARENT_PATH), p_name: `Equipe dos subitens ${Date.now()}` })).json()) as string;
+  expect((await rpcAs(root, "add_team_members", { p_team: teamId, p_profiles: [ana.id, beto.id] })).ok).toBe(true);
+  expect((await rpcAs(root, "set_team_lead", { p_team: teamId, p_profile: ana.id })).ok).toBe(true);
+  const missionUuid = (await (await rpcAs(ana, "create_team_mission", { p_team: teamId, p_title: "Campanha de doação", p_description: null, p_owner: ana.id, p_due: "2027-03-30" })).json()) as string;
+  expect((await rpcAs(ana, "create_team_task", { p_mission: missionUuid, p_title: "Divulgar nas redes", p_description: null, p_assignee: beto.id, p_due: "2027-03-01" })).ok).toBe(true);
+  const teamUrl = `/tarefas/equipes/${teamId}`;
+
+  // A líder acrescenta três subitens em "Ajustar tarefa".
+  const lead = await session(browser, ana);
+  await lead.goto(teamUrl);
+  for (const title of ["Instagram", "Facebook", "WhatsApp"]) {
+    const adjust = byTitle(lead, "team-task", "Divulgar nas redes").getByTestId("adjust-task");
+    if ((await adjust.getAttribute("open")) === null) await adjust.locator("summary").first().click();
+    await adjust.getByLabel("Novo subitem (1 a 120 letras)").fill(title);
+    await adjust.getByRole("button", { name: "Acrescentar subitem: Divulgar nas redes" }).click();
+    await expect(lead.getByRole("status")).toHaveText("Subitem acrescentado.");
+  }
+  await expect(byTitle(lead, "team-task", "Divulgar nas redes").getByTestId("checklist")).toContainText("0 de 3 subitens feitos");
+
+  // O responsável marca dois, pelo teclado; o estado vai em aria-pressed e em texto.
+  const member = await session(browser, beto);
+  await member.goto(teamUrl);
+  for (const title of ["Instagram", "WhatsApp"]) {
+    const box = byTitle(member, "team-task", "Divulgar nas redes").getByTestId("checklist").getByRole("button", { name: title });
+    await box.focus();
+    await member.keyboard.press("Enter");
+    await expect(member.getByRole("status")).toHaveText("Subitem atualizado.");
+  }
+  const list = byTitle(member, "team-task", "Divulgar nas redes").getByTestId("checklist");
+  await expect(list).toContainText("2 de 3 subitens feitos");
+  await expect(list.getByRole("button", { name: "Instagram" })).toHaveAttribute("aria-pressed", "true");
+  await expect(list.getByRole("button", { name: "Facebook" })).toHaveAttribute("aria-pressed", "false");
+  await expectAccessible(member, "subitens na equipe");
+
+  // O quadro mostra o progresso curto, com a frase para leitor de tela.
+  await member.goto(`${teamUrl}/missoes/${missionUuid}`);
+  await expect(byTitle(member, "column-todo", "Divulgar nas redes").getByTestId("items-badge")).toContainText("2/3");
+  await expect(byTitle(member, "column-todo", "Divulgar nas redes").getByTestId("items-badge")).toContainText("2 de 3 subitens feitos");
+
+  // Entregar com um subitem aberto pede confirmação, mas não bloqueia (T4).
+  await member.goto(teamUrl);
+  await byTitle(member, "team-task", "Divulgar nas redes").getByRole("button", { name: "Iniciar: Divulgar nas redes" }).click();
+  const confirm = byTitle(member, "team-task", "Divulgar nas redes").getByTestId("deliver-confirm");
+  await confirm.locator("summary").click();
+  await expect(confirm).toContainText("Subitens abertos: 1.");
+  await expectAccessible(member, "entregar com subitem aberto");
+  await confirm.getByRole("button", { name: "Entregar mesmo assim: Divulgar nas redes" }).click();
+  await expect(member.getByRole("status")).toHaveText("Tarefa entregue para aprovação.");
+
+  // A linha do tempo registra as marcas (T3).
+  await lead.goto(`${teamUrl}/linha-do-tempo`);
+  await expect(lead.getByText("Subitem marcado como feito").first()).toBeVisible();
+});

@@ -26,6 +26,10 @@ const forms = z.discriminatedUnion("acao", [
   z.object({ acao: z.literal("link"), alvo: id, anterior: id }),
   z.object({ acao: z.literal("unlink"), alvo: id, anterior: id }),
   z.object({ acao: z.literal("approval"), alvo: id, valor: z.enum(["1", "0"]) }),
+  // Subitens (ADR 0025 §1): título de 1 a 120; marcar e desmarcar pelo mesmo formulário.
+  z.object({ acao: z.literal("item_add"), alvo: id, subitem: z.string().trim().min(1).max(120) }),
+  z.object({ acao: z.literal("item_remove"), alvo: id }),
+  z.object({ acao: z.literal("item_done"), alvo: id, valor: z.enum(["1", "0"]) }),
   // "Começa em" (P3, ADR 0024 §2): vazio limpa, e a tela volta a calcular o início.
   z.object({ acao: z.literal("inicio"), alvo: id, inicio: z.union([due, z.literal("").transform(() => null)]) }),
   onTask("start"),
@@ -62,6 +66,12 @@ export function parseWorkForm(data: FormData): WorkCall | null {
       return { rpc: "remove_team_task_dependency", args: { p_task: f.alvo, p_depends_on: f.anterior } };
     case "inicio":
       return { rpc: "set_team_task_start", args: { p_task: f.alvo, p_start: f.inicio } };
+    case "item_add":
+      return { rpc: "add_team_task_item", args: { p_task: f.alvo, p_title: f.subitem } };
+    case "item_remove":
+      return { rpc: "remove_team_task_item", args: { p_item: f.alvo } };
+    case "item_done":
+      return { rpc: "set_team_task_item_done", args: { p_item: f.alvo, p_done: f.valor === "1" } };
     case "approval":
       return { rpc: "set_team_task_requires_approval", args: { p_task: f.alvo, p_requires: f.valor === "1" } };
     case "propose":

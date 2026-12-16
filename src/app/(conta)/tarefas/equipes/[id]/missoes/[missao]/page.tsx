@@ -24,6 +24,7 @@ import { buttonClass, cardClass, noticeClass, PageShell, textLinkClass } from "@
 import { DependencyMarks } from "../../../../dependency-parts";
 import { ActionButton, dateBr, Outcome, OverdueMark } from "../../../../forms";
 import { MissionFilters } from "../../../../mission-filters";
+import { ItemsBadge } from "../../../../item-parts";
 import { MissionSummaryLine, MissionTabs } from "../../../../schedule-parts";
 
 export const metadata: Metadata = { title: instance.teamWork.boardTitle };
@@ -98,6 +99,7 @@ export default async function MissionBoardPage({ params, searchParams }: Props) 
                         <h3 className="text-lg font-bold break-words">{task.title}</h3>
                         <OverdueMark dueOn={task.dueOn} status={task.status} />
                         <DependencyMarks task={task} entry={schedule.get(task.id)} tasks={mission.tasks} />
+                        <ItemsBadge items={task.items} />
                         <p className="text-base break-words text-ink-muted">
                           {task.assigneeId === null ? text.noOne : nameOf(task.assigneeId)} · {text.dueOn.replace("{date}", dateBr(task.dueOn))}
                         </p>

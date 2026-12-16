@@ -38,6 +38,7 @@ const taskRows = z.array(
   }),
 );
 const dependencyRows = z.array(z.object({ task_id: z.string(), depends_on: z.string() }));
+const itemRows = z.array(z.object({ id: z.string(), task_id: z.string(), title: z.string(), done_at: z.string().nullable() }));
 
 const proposalRows = z.array(z.object({ id: z.string(), mission_id: z.string(), title: z.string(), description: z.string().nullable(), created_by: z.string().nullable() }));
 
@@ -47,10 +48,13 @@ export type TeamTask = TaskView & {
   missionId: string; title: string; description: string | null; createdBy: string | null;
   /** ADR 0024: "Começa em" (opcional), a marca "Requer aprovação da entrega", o dia da criação e as anteriores. */
   startsOn: string | null; requiresApproval: boolean; createdOn: string; dependsOn: string[];
+  /** ADR 0025: os subitens, na ordem em que foram acrescentados. */
+  items: TaskItem[];
 };
 /** Proposta (#704): a RLS só a devolve a quem conduz a equipe e ao autor. */
 export type Proposal = { id: string; title: string; description: string | null; createdBy: string | null };
 export type Mission = { id: string; title: string; description: string | null; ownerId: string | null; dueOn: string; status: "open" | "completed" | "cancelled"; tasks: TeamTask[]; proposals: Proposal[] };
+export type TaskItem = { id: string; title: string; done: boolean };
 export type TeamWork = { id: string; name: string; canRun: boolean; people: Person[]; missions: Mission[] };
 
 /**
@@ -59,7 +63,7 @@ export type TeamWork = { id: string; name: string; canRun: boolean; people: Pers
  */
 export async function readTeamWork(client: HouseClient, teamId: string, userId: string, coordinates: boolean, decrypt: Decrypt): Promise<TeamWork | null> {
   if (!z.guid().safeParse(teamId).success) return null;
-  const [unit, roster, missions, tasks, proposals, links] = await Promise.all([
+  const [unit, roster, missions, tasks, proposals, links, checklist] = await Promise.all([
     client.from("units").select("id,name,status,type:unit_types!inner(is_team)").eq("id", teamId).maybeSingle(),
     client.rpc("team_roster", { p_team: teamId }),
     client.from("team_missions").select("id,title,description,owner_id,due_on,status").eq("unit_id", teamId).order("due_on", { ascending: true }).limit(200),
@@ -67,6 +71,8 @@ export async function readTeamWork(client: HouseClient, teamId: string, userId: 
     client.from("team_tasks").select("id,mission_id,title,description,created_by").eq("unit_id", teamId).eq("status", "proposed").order("created_at", { ascending: true }).limit(200),
     // Até 10 anteriores por tarefa (ADR 0024): 1000 tarefas cabem em 10000 ligações.
     client.from("team_task_dependencies").select("task_id,depends_on").eq("unit_id", teamId).limit(10000),
+    // Até 20 subitens por tarefa (ADR 0025): 1000 tarefas cabem em 20000.
+    client.from("team_task_items").select("id,task_id,title,done_at").eq("unit_id", teamId).order("position", { ascending: true }).limit(20000),
   ]);
   const team = unit.error ? null : teamRow.safeParse(unit.data);
   const who = roster.error ? null : rosterRows.safeParse(roster.data ?? []);
@@ -75,7 +81,8 @@ export async function readTeamWork(client: HouseClient, teamId: string, userId: 
   const asked = proposals.error ? null : proposalRows.safeParse(proposals.data);
   if (!asked?.success) return null;
   const edges = links.error ? null : dependencyRows.safeParse(links.data);
-  if (!team?.success || team.data.status !== "active" || !team.data.type.is_team || !who?.success || !found?.success || !items?.success || !edges?.success) return null;
+  const checks = checklist.error ? null : itemRows.safeParse(checklist.data);
+  if (!team?.success || team.data.status !== "active" || !team.data.type.is_team || !who?.success || !found?.success || !items?.success || !edges?.success || !checks?.success) return null;
   const me = who.data.find((p) => p.profile_id === userId && p.is_member);
   if (!me && !coordinates) return null;
   const people = await Promise.all(
@@ -96,6 +103,7 @@ export async function readTeamWork(client: HouseClient, teamId: string, userId: 
     assigneeId: t.assignee_id, assignedBy: t.assigned_by, createdBy: t.created_by, dueOn: t.due_on,
     startsOn: t.starts_on, requiresApproval: t.requires_approval, createdOn: dayBr(t.created_at),
     dependsOn: edges.data.filter((e) => e.task_id === t.id).map((e) => e.depends_on),
+    items: checks.data.filter((i) => i.task_id === t.id).map((i) => ({ id: i.id, title: i.title, done: i.done_at !== null })),
   }));
   return {
     id: team.data.id,

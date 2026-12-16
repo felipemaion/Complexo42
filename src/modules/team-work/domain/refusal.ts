@@ -1,6 +1,6 @@
 // Por que o banco recusou (#684). As exceções têm texto fixo nas migrações; a tela recebe só um código desta lista
 // fechada, nunca o texto do banco (R11).
-export const workErrors = ["invalid", "assignee", "openTasks", "missionClosed", "text", "due", "stale", "team", "proposalLimit", "cycle", "dependency", "waiting", "beforeStart", "forbidden", "failed"] as const;
+export const workErrors = ["invalid", "assignee", "openTasks", "missionClosed", "text", "due", "stale", "team", "proposalLimit", "cycle", "dependency", "waiting", "beforeStart", "itemText", "itemLimit", "forbidden", "failed"] as const;
 export type WorkError = (typeof workErrors)[number];
 
 export const refusalMessages: ReadonlyMap<string, WorkError> = new Map<string, WorkError>([
@@ -34,6 +34,11 @@ export const refusalMessages: ReadonlyMap<string, WorkError> = new Map<string, W
   ["a marca só muda antes da entrega", "stale"],
   ["o prazo não pode vir antes do início", "beforeStart"],
   ["o início não passa do prazo", "beforeStart"],
+  // Subitens (ADR 0025).
+  ["o subitem precisa de 1 a 120 letras", "itemText"],
+  ["no máximo 20 subitens por tarefa", "itemLimit"],
+  ["subitem não encontrado", "stale"],
+  ["a tarefa está fechada", "stale"],
 ]);
 
 /** "a tarefa espera: <títulos>" (P2): o começo é fixo; os títulos são da pessoa e não sobem. */

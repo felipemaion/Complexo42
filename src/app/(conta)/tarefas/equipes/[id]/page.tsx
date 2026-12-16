@@ -15,6 +15,7 @@ import { KeptForm, KeptSubmit } from "../../kept-form";
 import { DependencyMarks, DependencyPanel, RequiresApprovalField } from "../../dependency-parts";
 import { MissionSummaryLine } from "../../schedule-parts";
 import { OpenHashTarget } from "../../open-hash-target";
+import { Checklist, ItemsEditor } from "../../item-parts";
 import { ActionButton, dateBr, Field, Hidden, inputClass, OwnActions, Outcome, OverdueMark } from "../../forms";
 
 export const metadata: Metadata = { title: instance.teamWork.title };
@@ -91,19 +92,23 @@ function TaskCard({ task, mission, team, me, entry }: Readonly<{ task: TeamTask;
   const members = team.people.filter((p) => p.isMember && p.id !== task.assigneeId);
   const open = mission.status === "open";
   const actions = open ? teamActions(task, me, team.canRun) : [];
+  // ADR 0025 §1: subitens só mudam com a tarefa aberta (o banco recusa o resto).
+  const itemsOpen = open && (task.status === "todo" || task.status === "doing" || task.status === "delivered");
+  const openItems = task.items.filter((item) => !item.done).length;
   return (
     <li id={taskAnchor(task.id)} className="flex min-w-0 flex-col gap-2 border-t border-line pt-3" data-testid="team-task">
       <h4 className="text-lg font-bold break-words">{task.title}</h4>
       <OverdueMark dueOn={task.dueOn} status={task.status} />
       <DependencyMarks task={task} entry={entry} tasks={mission.tasks} />
       {task.description && <p className="text-base break-words whitespace-pre-line">{task.description}</p>}
+      <Checklist items={task.items} canMark={itemsOpen && (task.assigneeId === me || team.canRun)} back={team.id} />
       <p className="text-base break-words text-ink-muted">
         {text.status[task.status]} · {nameOf(team.people, task.assigneeId)} · {text.dueOn.replace("{date}", dateBr(task.dueOn))}
       </p>
       {dueAfterMission(task.dueOn, mission.dueOn) && <p className={noticeClass("info")}>{text.lateForMission}</p>}
       <div className="flex min-w-0 flex-wrap gap-3">
         {/* Enquanto espera outra tarefa, "Iniciar" não aparece (P2, ADR 0024); o banco recusa de todo jeito. */}
-        {open && <OwnActions actions={myActions(task, me).filter((a) => a !== "start" || (entry?.waitingOn.length ?? 0) === 0)} taskId={task.id} title={task.title} back={team.id} />}
+        {open && <OwnActions actions={myActions(task, me).filter((a) => a !== "start" || (entry?.waitingOn.length ?? 0) === 0)} taskId={task.id} title={task.title} back={team.id} openItems={openItems} />}
         {actions.includes("approve") && <ActionButton action="approve" target={task.id} back={team.id} label={text.approve} about={task.title} />}
         {actions.includes("return") && <ActionButton action="return" target={task.id} back={team.id} label={text.giveBack} about={task.title} />}
       </div>
@@ -142,6 +147,7 @@ function TaskCard({ task, mission, team, me, entry }: Readonly<{ task: TeamTask;
                 {text.saveStart}
               </button>
             </form>
+            {itemsOpen && <ItemsEditor taskId={task.id} title={task.title} items={task.items} back={team.id} />}
             <ActionButton action="cancel" target={task.id} back={team.id} label={text.cancelTask} about={task.title} />
           </div>
         </details>

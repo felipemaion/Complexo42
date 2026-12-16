@@ -2,10 +2,11 @@
 // celular. No desktop, as barras são links com o nome completo, para o leitor de tela e o teclado. Sem biblioteca, sem animação, sem JavaScript.
 import Link from "next/link";
 import { instance } from "@config/instance";
-import { agendaGroups, ganttLayout, type AgendaGroup, type GanttScale, type MissionSummary, type ScheduledTask, type TeamTask } from "@/modules/team-work";
+import { agendaGroups, ganttLayout, itemsProgress, type AgendaGroup, type GanttScale, type MissionSummary, type ScheduledTask, type TeamTask } from "@/modules/team-work";
 import { missionBoardPath, missionListPath, missionSchedulePath, taskAnchor, teamWorkPath } from "@/server/auth/routes";
 import { DependencyMarks } from "./dependency-parts";
 import { dateBr, OverdueMark } from "./forms";
+import { ItemsBadge } from "./item-parts";
 
 const text = instance.teamWork;
 type Entry = ScheduledTask<TeamTask>;
@@ -42,6 +43,12 @@ export function statusWords(entry: Entry): string {
     .join(" · ");
 }
 
+/** " · 2/5" dentro da barra (o nome acessível da barra já traz a frase inteira). */
+function itemsShort(items: TeamTask["items"]): string {
+  const progress = itemsProgress(items);
+  return progress ? ` · ${text.itemsShort.replace("{done}", String(progress.done)).replace("{total}", String(progress.total))}` : "";
+}
+
 function barName(entry: Entry, tasks: readonly TeamTask[]): string {
   const base = text.barLabel
     .replace("{title}", () => entry.task.title)
@@ -49,7 +56,10 @@ function barName(entry: Entry, tasks: readonly TeamTask[]): string {
     .replace("{start}", dateBr(entry.start))
     .replace("{due}", dateBr(entry.task.dueOn));
   const waiting = titlesOf(entry.waitingOn, tasks);
-  return waiting ? `${base}. ${text.waitingOn.replace("{titles}", () => waiting)}` : base;
+  // Subitens (ADR 0025): o nome da barra diz "2 de 5 subitens feitos".
+  const progress = itemsProgress(entry.task.items);
+  const items = progress ? `. ${text.itemsProgress.replace("{done}", String(progress.done)).replace("{total}", String(progress.total))}` : "";
+  return (waiting ? `${base}. ${text.waitingOn.replace("{titles}", () => waiting)}` : base) + items;
 }
 
 /**
@@ -82,7 +92,10 @@ export function MissionGantt({ entries, tasks, teamId, today, missionDue }: Read
         <ol className="min-w-0 border-r border-line" style={{ paddingTop: SCALE.headerHeightPx }} aria-hidden="true">
           {entries.map((entry) => (
             <li key={entry.task.id} className="flex min-w-0 flex-col justify-center px-3" style={{ height: SCALE.rowHeightPx }}>
-              <span className="truncate text-base font-semibold">{entry.task.title}</span>
+              <span className="truncate text-base font-semibold">
+                {entry.task.title}
+                {itemsShort(entry.task.items)}
+              </span>
               <span className="truncate text-base text-ink-muted">{statusWords(entry)}</span>
             </li>
           ))}
@@ -166,6 +179,7 @@ export function AgendaCard({ entry, tasks, nameOf }: Readonly<{ entry: Entry; ta
       <h3 className="text-lg font-bold break-words">{task.title}</h3>
       <OverdueMark dueOn={task.dueOn} status={task.status} />
       <DependencyMarks task={task} entry={entry} tasks={tasks} />
+      <ItemsBadge items={task.items} />
       <p className="text-base break-words text-ink-muted">
         {text.status[task.status as keyof typeof text.status]} · {nameOf(task.assigneeId)} · {text.dueOn.replace("{date}", dateBr(task.dueOn))}
       </p>
