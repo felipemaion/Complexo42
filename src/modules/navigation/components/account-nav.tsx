@@ -1,12 +1,13 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { readPoll, useVisiblePolling } from "@/modules/ui";
 import { isScopeScreenPath } from "../domain/coordination-screens";
 import { pageTrail } from "../domain/parent-path";
 import { activeTab, type Tab, type TabKey } from "../domain/tabs";
+import { SCOPE_PARAM, SCOPED_PATHS, scopeHrefFromParam } from "../domain/scope-param";
 
 type Props = {
   readonly tabs: readonly Tab[];
@@ -142,6 +143,9 @@ type TrailProps = {
 export function PageTrail({ label, pageLabels, hideOnScopeScreens = false, className = "" }: TrailProps) {
   const pathname = usePathname();
   const { parents, current } = pageTrail(pathname);
+  // Numa tela recortada (#661), "Coordenação" volta à tela do escopo, não ao seletor.
+  const escopo = useSearchParams().get(SCOPE_PARAM);
+  const scopeScreen = SCOPED_PATHS.has(pathname) ? scopeHrefFromParam(escopo) : null;
   if (hideOnScopeScreens && isScopeScreenPath(pathname)) return null;
   const named = parents.filter((page) => pageLabels[page] !== undefined);
   if (named.length === 0) return null;
@@ -152,7 +156,7 @@ export function PageTrail({ label, pageLabels, hideOnScopeScreens = false, class
         {named.map((page, index) => (
           <li key={page} className="flex items-center gap-x-2">
             {index > 0 && <span aria-hidden="true">›</span>}
-            <Link href={page}>{pageLabels[page]}</Link>
+            <Link href={page === "/coordenacao" && scopeScreen ? scopeScreen : page}>{pageLabels[page]}</Link>
           </li>
         ))}
         {currentLabel !== undefined && (

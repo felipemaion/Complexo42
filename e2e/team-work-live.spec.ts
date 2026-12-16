@@ -789,6 +789,73 @@ test("sem JavaScript: a recusa volta com o aviso e o formulário aberto, e o env
   await expect(mine(page, "Buscar as tintas")).toHaveCount(1);
 });
 
+test("duas coordenações: equipes e novidades abrem no escopo de onde se veio, com o submenu e a trilha (#661)", async ({ browser, baseURL }) => {
+  test.setTimeout(240_000);
+  const stamp = Date.now();
+  const two = await createPerson("escopo.duas");
+  await makeManager(two.id, "br.sp");
+  await makeManager(two.id, "br.rj");
+  const create = async (path: string, name: string) => {
+    const res = await rpcAs(two, "create_team", { p_parent: await unitId(path), p_name: name });
+    expect(res.ok, name).toBe(true);
+  };
+  await create("br.sp", `Recorte SP ${stamp}`);
+  await create("br.rj", `Recorte RJ ${stamp}`);
+
+  const page = await session(browser, two);
+  const current = page.getByTestId("scope-nav").locator("[aria-current]");
+  await page.goto("/coordenacao/estadual/sp");
+  await page.getByTestId("command-groups").getByRole("link", { name: "Equipes, missões e tarefas" }).click();
+  await expect(page).toHaveURL(`${baseURL}/coordenacao/equipes?escopo=estadual/sp`);
+  await expect(current).toHaveText("Coordenação estadual · SP");
+  await expect(page.getByTestId("scope-nav-all")).toHaveCount(0);
+  await expect(page.getByTestId("team-item").filter({ hasText: `Recorte SP ${stamp}` })).toBeVisible();
+  await expect(page.getByTestId("team-item").filter({ hasText: `Recorte RJ ${stamp}` })).toHaveCount(0);
+  await expectAccessible(page, "escopo: equipes SP");
+
+  // A busca fica no recorte.
+  await page.getByRole("searchbox").fill(`${stamp}`);
+  await page.getByRole("search").getByRole("button").click();
+  await expect(page).toHaveURL(/escopo=estadual(%2F|\/)sp/);
+  await expect(page.getByTestId("team-item")).toHaveCount(1);
+
+  // A trilha volta à tela do escopo.
+  await page.getByTestId("trail").getByRole("link", { name: "Coordenação" }).click();
+  await expect(page).toHaveURL(`${baseURL}/coordenacao/estadual/sp`);
+
+  // Sem escopo, ou com um que não é da pessoa: a união, como antes.
+  for (const url of ["/coordenacao/equipes", "/coordenacao/equipes?escopo=estadual/mg"]) {
+    await page.goto(url);
+    for (const uf of ["SP", "RJ"]) await expect(page.getByTestId("team-item").filter({ hasText: `Recorte ${uf} ${stamp}` })).toBeVisible();
+    await expect(current).toHaveCount(0);
+    await expect(page.getByTestId("scope-nav-all")).toBeVisible();
+  }
+
+  // Novidades: publica dentro do recorte e continua nele.
+  await page.goto("/coordenacao/estadual/sp");
+  await page.getByTestId("command-groups").getByRole("link", { name: "Novidades da página inicial" }).click();
+  await expect(page).toHaveURL(`${baseURL}/coordenacao/novidades?escopo=estadual/sp`);
+  await expect(page.locator("#news-unit option").filter({ hasText: "Rio de Janeiro" })).toHaveCount(0);
+  await page.locator("#news-title").fill(`Aviso ${stamp}`);
+  await page.locator("#news-body").fill("Texto do aviso fictício.");
+  await page.getByRole("button", { name: "Publicar" }).click();
+  await expect(page).toHaveURL(/ok=publicada&escopo=estadual(%2F|\/)sp/);
+  const item = page.getByTestId("news-admin-item").filter({ hasText: `Aviso ${stamp}` });
+  await expect(item).toBeVisible();
+  await expect(page.getByTestId("trail")).toContainText("Novidades");
+  // No celular, a coordenação ativa aparece inteira no submenu, ao abrir e ao estreitar a janela.
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(current).toBeInViewport({ ratio: 1 });
+  await page.reload();
+  await expect(current).toBeInViewport({ ratio: 1 });
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await expectAccessible(page, "escopo: novidades SP");
+  await page.goto("/coordenacao/novidades?escopo=estadual/rj");
+  await expect(item).toHaveCount(0);
+  await page.goto("/coordenacao/novidades");
+  await expect(item).toBeVisible();
+});
+
 async function missionId(teamId: string): Promise<string> {
   const [row] = await (await admin(`/rest/v1/team_missions?unit_id=eq.${teamId}&select=id`)).json();
   return row.id;

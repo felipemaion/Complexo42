@@ -1,9 +1,10 @@
 // Submenu das coordenações (#660): quem coordena em mais de um lugar troca de escopo logo abaixo do menu
 // principal. O escopo é o endereço da tela dele, e a tela confere no servidor (`screenAt`, 404 fora dos escopos
-// da pessoa). Só conforto (R15). As telas de comando ainda mostram a união dos escopos (#661): nelas nenhum
-// item fica ativo, para não sugerir um recorte que não existe.
+// da pessoa). Só conforto (R15). As telas de comando mostram a união dos escopos e nelas nenhum item fica ativo, salvo
+// as que já recortam por `?escopo=` (#661).
 import type { CoordinationScope } from "./coordination-scopes";
 import { screenScopes } from "./coordination-screens";
+import { SCOPED_PATHS, scopeFromParam } from "./scope-param";
 
 const BASE = "/coordenacao";
 
@@ -58,11 +59,12 @@ function currentOf(path: string, href: string): ScopeNavCurrent {
  * O submenu em `pathname`, ou `null` quando não aparece: com menos de duas telas de escopo, fora da Coordenação e
  * na entrada `/coordenacao`, onde o seletor já é a mesma lista.
  */
-export function scopeNav(scopes: readonly CoordinationScope[] | null, pathname: string): ScopeNav | null {
+export function scopeNav(scopes: readonly CoordinationScope[] | null, pathname: string, escopo?: string | null): ScopeNav | null {
   const screens = screenScopes(scopes);
   const path = normalize(pathname);
   if (screens.length < 2 || !path.startsWith(`${BASE}/`)) return null;
-  const items = screens.map((scope) => ({ href: scope.href, title: scope.title, current: currentOf(path, scope.href) }));
+  const scoped = SCOPED_PATHS.has(path) ? scopeFromParam(screens, escopo) : null;
+  const items = screens.map((scope) => ({ href: scope.href, title: scope.title, current: scope.href === scoped?.href ? ("true" as const) : currentOf(path, scope.href) }));
   const section = path.slice(BASE.length + 1).split("/")[0] ?? "";
   const onCommand = items.every((item) => item.current === null) && COMMANDS.has(section);
   return { items, showingAll: onCommand };

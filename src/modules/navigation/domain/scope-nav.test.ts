@@ -74,3 +74,19 @@ describe("scopeNav", () => {
     expect(scopeNav([national, house], "/coordenacao/pessoas")?.items).toHaveLength(2);
   });
 });
+
+describe("scopeNav com ?escopo= (#661)", () => {
+  it("na tela que recorta, o item do escopo fica ativo e a linha 'Mostrando todas' some", () => {
+    const nav = scopeNav([national, house], "/coordenacao/equipes", "nacional");
+    expect(nav?.items.map((item) => item.current)).toEqual(["true", null]);
+    expect(nav?.showingAll).toBe(false);
+  });
+
+  it("na tela que ainda não recorta, ou com escopo que não é da pessoa, segue como sem ele", () => {
+    for (const [path, escopo] of [["/coordenacao/mapa", "nacional"], ["/coordenacao/equipes", "estadual/rj"]] as const) {
+      const nav = scopeNav([national, house], path, escopo);
+      expect(nav?.items.every((item) => item.current === null), path).toBe(true);
+      expect(nav?.showingAll, path).toBe(true);
+    }
+  });
+});

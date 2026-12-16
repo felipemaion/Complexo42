@@ -5,6 +5,7 @@
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { sessionHouseClient } from "@/modules/houses";
+import { scopedHref } from "@/modules/navigation";
 import { decideTeamSwap, parseSwapDecisionForm, type SwapAction } from "@/modules/teams";
 import { HOME_PATH } from "@/server/auth/routes";
 import { requireUserClient } from "@/server/auth/session";
@@ -18,13 +19,16 @@ export async function decideSwapAction(form: FormData): Promise<void> {
   await requireUserClient();
   const client = await sessionHouseClient();
   if (!client) redirect(HOME_PATH);
+  const escopo = form.get("escopo");
+  // Volta à lista no mesmo recorte (#661); valor fora do formato é ignorado.
+  const back = (params: Record<string, string>) => `${scopedHref(TEAMS_PATH, typeof escopo === "string" ? escopo : null, params)}${ANCHOR}`;
   const decision = parseSwapDecisionForm((key) => form.get(key));
-  if (!decision) redirect(`${TEAMS_PATH}?troca-erro=invalid${ANCHOR}`);
+  if (!decision) redirect(back({ "troca-erro": "invalid" }));
   const result = await decideTeamSwap(client, decision);
   if (!result.ok) {
     log.warn("team_swap_decision_refused", { action: decision.action, reason: result.error });
-    redirect(`${TEAMS_PATH}?troca-erro=${result.error}${ANCHOR}`);
+    redirect(back({ "troca-erro": result.error }));
   }
   revalidatePath(TEAMS_PATH);
-  redirect(`${TEAMS_PATH}?troca=${doneByAction[decision.action]}${ANCHOR}`);
+  redirect(back({ troca: doneByAction[decision.action] }));
 }
