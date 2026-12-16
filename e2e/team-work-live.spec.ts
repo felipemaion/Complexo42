@@ -174,7 +174,8 @@ test("a líder distribui, o membro entrega, a líder aprova; a recusa volta para
   await expect(create.getByLabel(/^Título/)).toBeHidden();
   // #671: o botão diz em qual missão cria, e só o salvar do formulário é a ação primária do cartão.
   const toggle = first.getByTestId("new-task").locator("summary");
-  await expect(toggle).toHaveAccessibleName("Nova tarefa em Mutirão da praça");
+  // Aberto, o botão diz que um toque fecha.
+  await expect(toggle).toHaveAccessibleName("Fechar: Nova tarefa em Mutirão da praça");
   await expect(toggle).not.toHaveClass(/bg-primary/);
   await expect(first.getByRole("button", { name: "Criar tarefa" })).toHaveClass(/bg-primary/);
   await expectAccessible(lead, "primeira tarefa aberta");
@@ -604,6 +605,68 @@ test("para fazer agora: o cartão conta a entrega, leva às missões entre equip
   // Quem não coordena equipe nenhuma: a tela não existe.
   const plain = await session(browser, beto);
   expect((await plain.goto("/coordenacao/missoes"))?.status()).toBe(404);
+});
+
+test("tela da equipe: o botão aberto diz Fechar, o envio recusado guarda o digitado e equipe sem membros explica (#671)", async ({ browser }) => {
+  test.setTimeout(240_000);
+  const root = await createPerson("aberto.raiz");
+  await makeManager(root.id, "br");
+  const ana = await createPerson("aberto.ana", PARENT_PATH);
+  const teamId = (await (await rpcAs(root, "create_team", { p_parent: await unitId(PARENT_PATH), p_name: `Equipe vazia ${Date.now()}` })).json()) as string;
+  const teamUrl = `/tarefas/equipes/${teamId}`;
+  const empty = "Esta equipe ainda não tem membros.";
+
+  // Sem ninguém na equipe, no lugar do seletor vazio vem a explicação e o caminho para resolver.
+  const manager = await session(browser, root);
+  await manager.goto(teamUrl);
+  const newMission = manager.getByTestId("new-mission");
+  await newMission.locator("summary").click();
+  await expect(newMission).toContainText(empty);
+  await expect(newMission.getByRole("link", { name: "Adicionar pessoas" })).toHaveAttribute("href", `/coordenacao/equipes/${teamId}`);
+  await expect(newMission.getByLabel("Responsável pela missão")).toHaveCount(0);
+  await expectAccessible(manager, "equipe sem membros");
+
+  // O envio recusado não apaga o que foi digitado; o mesmo envio completo passa e limpa o formulário e o aviso.
+  expect((await rpcAs(root, "add_team_members", { p_team: teamId, p_profiles: [ana.id] })).ok).toBe(true);
+  await manager.reload();
+  await newMission.locator("summary").click();
+  await newMission.getByLabel(/^Título/).fill("Pintar a quadra");
+  await newMission.getByLabel("Descrição (opcional)").fill("Levar tinta e rolo.");
+  await newMission.getByLabel("Prazo", { exact: true }).fill("2027-01-10");
+  await newMission.getByRole("button", { name: "Salvar missão" }).click();
+  await expect(newMission.getByRole("alert")).toContainText("Não deu para fazer");
+  await expect(newMission.getByLabel(/^Título/)).toHaveValue("Pintar a quadra");
+  await expect(newMission.getByLabel("Descrição (opcional)")).toHaveValue("Levar tinta e rolo.");
+  await expect(newMission.getByLabel("Prazo", { exact: true })).toHaveValue("2027-01-10");
+  await newMission.getByLabel("Responsável pela missão").selectOption(ana.id);
+  await newMission.getByRole("button", { name: "Salvar missão" }).click();
+  await expect(manager.getByText("Missão criada.")).toBeVisible();
+  await expect(manager.getByText("Não deu para fazer")).toHaveCount(0);
+
+  const card = mission(manager, "Pintar a quadra");
+  const toggle = card.getByTestId("new-task").locator("summary");
+  await expect(toggle).toHaveAccessibleName("Fechar: Nova tarefa em Pintar a quadra");
+  await expect(toggle.getByText("Fechar", { exact: true })).toBeVisible();
+  const form = card.getByTestId("new-task");
+  await form.getByLabel(/^Título/).fill("Comprar tinta");
+  await form.getByLabel("Prazo", { exact: true }).fill("2027-01-05");
+  await form.getByRole("button", { name: "Criar tarefa" }).click();
+  await expect(form.getByRole("alert")).toContainText("Não deu para fazer");
+  await expect(form.getByLabel(/^Título/)).toHaveValue("Comprar tinta");
+  await form.getByLabel("Quem fica responsável").selectOption(ana.id);
+  await form.getByRole("button", { name: "Criar tarefa" }).click();
+  await expect(manager.getByText("Tarefa criada.")).toBeVisible();
+  await expect(manager.getByText("Não deu para fazer")).toHaveCount(0);
+  await expect(form.getByLabel(/^Título/)).toHaveValue("");
+  await toggle.click();
+  await expect(toggle).toHaveAccessibleName("Nova tarefa em Pintar a quadra");
+
+  // A missão fica e a equipe esvazia: o formulário de tarefa também explica.
+  expect((await rpcAs(root, "remove_team_member", { p_team: teamId, p_profile: ana.id })).ok).toBe(true);
+  await manager.reload();
+  await toggle.click();
+  await expect(form).toContainText(empty);
+  await expect(form.getByLabel("Quem fica responsável")).toHaveCount(0);
 });
 
 async function missionId(teamId: string): Promise<string> {
