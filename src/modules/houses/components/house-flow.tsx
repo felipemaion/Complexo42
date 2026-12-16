@@ -46,11 +46,12 @@ export function HouseFlow({ houses, questionnaire, text, change }: Readonly<Prop
   const [state, setState] = useState<FlowState>(() => (change ? changeHouseFlow(change) : initialFlow));
   const [error, setError] = useState<HouseErrorCode | null>(null);
   const [pending, startTransition] = useTransition();
-  // "Já sei o que quero fazer" só existe com atividade entregue: sem nenhuma, fica o questionário (#292).
-  const activities = houses.flatMap((house) =>
-    house.activities.filter((activity) => !isPlaceholder(activity)).map((activity) => ({ houseId: house.id, activity })),
-  );
-
+  // Quem recusa o termo escolhe pela atividade; casa sem atividade entregue (#292) entra pelo nome, para nunca faltar caminho.
+  const choices = houses.flatMap((house) => {
+    const delivered = house.activities.filter((activity) => !isPlaceholder(activity));
+    return (delivered.length > 0 ? delivered : [house.name]).map((label) => ({ houseId: house.id, label }));
+  });
+  const byActivity = houses.some((house) => house.activities.some((activity) => !isPlaceholder(activity)));
   const ctx = useMemo<FlowContext>(
     () => ({ questionIds: questionnaire.items.map((item) => item.id) }),
     [questionnaire],
@@ -109,16 +110,16 @@ export function HouseFlow({ houses, questionnaire, text, change }: Readonly<Prop
       body = (
         <>
           {back}
-          <h2 className="text-2xl font-bold sm:text-3xl">{text.activitiesTitle}</h2>
+          <h2 className="text-2xl font-bold sm:text-3xl">{byActivity ? text.activitiesTitle : text.housesTitle}</h2>
           <ul className="grid gap-3 sm:grid-cols-2">
-            {activities.map(({ houseId, activity }) => (
-                <li key={activity}>
+            {choices.map(({ houseId, label }) => (
+                <li key={label}>
                   <button
                     type="button"
                     className={`${choice} h-full`}
                     onClick={() => dispatch({ type: "activity_chosen", houseId })}
                   >
-                    {activity}
+                    {label}
                   </button>
                 </li>
               ))}
@@ -142,11 +143,9 @@ export function HouseFlow({ houses, questionnaire, text, change }: Readonly<Prop
             <button type="button" className={primary} onClick={acceptConsent} disabled={pending}>
               {text.consentAccept}
             </button>
-            {activities.length > 0 && (
-              <button type="button" className={secondary} onClick={() => dispatch({ type: "consent_declined" })} disabled={pending}>
-                {text.consentDecline}
-              </button>
-            )}
+            <button type="button" className={secondary} onClick={() => dispatch({ type: "consent_declined" })} disabled={pending}>
+              {text.consentDecline}
+            </button>
           </div>
         </>
       );
