@@ -954,6 +954,14 @@ export const instanceConfigSchema = z.strictObject({
   teamWork: z.strictObject({
     title: text,
     mineEmpty: text,
+    tabsLabel: text,
+    tabMine: text,
+    tabRun: text,
+    forMe: text,
+    forMeMission: text,
+    forMeNoMission: text,
+    runSummary: text,
+    runToApprove: text,
     teamsTitle: text,
     teamsEmpty: text,
     /** Resumo do Início (#540): `{count}` é trocado na tela. */
