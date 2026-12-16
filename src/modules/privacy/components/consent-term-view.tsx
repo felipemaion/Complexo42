@@ -3,14 +3,14 @@ import type { ConsentTerm } from "../domain/consent";
 // O texto do termo (#11), vindo de config/consent.ts. Só apresentação: letra grande, títulos
 // claros e listas curtas, para o público que inclui pessoas mais velhas.
 // Na conta (#540) o termo é só leitura: a página tem o próprio título (`titleTag="h2"`) e troca a introdução, que
-// fala da caixa de aceite.
+// fala da caixa de aceite. Na página pública (/privacidade) não há introdução (`intro=""`).
 type Props = { readonly term: ConsentTerm; readonly titleTag?: "h1" | "h2"; readonly intro?: string };
 
 export function ConsentTermView({ term, titleTag: Title = "h1", intro = term.intro }: Readonly<Props>) {
   return (
     <article className="flex flex-col gap-6" data-testid="consent-term" data-version={term.version}>
       <Title className="text-3xl font-bold sm:text-4xl">{term.title}</Title>
-      <p className="text-lg leading-relaxed">{intro}</p>
+      {intro && <p className="text-lg leading-relaxed">{intro}</p>}
       {term.sections.map((section) => (
         <section key={section.heading} className="flex flex-col gap-3">
           <h2 className="text-xl font-bold sm:text-2xl">{section.heading}</h2>

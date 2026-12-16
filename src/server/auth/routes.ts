@@ -40,7 +40,10 @@ export const ACCOUNT_DELETED_PATH = "/conta-excluida";
 // de ninguém (#26), e precisa abrir mesmo sem sessão válida. /conta-excluida também é só texto
 // fixo (#18). `/api/healthz` nem passa pelo
 // proxy (veja o matcher em src/proxy.ts).
-const PUBLIC_PATHS: ReadonlySet<string> = new Set(["/", LOGIN_PATH, CALLBACK_PATH, GOOGLE_PATH, CONFIRM_PATH, SIGNOUT_PATH, WAITLIST_PATH, ACCOUNT_DELETED_PATH]);
+/** O termo vigente para ler antes de entrar (B2, UX 16/12). */
+export const PRIVACY_PATH = "/privacidade";
+
+const PUBLIC_PATHS: ReadonlySet<string> = new Set(["/", LOGIN_PATH, PRIVACY_PATH, CALLBACK_PATH, GOOGLE_PATH, CONFIRM_PATH, SIGNOUT_PATH, WAITLIST_PATH, ACCOUNT_DELETED_PATH]);
 
 /**
  * Caminhos de link de e-mail de versões antigas (e do Supabase Auth direto): carregam token de uso único na
