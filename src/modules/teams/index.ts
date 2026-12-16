@@ -34,3 +34,4 @@ export {
   type TeamSwapStatus,
 } from "./domain/team-swap";
 export { cancelTeamSwap, decideTeamSwap, readMyTeamSwap, readTeamSwapQueue, requestTeamSwap, type TeamSwapQueueItem, type TeamSwapResult } from "./server/team-swap";
+export { pageOf } from "./domain/team-page";

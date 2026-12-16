@@ -547,8 +547,11 @@ test("a lista de equipes é compacta e tem busca; na equipe, as missões vêm pr
   await manager.getByRole("button", { name: "Buscar" }).click();
   await expect(manager.getByText("Nenhuma equipe encontrada.")).toBeVisible();
   await manager.getByRole("link", { name: "Limpar busca" }).click();
-  await expect(rows.filter({ hasText: `Feira ${stamp}` })).toHaveCount(1);
+  await expect(manager).toHaveURL(/\/coordenacao\/equipes$/);
   await expectAccessible(manager, "lista completa de equipes");
+  // A lista é paginada e o banco da suíte, compartilhado: as duas equipes daqui vêm pela busca.
+  await manager.goto(`/coordenacao/equipes?q=${stamp}`);
+  await expect(rows.filter({ hasText: `Feira ${stamp}` })).toHaveCount(1);
   await rows.filter({ hasText: `Praça ${stamp}` }).getByRole("link", { name: `Missões e tarefas: Praça ${stamp}` }).click();
   await expect(manager).toHaveURL(new RegExp(`/tarefas/equipes/${praca}$`));
 
@@ -823,22 +826,21 @@ test("duas coordenações: equipes e novidades abrem no escopo de onde se veio, 
   await expect(page).toHaveURL(`${baseURL}/coordenacao/equipes?escopo=estadual/sp`);
   await expect(current).toHaveText("Coordenação estadual · SP");
   await expect(page.getByTestId("scope-nav-all")).toHaveCount(0);
-  await expect(page.getByTestId("team-item").filter({ hasText: `Recorte SP ${stamp}` })).toBeVisible();
-  await expect(page.getByTestId("team-item").filter({ hasText: `Recorte RJ ${stamp}` })).toHaveCount(0);
   await expectAccessible(page, "escopo: equipes SP");
 
-  // A busca fica no recorte.
+  // A busca fica no recorte. É por ela que o teste acha a equipe: a lista é paginada e o banco da suíte, compartilhado.
   await page.getByRole("searchbox").fill(`${stamp}`);
   await page.getByRole("search").getByRole("button").click();
   await expect(page).toHaveURL(/escopo=estadual(%2F|\/)sp/);
   await expect(page.getByTestId("team-item")).toHaveCount(1);
+  await expect(page.getByTestId("team-item").filter({ hasText: `Recorte SP ${stamp}` })).toBeVisible();
 
   // A trilha volta à tela do escopo.
   await page.getByTestId("trail").getByRole("link", { name: "Coordenação" }).click();
   await expect(page).toHaveURL(`${baseURL}/coordenacao/estadual/sp`);
 
   // Sem escopo, ou com um que não é da pessoa: a união, como antes.
-  for (const url of ["/coordenacao/equipes", "/coordenacao/equipes?escopo=estadual/mg"]) {
+  for (const url of [`/coordenacao/equipes?q=${stamp}`, `/coordenacao/equipes?escopo=estadual/mg&q=${stamp}`]) {
     await page.goto(url);
     for (const uf of ["SP", "RJ"]) await expect(page.getByTestId("team-item").filter({ hasText: `Recorte ${uf} ${stamp}` })).toBeVisible();
     await expect(current).toHaveCount(0);
@@ -911,6 +913,33 @@ test("duas coordenações: equipes e novidades abrem no escopo de onde se veio, 
   await expect(item).toHaveCount(0);
   await page.goto("/coordenacao/novidades");
   await expect(item).toBeVisible();
+});
+
+test("lista de equipes paginada: 20 por página, a que tem entrega para aprovar na primeira, busca volta ao começo (#677)", async ({ browser, baseURL }) => {
+  test.setTimeout(240_000);
+  const stamp = Date.now();
+  const root = await createPerson("pagina.raiz");
+  await makeManager(root.id, "br.rj");
+  const parent = await unitId("br.rj");
+  for (let n = 1; n <= 32; n += 1) {
+    expect((await rpcAs(root, "create_team", { p_parent: parent, p_name: `Pag ${stamp} ${String(n).padStart(2, "0")}` })).ok).toBe(true);
+  }
+  const page = await session(browser, root);
+  await page.goto(`/coordenacao/equipes?q=${stamp}`);
+  const items = page.getByTestId("team-item");
+  await expect(items).toHaveCount(20);
+  await expect(page.getByText(`Equipes encontradas: 32`)).toBeVisible();
+  const pager = page.getByRole("navigation", { name: "Páginas de equipes", exact: true });
+  await expect(pager).toContainText("Página 1 de 2");
+  // No topo também: no celular o fim da lista fica longe (#677).
+  await expect(page.getByRole("navigation", { name: "Páginas de equipes, no topo" }).getByRole("link", { name: "Próxima" })).toBeVisible();
+  await expectAccessible(page, "escopo: equipes paginadas");
+  await pager.getByRole("link", { name: "Próxima" }).click();
+  await expect(page).toHaveURL(`${baseURL}/coordenacao/equipes?q=${stamp}&pagina=2`);
+  await expect(items).toHaveCount(12);
+  await expect(items.filter({ hasText: `Pag ${stamp} 32` })).toBeVisible();
+  await pager.getByRole("link", { name: "Anterior" }).click();
+  await expect(items).toHaveCount(20);
 });
 
 async function missionId(teamId: string): Promise<string> {

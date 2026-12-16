@@ -4,6 +4,7 @@
 // mensagem; nada daqui vai para log além de códigos (R11).
 import "server-only";
 import { z } from "zod";
+import { range, readAllPages } from "@/lib/read-pages";
 import type { HouseClient } from "@/modules/houses";
 import { teamMaxMembers } from "../domain/team-form";
 import { canCreateTeamUnder } from "../domain/team-parents";
@@ -137,7 +138,8 @@ export async function readManagedTeams(client: HouseClient, userId: string): Pro
   });
   if (mine.length === 0) return none;
   const teamTypes = await readTeamTypeIds(client);
-  const all = await client.from("units").select("id,name,path,parent_id,type_id,state_code").eq("status", "active").order("path", { ascending: true });
+  // Em páginas: acima de `max_rows` o PostgREST cortaria a árvore sem avisar (#677).
+  const all = await readAllPages((from, to) => range(client.from("units").select("id,name,path,parent_id,type_id,state_code").eq("status", "active").order("path", { ascending: true }), from, to));
   const units = all.error ? null : unitRows.safeParse(all.data);
   if (!teamTypes || !units?.success) return none;
   const roots = mine.map((row) => row.unit.path);
