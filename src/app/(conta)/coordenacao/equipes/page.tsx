@@ -4,6 +4,8 @@ import { notFound } from "next/navigation";
 import { instance } from "@config/instance";
 import { COORDINATION_PATH } from "@/modules/access";
 import { sessionHouseClient } from "@/modules/houses";
+import { scopeFromParam, scopeParam } from "@/modules/navigation";
+import { readCoordinationScopes, readSubtreeUnitIds } from "@/modules/navigation/server";
 import { coordinationOverview, readOpenWork } from "@/modules/team-work";
 import { filterTeams, readManagedTeams, readManagerPaths, readTeamSwapQueue } from "@/modules/teams";
 import { decryptField } from "@/server/crypto";
@@ -19,19 +21,29 @@ const errorKeys = ["invalid", "forbidden", "not_member", "failed"] as const;
 
 // Equipes da coordenação (#28, #29): achar, abrir e, no fim, criar (#675). Quem não tem papel de monitor ou gestor recebe 404. Conforto, não
 // segurança (R15): `create_team` e as demais funções conferem o escopo no banco.
-export default async function TeamsPage({ searchParams }: Readonly<{ searchParams: Promise<{ erro?: string; ok?: string; troca?: string; "troca-erro"?: string; q?: string }> }>) {
-  const { user } = await requireUserClient();
+export default async function TeamsPage({ searchParams }: Readonly<{ searchParams: Promise<{ erro?: string; ok?: string; troca?: string; "troca-erro"?: string; q?: string; escopo?: string }> }>) {
+  const { user, client: authClient } = await requireUserClient();
   const client = await sessionHouseClient();
   if (!client) notFound();
-  const { parents, teams } = await readManagedTeams(client, user.id);
-  if (parents.length === 0 && teams.length === 0) notFound();
+  const managed = await readManagedTeams(client, user.id);
+  if (managed.parents.length === 0 && managed.teams.length === 0) notFound();
+  const query = await searchParams;
+  // O recorte do escopo (#661) só estreita o que a pessoa já alcança; casa não tem equipes.
+  const scope = scopeFromParam(await readCoordinationScopes(authClient, user.id), query.escopo);
+  const within = scope && scope.kind !== "house" ? await readSubtreeUnitIds(client, scope.unitId) : null;
+  const inScope = <T extends { id: string }>(items: T[]) => (within ? items.filter((item) => within.has(item.id)) : items);
+  const parents = inScope(managed.parents);
+  const teams = inScope(managed.teams);
+  const escopo = within && scope ? scopeParam(scope.href) : null;
   // Os pedidos de troca de equipe (#607) só para quem decide: a gestão (manager), não o monitor.
   const decides = (await readManagerPaths(client, user.id)).length > 0;
-  const swapQueue = decides ? await readTeamSwapQueue(client, decryptField) : null;
+  const fullQueue = decides ? await readTeamSwapQueue(client, decryptField) : null;
+  // No recorte, pela equipe atual de quem pede: um pedido que só chega a uma equipe daqui aparece na união.
+  const teamIds = new Set(teams.map((team) => team.id));
+  const swapQueue = within && fullQueue ? fullQueue.filter((item) => teamIds.has(item.fromTeamId)) : fullQueue;
   // Com pedido aguardando (ou falha ao ler), a seção vem no topo: no celular, a lista de equipes a empurraria para longe.
   const swapFirst = decides && (swapQueue === null || swapQueue.length > 0);
-  const query = await searchParams;
-  const swapSection = decides && <SwapRequests queue={swapQueue} teams={teams} done={query.troca} error={query["troca-erro"]} />;
+  const swapSection = decides && <SwapRequests queue={swapQueue} teams={teams} done={query.troca} error={query["troca-erro"]} escopo={escopo} />;
   const search = typeof query.q === "string" ? query.q.trim().slice(0, 80) : "";
   const shown = filterTeams(teams, search);
   // Só das equipes que vão aparecer. Falha: a lista segue sem os números.
@@ -62,7 +74,7 @@ export default async function TeamsPage({ searchParams }: Readonly<{ searchParam
           <p className="text-lg text-ink-muted">{text.empty}</p>
         ) : (
           <>
-            <TeamSearch query={search} found={rows.length} />
+            <TeamSearch query={search} found={rows.length} escopo={escopo} />
             {rows.length > 0 && <TeamList teams={rows} counts={work !== null} />}
           </>
         )}

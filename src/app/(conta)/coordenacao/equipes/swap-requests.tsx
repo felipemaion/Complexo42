@@ -9,7 +9,8 @@ const fill = (template: string, values: Record<string, string>) =>
   Object.entries(values).reduce((text, [key, value]) => text.replaceAll(`{${key}}`, value), template);
 
 /** Um botão de decisão: o formulário leva só o pedido e a ação; o banco confere o resto. */
-function DecideButton({ requestId, action, label, ariaLabel, variant }: Readonly<{
+function DecideButton({ requestId, action, label, ariaLabel, variant, escopo }: Readonly<{
+  escopo: string | null;
   requestId: string;
   action: "aprovar" | "recusar";
   label: string;
@@ -20,6 +21,7 @@ function DecideButton({ requestId, action, label, ariaLabel, variant }: Readonly
     <form action={decideSwapAction}>
       <input type="hidden" name="pedido" value={requestId} />
       <input type="hidden" name="acao" value={action} />
+      {escopo && <input type="hidden" name="escopo" value={escopo} />}
       <SubmitButton className={buttonClass(variant)} pendingLabel={t.saving} aria-label={ariaLabel}>
         {label}
       </SubmitButton>
@@ -29,7 +31,8 @@ function DecideButton({ requestId, action, label, ariaLabel, variant }: Readonly
 
 // Pedidos de troca de equipe (#607) na tela de equipes: só para quem é gestão (manager) em algum lugar, que é quem
 // decide. Conforto, não segurança (R15): `decide_team_swap` confere o alcance sobre a equipe atual e a de destino.
-export function SwapRequests({ queue, teams, done, error }: Readonly<{
+export function SwapRequests({ queue, teams, done, error, escopo }: Readonly<{
+  escopo: string | null;
   queue: TeamSwapQueueItem[] | null;
   teams: ManagedTeam[];
   done: string | undefined;
@@ -75,6 +78,7 @@ export function SwapRequests({ queue, teams, done, error }: Readonly<{
                 <div className="flex flex-wrap gap-3">
                   {item.toTeamId && item.toTeamName && (
                     <DecideButton
+                      escopo={escopo}
                       requestId={item.id}
                       action="aprovar"
                       variant="primary"
@@ -82,12 +86,13 @@ export function SwapRequests({ queue, teams, done, error }: Readonly<{
                       ariaLabel={`${fill(t.approveTo, { team: item.toTeamName })}: ${name}`}
                     />
                   )}
-                  <DecideButton requestId={item.id} action="recusar" variant="secondary" label={t.refuse} ariaLabel={`${t.refuse}: ${name}`} />
+                  <DecideButton escopo={escopo} requestId={item.id} action="recusar" variant="secondary" label={t.refuse} ariaLabel={`${t.refuse}: ${name}`} />
                 </div>
                 {targets.length > 0 && (
                   <form action={decideSwapAction} className="flex flex-col gap-2">
                     <input type="hidden" name="pedido" value={item.id} />
                     <input type="hidden" name="acao" value="mover" />
+                    {escopo && <input type="hidden" name="escopo" value={escopo} />}
                     <label htmlFor={`swap-move-${item.id}`} className="text-base font-bold">
                       {t.moveLabel}
                     </label>
