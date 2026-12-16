@@ -47,6 +47,7 @@ Hoje a tarefa tem só prazo (`due_on`): não tem início nem ligação com outra
   2. sem anteriores, o dia da criação;
   3. nunca depois do próprio prazo.
 - O valor calculado não é gravado.
+- Mudar o início não gera evento: é planejamento; o compromisso combinado continua sendo o prazo.
 
 ### 3. Dados
 
