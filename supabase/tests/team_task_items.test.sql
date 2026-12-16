@@ -98,7 +98,7 @@ select is((select count(*)::int from pg_proc where pronamespace = 'public'::regn
     and proname in ('add_team_task_item', 'remove_team_task_item', 'set_team_task_item_done')
     and has_function_privilege('authenticated', oid, 'execute') and not has_function_privilege('anon', oid, 'execute')), 3,
   'as três funções são de quem está logado, não de anon');
-select throws_ok($$ insert into public.team_task_events (unit_id, mission_id, event) values (pg_temp.unit('eq1'), null, 'task_item_done') $$,
+select throws_ok($$ insert into public.team_task_events (unit_id, mission_id, event) values (pg_temp.unit('eq1'), gen_random_uuid(), 'task_item_done') $$,
   '23514', null, 'evento de subitem sem o subitem é recusado');
 
 set local role authenticated;
