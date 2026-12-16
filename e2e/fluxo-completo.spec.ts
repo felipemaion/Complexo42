@@ -2,7 +2,6 @@ import { createHmac } from "node:crypto";
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
 import { acceptTermIfAsked } from "./accept-term";
 import { chooseCity } from "./choose-city";
-import { openHousePresentation } from "./choose-house";
 import { giveHouse } from "./give-house";
 import { maskedDomain, uniqueEmail, uniquePhone } from "./unique-email";
 
@@ -148,7 +147,9 @@ test("pessoa autorizada: link mágico → perfil → casa → contato → meus d
     await expect(page, path).toHaveURL(`${baseURL}/casa`);
   }
   // Casa (#76/#135): sabe qual quer, conhece e aceita.
-  const house = await openHousePresentation(page);
+  await page.getByRole("button", { name: "Não aceito, prefiro escolher a casa" }).click();
+  await page.getByRole("button", { name: "Atenas", exact: true }).click();
+  await expect(page.getByTestId("house-name")).toHaveText("Atenas");
   await page.getByRole("button", { name: "Aceitar" }).click();
   await expect(page.getByRole("main").getByText("Minha casa", { exact: true })).toBeVisible();
 
@@ -191,7 +192,7 @@ test("pessoa autorizada: link mágico → perfil → casa → contato → meus d
   expect(data.conta.emailDeLogin).toBe(person.email);
   expect(data.perfil).toMatchObject({ nome: person.name, municipio: { nome: "São Paulo", uf: "SP" }, liberacaoDeAcesso: "active" });
   expect(data.contato).toMatchObject({ whatsapp: `+55${person.phone.replace(/\D/g, "")}` });
-  expect(data.casas).toEqual([expect.objectContaining({ casa: house.name, formaDeEntrada: house.joinMethod, saiuEm: null })]);
+  expect(data.casas).toEqual([expect.objectContaining({ casa: "Atenas", formaDeEntrada: "self", saiuEm: null })]);
   expect(data.registrosSobreVoce.map((r: { evento: string }) => r.evento)).toEqual(expect.arrayContaining(["house_accepted", "data_exported"]));
 
   // Excluir a conta (#18): some do Auth e do banco; a sessão acaba.

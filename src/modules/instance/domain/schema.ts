@@ -331,6 +331,7 @@ export const instanceConfigSchema = z.strictObject({
     title: text,
     /** Pergunta inicial: "Você sabe o que quer fazer?". */
     activitiesTitle: text,
+    housesTitle: text,
     consentTitle: text,
     consentAccept: text,
     /** Recusar o termo leva à escolha direta (join_method = self). */

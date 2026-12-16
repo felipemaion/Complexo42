@@ -78,20 +78,34 @@ describe("HouseFlow com a Server Action rejeitada (#315)", () => {
   });
 });
 
-describe("HouseFlow: caminho direto enquanto as atividades são marcador", () => {
+describe("HouseFlow: quem recusa o termo nunca fica sem caminho", () => {
   afterEach(cleanup);
   const placeholder = instance.houses.map((house) => ({ ...house, activities: [`[PREENCHER] Atividade de ${house.name}`] }));
+  const names = () => instance.houses.map((house) => screen.queryByRole("button", { name: house.name }));
 
-  it("com todas as atividades por preencher, só o questionário é oferecido", () => {
+  it("com as atividades por preencher, as casas aparecem pelo nome", () => {
     mount(placeholder);
-    expect(screen.queryByRole("button", { name: text.consentDecline })).toBeNull();
-    expect(screen.getByRole("button", { name: text.consentAccept })).toBeTruthy();
+    click(text.consentDecline);
+    expect(screen.getByRole("heading", { name: text.housesTitle })).toBeTruthy();
+    expect(names().every(Boolean)).toBe(true);
+    expect(screen.queryByText(/PREENCHER/)).toBeNull();
+    for (const house of instance.houses) expect(screen.queryByText(house.description)).toBeNull();
+    click(instance.houses[1]!.name);
+    expect(screen.getByTestId("house-name").textContent).toBe(instance.houses[1]!.name);
   });
 
-  it("com parte entregue, a lista mostra só o que não é marcador", () => {
+  it("com parte entregue, a casa sem atividade entra pelo nome", () => {
     mount([delivered[0]!, ...placeholder.slice(1)]);
     click(text.consentDecline);
     expect(screen.getByRole("button", { name: delivered[0]!.activities[0]! })).toBeTruthy();
+    expect(names().slice(1).every(Boolean)).toBe(true);
     expect(screen.queryByText(/PREENCHER/)).toBeNull();
+  });
+
+  it("com todas entregues, só as atividades, como antes", () => {
+    mount();
+    click(text.consentDecline);
+    expect(screen.getByRole("heading", { name: text.activitiesTitle })).toBeTruthy();
+    expect(names().some(Boolean)).toBe(false);
   });
 });

@@ -171,6 +171,7 @@ const valid = {
   houseSelection: {
     title: "t",
     activitiesTitle: "t",
+    housesTitle: "t",
     consentTitle: "t",
     consentAccept: "t",
     consentDecline: "t",
