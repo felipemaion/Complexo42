@@ -358,7 +358,7 @@ Texto livre que a própria pessoa escreve pelo botão do fim de toda tela logada
 - **RLS:** cada um só cria o próprio relato; **só o `tech_admin`** lê a fila (com o nome de quem escreveu) e marca como tratado. Nem o próprio autor relê pela API.
 - **Limite:** 5 relatos por pessoa por hora. A mensagem nunca vai para log (R11). Não é cifrada (R13 cobre nome, WhatsApp e redes).
 - **Direitos:** sai em "Baixar meus dados" (formato 17) e **Excluir a conta** apaga (`cascade`); quem tratou vira nulo.
-- **Retenção:** prazo ainda não definido (#604).
+- **Retenção:** até a exclusão da conta (decisão de 2026-12-16, #604).
 
 ### Mensagens diretas (ADR 0023)
 Texto entre duas pessoas, apagado 180 dias depois do envio. Ligado por `app.messages_enabled()` e `messages.enabled`; as telas leem a outra pessoa por `message_peer` e `blocked_members` (só nome e casa). Regras e telas em
@@ -666,7 +666,7 @@ guarda-se só a forma de entrada; a casa sugerida e o totem ficam em `questionna
   fechadas. O membro lê se estão abertas por `cycle_windows_state()` (a tela mostra ou esconde "Trocar de casa"); a
   nacional lê os modos por `cycle_admin_state()` e os muda por `set_cycle_window(janela, modo)`, que grava
   `cycle_window_set` (motivo `janela:modo`, sem alvo) e não repete o evento se nada muda. O cadastro, por ora, só
-  informa (#612). Os eventos antigos `house_window_opened`/`house_window_closed` continuam válidos no histórico.
+  informa; decidido que passa a bloquear (#612). Os eventos antigos `house_window_opened`/`house_window_closed` continuam válidos no histórico.
 - **Troca pela coordenação** só por `coordination_set_house(profile, house_key)`: a **coordenação
   nacional**, a qualquer momento (com a janela aberta ou fechada); gestor de estado, coordenador de casa e a
   delegação de leitura não trocam; gera `house_changed` (`coordination`). Ver ADR 0016.
@@ -681,7 +681,7 @@ guarda-se só a forma de entrada; a casa sugerida e o totem ficam em `questionna
 
 ### `circles`, `circle_members` e reuniões (ADR 0013, aceito)
 Nada disso existe em migration ainda: depende de missões e pontos (ADR 0006), do parecer jurídico e, nos
-detalhes das perguntas 91 a 93, do padrão conservador. O núcleo é
+detalhes das perguntas 91 a 93, dos padrões aceitos. O núcleo é
 uma **árvore própria**, fora do território e da casa; os rótulos ("Núcleo", "Subnúcleo" e os
 níveis de cargo) vêm de `config/` (R17).
 
