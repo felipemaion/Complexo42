@@ -4,7 +4,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(46);
+select plan(48);
 
 truncate public.badge_images, public.profile_badges, public.badges, public.questionnaire_data_grants, public.role_assignments, public.unit_members, public.contact_requests, public.team_swap_requests, public.house_members, public.news_reads, public.news,
   public.team_task_dependencies, public.team_tasks, public.team_missions, public.unit_coverage, public.activity_responses, public.activities, public.units;
@@ -181,7 +181,7 @@ select public.start_team_task(pg_temp.id('r'));
 select public.deliver_team_task(pg_temp.id('r'));
 select pg_temp.login('m2');
 select throws_ok($$ select public.start_team_task(pg_temp.id('q')) $$, '22023', null,
-  'com a marca, a entrega da anterior não basta');
+  'anterior entregue COM a marca segura a seguinte: a entrega não basta');
 select pg_temp.login('lead');
 select public.approve_team_task(pg_temp.id('r'));
 select pg_temp.login('m2');
@@ -207,6 +207,9 @@ select throws_ok($$ select public.remove_team_task_dependency(pg_temp.id('e'), p
 select lives_ok($$ select public.set_team_task_start(pg_temp.id('e'), current_date + 1) $$, 'o líder define o início');
 select throws_ok($$ select public.set_team_task_start(pg_temp.id('e'), current_date + 8) $$, '22023', null,
   'o início não passa do prazo');
+select throws_ok($$ select public.set_team_task_due(pg_temp.id('e'), current_date) $$, '22023',
+  'o prazo não pode vir antes do início', 'o prazo novo não vem antes do início, com mensagem clara');
+select lives_ok($$ select public.set_team_task_due(pg_temp.id('e'), current_date + 1) $$, 'o prazo pode cair no dia do início');
 select pg_temp.login('m2');
 select throws_ok($$ select public.set_team_task_start(pg_temp.id('e'), current_date) $$, '42501', null,
   'o responsável não muda o início de tarefa que não criou');
