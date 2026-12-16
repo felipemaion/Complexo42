@@ -5,7 +5,7 @@ const base = { assigneeId: "m1", assignedBy: "lider", createdBy: "lider", dueOn:
 const t = (id: string, over: Partial<LinkableTask> = {}): LinkableTask => ({ id, title: `tarefa-${id}`, status: "todo", ...base, ...over });
 
 describe("dependencyControls (ADR 0024 §4; só conforto: o banco decide)", () => {
-  const tasks = [t("a"), t("b", { dependsOn: ["a"] }), t("c", { status: "doing" }), t("d", { status: "cancelled" }), t("e", { status: "approved" })];
+  const tasks: [LinkableTask, LinkableTask, LinkableTask, LinkableTask, LinkableTask] = [t("a"), t("b", { dependsOn: ["a"] }), t("c", { status: "doing" }), t("d", { status: "cancelled" }), t("e", { status: "approved" })];
 
   it("quem conduz liga a tarefa em A fazer a qualquer outra aberta ou terminada da missão, menos as já ligadas", () => {
     const c = dependencyControls(tasks[1], tasks, "lider", true, true);
@@ -24,7 +24,7 @@ describe("dependencyControls (ADR 0024 §4; só conforto: o banco decide)", () =
   });
   it("membro: só entre as tarefas que criou para si", () => {
     const own = { assigneeId: "m1", createdBy: "m1" };
-    const list = [t("p", own), t("q", own), t("r")];
+    const list: [LinkableTask, LinkableTask, LinkableTask] = [t("p", own), t("q", own), t("r")];
     const c = dependencyControls(list[0], list, "m1", false, true);
     expect(c.linkOptions.map((o) => o.id)).toEqual(["q"]);
     expect(c.canToggleApproval).toBe(true);

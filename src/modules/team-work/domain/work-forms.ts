@@ -15,13 +15,17 @@ const forms = z.discriminatedUnion("acao", [
   z.object({ acao: z.literal("update_mission"), alvo: id, pessoa: z.union([id, z.literal("").transform(() => null)]).default(""), ...mission }),
   onTask("complete_mission"),
   onTask("cancel_mission"),
-  z.object({ acao: z.literal("create_task"), alvo: id, pessoa: id, titulo: title, descricao: description(500), prazo: due }),
+  // "Requer aprovação da entrega" (P1, ADR 0024): caixa de marcar; desmarcada, o navegador não manda o campo.
+  z.object({ acao: z.literal("create_task"), alvo: id, pessoa: id, titulo: title, descricao: description(500), prazo: due, aprovacao: z.literal("on").optional() }),
   z.object({ acao: z.literal("propose"), alvo: id, titulo: title, descricao: description(500) }),
   z.object({ acao: z.literal("accept_proposal"), alvo: id, pessoa: id, prazo: due }),
   onTask("reject_proposal"),
   z.object({ acao: z.literal("reassign"), alvo: id, pessoa: id }),
   z.object({ acao: z.literal("due"), alvo: id, prazo: due }),
   z.object({ acao: z.literal("refuse"), alvo: id, motivo: z.enum(refusalReasons) }),
+  z.object({ acao: z.literal("link"), alvo: id, anterior: id }),
+  z.object({ acao: z.literal("unlink"), alvo: id, anterior: id }),
+  z.object({ acao: z.literal("approval"), alvo: id, valor: z.enum(["1", "0"]) }),
   onTask("start"),
   onTask("deliver"),
   onTask("approve"),
@@ -29,7 +33,7 @@ const forms = z.discriminatedUnion("acao", [
   onTask("cancel"),
 ]);
 
-export type WorkCall = { rpc: string; args: Record<string, string | null> };
+export type WorkCall = { rpc: string; args: Record<string, string | boolean | null> };
 export type WorkAction = z.infer<typeof forms>["acao"];
 
 export function parseWorkForm(data: FormData): WorkCall | null {
@@ -46,7 +50,16 @@ export function parseWorkForm(data: FormData): WorkCall | null {
     case "cancel_mission":
       return { rpc: "cancel_team_mission", args: { p_mission: f.alvo } };
     case "create_task":
-      return { rpc: "create_team_task", args: { p_mission: f.alvo, p_title: f.titulo, p_description: f.descricao, p_assignee: f.pessoa, p_due: f.prazo } };
+      return {
+        rpc: "create_team_task",
+        args: { p_mission: f.alvo, p_title: f.titulo, p_description: f.descricao, p_assignee: f.pessoa, p_due: f.prazo, p_requires_approval: f.aprovacao === "on" },
+      };
+    case "link":
+      return { rpc: "add_team_task_dependency", args: { p_task: f.alvo, p_depends_on: f.anterior } };
+    case "unlink":
+      return { rpc: "remove_team_task_dependency", args: { p_task: f.alvo, p_depends_on: f.anterior } };
+    case "approval":
+      return { rpc: "set_team_task_requires_approval", args: { p_task: f.alvo, p_requires: f.valor === "1" } };
     case "propose":
       return { rpc: "propose_team_task", args: { p_mission: f.alvo, p_title: f.titulo, p_description: f.descricao } };
     case "accept_proposal":
