@@ -1,10 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import { useEffect, useRef } from "react";
 import type { CoordinationScope } from "../domain/coordination-scopes";
 import { scopeNav } from "../domain/scope-nav";
+import { SCOPE_PARAM } from "../domain/scope-param";
 
 type Props = {
   /** As coordenações da pessoa, lidas pela moldura (`readCoordinationScopes`). Falha na leitura: `null`, e o submenu some. */
@@ -24,13 +25,14 @@ const itemClass =
 export function CoordinationScopeNav({ scopes, labels, className = "" }: Props) {
   const pathname = usePathname();
   const list = useRef<HTMLUListElement>(null);
-  const nav = scopeNav(scopes, pathname);
+  const escopo = useSearchParams().get(SCOPE_PARAM);
+  const nav = scopeNav(scopes, pathname, escopo);
   useEffect(() => {
     const box = list.current;
     const current = box?.querySelector<HTMLElement>("[aria-current]");
     // Só a rolagem de lado da lista: `scrollIntoView` mexeria também na rolagem da página.
     if (box && current) box.scrollLeft = current.offsetLeft - box.offsetLeft - 16;
-  }, [pathname]);
+  }, [pathname, escopo]);
   if (!nav) return null;
   return (
     <div className={`${className} pt-3`} data-testid="scope-nav">
