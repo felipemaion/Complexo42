@@ -300,9 +300,9 @@ test("colegas: o membro vê os colegas e só o contato liberado para a equipe; m
   expect((await rpcAs(fora, "set_contact_visibility", { p_kind: "email", p_scope: "team" })).ok).toBe(true);
   const teamUrl = `/tarefas/equipes/${teamId}`;
   // A1: uma tarefa do Caio com o prazo já vencido (o banco aceita prazo no passado só por fora da tela).
-  const made = await rpcAs(ana, "create_team_mission", { p_team: teamId, p_title: "Feira do bairro", p_description: null, p_owner: ana.id, p_due: "2027-03-01" });
+  const made = await rpcAs(ana, "create_team_mission", { p_team: teamId, p_title: "Feira do bairro", p_description: null, p_owner: ana.id, p_due: day(85) });
   expect(made.ok).toBe(true);
-  const task = (await (await rpcAs(ana, "create_team_task", { p_mission: (await made.json()) as string, p_title: "Levar as mesas", p_description: null, p_assignee: caio.id, p_due: "2027-02-01" })).json()) as string;
+  const task = (await (await rpcAs(ana, "create_team_task", { p_mission: (await made.json()) as string, p_title: "Levar as mesas", p_description: null, p_assignee: caio.id, p_due: day(57) })).json()) as string;
   expect((await admin(`/rest/v1/team_tasks?id=eq.${task}`, { method: "PATCH", body: JSON.stringify({ due_on: "2026-01-10" }) })).ok).toBe(true);
 
   const member = await session(browser, caio);
