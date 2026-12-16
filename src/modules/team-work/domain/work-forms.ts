@@ -54,3 +54,14 @@ export function parseWorkForm(data: FormData): WorkCall | null {
       return { rpc: `${f.acao}_team_task`, args: { p_task: f.alvo } };
   }
 }
+
+/**
+ * Que formulário a tela da equipe reabre depois do envio (#666): o id de uma missão (o de "Nova tarefa" dela), "missao"
+ * (o de "Nova missão") ou nenhum. Só devolve id conferido, porque vai para a URL.
+ */
+export function formToReopen(action: unknown, target: unknown, outcome: { ok: boolean; id?: string }): string | null {
+  const only = (value: unknown) => (id.safeParse(value).success ? (value as string).toLowerCase() : null);
+  if (action === "create_mission") return outcome.ok ? only(outcome.id) : "missao";
+  if (action === "create_task" && !outcome.ok) return only(target);
+  return null;
+}

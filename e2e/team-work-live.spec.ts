@@ -125,7 +125,7 @@ const mine = (page: Page, title: string) => page.getByTestId("my-task").filter({
 
 async function newTask(page: Page, missionTitle: string, title: string, due: string, assignee?: string): Promise<void> {
   const form = mission(page, missionTitle).getByTestId("new-task");
-  await form.locator("summary").click();
+  if ((await form.getAttribute("open")) === null) await form.locator("summary").click(); // recém-criada já vem aberta
   await form.getByLabel(/^Título/).fill(title);
   await form.getByLabel("Prazo", { exact: true }).fill(due);
   if (assignee) await form.getByLabel("Quem fica responsável").selectOption(assignee);
@@ -153,11 +153,26 @@ test("a líder distribui, o membro entrega, a líder aprova; a recusa volta para
   await lead.goto(teamUrl);
   await expect(lead.getByText("Nenhuma missão ainda.")).toBeVisible();
   const create = lead.getByTestId("new-mission");
+  // #666: o formulário de missão fica recolhido atrás do botão.
+  await expect(create.getByLabel(/^Título/)).toBeHidden();
+  await create.getByText("Nova missão").click();
+  // Envio recusado (sem responsável): o formulário volta aberto, com o aviso.
+  await create.getByLabel(/^Título/).fill("Sem responsável");
+  await create.getByLabel("Prazo", { exact: true }).fill("2027-01-10");
+  await create.getByRole("button", { name: "Salvar missão" }).click();
+  await expect(lead.getByText("Não deu para fazer: confira os dados")).toBeVisible();
+  await expect(create.getByLabel(/^Título/)).toBeVisible();
   await create.getByLabel(/^Título/).fill("Mutirão da praça");
   await create.getByLabel("Prazo", { exact: true }).fill("2027-01-10");
   await create.getByLabel("Responsável pela missão").selectOption(ana.id);
   await create.getByRole("button", { name: "Salvar missão" }).click();
   await expect(lead.getByText("Missão criada.")).toBeVisible();
+  // #666: a missão nova já mostra o formulário da primeira tarefa, na tela, e o de missão volta a recolher.
+  const first = mission(lead, "Mutirão da praça");
+  await expect(first.getByTestId("new-task").getByLabel(/^Título/)).toBeInViewport();
+  await expect(first.getByText("Agora adicione a primeira tarefa desta missão.")).toBeVisible();
+  await expect(create.getByLabel(/^Título/)).toBeHidden();
+  await expectAccessible(lead, "primeira tarefa aberta");
   await newTask(lead, "Mutirão da praça", "Levar os sacos", "2027-01-20", beto.id);
   await expect(task(lead, "Levar os sacos")).toContainText("passa o prazo da missão");
   await newTask(lead, "Mutirão da praça", "Avisar a vizinhança", "2027-01-05", caio.id);

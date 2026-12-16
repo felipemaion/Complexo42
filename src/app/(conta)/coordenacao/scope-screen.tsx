@@ -3,15 +3,14 @@ import { notFound } from "next/navigation";
 import { instance } from "@config/instance";
 import { ALLOWLIST_UPLOAD_PATH, MEMBER_BLOCK_PATH, ROLE_GRANTS_PATH, WAITLIST_QUEUE_PATH } from "@/modules/access";
 import { readCoordinationLinks } from "@/modules/houses";
-import { screenAt, screenCommands, type CoordinationCommand } from "@/modules/navigation";
+import { groupCommands, screenAt, screenCommands, type CommandGroup, type CoordinationCommand } from "@/modules/navigation";
 import { readCoordinationScopes } from "@/modules/navigation/server";
 import { REGIONS_PATH, STATES_PATH } from "@/modules/regions";
-import { buttonClass, cardClass, PageShell } from "@/modules/ui";
+import { PageShell } from "@/modules/ui";
 import { ACTIVITIES_PATH } from "@/server/auth/routes";
 import type { CurrentUser } from "@/server/auth/session";
 import type { ScopesClient } from "@/modules/navigation/server";
 
-const big = buttonClass("secondary", "lg");
 const questionnaire = instance.questionnaireCoordination;
 
 /** Endereço e nome de cada comando; a regra de qual tela mostra qual fica em `screenCommands`. */
@@ -40,27 +39,58 @@ const COMMAND: Readonly<Record<CoordinationCommand, { href: string; label: strin
   skillsCatalog: { href: "/coordenacao/habilidades/catalogo", label: instance.skills.catalog.menuLink },
 };
 
-// Tela da coordenação de um escopo (#540, PR 5): só os comandos daquele papel naquele escopo. Endereço que
-// não é escopo da pessoa responde 404, como uma página que não existe. Cada comando continua perguntando
-// ao banco, com o JWT da pessoa (R15). A página faz o `requireUserClient` e passa a sessão.
+/** Colunas da grade pelo número de grupos: 1 no celular, até 4 no computador (#667). Classes inteiras, para o Tailwind achá-las. */
+const COLUMNS: Readonly<Record<number, string>> = { 1: "", 2: "sm:grid-cols-2", 3: "sm:grid-cols-2 lg:grid-cols-3", 4: "sm:grid-cols-2 xl:grid-cols-4" };
+
+const linkClass = "flex min-h-11 items-center py-2 font-semibold text-ink no-underline hover:text-primary-ink";
+
+// Tela da coordenação de um escopo (#540, PR 5): só os comandos daquele papel naquele escopo, agrupados por tema em
+// listas curtas (#667). Endereço que não é escopo da pessoa responde 404, como uma página que não existe. Cada comando
+// continua perguntando ao banco, com o JWT da pessoa (R15). A página faz o `requireUserClient` e passa a sessão.
 export async function CoordinationScopeScreen({ href, user, client }: Readonly<{ href: string; user: CurrentUser; client: ScopesClient }>) {
   const scopes = await readCoordinationScopes(client, user.id);
   const scope = screenAt(scopes, href);
   if (!scope) notFound();
   const questionnaireNational = scope.kind === "national" && (await readCoordinationLinks()).national;
   const commands = screenCommands(scope, { questionnaireNational }).filter((command) => command !== "messageReports" || instance.messages.enabled);
+  const groups = groupCommands(commands);
+  /** O endereço e o nome de cada comando nesta tela: os membros são relativos à casa; as regiões, na nacional, pedem o estado. */
+  const link = (command: CoordinationCommand) => ({
+    href: command === "houseMembers" ? `${scope.href}/membros` : COMMAND[command].href,
+    label: command === "regions" && scope.kind === "national" ? instance.coordination.regions.menuLinkNational : COMMAND[command].label,
+  });
   return (
-    <PageShell width="content">
+    <PageShell width="wide">
       <h1 className="text-3xl font-bold sm:text-4xl">{scope.title}</h1>
       <p className="max-w-prose text-lg text-ink-muted">{instance.coordination.intro}</p>
-      {/* Atalhos em grade no computador (#324). */}
-      <div className={`${cardClass()} sm:grid sm:grid-cols-2`}>
-        {commands.map((command) => (
-          <Link key={command} href={command === "houseMembers" ? `${scope.href}/membros` : COMMAND[command].href} className={big}>
-            {COMMAND[command].label}
-          </Link>
+      <div className={`grid items-start gap-4 ${COLUMNS[groups.length] ?? COLUMNS[4]}`} data-testid="command-groups">
+        {groups.map((group) => (
+          <CommandGroupCard key={group.key} group={group} link={link} />
         ))}
       </div>
     </PageShell>
+  );
+}
+
+function CommandGroupCard({ group, link }: Readonly<{ group: CommandGroup; link: (command: CoordinationCommand) => { href: string; label: string } }>) {
+  const titleId = `grupo-${group.key}`;
+  return (
+    <section aria-labelledby={titleId} className="rounded-card border border-line bg-surface px-4 py-3 shadow-card sm:px-5" data-testid={`group-${group.key}`}>
+      <h2 id={titleId} className="pb-1 text-sm font-bold tracking-wide text-primary-ink uppercase">
+        {instance.coordination.commandGroups[group.key]}
+      </h2>
+      <ul>
+        {group.commands.map((command) => {
+          const { href, label } = link(command);
+          return (
+            <li key={command} className="border-t border-line first:border-t-0">
+              <Link href={href} className={linkClass}>
+                {label}
+              </Link>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
   );
 }
