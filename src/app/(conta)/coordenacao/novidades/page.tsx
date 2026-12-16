@@ -27,7 +27,7 @@ function houseName(key: string): string {
 // Publicar e arquivar novidades da página inicial (#307, ADR 0022). Entram o gestor (para a unidade e as de baixo) e o
 // líder de casa (só para a própria casa); os outros recebem 404. Conforto, não segurança (R15): `publish_news` e
 // `archive_news` conferem no banco. A lista é a do que a pessoa pode arquivar (`list_managed_news`).
-export default async function NewsAdminPage({ searchParams }: Readonly<{ searchParams: Promise<{ erro?: string; ok?: string; escopo?: string }> }>) {
+export default async function NewsAdminPage({ searchParams }: Readonly<{ searchParams: Promise<{ erro?: string; ok?: string; escopo?: string; de?: string }> }>) {
   const session = await requireUserClient();
   const access = await readNewsAccess(session);
   if (!access) notFound();
@@ -115,7 +115,7 @@ export default async function NewsAdminPage({ searchParams }: Readonly<{ searchP
       {units.length === 0 && houseOptions.length === 0 ? (
         <p className={noticeClass("info")}>{text.unitsEmpty}</p>
       ) : (
-        <CreateDetails key={news[0]?.id ?? ""} label={text.createToggle} closeLabel={instance.teamWork.closeForm} open={Boolean(error)}>
+        <CreateDetails key={news[0]?.id ?? ""} label={text.createToggle} closeLabel={instance.teamWork.closeForm} open={Boolean(error) && query.de === "criar"}>
           <form action={publishNewsAction} aria-label={text.createToggle} className={cardClass()}>
             {escopo && <input type="hidden" name="escopo" value={escopo} />}
             <div className="flex flex-col gap-2">

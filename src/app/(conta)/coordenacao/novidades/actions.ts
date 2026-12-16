@@ -28,11 +28,11 @@ async function requireManager() {
 export async function publishNewsAction(formData: FormData): Promise<void> {
   const client = await requireManager();
   const parsed = parseNewsForm(Object.fromEntries([...formData].filter(([key]) => key !== "escopo")));
-  if (!parsed.ok) redirect(back(formData, { erro: "invalid" }));
+  if (!parsed.ok) redirect(back(formData, { erro: "invalid", de: "criar" })); // de=criar: o formulário volta aberto (B4)
   const result = await publishNews(client, parsed.value);
   if (!result.ok) {
     log.warn("news_publish_refused", { reason: result.error });
-    redirect(back(formData, { erro: result.error }));
+    redirect(back(formData, { erro: result.error, de: "criar" }));
   }
   revalidatePath(NEWS_ADMIN_PATH);
   revalidatePath(HOME_PATH);
