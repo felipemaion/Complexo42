@@ -852,12 +852,24 @@ test("duas coordenações: equipes e novidades abrem no escopo de onde se veio, 
 
   await page.goto("/coordenacao/mapa?escopo=estadual/rj");
   await expect(current).toHaveText("Coordenação estadual · RJ");
-  await expect(page.getByTestId("map-rmsp")).toBeVisible();
   await expectAccessible(page, "escopo: mapa RJ");
   await expect(page.getByTestId("trail")).toContainText("Mapa");
   await page.getByRole("link", { name: "Ver de todas as coordenações" }).click();
   await expect(page).toHaveURL(`${baseURL}/coordenacao/mapa`);
   await expect(page.getByRole("link", { name: "Ver de todas as coordenações" })).toHaveCount(0);
+
+  // Pessoas: a busca por nome fica no recorte; o mapa de um estado sem área desenhada avisa em vez de mostrar "< 5".
+  await page.goto("/coordenacao/estadual/rj");
+  await page.getByTestId("command-groups").getByRole("link", { name: "Buscar pessoas" }).click();
+  await expect(page).toHaveURL(`${baseURL}/coordenacao/pessoas?escopo=estadual/rj`);
+  await page.locator("#people-query").fill(`${stamp}`);
+  await page.getByRole("button", { name: "Buscar", exact: true }).click();
+  const results = page.getByTestId("person-result");
+  await expect(results.filter({ hasText: `Espera RJ ${stamp}` })).toHaveCount(0);
+  await expectAccessible(page, "escopo: pessoas RJ");
+  await page.goto("/coordenacao/mapa?escopo=estadual/rj");
+  await expect(page.getByText("O mapa por enquanto cobre só")).toBeVisible();
+  await expect(page.getByTestId("map-rmsp")).toHaveCount(0);
 
   // Novidades: publica dentro do recorte e continua nele.
   await page.goto("/coordenacao/estadual/sp");

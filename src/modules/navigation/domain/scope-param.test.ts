@@ -14,7 +14,7 @@ describe("recorte por escopo no endereço (#661)", () => {
   it("só as telas que já recortam levam o escopo", () => {
     expect(scopedHref("/coordenacao/equipes", "estadual/sp")).toBe("/coordenacao/equipes?escopo=estadual/sp");
     expect(scopedHref("/coordenacao/novidades", "estadual/sp", { ok: "publicada" })).toBe("/coordenacao/novidades?ok=publicada&escopo=estadual/sp");
-    expect(scopedHref("/coordenacao/pessoas", "estadual/sp")).toBe("/coordenacao/pessoas");
+    expect(scopedHref("/coordenacao/papeis", "estadual/sp")).toBe("/coordenacao/papeis");
     expect(scopedHref("/coordenacao/equipes", null)).toBe("/coordenacao/equipes");
     // Valor que não é tela de escopo (ou tenta levar outra coisa junto) fica de fora.
     for (const bad of ["../inicio", "estadual/sp&ok=x", "estadual/sp#x", "outra"]) expect(scopedHref("/coordenacao/equipes", bad), bad).toBe("/coordenacao/equipes");
@@ -31,7 +31,9 @@ describe("recorte por escopo no endereço (#661)", () => {
     expect(scopeForPath([sp, monitoring], "/coordenacao/mapa", "monitoria/abc")).toBe(monitoring);
     expect(scopeForPath([sp, monitoring], "/coordenacao/espera", "monitoria/abc")).toBeNull();
     expect(scopeForPath([sp, monitoring], "/coordenacao/espera", "estadual/sp")).toBe(sp);
-    expect(scopeForPath([sp], "/coordenacao/pessoas", "estadual/sp")).toBeNull();
+    expect(scopeForPath([sp], "/coordenacao/papeis", "estadual/sp")).toBeNull();
+    // A lista de habilidades repete `h`: a consulta entra inteira.
+    expect(scopedHref("/coordenacao/pessoas", "estadual/sp", "h=a&h=b")).toBe("/coordenacao/pessoas?h=a&h=b&escopo=estadual/sp");
   });
 
   it("o endereço da tela do escopo, para a trilha, só com formato de tela", () => {
