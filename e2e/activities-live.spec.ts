@@ -264,3 +264,39 @@ test("a Nacional publica, o membro entrega e o coordenador da casa aprova", asyn
   expect((await ana.goto(address))?.status()).toBe(404);
   expect((await ana.goto("/coordenacao/atividades"))?.status()).toBe(404);
 });
+
+test("o coordenador regional publica para a própria região e aprova (#704)", async ({ browser }) => {
+  test.setTimeout(240_000);
+  const stamp = randomBytes(3).toString("hex");
+  const memberName = `Bia Fictícia ${stamp}`;
+  const regional = await createPerson("regiao", UNIT_PATH, `Rui Fictício ${stamp}`);
+  await makeManager(regional.id, UNIT_PATH);
+  const member = await createPerson("membro.regiao", UNIT_PATH, memberName);
+  const title = `Visitar o bairro ${stamp}`;
+
+  const rui = await newPage(browser, regional.email);
+  await rui.goto("/coordenacao");
+  await rui.getByRole("link", { name: "Atividades: chamadas abertas a todos" }).click();
+  await expect(rui.getByRole("heading", { level: 1, name: "Atividades" })).toBeVisible();
+  // O único destino oferecido é a própria região.
+  await expect(rui.getByLabel("Para quem").locator("option:not([value=''])")).toHaveCount(1);
+  await check(rui, "10-regional-publicar");
+  await publish(rui, /Todas as pessoas de/, title);
+  await check(rui, "11-regional-publicada");
+
+  const bia = await newPage(browser, member.email);
+  await bia.goto("/tarefas");
+  const card = bia.getByTestId("my-activity").filter({ hasText: title });
+  await expect(card).toContainText("Da sua região");
+  await check(bia, "12-regional-recebida");
+  await card.getByRole("button", { name: `Iniciar: ${title}` }).click();
+  await expect(bia.getByRole("status")).toHaveText("Atividade iniciada.");
+  await card.getByRole("button", { name: `Entregar: ${title}` }).click();
+  await expect(bia.getByRole("status")).toHaveText("Entrega enviada. Falta a aprovação.");
+
+  await rui.reload();
+  await rui.getByRole("link", { name: title }).click();
+  await rui.getByRole("button", { name: `Aprovar: ${memberName}` }).click();
+  await expect(rui.getByRole("status")).toBeVisible();
+  await check(rui, "13-regional-aprovada");
+});

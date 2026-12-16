@@ -2,7 +2,7 @@
 // é cada função do banco.
 import { z } from "zod";
 
-export type ActivityOrigin = "national" | "state" | "house";
+export type ActivityOrigin = "national" | "state" | "region" | "house";
 export type ResponseStatus = "doing" | "delivered" | "approved" | "refused";
 export type Activity = {
   id: string;

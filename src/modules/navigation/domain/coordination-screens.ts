@@ -96,8 +96,8 @@ export function screenCommands(scope: Pick<CoordinationScope, "kind" | "hasQuest
     (command) =>
       MANAGER.has(command) ||
       (command === "regions" && (national || scope.kind === "state")) ||
-      // Atividades (#527): só a nacional e o estado publicam; o gestor regional não publica nem aprova.
-      (command === "activities" && (national || scope.kind === "state")) ||
+      // Atividades (#527, #704): nacional, estado e região publicam, cada um na própria unidade.
+      (command === "activities" && (national || scope.kind === "state" || scope.kind === "region")) ||
       (NATIONAL_ONLY.has(command) && national) ||
       (QUESTIONNAIRE_READ.has(command) && readsQuestionnaire) ||
       (QUESTIONNAIRE_NATIONAL.has(command) && national && access.questionnaireNational),

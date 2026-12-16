@@ -331,8 +331,8 @@ const valid = {
   activities: {
     title: "Atividades",
     menuLink: "Publicar e acompanhar atividades",
-    intro: "Publique uma atividade para o país, o seu estado ou a sua casa, e aprove o que as pessoas entregam.",
-    origins: { national: "Da Nacional", state: "Do seu estado", house: "Da sua casa" },
+    intro: "Publique uma atividade para o país, o seu estado, a sua região ou a sua casa, e aprove o que as pessoas entregam.",
+    origins: { national: "Da Nacional", state: "Do seu estado", region: "Da sua região", house: "Da sua casa" },
     nationalCardTitle: "A Nacional pediu",
     nationalCardLink: "Ver e responder",
     responses: { todo: "A fazer", doing: "Fazendo", delivered: "Entregue, aguardando aprovação", approved: "Aprovada", refused: "Não vai fazer" },
