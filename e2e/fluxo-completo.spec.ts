@@ -148,7 +148,7 @@ test("pessoa autorizada: link mágico → perfil → casa → contato → meus d
   }
   // Casa (#76/#135): sabe qual quer, conhece e aceita.
   await page.getByRole("button", { name: "Não aceito, prefiro escolher a casa" }).click();
-  await page.getByRole("button", { name: "[PREENCHER] Atividade exemplo 2A" }).click();
+  await page.getByRole("button", { name: "Atenas", exact: true }).click();
   await expect(page.getByTestId("house-name")).toHaveText("Atenas");
   await page.getByRole("button", { name: "Aceitar" }).click();
   await expect(page.getByRole("main").getByText("Minha casa", { exact: true })).toBeVisible();

@@ -26,8 +26,10 @@ function MapFigure({ id, title, geo, areas }: Readonly<{ id: string; title: stri
       <svg viewBox={geo.viewBox} role="img" aria-labelledby={id} className="h-auto w-full max-w-3xl self-center">
         {geo.areas.map((shape) => {
           const area = byCode.get(shape.code);
+          // Contorno da cor de borda de campo (3:1 sobre o fundo) e de 1 px na tela: área sem gente tem a cor do fundo,
+          // e só o contorno a mostra (relatório de UX 2026-12-16, A11).
           return (
-            <path key={shape.code} d={shape.d} style={{ fill: bandFill(area?.band ?? null) }} className="stroke-line" strokeWidth={1} data-code={shape.code} data-band={area?.band ?? ""}>
+            <path key={shape.code} d={shape.d} style={{ fill: bandFill(area?.band ?? null) }} className="stroke-field" strokeWidth={1} vectorEffect="non-scaling-stroke" data-code={shape.code} data-band={area?.band ?? ""}>
               <title>{`${area?.name ?? shape.code}: ${area?.band ?? text.noBand}`}</title>
             </path>
           );

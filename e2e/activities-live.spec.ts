@@ -183,8 +183,8 @@ test("a Nacional publica, o membro entrega e o coordenador da casa aprova", asyn
   // A Nacional: entra pela coordenação e publica.
   const nat = await newPage(browser, national.email);
   await nat.goto("/coordenacao/nacional");
-  await nat.getByRole("link", { name: "Atividades: chamadas abertas a todos" }).click();
-  await expect(nat.getByRole("heading", { level: 1, name: "Atividades" })).toBeVisible();
+  await nat.getByRole("link", { name: "Atividades abertas a todos" }).click();
+  await expect(nat.getByRole("heading", { level: 1, name: "Atividades abertas a todos" })).toBeVisible();
   await check(nat, "01-publicar");
   await publish(nat, /Todas as pessoas do país/, nationalTitle);
   await check(nat, "02-publicada");

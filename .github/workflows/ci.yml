@@ -288,7 +288,7 @@ jobs:
           node scripts/audit-gate.mjs "$RUNNER_TEMP/audit.json" security/npm-audit-exceptions.json | tee -a "$GITHUB_STEP_SUMMARY"
 
   # Semgrep (#153): regras p/typescript e p/nextjs do registro público, sem conta e sem métricas, por
-  # imagem fixada por digest. Reprova achado ERROR (scripts/semgrep-gate.py); WARNING e INFO só
+  # imagem fixada por digest (pelo espelho do Google: não há no ECR nem no GHCR). Reprova achado ERROR (scripts/semgrep-gate.py); WARNING e INFO só
   # relatam. A triagem inicial deu zero achados em 328 arquivos. Supressão é na linha
   # (`nosemgrep: <regra> -- motivo`), nunca a regra inteira.
   semgrep:
@@ -302,7 +302,7 @@ jobs:
         run: |
           set -euo pipefail
           docker run --rm -v "$PWD:/src" -w /src \
-            semgrep/semgrep:1.184.0@sha256:cc1b68266f267878b39739373ea9985b9a78e5d64497dd875c8de100b22695ed \
+            mirror.gcr.io/semgrep/semgrep:1.184.0@sha256:cc1b68266f267878b39739373ea9985b9a78e5d64497dd875c8de100b22695ed \
             semgrep scan --config p/typescript --config p/nextjs --metrics=off --disable-version-check \
               --json --output semgrep.json --quiet
           bash scripts/semgrep-gate.test.sh
