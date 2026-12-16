@@ -78,7 +78,7 @@ conversations ─< messages ─< message_hidden, message_retained; conversation_
 
 missions ─< mission_steps
 missions ─< mission_runs (uma equipe assume a missão) ─< step_submissions (entregas)
-team_missions ─< team_tasks; team_task_events (só INSERT), ADR 0019
+team_missions ─< team_tasks ─< team_task_dependencies (ADR 0024); team_task_events (só INSERT), ADR 0019
 member_map_counts (contagem do dia por unidade e área, sem pessoa; #24)
 step_submissions (approved = "feito") ──> points_ledger (só INSERT)
 audit_log
@@ -983,10 +983,13 @@ Trabalho interno de **uma** equipe; não usa o catálogo nem dá pontos.
 `team_missions`: `id`, `unit_id` (equipe), `title` (3 a 120), `description` null (≤ 1000), `owner_id` null (responsável),
 `due_on`, `status` (`open`, `completed`, `cancelled`), `created_by`, `created_at`, `closed_at`.
 `team_tasks`: `id`, `mission_id`, `unit_id` (a equipe da missão), `title` (3 a 120), `description` null (≤ 500), `assignee_id` null, `assigned_by`
-(quem distribuiu), `created_by`, `due_on`, `status` (`todo`, `doing`, `delivered`, `approved`, `cancelled`),
+(quem distribuiu), `created_by`, `starts_on` null ("Começa em", ≤ `due_on`, ADR 0024), `due_on`, `status` (`todo`, `doing`, `delivered`, `approved`, `cancelled`),
 `delivered_at`, `approved_by`, `approved_at`, `created_at`. O quadro é a visão por `status`.
+`team_task_dependencies` (ADR 0024): `task_id` espera `depends_on`, as duas da mesma missão (`mission_id`, `unit_id`);
+`created_by`, `created_at`. Sem ciclo e no máximo 10 anteriores por tarefa. Sem dado pessoal.
 `team_task_events`: `id`, `unit_id`, `mission_id`, `task_id` null, `event`, `actor_id` e `subject_id` (uuid soltos),
-`old_due_on`, `new_due_on`, `refusal_reason` null (lista fechada, só em `task_refused`), `created_at`. **Só INSERT**, sem
+`old_due_on`, `new_due_on`, `refusal_reason` null (lista fechada, só em `task_refused`), `related_task_id` null (a outra
+tarefa, só em `task_dependency_added` e `task_dependency_removed`), `created_at`. **Só INSERT**, sem
 texto livre: é a trilha de auditoria e a evidência de medalha. O membro comum não vê quem recusou nem o motivo.
 Escrita só por funções; quem vê, cria, atribui, recusa, entrega e aprova está no ADR 0019 §7. O líder
 (`unit_members.member_role = 'lead'`) passa a mandar nas tarefas da própria equipe, sem virar papel.
