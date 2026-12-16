@@ -11,7 +11,7 @@ import { requireUserClient } from "@/server/auth/session";
 import { decryptField } from "@/server/crypto";
 import { buttonClass, cardClass, noticeClass, PageShell, textLinkClass } from "@/modules/ui";
 import { workAction } from "../../actions";
-import { KeptForm } from "../../kept-form";
+import { KeptForm, KeptSubmit } from "../../kept-form";
 import { ActionButton, dateBr, Field, Hidden, inputClass, OwnActions, Outcome } from "../../forms";
 
 export const metadata: Metadata = { title: instance.teamWork.title };
@@ -21,10 +21,10 @@ const text = instance.teamWork;
 const disclosureClass = "w-fit cursor-pointer list-none [&::-webkit-details-marker]:hidden";
 const nameOf = (people: Person[], id: string | null) => (id === null ? text.noOne : (people.find((p) => p.id === id)?.name ?? text.unnamed));
 
-function PersonSelect({ people, label, empty }: Readonly<{ people: Person[]; label: string; empty: string }>) {
+function PersonSelect({ people, label, empty, required = false }: Readonly<{ people: Person[]; label: string; empty: string; required?: boolean }>) {
   return (
     <Field label={label}>
-      <select name="pessoa" defaultValue="" className={inputClass}>
+      <select name="pessoa" required={required} defaultValue="" className={inputClass}>
         <option value="">{empty}</option>
         {people.map((p) => (
           <option key={p.id} value={p.id}>
@@ -108,7 +108,7 @@ function TaskCard({ task, mission, team, me }: Readonly<{ task: TeamTask; missio
             {actions.includes("reassign") && (
               <form action={workAction} className="flex flex-col gap-3">
                 <Hidden action="reassign" target={task.id} back={team.id} />
-                <PersonSelect people={members} label={text.assigneeLabel} empty={text.choose} />
+                <PersonSelect people={members} label={text.assigneeLabel} empty={text.choose} required />
                 <button type="submit" className={buttonClass("secondary", "md")}>
                   {text.reassign}
                 </button>
@@ -159,10 +159,10 @@ function MissionCard({ mission, team, me, openTask }: Readonly<{ mission: Missio
               {openTask && mission.tasks.length === 0 && <p className={noticeClass("info")}>{text.firstTaskHint}</p>}
               <Hidden action="create_task" target={mission.id} back={team.id} />
               <TextFields max={500} />
-              {team.canRun ? <PersonSelect people={assignees} label={text.assigneeLabel} empty={text.choose} /> : <input type="hidden" name="pessoa" value={me} />}
-              <button type="submit" className={buttonClass("primary", "md")}>
+              {team.canRun ? <PersonSelect people={assignees} label={text.assigneeLabel} empty={text.choose} required /> : <input type="hidden" name="pessoa" value={me} />}
+              <KeptSubmit className={buttonClass("primary", "md")} pendingLabel={instance.activities.saving}>
                 {text.createTask}
-              </button>
+              </KeptSubmit>
             </KeptForm>
           )}
         </details>
@@ -184,9 +184,9 @@ function MissionCard({ mission, team, me, openTask }: Readonly<{ mission: Missio
               <Hidden action="update_mission" target={mission.id} back={team.id} />
               <TextFields title={mission.title} description={mission.description} due={mission.dueOn} max={1000} />
               <PersonSelect people={owners} label={text.ownerLabel} empty={text.keepOwner} />
-              <button type="submit" className={buttonClass("secondary", "md")}>
+              <KeptSubmit className={buttonClass("secondary", "md")} pendingLabel={instance.activities.saving}>
                 {text.saveMission}
-              </button>
+              </KeptSubmit>
             </KeptForm>
             <ActionButton action="complete_mission" target={mission.id} back={team.id} label={text.completeMission} about={mission.title} />
             <ActionButton action="cancel_mission" target={mission.id} back={team.id} label={text.cancelMission} about={mission.title} />
@@ -314,10 +314,10 @@ export default async function TeamWorkPage({ params, searchParams }: Readonly<{ 
               <Hidden action="create_mission" back={team.id} />
               <input type="hidden" name="equipe" value={team.id} />
               <TextFields max={1000} />
-              <PersonSelect people={owners} label={text.ownerLabel} empty={text.choose} />
-              <button type="submit" className={buttonClass("primary", "md")}>
+              <PersonSelect people={owners} label={text.ownerLabel} empty={text.choose} required />
+              <KeptSubmit className={buttonClass("primary", "md")} pendingLabel={instance.activities.saving}>
                 {text.createMission}
-              </button>
+              </KeptSubmit>
             </KeptForm>
           )}
         </details>
