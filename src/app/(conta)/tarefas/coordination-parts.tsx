@@ -1,0 +1,89 @@
+// Peças da aba Tarefas para quem coordena e para "+ Tarefa para mim" (#673). Sem JavaScript no navegador.
+import Link from "next/link";
+import { instance } from "@config/instance";
+import type { TeamOverview } from "@/modules/team-work";
+import { buttonClass, cardClass, fieldClass, noticeClass, SubmitButton, textLinkClass } from "@/modules/ui";
+import { teamWorkPath } from "@/server/auth/routes";
+import { workAction } from "./actions";
+import { Field, Hidden } from "./forms";
+
+const text = instance.teamWork;
+const tabClass = "flex min-h-11 items-center border-b-2 px-3 font-semibold no-underline";
+
+export function TaskTabs({ path, run, mine, coordinated }: Readonly<{ path: string; run: boolean; mine: number; coordinated: number }>) {
+  const tabs = [
+    { href: path, label: text.tabMine.replace("{count}", String(mine)), current: !run },
+    { href: `${path}?aba=coordeno`, label: text.tabRun.replace("{count}", String(coordinated)), current: run },
+  ];
+  return (
+    <nav aria-label={text.tabsLabel}>
+      <ul className="flex flex-wrap gap-2 border-b border-line">
+        {tabs.map((tab) => (
+          <li key={tab.href}>
+            <Link href={tab.href} aria-current={tab.current ? "page" : undefined} className={`${tabClass} ${tab.current ? "border-primary text-primary-ink" : "border-transparent text-ink-muted hover:text-ink"}`}>
+              {tab.label}
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </nav>
+  );
+}
+
+export function RunTeams({ teams }: Readonly<{ teams: readonly TeamOverview[] }>) {
+  return (
+    <ul className="flex flex-col gap-3">
+      {teams.map((team) => (
+        <li key={team.id} className={`${cardClass()} min-w-0`} data-testid="run-team">
+          <h2 className="text-lg font-bold break-words">
+            <Link href={teamWorkPath(team.id)} className={textLinkClass()}>
+              {team.name}
+            </Link>
+          </h2>
+          {team.parentName && <p className="text-base break-words text-ink-muted">{team.parentName}</p>}
+          <p className="text-base text-ink-muted">{text.runSummary.replace("{missions}", String(team.missions)).replace("{tasks}", String(team.tasks))}</p>
+          {team.toApprove > 0 && <p className={noticeClass("info")}>{text.runToApprove.replace("{count}", String(team.toApprove))}</p>}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** "+ Tarefa para mim": a pessoa é a responsável; a função do banco confere que ela é membro da equipe da missão (R15). */
+export function TaskForMe({ userId, missions, open }: Readonly<{ userId: string; missions: readonly { id: string; label: string }[]; open: boolean }>) {
+  if (missions.length === 0) return <p className="text-base text-ink-muted">{text.forMeNoMission}</p>;
+  return (
+    <details className="min-w-0" open={open} data-testid="task-for-me">
+      <summary className={`${buttonClass("secondary", "md")} w-fit cursor-pointer list-none [&::-webkit-details-marker]:hidden`}>
+        <span aria-hidden="true">+</span>
+        {text.forMe}
+      </summary>
+      <form action={workAction} className="flex flex-col gap-3 pt-3">
+        <Hidden action="create_task" />
+        <input type="hidden" name="pessoa" value={userId} />
+        <Field label={text.forMeMission}>
+          <select name="alvo" required className={fieldClass()} defaultValue={missions.length === 1 ? missions[0]!.id : ""}>
+            <option value="" disabled>
+              {text.choose}
+            </option>
+            {missions.map((mission) => (
+              <option key={mission.id} value={mission.id}>
+                {mission.label}
+              </option>
+            ))}
+          </select>
+        </Field>
+        <Field label={text.titleLabel}>
+          <input name="titulo" required minLength={3} maxLength={120} className={fieldClass()} />
+        </Field>
+        <Field label={text.dueLabel}>
+          <input type="date" name="prazo" required className={fieldClass()} />
+        </Field>
+        <p className="text-base text-ink-muted">{text.noPersonalData}</p>
+        <SubmitButton className={buttonClass("primary", "md")} pendingLabel={instance.activities.saving}>
+          {text.createTask}
+        </SubmitButton>
+      </form>
+    </details>
+  );
+}

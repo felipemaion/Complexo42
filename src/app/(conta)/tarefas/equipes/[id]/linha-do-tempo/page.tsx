@@ -18,8 +18,10 @@ const text = instance.teamWork;
 function details(item: TimelineItem): string[] {
   const who = (person: { name: string | null }) => person.name ?? text.unnamed;
   const lines: string[] = [];
-  if (item.actor) lines.push(text.timelineBy.replace("{name}", who(item.actor)));
-  if (item.subject) lines.push(text.timelineAbout.replace("{name}", who(item.subject)));
+  const actor = item.actor;
+  if (actor) lines.push(text.timelineBy.replace("{name}", () => who(actor)));
+  const subject = item.subject;
+  if (subject) lines.push(text.timelineAbout.replace("{name}", () => who(subject)));
   if (item.oldDueOn && item.newDueOn) lines.push(text.timelineDueChange.replace("{old}", dateBr(item.oldDueOn)).replace("{date}", dateBr(item.newDueOn)));
   else if (item.newDueOn) lines.push(text.dueOn.replace("{date}", dateBr(item.newDueOn)));
   if (item.reason) lines.push(text.timelineReason.replace("{reason}", text.reasons[item.reason]));
@@ -67,8 +69,8 @@ export default async function TeamTimelinePage({ params, searchParams }: Props) 
               <p className="text-base text-ink-muted">
                 <time dateTime={item.at}>{whenBr(item.at)}</time>
               </p>
-              {!mission && missionTitle(item.missionId) && <p className="text-base break-words">{text.timelineMission.replace("{title}", missionTitle(item.missionId) ?? "")}</p>}
-              {item.taskTitle && <p className="text-base break-words">{text.timelineTask.replace("{title}", item.taskTitle)}</p>}
+              {!mission && missionTitle(item.missionId) && <p className="text-base break-words">{text.timelineMission.replace("{title}", () => missionTitle(item.missionId) ?? "")}</p>}
+              {item.taskTitle && <p className="text-base break-words">{text.timelineTask.replace("{title}", () => item.taskTitle ?? "")}</p>}
               {details(item).map((line) => (
                 <p key={line} className="text-base break-words">
                   {line}

@@ -15,14 +15,14 @@ export async function runWorkCall(client: HouseClient, call: WorkCall): Promise<
   return { ok: false, error: code === "42501" ? "forbidden" : code === "22023" ? "invalid" : "failed" };
 }
 
-const teamRows = z.array(z.object({ unit: z.object({ id: z.string(), name: z.string(), status: z.string(), type: z.object({ is_team: z.boolean() }) }) }));
+const teamRows = z.array(z.object({ member_role: z.string(), unit: z.object({ id: z.string(), name: z.string(), status: z.string(), type: z.object({ is_team: z.boolean() }) }) }));
 
 /** As equipes ativas de que a pessoa é membro. Falha na leitura: nulo. */
-export async function readMyTeams(client: HouseClient, userId: string): Promise<{ id: string; name: string }[] | null> {
-  const { data, error } = await client.from("unit_members").select("unit:units!inner(id,name,status,type:unit_types!inner(is_team))").eq("profile_id", userId).is("left_at", null);
+export async function readMyTeams(client: HouseClient, userId: string): Promise<{ id: string; name: string; isLead: boolean }[] | null> {
+  const { data, error } = await client.from("unit_members").select("member_role,unit:units!inner(id,name,status,type:unit_types!inner(is_team))").eq("profile_id", userId).is("left_at", null);
   const rows = error ? null : teamRows.safeParse(data);
   if (!rows?.success) return null;
-  return rows.data.filter((r) => r.unit.status === "active" && r.unit.type.is_team).map((r) => ({ id: r.unit.id, name: r.unit.name }));
+  return rows.data.filter((r) => r.unit.status === "active" && r.unit.type.is_team).map((r) => ({ id: r.unit.id, name: r.unit.name, isLead: r.member_role === "lead" }));
 }
 
 const teamRow = z.object({ id: z.string(), name: z.string(), status: z.string(), type: z.object({ is_team: z.boolean() }) });

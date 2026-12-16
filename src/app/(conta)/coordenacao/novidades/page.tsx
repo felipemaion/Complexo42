@@ -35,7 +35,7 @@ export default async function NewsAdminPage({ searchParams }: Readonly<{ searchP
   const dates = newsDateBounds();
   const houseOptions = leaderTargets.map((target) => ({
     value: `${target.unitId}|${target.houseKey}`,
-    label: text.houseOption.replace("{house}", houseName(target.houseKey)).replace("{unit}", target.unitName),
+    label: text.houseOption.replace("{house}", houseName(target.houseKey)).replace("{unit}", () => target.unitName),
   }));
   const error = errorKeys.find((key): key is ErrorKey => key === query.erro);
   return (

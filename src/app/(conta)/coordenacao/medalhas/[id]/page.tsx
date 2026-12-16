@@ -70,7 +70,7 @@ export default async function BadgePage({ params, searchParams }: Readonly<{ par
     <PageShell width="form">
       <h1 className="text-3xl font-bold break-words sm:text-4xl">{badge.name}</h1>
       <BadgeImage badgeId={badge.id} name={badge.name} />
-      <p className="text-lg text-ink-muted">{text.ofUnit.replace("{unit}", badge.unitName)}</p>
+      <p className="text-lg text-ink-muted">{text.ofUnit.replace("{unit}", () => badge.unitName)}</p>
       {badge.description && <p className="max-w-prose text-lg break-words">{badge.description}</p>}
       {error && (
         <p role="alert" className={noticeClass("error")}>

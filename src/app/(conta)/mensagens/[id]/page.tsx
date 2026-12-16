@@ -113,7 +113,7 @@ function ConversationOptions({ conversation, peer }: Readonly<{ conversation: st
         {peer && !peer.blocked && (
           <form action={blockAction} className="flex flex-col gap-2 border-t border-line pt-3">
             <Ids conversation={conversation} peer={peer.id} />
-            <p className="font-semibold break-words">{t.blockTitle.replace("{name}", peer.name ?? t.unnamed)}</p>
+            <p className="font-semibold break-words">{t.blockTitle.replace("{name}", () => peer.name ?? t.unnamed)}</p>
             <p className="text-base">{t.blockHint}</p>
             <SubmitButton className={`${buttonClass("secondary")} self-start`} pendingLabel={t.working}>
               {t.block}

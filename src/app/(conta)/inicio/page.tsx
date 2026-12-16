@@ -69,7 +69,7 @@ export default async function SignedInHome({ searchParams }: Props) {
   return (
     <PageShell width="content">
       <h1 className="text-3xl font-bold sm:text-4xl" data-testid="home-greeting">
-        {name ? text.greeting.replace("{name}", name) : text.signedInTitle}
+        {name ? text.greeting.replace("{name}", () => name) : text.signedInTitle}
       </h1>
       {saved && (
         <p role="status" className={noticeClass("success")}>

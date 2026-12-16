@@ -190,7 +190,7 @@ export function StateAreaList({
               {fill(text.selected, selected.size)}
             </span>
             <button type="button" disabled={selected.size === 0 || isLocked} onClick={applyToSelected} className={buttonClass("primary", "md")}>
-              {text.apply.replace("{pincel}", sectionName(brushSection))}
+              {text.apply.replace("{pincel}", () => sectionName(brushSection))}
             </button>
           </>
         )}

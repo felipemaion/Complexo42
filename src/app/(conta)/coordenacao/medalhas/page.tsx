@@ -77,7 +77,7 @@ export default async function BadgesPage({ searchParams }: Readonly<{ searchPara
               <li key={badge.id} className={`${cardClass()} min-w-0`} data-testid="badge-item">
                 <BadgeImage badgeId={badge.id} name={badge.name} />
                 <p className="text-lg font-bold break-words">{badge.name}</p>
-                <p className="text-base text-ink-muted">{text.ofUnit.replace("{unit}", badge.unitName)}</p>
+                <p className="text-base text-ink-muted">{text.ofUnit.replace("{unit}", () => badge.unitName)}</p>
                 <Link href={`/coordenacao/medalhas/${badge.id}`} className={buttonClass("secondary", "md")} aria-label={`${text.openLink}: ${badge.name}`}>
                   {text.openLink}
                 </Link>

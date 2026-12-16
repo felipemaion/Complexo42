@@ -19,8 +19,8 @@ const text = instance.activities;
 const houseName = (key: string) => instance.houses.find((house) => house.id === key)?.name ?? key;
 
 function targetLabel(target: ActivityTarget): string {
-  if (target.house) return text.targetHouse.replace("{house}", houseName(target.house)).replace("{unit}", target.unitName);
-  return target.origin === "national" ? text.targetNational : text.targetState.replace("{unit}", target.unitName);
+  if (target.house) return text.targetHouse.replace("{house}", houseName(target.house)).replace("{unit}", () => target.unitName);
+  return target.origin === "national" ? text.targetNational : text.targetState.replace("{unit}", () => target.unitName);
 }
 
 // Publicar e acompanhar atividades (#527, ADR 0021). Quem não publica nem aprova em lugar nenhum recebe 404; conforto, não segurança

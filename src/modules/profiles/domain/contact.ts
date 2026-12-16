@@ -95,9 +95,10 @@ export function describeContactView(view: ContactView, text: ContactViewText): s
     timeStyle: "short",
   }).format(new Date(view.viewedAt));
   return text.viewsLine
-    .replace("{name}", view.viewerName ?? text.viewsUnknownPerson)
     .replace("{kind}", text.viewsKinds[view.kind])
-    .replace("{date}", date);
+    .replace("{date}", date)
+    // O nome por último e por função: "$&" ou "{date}" no nome saem como foram escritos.
+    .replace("{name}", () => view.viewerName ?? text.viewsUnknownPerson);
 }
 
 const emailShape = /^[A-Za-z0-9._%+-]{1,64}@[A-Za-z0-9.-]{1,255}\.[A-Za-z]{2,24}$/;

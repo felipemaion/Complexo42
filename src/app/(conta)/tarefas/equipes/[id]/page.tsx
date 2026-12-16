@@ -116,7 +116,7 @@ function MissionCard({ mission, team, me, openTask }: Readonly<{ mission: Missio
       </Link>
       {open && (team.canRun || isMember) && (
         <details className="min-w-0" open={openTask} data-testid="new-task">
-          <summary aria-label={text.newTaskIn.replace("{mission}", mission.title)} className={`${buttonClass("secondary", "md")} ${disclosureClass}`}>
+          <summary aria-label={text.newTaskIn.replace("{mission}", () => mission.title)} className={`${buttonClass("secondary", "md")} ${disclosureClass}`}>
             <span aria-hidden="true">+</span>
             {text.newTask}
           </summary>
