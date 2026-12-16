@@ -11,7 +11,7 @@ import { requireUserClient } from "@/server/auth/session";
 import { cardClass, noticeClass, PageShell, textLinkClass } from "@/modules/ui";
 import { ActivityCard, ActivityOutcome } from "./activity-parts";
 import { RunTeams, TaskForMe, TaskTabs } from "./coordination-parts";
-import { dateBr, OwnActions, Outcome } from "./forms";
+import { dateBr, OverdueMark, OwnActions, Outcome } from "./forms";
 
 export const metadata: Metadata = { title: instance.teamWork.title };
 
@@ -80,6 +80,7 @@ export default async function MyTasksPage({ searchParams }: Readonly<{ searchPar
                     return (
                       <li key={task.id} className={`${cardClass()} min-w-0`} data-testid="my-task">
                         <h2 className="text-lg font-bold break-words">{task.title}</h2>
+                        <OverdueMark dueOn={task.dueOn} status={task.status} />
                         <p className="text-base break-words text-ink-muted">
                           {task.missionTitle} · {text.status[task.status]} · {text.dueOn.replace("{date}", dateBr(task.dueOn))}
                         </p>
