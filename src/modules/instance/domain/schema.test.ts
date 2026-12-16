@@ -534,7 +534,7 @@ const valid = {
     backLink: "t",
     homeBackLink: "t",
     pickerIntro: "t",
-    switchLink: "t",
+    scopeNav: { label: "t", showingAll: "t" },
     scopes: { national: "t", state: "t", region: "t", monitoring: "t", house: "t", houseInUnit: "t" },
     houseMembers: { menuLink: "t", title: "t", intro: "t", count: "t", countOne: "t", empty: "t", unitLabel: "t", sinceLabel: "t", unreadableName: "t", you: "t", failed: "t", backLink: "t" },
     allowlist: {

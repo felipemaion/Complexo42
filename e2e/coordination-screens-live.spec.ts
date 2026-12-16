@@ -123,8 +123,8 @@ test.describe("coordenação por escopo com o Supabase local", () => {
     await expect(commands(page).filter({ hasText: "Quem coordena cada estado" })).toHaveAttribute("href", "/coordenacao/estados");
     await expect(commands(page).filter({ hasText: "Enviar lista de pessoas autorizadas" })).toBeVisible();
     await expect(commands(page).filter({ hasText: "Regiões do estado" })).toBeVisible();
-    // Um papel só: sem seletor, nada para trocar, e sem a trilha "Coordenação", que voltaria à mesma tela.
-    await expect(page.getByRole("link", { name: "Trocar de coordenação" })).toHaveCount(0);
+    // Um papel só: sem seletor, sem o submenu das coordenações (#660) e sem a trilha "Coordenação", que voltaria à mesma tela.
+    await expect(page.getByTestId("scope-nav")).toHaveCount(0);
     await expect(page.getByTestId("trail")).toHaveCount(0);
     // Nas páginas de comando a trilha fica e volta à tela do escopo.
     await page.goto("/coordenacao/espera");
@@ -170,7 +170,7 @@ test.describe("coordenação por escopo com o Supabase local", () => {
     expect((await page.goto("/coordenacao/estadual/sp"))?.status()).toBe(404);
   });
 
-  test("dois papéis: o seletor leva a cada tela, e cada tela volta ao seletor", async ({ browser, baseURL }) => {
+  test("dois papéis: o seletor leva a cada tela, e o submenu troca de coordenação em toda a área (#660)", async ({ browser, baseURL }) => {
     test.setTimeout(120_000);
     const page = await managerOf(browser, [await unitAt("br.sp"), region.id]);
     await page.goto("/coordenacao");
@@ -182,10 +182,40 @@ test.describe("coordenação por escopo com o Supabase local", () => {
     await expect(page).toHaveURL(`${baseURL}/coordenacao/regional/${region.id}`);
     // Com o seletor, a trilha fica: "Coordenação" leva a ele.
     await expect(page.getByTestId("trail").getByRole("link", { name: "Coordenação" })).toBeVisible();
-    await page.getByRole("link", { name: "Trocar de coordenação" }).click();
-    await expect(page).toHaveURL(`${baseURL}/coordenacao`);
-    await picker.filter({ hasText: "Coordenação estadual" }).click();
+    // O submenu, logo abaixo do menu principal: uma coordenação por item, a atual com aria-current.
+    const nav = page.getByRole("navigation", { name: "Suas coordenações" }).getByRole("link");
+    await expect(nav).toHaveText(["Coordenação estadual · SP", `Incubadora regional · ${region.name}`]);
+    await expect(nav.filter({ hasText: "Incubadora regional" })).toHaveAttribute("aria-current", "page");
+    await expect(nav.filter({ hasText: "Coordenação estadual" })).not.toHaveAttribute("aria-current");
+    await expect(page.getByTestId("scope-nav-all")).toHaveCount(0);
+    await expectAccessible(page, "submenu na tela regional");
+    // Pelo teclado: o foco no item e Enter trocam de coordenação.
+    await nav.filter({ hasText: "Coordenação estadual" }).focus();
+    await page.keyboard.press("Enter");
     await expect(page).toHaveURL(`${baseURL}/coordenacao/estadual/sp`);
+    await expect(heading(page)).toHaveText("Coordenação estadual · SP");
+    await expect(nav.filter({ hasText: "Coordenação estadual" })).toHaveAttribute("aria-current", "page");
+    await expect(nav.filter({ hasText: "Incubadora regional" })).not.toHaveAttribute("aria-current");
+    // Nas telas de comando, que mostram a união das coordenações (#661), nenhum item fica ativo, e a tela diz isso.
+    await page.goto("/coordenacao/espera");
+    await expect(nav).toHaveCount(2);
+    await expect(page.locator('[data-testid="scope-nav"] [aria-current]')).toHaveCount(0);
+    await expect(page.getByTestId("scope-nav-all")).toHaveText("Mostrando todas as suas coordenações");
+    await expectAccessible(page, "submenu numa tela de comando");
+    // Na entrada o seletor já é a mesma lista: o submenu não se repete.
+    await page.goto("/coordenacao");
+    await expect(page.getByTestId("scope-nav")).toHaveCount(0);
+  });
+
+  test("dois papéis em 390 px: o submenu rola de lado, sem alargar a página, e mostra o item atual", async ({ browser }) => {
+    test.setTimeout(120_000);
+    const page = await managerOf(browser, [await unitAt("br.sp"), region.id]);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto(`/coordenacao/regional/${region.id}`);
+    const current = page.getByRole("navigation", { name: "Suas coordenações" }).locator('[aria-current="page"]');
+    await expect(current).toHaveText(`Incubadora regional · ${region.name}`);
+    await expect(current).toBeInViewport({ ratio: 1 });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
   });
 
   test("monitor: a aba aparece e leva à monitoria, só com equipes, medalhas e o mapa; fora do escopo, 404", async ({ browser, baseURL }) => {
@@ -216,8 +246,8 @@ test.describe("coordenação por escopo com o Supabase local", () => {
     await picker.filter({ hasText: "Monitoria" }).click();
     await expect(page).toHaveURL(`${baseURL}/coordenacao/monitoria/${region.id}`);
     await expect(heading(page)).toHaveText(`Monitoria · ${region.name}`);
-    // Com duas telas, a monitoria tem a volta ao seletor depois dos comandos.
-    await expect(commands(page)).toHaveText(["Mapa dos membros", "Equipes", "Medalhas", "Trocar de coordenação"]);
+    // Com duas telas, a troca é pelo submenu (#660): os comandos são só os da monitoria.
+    await expect(commands(page)).toHaveText(["Mapa dos membros", "Equipes", "Medalhas"]);
     // Cada comando abre a tela dele, sem a recusa do banco.
     const hrefs = (await commands(page).evaluateAll((links) => links.map((link) => link.getAttribute("href") ?? ""))).filter((href) => href !== "/coordenacao");
     for (const href of hrefs) {
@@ -267,6 +297,6 @@ test.describe("coordenação por escopo com o Supabase local", () => {
     await expect(picker).toHaveText(["Coordenação estadual · SP", `Monitoria · ${region.name}`]);
     await picker.filter({ hasText: "Monitoria" }).click();
     await expect(page).toHaveURL(`${baseURL}/coordenacao/monitoria/${region.id}`);
-    await expect(page.getByRole("link", { name: "Trocar de coordenação" })).toBeVisible();
+    await expect(page.getByRole("navigation", { name: "Suas coordenações" }).locator('[aria-current="page"]')).toHaveText(`Monitoria · ${region.name}`);
   });
 });

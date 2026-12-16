@@ -2,7 +2,7 @@ import { instance } from "@config/instance";
 import { ReportProblem } from "@/modules/feedback/components/report-problem";
 import { AppLogo } from "@/modules/houses/components/house-shield";
 import { readUnreadCount } from "./unread";
-import { AccountNav, coordinationEntry, hasCoordinationTab, PageTrail, visibleTabs } from "@/modules/navigation";
+import { AccountNav, CoordinationScopeNav, coordinationEntry, hasCoordinationTab, PageTrail, visibleTabs } from "@/modules/navigation";
 import { readCoordinationScopes, trailLabels } from "@/modules/navigation/server";
 import { buttonClass, footerContainerClass, pageContainerClass } from "@/modules/ui";
 import { signOut } from "@/server/auth/actions";
@@ -55,6 +55,14 @@ export default async function AccountLayout({ children }: Readonly<{ children: R
           )}
         </div>
       </header>
+      {/* As coordenações de quem tem mais de uma (#660), logo abaixo do menu principal. */}
+      {hasHouse && (
+        <CoordinationScopeNav
+          scopes={scopes}
+          labels={{ nav: instance.coordination.scopeNav.label, showingAll: instance.coordination.scopeNav.showingAll }}
+          className={pageContainerClass("wide")}
+        />
+      )}
       {hasHouse && <PageTrail label={text.navTrail} pageLabels={trailLabels} hideOnScopeScreens={singleScope} className={pageContainerClass("wide")} />}
       {children}
       {/* "Reportar problema" (#604): no fim de toda tela logada. */}

@@ -1145,7 +1145,7 @@ export const instanceConfigSchema = z.strictObject({
     backLink: text,
     homeBackLink: text,
     pickerIntro: text,
-    switchLink: text,
+    scopeNav: z.strictObject({ label: text, showingAll: text }),
     scopes: z.strictObject({
       national: text,
       state: text,
