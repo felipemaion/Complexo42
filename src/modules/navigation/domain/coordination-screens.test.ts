@@ -78,8 +78,8 @@ describe("screenCommands", () => {
   });
 
   // O gestor regional não publica nem aprova atividades (ADR 0021): o link levaria a um 404.
-  it("região sem activities; estado e nacional com", () => {
-    expect(screenCommands(region, { questionnaireNational: false })).not.toContain("activities");
+  it("região, estado e nacional publicam atividade (#704)", () => {
+    expect(screenCommands(region, { questionnaireNational: false })).toContain("activities");
     expect(screenCommands(sp, { questionnaireNational: false })).toContain("activities");
     expect(screenCommands(national, { questionnaireNational: false })).toContain("activities");
   });
