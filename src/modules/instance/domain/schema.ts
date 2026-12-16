@@ -1180,7 +1180,7 @@ export const instanceConfigSchema = z.strictObject({
     homeBackLink: text,
     pickerIntro: text,
     commandGroups: z.strictObject({ people: text, teams: text, communication: text, admin: text }),
-    scopeNav: z.strictObject({ label: text, showingAll: text }),
+    scopeNav: z.strictObject({ label: text, showingAll: text, seeAll: text }),
     scopes: z.strictObject({
       national: text,
       state: text,

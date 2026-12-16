@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { instance } from "@config/instance";
 import { COORDINATION_PATH } from "@/modules/access";
 import { sessionHouseClient } from "@/modules/houses";
-import { scopeForPath } from "@/modules/navigation";
+import { ScopeAllLink, scopeForPath } from "@/modules/navigation";
 import { readCoordinationScopes } from "@/modules/navigation/server";
 import { bandFill, MAP_BANDS, readMemberMap, rmspMap, spDistrictsMap, type MapArea } from "@/modules/member-map";
 import { requireUserClient } from "@/server/auth/session";
@@ -72,6 +72,7 @@ export default async function MemberMapPage({ searchParams }: Readonly<{ searchP
   return (
     <PageShell width="content">
       <h1 className="text-3xl font-bold sm:text-4xl">{text.title}</h1>
+      {scope && <ScopeAllLink href="/coordenacao/mapa" />}
       <p className="max-w-prose text-lg text-ink-muted">{text.intro}</p>
       {!rmsp.ok || !sp.ok ? (
         <p role="alert" className={noticeClass("error")}>

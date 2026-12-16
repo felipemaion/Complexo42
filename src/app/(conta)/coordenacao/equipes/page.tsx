@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { instance } from "@config/instance";
 import { COORDINATION_PATH } from "@/modules/access";
 import { sessionHouseClient } from "@/modules/houses";
-import { scopeForPath, scopeParam } from "@/modules/navigation";
+import { ScopeAllLink, scopeForPath, scopeParam } from "@/modules/navigation";
 import { readCoordinationScopes, readSubtreeUnitIds } from "@/modules/navigation/server";
 import { coordinationOverview, readOpenWork } from "@/modules/team-work";
 import { filterTeams, readManagedTeams, readManagerPaths, readTeamSwapQueue } from "@/modules/teams";
@@ -54,6 +54,7 @@ export default async function TeamsPage({ searchParams }: Readonly<{ searchParam
   return (
     <PageShell width="wide">
       <h1 className="text-3xl font-bold sm:text-4xl">{text.title}</h1>
+      {escopo && <ScopeAllLink href="/coordenacao/equipes" />}
       <p className="max-w-prose text-lg text-ink-muted">{text.intro}</p>
       {error && (
         <p role="alert" className={noticeClass("error")}>
