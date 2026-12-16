@@ -44,6 +44,9 @@ const input = z.strictObject({
   /** Quem a coorte pedida deixa passar (#519); vazio é ninguém, ausente é sem filtro. */
   cohortIds: z.array(z.guid()).optional(),
   limit: z.number().int().min(1).max(maxSearchPageSize).optional(),
+  /** Recorte por coordenação (#661): a unidade do papel e, na casa, a casa. */
+  scope: z.guid().optional(),
+  house: z.string().optional(),
   after: z.strictObject({ common: z.number().int().min(0), id: z.guid() }).optional(),
 }).refine((f) => f.skillIds.length > 0 || f.cohortIds !== undefined, "sem critério");
 
@@ -151,6 +154,8 @@ export async function searchPeople(client: HouseClient, raw: unknown, decrypt: D
     p_after_common: filters.after?.common ?? null,
     p_after_id: filters.after?.id ?? null,
     p_cohort: filters.cohortIds ?? null,
+    ...(filters.scope && { p_scope: filters.scope }),
+    ...(filters.house && { p_house: filters.house }),
   });
   if (error) return { ok: false, error: errorOf(error) };
   const rows = z.array(row).safeParse(data ?? []);

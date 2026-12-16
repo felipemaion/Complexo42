@@ -216,7 +216,7 @@ const valid = {
       failed: "t",
     },
   },
-  memberMap: { menuLink: "x", title: "x", intro: "x", rmspTitle: "x", spTitle: "x", legendTitle: "x", fewNote: "x", listSummary: "x", placeColumn: "x", bandColumn: "x", noBand: "x", source: "x", failed: "x" },
+  memberMap: { menuLink: "x", title: "x", intro: "x", rmspTitle: "x", spTitle: "x", legendTitle: "x", fewNote: "x", listSummary: "x", placeColumn: "x", bandColumn: "x", noBand: "x", source: "x", notCovered: "t", failed: "x" },
   personHistory: { title: "x", intro: "x", linkLabel: "x", otherTeam: "x", current: "x", period: "x", reasonLabel: "x", spokespersonsLabel: "x", noSpokesperson: "x", unnamed: "x", empty: "x", failed: "x", reasons: { moved: "m", removed: "r", unknown: "u" } },
   contactRequest: {
     title: "t", intro: "t", requestButton: "t", requestAgainButton: "t", pending: "t", granted: "t", notGranted: "t", notGrantedRetry: "t", sent: "t",

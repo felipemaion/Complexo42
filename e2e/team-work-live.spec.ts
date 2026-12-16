@@ -858,14 +858,17 @@ test("duas coordenações: equipes e novidades abrem no escopo de onde se veio, 
   await expect(page).toHaveURL(`${baseURL}/coordenacao/mapa`);
   await expect(page.getByRole("link", { name: "Ver de todas as coordenações" })).toHaveCount(0);
 
+  // Uma pessoa ativa em cada estado, para a busca por nome.
+  for (const [tag, path, uf] of [["escopo.ativo.sp", "br.sp", "SP"], ["escopo.ativo.rj", "br.rj", "RJ"]] as const) await createPerson(tag, path, `Ativa ${uf} ${stamp}`);
   // Pessoas: a busca por nome fica no recorte; o mapa de um estado sem área desenhada avisa em vez de mostrar "< 5".
   await page.goto("/coordenacao/estadual/rj");
   await page.getByTestId("command-groups").getByRole("link", { name: "Buscar pessoas" }).click();
   await expect(page).toHaveURL(`${baseURL}/coordenacao/pessoas?escopo=estadual/rj`);
   await page.locator("#people-query").fill(`${stamp}`);
-  await page.getByRole("button", { name: "Buscar", exact: true }).click();
+  await page.getByRole("button", { name: "Buscar pessoas" }).click();
   const results = page.getByTestId("person-result");
-  await expect(results.filter({ hasText: `Espera RJ ${stamp}` })).toHaveCount(0);
+  await expect(results.filter({ hasText: `Ativa RJ ${stamp}` })).toBeVisible();
+  await expect(results.filter({ hasText: `Ativa SP ${stamp}` })).toHaveCount(0);
   await expectAccessible(page, "escopo: pessoas RJ");
   await page.goto("/coordenacao/mapa?escopo=estadual/rj");
   await expect(page.getByText("O mapa por enquanto cobre só")).toBeVisible();

@@ -64,7 +64,7 @@ select ok(not has_function_privilege('authenticated', 'app.scope_people(uuid, te
 set local role authenticated;
 
 select pg_temp.login('two');
-select is(pg_temp.found(null), 'a1 wa', 'sem recorte: o que já se via');
+select is(pg_temp.found(null), 'a1 wa wb', 'sem recorte: o que já se via, com a região da monitoria');
 select is(pg_temp.found(pg_temp.unit('qa662')), 'a1 wa', 'recorte na própria região');
 select is(pg_temp.found(pg_temp.unit('qb662')), '', 'papel de monitoria não recorta a busca');
 select is(pg_temp.found(pg_temp.root()), '', 'unidade sem papel próprio: ninguém');
