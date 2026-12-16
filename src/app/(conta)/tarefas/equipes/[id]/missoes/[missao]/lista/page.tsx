@@ -75,10 +75,21 @@ export default async function MissionListPage({ params, searchParams }: Props) {
                           </Link>
                         </th>
                         <td className={cell}>{nameOf(entry.task.assigneeId)}</td>
-                        <td className={cell}>{dateBr(entry.start)}</td>
+                        {/* O início calculado (ninguém escolheu a data) leva "(previsto)", como pediu a revisão do #729. */}
+                        <td className={cell}>
+                          {dateBr(entry.start)}
+                          {entry.task.startsOn === null && <span className="text-ink-muted"> {text.startPlanned}</span>}
+                        </td>
                         <td className={cell}>{dateBr(entry.task.dueOn)}</td>
                         <td className={cell}>{statusWords(entry)}</td>
-                        <td className={cell}>{titlesOf(entry.waitingOn, mission.tasks) || text.listNothing}</td>
+                        <td className={cell}>
+                          {titlesOf(entry.waitingOn, mission.tasks) || (
+                            <>
+                              <span aria-hidden="true">—</span>
+                              <span className="sr-only">{text.listNone}</span>
+                            </>
+                          )}
+                        </td>
                       </tr>
                     ))}
                   </tbody>

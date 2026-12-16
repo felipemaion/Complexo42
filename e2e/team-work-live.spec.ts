@@ -604,8 +604,11 @@ test("cronograma (ADR 0024): Gantt com barras que são links no desktop e agenda
   await expect(rows.filter({ hasText: "Convidar os vizinhos" }).locator("td").last()).toHaveText("Reservar a sala");
   const [y, m, d] = day(8).split("-");
   await expect(rows.filter({ hasText: "Fazer a ata" }).locator("td").nth(1)).toHaveText(`${d}/${m}/${y}`);
+  await expect(rows.filter({ hasText: "Confirmar o som" }).locator("td").nth(1)).toContainText("(previsto)");
+  await expect(rows.filter({ hasText: "Confirmar o som" }).locator("td").last()).toHaveText("—nenhuma");
   await expectAccessible(member, "lista da missão");
   await member.setViewportSize({ width: 1440, height: 900 });
+  await member.getByTestId("filters").locator("summary").click();
   await member.getByLabel("Situação").selectOption({ label: "Esperando outra" });
   await member.getByRole("button", { name: "Filtrar" }).click();
   await expect(rows).toHaveCount(1);
