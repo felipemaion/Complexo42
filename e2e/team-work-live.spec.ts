@@ -156,9 +156,9 @@ test("a líder distribui, o membro entrega, a líder aprova; a recusa volta para
   // #666: o formulário de missão fica recolhido atrás do botão.
   await expect(create.getByLabel(/^Título/)).toBeHidden();
   await create.locator("summary").click();
-  // Envio recusado (título só com espaços): o formulário volta aberto, com o aviso.
+  // Envio recusado (título curto depois de aparado): o formulário volta aberto, com o aviso.
   await create.getByLabel("Responsável pela missão").selectOption(ana.id);
-  await create.getByLabel(/^Título/).fill("   ");
+  await create.getByLabel(/^Título/).fill("  a  ");
   await create.getByLabel("Prazo", { exact: true }).fill("2027-01-10");
   await create.getByRole("button", { name: "Salvar missão" }).click();
   await expect(lead.getByText("Não deu para fazer: confira os dados")).toBeVisible();
@@ -631,13 +631,13 @@ test("tela da equipe: o botão aberto diz Fechar, o envio recusado guarda o digi
   expect((await rpcAs(root, "add_team_members", { p_team: teamId, p_profiles: [ana.id] })).ok).toBe(true);
   await manager.reload();
   await newMission.locator("summary").click();
-  await newMission.getByLabel(/^Título/).fill("   ");
+  await newMission.getByLabel(/^Título/).fill("  a  ");
   await newMission.getByLabel("Descrição (opcional)").fill("Levar tinta e rolo.");
   await newMission.getByLabel("Prazo", { exact: true }).fill("2027-01-10");
   await newMission.getByLabel("Responsável pela missão").selectOption(ana.id);
   await newMission.getByRole("button", { name: "Salvar missão" }).click();
   await expect(newMission.getByRole("alert")).toContainText("Não deu para fazer");
-  await expect(newMission.getByLabel(/^Título/)).toHaveValue("   ");
+  await expect(newMission.getByLabel(/^Título/)).toHaveValue("  a  ");
   await expect(newMission.getByLabel("Descrição (opcional)")).toHaveValue("Levar tinta e rolo.");
   await expect(newMission.getByLabel("Prazo", { exact: true })).toHaveValue("2027-01-10");
   // Sem responsável o navegador nem envia (#684).
@@ -655,11 +655,11 @@ test("tela da equipe: o botão aberto diz Fechar, o envio recusado guarda o digi
   const form = card.getByTestId("new-task");
   await expect(form.getByLabel("Quem fica responsável")).toHaveAttribute("required", "");
   await form.getByLabel("Quem fica responsável").selectOption(ana.id);
-  await form.getByLabel(/^Título/).fill("   ");
+  await form.getByLabel(/^Título/).fill("  a  ");
   await form.getByLabel("Prazo", { exact: true }).fill("2027-01-05");
   await form.getByRole("button", { name: "Criar tarefa" }).click();
   await expect(form.getByRole("alert")).toContainText("Não deu para fazer");
-  await expect(form.getByLabel(/^Título/)).toHaveValue("   ");
+  await expect(form.getByLabel(/^Título/)).toHaveValue("  a  ");
   await form.getByLabel(/^Título/).fill("Comprar tinta");
   await form.getByRole("button", { name: "Criar tarefa" }).click();
   await expect(manager.getByText("Tarefa criada.")).toBeVisible();
@@ -698,11 +698,11 @@ test("Tarefa para mim: a recusa guarda o digitado, a falha de rede também, e do
   await form.locator("summary").click();
   const title = form.getByLabel(/^Título/);
   const save = form.locator('button[type="submit"]');
-  await title.fill("   ");
+  await title.fill("  a  ");
   await form.getByLabel("Prazo", { exact: true }).fill("2027-09-01");
   await save.click();
   await expect(form.getByRole("alert")).toContainText("Não deu para fazer");
-  await expect(title).toHaveValue("   ");
+  await expect(title).toHaveValue("  a  ");
   await expect(form.getByLabel("Prazo", { exact: true })).toHaveValue("2027-09-01");
 
   // Sem rede: avisa e não perde nada.
@@ -731,6 +731,32 @@ test("Tarefa para mim: a recusa guarda o digitado, a falha de rede também, e do
   await expect(title).toHaveValue("");
 });
 
+test("o título só com espaços para no navegador, e o formulário zera mesmo se outra tarefa sai da lista no mesmo envio (#684)", async ({ browser }) => {
+  test.setTimeout(240_000);
+  const { ana, teamId } = await teamWithMission("chave");
+  const missionUuid = await missionId(teamId);
+  const old = (await (await rpcAs(ana, "create_team_task", { p_mission: missionUuid, p_title: "Sai da lista", p_description: null, p_assignee: ana.id, p_due: "2027-09-01" })).json()) as string;
+  const page = await session(browser, ana);
+  await page.goto("/tarefas");
+  await expect(mine(page, "Sai da lista")).toHaveCount(1);
+  const form = page.getByTestId("task-for-me");
+  await form.locator("summary").click();
+  const title = form.getByLabel(/^Título/);
+  await title.fill("   ");
+  expect(await title.evaluate((el: HTMLInputElement) => el.validity.patternMismatch)).toBe(true);
+  await title.fill("Entra na lista");
+  await form.getByLabel("Prazo", { exact: true }).fill("2027-09-01");
+  expect((await rpcAs(ana, "cancel_team_task", { p_task: old })).ok).toBe(true);
+  await form.getByRole("button", { name: "Criar tarefa" }).click();
+  await expect(mine(page, "Entra na lista")).toHaveCount(1);
+  await expect(mine(page, "Sai da lista")).toHaveCount(0);
+  await expect(title).toHaveValue("");
+
+  // O mesmo atributo na tela da equipe.
+  await page.goto(`/tarefas/equipes/${teamId}`);
+  await expect(mission(page, "Mural").getByTestId("new-task").locator('input[name="titulo"]')).toHaveAttribute("pattern", ".*\\S.*");
+});
+
 test("sem JavaScript: a recusa volta com o aviso e o formulário aberto, e o envio certo cria a tarefa (#684)", async ({ browser }) => {
   test.setTimeout(240_000);
   const { ana, teamId } = await teamWithMission("semjs");
@@ -741,7 +767,7 @@ test("sem JavaScript: a recusa volta com o aviso e o formulário aberto, e o env
   const form = mission(page, "Mural").getByTestId("new-task");
   await form.locator("summary").click();
   await form.getByLabel("Quem fica responsável").selectOption(ana.id);
-  await form.getByLabel(/^Título/).fill("   ");
+  await form.getByLabel(/^Título/).fill("  a  ");
   await form.getByLabel("Prazo", { exact: true }).fill("2027-09-01");
   await form.getByRole("button", { name: "Criar tarefa" }).click();
   await expect(page).toHaveURL(/\?erro=invalid/);
