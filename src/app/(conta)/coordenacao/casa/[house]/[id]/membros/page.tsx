@@ -5,22 +5,31 @@ import { instance } from "@config/instance";
 import { coordinationViewDeps, readHouseMembers, sessionHouseClient } from "@/modules/houses";
 import { screenAt } from "@/modules/navigation";
 import { readCoordinationScopes } from "@/modules/navigation/server";
-import { cardClass, noticeClass, PageShell, textLinkClass } from "@/modules/ui";
+import { lookupOwn } from "@/lib/lookup-own";
+import { buttonClass, cardClass, CloseDetailsButton, ConfirmDetails, noticeClass, PageShell, SubmitButton, textLinkClass } from "@/modules/ui";
 import { requireUserClient } from "@/server/auth/session";
 import { shortDate } from "../../../../casas/format";
+import { endHouseMembershipAction } from "./actions";
 
 const text = instance.coordination.houseMembers;
 
 export const metadata: Metadata = { title: text.title };
 
-// Membros da casa (#540, PR 7b): só leitura, para quem coordena essa casa nesse território; os outros recebem 404.
-// O banco recorta a lista pelo papel da tela (`house_members_in`); o contato fica no perfil de cada um (ADR 0010).
-export default async function HouseMembersPage({ params }: Readonly<{ params: Promise<{ house: string; id: string }> }>) {
+// Membros da casa (#540, PR 7b), para quem coordena essa casa nesse território; os outros recebem 404. O banco recorta a
+// lista pelo papel da tela (`house_members_in`); o contato fica no perfil de cada um (ADR 0010). Encerrar o vínculo
+// (#702, ADR 0017) é em dois passos, e avisa quando a pessoa perde a coordenação; o banco decide e audita (R15).
+export default async function HouseMembersPage({
+  params,
+  searchParams,
+}: Readonly<{ params: Promise<{ house: string; id: string }>; searchParams: Promise<{ encerrado?: string; erro?: string }> }>) {
   const { house, id } = await params;
+  const query = await searchParams;
+  const endError = query.erro ? (lookupOwn(text.endErrors, query.erro) ?? text.endErrors.failed) : undefined;
   const { user, client: authClient } = await requireUserClient();
   const screenHref = `/coordenacao/casa/${house}/${id}`;
   const scope = screenAt(await readCoordinationScopes(authClient, user.id), screenHref);
   if (scope?.kind !== "house" || scope.houseKey === null) notFound();
+  const houseKey = scope.houseKey;
   const client = await sessionHouseClient();
   if (!client) notFound();
   const members = await readHouseMembers(client, scope.houseKey, scope.unitId, coordinationViewDeps().crypto);
@@ -29,6 +38,16 @@ export default async function HouseMembersPage({ params }: Readonly<{ params: Pr
       <h1 className="text-3xl font-bold sm:text-4xl">{text.title}</h1>
       <p className="text-xl font-semibold">{scope.title}</p>
       <p className="max-w-prose text-lg text-ink-muted">{text.intro}</p>
+      {query.encerrado === "1" && (
+        <p role="status" className={noticeClass("success")} data-testid="house-member-ended">
+          {text.endedNotice}
+        </p>
+      )}
+      {endError && (
+        <p role="alert" className={noticeClass("error")}>
+          {endError}
+        </p>
+      )}
       {members === null ? (
         <p role="alert" className={noticeClass("error")}>
           {text.failed}
@@ -50,6 +69,10 @@ export default async function HouseMembersPage({ params }: Readonly<{ params: Pr
                 <p className="text-base text-ink-muted">
                   {text.unitLabel}: {member.unit} · {text.sinceLabel} {shortDate(member.since)}
                 </p>
+                {/* Ninguém encerra o próprio vínculo (o banco também recusa). */}
+                {member.id !== user.id && (
+                  <EndMembership house={houseKey} unit={scope.unitId} member={member.id} name={member.name ?? text.unreadableName} hasRole={member.hasRole} />
+                )}
               </li>
             ))}
           </ul>
@@ -59,5 +82,41 @@ export default async function HouseMembersPage({ params }: Readonly<{ params: Pr
         {text.backLink}
       </Link>
     </PageShell>
+  );
+}
+
+/** Encerrar em dois passos: o primeiro só abre a explicação (e o aviso do papel); o segundo, que diz de quem, confirma. */
+function EndMembership({ house, unit, member, name, hasRole }: Readonly<{ house: string; unit: string; member: string; name: string; hasRole: boolean }>) {
+  return (
+    <ConfirmDetails
+      summaryClassName={`${textLinkClass()} inline-flex min-h-11 items-center self-start text-base`}
+      label={
+        <>
+          {text.endButton}
+          <span className="sr-only">: {name}</span>
+        </>
+      }
+    >
+      <div className="flex flex-col gap-3 pt-2" data-testid="house-member-end">
+        <p className={noticeClass("info")} tabIndex={-1} data-focus-on-open>
+          {text.endExplain.replaceAll("{name}", name)}
+          {hasRole && (
+            <>
+              {" "}
+              <strong data-testid="house-member-end-role">{text.endRoleWarning}</strong>
+            </>
+          )}
+        </p>
+        <form action={endHouseMembershipAction} className="flex flex-col gap-3 sm:flex-row">
+          <input type="hidden" name="casa" value={house} />
+          <input type="hidden" name="unidade" value={unit} />
+          <input type="hidden" name="pessoa" value={member} />
+          <SubmitButton className={buttonClass("danger", "lg")} pendingLabel={text.endSaving}>
+            {text.endConfirm.replaceAll("{name}", name)}
+          </SubmitButton>
+          <CloseDetailsButton className={buttonClass("secondary", "lg")}>{text.endCancel}</CloseDetailsButton>
+        </form>
+      </div>
+    </ConfirmDetails>
   );
 }

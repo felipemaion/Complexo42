@@ -2,10 +2,10 @@ import type { Metadata } from "next";
 import { instance } from "@config/instance";
 import { toPublicQuestionnaire, totemName } from "@/modules/questionnaire";
 import Link from "next/link";
-import { coordinationViewDeps, getQuestionnaire, HouseFlow, HousePresentation, OwnHouse, readAcceptedHouse, readChangeHouse, readMemberTotems, readOwnHouseCard, readTransferWindow, sessionHouseClient } from "@/modules/houses";
+import { coordinationViewDeps, getQuestionnaire, HouseFlow, HousePresentation, OwnHouse, readAcceptedHouse, readChangeHouse, readEndedHouse, readMemberTotems, readOwnHouseCard, readTransferWindow, sessionHouseClient } from "@/modules/houses";
 import { requireUserBeforeHouse } from "@/server/auth/session";
 import { log } from "@/server/log";
-import { buttonClass, cardClass, PageShell, textLinkClass } from "@/modules/ui";
+import { buttonClass, cardClass, noticeClass, PageShell, textLinkClass } from "@/modules/ui";
 
 export const metadata: Metadata = { title: instance.houseSelection.title };
 
@@ -25,6 +25,9 @@ export default async function HousePage({ searchParams }: Readonly<{ searchParam
   // Troca de casa com a janela aberta (#268): a mesma comparação do "Escolher outra casa", montada no servidor a partir do que a
   // pessoa tem guardado (resultado e respostas cifradas); o navegador só recebe o perfil, a sugerida e um token selado.
   const change = changing && client && house ? { currentId: house.id, ...(await readChangeHouse(client, user.id)) } : undefined;
+  // Sem casa porque a coordenação encerrou o vínculo (#702): avisa qual, e que a volta para ela é com a coordenação.
+  const endedId = !house && client ? await readEndedHouse(client, user.id) : null;
+  const ended = instance.houses.find((h) => h.id === endedId);
 
   // A medalha do totem (#303) e o gráfico da própria pessoa (#203): lidos e decifrados no servidor, só quando a casa é mostrada.
   const shown = client && house && !changing ? client : null;
@@ -43,6 +46,11 @@ export default async function HousePage({ searchParams }: Readonly<{ searchParam
   return (
     <PageShell width="content">
       <h1 className="text-3xl font-bold sm:text-4xl">{text.title}</h1>
+      {ended && (
+        <p role="status" className={noticeClass("info")} data-testid="house-ended-notice">
+          {text.coordinationEndedNotice.replaceAll("{house}", ended.name)}
+        </p>
+      )}
       {house && !changing ? (
         <div className={cardClass()}>
           <HousePresentation
