@@ -234,9 +234,9 @@ test.describe("coordenação por escopo com o Supabase local", () => {
     await page.getByRole("navigation", { name: "Áreas" }).getByRole("link", { name: "Coordenação" }).click();
     await expect(page).toHaveURL(`${baseURL}/coordenacao/monitoria/${region.id}`);
     await expect(heading(page)).toHaveText(`Monitoria · ${region.name}`);
-    await expect(commands(page)).toHaveText(["Mapa dos membros", "Equipes, missões e tarefas", "Medalhas"]);
+    await expect(commands(page)).toHaveText(["Mapa dos membros", "Equipes, missões e tarefas", "Missões abertas das equipes", "Medalhas"]);
     // #671: cada linha tem a seta de "abre outra tela", só visual (o nome do link não muda).
-    await expect(commands(page).locator('svg[aria-hidden="true"]')).toHaveCount(3);
+    await expect(commands(page).locator('svg[aria-hidden="true"]')).toHaveCount(4);
     await expect(page.getByTestId("trail")).toHaveCount(0);
     await expectAccessible(page, "/coordenacao/monitoria");
     // Os atalhos abrem: o banco aceita o monitor nessas telas.
@@ -259,7 +259,7 @@ test.describe("coordenação por escopo com o Supabase local", () => {
     await expect(page).toHaveURL(`${baseURL}/coordenacao/monitoria/${region.id}`);
     await expect(heading(page)).toHaveText(`Monitoria · ${region.name}`);
     // Com duas telas, a troca é pelo submenu (#660): os comandos são só os da monitoria.
-    await expect(commands(page)).toHaveText(["Mapa dos membros", "Equipes, missões e tarefas", "Medalhas"]);
+    await expect(commands(page)).toHaveText(["Mapa dos membros", "Equipes, missões e tarefas", "Missões abertas das equipes", "Medalhas"]);
     // Cada comando abre a tela dele, sem a recusa do banco.
     const hrefs = (await commands(page).evaluateAll((links) => links.map((link) => link.getAttribute("href") ?? ""))).filter((href) => href !== "/coordenacao");
     for (const href of hrefs) {

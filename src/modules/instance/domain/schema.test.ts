@@ -542,6 +542,8 @@ const valid = {
     errors: { invalid: "t", forbidden: "t", not_member: "t", wrong_house: "t", failed: "t" },
   },
   coordination: {
+    pending: { title: "t", none: "t", error: "t", queues: { waitlist: "t", reports: "t", deliveries: "t", academy: "t", swaps: "t", skills: "t" } },
+    missions: { menuLink: "t", title: "t", intro: "t", all: "t", onlyToApprove: "t", empty: "t", emptyFiltered: "t", due: "t", tasks: "t", toApprove: "t", showing: "t" },
     title: "t",
     intro: "t",
     backLink: "t",
