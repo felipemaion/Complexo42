@@ -25,14 +25,15 @@ type Props = {
   };
 };
 
-const tabClass = "inline-flex min-h-11 items-center border-b-[3px] px-1 pt-2 pb-1.5 text-sm sm:px-2 sm:text-base font-semibold whitespace-nowrap no-underline hover:text-ink";
+const tabClass = "inline-flex min-h-11 items-center border-b-[3px] px-1 pt-2 pb-1.5 text-sm focus-visible:-outline-offset-3 sm:px-2 sm:focus-visible:outline-offset-3 sm:text-base font-semibold whitespace-nowrap no-underline hover:text-ink";
 
 /**
  * Abas fixas do cabeçalho (#540): sempre à vista, sem menu sanfona nem hambúrguer. A aba atual vai pela cor, pelo
  * traço e por `aria-current`. No celular ficam numa linha só (relatório de UX 2026-12-16, A14: quebrar em duas
  * deixava "Conta" sozinha e o cabeçalho com ~140 px): cinco cabem em 390; com seis, só a linha rola de lado, com a
- * faixa dourada na ponta onde há aba escondida (`table-scroll`) e a aba atual trazida para a vista. A folga interna
- * (`p-2`, desfeita por `-m-2`) é para o contorno de foco não ser cortado pela rolagem.
+ * faixa dourada na ponta onde há aba escondida (`table-scroll`, com a capa no fundo do cabeçalho) e a aba atual trazida
+ * para a vista. Nada passa da borda de baixo do cabeçalho: a folga para o foco é só dos lados (`px-2`, desfeita por
+ * `-mx-2`), e no celular o contorno de foco das abas fica para dentro, onde a rolagem não o corta.
  */
 export function AccountNav({ tabs, labels, counter }: Props) {
   const pathname = usePathname();
@@ -48,8 +49,8 @@ export function AccountNav({ tabs, labels, counter }: Props) {
     if (list && active && list.scrollWidth > list.clientWidth) list.scrollLeft = active.offsetLeft - (list.clientWidth - active.offsetWidth) / 2;
   }, [current]);
   return (
-    <nav aria-label={labels.nav} className="order-last -mb-3 min-w-0 basis-full">
-      <ul ref={row} className="table-scroll relative -m-2 flex overflow-x-auto p-2 sm:m-0 sm:flex-wrap sm:gap-x-2 sm:overflow-visible sm:p-0">
+    <nav aria-label={labels.nav} className="order-last -mb-2 min-w-0 basis-full sm:-mb-3">
+      <ul ref={row} className="table-scroll relative -mx-2 flex overflow-x-auto px-2 [--cover:var(--c-surface)] sm:mx-0 sm:flex-wrap sm:gap-x-2 sm:overflow-visible sm:px-0">
         {tabs.map((tab) => {
           const isCurrent = tab.key === current;
           return (

@@ -79,6 +79,10 @@ test.describe("navegação com o Supabase local", () => {
     const tops = await tabNames(page).evaluateAll((links) => links.map((link) => Math.round(link.getBoundingClientRect().top)));
     expect(new Set(tops).size).toBe(1);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+    // A linha que rola (e a faixa dourada dela) não passa da borda de baixo do cabeçalho (revisão do #709).
+    const row = await page.getByRole("navigation", { name: text.navLabel }).locator("ul").boundingBox();
+    const header = await page.locator("header").first().boundingBox();
+    expect(row && header && row.y + row.height <= header.y + header.height).toBe(true);
   }
 
   test("participante sem papel: as abas fixas sem a Coordenação, e a aba atual marcada", async ({ browser, baseURL }) => {
