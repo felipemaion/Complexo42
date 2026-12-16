@@ -3,6 +3,7 @@ import { expect, test, type Browser, type Page } from "@playwright/test";
 import type { QuestionnaireConfig } from "../src/modules/questionnaire/domain/schema";
 import { giveHouse } from "./give-house";
 import { uniqueEmail } from "./unique-email";
+import { dateBr, day } from "./relative-date";
 
 // Telas da coordenação do questionário (#174, ADR 0014) contra um Supabase local: resultados com o
 // gráfico completo, fila de análise vazia, delegações e o 404 de quem
@@ -342,12 +343,12 @@ test("a coordenação nacional cria, inicia, fecha e reabre um ciclo; tudo fica 
 
   // Novo ciclo com início previsto: a tela mostra as datas das janelas automáticas.
   const create = page.getByTestId("cycle-create");
-  await create.getByLabel("Início previsto").fill("2027-03-10");
+  await create.getByLabel("Início previsto").fill(day(90));
   await create.getByRole("button", { name: "Novo ciclo" }).click();
   await expect(done).toHaveText("Ciclo criado.");
   const planned = page.getByTestId("cycle-planned");
-  await expect(planned).toContainText("Início previsto em 10/03/2027.");
-  await expect(planned).toContainText("de 03/03/2027 a 17/03/2027");
+  await expect(planned).toContainText(`Início previsto em ${dateBr(day(90))}.`);
+  await expect(planned).toContainText(`de ${dateBr(day(83))} a ${dateBr(day(97))}`);
   const cycle = await planned.getAttribute("data-cycle");
   // O resumo no topo leva a cada bloco.
   await expect(page.getByTestId("cycles-summary")).toContainText(/Próximo: ciclo \d+/);
