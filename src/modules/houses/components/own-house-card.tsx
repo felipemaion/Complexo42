@@ -41,7 +41,7 @@ export function OwnHouse({ variant, card, houses, text, totem = null }: Readonly
         </h2>
         <HouseHero houseId={house.id} name={house.name} />
         <Link href="/casa" className={`${textLinkClass()} self-center`}>
-          {text.viewHouseLink}
+          {card.isAccepted ? text.viewHouseLink : text.chooseHouseLink}
         </Link>
       </section>
     );

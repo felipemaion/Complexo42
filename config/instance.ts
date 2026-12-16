@@ -451,6 +451,7 @@ export const instance = parseInstanceConfig({
     transferClosedNotice: "A troca de casa está fechada no momento. A coordenação avisa quando abrir.",
     changeHouseLink: "Trocar de casa",
     viewHouseLink: "Ver minha casa",
+    chooseHouseLink: "Escolher minha casa",
     continueLink: "Continuar",
     errors: {
       unavailable: "Esta casa não está disponível no momento. Fale com a coordenação.",
