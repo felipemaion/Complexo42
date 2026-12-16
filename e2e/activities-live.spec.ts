@@ -241,10 +241,10 @@ test("a Nacional publica, o membro entrega e o coordenador da casa aprova", asyn
   await answer.getByRole("button", { name: `Aprovar: ${memberName}` }).click();
   await expect(lia.getByRole("status")).toHaveText("Entrega aprovada.");
   await expect(lia.getByTestId("tab-coordination-count")).toHaveCount(0);
-  await lia.goto("/inicio");
-  await expect(lia.getByTestId("approvals-link")).toHaveCount(0);
   await expect(answer).toContainText("Aprovada");
   await check(lia, "08-aprovada");
+  await lia.goto("/inicio");
+  await expect(lia.getByTestId("approvals-link")).toHaveCount(0);
 
   // A Nacional encerra: o aviso diz o que acontece antes do toque.
   await nat.goto("/coordenacao/atividades");
