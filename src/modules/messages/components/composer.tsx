@@ -15,9 +15,9 @@ export type ComposerText = {
   errors: Readonly<Record<string, string>>;
 };
 
-type Props = Readonly<{ to: string; text: ComposerText; action: (state: SendState, form: FormData) => Promise<SendState> }>;
+type Props = Readonly<{ to: string; conversation?: string; text: ComposerText; action: (state: SendState, form: FormData) => Promise<SendState> }>;
 
-export function Composer({ to, text, action }: Props) {
+export function Composer({ to, conversation, text, action }: Props) {
   const [state, formAction] = useActionState(action, { draft: "" });
   const [value, setValue] = useState("");
   const [seen, setSeen] = useState(state);
@@ -30,6 +30,7 @@ export function Composer({ to, text, action }: Props) {
   return (
     <form action={formAction} className="flex flex-col gap-2" data-testid="composer">
       <input type="hidden" name="para" value={to} />
+      {conversation && <input type="hidden" name="conversa" value={conversation} />}
       <label htmlFor="texto" className="text-lg font-semibold">
         {text.fieldLabel}
       </label>
