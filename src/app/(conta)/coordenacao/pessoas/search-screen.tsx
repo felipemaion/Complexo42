@@ -73,6 +73,31 @@ export function PeopleSearch({
       text={{ skillLabel: text.skillLabel, removeSkill: text.removeSkill }}
     />
   );
+  const mode = (
+    <fieldset className="flex flex-col gap-2">
+      <legend className="text-lg font-semibold">{text.modeLabel}</legend>
+      <label className="flex min-h-12 items-center gap-3 text-lg">
+        <input
+          type="radio"
+          name="modo"
+          value="todas"
+          defaultChecked={filters.mode === "all"}
+          className="size-6 accent-primary"
+        />
+        {text.modeAll}
+      </label>
+      <label className="flex min-h-12 items-center gap-3 text-lg">
+        <input
+          type="radio"
+          name="modo"
+          value="qualquer"
+          defaultChecked={filters.mode === "any"}
+          className="size-6 accent-primary"
+        />
+        {text.modeAny}
+      </label>
+    </fieldset>
+  );
   // Habilidades contam em "Mais filtros" só quando estão lá dentro (quem busca por nome).
   const inUse = activeFilterCount(access.byName ? filters : { ...filters, skillIds: [] });
   let message = "";
@@ -106,8 +131,10 @@ export function PeopleSearch({
             </p>
           </div>
         )}
-        {/* Quem busca por nome vê só o nome e o botão; o coordenador de casa, que busca por habilidade, as habilidades. */}
+        {/* Quem busca por nome vê só o nome e o botão; o coordenador de casa, que busca por habilidade, as habilidades e o
+            modo que as combina (nada que esteja valendo fica escondido, revisão do #714). */}
         {!access.byName && picker}
+        {!access.byName && mode}
         {/* O resto em "Mais filtros" (UX B5: todos abertos davam ~2.400 px em 390). Abre sozinho quando há filtro em uso,
             para nenhum valer escondido, e o resumo diz quantos. Fechado, os campos vão no envio do mesmo jeito. */}
         <details open={inUse > 0} className="group rounded-control border border-line px-3" data-testid="people-more-filters">
@@ -119,29 +146,7 @@ export function PeopleSearch({
           </summary>
           <div className="flex flex-col gap-4 pt-2 pb-4">
             {access.byName && picker}
-            <fieldset className="flex flex-col gap-2">
-              <legend className="text-lg font-semibold">{text.modeLabel}</legend>
-              <label className="flex min-h-12 items-center gap-3 text-lg">
-                <input
-                  type="radio"
-                  name="modo"
-                  value="todas"
-                  defaultChecked={filters.mode === "all"}
-                  className="size-6 accent-primary"
-                />
-                {text.modeAll}
-              </label>
-              <label className="flex min-h-12 items-center gap-3 text-lg">
-                <input
-                  type="radio"
-                  name="modo"
-                  value="qualquer"
-                  defaultChecked={filters.mode === "any"}
-                  className="size-6 accent-primary"
-                />
-                {text.modeAny}
-              </label>
-            </fieldset>
+            {access.byName && mode}
             {/* UF, município e equipe: só para o gestor (#540, PR 7b). O coordenador de casa já está recortado à casa no
                 território dele, e a lista de equipes do escopo não serve para ele. */}
             {access.byName && (
