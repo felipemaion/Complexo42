@@ -388,6 +388,9 @@ test("o quadro: cada um move só o que pode, pelo teclado; resumo, filtros e con
   // Resumo e contagem por coluna (ADR 0024 §5); a cancelada não conta.
   await expect(member.getByTestId("mission-summary")).toContainText("0 de 2 aprovadas");
   await expect(member.getByRole("heading", { name: "A fazer (2)" })).toBeVisible();
+  // Sem filtro ligado, os filtros vêm recolhidos; com filtro, abertos.
+  await expect(member.getByTestId("filters")).not.toHaveAttribute("open", "");
+  await member.getByTestId("filters").locator("summary").click();
   await member.getByLabel("Pessoa").selectOption({ label: "Só as minhas" });
   await member.getByRole("button", { name: "Filtrar" }).click();
   await expect(member.getByRole("heading", { name: "A fazer (1)" })).toBeVisible();
@@ -429,6 +432,7 @@ test("o quadro: cada um move só o que pode, pelo teclado; resumo, filtros e con
 
   // Filtro sem resultado diz o que houve e oferece limpar; missão sem tarefas chama a primeira.
   await lead.goto(`${boardUrl}?situacao=atrasadas`);
+  await expect(lead.getByTestId("filters")).toHaveAttribute("open", "");
   await expect(lead.getByRole("status")).toHaveText("Nenhuma tarefa com esses filtros.");
   await lead.getByRole("link", { name: "Limpar filtros" }).click();
   await expect(lead).toHaveURL(new RegExp(`${boardUrl}$`));
