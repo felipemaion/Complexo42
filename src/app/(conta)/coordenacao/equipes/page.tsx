@@ -38,6 +38,7 @@ export default async function TeamsPage({ searchParams }: Readonly<{ searchParam
   // Os pedidos de troca de equipe (#607) só para quem decide: a gestão (manager), não o monitor.
   const decides = (await readManagerPaths(client, user.id)).length > 0;
   const fullQueue = decides ? await readTeamSwapQueue(client, decryptField) : null;
+  // No recorte, pela equipe atual de quem pede: um pedido que só chega a uma equipe daqui aparece na união.
   const teamIds = new Set(teams.map((team) => team.id));
   const swapQueue = within && fullQueue ? fullQueue.filter((item) => teamIds.has(item.fromTeamId)) : fullQueue;
   // Com pedido aguardando (ou falha ao ler), a seção vem no topo: no celular, a lista de equipes a empurraria para longe.

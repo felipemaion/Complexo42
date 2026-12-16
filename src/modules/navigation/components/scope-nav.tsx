@@ -29,9 +29,17 @@ export function CoordinationScopeNav({ scopes, labels, className = "" }: Props) 
   const nav = scopeNav(scopes, pathname, escopo);
   useEffect(() => {
     const box = list.current;
-    const current = box?.querySelector<HTMLElement>("[aria-current]");
+    if (!box) return;
     // Só a rolagem de lado da lista: `scrollIntoView` mexeria também na rolagem da página.
-    if (box && current) box.scrollLeft = current.offsetLeft - box.offsetLeft - 16;
+    const reveal = () => {
+      const current = box.querySelector<HTMLElement>("[aria-current]");
+      if (current) box.scrollLeft += current.getBoundingClientRect().left - box.getBoundingClientRect().left - 16;
+    };
+    // Também quando a largura muda (girar o celular, estreitar a janela) ou o item cresce com a fonte.
+    const observer = new ResizeObserver(reveal);
+    observer.observe(box);
+    reveal();
+    return () => observer.disconnect();
   }, [pathname, escopo]);
   if (!nav) return null;
   return (
