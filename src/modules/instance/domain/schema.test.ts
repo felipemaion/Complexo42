@@ -172,6 +172,7 @@ const valid = {
     title: "t",
     activitiesTitle: "t",
     housesTitle: "t",
+    orByHouse: "t",
     consentTitle: "t",
     consentAccept: "t",
     consentDecline: "t",

@@ -398,6 +398,7 @@ export const instance = parseInstanceConfig({
     activitiesTitle: "O que você quer fazer?",
     // Sem atividade entregue (#292), quem recusa o termo escolhe a casa pelo nome.
     housesTitle: "Escolha a sua casa",
+    orByHouse: "Ou escolha pela casa:",
     consentTitle: "Antes do questionário",
     consentAccept: "Aceito e quero responder",
     consentDecline: "Não aceito, prefiro escolher a casa",
