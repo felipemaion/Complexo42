@@ -880,12 +880,16 @@ test("duas coordenações: equipes e novidades abrem no escopo de onde se veio, 
   await page.goto("/coordenacao/estadual/rj");
   await page.getByTestId("command-groups").getByRole("link", { name: "Buscar pessoas" }).click();
   await expect(page).toHaveURL(`${baseURL}/coordenacao/pessoas?escopo=estadual/rj`);
+  // No recorte, a tela avisa que o e-mail exato não segue o recorte (sugestão do #691).
+  await expect(page.locator("#people-query-help")).toContainText("Ela também cobre todas as suas coordenações.");
   await page.locator("#people-query").fill(`${stamp}`);
   await page.getByRole("button", { name: "Buscar pessoas" }).click();
   const results = page.getByTestId("person-result");
   await expect(results.filter({ hasText: `Ativa RJ ${stamp}` })).toBeVisible();
   await expect(results.filter({ hasText: `Ativa SP ${stamp}` })).toHaveCount(0);
   await expectAccessible(page, "escopo: pessoas RJ");
+  await page.goto("/coordenacao/pessoas");
+  await expect(page.locator("#people-query-help")).not.toContainText("cobre todas as suas coordenações");
   await page.goto("/coordenacao/mapa?escopo=estadual/rj");
   await expect(page.getByText("O mapa por enquanto cobre só")).toBeVisible();
   await expect(page.getByTestId("map-rmsp")).toHaveCount(0);

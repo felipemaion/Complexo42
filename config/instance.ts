@@ -905,6 +905,8 @@ export const instance = parseInstanceConfig({
       introHouse: "Busque por habilidades ou por turma. Você só encontra quem é da sua casa no seu território. A lista não mostra contato.",
       queryLabel: "Nome ou e-mail",
       queryHelp: "Parte do nome, com ou sem acento. Com @, é busca por e-mail: digite o endereço inteiro. A busca por e-mail ignora os outros filtros.",
+      // Só no recorte por coordenação (#661): o e-mail exato procura uma pessoa, onde quer que o papel a alcance.
+      emailAllScopes: "Ela também cobre todas as suas coordenações.",
       found: "Pessoas encontradas: {count}.",
       skillLabel: "Buscar habilidade",
       removeSkill: "Tirar",

@@ -91,6 +91,7 @@ export function PeopleSearch({
             />
             <p id="people-query-help" className="text-base text-ink-muted">
               {text.queryHelp}
+              {escopo && ` ${text.emailAllScopes}`}
             </p>
           </div>
         )}
