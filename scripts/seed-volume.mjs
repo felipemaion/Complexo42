@@ -23,6 +23,7 @@ import {
   cleanSql,
   nonFictionalAccountsSql,
   parseVolumeArgs,
+  readCohortYears,
   readDbPort,
   teamWorkSql,
 } from "./volume-seed.mjs";
@@ -48,7 +49,8 @@ function readCatalog(db) {
   for (const [municipality, code] of rows(db, catalogSql.districts)) (districts[Number(municipality)] ??= []).push(Number(code));
   if (municipalities.length === 0) throw new Error("não há municípios da RMSP no banco; rode `npm run db:reset`.");
   if (skillIds.length < 8) throw new Error("o catálogo de habilidades está vazio ou pequeno; rode `npm run db:reset`.");
-  return { municipalities, skillIds, houseKeys, teamUnitIds, districts };
+  const academyYears = readCohortYears(readFileSync(new URL("../config/instance.ts", import.meta.url), "utf8"));
+  return { municipalities, skillIds, houseKeys, teamUnitIds, districts, academyYears };
 }
 
 async function main() {
@@ -68,8 +70,8 @@ async function main() {
   }
 
   // Importado aqui (e não no topo) para o erro de chave faltando sair com a mensagem do app.
-  const { encryptField, whatsappBlindIndex } = await import("../src/server/crypto/index.ts");
-  const crypto = { encrypt: encryptField, blindIndex: whatsappBlindIndex };
+  const { encryptField, whatsappBlindIndex, academyYearBlindIndex } = await import("../src/server/crypto/index.ts");
+  const crypto = { encrypt: encryptField, blindIndex: whatsappBlindIndex, academyYearIndex: academyYearBlindIndex };
   const consentVersion = readConsentVersion(readFileSync(new URL("../config/consent.ts", import.meta.url), "utf8"));
   const catalog = readCatalog(args.db);
 
@@ -83,7 +85,7 @@ async function main() {
   psql(args.db, { input: activitiesSql() });
   console.log(`seed-volume: missões e tarefas das equipes (${Math.round((Date.now() - started) / 1000)} s)`);
   psql(args.db, {
-    sql: "analyze public.profiles; analyze public.profile_skills; analyze public.profile_contacts; analyze public.team_missions; analyze public.team_tasks; analyze public.activities; analyze public.activity_responses; analyze public.team_task_events;",
+    sql: "analyze public.profiles; analyze public.profile_skills; analyze public.profile_contacts; analyze public.profile_academy_years; analyze public.team_missions; analyze public.team_tasks; analyze public.activities; analyze public.activity_responses; analyze public.team_task_events;",
   });
   console.log(`seed-volume: ${args.count} perfis fictícios prontos (vol-1 ... vol-${args.count}@exemplo.invalid).`);
 }

@@ -5,8 +5,8 @@ import { expect, test } from "@playwright/test";
 
 // Os scripts não vão para a imagem do app (`.dockerignore`), e o build da imagem confere os tipos desta pasta: por isso o
 // import é dinâmico (caminho em variável) e os tipos abaixo são só os que o spec usa.
-type Catalog = { municipalities: { code: number }[]; skillIds: string[]; houseKeys: string[]; teamUnitIds: string[]; districts: Record<number, number[]> };
-type Crypto = { encrypt(plain: string, context: unknown): Promise<string>; blindIndex(whatsapp: string): Promise<string> };
+type Catalog = { municipalities: { code: number }[]; skillIds: string[]; houseKeys: string[]; teamUnitIds: string[]; districts: Record<number, number[]>; academyYears: number[] };
+type Crypto = { encrypt(plain: string, context: unknown): Promise<string>; blindIndex(whatsapp: string): Promise<string>; academyYearIndex(id: string, year: number): Promise<string> };
 type VolumeLib = {
   batchRanges(count: number, size?: number): [number, number][];
   buildBatchSql(people: unknown[], options: { crypto: Crypto; consentVersion: string }): Promise<string>;
@@ -43,6 +43,7 @@ const shapeOnly = (plain: string) => `v1.AAAAAAAAAAAAAAAA.${Buffer.from(plain).t
 const crypto = {
   encrypt: async (plain: string) => shapeOnly(plain),
   blindIndex: async (whatsapp: string) => createHash("sha256").update(`wa:${whatsapp}`).digest("hex"),
+  academyYearIndex: async (id: string, year: number) => createHash("sha256").update(`ay:${id}:${year}`).digest("hex"),
 };
 
 async function readCatalog(): Promise<Catalog> {
@@ -55,6 +56,7 @@ async function readCatalog(): Promise<Catalog> {
     houseKeys: rows(catalogSql.houses).map(([key]) => key!),
     teamUnitIds: rows(catalogSql.teams).map(([id]) => id!),
     districts,
+    academyYears: [2020, 2021, 2022],
   };
 }
 
@@ -80,6 +82,7 @@ function snapshot() {
     consents: query(`select count(*) from public.consent_acceptances where user_id in ${volumeIds}`),
     skills: query(`select count(*) from public.profile_skills where profile_id in ${volumeIds}`),
     houses: query(`select count(*) from public.house_members where profile_id in ${volumeIds}`),
+    academy: query(`select count(*) from public.profile_academy_years where profile_id in ${volumeIds}`),
     members: query(`select count(*) from public.unit_members where profile_id in ${volumeIds}`),
     missions: query(`select count(*) from public.team_missions where ${volumeMissions}`),
     tasks: query("select count(*) from public.team_tasks where mission_id::text like '5eed0001-%'"),
@@ -116,6 +119,12 @@ test("carrega 2.000 perfis completos, cada um com 1 a 8 habilidades, casa aceita
     query(`select count(*) from public.unit_members as m join public.units as u on u.id = m.unit_id join public.unit_types as t on t.id = u.type_id where m.left_at is null and t.key = 'team' and m.profile_id in ${volumeIds}`),
   ).toBe(String(COUNT));
   expect(query(`select count(*) from public.unit_members where left_at is null and profile_id in ${volumeIds}`)).toBe(String(COUNT));
+
+  // Turmas declaradas: a maioria tem ao menos um ano, ninguém mais de dois, e há aprovadas e pendentes.
+  const [academy] = rows(`select count(distinct profile_id), max(c) from (select profile_id, count(*) over (partition by profile_id) as c from public.profile_academy_years where profile_id in ${volumeIds}) as t`);
+  expect(Number(academy![0])).toBeGreaterThan(COUNT * 0.7);
+  expect(Number(academy![1])).toBeLessThanOrEqual(2);
+  expect(query(`select count(distinct state) from public.profile_academy_years where profile_id in ${volumeIds} and state in ('approved', 'pending')`)).toBe("2");
 
   // Município da RMSP e distrito na capital, que tem mais de um.
   expect(query(`select count(*) from public.profiles where id in ${volumeIds} and state_code = 'SP'`)).toBe(String(COUNT));
@@ -171,7 +180,7 @@ test("a linha de base de desempenho mede as consultas nos quatro papéis e não 
 
 test("--clean apaga só o volume e deixa zero", async () => {
   psql(["-c", (await loadVolume()).cleanSql()]);
-  expect(snapshot()).toEqual({ accounts: "0", profiles: "0", contacts: "0", consents: "0", skills: "0", houses: "0", members: "0", missions: "0", tasks: "0", events: "0", activities: "0", responses: "0" });
+  expect(snapshot()).toEqual({ accounts: "0", profiles: "0", contacts: "0", consents: "0", skills: "0", houses: "0", members: "0", missions: "0", tasks: "0", events: "0", activities: "0", responses: "0", academy: "0" });
   // A trilha volta a ser só-inserção depois da limpeza.
   expect(query("select tgenabled from pg_trigger where tgname = 'team_task_events_append_only'")).toBe("O");
 });

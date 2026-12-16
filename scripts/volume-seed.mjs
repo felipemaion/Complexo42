@@ -186,6 +186,8 @@ export function buildVolumePerson(index, catalog, seed = 1) {
   // Distrito só onde o município tem mais de um (o seed pequeno também deixa nulo nos de um só, #175).
   const districts = catalog.districts?.[municipalityCode];
   const districtCode = districts && districts.length > 1 ? districts[Math.floor(next() * districts.length)] : null;
+  // Sorteado por último: quem já existia continua igual com a mesma `--seed`.
+  const academy = buildAcademy(catalog.academyYears ?? [], next);
   return {
     index,
     id: volumeId(index),
@@ -197,7 +199,30 @@ export function buildVolumePerson(index, catalog, seed = 1) {
     skillIds: [...chosen].map((i) => catalog.skillIds[i]),
     houseKey,
     teamUnitId,
+    academy,
   };
+}
+
+/** Os anos das turmas (#519), lidos do texto de `config/instance.ts` (o Node dos scripts não carrega esse arquivo). */
+export function readCohortYears(source) {
+  const list = /\bcohorts:\s*\[([^\]]*)\]/.exec(source)?.[1] ?? "";
+  const years = [...list.matchAll(/\byear:\s*([0-9]{4})\b/g)].map((match) => Number(match[1])).sort((a, b) => a - b);
+  if (years.length === 0) throw new Error("não achei as turmas em config/instance.ts");
+  return years;
+}
+
+// Turmas declaradas no perfil (#397): a maioria um ano, parte dois, parte nenhum; e a situação de cada ano (em %):
+// aprovado, pendente (a fila da coordenação nacional) e recusado.
+const academyCountWeights = [20, 70, 10];
+const academyStates = ["approved", "pending", "refused"];
+const academyStateWeights = [70, 25, 5];
+
+function buildAcademy(years, next) {
+  if (years.length === 0) return [];
+  const wanted = Math.min(pick(cumulative(academyCountWeights), next()), years.length);
+  const chosen = new Set();
+  while (chosen.size < wanted) chosen.add(years[Math.floor(next() * years.length)]);
+  return [...chosen].sort((a, b) => a - b).map((year) => ({ year, state: academyStates[pick(cumulative(academyStateWeights), next())] }));
 }
 
 /** Divide as pessoas 1..N em lotes [de, até] (inclusive). */
@@ -246,6 +271,16 @@ export async function buildBatchSql(people, { crypto, consentVersion }) {
     }
   }
   const skillRows = people.flatMap((p) => p.skillIds.map((skillId) => [p.id, skillId]));
+  const academyRows = [];
+  for (const person of people) {
+    for (const { year, state } of person.academy) {
+      const [yearHmac, yearEnc] = await Promise.all([
+        crypto.academyYearIndex(person.id, year),
+        crypto.encrypt(String(year), { table: "profile_academy_years", column: "year_enc", rowId: person.id }),
+      ]);
+      academyRows.push([person.id, yearHmac, yearEnc, state]);
+    }
+  }
   const houseRows = people.filter((p) => p.houseKey !== null).map((p) => [p.id, p.houseKey]);
   const teamRows = people.filter((p) => p.teamUnitId !== null).map((p) => [p.id, p.teamUnitId]);
   const parts = ["begin;\n"];
@@ -253,6 +288,7 @@ export async function buildBatchSql(people, { crypto, consentVersion }) {
   parts.push(copyBlock("v_contacts", "id uuid, whatsapp_enc text, whatsapp_hmac text", contactRows));
   parts.push(copyBlock("v_skills", "profile_id uuid, skill_id uuid", skillRows));
   if (houseRows.length > 0) parts.push(copyBlock("v_houses", "profile_id uuid, house_key text", houseRows));
+  if (academyRows.length > 0) parts.push(copyBlock("v_academy", "profile_id uuid, year_hmac text, year_enc text, state text", academyRows));
   if (teamRows.length > 0) parts.push(copyBlock("v_teams", "profile_id uuid, unit_id uuid", teamRows));
   parts.push(
     "insert into auth.users (id, email) select id, email from v_people on conflict do nothing;\n",
@@ -261,6 +297,11 @@ export async function buildBatchSql(people, { crypto, consentVersion }) {
     "insert into public.profile_contacts (profile_id, whatsapp_enc, whatsapp_hmac) select id, whatsapp_enc, whatsapp_hmac from v_contacts on conflict do nothing;\n",
     "insert into public.profile_skills (profile_id, skill_id) select profile_id, skill_id from v_skills on conflict do nothing;\n",
   );
+  if (academyRows.length > 0) {
+    parts.push(
+      "insert into public.profile_academy_years (profile_id, year_hmac, year_enc, state, decided_at) select profile_id, year_hmac, year_enc, state, case when state <> 'pending' then now() end from v_academy on conflict do nothing;\n",
+    );
+  }
   if (houseRows.length > 0) {
     parts.push(
       "insert into public.house_members (profile_id, house_key, join_method, accepted_at) select profile_id, house_key, 'self', now() from v_houses on conflict do nothing;\n",
