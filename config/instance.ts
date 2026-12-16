@@ -1501,6 +1501,7 @@ export const instance = parseInstanceConfig({
     reasonLabel: "Motivo",
     refuse: "Recusar tarefa",
     dueOn: "Prazo: {date}",
+    overdue: "Atrasada",
     owner: "Responsável: {name}",
     noOne: "Sem responsável",
     unnamed: "Nome indisponível",
