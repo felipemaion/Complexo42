@@ -39,6 +39,8 @@ Hoje a tarefa tem só prazo (`due_on`): não tem início nem ligação com outra
 - **Anterior devolvida** (Entregue → Fazendo): volta a segurar só quem ainda não começou.
 - **Atraso não muda data nenhuma (P4).** A tela marca a seguinte como **"prazo em risco"** quando a anterior está
   vencida ou vence no dia em que a seguinte começa, ou depois.
+  Conta como vencida também a anterior **entregue com a marca** que ainda espera a aprovação depois do prazo: ela segura
+  a seguinte, então a põe em risco.
 - **Quem liga e desliga (P5):**
   - a coordenação ou o líder, em qualquer tarefa da missão;
   - o membro comum, só entre duas tarefas que ele criou para si (a mesma regra de mudar o prazo, ADR 0019 §7).
@@ -52,6 +54,9 @@ Hoje a tarefa tem só prazo (`due_on`): não tem início nem ligação com outra
   3. nunca depois do próprio prazo.
 - O valor calculado não é gravado.
 - "Requer aprovação da entrega" é escolhido ao criar a tarefa (`create_team_task` ganha o parâmetro, com padrão "não").
+  **Decisão do gestor:** a marca pode ser mudada depois por quem pode editar a tarefa (coordenação e líder; o membro, só
+  nas que criou para si), e só enquanto a tarefa não foi entregue (`set_team_task_requires_approval`). Cada mudança é
+  um evento (`task_approval_required` ou `task_approval_not_required`), porque muda quando as seguintes podem começar.
 - Mudar o início não gera evento: é planejamento; o compromisso combinado continua sendo o prazo.
 
 ### 3. Dados
@@ -61,7 +66,8 @@ team_task_dependencies(task_id, depends_on, mission_id, unit_id, created_by null
   pk (task_id, depends_on); check task_id <> depends_on
   fk (task_id, mission_id) e (depends_on, mission_id) → team_tasks (id, mission_id)
 team_tasks + starts_on date null + requires_approval boolean (padrão: não)
-team_task_events + related_task_id uuid null; eventos task_dependency_added e task_dependency_removed
+team_task_events + related_task_id uuid null; eventos task_dependency_added, task_dependency_removed,
+                   task_approval_required e task_approval_not_required
 ```
 
 - Sem dado pessoal novo: só ids e datas.
@@ -71,7 +77,8 @@ team_task_events + related_task_id uuid null; eventos task_dependency_added e ta
 ### 4. Acesso (RLS)
 
 - **Leitura:** `app.can_see_team_work(unit_id)`. O ex-membro não vê, como no resto da missão.
-- **Escrita:** nenhuma direta. Só `public.add_team_task_dependency` e `public.remove_team_task_dependency`, em
+- **Escrita:** nenhuma direta. Só `public.add_team_task_dependency`, `public.remove_team_task_dependency`,
+  `public.set_team_task_start` e `public.set_team_task_requires_approval`, em
   `security definer`, que conferem a regra e gravam o evento na mesma transação.
 - **Matriz de permissões, casos negativos:**
   - outra equipe lendo ou ligando;
