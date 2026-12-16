@@ -3,7 +3,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(75);
+select plan(78);
 
 truncate public.badge_images, public.profile_badges, public.badges, public.news_reads, public.news, public.questionnaire_data_grants,
   public.role_assignments, public.unit_members, public.contact_requests, public.house_members, public.team_tasks,
@@ -164,6 +164,34 @@ set local role authenticated;
 select ok(public.activity_approvals_pending() > 0, 'a Nacional tem o que aprovar: a comparação não é vazia');
 reset role;
 select ok(not has_function_privilege('anon', 'public.activity_approvals_pending()', 'execute'), 'anônimo não chama a contagem');
+
+-- Quem só lidera a pessoa (coordenador de casa que não publica aquele alvo) também conta: aqui, a entrega de uma
+-- atividade da Nacional feita por alguém da casa que ele coordena.
+update public.activity_responses set status = 'delivered', delivered_at = now(), approved_at = null
+where activity_id = '00000000-0000-4000-8000-000000063901' and profile_id = pg_temp.person('ana');
+select pg_temp.claim('lider');
+select ok(app.leads_person(pg_temp.person('ana'), null) and not app.can_publish_activity((select id from public.units where slug = 'br'), null),
+  'o líder só lidera: não publica na Nacional');
+set local role authenticated;
+select ok(public.activity_approvals_pending() > 0, 'e mesmo assim tem o que aprovar na conta');
+reset role;
+-- Ninguém que possa aprovar alguma entrega fica de fora da saída antecipada (is_activity_staff).
+create function pg_temp.approver_left_out() returns text language plpgsql as $$
+declare
+  p record;
+  left_out text := '';
+begin
+  for p in select name from people order by name loop
+    perform pg_temp.claim(p.name);
+    if not app.is_activity_staff() and exists (
+      select 1 from public.activity_responses as r join public.activities as a on a.id = r.activity_id
+      where app.can_approve_response(a.unit_id, a.house_key, r.profile_id)) then
+      left_out := left_out || p.name || ' ';
+    end if;
+  end loop;
+  return left_out;
+end $$;
+select is(pg_temp.approver_left_out(), '', 'quem pode aprovar é sempre da equipe de atividades');
 
 -- Unidade do coordenador de casa inativa: ele ainda aprova, então a tela e as leituras continuam de acordo.
 -- (Região com membros não se arquiva: eles mudam antes para a outra, e as respostas ficam.)
