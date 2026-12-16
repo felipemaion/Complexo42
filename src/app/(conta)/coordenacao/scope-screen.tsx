@@ -42,7 +42,14 @@ const COMMAND: Readonly<Record<CoordinationCommand, { href: string; label: strin
 /** Colunas da grade pelo número de grupos: 1 no celular, até 4 no computador (#667). Classes inteiras, para o Tailwind achá-las. */
 const COLUMNS: Readonly<Record<number, string>> = { 1: "", 2: "sm:grid-cols-2", 3: "sm:grid-cols-2 lg:grid-cols-3", 4: "sm:grid-cols-2 xl:grid-cols-4" };
 
-const linkClass = "flex min-h-11 items-center py-2 font-semibold text-ink no-underline hover:text-primary-ink";
+const linkClass = "flex min-h-11 items-center gap-2 py-2 font-semibold text-ink no-underline hover:text-primary-ink";
+
+/** A seta "›" das linhas (#671): desenho, não texto, para não entrar no nome nem no conteúdo do link. */
+const Chevron = () => (
+  <svg aria-hidden="true" viewBox="0 0 16 16" className="ms-auto size-4 shrink-0 text-ink-muted" fill="none" stroke="currentColor" strokeWidth="2">
+    <path d="m6 3 5 5-5 5" />
+  </svg>
+);
 
 // Tela da coordenação de um escopo (#540, PR 5): só os comandos daquele papel naquele escopo, agrupados por tema em
 // listas curtas (#667). Endereço que não é escopo da pessoa responde 404, como uma página que não existe. Cada comando
@@ -86,6 +93,7 @@ function CommandGroupCard({ group, link }: Readonly<{ group: CommandGroup; link:
             <li key={command} className="border-t border-line first:border-t-0">
               <Link href={href} className={linkClass}>
                 {label}
+                <Chevron />
               </Link>
             </li>
           );
