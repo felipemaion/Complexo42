@@ -3,7 +3,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(9);
+select plan(10);
 
 truncate public.badge_images, public.profile_badges, public.badges, public.news_reads, public.news, public.questionnaire_data_grants,
   public.role_assignments, public.unit_members, public.contact_requests, public.team_swap_requests, public.house_members, public.team_tasks,
@@ -111,6 +111,12 @@ reset role;
 set local role anon;
 select throws_ok($$ select * from public.team_member_activities(pg_temp.ref('team_a')) $$, '42501', null, 'sem sessão: negado');
 
+reset role;
+update public.profiles set access_status = 'waitlisted' where id = pg_temp.person('cris');
+select pg_temp.act_as('lu');
+select is(pg_temp.team_seen(), 'bia:nacional:national:-:todo', 'conta não liberada some, mesmo com resposta');
+reset role;
+update public.profiles set access_status = 'active' where id = pg_temp.person('cris');
 reset role;
 update public.unit_members set left_at = now() where profile_id = pg_temp.person('cris');
 select pg_temp.act_as('lu');
