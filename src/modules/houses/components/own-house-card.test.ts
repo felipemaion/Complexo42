@@ -27,6 +27,13 @@ describe("OwnHouse no Início: só escudo, nome e link", () => {
     expect(html()).toContain('href="/casa"');
   });
 
+  it("com a casa só sugerida, o link convida a escolher", () => {
+    const suggested = render({ variant: "home", card: { ...card, isAccepted: false } });
+    expect(suggested).toContain(`>${instance.houseSelection.chooseHouseLink}</a>`);
+    expect(suggested).not.toContain(instance.houseSelection.viewHouseLink);
+    expect(html()).toContain(`>${instance.houseSelection.viewHouseLink}</a>`);
+  });
+
   it("sem descrição, gráfico nem medalha", () => {
     expect(html()).not.toContain(house.description);
     expect(html()).not.toContain('data-testid="spider-chart"');
