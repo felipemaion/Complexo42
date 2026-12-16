@@ -3,7 +3,7 @@ import { instance } from "@config/instance";
 import type { MyTask, TeamDigest } from "@/modules/team-work";
 import { teamTaskPath, teamWorkPath } from "@/server/auth/routes";
 import { cardClass, noticeClass, textLinkClass } from "@/modules/ui";
-import { dateBr } from "../tarefas/forms";
+import { dateBr, OverdueMark } from "../tarefas/forms";
 
 const text = instance.teamWork;
 // O link tem área de toque com recuo lateral: o recuo negativo alinha o texto dele com o resto do cartão.
@@ -42,6 +42,7 @@ export function HomeTeams({ teams }: Readonly<{ teams: TeamDigest<MyTask>[] | nu
                       <Link href={teamTaskPath(team.id, task.id)} className={link}>
                         {task.title}
                       </Link>
+                      <OverdueMark dueOn={task.dueOn} status={task.status} />
                       <span className="text-base text-ink-muted">
                         {text.status[task.status]} · {text.dueOn.replace("{date}", dateBr(task.dueOn))}
                       </span>

@@ -1020,6 +1020,7 @@ export const instanceConfigSchema = z.strictObject({
     reasonLabel: text,
     refuse: text,
     dueOn: text,
+    overdue: text,
     owner: text,
     noOne: text,
     unnamed: text,

@@ -3,11 +3,12 @@
 #
 #   docker build --build-arg GIT_SHA=$(git rev-parse HEAD) --build-arg APP_VERSION=vAAAA.MM.DD -t complexo42 .
 #
-# Bases fixadas por tag + digest (índices multiarquitetura). O runtime é o Alpine
+# Bases fixadas por tag + digest (índices multiarquitetura), pelo espelho das imagens oficiais no ECR público
+# (o Docker Hub recusa pull anônimo no CI; o digest é o mesmo). O runtime é o Alpine
 # puro com só o binário do Node copiado da imagem oficial, da MESMA versão do
 # Alpine (musl): sem npm, yarn nem headers. Economiza ~40 MB e superfície.
-ARG NODE_IMAGE=node:22.23.5-alpine3.24@sha256:1314fb30ec37592d5845e5a160d522c0e680972aa534549940b8d73bde88481a
-ARG ALPINE_IMAGE=alpine:3.24.4@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf
+ARG NODE_IMAGE=public.ecr.aws/docker/library/node:22.23.5-alpine3.24@sha256:1314fb30ec37592d5845e5a160d522c0e680972aa534549940b8d73bde88481a
+ARG ALPINE_IMAGE=public.ecr.aws/docker/library/alpine:3.24.4@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf
 
 FROM ${NODE_IMAGE} AS deps
 WORKDIR /app

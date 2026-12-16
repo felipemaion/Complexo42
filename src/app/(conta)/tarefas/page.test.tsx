@@ -43,4 +43,12 @@ describe("aba Tarefas (#673)", () => {
     expect(html).toContain(instance.teamWork.errors.failed);
     expect(html).not.toContain("run-team");
   });
+
+  it("marca em texto a tarefa vencida (A1)", async () => {
+    vi.useFakeTimers({ now: new Date("2027-01-11T12:00:00Z") });
+    expect(await render()).toContain(instance.teamWork.overdue);
+    vi.setSystemTime(new Date("2027-01-10T12:00:00Z"));
+    expect(await render()).not.toContain(instance.teamWork.overdue);
+    vi.useRealTimers();
+  });
 });

@@ -132,7 +132,7 @@ export default async function ActivitiesPage({ searchParams }: Readonly<{ search
         </section>
       )}
       <Link href={COORDINATION_PATH} className={`${textLinkClass()} self-center`}>
-        {instance.coordination.title}
+        {instance.coordination.backLink}
       </Link>
     </PageShell>
   );
