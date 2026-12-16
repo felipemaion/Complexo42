@@ -921,6 +921,7 @@ página), ordenada por habilidades em comum. **No máximo 60 buscas por hora por
 habilidades vão para o log). Duas buscas ao mesmo tempo da mesma pessoa não passam juntas do limite (trava `pg_advisory_xact_lock` por pessoa, como em `view_contact`). Índice novo: `profiles (state_code, municipality_code)` onde `access_status = 'active' and status = 'active'` (o mesmo predicado da função). Tela:
 `/coordenacao/pessoas` (filtros na URL; quem não é gestor recebe 404). O desempenho (meta: menos de 500 ms com 50 mil perfis)
 se mede por `scripts/skill-search-benchmark.sql`, fora do CI (o pgTAP só confere que os índices existem).
+  Com `p_scope` (e `p_house`), as duas buscas estreitam ao que um papel próprio alcança (#661).
 
 **Busca de pessoas por nome e por e-mail (#420, ADR 0003).** Na mesma tela, um campo só (com `@`, e-mail; sem, nome), só
 para gestor (`manager`). Nome: `search_people_name_candidates` devolve (id, nome cifrado) do escopo, já filtrado por

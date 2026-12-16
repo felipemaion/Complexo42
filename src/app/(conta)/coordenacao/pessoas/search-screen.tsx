@@ -18,6 +18,7 @@ import {
   noticeClass,
   textLinkClass,
 } from "@/modules/ui";
+import { scopedHref } from "@/modules/navigation/domain/scope-param";
 import { addMembersAction } from "../equipes/actions";
 import { searchPeopleAction } from "./actions";
 import type { SearchData } from "./search-data";
@@ -53,6 +54,7 @@ export function PeopleSearch({
     result,
     managed,
     access,
+    escopo,
   } = data;
   const skillById = new Map(catalog.map((skill) => [skill.id, skill]));
   // A contagem fica sempre montada, para o leitor de tela anunciar a resposta; se o botão usado sumiu (a última
@@ -70,6 +72,7 @@ export function PeopleSearch({
     <div className="contents">
       <form action={action} className={cardClass()}>
         <input type="hidden" name="atual" value={current} />
+        {escopo && <input type="hidden" name="escopo" value={escopo} />}
         {/* Nome ou e-mail: só o gestor (#540, PR 7b); o coordenador de casa busca por habilidade e coorte. */}
         {access.byName && (
           <div className="flex flex-col gap-1">
@@ -356,7 +359,7 @@ export function PeopleSearch({
           </form>
           {result.nextQuery && (
             <Link
-              href={`/coordenacao/pessoas?${result.nextQuery}`}
+              href={scopedHref("/coordenacao/pessoas", escopo, result.nextQuery)}
               className={button}
             >
               {text.more}
@@ -378,6 +381,7 @@ export function PeopleSearch({
               />
               <input type="hidden" name="total" value={result.total ?? 0} />
               <input type="hidden" name="atual" value={current} />
+              {escopo && <input type="hidden" name="escopo" value={escopo} />}
               <button type="submit" className={button}>
                 {text.more}
               </button>

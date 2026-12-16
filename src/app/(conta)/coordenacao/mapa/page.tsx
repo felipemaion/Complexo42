@@ -6,7 +6,7 @@ import { COORDINATION_PATH } from "@/modules/access";
 import { sessionHouseClient } from "@/modules/houses";
 import { ScopeAllLink, scopeForPath } from "@/modules/navigation";
 import { readCoordinationScopes } from "@/modules/navigation/server";
-import { bandFill, MAP_BANDS, readMemberMap, rmspMap, spDistrictsMap, type MapArea } from "@/modules/member-map";
+import { bandFill, MAP_BANDS, readMemberMap, rmspMap, spDistrictsMap, type MapArea, readMapCoverage } from "@/modules/member-map";
 import { requireUserClient } from "@/server/auth/session";
 import { cardClass, noticeClass, PageShell, textLinkClass } from "@/modules/ui";
 
@@ -67,6 +67,7 @@ export default async function MemberMapPage({ searchParams }: Readonly<{ searchP
   const client = await sessionHouseClient();
   if (!client) notFound();
   const scope = scopeForPath(await readCoordinationScopes(authClient, user.id), "/coordenacao/mapa", (await searchParams).escopo);
+  const covered = scope ? await readMapCoverage(client, scope.unitId) : true;
   const [rmsp, sp] = await Promise.all([readMemberMap(client, "rmsp", scope?.unitId), readMemberMap(client, "sp", scope?.unitId)]);
   if ((!rmsp.ok && rmsp.error === "forbidden") || (!sp.ok && sp.error === "forbidden")) notFound();
   return (
@@ -74,7 +75,9 @@ export default async function MemberMapPage({ searchParams }: Readonly<{ searchP
       <h1 className="text-3xl font-bold sm:text-4xl">{text.title}</h1>
       {scope && <ScopeAllLink href="/coordenacao/mapa" />}
       <p className="max-w-prose text-lg text-ink-muted">{text.intro}</p>
-      {!rmsp.ok || !sp.ok ? (
+      {!covered ? (
+        <p className={noticeClass("info")}>{text.notCovered}</p>
+      ) : !rmsp.ok || !sp.ok ? (
         <p role="alert" className={noticeClass("error")}>
           {text.failed}
         </p>
