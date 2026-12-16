@@ -32,7 +32,11 @@ export function TaskTabs({ path, run, mine, coordinated }: Readonly<{ path: stri
 
 export function RunTeams({ teams }: Readonly<{ teams: readonly TeamOverview[] }>) {
   return (
-    <ul className="flex flex-col gap-3">
+    <>
+      <Link href="/coordenacao/missoes" className={`${textLinkClass()} self-start`}>
+        {instance.coordination.missions.fromTasks}
+      </Link>
+      <ul className="flex flex-col gap-3">
       {teams.map((team) => (
         <li key={team.id} className={`${cardClass()} min-w-0`} data-testid="run-team">
           <h2 className="text-lg font-bold break-words">
@@ -45,7 +49,8 @@ export function RunTeams({ teams }: Readonly<{ teams: readonly TeamOverview[] }>
           {team.toApprove > 0 && <p className={noticeClass("info")}>{text.runToApprove.replace("{count}", String(team.toApprove))}</p>}
         </li>
       ))}
-    </ul>
+      </ul>
+    </>
   );
 }
 

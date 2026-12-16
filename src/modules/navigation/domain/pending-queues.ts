@@ -4,15 +4,16 @@ import type { CoordinationCommand } from "./coordination-screens";
 
 export const pendingQueueKeys = ["waitlist", "reports", "deliveries", "academy", "swaps", "skills"] as const;
 export type PendingQueue = (typeof pendingQueueKeys)[number];
-export type PendingCard = { queue: PendingQueue; total: number; href: string };
+/** `cap`: a fila lista no máximo isso, e há mais do que isso esperando; null quando mostra tudo. */
+export type PendingCard = { queue: PendingQueue; total: number; cap: number | null; href: string };
 
-const QUEUES: Readonly<Record<PendingQueue, { command: CoordinationCommand; href: string }>> = {
+const QUEUES: Readonly<Record<PendingQueue, { command: CoordinationCommand; href: string; cap?: number }>> = {
   waitlist: { command: "waitlist", href: "/coordenacao/espera" },
-  reports: { command: "messageReports", href: "/coordenacao/denuncias" },
+  reports: { command: "messageReports", href: "/coordenacao/denuncias", cap: 200 },
   deliveries: { command: "missions", href: "/coordenacao/missoes?aprovar=1" },
-  academy: { command: "academy", href: "/coordenacao/participacao" },
+  academy: { command: "academy", href: "/coordenacao/participacao", cap: 300 },
   swaps: { command: "teams", href: "/coordenacao/equipes" },
-  skills: { command: "skillsQueue", href: "/coordenacao/habilidades" },
+  skills: { command: "skillsQueue", href: "/coordenacao/habilidades", cap: 200 },
 };
 
 /** Os cartões da tela com esses comandos; null quando ela não tem fila nenhuma (a seção nem aparece). */
@@ -22,6 +23,7 @@ export function pendingCards(totals: ReadonlyMap<PendingQueue, number>, commands
   if (queues.length === 0) return null;
   return queues.flatMap((queue) => {
     const total = totals.get(queue) ?? 0;
-    return total > 0 ? [{ queue, total, href: QUEUES[queue].href }] : [];
+    const { href, cap } = QUEUES[queue];
+    return total > 0 ? [{ queue, total, cap: cap !== undefined && total > cap ? cap : null, href }] : [];
   });
 }

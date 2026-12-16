@@ -1577,13 +1577,14 @@ export const instance = parseInstanceConfig({
       title: "Para fazer agora",
       none: "Nada esperando por você agora.",
       error: "Não deu para contar o que espera por você. Os comandos abaixo continuam valendo.",
+      // Depois do número, no cartão.
       queues: {
-        waitlist: "Pessoas esperando liberação",
-        reports: "Denúncias abertas",
-        deliveries: "Tarefas entregues para aprovar",
-        academy: "Turmas a confirmar",
-        swaps: "Pedidos de troca de equipe",
-        skills: "Habilidades sugeridas",
+        waitlist: { one: "pessoa esperando liberação", many: "pessoas esperando liberação" },
+        reports: { one: "denúncia aberta", many: "denúncias abertas" },
+        deliveries: { one: "tarefa entregue para aprovar", many: "tarefas entregues para aprovar" },
+        academy: { one: "turma a confirmar", many: "turmas a confirmar" },
+        swaps: { one: "pedido de troca de equipe", many: "pedidos de troca de equipe" },
+        skills: { one: "habilidade sugerida", many: "habilidades sugeridas" },
       },
     },
     // Missões abertas entre as equipes coordenadas (#678).
@@ -1599,6 +1600,7 @@ export const instance = parseInstanceConfig({
       tasks: "Tarefas ainda não aprovadas: {tasks}",
       toApprove: "Para aprovar: {count}",
       showing: "Mostrando {shown} de {total} missões.",
+      fromTasks: "Ver as missões abertas de todas as equipes",
     },
     title: "Coordenação",
     intro: "Escolha o que você quer fazer.",

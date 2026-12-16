@@ -64,7 +64,8 @@ export async function CoordinationScopeScreen({ href, user, client }: Readonly<{
   const commands = screenCommands(scope, { questionnaireNational }).filter((command) => command !== "messageReports" || instance.messages.enabled);
   const groups = groupCommands(commands);
   // A contagem é da pessoa (soma os papéis dela); a tela mostra só as filas dos comandos que tem (#678).
-  const houseClient = await sessionHouseClient();
+  // Tela sem fila (a da casa) nem consulta o banco.
+  const houseClient = pendingCards(new Map(), commands) ? await sessionHouseClient() : null;
   const totals = houseClient ? await readPending(houseClient) : null;
   const cards = pendingCards(totals ?? new Map(), commands);
   /** O endereço e o nome de cada comando nesta tela: os membros são relativos à casa; as regiões, na nacional, pedem o estado. */

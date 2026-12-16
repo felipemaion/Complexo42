@@ -44,7 +44,7 @@ export default async function OpenMissionsPage({ searchParams }: Readonly<{ sear
       <ul className="flex flex-wrap gap-x-4">
         {filters.map((filter) => (
           <li key={filter.href}>
-            <Link href={filter.href} aria-current={filter.current ? "page" : undefined} className={`${textLinkClass()} ${filter.current ? "font-bold" : ""}`}>
+            <Link href={filter.href} aria-current={filter.current ? "page" : undefined} className={filter.current ? "flex min-h-11 items-center border-b-2 border-primary px-1 font-bold text-ink no-underline" : textLinkClass()}>
               {filter.label}
             </Link>
           </li>
