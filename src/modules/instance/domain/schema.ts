@@ -934,7 +934,7 @@ export const instanceConfigSchema = z.strictObject({
     teamLink: text,
     teamHint: text,
     teamEmpty: text,
-    teamHouse: text.refine((v) => v.includes("{house}"), "use {house}"),
+    teamOrigins: z.strictObject({ national: text, state: text, region: text, house: text.refine((v) => v.includes("{house}"), "use {house}") }),
     nationalCardTitle: text,
     nationalCardLink: text,
     responses: z.strictObject({ todo: text, doing: text, delivered: text, approved: text, refused: text }),

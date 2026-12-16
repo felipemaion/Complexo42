@@ -1399,7 +1399,7 @@ export const instance = parseInstanceConfig({
     teamLink: "Atividades dos membros",
     teamHint: "O que a Nacional, o estado, a região e a casa de cada pessoa pediram, e em que pé está.",
     teamEmpty: "Nenhuma atividade dos membros por enquanto.",
-    teamHouse: "Casa {house}",
+    teamOrigins: { national: "Da Nacional", state: "Do estado", region: "Da região", house: "Casa {house}" },
     nationalCardTitle: "A Nacional pediu",
     nationalCardLink: "Ver e responder",
     responses: { todo: "A fazer", doing: "Fazendo", delivered: "Entregue, aguardando aprovação", approved: "Aprovada", refused: "Não vai fazer" },

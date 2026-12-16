@@ -10,7 +10,6 @@ import { teamWorkPath } from "@/server/auth/routes";
 import { requireUserClient } from "@/server/auth/session";
 import { decryptField } from "@/server/crypto";
 import { cardClass, noticeClass, PageShell, textLinkClass } from "@/modules/ui";
-import { OriginBadge } from "../../../activity-parts";
 import { dateBr, OverdueMark } from "../../../forms";
 
 const text = instance.activities;
@@ -53,11 +52,12 @@ export default async function TeamActivitiesPage({ params }: Readonly<{ params: 
               <ul className="flex min-w-0 flex-col gap-3">
                 {person.items.map((item) => (
                   <li key={item.activityId} className="flex min-w-0 flex-col gap-1 border-t border-line pt-3">
-                    <OriginBadge origin={item.origin} />
+                    <span className="self-start rounded-control border-2 border-line bg-soft px-2 text-base font-semibold">
+                      {text.teamOrigins[item.origin].replace("{house}", () => houseName(item.house ?? ""))}
+                    </span>
                     <p className="text-lg font-semibold break-words">{item.title}</p>
                     <OverdueMark dueOn={item.dueOn} status={item.response} />
                     <p className="text-base break-words text-ink-muted">
-                      {item.house && `${text.teamHouse.replace("{house}", () => houseName(item.house!))} · `}
                       {text.responses[item.response ?? "todo"]} · {instance.teamWork.dueOn.replace("{date}", dateBr(item.dueOn))}
                     </p>
                   </li>
