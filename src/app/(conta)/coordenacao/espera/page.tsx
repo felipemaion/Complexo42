@@ -5,6 +5,7 @@ import { instance } from "@config/instance";
 import {
   COORDINATION_PATH,
   WAITLIST_PARAMS,
+  WAITLIST_QUEUE_PATH,
   WaitlistQueue,
   fillText,
   listWaitlist,
@@ -14,6 +15,8 @@ import {
   parseWaitlistDone,
   readCoordinationMenu,
 } from "@/modules/access";
+import { SCOPE_PARAM, scopeForPath, scopeParam } from "@/modules/navigation";
+import { readCoordinationScopes } from "@/modules/navigation/server";
 import { requireUserClient } from "@/server/auth/session";
 import { decideAccessAction } from "./actions";
 import { noticeClass, PageShell, textLinkClass } from "@/modules/ui";
@@ -31,8 +34,10 @@ export default async function WaitlistQueuePage({ searchParams }: Props) {
   const { user, client } = await requireUserClient();
   if (!(await readCoordinationMenu(client, user.id)).waitlist) redirect(COORDINATION_PATH);
   const params = await searchParams;
+  const scope = scopeForPath(await readCoordinationScopes(client, user.id), WAITLIST_QUEUE_PATH, params[SCOPE_PARAM]);
+  const keep: Record<string, string> = scope ? { [SCOPE_PARAM]: scopeParam(scope.href) } : {};
   const cursor = parseWaitlistCursor(params);
-  const page = await listWaitlist(client, { limit: PAGE_SIZE, ...(cursor ? { after: cursor } : {}) });
+  const page = await listWaitlist(client, { limit: PAGE_SIZE, ...(cursor ? { after: cursor } : {}), ...(scope && { unitId: scope.unitId }) });
   const cities = await municipalityNames(client, page.entries.map((entry) => entry.municipalityCode));
   const done = parseWaitlistDone(params[WAITLIST_PARAMS.done]);
   const text = instance.coordination;
@@ -59,6 +64,7 @@ export default async function WaitlistQueuePage({ searchParams }: Props) {
       <p className="max-w-prose text-lg text-ink-muted">{text.waitlist.intro}</p>
       <WaitlistQueue
         entries={entries}
+        keep={keep}
         {...(cursor ? { cursor } : {})}
         nextCursor={page.nextCursor}
         confirmation={parseConfirmation(params)}

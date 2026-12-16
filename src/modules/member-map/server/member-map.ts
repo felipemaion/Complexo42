@@ -13,11 +13,11 @@ export type MapResult = { ok: true; areas: MapArea[] } | { ok: false; error: "fo
 const bandRows = z.array(z.object({ area_code: z.number().int(), band: z.string() }));
 const nameRows = z.array(z.object({ code: z.number().int(), name: z.string() }));
 
-export async function readMemberMap(client: HouseClient, map: MapKind): Promise<MapResult> {
+export async function readMemberMap(client: HouseClient, map: MapKind, unitId?: string): Promise<MapResult> {
   const names = map === "rmsp"
     ? client.from("municipalities").select("code, name").eq("metro_region", "rmsp")
     : client.from("districts").select("code, name").eq("municipality_code", "3550308");
-  const [bands, places] = await Promise.all([client.rpc("member_map", { p_map: map }), names]);
+  const [bands, places] = await Promise.all([client.rpc("member_map", { p_map: map, ...(unitId && { p_unit: unitId }) }), names]);
   if (bands.error) {
     const code = (bands.error as { code?: unknown }).code;
     return { ok: false, error: code === "42501" ? "forbidden" : "failed" };

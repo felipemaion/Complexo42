@@ -648,6 +648,30 @@ test("duas coordenações: equipes e novidades abrem no escopo de onde se veio, 
     await expect(page.getByTestId("scope-nav-all")).toBeVisible();
   }
 
+  // Espera: só quem está na coordenação escolhida, e a confirmação continua no recorte.
+  for (const [tag, path, uf] of [["escopo.sp", "br.sp", "SP"], ["escopo.rj", "br.rj", "RJ"]] as const) {
+    const person = await createPerson(tag, path, `Espera ${uf} ${stamp}`);
+    const res = await admin(`/rest/v1/profiles?id=eq.${person.id}`, { method: "PATCH", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ access_status: "waitlisted" }) });
+    expect(res.ok).toBe(true);
+  }
+  await page.goto("/coordenacao/estadual/sp");
+  await page.getByTestId("command-groups").getByRole("link", { name: "Pessoas esperando liberação" }).click();
+  await expect(page).toHaveURL(`${baseURL}/coordenacao/espera?escopo=estadual/sp`);
+  await expect(current).toHaveText("Coordenação estadual · SP");
+  const waiting = page.getByTestId("waitlist-entry");
+  await expect(waiting.filter({ hasText: `Espera SP ${stamp}` })).toBeVisible();
+  await expect(waiting.filter({ hasText: `Espera RJ ${stamp}` })).toHaveCount(0);
+  await expectAccessible(page, "escopo: espera SP");
+  await page.getByRole("link", { name: `Bloquear: Espera SP ${stamp}` }).click();
+  await expect(page).toHaveURL(/escopo=estadual(%2F|\/)sp/);
+  await waiting.filter({ hasText: `Espera SP ${stamp}` }).getByRole("button").click();
+  await expect(page).toHaveURL(/feito=bloqueado&escopo=estadual(%2F|\/)sp/);
+
+  await page.goto("/coordenacao/mapa?escopo=estadual/rj");
+  await expect(current).toHaveText("Coordenação estadual · RJ");
+  await expect(page.getByTestId("map-rmsp")).toBeVisible();
+  await expectAccessible(page, "escopo: mapa RJ");
+
   // Novidades: publica dentro do recorte e continua nele.
   await page.goto("/coordenacao/estadual/sp");
   await page.getByTestId("command-groups").getByRole("link", { name: "Novidades da página inicial" }).click();

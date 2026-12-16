@@ -7,8 +7,14 @@ import { isScopeScreenPath, screenAt } from "./coordination-screens";
 export const SCOPE_PARAM = "escopo";
 const BASE = "/coordenacao/";
 
-/** As telas de comando que já recortam. As outras mostram a união e não levam o parâmetro. */
-export const SCOPED_PATHS: ReadonlySet<string> = new Set([`${BASE}equipes`, `${BASE}novidades`]);
+const MANAGED = ["national", "state", "region"] as const;
+/** As telas de comando que já recortam, com os tipos de escopo que as abrem. As outras mostram a união. */
+export const SCOPED_PATHS: ReadonlyMap<string, ReadonlySet<CoordinationScope["kind"]>> = new Map<string, ReadonlySet<CoordinationScope["kind"]>>([
+  [`${BASE}equipes`, new Set([...MANAGED, "monitoring"])],
+  [`${BASE}mapa`, new Set([...MANAGED, "monitoring"])],
+  [`${BASE}espera`, new Set(MANAGED)],
+  [`${BASE}novidades`, new Set([...MANAGED, "house"])],
+]);
 
 export function scopeParam(scopeHref: string): string {
   return scopeHref.slice(BASE.length);
@@ -32,4 +38,10 @@ export function scopedHref(path: string, value: string | null, params: Readonly<
 export function scopeFromParam(scopes: readonly CoordinationScope[] | null, value: unknown): CoordinationScope | null {
   const href = typeof value === "string" ? scopeHrefFromParam(value) : null;
   return href ? screenAt(scopes, href) : null;
+}
+
+/** O escopo que recorta a tela `path`: o da própria pessoa e de um tipo que abre essa tela. */
+export function scopeForPath(scopes: readonly CoordinationScope[] | null, path: string, value: unknown): CoordinationScope | null {
+  const scope = scopeFromParam(scopes, value);
+  return scope && SCOPED_PATHS.get(path)?.has(scope.kind) ? scope : null;
 }
