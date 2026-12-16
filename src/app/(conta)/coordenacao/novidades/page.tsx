@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { instance } from "@config/instance";
 import { COORDINATION_PATH } from "@/modules/access";
 import { newsDateBounds, readManagedNews, readNewsUnits } from "@/modules/houses";
-import { scopeFromParam, scopeParam } from "@/modules/navigation";
+import { ScopeAllLink, scopeForPath, scopeParam } from "@/modules/navigation";
 import { readCoordinationScopes, readSubtreeUnitIds } from "@/modules/navigation/server";
 import { requireUserClient } from "@/server/auth/session";
 import { buttonClass, cardClass, fieldClass, noticeClass, PageShell, textLinkClass } from "@/modules/ui";
@@ -35,7 +35,7 @@ export default async function NewsAdminPage({ searchParams }: Readonly<{ searchP
   const query = await searchParams;
   const [allUnits, allNews] = await Promise.all([manager ? readNewsUnits(houseClient, user.id) : [], readManagedNews(houseClient)]);
   // O recorte do escopo (#661): na casa, a unidade e a casa; nos demais, a unidade e as de baixo.
-  const scope = scopeFromParam(await readCoordinationScopes(session.client, user.id), query.escopo);
+  const scope = scopeForPath(await readCoordinationScopes(session.client, user.id), "/coordenacao/novidades", query.escopo);
   const within = scope && scope.kind !== "house" ? await readSubtreeUnitIds(houseClient, scope.unitId) : null;
   const inScope = (unitId: string, houseKey: string | null) =>
     !scope || (scope.kind === "house" ? unitId === scope.unitId && houseKey === scope.houseKey : Boolean(within?.has(unitId)));
@@ -52,6 +52,7 @@ export default async function NewsAdminPage({ searchParams }: Readonly<{ searchP
   return (
     <PageShell width="form">
       <h1 className="text-3xl font-bold sm:text-4xl">{text.title}</h1>
+      {escopo && <ScopeAllLink href="/coordenacao/novidades" />}
       <p className="max-w-prose text-lg text-ink-muted">{text.intro}</p>
       {error && (
         <p role="alert" className={noticeClass("error")}>

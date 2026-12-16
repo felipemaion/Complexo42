@@ -4,7 +4,7 @@
 // as que já recortam por `?escopo=` (#661).
 import type { CoordinationScope } from "./coordination-scopes";
 import { screenScopes } from "./coordination-screens";
-import { SCOPED_PATHS, scopeFromParam } from "./scope-param";
+import { scopeForPath } from "./scope-param";
 
 const BASE = "/coordenacao";
 
@@ -63,7 +63,7 @@ export function scopeNav(scopes: readonly CoordinationScope[] | null, pathname: 
   const screens = screenScopes(scopes);
   const path = normalize(pathname);
   if (screens.length < 2 || !path.startsWith(`${BASE}/`)) return null;
-  const scoped = SCOPED_PATHS.has(path) ? scopeFromParam(screens, escopo) : null;
+  const scoped = scopeForPath(screens, path, escopo);
   const items = screens.map((scope) => ({ href: scope.href, title: scope.title, current: scope.href === scoped?.href ? ("true" as const) : currentOf(path, scope.href) }));
   const section = path.slice(BASE.length + 1).split("/")[0] ?? "";
   const onCommand = items.every((item) => item.current === null) && COMMANDS.has(section);

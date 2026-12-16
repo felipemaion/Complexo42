@@ -1625,7 +1625,7 @@ export const instance = parseInstanceConfig({
     commandGroups: { people: "Pessoas", teams: "Equipes", communication: "Comunicação", admin: "Administração" },
     // Submenu das coordenações (#660), abaixo do menu principal, para quem coordena em mais de um lugar.
     // `showingAll`: nas telas que ainda mostram a união de todas (#661).
-    scopeNav: { label: "Suas coordenações", showingAll: "Mostrando todas as suas coordenações" },
+    scopeNav: { label: "Suas coordenações", showingAll: "Mostrando todas as suas coordenações", seeAll: "Ver de todas as coordenações" },
     // Título de cada tela da coordenação por papel e escopo (#540). {unit}: a UF no estado, o nome da
     // unidade no resto; {house}: o nome da casa.
     scopes: {

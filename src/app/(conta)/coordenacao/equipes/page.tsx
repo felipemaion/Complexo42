@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { instance } from "@config/instance";
 import { COORDINATION_PATH } from "@/modules/access";
 import { sessionHouseClient } from "@/modules/houses";
-import { scopeFromParam, scopeParam } from "@/modules/navigation";
+import { ScopeAllLink, scopeForPath, scopeParam } from "@/modules/navigation";
 import { readCoordinationScopes, readSubtreeUnitIds } from "@/modules/navigation/server";
 import { coordinationOverview, readOpenWork } from "@/modules/team-work";
 import { filterTeams, readManagedTeams, readManagerPaths, readTeamSwapQueue } from "@/modules/teams";
@@ -29,8 +29,8 @@ export default async function TeamsPage({ searchParams }: Readonly<{ searchParam
   if (managed.parents.length === 0 && managed.teams.length === 0) notFound();
   const query = await searchParams;
   // O recorte do escopo (#661) só estreita o que a pessoa já alcança; casa não tem equipes.
-  const scope = scopeFromParam(await readCoordinationScopes(authClient, user.id), query.escopo);
-  const within = scope && scope.kind !== "house" ? await readSubtreeUnitIds(client, scope.unitId) : null;
+  const scope = scopeForPath(await readCoordinationScopes(authClient, user.id), "/coordenacao/equipes", query.escopo);
+  const within = scope ? await readSubtreeUnitIds(client, scope.unitId) : null;
   const inScope = <T extends { id: string }>(items: T[]) => (within ? items.filter((item) => within.has(item.id)) : items);
   const parents = inScope(managed.parents);
   const teams = inScope(managed.teams);
@@ -54,6 +54,7 @@ export default async function TeamsPage({ searchParams }: Readonly<{ searchParam
   return (
     <PageShell width="wide">
       <h1 className="text-3xl font-bold sm:text-4xl">{text.title}</h1>
+      {escopo && <ScopeAllLink href="/coordenacao/equipes" />}
       <p className="max-w-prose text-lg text-ink-muted">{text.intro}</p>
       {error && (
         <p role="alert" className={noticeClass("error")}>

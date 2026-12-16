@@ -165,7 +165,7 @@ select is_empty(
 select ok(
   not has_function_privilege('anon', 'public.resolve_access(text)', 'execute')
   and not has_function_privilege('anon', 'public.import_allowlist(text[], text)', 'execute')
-  and not has_function_privilege('anon', 'public.list_waitlist(integer, timestamptz, uuid)', 'execute')
+  and not has_function_privilege('anon', 'public.list_waitlist(integer, timestamptz, uuid, uuid)', 'execute')
   and not has_function_privilege('anon', 'public.decide_access(uuid, text)', 'execute'),
   'visitante anônimo não executa nenhuma RPC de acesso'
 );
