@@ -12,5 +12,5 @@ export { readDeliveredTasks, readOpenWork } from "./server/overview";
 export { missionsAcrossTeams, type MissionRow, type OpenMission } from "./domain/missions-overview";
 export { readMyTasks, type MyTask } from "./server/my-tasks";
 export { readMyTeams, readTeamWork, runWorkCall, type Mission, type Person, type TeamTask, type TeamWork } from "./server/team-work";
-export { addDays, agendaGroups, scheduleTasks, type AgendaGroup, type PlannedTask, type ScheduledTask } from "./domain/schedule";
+export { addDays, agendaGroups, scheduleTasks, type AgendaGroup, type PlannedTask, type ProposedTask, type ScheduledTask } from "./domain/schedule";
 export { ganttLayout, type GanttArrow, type GanttBar, type GanttLayout, type GanttRow, type GanttScale } from "./domain/gantt-layout";

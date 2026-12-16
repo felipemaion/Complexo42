@@ -2,10 +2,13 @@
 // prazo em risco e a ordem das linhas. Regras puras de tela; quem decide se a tarefa pode começar é o banco (R15).
 import { isOverdue, OPEN_STATUSES, type TaskStatus } from "./my-tasks";
 
+/** Proposta (#717) não entra no cronograma: não tem prazo e o colega nem a vê (ADR 0024 §1). */
+type SchedulableStatus = Exclude<TaskStatus, "proposed">;
+
 export type PlannedTask = Readonly<{
   id: string;
   title: string;
-  status: TaskStatus;
+  status: SchedulableStatus;
   /** `AAAA-MM-DD`, como todas as datas deste arquivo. */
   dueOn: string;
   /** "Começa em", opcional. */
@@ -16,6 +19,8 @@ export type PlannedTask = Readonly<{
   dependsOn: readonly string[];
 }>;
 
+export type ProposedTask = Readonly<Omit<PlannedTask, "status" | "dueOn"> & { status: "proposed"; dueOn: string | null }>;
+
 export type ScheduledTask<T extends PlannedTask = PlannedTask> = Readonly<{
   task: T;
   start: string;
@@ -24,12 +29,14 @@ export type ScheduledTask<T extends PlannedTask = PlannedTask> = Readonly<{
   /** Tarefas que esperam esta. */
   unlocks: string[];
   isOverdue: boolean;
-  /** A anterior está atrasada ou vence depois de esta começar. */
+  /** Anteriores que ameaçam o prazo (ver `threatensStart`); a seta delas é a de conflito no Gantt. */
+  threatenedBy: string[];
   isAtRisk: boolean;
 }>;
 
-/** Pergunta P1 da proposta (padrão recomendado): a anterior "terminou" quando foi entregue ou aprovada. */
+/** P1 (ADR 0024): a anterior "terminou" quando foi entregue ou aprovada. Espelha `app.team_task_is_finished`. */
 const FINISHED_STATUSES: readonly TaskStatus[] = ["delivered", "approved"];
+const isFinished = (task: PlannedTask): boolean => FINISHED_STATUSES.includes(task.status);
 const MS_PER_DAY = 86_400_000;
 
 const toUtc = (date: string): number => Date.parse(`${date}T00:00:00Z`);
@@ -58,9 +65,9 @@ function effectiveStart(task: PlannedTask, predecessors: readonly PlannedTask[])
   return earliest(start, task.dueOn);
 }
 
-function isAtRisk(task: PlannedTask, start: string, predecessors: readonly PlannedTask[], today: string): boolean {
-  if (!isOpen(task.status)) return false;
-  return predecessors.some((p) => !FINISHED_STATUSES.includes(p.status) && (isOverdue(p.dueOn, p.status, today) || p.dueOn >= start));
+/** A anterior ameaça o prazo da seguinte (ainda aberta): não terminou e está atrasada ou vence no início dela, ou depois. */
+function threatensStart(before: PlannedTask, after: PlannedTask, start: string, today: string): boolean {
+  return isOpen(after.status) && !isFinished(before) && (isOverdue(before.dueOn, before.status, today) || before.dueOn >= start);
 }
 
 const byStartThenDue = (a: ScheduledTask, b: ScheduledTask): number =>
@@ -81,19 +88,21 @@ function topologicalOrder<T extends PlannedTask>(entries: readonly ScheduledTask
 }
 
 /** As tarefas da missão no cronograma, sem as canceladas, na ordem das linhas. */
-export function scheduleTasks<T extends PlannedTask>(tasks: readonly T[], today: string): ScheduledTask<T>[] {
-  const active = tasks.filter((t) => t.status !== "cancelled");
+export function scheduleTasks<T extends PlannedTask>(tasks: readonly (T | ProposedTask)[], today: string): ScheduledTask<T>[] {
+  const active = tasks.filter((t): t is T => t.status !== "cancelled" && t.status !== "proposed");
   const activeById = new Map(active.map((t) => [t.id, t]));
   const entries = active.map((task): ScheduledTask<T> => {
     const predecessors = task.dependsOn.flatMap((id) => activeById.get(id) ?? []);
     const start = effectiveStart(task, predecessors);
+    const threatenedBy = predecessors.filter((p) => threatensStart(p, task, start, today)).map((p) => p.id);
     return {
       task,
       start,
-      waitingOn: task.status === "todo" ? predecessors.filter((p) => isOpen(p.status)).map((p) => p.id) : [],
+      waitingOn: task.status === "todo" ? predecessors.filter((p) => !isFinished(p)).map((p) => p.id) : [],
       unlocks: active.filter((other) => other.dependsOn.includes(task.id)).map((other) => other.id),
       isOverdue: isOverdue(task.dueOn, task.status, today),
-      isAtRisk: isAtRisk(task, start, predecessors, today),
+      threatenedBy,
+      isAtRisk: threatenedBy.length > 0,
     };
   });
   const ordered = topologicalOrder(entries);

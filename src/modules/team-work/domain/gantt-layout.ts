@@ -2,7 +2,8 @@
 // recebe as linhas já ordenadas por `scheduleTasks` e a escala; não sabe de cor, texto nem situação.
 import { addDays, daysBetween, mondayOf } from "./schedule";
 
-export type GanttRow = Readonly<{ task: Readonly<{ id: string; dueOn: string; dependsOn: readonly string[] }>; start: string }>;
+/** Uma linha de `scheduleTasks`: `threatenedBy` diz quais setas são de conflito, pela mesma regra do prazo em risco. */
+export type GanttRow = Readonly<{ task: Readonly<{ id: string; dueOn: string; dependsOn: readonly string[] }>; start: string; threatenedBy: readonly string[] }>;
 
 export type GanttScale = Readonly<{
   dayWidthPx: number;
@@ -20,7 +21,7 @@ export type GanttArrow = Readonly<{
   to: string;
   /** Pontos de uma linha em cotovelos, do fim da anterior ao começo da seguinte. */
   points: (readonly [number, number])[];
-  /** A anterior vence no dia em que a seguinte começa, ou depois. */
+  /** A anterior ameaça o prazo da seguinte (`threatenedBy`). */
   isConflict: boolean;
 }>;
 
@@ -69,15 +70,13 @@ export function ganttLayout(rows: readonly GanttRow[], dates: Readonly<{ today: 
     height: scale.barHeightPx,
   }));
   const barById = new Map(bars.map((b) => [b.id, b]));
-  const rowById = new Map(rows.map((r) => [r.task.id, r]));
 
   const arrows = rows.flatMap((r) =>
     r.task.dependsOn.flatMap((fromId): GanttArrow[] => {
       const fromBar = barById.get(fromId);
       const toBar = barById.get(r.task.id);
-      const fromRow = rowById.get(fromId);
-      if (!fromBar || !toBar || !fromRow) return [];
-      return [{ from: fromId, to: r.task.id, points: arrowPoints(fromBar, toBar, scale), isConflict: fromRow.task.dueOn >= r.start }];
+      if (!fromBar || !toBar) return [];
+      return [{ from: fromId, to: r.task.id, points: arrowPoints(fromBar, toBar, scale), isConflict: r.threatenedBy.includes(fromId) }];
     }),
   );
 
