@@ -8,9 +8,9 @@ import type { WorkCall } from "../domain/work-forms";
 
 export type WorkError = "invalid" | "forbidden" | "failed";
 
-export async function runWorkCall(client: HouseClient, call: WorkCall): Promise<{ ok: true } | { ok: false; error: WorkError }> {
-  const { error } = await client.rpc(call.rpc, call.args);
-  if (!error) return { ok: true };
+export async function runWorkCall(client: HouseClient, call: WorkCall): Promise<{ ok: true; id?: string } | { ok: false; error: WorkError }> {
+  const { data, error } = await client.rpc(call.rpc, call.args);
+  if (!error) return typeof data === "string" ? { ok: true, id: data } : { ok: true };
   const code = (error as { code?: unknown }).code;
   return { ok: false, error: code === "42501" ? "forbidden" : code === "22023" ? "invalid" : "failed" };
 }
