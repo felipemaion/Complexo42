@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { decideRoute, hasCredentialQuery, HOME_PATH, isPublicPath, needsNoStore, safeNextPath, waitlistPageTarget, WAITLIST_PATH } from "./routes";
+import { BLOCKED_PATH, blockedPageTarget, decideRoute, hasCredentialQuery, HOME_PATH, isPublicPath, needsNoStore, safeNextPath, waitlistPageTarget, WAITLIST_PATH } from "./routes";
 
 describe("decideRoute (#9)", () => {
   it("sem sessão, rota protegida vai para /entrar guardando só o CAMINHO (nunca a query)", () => {
@@ -125,9 +125,26 @@ describe("waitlistPageTarget (#195): quem abre /espera já liberado vai para den
     expect(waitlistPageTarget(WAITLIST_PATH)).toBeNull();
   });
 
-  it("bloqueado ou falha na checagem: segue o destino do portão (encerra a sessão)", () => {
-    expect(waitlistPageTarget("/auth/sair?motivo=blocked")).toBe("/auth/sair?motivo=blocked");
+  it("bloqueado ou falha na checagem: segue o destino do portão (a tela do bloqueio ou o logout)", () => {
+    expect(waitlistPageTarget(BLOCKED_PATH)).toBe(BLOCKED_PATH);
     expect(waitlistPageTarget("/auth/sair?motivo=failed")).toBe("/auth/sair?motivo=failed");
+  });
+});
+
+// Bloqueado (#703): a tela do bloqueio é só de quem está bloqueado; o resto segue o portão.
+describe("blockedPageTarget", () => {
+  it("bloqueado: fica na página", () => {
+    expect(blockedPageTarget(BLOCKED_PATH)).toBeNull();
+  });
+
+  it("liberado vai para dentro; em espera, para a espera; falha, para o logout", () => {
+    expect(blockedPageTarget(null)).toBe(HOME_PATH);
+    expect(blockedPageTarget(WAITLIST_PATH)).toBe(WAITLIST_PATH);
+    expect(blockedPageTarget("/auth/sair?motivo=failed")).toBe("/auth/sair?motivo=failed");
+  });
+
+  it("exige sessão (negado por padrão): sem sessão, o proxy manda para o login", () => {
+    expect(isPublicPath(BLOCKED_PATH)).toBe(false);
   });
 });
 

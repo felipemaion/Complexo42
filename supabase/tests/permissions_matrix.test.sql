@@ -1059,7 +1059,7 @@ insert into matrix (actor, action, target, expected) values
   ('stu_ah', 'house_list', 'stu_bh', false),
   ('outsider', 'house_list', 'stu_ah', false);
 
-select plan((select count(*)::int from matrix) + 223);
+select plan((select count(*)::int from matrix) + 226);
 
 -- Nenhum id usado nos testes é nulo (#113): toda unidade e toda pessoa citada na matriz
 -- existe nas tabelas lidas como dono, e as 10 unidades da árvore foram capturadas.
@@ -2290,6 +2290,20 @@ select throws_ok(format('select public.mark_news_read(%L)', (select id from abc_
   'nem marca como lida o que não vê');
 select is((select count(*)::int from public.news_reads), 0, 'e não vê leitura de ninguém');
 reset role;
+
+-- Bloqueado que exclui a conta (#703): só a própria conta, e a lista só muda se ela está bloqueada (o caso inteiro está
+-- em blocked_delete_account.test.sql). Fora disso, negado: o anônimo não chama, e a conta ativa não mexe na lista.
+create temp table allowlist_before as
+  select count(*)::int as n, coalesce(min(email_hmac), repeat('b', 64)) as sample from public.access_allowlist;
+grant select on allowlist_before to authenticated;
+set local role anon;
+select throws_ok($$ select public.delete_own_account(repeat('a', 64)) $$, '42501', null, 'anônimo NÃO exclui conta nem mexe na lista');
+set local role authenticated;
+select pg_temp.login('outsider');
+select throws_ok(format('select public.delete_own_account(%L)', (select sample from allowlist_before)), 'PT401', null,
+  'conta ativa sem login recente NÃO exclui, e o HMAC de outra pessoa não tira ninguém da lista');
+reset role;
+select is((select count(*)::int from public.access_allowlist), (select n from allowlist_before), 'a lista de autorizados continua igual');
 
 select * from finish();
 rollback;
