@@ -215,10 +215,27 @@ export default async function TeamWorkPage({ params, searchParams }: Readonly<{ 
     <PageShell width="form">
       <h1 className="text-3xl font-bold break-words sm:text-4xl">{team.name}</h1>
       <Outcome ok={query.ok} error={query.erro} />
-      <Link href={teamTimelinePath(team.id)} className={`${textLinkClass()} self-start`}>
-        {text.timelineLink}
-      </Link>
-      {isMember && <Colleagues team={team} me={user.id} />}
+      <nav aria-label={text.sectionsLabel}>
+        <ul className="flex flex-wrap gap-x-4">
+          <li>
+            <a href="#missions" className={textLinkClass()}>
+              {text.missionsTitle}
+            </a>
+          </li>
+          {isMember && (
+            <li>
+              <a href="#colleagues" className={textLinkClass()}>
+                {text.peopleNav}
+              </a>
+            </li>
+          )}
+          <li>
+            <Link href={teamTimelinePath(team.id)} className={textLinkClass()}>
+              {text.timelineLink}
+            </Link>
+          </li>
+        </ul>
+      </nav>
       {unassigned.length > 0 && (
         <section aria-labelledby="unassigned" className={cardClass()} data-testid="unassigned">
           <h2 id="unassigned" className="text-xl font-bold">
@@ -266,6 +283,7 @@ export default async function TeamWorkPage({ params, searchParams }: Readonly<{ 
           </form>
         </details>
       )}
+      {isMember && <Colleagues team={team} me={user.id} />}
       <Link href={TASKS_PATH} className={`${textLinkClass()} self-center`}>
         {text.title}
       </Link>

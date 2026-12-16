@@ -518,6 +518,48 @@ test("a aba Tarefas: quem coordena vê \"Que eu coordeno\" sem ser membro; o mem
   await expect(outsider.getByText(name)).toHaveCount(0);
 });
 
+test("a lista de equipes é compacta e tem busca; na equipe, as missões vêm primeiro (#675)", async ({ browser }) => {
+  test.setTimeout(240_000);
+  const stamp = Date.now();
+  const root = await createPerson("lista.raiz");
+  await makeManager(root.id, "br");
+  const ana = await createPerson("lista.ana", PARENT_PATH);
+  const team = async (name: string) => (await (await rpcAs(root, "create_team", { p_parent: await unitId(PARENT_PATH), p_name: name })).json()) as string;
+  const praca = await team(`Praça ${stamp}`);
+  await team(`Feira ${stamp}`);
+  expect((await rpcAs(root, "add_team_members", { p_team: praca, p_profiles: [ana.id] })).ok).toBe(true);
+  expect((await rpcAs(root, "create_team_mission", { p_team: praca, p_title: "Limpeza", p_description: null, p_owner: ana.id, p_due: "2027-07-10" })).ok).toBe(true);
+
+  const manager = await session(browser, root);
+  await manager.goto("/coordenacao/equipes");
+  const rows = manager.getByTestId("team-item");
+  await expect(manager.getByTestId("new-team").getByLabel(/^Nome da equipe/)).toBeHidden();
+  // Sem acento e sem caixa, sem JavaScript.
+  await manager.getByLabel("Buscar equipe (nome ou unidade)").fill(`PRACA ${stamp}`);
+  await manager.getByRole("button", { name: "Buscar" }).click();
+  await expect(rows).toHaveCount(1);
+  await expect(rows).toContainText("Missões abertas: 1");
+  await expect(manager.getByText("Equipes encontradas: 1")).toBeVisible();
+  await expectAccessible(manager, "lista de equipes");
+  await manager.getByLabel("Buscar equipe (nome ou unidade)").fill("zzzz");
+  await manager.getByRole("button", { name: "Buscar" }).click();
+  await expect(manager.getByText("Nenhuma equipe encontrada.")).toBeVisible();
+  await manager.getByRole("link", { name: "Limpar busca" }).click();
+  await expect(rows.filter({ hasText: `Feira ${stamp}` })).toHaveCount(1);
+  await expectAccessible(manager, "lista completa de equipes");
+  await rows.filter({ hasText: `Praça ${stamp}` }).getByRole("link", { name: `Missões e tarefas: Praça ${stamp}` }).click();
+  await expect(manager).toHaveURL(new RegExp(`/tarefas/equipes/${praca}$`));
+
+  const member = await session(browser, ana);
+  await member.goto(`/tarefas/equipes/${praca}`);
+  const headings = await member.locator("main h2").allTextContents();
+  expect(headings.indexOf("Missões")).toBeGreaterThanOrEqual(0);
+  expect(headings.indexOf("Missões")).toBeLessThan(headings.indexOf("Colegas da equipe"));
+  const sections = member.getByRole("navigation", { name: "Nesta equipe" });
+  await expect(sections.getByRole("link")).toHaveText(["Missões", "Pessoas", "Linha do tempo"]);
+  await expectAccessible(member, "lista: equipe por dentro");
+});
+
 async function missionId(teamId: string): Promise<string> {
   const [row] = await (await admin(`/rest/v1/team_missions?unit_id=eq.${teamId}&select=id`)).json();
   return row.id;
