@@ -17,6 +17,8 @@ export type PlannedTask = Readonly<{
   createdOn: string;
   /** As tarefas anteriores: esta só começa quando elas terminarem. */
   dependsOn: readonly string[];
+  /** "Requer aprovação da entrega": as seguintes esperam a aprovação, não só a entrega (P1). */
+  requiresApproval: boolean;
 }>;
 
 export type ProposedTask = Readonly<Omit<PlannedTask, "status" | "dueOn"> & { status: "proposed"; dueOn: string | null }>;
@@ -34,9 +36,8 @@ export type ScheduledTask<T extends PlannedTask = PlannedTask> = Readonly<{
   isAtRisk: boolean;
 }>;
 
-/** P1 (ADR 0024): a anterior "terminou" quando foi entregue ou aprovada. Espelha `app.team_task_is_finished`. */
-const FINISHED_STATUSES: readonly TaskStatus[] = ["delivered", "approved"];
-const isFinished = (task: PlannedTask): boolean => FINISHED_STATUSES.includes(task.status);
+/** P1 (ADR 0024): a entrega basta; com "Requer aprovação da entrega", só a aprovação. Espelha `app.team_task_is_finished`. */
+const isFinished = (task: PlannedTask): boolean => task.status === "approved" || (task.status === "delivered" && !task.requiresApproval);
 const MS_PER_DAY = 86_400_000;
 
 const toUtc = (date: string): number => Date.parse(`${date}T00:00:00Z`);
