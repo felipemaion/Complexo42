@@ -151,7 +151,7 @@ Nacional, 20 de SP, 10 por casa e 1 por 100 perfis só para uma pessoa, com a re
 então cada uma fica muito maior que uma equipe real (~16,7 mil membros com 50 mil). `points_ledger`, entregas e missões
 individuais ainda não têm tabela (#30, #32): entram quando existirem. A mesma `--seed` gera as mesmas pessoas; rodar de novo ignora o que já existe; `--clean` apaga só
 as contas `vol-*` e o trabalho das equipes do volume (para a trilha só-inserção das missões, desliga e religa o gatilho na
-mesma transação; só o dono da tabela faz isso, e o script só roda no local). Precisa do `npm run setup`; usa o `psql` do host ou, na falta dele, o do contêiner do banco.
+mesma transação; só o dono da tabela faz isso, e o script só roda no local). Precisa do `npm run setup`; usa o `psql` do host ou, na falta dele, o do contêiner do banco (que entra como `postgres`: da URL de `--db` vale só o nome do banco).
 
 O `db:seed-profiles` (~50 perfis, #8) também roda no CI, com o comando do `package.json` (`e2e/seed-profiles-live.spec.ts`).
 
