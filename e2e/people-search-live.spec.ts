@@ -200,7 +200,9 @@ test("com JavaScript: o termo não vai para a URL, a próxima página vai por PO
   await expect(page.getByLabel("Nome ou e-mail", { exact: true })).toBeVisible();
   await expect(page.getByRole("combobox", { name: "Buscar habilidade" })).toBeHidden();
   await expect(page.getByLabel(/^UF/)).toBeHidden();
-  await expect(page.getByRole("button", { name: "Buscar pessoas" })).toBeInViewport({ ratio: 1 });
+  // O formulário fechado fica curto (com tudo aberto passava de 2.000 px).
+  const form = await page.locator("form").filter({ has: page.getByRole("button", { name: "Buscar pessoas" }) }).boundingBox();
+  expect(form?.height).toBeLessThan(500);
   await page.getByText("Mais filtros").click();
   await expect(page.getByRole("combobox", { name: "Buscar habilidade" })).toBeVisible();
   await page.goto("/coordenacao/pessoas?uf=SP");
