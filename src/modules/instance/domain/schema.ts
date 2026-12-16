@@ -1059,7 +1059,7 @@ export const instanceConfigSchema = z.strictObject({
     onlyMine: text,
     showAll: text,
     requiresApprovalLabel: text, requiresApprovalHint: text, requiresApprovalMark: text, waitingOn: text, atRisk: text, atRiskDetail: text,
-    dependenciesTitle: text, predecessorsTitle: text, noPredecessors: text, linkLabel: text, link: text, unlink: text, approvalOn: text, approvalOff: text,
+    dependenciesTitle: text, predecessorsTitle: text, noPredecessors: text, linkLabel: text, linkChoose: text, link: text, unlink: text, approvalOn: text, approvalOff: text,
     columnEmpty: text,
     backToTeam: text,
     colleaguesTitle: text,

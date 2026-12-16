@@ -67,7 +67,7 @@ export function DependencyPanel({ task, tasks, controls, back }: Readonly<{ task
             <Field label={text.linkLabel}>
               <select name="anterior" required defaultValue="" className={inputClass}>
                 <option value="" disabled>
-                  {text.choose}
+                  {text.linkChoose}
                 </option>
                 {linkOptions.map((option) => (
                   <option key={option.id} value={option.id}>

@@ -5,6 +5,7 @@ import { z } from "zod";
 import type { HouseClient } from "@/modules/houses";
 import type { TaskView } from "../domain/my-tasks";
 import type { WorkCall } from "../domain/work-forms";
+import { dayBr } from "../domain/my-tasks";
 import { refusalFor, type WorkError } from "../domain/refusal";
 
 export async function runWorkCall(client: HouseClient, call: WorkCall): Promise<{ ok: true; id?: string } | { ok: false; error: WorkError }> {
@@ -93,7 +94,7 @@ export async function readTeamWork(client: HouseClient, teamId: string, userId: 
   const list = items.data.map((t): TeamTask => ({
     id: t.id, missionId: t.mission_id, title: t.title, description: t.description, status: t.status,
     assigneeId: t.assignee_id, assignedBy: t.assigned_by, createdBy: t.created_by, dueOn: t.due_on,
-    startsOn: t.starts_on, requiresApproval: t.requires_approval, createdOn: t.created_at.slice(0, 10),
+    startsOn: t.starts_on, requiresApproval: t.requires_approval, createdOn: dayBr(t.created_at),
     dependsOn: edges.data.filter((e) => e.task_id === t.id).map((e) => e.depends_on),
   }));
   return {

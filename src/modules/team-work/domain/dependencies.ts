@@ -7,9 +7,25 @@ export type DependencyControls = { linkOptions: LinkableTask[]; unlinkable: Link
 
 /** No máximo 10 anteriores por tarefa, como no banco. */
 export const MAX_PREDECESSORS = 10;
-const NOT_PREDECESSOR: readonly TaskStatus[] = ["cancelled"];
+/** A proposta (#717) não tem prazo e fica fora das ligações, como no banco. */
+const NOT_PREDECESSOR: readonly string[] = ["cancelled", "proposed"];
 const BEFORE_DELIVERY: readonly TaskStatus[] = ["todo", "doing"];
 const none: DependencyControls = { linkOptions: [], unlinkable: [], canToggleApproval: false };
+
+/** As tarefas que esperam `id`, direta ou indiretamente: ligá-las como anteriores fecharia um ciclo. */
+function waitingOnIt(id: string, tasks: readonly LinkableTask[]): Set<string> {
+  const found = new Set<string>();
+  const queue = [id];
+  for (let current = queue.pop(); current !== undefined; current = queue.pop()) {
+    for (const t of tasks) {
+      if (t.dependsOn.includes(current) && !found.has(t.id)) {
+        found.add(t.id);
+        queue.push(t.id);
+      }
+    }
+  }
+  return found;
+}
 
 /** O que esta pessoa pode fazer com as dependências de `task`: quem muda o prazo (o mesmo `can_adjust_task`) nas duas pontas. */
 export function dependencyControls(task: LinkableTask, missionTasks: readonly LinkableTask[], me: string, canRun: boolean, missionOpen: boolean): DependencyControls {
@@ -18,7 +34,7 @@ export function dependencyControls(task: LinkableTask, missionTasks: readonly Li
   const others = missionTasks.filter((t) => t.id !== task.id && canAdjust(t));
   const room = task.status === "todo" && task.dependsOn.length < MAX_PREDECESSORS;
   return {
-    linkOptions: room ? others.filter((t) => !NOT_PREDECESSOR.includes(t.status) && !task.dependsOn.includes(t.id)) : [],
+    linkOptions: room ? others.filter((t) => !NOT_PREDECESSOR.includes(t.status) && !task.dependsOn.includes(t.id) && !waitingOnIt(task.id, missionTasks).has(t.id)) : [],
     unlinkable: others.filter((t) => task.dependsOn.includes(t.id)),
     canToggleApproval: BEFORE_DELIVERY.includes(task.status),
   };

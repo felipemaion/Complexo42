@@ -1564,6 +1564,7 @@ export const instance = parseInstanceConfig({
     predecessorsTitle: "Esta tarefa espera",
     noPredecessors: "Não espera nenhuma tarefa.",
     linkLabel: "Passar a esperar",
+    linkChoose: "Escolha a tarefa anterior",
     link: "Ligar",
     unlink: "Deixar de esperar",
     approvalOn: "Exigir aprovação da entrega",
