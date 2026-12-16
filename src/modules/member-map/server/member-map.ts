@@ -14,6 +14,7 @@ const bandRows = z.array(z.object({ area_code: z.number().int(), band: z.string(
 const nameRows = z.array(z.object({ code: z.number().int(), name: z.string() }));
 
 export async function readMemberMap(client: HouseClient, map: MapKind, unitId?: string): Promise<MapResult> {
+  if (unitId !== undefined && !z.guid().safeParse(unitId).success) return { ok: false, error: "failed" };
   const names = map === "rmsp"
     ? client.from("municipalities").select("code, name").eq("metro_region", "rmsp")
     : client.from("districts").select("code, name").eq("municipality_code", "3550308");

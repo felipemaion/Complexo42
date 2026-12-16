@@ -13,6 +13,7 @@ export const SCOPED_PATHS: ReadonlyMap<string, ReadonlySet<CoordinationScope["ki
   [`${BASE}equipes`, new Set([...MANAGED, "monitoring"])],
   [`${BASE}mapa`, new Set([...MANAGED, "monitoring"])],
   [`${BASE}espera`, new Set(MANAGED)],
+  [`${BASE}pessoas`, new Set([...MANAGED, "house"])],
   [`${BASE}novidades`, new Set([...MANAGED, "house"])],
 ]);
 
@@ -27,7 +28,7 @@ export function scopeHrefFromParam(value: string | null | undefined): string | n
 }
 
 /** `path` com os demais parâmetros e, se a tela recorta e o valor tem formato de tela, o escopo por último. */
-export function scopedHref(path: string, value: string | null, params: Readonly<Record<string, string>> = {}): string {
+export function scopedHref(path: string, value: string | null, params: Readonly<Record<string, string>> | string = {}): string {
   const query = new URLSearchParams(params).toString();
   // A barra fica legível no endereço; `scopeHrefFromParam` já recusou o que mudaria a consulta.
   const scope = SCOPED_PATHS.has(path) && scopeHrefFromParam(value) ? `${SCOPE_PARAM}=${encodeURI(value!)}` : "";

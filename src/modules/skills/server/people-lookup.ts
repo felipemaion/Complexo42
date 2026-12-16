@@ -25,6 +25,8 @@ const input = z.strictObject({
   unit: z.guid().optional(),
   noTeam: z.boolean().optional(),
   cohortIds: z.array(z.guid()).optional(),
+  scope: z.guid().optional(),
+  house: z.string().optional(),
   limit: z.number().int().min(1).max(maxSearchPageSize).optional(),
   page: z.number().int().min(1).optional(),
 });
@@ -79,6 +81,8 @@ export async function searchPeopleByName(client: HouseClient, raw: unknown, decr
     p_unit: filters.unit ?? null,
     p_no_team: filters.noTeam ?? false,
     p_cohort: filters.cohortIds ?? null,
+    ...(filters.scope && { p_scope: filters.scope }),
+    ...(filters.house && { p_house: filters.house }),
   });
   if (error) return { ok: false, error: errorOf(error) };
   const list = candidates.safeParse(data ?? []);

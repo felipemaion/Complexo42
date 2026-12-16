@@ -326,6 +326,7 @@ export const instance = parseInstanceConfig({
     bandColumn: "Pessoas",
     noBand: "sem dado",
     source: "Fonte dos mapas: IBGE, Malhas Territoriais (municípios) e Censo 2022 (distritos).",
+    notCovered: "O mapa por enquanto cobre só a região metropolitana de São Paulo, então não há o que mostrar para esta coordenação.",
     failed: "Não foi possível carregar o mapa agora. Tente de novo em alguns minutos.",
   },
   // Histórico de equipes (#69): só para a coordenação; fora do escopo, "outra equipe".
