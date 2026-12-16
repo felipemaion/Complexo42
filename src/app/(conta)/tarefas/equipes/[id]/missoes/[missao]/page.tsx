@@ -10,6 +10,7 @@ import { requireUserClient } from "@/server/auth/session";
 import { decryptField } from "@/server/crypto";
 import { buttonClass, cardClass, noticeClass, PageShell, textLinkClass } from "@/modules/ui";
 import { DependencyMarks } from "../../../../dependency-parts";
+import { MissionTabs } from "../../../../schedule-parts";
 import { ActionButton, dateBr, Outcome, OverdueMark } from "../../../../forms";
 
 export const metadata: Metadata = { title: instance.teamWork.boardTitle };
@@ -41,6 +42,7 @@ export default async function MissionBoardPage({ params, searchParams }: Props) 
       <p className="text-base break-words text-ink-muted">
         {team.name} · {text.missionStatus[mission.status]} · {text.dueOn.replace("{date}", dateBr(mission.dueOn))}
       </p>
+      <MissionTabs teamId={team.id} missionId={mission.id} current="board" />
       <Outcome ok={query.ok} error={query.erro} />
       <Link href={onlyMine ? path : `${path}?minhas=1`} className={`${buttonClass("secondary", "md")} self-start`}>
         {onlyMine ? text.showAll : text.onlyMine}
