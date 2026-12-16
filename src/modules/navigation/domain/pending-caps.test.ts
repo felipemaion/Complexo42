@@ -12,7 +12,10 @@ const sql = readdirSync(dir).filter((file) => file.endsWith(".sql")).sort().map(
 function sqlLimit(name: string): number {
   const definition = new RegExp(`create (?:or replace )?function public\\.${name}\\([\\s\\S]*?\\$\\$([\\s\\S]*?)\\$\\$`, "g");
   const body = sql.flatMap((file) => [...file.matchAll(definition)].map((match) => match[1] ?? "")).at(-1);
-  return Number(/\blimit (\d+)/.exec(body ?? "")?.[1]);
+  // Função sumida ou renomeada não pode passar por "sem limite".
+  if (body === undefined) throw new Error(`função ${name} não encontrada nas migrations`);
+  // O último `limit` é o da lista; um anterior seria de subconsulta.
+  return Number([...body.matchAll(/\blimit (\d+)/g)].at(-1)?.[1]);
 }
 
 const commands = ["waitlist", "messageReports", "missions", "academy", "teams", "skillsQueue"] as const;

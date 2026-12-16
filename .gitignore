@@ -22,3 +22,6 @@ next-env.d.ts
 
 # Worktrees de agentes (locais)
 .claude/worktrees/
+
+# Estado local de ferramentas de agentes
+.claude-flow/
