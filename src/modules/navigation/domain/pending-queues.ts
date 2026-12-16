@@ -1,5 +1,6 @@
 // "Para fazer agora" (#678): que cartões a tela mostra a partir das contagens do banco. Quem pode decidir cada fila é do
 // banco (`coordination_pending`); aqui só se arruma a ordem e o destino, e a tela sem o comando da fila não a mostra.
+import { openSuggestionsLimit } from "@/modules/skills/domain/limits";
 import type { CoordinationCommand } from "./coordination-screens";
 
 export const pendingQueueKeys = ["waitlist", "reports", "deliveries", "academy", "swaps", "skills"] as const;
@@ -7,13 +8,14 @@ export type PendingQueue = (typeof pendingQueueKeys)[number];
 /** `cap`: a fila lista no máximo isso, e há mais do que isso esperando; null quando mostra tudo. */
 export type PendingCard = { queue: PendingQueue; total: number; cap: number | null; href: string };
 
+// `cap` é o limite da lista de cada fila; `pending-caps.test.ts` falha se divergirem.
 const QUEUES: Readonly<Record<PendingQueue, { command: CoordinationCommand; href: string; cap?: number }>> = {
   waitlist: { command: "waitlist", href: "/coordenacao/espera" },
   reports: { command: "messageReports", href: "/coordenacao/denuncias", cap: 200 },
   deliveries: { command: "missions", href: "/coordenacao/missoes?aprovar=1" },
   academy: { command: "academy", href: "/coordenacao/participacao", cap: 300 },
   swaps: { command: "teams", href: "/coordenacao/equipes" },
-  skills: { command: "skillsQueue", href: "/coordenacao/habilidades", cap: 200 },
+  skills: { command: "skillsQueue", href: "/coordenacao/habilidades", cap: openSuggestionsLimit },
 };
 
 /** Os cartões da tela com esses comandos; null quando ela não tem fila nenhuma (a seção nem aparece). */

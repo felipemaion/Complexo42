@@ -5,6 +5,7 @@
 import "server-only";
 import { z } from "zod";
 import type { HouseClient } from "@/modules/houses";
+import { openSuggestionsLimit } from "../domain/limits";
 import { maxSkillsPerPerson, parseSkillName, skillNameLimits } from "../domain/skill-name";
 import { withDbDigest } from "@/server/db-error";
 import { lookupOwn } from "@/lib/lookup-own";
@@ -109,7 +110,7 @@ const queueRow = z.object({ id: z.string(), name: z.string(), created_at: z.stri
 
 /** A fila da coordenação nacional: nome e data, sem quem sugeriu (não é preciso para decidir). */
 export async function listOpenSuggestions(client: HouseClient): Promise<QueueSuggestionView[]> {
-  const { data, error } = await client.from("skill_suggestions").select("id,name,created_at").eq("status", "open").order("created_at", { ascending: true }).limit(200);
+  const { data, error } = await client.from("skill_suggestions").select("id,name,created_at").eq("status", "open").order("created_at", { ascending: true }).limit(openSuggestionsLimit);
   if (error) throw readError("suggestions", error);
   return z
     .array(queueRow)
