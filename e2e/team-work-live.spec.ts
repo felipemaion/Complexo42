@@ -588,6 +588,9 @@ test("cronograma (ADR 0024): Gantt com barras que são links no desktop e agenda
   const lead = await session(browser, ana);
   await lead.setViewportSize({ width: 1440, height: 900 });
   await lead.goto(`/tarefas/equipes/${teamId}`);
+  // Fatia 7: cada missão mostra o resumo na tela da equipe.
+  await expect(mission(lead, "Reunião de moradores").getByTestId("mission-summary")).toContainText("1 de 5 aprovadas");
+  await expect(mission(lead, "Reunião de moradores").getByTestId("mission-summary")).toContainText("Atrasadas: 1 · Esperando outra: 1");
   const adjust = byTitle(lead, "team-task", "Fazer a ata").getByTestId("adjust-task");
   await adjust.locator("summary").click();
   await adjust.getByLabel("Começa em (opcional)").fill(day(8));

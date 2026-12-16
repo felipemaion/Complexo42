@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { instance } from "@config/instance";
 import { sessionHouseClient } from "@/modules/houses";
 import { CONTACT_VISIBILITY_PATH } from "@/modules/profiles";
-import { colleagues, dependencyControls, dueAfterMission, missionOwners, myActions, ownerName, readTeamWork, scheduleTasks, teamActions, todayBr, toRedistribute, type Mission, type Person, type ScheduledTask, type TeamTask, type TeamWork } from "@/modules/team-work";
+import { colleagues, dependencyControls, dueAfterMission, missionOwners, missionSummary, myActions, ownerName, readTeamWork, scheduleTasks, teamActions, todayBr, toRedistribute, type Mission, type Person, type ScheduledTask, type TeamTask, type TeamWork } from "@/modules/team-work";
 import { readManagedTeams } from "@/modules/teams";
 import { missionBoardPath, personPath, taskAnchor, TASKS_PATH, teamActivitiesPath, teamTimelinePath } from "@/server/auth/routes";
 import { requireUserClient } from "@/server/auth/session";
@@ -13,6 +13,7 @@ import { buttonClass, cardClass, noticeClass, PageShell, textLinkClass } from "@
 import { workAction } from "../../actions";
 import { KeptForm, KeptSubmit } from "../../kept-form";
 import { DependencyMarks, DependencyPanel, RequiresApprovalField } from "../../dependency-parts";
+import { MissionSummaryLine } from "../../schedule-parts";
 import { ActionButton, dateBr, Field, Hidden, inputClass, OwnActions, Outcome, OverdueMark } from "../../forms";
 
 export const metadata: Metadata = { title: instance.teamWork.title };
@@ -192,7 +193,8 @@ function MissionCard({ mission, team, me, openTask }: Readonly<{ mission: Missio
   const isMember = team.people.some((p) => p.id === me && p.isMember);
   const assignees = team.people.filter((p) => p.isMember && (team.canRun || p.id === me));
   const owners = missionOwners(team.people, me, team.canRun, text.meCoordinator);
-  const schedule = new Map(scheduleTasks(mission.tasks, todayBr()).map((entry) => [entry.task.id, entry]));
+  const entries = scheduleTasks(mission.tasks, todayBr());
+  const schedule = new Map(entries.map((entry) => [entry.task.id, entry]));
   return (
     <li id={`missao-${mission.id}`} className={`${cardClass()} min-w-0`} data-testid="mission">
       <h3 className="text-xl font-bold break-words">{mission.title}</h3>
@@ -200,6 +202,8 @@ function MissionCard({ mission, team, me, openTask }: Readonly<{ mission: Missio
       <p className="text-base break-words text-ink-muted">
         {text.missionStatus[mission.status]} · {text.owner.replace("{name}", () => ownerName(team.people, mission.ownerId, me, { noOne: text.noOne, unnamed: text.unnamed, you: text.ownerYou, coordination: text.ownerCoordination }))} · {text.dueOn.replace("{date}", dateBr(mission.dueOn))}
       </p>
+      {/* Fatia 7 (ADR 0024 §5): o mesmo resumo do quadro, para ver o andamento sem abrir a missão. */}
+      {entries.length > 0 && <MissionSummaryLine summary={missionSummary(entries)} />}
       <Link href={missionBoardPath(team.id, mission.id)} className={`${textLinkClass()} self-start`} aria-label={`${text.boardLink}: ${mission.title}`}>
         {text.boardLink}
       </Link>
