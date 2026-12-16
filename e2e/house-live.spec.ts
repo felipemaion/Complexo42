@@ -524,7 +524,7 @@ test("quem ainda está só no estado (sem região) escolhe a casa (ADR 0011)", a
   ]);
 });
 
-test("tirada da casa pela coordenação, a pessoa vê o motivo e não volta sozinha", async ({ page }) => {
+test("tirada da casa pela coordenação, a pessoa vê o aviso, não volta sozinha para a mesma e escolhe outra na hora (#702)", async ({ page }) => {
   const member = await createMember("x");
   await signIn(page, member.email);
   await page.goto("/casa");
@@ -539,9 +539,18 @@ test("tirada da casa pela coordenação, a pessoa vê o motivo e não volta sozi
   });
   expect(ended.ok).toBe(true);
   await page.goto("/casa");
+  await expect(page.getByTestId("house-ended-notice")).toContainText("A coordenação encerrou o seu vínculo com a casa Esparta.");
+  // A mesma casa: o banco recusa (a volta é com a coordenação).
+  await page.getByRole("button", { name: "Não aceito, prefiro escolher a casa" }).click();
+  await page.getByRole("button", { name: "[PREENCHER] Atividade exemplo 1A" }).click();
+  await page.getByRole("button", { name: "Aceitar" }).click();
+  await expect(page.getByRole("main").getByRole("alert")).toHaveText(/A coordenação encerrou o seu vínculo com esta casa/);
+  expect(await houseRows(member.id)).toEqual([]);
+  // Outra casa: na hora, mesmo com a troca fechada.
+  await page.goto("/casa");
   await page.getByRole("button", { name: "Não aceito, prefiro escolher a casa" }).click();
   await page.getByRole("button", { name: "Atenas", exact: true }).click();
   await page.getByRole("button", { name: "Aceitar" }).click();
-  await expect(page.getByRole("main").getByRole("alert")).toHaveText(/A coordenação tirou você da sua casa/);
-  expect(await houseRows(member.id)).toEqual([]);
+  await expect(page.getByRole("main").getByText("Minha casa", { exact: true }).first()).toBeVisible();
+  expect(await houseRows(member.id)).toEqual([{ join_method: "self", accepted_at: expect.any(String), consent_version: null, house_key: expect.not.stringMatching(/^esparta$/) }]);
 });

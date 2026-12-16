@@ -57,6 +57,11 @@ async function managerOf(browser: Browser, units: readonly string[], monitorOf: 
   for (const unit of units) await insert("role_assignments", { profile_id: user.id, role: "manager", unit_id: unit });
   for (const unit of monitorOf) await insert("role_assignments", { profile_id: user.id, role: "monitor", unit_id: unit });
   for (const unit of houseOf) await insert("role_assignments", { profile_id: user.id, role: "house_coordinator", unit_id: unit, house_key: "esparta" });
+  return loginAs(browser, email);
+}
+
+/** Entra como `email` pelo link mágico (gerado pela chave de serviço do stack local), numa janela nova. */
+async function loginAs(browser: Browser, email: string): Promise<Page> {
   const link = await (await admin("/auth/v1/admin/generate_link", { method: "POST", body: JSON.stringify({ type: "magiclink", email }) })).json();
   const page = await (await browser.newContext()).newPage();
   await page.goto(`/auth/confirmar?token_hash=${link.hashed_token}&type=${link.verification_type}`);
@@ -64,6 +69,9 @@ async function managerOf(browser: Browser, units: readonly string[], monitorOf: 
   await page.waitForURL((url) => !url.pathname.startsWith("/auth/"));
   return page;
 }
+
+/** O e-mail de cada membro criado por `houseMember`, para entrar como ele. */
+const memberEmails = new Map<string, string>();
 
 /** Pessoa ativa, com termo e com a casa Esparta aceita (o cadastro já a põe no estado do município, SP). */
 async function houseMember(): Promise<string> {
@@ -73,6 +81,7 @@ async function houseMember(): Promise<string> {
   await insert("profiles", { id: user.id, display_name_enc: "v1.AAAAAAAAAAAAAAAA.BBBBBBBBBBBBBBBBBBBBBB", municipality_code: SAO_PAULO, consent_version: "v1", access_status: "active", status: "active" });
   await giveHouse(admin, user.id);
   await insert("consent_acceptances", { user_id: user.id, version: "v1" });
+  memberEmails.set(user.id, email);
   return user.id;
 }
 
@@ -306,6 +315,46 @@ test.describe("coordenação por escopo com o Supabase local", () => {
     for (const outside of [`/coordenacao/casa/esparta/${region.id}`, `/coordenacao/casa/atenas/${sp}`, `/coordenacao/casa/esparta/${region.id}/membros`, "/coordenacao/estadual/sp"]) {
       expect((await page.goto(outside))?.status(), outside).toBe(404);
     }
+  });
+
+  test("coordenador de casa encerra o vínculo de um membro: confirma, avisa do papel, registra; a pessoa escolhe outra casa (#702)", async ({ browser }) => {
+    test.setTimeout(180_000);
+    const sp = await unitAt("br.sp");
+    const member = await houseMember();
+    // Com papel ativo (monitor da região): a confirmação avisa que ele perde a coordenação até ter casa.
+    await insert("role_assignments", { profile_id: member, role: "monitor", unit_id: region.id });
+    const page = await managerOf(browser, [], [], [sp]);
+    const screen = `/coordenacao/casa/esparta/${sp}/membros`;
+    await page.goto(screen);
+    const row = page.getByRole("listitem").filter({ has: page.locator(`a[href="/pessoas/${member}"]`) });
+    // O próprio vínculo não tem a ação (o banco também recusa).
+    const own = page.getByRole("listitem").filter({ hasText: "(você)" });
+    await expect(own.getByText("Encerrar vínculo")).toHaveCount(0);
+
+    await row.getByText("Encerrar vínculo").click();
+    const confirm = row.getByTestId("house-member-end");
+    await expect(confirm).toBeVisible();
+    await expect(confirm.getByTestId("house-member-end-role")).toHaveText("Esta pessoa perde a coordenação até ter casa.");
+    await expectAccessible(page, "confirmação de encerrar vínculo");
+    // Cancelar fecha sem encerrar.
+    await confirm.getByRole("button", { name: "Cancelar" }).click();
+    await expect(confirm).toBeHidden();
+    await row.getByText("Encerrar vínculo").click();
+    await confirm.getByRole("button", { name: /^Encerrar o vínculo de / }).click();
+
+    await expect(page.getByTestId("house-member-ended")).toHaveText("Vínculo encerrado. A pessoa já pode escolher outra casa.");
+    await expect(page.locator(`a[href="/pessoas/${member}"]`)).toHaveCount(0);
+    // O encerramento fica no audit_log, com quem fez, de quem e de qual casa.
+    const audit = (await (await admin(`/rest/v1/audit_log?event=eq.house_ended&target_id=eq.${member}&select=house_key,actor_id`)).json()) as { house_key: string; actor_id: string }[];
+    expect(audit).toHaveLength(1);
+    expect(audit[0]!.house_key).toBe("esparta");
+
+    // A pessoa entra e cai na escolha da casa, com o aviso de qual casa a coordenação encerrou.
+    const person = await loginAs(browser, memberEmails.get(member)!);
+    await person.goto("/inicio");
+    await expect(person).toHaveURL(/\/casa$/);
+    await expect(person.getByTestId("house-ended-notice")).toContainText("A coordenação encerrou o seu vínculo com a casa Esparta.");
+    await expectAccessible(person, "escolha da casa depois do encerramento");
   });
 
   test("gestor estadual que também é monitor: o seletor mostra as duas telas", async ({ browser, baseURL }) => {
