@@ -304,6 +304,12 @@ test("colegas: o membro vê os colegas e só o contato liberado para a equipe; m
   const list = member.getByTestId("colleagues");
   await expect(list.getByTestId("colleague")).toHaveText([/Ana Líder · líder/, /Beto Colega/]);
   await expect(list).not.toContainText("Caio Membro");
+  // A12: o link do perfil fica na mesma linha do nome.
+  const row = list.getByTestId("colleague").filter({ hasText: "Beto Colega" });
+  const nameBox = (await row.getByText("Beto Colega", { exact: true }).boundingBox())!;
+  const linkBox = (await row.getByRole("link").boundingBox())!;
+  expect(linkBox.x).toBeGreaterThan(nameBox.x + nameBox.width);
+  expect(Math.abs(linkBox.y + linkBox.height / 2 - (nameBox.y + nameBox.height / 2))).toBeLessThan(8);
   // A tela da equipe não carrega contato nenhum: só o link.
   expect(await member.content()).not.toContain(beto.email);
   await expectAccessible(member, "colegas da equipe");
