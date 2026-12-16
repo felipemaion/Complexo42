@@ -1,4 +1,4 @@
-// Os tetos dos cartões (#678) têm de ser os `limit` das filas. Turmas e denúncias limitam no banco: o teste lê a última
+// Os tetos dos cartões (#678) têm de ser os `limit` das filas. Denúncias e pedidos da formação limitam no banco: o teste lê a última
 // definição de cada função nas migrations. Habilidades limitam no app: as duas pontas usam a mesma constante.
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
