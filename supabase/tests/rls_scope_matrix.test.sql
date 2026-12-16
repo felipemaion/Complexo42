@@ -157,6 +157,11 @@ insert into public.badge_images (badge_id, image_enc) select row_id, 'v1.AAAAAAA
 insert into public.profile_badges (profile_id, badge_id, seq, reason) select person, row_id, 1, 'Motivo' from side;
 insert into public.team_missions (id, unit_id, title, owner_id, due_on) select row_id, unit, 'Missão', person, current_date from side;
 insert into public.team_tasks (mission_id, unit_id, title, assignee_id, due_on) select row_id, unit, 'Tarefa', person, current_date from side;
+-- Dependências (ADR 0024): uma anterior por missão.
+insert into public.team_tasks (mission_id, unit_id, title, assignee_id, due_on) select row_id, unit, 'Anterior', person, current_date from side;
+insert into public.team_task_dependencies (task_id, depends_on, mission_id, unit_id)
+select t.id, b.id, t.mission_id, t.unit_id from public.team_tasks as t
+join public.team_tasks as b on b.mission_id = t.mission_id and b.title = 'Anterior' where t.title = 'Tarefa';
 insert into public.team_task_events (unit_id, mission_id, event, subject_id) select unit, row_id, 'mission_created', person from side;
 -- Atividades (#527): a individual, da casa da pessoa, no estado dela, com a resposta e um evento.
 insert into public.activities (id, unit_id, house_key, assignee_id, title, due_on)
@@ -238,6 +243,8 @@ insert into declared (tbl, dentro, fora, aluno, porta_voz, lider, coordenacao, d
   -- ADR 0019 §7: vê o trabalho quem é da equipe e a coordenação acima dela.
   ('team_missions', 'unit_id = {team_a}', 'unit_id = {team_m}', 'S/', 'S/', 'S/', 'S/', 'S/', 'S/S', '/', '/', '/', 'S/', '/'),
   ('team_tasks', 'unit_id = {team_a}', 'unit_id = {team_m}', 'S/', 'S/', 'S/', 'S/', 'S/', 'S/S', '/', '/', '/', 'S/', '/'),
+  -- ADR 0024 §4: as dependências seguem a leitura do trabalho da equipe (sem a exceção do ex-responsável).
+  ('team_task_dependencies', 'unit_id = {team_a}', 'unit_id = {team_m}', 'S/', 'S/', 'S/', 'S/', 'S/', 'S/S', '/', '/', '/', 'S/', '/'),
   -- ADR 0019 §7: a trilha direta é da coordenação, do líder e de quem é ator ou alvo (aqui o aluno é o alvo).
   ('team_task_events', 'unit_id = {team_a}', 'unit_id = {team_m}', 'S/', '/', 'S/', 'S/', 'S/', 'S/S', '/', '/', '/', 'S/', '/'),
   -- MODELO_DADOS, `unit_members`, e ADR 0019: cada pessoa lê o próprio vínculo e a gestão o do escopo. Liderar não é
