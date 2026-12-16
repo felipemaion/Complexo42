@@ -13,6 +13,7 @@ import type { InstanceConfig } from "@/modules/instance";
 import { IntensityScale } from "@/modules/questionnaire/components/intensity-scale";
 import { SpiderChart } from "@/modules/questionnaire/components/spider-chart";
 import type { ChartAxis, HouseByPoles, PublicQuestionnaire } from "@/modules/questionnaire";
+import { isPlaceholder } from "../domain/placeholder";
 import { changeHouseFlow, formatProgress, initialFlow, nextFlow, type FlowContext, type FlowEvent, type FlowState } from "../domain/flow";
 import { guardAction } from "../domain/guard-action";
 import { refusalMessage } from "../domain/refusal";
@@ -40,12 +41,33 @@ const primary = `${buttonClass("primary", "lg")} sm:flex-1`;
 const secondary = `${buttonClass("secondary", "lg")} sm:flex-1`;
 const actions = "flex flex-col gap-3 sm:flex-row";
 
+type HouseChoice = { houseId: string; label: string };
+
 export function HouseFlow({ houses, questionnaire, text, change }: Readonly<Props>) {
   const router = useRouter();
   const [state, setState] = useState<FlowState>(() => (change ? changeHouseFlow(change) : initialFlow));
   const [error, setError] = useState<HouseErrorCode | null>(null);
   const [pending, startTransition] = useTransition();
-
+  // Quem recusa o termo escolhe pela atividade; casa sem atividade entregue (#292) entra pelo nome, para nunca faltar caminho.
+  const byActivity: HouseChoice[] = [];
+  const byName: HouseChoice[] = [];
+  for (const house of houses) {
+    const delivered = house.activities.filter((activity) => !isPlaceholder(activity));
+    byActivity.push(...delivered.map((label) => ({ houseId: house.id, label })));
+    if (delivered.length === 0) byName.push({ houseId: house.id, label: house.name });
+  }
+  const choiceList = (items: readonly HouseChoice[]) =>
+    items.length > 0 && (
+      <ul className="grid gap-3 sm:grid-cols-2">
+        {items.map(({ houseId, label }) => (
+          <li key={`${houseId}:${label}`}>
+            <button type="button" className={`${choice} h-full`} onClick={() => dispatch({ type: "activity_chosen", houseId })}>
+              {label}
+            </button>
+          </li>
+        ))}
+      </ul>
+    );
   const ctx = useMemo<FlowContext>(
     () => ({ questionIds: questionnaire.items.map((item) => item.id) }),
     [questionnaire],
@@ -104,22 +126,10 @@ export function HouseFlow({ houses, questionnaire, text, change }: Readonly<Prop
       body = (
         <>
           {back}
-          <h2 className="text-2xl font-bold sm:text-3xl">{text.activitiesTitle}</h2>
-          <ul className="grid gap-3 sm:grid-cols-2">
-            {houses.flatMap((house) =>
-              house.activities.map((activity) => (
-                <li key={activity}>
-                  <button
-                    type="button"
-                    className={`${choice} h-full`}
-                    onClick={() => dispatch({ type: "activity_chosen", houseId: house.id })}
-                  >
-                    {activity}
-                  </button>
-                </li>
-              )),
-            )}
-          </ul>
+          <h2 className="text-2xl font-bold sm:text-3xl">{byActivity.length > 0 ? text.activitiesTitle : text.housesTitle}</h2>
+          {choiceList(byActivity)}
+          {byActivity.length > 0 && byName.length > 0 && <p className="text-lg font-semibold">{text.orByHouse}</p>}
+          {choiceList(byName)}
         </>
       );
       break;
