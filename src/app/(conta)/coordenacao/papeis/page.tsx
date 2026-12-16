@@ -28,6 +28,8 @@ export default async function RoleGrantsPage({ searchParams }: Readonly<{ search
   if (!(await readCoordinationMenu(client, user.id)).waitlist) redirect(COORDINATION_PATH);
   const query = await searchParams;
   const [screen, houseLeaders] = await Promise.all([readRoleGrantsScreen(client, user.id), readHouseLeadersScreen(client, user.id)]);
+  const revokeLabel = (row: { name: string | null; role: keyof typeof instance.roleLabels }) =>
+    `${instance.coordination.roles.revokeButton}: ${row.name ?? instance.coordination.roles.noName}, ${instance.roleLabels[row.role]}`;
   const houseName = (key: string) => instance.houses.find((house) => house.id === key)?.name ?? key;
   const text = instance.coordination.roles;
   const revokeError = revokeErrors.find((code) => code === query.erro);
@@ -66,39 +68,70 @@ export default async function RoleGrantsPage({ searchParams }: Readonly<{ search
         {screen.roles.length === 0 ? (
           <p className="text-lg">{text.empty}</p>
         ) : (
-          <TableScroll label={text.activeTitle}>
-            <table className="w-full text-left text-lg">
-              <thead>
-                <tr>
-                  <th className="py-2 pr-4 text-base font-semibold text-ink-muted">{text.columnPerson}</th>
-                  <th className="py-2 pr-4 text-base font-semibold text-ink-muted">{text.columnRole}</th>
-                  <th className="py-2 pr-4 text-base font-semibold text-ink-muted">{text.columnUnit}</th>
-                  <th className="py-2 pr-4 text-base font-semibold text-ink-muted">{text.columnDate}</th>
-                  <th className="relative py-2 pr-4 text-base font-semibold text-ink-muted">
-                    <span className="sr-only">{text.columnActions}</span>
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {screen.roles.map((row) => (
-                  <tr key={row.id} className="border-t border-line" data-testid="role-row">
-                    <td className="py-2 pr-4">{row.name ?? text.noName}</td>
-                    <td className="py-2 pr-4">{instance.roleLabels[row.role]}</td>
-                    <td className="py-2 pr-4">{row.unitLabel}</td>
-                    <td className="py-2 pr-4">{shortDate(row.grantedAt)}</td>
-                    <td className="py-2 text-right">
-                      <form action={revokeRoleAction}>
-                        <input type="hidden" name={ROLE_REVOKE_FIELD} value={row.id} />
-                        <button type="submit" className={textLinkClass()}>
-                          {text.revokeButton}
-                        </button>
-                      </form>
-                    </td>
+          <>
+            {/* No celular, um cartão por papel, com o Retirar à vista (relatório de UX 2026-12-16, A9), como na lista de
+                líderes de casa abaixo: lista de verdade no celular e tabela do `sm` em diante, uma de cada vez. */}
+            <ul role="list" aria-labelledby="active-roles-title" className="flex flex-col rounded-card border border-line bg-surface px-4 shadow-card sm:hidden">
+              {screen.roles.map((row) => (
+                <li key={row.id} className="flex flex-col gap-1 border-t border-line py-3 text-lg first:border-t-0" data-testid="role-card">
+                  <span className="font-semibold">{row.name ?? text.noName}</span>
+                  <span>
+                    <span className="text-base text-ink-muted">{text.columnRole}: </span>
+                    {instance.roleLabels[row.role]}
+                  </span>
+                  <span>
+                    <span className="text-base text-ink-muted">{text.columnUnit}: </span>
+                    {row.unitLabel}
+                  </span>
+                  <span>
+                    <span className="text-base text-ink-muted">{text.columnDate}: </span>
+                    {shortDate(row.grantedAt)}
+                  </span>
+                  <form action={revokeRoleAction} className="pt-1">
+                    <input type="hidden" name={ROLE_REVOKE_FIELD} value={row.id} />
+                    <button type="submit" className={textLinkClass()} aria-label={revokeLabel(row)}>
+                      {text.revokeButton}
+                    </button>
+                  </form>
+                </li>
+              ))}
+            </ul>
+            <div className="hidden sm:block">
+            <TableScroll labelledBy="active-roles-title">
+              <table className="w-full text-left text-lg">
+                <thead>
+                  <tr>
+                    <th className="py-2 pr-4 text-base font-semibold text-ink-muted">{text.columnPerson}</th>
+                    <th className="py-2 pr-4 text-base font-semibold text-ink-muted">{text.columnRole}</th>
+                    <th className="py-2 pr-4 text-base font-semibold text-ink-muted">{text.columnUnit}</th>
+                    <th className="py-2 pr-4 text-base font-semibold text-ink-muted">{text.columnDate}</th>
+                    <th className="relative py-2 pr-4 text-base font-semibold text-ink-muted">
+                      <span className="sr-only">{text.columnActions}</span>
+                    </th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </TableScroll>
+                </thead>
+                <tbody>
+                  {screen.roles.map((row) => (
+                    <tr key={row.id} className="border-t border-line" data-testid="role-row">
+                      <td className="py-2 pr-4">{row.name ?? text.noName}</td>
+                      <td className="py-2 pr-4">{instance.roleLabels[row.role]}</td>
+                      <td className="py-2 pr-4">{row.unitLabel}</td>
+                      <td className="py-2 pr-4">{shortDate(row.grantedAt)}</td>
+                      <td className="py-2 text-right">
+                        <form action={revokeRoleAction}>
+                          <input type="hidden" name={ROLE_REVOKE_FIELD} value={row.id} />
+                          <button type="submit" className={textLinkClass()} aria-label={revokeLabel(row)}>
+                            {text.revokeButton}
+                          </button>
+                        </form>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </TableScroll>
+            </div>
+          </>
         )}
       </section>
       {houseLeaders.units.length > 0 && (
