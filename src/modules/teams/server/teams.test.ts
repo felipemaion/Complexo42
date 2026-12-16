@@ -41,6 +41,8 @@ function fake(tables: Record<string, Reply> = {}, rpc: Reply = {}) {
           neq: (...a) => (filters.push(["neq", ...a]), query),
           in: (...a) => (filters.push(["in", ...a]), query),
           order: (...a) => (filters.push(["order", ...a]), query),
+          // Fora do tipo enxuto: a leitura paginada pede pedaços da mesma resposta.
+          ...({ range: async (from: number, to: number) => ({ ...reply, data: Array.isArray(reply.data) ? reply.data.slice(from, to + 1) : reply.data }) } as object),
           limit: (...a) => (filters.push(["limit", ...a]), query),
           maybeSingle: async () => reply,
           // oxlint-disable-next-line unicorn/no-thenable
@@ -176,6 +178,12 @@ describe("readManagedTeams", () => {
     });
     expect(f.reads[0]).toMatchObject({ table: "role_assignments", filters: expect.arrayContaining([["eq", "profile_id", ME], ["is", "revoked_at", null]]) });
     expect(f.reads.find((r) => r.table === "units")?.filters).toEqual(expect.arrayContaining([["eq", "status", "active"]]));
+  });
+
+  it("lê todas as unidades: acima de 1000 o PostgREST cortaria sem avisar (#677)", async () => {
+    const many = Array.from({ length: 1500 }, (_, n) => ({ id: `t${n}`, name: `Equipe ${n}`, path: `br.sp.t${n}`, parent_id: PARENT, type_id: TEAM_TYPE, state_code: null }));
+    const f = fake({ role_assignments: roles, unit_types: unitTypes, units: { data: [...units.data, ...many] } });
+    expect((await readManagedTeams(f.client, ME)).teams).toHaveLength(1501);
   });
 
   it("monitor do estado não recebe o estado como pai (só o gestor cria equipe estadual, ADR 0020 §6)", async () => {

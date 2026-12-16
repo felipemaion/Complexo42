@@ -898,6 +898,31 @@ test("duas coordenações: equipes e novidades abrem no escopo de onde se veio, 
   await expect(item).toBeVisible();
 });
 
+test("lista de equipes paginada: 30 por página, a que tem entrega para aprovar na primeira, busca volta ao começo (#677)", async ({ browser, baseURL }) => {
+  test.setTimeout(240_000);
+  const stamp = Date.now();
+  const root = await createPerson("pagina.raiz");
+  await makeManager(root.id, "br.rj");
+  const parent = await unitId("br.rj");
+  for (let n = 1; n <= 32; n += 1) {
+    expect((await rpcAs(root, "create_team", { p_parent: parent, p_name: `Pag ${stamp} ${String(n).padStart(2, "0")}` })).ok).toBe(true);
+  }
+  const page = await session(browser, root);
+  await page.goto(`/coordenacao/equipes?q=${stamp}`);
+  const items = page.getByTestId("team-item");
+  await expect(items).toHaveCount(30);
+  await expect(page.getByText(`Equipes encontradas: 32`)).toBeVisible();
+  const pager = page.getByRole("navigation", { name: "Páginas de equipes" });
+  await expect(pager).toContainText("Página 1 de 2");
+  await expectAccessible(page, "paginas: equipes 1");
+  await pager.getByRole("link", { name: "Próxima" }).click();
+  await expect(page).toHaveURL(`${baseURL}/coordenacao/equipes?q=${stamp}&pagina=2`);
+  await expect(items).toHaveCount(2);
+  await expect(items.filter({ hasText: `Pag ${stamp} 32` })).toBeVisible();
+  await pager.getByRole("link", { name: "Anterior" }).click();
+  await expect(items).toHaveCount(30);
+});
+
 async function missionId(teamId: string): Promise<string> {
   const [row] = await (await admin(`/rest/v1/team_missions?unit_id=eq.${teamId}&select=id`)).json();
   return row.id;
