@@ -83,7 +83,7 @@ describe("scopeNav com ?escopo= (#661)", () => {
   });
 
   it("na tela que ainda não recorta, ou com escopo que não é da pessoa, segue como sem ele", () => {
-    for (const [path, escopo] of [["/coordenacao/mapa", "nacional"], ["/coordenacao/equipes", "estadual/rj"]] as const) {
+    for (const [path, escopo] of [["/coordenacao/pessoas", "nacional"], ["/coordenacao/equipes", "estadual/rj"]] as const) {
       const nav = scopeNav([national, house], path, escopo);
       expect(nav?.items.every((item) => item.current === null), path).toBe(true);
       expect(nav?.showingAll, path).toBe(true);
