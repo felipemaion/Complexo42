@@ -235,6 +235,8 @@ test.describe("coordenação por escopo com o Supabase local", () => {
     await expect(page).toHaveURL(`${baseURL}/coordenacao/monitoria/${region.id}`);
     await expect(heading(page)).toHaveText(`Monitoria · ${region.name}`);
     await expect(commands(page)).toHaveText(["Mapa dos membros", "Equipes, missões e tarefas", "Medalhas"]);
+    // #671: cada linha tem a seta de "abre outra tela", só visual (o nome do link não muda).
+    await expect(commands(page).locator('svg[aria-hidden="true"]')).toHaveCount(3);
     await expect(page.getByTestId("trail")).toHaveCount(0);
     await expectAccessible(page, "/coordenacao/monitoria");
     // Os atalhos abrem: o banco aceita o monitor nessas telas.
