@@ -17,7 +17,7 @@ as $$
   join public.units as u on u.id = a.unit_id
   left join public.activity_responses as r on r.activity_id = a.id and r.profile_id = m.profile_id
   where (select app.can_run_team(p_team))
-    and m.unit_id = p_team and m.left_at is null and m.profile_id <> (select auth.uid())
+    and m.unit_id = p_team and m.left_at is null and m.profile_id <> (select auth.uid()) and app.is_active_profile(m.profile_id)
     and a.status <> 'cancelled'
     and (r.profile_id is not null or (a.status = 'open' and app.activity_reaches(a.unit_id, a.house_key, a.assignee_id, m.profile_id)))
   order by coalesce(r.status, '') = 'approved', a.due_on, a.title
