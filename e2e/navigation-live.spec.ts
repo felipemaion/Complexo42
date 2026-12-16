@@ -92,6 +92,9 @@ test.describe("navegação com o Supabase local", () => {
     // A página atual fecha a trilha, em texto (revisão do #550): o leitor de tela diz onde a pessoa está.
     const trail = page.getByRole("navigation", { name: text.navTrail });
     await expect(trail.locator('[aria-current="page"]')).toHaveText("Quem vê meu contato");
+    // Alvo de toque da trilha: o mínimo da WCAG 2.2 é 24 px; ela tinha 23 (relatório de UX 2026-12-16, A10).
+    await page.setViewportSize({ width: 390, height: 844 });
+    for (const link of await trail.getByRole("link").all()) expect((await link.boundingBox())?.height).toBeGreaterThanOrEqual(24);
     await trail.getByRole("link", { name: ACCOUNT_TITLE }).click();
     await expect(page).toHaveURL(`${baseURL}/conta`);
     // Medalhas e participação ficam no Início (revisão do #557): a aba marca a área, sem trilha de primeiro nível.
