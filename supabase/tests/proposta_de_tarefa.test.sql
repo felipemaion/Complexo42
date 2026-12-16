@@ -3,7 +3,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(19);
+select plan(26);
 
 truncate public.badge_images, public.profile_badges, public.badges, public.questionnaire_data_grants, public.role_assignments, public.unit_members, public.contact_requests, public.team_swap_requests, public.house_members, public.news_reads, public.news,
   public.team_tasks, public.team_missions, public.unit_coverage, public.activity_responses, public.activities, public.units;
@@ -93,6 +93,25 @@ select pg_temp.login('m2');
 select is((select count(*)::int from public.team_tasks where id = (select id from other)), 0, 'a recusada também não aparece ao colega');
 select pg_temp.login('m1');
 select is((select status from public.team_tasks where id = (select id from other)), 'cancelled', 'o autor vê que foi recusada');
+
+-- A linha do tempo (security definer) não conta ao colega quem propôs nem quem teve a proposta recusada.
+select pg_temp.login('m2');
+select is((select count(*)::int from public.team_timeline(pg_temp.unit('eq1'), null, null, 100) as e where e.event in ('task_proposed', 'task_proposal_rejected')), 0,
+  'o colega não vê proposta nem recusa na linha do tempo');
+select is((select count(*)::int from public.team_timeline(pg_temp.unit('eq1'), null, null, 2)), 2, 'o filtro vem antes do limite: a página continua cheia');
+select pg_temp.login('m1');
+select is((select count(*)::int from public.team_timeline(pg_temp.unit('eq1'), null, null, 100) as e where e.event in ('task_proposed', 'task_proposal_rejected')), 4,
+  'o autor vê as três propostas e a recusa');
+select pg_temp.login('lead');
+select is((select count(*)::int from public.team_timeline(pg_temp.unit('eq1'), null, null, 100) as e where e.event in ('task_proposed', 'task_proposal_rejected')), 4,
+  'quem conduz vê todas');
+
+-- Teto de propostas abertas por pessoa na equipe.
+select pg_temp.login('m1');
+select lives_ok($$ select public.propose_team_task((select mission_id from board), 'Ideia ' || n, null) from generate_series(1, 4) as n $$, 'até cinco abertas');
+select throws_ok($$ select public.propose_team_task((select mission_id from board), 'Sexta ideia', null) $$, '22023', 'limite de propostas abertas', 'a sexta é recusada');
+select pg_temp.login('m2');
+select lives_ok($$ select public.propose_team_task((select mission_id from board), 'De outro membro', null) $$, 'o teto é por pessoa');
 
 select pg_temp.login('lead');
 select lives_ok($$ select public.cancel_team_mission((select mission_id from board)) $$, 'cancelar a missão');
