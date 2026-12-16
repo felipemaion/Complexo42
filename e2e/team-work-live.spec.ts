@@ -156,8 +156,9 @@ test("a líder distribui, o membro entrega, a líder aprova; a recusa volta para
   // #666: o formulário de missão fica recolhido atrás do botão.
   await expect(create.getByLabel(/^Título/)).toBeHidden();
   await create.locator("summary").click();
-  // Envio recusado (sem responsável): o formulário volta aberto, com o aviso.
-  await create.getByLabel(/^Título/).fill("Sem responsável");
+  // Envio recusado (título só com espaços): o formulário volta aberto, com o aviso.
+  await create.getByLabel("Responsável pela missão").selectOption(ana.id);
+  await create.getByLabel(/^Título/).fill("   ");
   await create.getByLabel("Prazo", { exact: true }).fill("2027-01-10");
   await create.getByRole("button", { name: "Salvar missão" }).click();
   await expect(lead.getByText("Não deu para fazer: confira os dados")).toBeVisible();
@@ -630,15 +631,18 @@ test("tela da equipe: o botão aberto diz Fechar, o envio recusado guarda o digi
   expect((await rpcAs(root, "add_team_members", { p_team: teamId, p_profiles: [ana.id] })).ok).toBe(true);
   await manager.reload();
   await newMission.locator("summary").click();
-  await newMission.getByLabel(/^Título/).fill("Pintar a quadra");
+  await newMission.getByLabel(/^Título/).fill("   ");
   await newMission.getByLabel("Descrição (opcional)").fill("Levar tinta e rolo.");
   await newMission.getByLabel("Prazo", { exact: true }).fill("2027-01-10");
   await newMission.getByRole("button", { name: "Salvar missão" }).click();
   await expect(newMission.getByRole("alert")).toContainText("Não deu para fazer");
-  await expect(newMission.getByLabel(/^Título/)).toHaveValue("Pintar a quadra");
+  await expect(newMission.getByLabel(/^Título/)).toHaveValue("   ");
   await expect(newMission.getByLabel("Descrição (opcional)")).toHaveValue("Levar tinta e rolo.");
   await expect(newMission.getByLabel("Prazo", { exact: true })).toHaveValue("2027-01-10");
+  // Sem responsável o navegador nem envia (#684).
+  await expect(newMission.getByLabel("Responsável pela missão")).toHaveAttribute("required", "");
   await newMission.getByLabel("Responsável pela missão").selectOption(ana.id);
+  await newMission.getByLabel(/^Título/).fill("Pintar a quadra");
   await newMission.getByRole("button", { name: "Salvar missão" }).click();
   await expect(manager.getByText("Missão criada.")).toBeVisible();
   await expect(manager.getByText("Não deu para fazer")).toHaveCount(0);
@@ -648,12 +652,14 @@ test("tela da equipe: o botão aberto diz Fechar, o envio recusado guarda o digi
   await expect(toggle).toHaveAccessibleName("Fechar Nova tarefa em Pintar a quadra");
   await expect(toggle).toHaveText(/× Fechar/, { useInnerText: true });
   const form = card.getByTestId("new-task");
-  await form.getByLabel(/^Título/).fill("Comprar tinta");
+  await expect(form.getByLabel("Quem fica responsável")).toHaveAttribute("required", "");
+  await form.getByLabel("Quem fica responsável").selectOption(ana.id);
+  await form.getByLabel(/^Título/).fill("   ");
   await form.getByLabel("Prazo", { exact: true }).fill("2027-01-05");
   await form.getByRole("button", { name: "Criar tarefa" }).click();
   await expect(form.getByRole("alert")).toContainText("Não deu para fazer");
-  await expect(form.getByLabel(/^Título/)).toHaveValue("Comprar tinta");
-  await form.getByLabel("Quem fica responsável").selectOption(ana.id);
+  await expect(form.getByLabel(/^Título/)).toHaveValue("   ");
+  await form.getByLabel(/^Título/).fill("Comprar tinta");
   await form.getByRole("button", { name: "Criar tarefa" }).click();
   await expect(manager.getByText("Tarefa criada.")).toBeVisible();
   await expect(manager.getByText("Não deu para fazer")).toHaveCount(0);
@@ -668,6 +674,92 @@ test("tela da equipe: o botão aberto diz Fechar, o envio recusado guarda o digi
   await toggle.click();
   await expect(form).toContainText(empty);
   await expect(form.getByLabel("Quem fica responsável")).toHaveCount(0);
+});
+
+/** Uma missão aberta numa equipe com a pessoa como membro e líder. */
+async function teamWithMission(tag: string): Promise<{ ana: Person; teamId: string }> {
+  const root = await createPerson(`${tag}.raiz`);
+  await makeManager(root.id, "br");
+  const ana = await createPerson(`${tag}.ana`, PARENT_PATH);
+  const teamId = (await (await rpcAs(root, "create_team", { p_parent: await unitId(PARENT_PATH), p_name: `Equipe ${tag} ${Date.now()}` })).json()) as string;
+  expect((await rpcAs(root, "add_team_members", { p_team: teamId, p_profiles: [ana.id] })).ok).toBe(true);
+  expect((await rpcAs(root, "set_team_lead", { p_team: teamId, p_profile: ana.id })).ok).toBe(true);
+  expect((await rpcAs(ana, "create_team_mission", { p_team: teamId, p_title: "Mural", p_description: null, p_owner: ana.id, p_due: "2027-09-10" })).ok).toBe(true);
+  return { ana, teamId };
+}
+
+test("Tarefa para mim: a recusa guarda o digitado, a falha de rede também, e dois toques criam uma tarefa só (#684)", async ({ browser }) => {
+  test.setTimeout(240_000);
+  const { ana } = await teamWithMission("paramim");
+  const page = await session(browser, ana);
+  await page.goto("/tarefas");
+  const form = page.getByTestId("task-for-me");
+  await form.locator("summary").click();
+  const title = form.getByLabel(/^Título/);
+  const save = form.locator('button[type="submit"]');
+  await title.fill("   ");
+  await form.getByLabel("Prazo", { exact: true }).fill("2027-09-01");
+  await save.click();
+  await expect(form.getByRole("alert")).toContainText("Não deu para fazer");
+  await expect(title).toHaveValue("   ");
+  await expect(form.getByLabel("Prazo", { exact: true })).toHaveValue("2027-09-01");
+
+  // Sem rede: avisa e não perde nada.
+  await title.fill("Separar os pincéis");
+  await page.route("**/tarefas", (route) => (route.request().method() === "POST" ? route.abort() : route.continue()));
+  await save.click();
+  await expect(form.getByRole("alert")).toContainText("Não deu para fazer");
+  await expect(title).toHaveValue("Separar os pincéis");
+  await page.unroute("**/tarefas");
+
+  // Conexão lenta: o botão trava, e insistir não cria a segunda tarefa.
+  let posts = 0;
+  await page.route("**/tarefas", async (route) => {
+    if (route.request().method() === "POST") {
+      posts += 1;
+      await new Promise((resolve) => setTimeout(resolve, 1500));
+    }
+    await route.continue();
+  });
+  await save.click();
+  await expect(save).toBeDisabled();
+  await save.click({ force: true });
+  await expect(page.getByText("Tarefa criada.")).toBeVisible();
+  expect(posts).toBe(1);
+  await expect(mine(page, "Separar os pincéis")).toHaveCount(1);
+  await expect(title).toHaveValue("");
+});
+
+test("sem JavaScript: a recusa volta com o aviso e o formulário aberto, e o envio certo cria a tarefa (#684)", async ({ browser }) => {
+  test.setTimeout(240_000);
+  const { ana, teamId } = await teamWithMission("semjs");
+  const signedIn = await session(browser, ana);
+  const context = await browser.newContext({ javaScriptEnabled: false, storageState: await signedIn.context().storageState() });
+  const page = await context.newPage();
+  await page.goto(`/tarefas/equipes/${teamId}`);
+  const form = mission(page, "Mural").getByTestId("new-task");
+  await form.locator("summary").click();
+  await form.getByLabel("Quem fica responsável").selectOption(ana.id);
+  await form.getByLabel(/^Título/).fill("   ");
+  await form.getByLabel("Prazo", { exact: true }).fill("2027-09-01");
+  await form.getByRole("button", { name: "Criar tarefa" }).click();
+  await expect(page).toHaveURL(/\?erro=invalid/);
+  await expect(page.getByRole("alert").filter({ hasText: "Não deu para fazer" })).toBeVisible();
+  await form.getByLabel("Quem fica responsável").selectOption(ana.id);
+  await form.getByLabel(/^Título/).fill("Lixar o muro");
+  await form.getByLabel("Prazo", { exact: true }).fill("2027-09-01");
+  await form.getByRole("button", { name: "Criar tarefa" }).click();
+  await expect(page).toHaveURL(/\?ok=create_task/);
+  await expect(task(page, "Lixar o muro")).toHaveCount(1);
+
+  await page.goto("/tarefas");
+  const forMe = page.getByTestId("task-for-me");
+  await forMe.locator("summary").click();
+  await forMe.getByLabel(/^Título/).fill("Buscar as tintas");
+  await forMe.getByLabel("Prazo", { exact: true }).fill("2027-09-01");
+  await forMe.getByRole("button", { name: "Criar tarefa" }).click();
+  await expect(page.getByText("Tarefa criada.")).toBeVisible();
+  await expect(mine(page, "Buscar as tintas")).toHaveCount(1);
 });
 
 async function missionId(teamId: string): Promise<string> {
