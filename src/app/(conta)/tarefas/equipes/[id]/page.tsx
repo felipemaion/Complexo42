@@ -188,7 +188,27 @@ function Proposals({ mission, team }: Readonly<{ mission: Mission; team: TeamWor
   );
 }
 
-function MissionCard({ mission, team, me, openTask }: Readonly<{ mission: Mission; team: TeamWork; me: string; openTask: boolean }>) {
+function TaskList({ collapse, label, children }: Readonly<{ collapse: boolean; label: string; children: React.ReactNode }>) {
+  const list = <ul className="flex min-w-0 flex-col gap-3">{children}</ul>;
+  if (!collapse) return list;
+  return (
+    <details className="group min-w-0" data-testid="mission-tasks">
+      <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 text-lg font-semibold [&::-webkit-details-marker]:hidden">
+        <span aria-hidden="true" className="transition-transform group-open:rotate-90 motion-reduce:transition-none">
+          ▸
+        </span>
+        {label}
+      </summary>
+      <div className="pt-3">{list}</div>
+    </details>
+  );
+}
+
+// Com muitas missões, as tarefas de cada uma vêm recolhidas: à vista ficam o resumo e o link do quadro (revisão do #730).
+// O link para uma tarefa (`#tarefa-…`) abre o <details> sozinho nos navegadores atuais.
+const COLLAPSE_FROM = 3;
+
+function MissionCard({ mission, team, me, openTask, collapse }: Readonly<{ mission: Mission; team: TeamWork; me: string; openTask: boolean; collapse: boolean }>) {
   const open = mission.status === "open";
   const isMember = team.people.some((p) => p.id === me && p.isMember);
   const assignees = team.people.filter((p) => p.isMember && (team.canRun || p.id === me));
@@ -252,11 +272,11 @@ function MissionCard({ mission, team, me, openTask }: Readonly<{ mission: Missio
       {mission.tasks.length === 0 ? (
         <p className="text-base text-ink-muted">{text.tasksEmpty}</p>
       ) : (
-        <ul className="flex min-w-0 flex-col gap-3">
+        <TaskList collapse={collapse && !openTask} label={text.tasksToggle.replace("{count}", String(mission.tasks.length))}>
           {mission.tasks.map((task) => (
             <TaskCard key={task.id} task={task} mission={mission} team={team} me={me} entry={schedule.get(task.id)} />
           ))}
-        </ul>
+        </TaskList>
       )}
       {open && team.canRun && (
         <details className="min-w-0" data-testid="edit-mission">
@@ -385,7 +405,7 @@ export default async function TeamWorkPage({ params, searchParams }: Readonly<{ 
         ) : (
           <ul className="flex min-w-0 flex-col gap-4">
             {team.missions.map((mission) => (
-              <MissionCard key={mission.id} mission={mission} team={team} me={user.id} openTask={query.abrir === mission.id} />
+              <MissionCard key={mission.id} mission={mission} team={team} me={user.id} openTask={query.abrir === mission.id} collapse={team.missions.length >= COLLAPSE_FROM} />
             ))}
           </ul>
         )}
