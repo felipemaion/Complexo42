@@ -28,7 +28,8 @@ const testOnlySecrets = Object.fromEntries(
     .map((name) => [name, undefined]),
 ) as unknown as Record<string, string>;
 
-const VOLUME_SPEC = "**/seed-volume-live.spec.ts";
+// Os specs dos seeds (#8, #74) escrevem muitas contas no banco: rodam depois do resto.
+const VOLUME_SPEC = "**/seed-{volume,profiles}-live.spec.ts";
 /** Os specs que abrem ou fecham a janela de troca de casa (tests/e2e-config.test.ts confere a lista). */
 const WINDOW_SPECS = ["**/house-live.spec.ts", "**/questionnaire-coordination-live.spec.ts", "**/team-swap-live.spec.ts"];
 

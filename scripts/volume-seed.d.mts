@@ -32,6 +32,7 @@ export const volumeEmailDomain: string;
 export const defaultVolumeDb: string;
 export function parseVolumeArgs(argv: readonly string[]): VolumeArgs;
 export function readDbPort(configToml: string): number;
+export function psqlInContainer(configToml: string, dbUrl: string): string[];
 export function assertLocalTarget(input: { dbUrl: string; localPort: number; simLocal: boolean; nodeEnv?: string }): void;
 export function isFictionalEmail(email: string): boolean;
 export function volumeId(index: number): string;

@@ -151,7 +151,9 @@ Nacional, 20 de SP, 10 por casa e 1 por 100 perfis só para uma pessoa, com a re
 então cada uma fica muito maior que uma equipe real (~16,7 mil membros com 50 mil). `points_ledger`, entregas e missões
 individuais ainda não têm tabela (#30, #32): entram quando existirem. A mesma `--seed` gera as mesmas pessoas; rodar de novo ignora o que já existe; `--clean` apaga só
 as contas `vol-*` e o trabalho das equipes do volume (para a trilha só-inserção das missões, desliga e religa o gatilho na
-mesma transação; só o dono da tabela faz isso, e o script só roda no local). Precisa do cliente `psql` (ex.: `brew install libpq`) e do `npm run setup`.
+mesma transação; só o dono da tabela faz isso, e o script só roda no local). Precisa do `npm run setup`; usa o `psql` do host ou, na falta dele, o do contêiner do banco.
+
+O `db:seed-profiles` (~50 perfis, #8) também roda no CI, com o comando do `package.json` (`e2e/seed-profiles-live.spec.ts`).
 
 *Nunca em servidor.* O script recusa: `NODE_ENV=production`; endereço que não seja `127.0.0.1` ou `localhost`; porta que não
 seja a do banco do Supabase local (a de `supabase/config.toml`); falta de `--sim-local`; e banco que já tenha qualquer conta
@@ -162,7 +164,9 @@ novo não duplica, `--clean` deixa zero); os 50 mil e 500 mil ficam fora do CI. 
 500 mil carregam em 4 min, o banco fica com 2,5 GB e a pasta de dados do Postgres com 3,5 GB. O staging divide o disco do
 servidor com outros projetos: carga em volume, só no local.
 
-**Linha de base com RLS (#411).** `psql "<banco local>" -f scripts/perf-baseline.sql`, com o volume carregado. O script fica
+**Linha de base com RLS (#411).** `psql "<banco local>" -f scripts/perf-baseline.sql`, com o volume carregado (sem `psql` no
+host: `docker exec -i supabase_db_complexo42 psql -U postgres -d postgres < scripts/perf-baseline.sql`, o mesmo para os outros
+scripts `.sql` daqui). O script fica
 fora do CI e roda numa transação desfeita no fim.
 - Mede cada consulta das telas **como `authenticated`**, com o `request.jwt.claims` de quatro pessoas do volume:
   - um membro sem papel;
