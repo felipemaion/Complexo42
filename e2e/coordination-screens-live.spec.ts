@@ -321,8 +321,9 @@ test.describe("coordenação por escopo com o Supabase local", () => {
     test.setTimeout(180_000);
     const sp = await unitAt("br.sp");
     const member = await houseMember();
-    // Com papel ativo (monitor da região): a confirmação avisa que ele perde a coordenação até ter casa.
-    await insert("role_assignments", { profile_id: member, role: "monitor", unit_id: region.id });
+    // Com papel ativo (porta-voz na região, abaixo do coordenador da casa no estado, que o alcança): a confirmação
+    // avisa que ele perde a coordenação até ter casa.
+    await insert("role_assignments", { profile_id: member, role: "spokesperson", unit_id: region.id });
     const page = await managerOf(browser, [], [], [sp]);
     const screen = `/coordenacao/casa/esparta/${sp}/membros`;
     await page.goto(screen);
