@@ -399,7 +399,7 @@ const valid = {
     firstTaskHint: "Agora adicione a primeira tarefa desta missão.",
     unassignedTitle: "Para redistribuir",
     unassignedHint: "Abra \"Ajustar tarefa\" na missão e escolha quem assume.",
-    newMission: "Criar missão",
+    newMission: "Nova missão",
     createMission: "Salvar missão",
     editMission: "Editar ou encerrar a missão",
     saveMission: "Salvar alterações",

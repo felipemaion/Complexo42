@@ -966,6 +966,7 @@ export const instanceConfigSchema = z.strictObject({
     missionsTitle: text,
     missionsEmpty: text,
     tasksEmpty: text,
+    firstTaskHint: text,
     unassignedTitle: text,
     unassignedHint: text,
     newMission: text,
