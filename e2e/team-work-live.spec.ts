@@ -172,6 +172,11 @@ test("a líder distribui, o membro entrega, a líder aprova; a recusa volta para
   await expect(first.getByTestId("new-task").getByLabel(/^Título/)).toBeInViewport();
   await expect(first.getByText("Agora adicione a primeira tarefa desta missão.")).toBeVisible();
   await expect(create.getByLabel(/^Título/)).toBeHidden();
+  // #671: o botão diz em qual missão cria, e só o salvar do formulário é a ação primária do cartão.
+  const toggle = first.getByTestId("new-task").locator("summary");
+  await expect(toggle).toHaveAccessibleName("Nova tarefa em Mutirão da praça");
+  await expect(toggle).not.toHaveClass(/bg-primary/);
+  await expect(first.getByRole("button", { name: "Criar tarefa" })).toHaveClass(/bg-primary/);
   await expectAccessible(lead, "primeira tarefa aberta");
   await newTask(lead, "Mutirão da praça", "Levar os sacos", "2027-01-20", beto.id);
   await expect(task(lead, "Levar os sacos")).toContainText("passa o prazo da missão");
