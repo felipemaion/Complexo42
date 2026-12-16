@@ -1145,6 +1145,7 @@ export const instanceConfigSchema = z.strictObject({
     backLink: text,
     homeBackLink: text,
     pickerIntro: text,
+    commandGroups: z.strictObject({ people: text, teams: text, communication: text, admin: text }),
     scopeNav: z.strictObject({ label: text, showingAll: text }),
     scopes: z.strictObject({
       national: text,
@@ -1345,6 +1346,7 @@ export const instanceConfigSchema = z.strictObject({
     /** Regiões do estado (#528): criar região e nomear o coordenador (resposta neutra para o e-mail de outra pessoa). */
     regions: z.strictObject({
       menuLink: text,
+      menuLinkNational: text,
       title: text,
       intro: text,
       noStates: text,

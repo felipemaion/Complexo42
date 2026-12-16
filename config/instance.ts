@@ -1014,9 +1014,9 @@ export const instance = parseInstanceConfig({
   },
   questionnaireCoordination: {
     columnActions: "Ações",
-    linkResults: "Resultados do questionário",
-    linkQueue: "Casos para analisar",
-    linkDelegations: "Delegar acesso ao questionário",
+    linkResults: "Questionário: resultados",
+    linkQueue: "Questionário: casos para analisar",
+    linkDelegations: "Questionário: delegar acesso",
     backLink: "Voltar para a coordenação",
     noName: "(sem nome: perfil incompleto ou nome indisponível)",
     results: {
@@ -1263,7 +1263,8 @@ export const instance = parseInstanceConfig({
     },
   },
   teams: {
-    menuLink: "Equipes",
+    // Missões e tarefas ficam dentro de cada equipe (#667): o rótulo diz onde achá-las.
+    menuLink: "Equipes, missões e tarefas",
     title: "Equipes",
     intro: "Crie equipes, escolha quem participa e quem lidera. Para adicionar pessoas, marque-as na busca de pessoas.",
     createTitle: "Criar equipe",
@@ -1355,7 +1356,7 @@ export const instance = parseInstanceConfig({
   /** Atividades da Nacional, do estado e da casa (#527). */
   activities: {
     title: "Atividades",
-    menuLink: "Publicar e acompanhar atividades",
+    menuLink: "Atividades: chamadas abertas a todos",
     intro: "Publique uma atividade para o país, o seu estado ou a sua casa, e aprove o que as pessoas entregam.",
     origins: { national: "Da Nacional", state: "Do seu estado", house: "Da sua casa" },
     nationalCardTitle: "A Nacional pediu",
@@ -1552,6 +1553,8 @@ export const instance = parseInstanceConfig({
     homeBackLink: "Voltar para o início",
     // Seletor (#540): quem coordena em mais de um escopo escolhe em qual vai agir.
     pickerIntro: "Você coordena em mais de um lugar. Escolha onde quer agir agora.",
+    // Os grupos da tela de cada coordenação (#667).
+    commandGroups: { people: "Pessoas", teams: "Equipes", communication: "Comunicação", admin: "Administração" },
     // Submenu das coordenações (#660), abaixo do menu principal, para quem coordena em mais de um lugar.
     // `showingAll`: nas telas que ainda mostram a união de todas (#661).
     scopeNav: { label: "Suas coordenações", showingAll: "Mostrando todas as suas coordenações" },
@@ -1696,7 +1699,7 @@ export const instance = parseInstanceConfig({
     },
     // Coordenação estadual pelo mapa do Brasil (#541): a nacional vê quais estados têm coordenação, nomeia e retira.
     states: {
-      menuLink: "Quem coordena cada estado",
+      menuLink: "Quem coordena: cada estado",
       title: "Coordenação estadual",
       intro: "Veja quais estados têm coordenação, nomeie quem coordena cada um ou retire.",
       mapLabel: "Mapa do Brasil",
@@ -1734,6 +1737,8 @@ export const instance = parseInstanceConfig({
     // Regiões da coordenação estadual (#528, ADR 0020): criar região, nomear o coordenador e marcar as áreas.
     regions: {
       menuLink: "Regiões do estado",
+      // Na nacional a tela pede o estado antes (#667: "Regiões do estado" ali não dizia qual).
+      menuLinkNational: "Regiões: escolher o estado",
       title: "Regiões do estado",
       intro: "Crie as regiões do estado, nomeie quem coordena cada uma e escolha os municípios e distritos que ela cobre.",
       noStates: "Você não coordena nenhum estado.",
@@ -1855,7 +1860,7 @@ export const instance = parseInstanceConfig({
     },
     // Papéis por escopo (#22, ADR 0002): só para baixo e dentro da própria área.
     roles: {
-      menuLink: "Papéis da coordenação",
+      menuLink: "Quem coordena: dar e retirar papéis",
       title: "Papéis da coordenação",
       intro:
         "Dê um papel a alguém da sua área numa unidade abaixo da sua, ou retire um papel que você pode revogar. Por segurança, a resposta é a mesma exista ou não uma conta com o e-mail, e há um limite de tentativas por hora.",
