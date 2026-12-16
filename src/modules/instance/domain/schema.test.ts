@@ -468,6 +468,7 @@ const valid = {
     timelineAll: "Ver a equipe inteira",
     timelineBy: "Por {name}",
     timelineAbout: "Sobre {name}",
+    timelineTo: "Para {name}",
     timelineDueChange: "Prazo: de {old} para {date}",
     timelineReason: "Motivo: {reason}",
     timelineMission: "Missão: {title}",

@@ -21,7 +21,7 @@ function details(item: TimelineItem): string[] {
   const actor = item.actor;
   if (actor) lines.push(text.timelineBy.replace("{name}", () => who(actor)));
   const subject = item.subject;
-  if (subject) lines.push(text.timelineAbout.replace("{name}", () => who(subject)));
+  if (subject) lines.push((item.assigned ? text.timelineTo : text.timelineAbout).replace("{name}", () => who(subject)));
   if (item.oldDueOn && item.newDueOn) lines.push(text.timelineDueChange.replace("{old}", dateBr(item.oldDueOn)).replace("{date}", dateBr(item.newDueOn)));
   else if (item.newDueOn) lines.push(text.dueOn.replace("{date}", dateBr(item.newDueOn)));
   if (item.reason) lines.push(text.timelineReason.replace("{reason}", text.reasons[item.reason]));

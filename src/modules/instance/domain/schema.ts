@@ -1042,6 +1042,7 @@ export const instanceConfigSchema = z.strictObject({
     timelineAll: text,
     timelineBy: text,
     timelineAbout: text,
+    timelineTo: text,
     timelineDueChange: text,
     timelineReason: text,
     timelineMission: text,
