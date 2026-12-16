@@ -26,6 +26,6 @@ describe("refusalFor (#684): o motivo da recusa vira um código fechado", () => 
   // Se uma migração mudar o texto da exceção, o aviso cairia no genérico sem ninguém ver.
   it("todo motivo mapeado existe nas migrações", () => {
     const sql = readdirSync("supabase/migrations").map((file) => readFileSync(`supabase/migrations/${file}`, "utf8")).join("\n");
-    for (const message of Object.keys(refusalMessages)) expect(sql, message).toContain(`'${message}'`);
+    for (const message of refusalMessages.keys()) expect(sql, message).toContain(`'${message}'`);
   });
 });

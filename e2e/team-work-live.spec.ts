@@ -161,7 +161,7 @@ test("a líder distribui, o membro entrega, a líder aprova; a recusa volta para
   await create.getByLabel(/^Título/).fill("  a  ");
   await create.getByLabel("Prazo", { exact: true }).fill("2027-01-10");
   await create.getByRole("button", { name: "Salvar missão" }).click();
-  await expect(lead.getByText("Não deu para fazer: confira os dados")).toBeVisible();
+  await expect(lead.getByText("Não deu para fazer: confira o título")).toBeVisible();
   await expect(create.getByLabel(/^Título/)).toBeVisible();
   await create.getByLabel(/^Título/).fill("Mutirão da praça");
   await create.getByLabel("Prazo", { exact: true }).fill("2027-01-10");

@@ -408,6 +408,7 @@ const valid = {
     inMission: "em {mission}",
     closeForm: "Fechar",
     noMembers: "Sem membros.",
+    meCoordinator: "Eu",
     noMembersLink: "Adicionar pessoas",
     sectionsLabel: "Nesta equipe",
     peopleNav: "Pessoas",
@@ -523,6 +524,7 @@ const valid = {
     },
     errors: {
       invalid: "Não deu para fazer: confira os dados e se a tarefa ou a missão ainda está nesse estado. Missão com tarefas em aberto não se conclui.",
+      assignee: "a", openTasks: "a", missionClosed: "a", text: "a", due: "a", stale: "a", team: "a",
       forbidden: "Você não pode fazer isso nesta equipe.",
       failed: "Não deu certo agora. Tente de novo.",
     },
