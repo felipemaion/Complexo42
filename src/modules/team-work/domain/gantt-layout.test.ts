@@ -36,6 +36,20 @@ describe("ganttLayout: barras", () => {
   });
 });
 
+describe("ganttLayout: largura mínima da barra (revisão do #727)", () => {
+  const wide = { ...scale, minBarWidthPx: 25 };
+  it("a tarefa de um dia não vira ponto; a seta sai do fim desenhado", () => {
+    const layout = ganttLayout([row("a", "2026-12-15", "2026-12-15"), row("b", "2026-12-20", "2026-12-22", ["a"])], dates, wide);
+    expect(layout.bars[0]?.width).toBe(25);
+    expect(layout.arrows[0]?.points[0]).toEqual([10 + 25, 30 + 10]);
+  });
+  it("a barra mais longa que o mínimo fica como está", () => expect(ganttLayout([row("a", "2026-12-15", "2026-12-17")], dates, wide).bars[0]?.width).toBe(30));
+  it("o eixo cobre a barra mínima que passa do último domingo", () => {
+    const layout = ganttLayout([row("a", "2026-12-27", "2026-12-27")], dates, wide);
+    expect(layout.width).toBe(13 * 10 + 25);
+  });
+});
+
 describe("ganttLayout: setas", () => {
   it("com folga: sai do fim da anterior, desce e entra no começo da seguinte", () => {
     const layout = ganttLayout([row("a", "2026-12-14", "2026-12-15"), row("b", "2026-12-18", "2026-12-20", ["a"])], dates, scale);
