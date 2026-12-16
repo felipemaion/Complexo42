@@ -924,6 +924,9 @@ export const instance = parseInstanceConfig({
       cohortHint: "A pessoa entra se tiver qualquer uma das turmas marcadas. Só valem as confirmadas pela coordenação nacional.",
       cohortAny: "Qualquer turma",
       submitButton: "Buscar pessoas",
+      // Celular (UX B5): só o nome e o botão à vista; o resto abre em "Mais filtros", que diz quantos estão em uso.
+      moreFilters: "Mais filtros",
+      moreFiltersInUse: "Mais filtros ({count} em uso)",
       choose: "Digite um nome ou e-mail, ou escolha ao menos uma habilidade ou turma.",
       chooseHouse: "Escolha ao menos uma habilidade ou turma.",
       noResults: "Ninguém encontrado no seu escopo com esses critérios.",

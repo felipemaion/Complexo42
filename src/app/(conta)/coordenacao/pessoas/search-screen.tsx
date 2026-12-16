@@ -8,6 +8,7 @@ import type { InstanceConfig } from "@/modules/instance";
 import { SkillChips } from "@/modules/skills/components/skill-chips";
 import { SkillSearchPicker } from "@/modules/skills/components/skill-search-picker";
 import {
+  activeFilterCount,
   maxSearchSkills,
   searchQueryString,
 } from "@/modules/skills/domain/search-params";
@@ -64,6 +65,16 @@ export function PeopleSearch({
     if (posted && document.activeElement === document.body)
       status.current?.focus();
   }, [posted]);
+  const picker = (
+    <SkillSearchPicker
+      skills={catalog}
+      selected={filters.skillIds}
+      max={maxSearchSkills}
+      text={{ skillLabel: text.skillLabel, removeSkill: text.removeSkill }}
+    />
+  );
+  // Habilidades contam em "Mais filtros" só quando estão lá dentro (quem busca por nome).
+  const inUse = activeFilterCount(access.byName ? filters : { ...filters, skillIds: [] });
   let message = "";
   if (result?.ok && result.people.length === 0) message = text.noResults;
   else if (result?.ok && result.total !== undefined)
@@ -95,143 +106,152 @@ export function PeopleSearch({
             </p>
           </div>
         )}
-        <SkillSearchPicker
-          skills={catalog}
-          selected={filters.skillIds}
-          max={maxSearchSkills}
-          text={{ skillLabel: text.skillLabel, removeSkill: text.removeSkill }}
-        />
-        <fieldset className="flex flex-col gap-2">
-          <legend className="text-lg font-semibold">{text.modeLabel}</legend>
-          <label className="flex min-h-12 items-center gap-3 text-lg">
-            <input
-              type="radio"
-              name="modo"
-              value="todas"
-              defaultChecked={filters.mode === "all"}
-              className="size-6 accent-primary"
-            />
-            {text.modeAll}
-          </label>
-          <label className="flex min-h-12 items-center gap-3 text-lg">
-            <input
-              type="radio"
-              name="modo"
-              value="qualquer"
-              defaultChecked={filters.mode === "any"}
-              className="size-6 accent-primary"
-            />
-            {text.modeAny}
-          </label>
-        </fieldset>
-        {/* UF, município e equipe: só para o gestor (#540, PR 7b). O coordenador de casa já está recortado à casa no
-            território dele, e a lista de equipes do escopo não serve para ele. */}
-        {access.byName && (
-          <>
-            <label className="flex flex-col gap-1 text-lg font-semibold">
-              {text.stateLabel}
-              <input
-                name="uf"
-                type="text"
-                maxLength={2}
-                defaultValue={filters.state ?? ""}
-                autoComplete="off"
-                className={field}
-              />
-            </label>
-            {filters.state ? (
-              <label className="flex flex-col gap-1 text-lg font-semibold">
-                {text.municipalityLabel}
-                <select
-                  key={filters.municipality ?? ""}
-                  name="mun"
-                  defaultValue={
-                    filters.municipality === undefined
-                      ? ""
-                      : String(filters.municipality)
-                  }
-                  className={field}
-                >
-                  <option value="">{text.municipalityAny}</option>
-                  {municipalities.map((m) => (
-                    <option key={m.code} value={m.code}>
-                      {m.name}
-                    </option>
-                  ))}
-                </select>
+        {/* Quem busca por nome vê só o nome e o botão; o coordenador de casa, que busca por habilidade, as habilidades. */}
+        {!access.byName && picker}
+        {/* O resto em "Mais filtros" (UX B5: todos abertos davam ~2.400 px em 390). Abre sozinho quando há filtro em uso,
+            para nenhum valer escondido, e o resumo diz quantos. Fechado, os campos vão no envio do mesmo jeito. */}
+        <details open={inUse > 0} className="group rounded-control border border-line px-3" data-testid="people-more-filters">
+          <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 text-lg font-semibold [&::-webkit-details-marker]:hidden">
+            <span aria-hidden="true" className="inline-block transition-transform group-open:rotate-90 motion-reduce:transition-none">
+              ›
+            </span>
+            {inUse > 0 ? text.moreFiltersInUse.replace("{count}", String(inUse)) : text.moreFilters}
+          </summary>
+          <div className="flex flex-col gap-4 pt-2 pb-4">
+            {access.byName && picker}
+            <fieldset className="flex flex-col gap-2">
+              <legend className="text-lg font-semibold">{text.modeLabel}</legend>
+              <label className="flex min-h-12 items-center gap-3 text-lg">
+                <input
+                  type="radio"
+                  name="modo"
+                  value="todas"
+                  defaultChecked={filters.mode === "all"}
+                  className="size-6 accent-primary"
+                />
+                {text.modeAll}
               </label>
-            ) : (
-              <p className="text-base text-ink-muted">
-                {text.municipalityHint}
-              </p>
+              <label className="flex min-h-12 items-center gap-3 text-lg">
+                <input
+                  type="radio"
+                  name="modo"
+                  value="qualquer"
+                  defaultChecked={filters.mode === "any"}
+                  className="size-6 accent-primary"
+                />
+                {text.modeAny}
+              </label>
+            </fieldset>
+            {/* UF, município e equipe: só para o gestor (#540, PR 7b). O coordenador de casa já está recortado à casa no
+                território dele, e a lista de equipes do escopo não serve para ele. */}
+            {access.byName && (
+              <>
+                <label className="flex flex-col gap-1 text-lg font-semibold">
+                  {text.stateLabel}
+                  <input
+                    name="uf"
+                    type="text"
+                    maxLength={2}
+                    defaultValue={filters.state ?? ""}
+                    autoComplete="off"
+                    className={field}
+                  />
+                </label>
+                {filters.state ? (
+                  <label className="flex flex-col gap-1 text-lg font-semibold">
+                    {text.municipalityLabel}
+                    <select
+                      key={filters.municipality ?? ""}
+                      name="mun"
+                      defaultValue={
+                        filters.municipality === undefined
+                          ? ""
+                          : String(filters.municipality)
+                      }
+                      className={field}
+                    >
+                      <option value="">{text.municipalityAny}</option>
+                      {municipalities.map((m) => (
+                        <option key={m.code} value={m.code}>
+                          {m.name}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                ) : (
+                  <p className="text-base text-ink-muted">
+                    {text.municipalityHint}
+                  </p>
+                )}
+                <label className="flex flex-col gap-1 text-lg font-semibold">
+                  {text.teamFilterLabel}
+                  <select
+                    key={filters.unit ?? ""}
+                    name="equipe"
+                    defaultValue={filters.unit ?? ""}
+                    className={field}
+                  >
+                    <option value="">{text.teamAny}</option>
+                    {teams.map((t) => (
+                      <option key={t.id} value={t.id}>
+                        {t.name}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              </>
             )}
-            <label className="flex flex-col gap-1 text-lg font-semibold">
-              {text.teamFilterLabel}
-              <select
-                key={filters.unit ?? ""}
-                name="equipe"
-                defaultValue={filters.unit ?? ""}
-                className={field}
-              >
-                <option value="">{text.teamAny}</option>
-                {teams.map((t) => (
-                  <option key={t.id} value={t.id}>
-                    {t.name}
-                  </option>
-                ))}
-              </select>
+            <label className="flex min-h-12 items-center gap-3 text-lg">
+              <input
+                type="checkbox"
+                name="sem"
+                value="1"
+                defaultChecked={filters.noTeam === true}
+                className="size-6 accent-primary"
+              />
+              {text.noTeamLabel}
             </label>
-          </>
-        )}
-        <label className="flex min-h-12 items-center gap-3 text-lg">
-          <input
-            type="checkbox"
-            name="sem"
-            value="1"
-            defaultChecked={filters.noTeam === true}
-            className="size-6 accent-primary"
-          />
-          {text.noTeamLabel}
-        </label>
-        <fieldset
-          className="flex flex-col gap-2"
-          aria-describedby="people-cohort-hint"
-        >
-          <legend className="text-lg font-semibold">{text.cohortLegend}</legend>
-          <p id="people-cohort-hint" className="text-base text-ink-muted">
-            {text.cohortHint}
-          </p>
-          <label className="flex min-h-12 items-center gap-3 text-lg">
-            <input
-              type="checkbox"
-              name="t"
-              value="todas"
-              defaultChecked={filters.cohorts === "all"}
-              className="size-6 accent-primary"
-            />
-            {text.cohortAny}
-          </label>
-          <div className="grid gap-x-4 sm:grid-cols-2">
-            {cohorts.map((cohort) => (
-              <label
-                key={cohort.year}
-                className="flex min-h-12 items-center gap-3 text-lg"
-              >
+            <fieldset
+              className="flex flex-col gap-2"
+              aria-describedby="people-cohort-hint"
+            >
+              <legend className="text-lg font-semibold">{text.cohortLegend}</legend>
+              <p id="people-cohort-hint" className="text-base text-ink-muted">
+                {text.cohortHint}
+              </p>
+              <label className="flex min-h-12 items-center gap-3 text-lg">
                 <input
                   type="checkbox"
                   name="t"
-                  value={cohort.year}
-                  defaultChecked={
-                    Array.isArray(filters.cohorts) &&
-                    filters.cohorts.includes(cohort.year)
-                  }
+                  value="todas"
+                  defaultChecked={filters.cohorts === "all"}
                   className="size-6 accent-primary"
                 />
-                {cohort.label}
+                {text.cohortAny}
               </label>
-            ))}
+              <div className="grid gap-x-4 sm:grid-cols-2">
+                {cohorts.map((cohort) => (
+                  <label
+                    key={cohort.year}
+                    className="flex min-h-12 items-center gap-3 text-lg"
+                  >
+                    <input
+                      type="checkbox"
+                      name="t"
+                      value={cohort.year}
+                      defaultChecked={
+                        Array.isArray(filters.cohorts) &&
+                        filters.cohorts.includes(cohort.year)
+                      }
+                      className="size-6 accent-primary"
+                    />
+                    {cohort.label}
+                  </label>
+                ))}
+              </div>
+            </fieldset>
           </div>
-        </fieldset>
+        </details>
         <button type="submit" className={buttonClass("primary", "lg")}>
           {text.submitButton}
         </button>
