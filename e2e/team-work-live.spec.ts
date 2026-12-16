@@ -237,7 +237,7 @@ test("a líder distribui, o membro entrega, a líder aprova; a recusa volta para
   const edit = mission(lead, "Mutirão da praça").getByTestId("edit-mission");
   await edit.locator("summary").click();
   await edit.getByRole("button", { name: /^Concluir missão/ }).click();
-  await expect(lead.getByRole("alert").filter({ hasText: "Não deu para fazer" })).toBeVisible();
+  await expect(lead.getByRole("alert").filter({ hasText: "A missão ainda tem tarefas em aberto" })).toBeVisible();
 
   // Fora da equipe: 404 na tela, lista vazia e recusa do banco.
   const outsider = await session(browser, fora);
@@ -617,14 +617,23 @@ test("tela da equipe: o botão aberto diz Fechar, o envio recusado guarda o digi
   const teamUrl = `/tarefas/equipes/${teamId}`;
   const empty = "Esta equipe ainda não tem membros.";
 
-  // Sem ninguém na equipe, no lugar do seletor vazio vem a explicação e o caminho para resolver.
+  // Sem ninguém na equipe, quem coordena pode ser o responsável pela missão (ADR 0019 §2, #684).
   const manager = await session(browser, root);
   await manager.goto(teamUrl);
   const newMission = manager.getByTestId("new-mission");
   await newMission.locator("summary").click();
-  await expect(newMission).toContainText(empty);
-  await expect(newMission.getByRole("link", { name: "Adicionar pessoas" })).toHaveAttribute("href", `/coordenacao/equipes/${teamId}`);
-  await expect(newMission.getByLabel("Responsável pela missão")).toHaveCount(0);
+  await expect(newMission).not.toContainText(empty);
+  await expect(newMission.getByLabel("Responsável pela missão").locator("option")).toHaveText(["Escolha", "Eu (coordenação)"]);
+  await newMission.getByLabel(/^Título/).fill("Abrir a equipe");
+  await newMission.getByLabel("Prazo", { exact: true }).fill("2027-01-10");
+  await newMission.getByLabel("Responsável pela missão").selectOption({ label: "Eu (coordenação)" });
+  await newMission.getByRole("button", { name: "Salvar missão" }).click();
+  await expect(manager.getByText("Missão criada.")).toBeVisible();
+  // A tarefa precisa de um membro: no lugar do seletor vazio, a explicação e o caminho para resolver.
+  const firstTask = mission(manager, "Abrir a equipe").getByTestId("new-task");
+  await expect(firstTask).toContainText(empty);
+  await expect(firstTask.getByRole("link", { name: "Adicionar pessoas" })).toHaveAttribute("href", `/coordenacao/equipes/${teamId}`);
+  await expect(firstTask.getByLabel("Quem fica responsável")).toHaveCount(0);
   await expectAccessible(manager, "equipe sem membros");
 
   // O envio recusado não apaga o que foi digitado; o mesmo envio completo passa e limpa o formulário e o aviso.
