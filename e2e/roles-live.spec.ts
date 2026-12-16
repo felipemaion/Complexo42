@@ -133,7 +133,7 @@ test.describe("papéis com o Supabase local", () => {
 
     const page = await openSession(browser, manager.email);
     await page.goto("/coordenacao");
-    await page.getByRole("link", { name: "Papéis da coordenação" }).click();
+    await page.getByRole("link", { name: "Quem coordena: dar e retirar papéis" }).click();
     await expect(page).toHaveURL(`${baseURL}/coordenacao/papeis`);
     // Líder de casa (#540): a estadual nomeia no próprio estado e nas regiões abaixo dele, nunca em outro estado.
     const leaders = page.getByTestId("house-leaders");
