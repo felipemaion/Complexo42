@@ -51,13 +51,15 @@ function barName(entry: Entry, tasks: readonly TeamTask[]): string {
   return waiting ? `${base}. ${text.waitingOn.replace("{titles}", () => waiting)}` : base;
 }
 
-const barTone: Record<string, string> = {
-  todo: "bg-surface border-2 border-ink-muted",
-  doing: "bg-primary border-2 border-primary",
-  delivered: "bg-soft border-2 border-primary",
-  approved: "bg-success border-2 border-success",
-};
-const HATCH = "repeating-linear-gradient(135deg, var(--color-danger) 0 4px, transparent 4px 9px)";
+/** A cor da barra pela situação; a palavra está no nome do link e na coluna de nomes. */
+function barTone(status: string): string {
+  if (status === "doing") return "bg-primary border-2 border-primary";
+  if (status === "delivered") return "bg-soft border-2 border-primary";
+  if (status === "approved") return "bg-success border-2 border-success";
+  return "bg-surface border-2 border-ink-muted";
+}
+/** Atrasada: listras na cor do texto da barra (`text-danger`), que não tem texto. */
+const HATCH = "repeating-linear-gradient(135deg, currentColor 0 4px, transparent 4px 9px)";
 const SCALE: GanttScale = { dayWidthPx: 28, rowHeightPx: 56, barHeightPx: 24, headerHeightPx: 32, arrowGapPx: 8 };
 
 /** O Gantt: a coluna de nomes fica fixa; só a área das barras rola para o lado. */
@@ -88,10 +90,10 @@ export function MissionGantt({ entries, tasks, teamId, today, missionDue }: Read
             <svg aria-hidden="true" className="pointer-events-none absolute inset-0" width={layout.width} height={layout.height}>
               <defs>
                 <marker id="seta" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="8" markerHeight="8" orient="auto">
-                  <path d="M0,0 L8,4 L0,8 z" fill="var(--color-ink-muted)" />
+                  <path d="M0,0 L8,4 L0,8 z" className="fill-ink-muted" />
                 </marker>
                 <marker id="seta-conflito" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="8" markerHeight="8" orient="auto">
-                  <path d="M0,0 L8,4 L0,8 z" fill="var(--color-danger)" />
+                  <path d="M0,0 L8,4 L0,8 z" className="fill-danger" />
                 </marker>
               </defs>
               {layout.arrows.map((arrow) => (
@@ -99,7 +101,7 @@ export function MissionGantt({ entries, tasks, teamId, today, missionDue }: Read
                   key={`${arrow.from}-${arrow.to}`}
                   points={arrow.points.map(([x, y]) => `${x},${y}`).join(" ")}
                   fill="none"
-                  stroke={arrow.isConflict ? "var(--color-danger)" : "var(--color-ink-muted)"}
+                  className={arrow.isConflict ? "stroke-danger" : "stroke-ink-muted"}
                   strokeWidth={2}
                   strokeDasharray={arrow.isConflict ? "5 4" : undefined}
                   markerEnd={`url(#${arrow.isConflict ? "seta-conflito" : "seta"})`}
@@ -115,7 +117,7 @@ export function MissionGantt({ entries, tasks, teamId, today, missionDue }: Read
                   href={`${teamWorkPath(teamId)}#${taskAnchor(bar.id)}`}
                   aria-label={barName(entry, tasks)}
                   data-testid="gantt-bar"
-                  className={`absolute rounded-control focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-focus ${barTone[entry.task.status] ?? barTone.todo} ${entry.isOverdue ? "border-danger" : ""} ${entry.waitingOn.length > 0 ? "border-dashed" : ""}`}
+                  className={`absolute rounded-control focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-focus ${barTone(entry.task.status)} ${entry.isOverdue ? "border-danger text-danger" : ""} ${entry.waitingOn.length > 0 ? "border-dashed" : ""}`}
                   style={{ left: bar.x, top: bar.y, width: bar.width, height: bar.height, backgroundImage: entry.isOverdue ? HATCH : undefined }}
                 />
               );
