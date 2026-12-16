@@ -195,7 +195,11 @@ Um sistema de aviso só (ADR 0022):
 - **Menu:** "Mensagens" com o contador de não lidas, o mesmo componente de #591 e #637, com o número no nome
   acessível.
 - **Início:** um item derivado na área de Novidades, "Você tem N mensagens não lidas", que some quando zera.
-- Sem atualização em tempo real nem consulta periódica: o número muda ao navegar.
+- **Atualização sem recarregar:** a cada 30 s, só com a aba visível (`document.visibilityState`), e na hora ao voltar a
+  ela; aba escondida não consulta. Vale para a conversa aberta, a caixa de entrada e o contador do menu. A consulta é
+  leve (ids e estados, ou só o número; sem texto e sem decifrar), com o JWT e a RLS de sempre, e a tela só se refaz
+  quando algo mudou, sem perder o rascunho nem a rolagem. A mensagem nova é anunciada ao leitor de tela
+  (`aria-live="polite"`). Sem Realtime do Supabase.
 
 ### 13. Telas
 

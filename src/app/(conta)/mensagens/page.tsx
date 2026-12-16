@@ -2,10 +2,13 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { instance } from "@config/instance";
 import { messageTime } from "@/modules/messages/domain/format";
+import { inboxPulse } from "@/modules/messages/domain/pulse";
+import { LiveRefresh } from "@/modules/messages/components/live-refresh";
 import { Outcome, type OutcomeQuery } from "@/modules/messages/components/notices";
 import { readInbox, type InboxItem, type MessagesClient } from "@/modules/messages/server/messages";
 import { buttonClass, cardClass, noticeClass, PageShell, textLinkClass } from "@/modules/ui";
 import { requireUserClient } from "@/server/auth/session";
+import { inboxPulseAction } from "./actions";
 
 export const metadata: Metadata = { title: instance.messages.title };
 
@@ -50,6 +53,7 @@ export default async function InboxPage({ searchParams }: Readonly<{ searchParam
       </div>
       <p className="text-base text-ink-muted">{t.retentionNotice.replace("{days}", String(t.retentionDays))}</p>
       <Outcome query={query} />
+      {!cursor && inbox.ok && <LiveRefresh shown={inboxPulse(inbox.items)} load={inboxPulseAction} />}
       {!inbox.ok ? (
         <p role="alert" className={noticeClass("error")}>
           {t.errors.load}

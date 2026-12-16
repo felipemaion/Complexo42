@@ -8,6 +8,7 @@ import { instance } from "@config/instance";
 import type { SendState } from "@/modules/messages/components/composer";
 import type { SearchState } from "@/modules/messages/components/recipient-search";
 import { parseMessageText, parseRecipientTerm, parseReportReason } from "@/modules/messages/domain/message";
+import type { Pulse } from "@/modules/messages/domain/pulse";
 import * as messages from "@/modules/messages/server/messages";
 import { requireUserClient } from "@/server/auth/session";
 
@@ -50,6 +51,8 @@ export async function sendMessageAction(_state: SendState, form: FormData): Prom
     return { error: result.error, minutes: result.error === "rate_limited" ? result.minutes : undefined, draft };
   }
   revalidatePath("/", "layout");
+  // Já na conversa: só esvazia o campo. A tela se atualiza sozinha, então o campo não pode depender do que ela mostra.
+  if (field(form, "conversa") === result.conversationId) return { draft: "" };
   redirect(conversationPath(result.conversationId));
 }
 
@@ -71,6 +74,16 @@ export async function markReadAction(conversation: string, until: string): Promi
 export async function unreadCountAction(): Promise<number> {
   const { client } = await session();
   return messages.countUnreadMessages(client);
+}
+
+export async function conversationPulseAction(conversation: string): Promise<Pulse | null> {
+  const { client, userId } = await session();
+  return messages.readConversationPulse(client, userId, expected(id, conversation));
+}
+
+export async function inboxPulseAction(): Promise<Pulse | null> {
+  const { client } = await session();
+  return messages.readInboxPulse(client);
 }
 
 export async function deleteForMeAction(form: FormData): Promise<void> {

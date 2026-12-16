@@ -11,8 +11,10 @@ const blockMember = vi.fn(async (): Promise<Outcome> => ({ status: "done" }));
 const reportConversation = vi.fn(async (): Promise<Outcome> => ({ status: "done" }));
 const unblockMember = vi.fn(async (): Promise<Outcome> => ({ status: "done" }));
 
+const sendMessage = vi.fn(async () => ({ status: "done", conversationId: CONVERSATION }));
+
 vi.mock("@config/instance", () => ({ instance: { messages: { enabled: true } } }));
-vi.mock("@/modules/messages/server/messages", () => ({ blockMember, reportConversation, unblockMember, markConversationRead: vi.fn() }));
+vi.mock("@/modules/messages/server/messages", () => ({ blockMember, reportConversation, unblockMember, markConversationRead: vi.fn(), sendMessage }));
 vi.mock("@/server/auth/session", () => ({ requireUserClient: async () => ({ user: { id: "u" }, client: {} }) }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
 vi.mock("next/navigation", () => ({
@@ -24,7 +26,7 @@ vi.mock("next/navigation", () => ({
   },
 }));
 
-const { blockAction, markReadAction, reportConversationAction, unblockAction } = await import("./actions");
+const { blockAction, markReadAction, reportConversationAction, sendMessageAction, unblockAction } = await import("./actions");
 
 function form(fields: Record<string, string>): FormData {
   const data = new FormData();
@@ -83,5 +85,16 @@ describe("id inválido", () => {
     await expect(blockAction(form({ conversa: CONVERSATION, pessoa: "x" }))).rejects.toThrow("NOT_FOUND");
     await expect(markReadAction(CONVERSATION, "ontem")).rejects.toThrow("NOT_FOUND");
     expect(blockMember).not.toHaveBeenCalled();
+  });
+});
+
+describe("enviar", () => {
+  const send = (extra: Record<string, string> = {}) => sendMessageAction({ draft: "" }, form({ para: PEER, texto: "Oi", ...extra }));
+  // Na conversa aberta, quem limpa o campo é o próprio envio: a tela se atualiza sozinha e não pode apagar rascunho.
+  it("na conversa aberta, responde com o campo vazio, sem recarregar a tela", async () => {
+    await expect(send({ conversa: CONVERSATION })).resolves.toEqual({ draft: "" });
+  });
+  it("de 'Nova mensagem', leva à conversa", async () => {
+    await expect(send()).rejects.toThrow(`REDIRECT:${PATH}`);
   });
 });
