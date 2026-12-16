@@ -1254,7 +1254,7 @@ Toda política RLS usa as funções `app.can_*`, e toda mudança atualiza
     - **Arquivar:** o gestor com escopo e, na de casa, o líder dela (`app.manages_news`).
   - **Quem lê** (RLS `app.sees_news`): o membro ativo, a novidade da própria unidade e as de cima; a de casa, só quem é daquela casa (vínculo aceito). O texto é puro, sem HTML.
   - **Auditoria:** `news_published` e `news_archived` guardam quem, quando e **qual novidade** (o id em `target_id`, sem chave estrangeira), nunca o texto.
-  - **Gestão:** a tela de gestão lista pelo que a pessoa pode arquivar (`list_managed_news()`, com a casa), não pela pertença à unidade.
+  - **Gestão:** a tela de gestão lista pelo que a pessoa pode arquivar (`list_managed_news(unidade, casa)`, com a casa), não pela pertença à unidade; o recorte da coordenação escolhida vai como argumento e entra antes do limite de 50 (#685).
   - **Janela de troca de casa:** o cartão "troca de casa aberta" não é linha desta tabela; vem da janela de troca (`cycle_windows_state()`).
 - **Novidades lidas (#307, ADR 0022):** `public.news_reads`.
   - **O que guarda:** a pessoa, a novidade e quando ela marcou "Marcar como lida". É uma linha por par; não é campo pessoal novo.

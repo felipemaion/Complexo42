@@ -15,6 +15,13 @@ const UNIT = "5f0c8a1e-2b3d-4c5e-8f9a-0b1c2d3e4f5a";
 type Call = { table: string; steps: [string, ...unknown[]][] };
 type Answer = { data: unknown; error: unknown };
 
+/** Como o PostgREST: a resposta vem cortada em 1000 linhas, sem aviso; `range` pede a fatia. */
+function cut(call: Call, reply: Answer): Answer {
+  if (!Array.isArray(reply.data)) return reply;
+  const [, from = 0, to = 999] = (call.steps.find(([step]) => step === "range") ?? []) as [string, number?, number?];
+  return { ...reply, data: reply.data.slice(from, Math.min(to + 1, from + 1000)) };
+}
+
 /** Cliente falso: cada `from()` grava os passos da consulta e responde com `answer(call)`. */
 function fakeClient(answer: (call: Call) => Answer) {
   const calls: Call[] = [];
@@ -23,9 +30,9 @@ function fakeClient(answer: (call: Call) => Answer) {
       const call: Call = { table, steps: [] };
       calls.push(call);
       const chain: Record<string, unknown> = {
-        then: (resolve: (value: Answer) => unknown) => resolve(answer(call)),
+        then: (resolve: (value: Answer) => unknown) => resolve(cut(call, answer(call))),
       };
-      for (const step of ["select", "update", "eq", "is", "in", "order"]) {
+      for (const step of ["select", "update", "eq", "is", "in", "order", "range"]) {
         chain[step] = (...args: unknown[]) => (call.steps.push([step, ...args]), chain);
       }
       return chain;
@@ -139,6 +146,28 @@ describe("readRoleGrantsScreen", () => {
     expect(screen.roles[0]?.name).toBeNull();
   });
 
+  it("lê por páginas e busca os nomes em lotes: com mais de 1000 equipes e papéis, nada some (#685)", async () => {
+    const teams = Array.from({ length: 2500 }, (_, n) => ({ id: `t${n}`, name: `Equipe ${n}`, path: `br.sp.t${n}`, status: "active" }));
+    const people = Array.from({ length: 1500 }, (_, n) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`);
+    const many = people.map((id, n) => assignment({ id: `a${n}`, profile_id: id, unit_id: `t${n}`, unit: { path: `br.sp.t${n}` } }));
+    const { client, calls } = fakeClient((call) => {
+      const columns = String(call.steps.find(([step]) => step === "select")?.[1] ?? "");
+      if (call.table === "units") return { data: [...units, ...teams], error: null };
+      if (call.table === "profiles") {
+        const ids = call.steps.find(([step]) => step === "in")?.[2] as string[];
+        return { data: ids.map((id) => ({ id, display_name_enc: null })), error: null };
+      }
+      if (columns.startsWith("unit:")) return { data: [{ unit: { path: "br.sp" } }], error: null };
+      return { data: many, error: null };
+    });
+    const screen = await readRoleGrantsScreen(client, ME, async () => "x");
+    expect(screen.units).toHaveLength(2501);
+    expect(screen.roles).toHaveLength(1500);
+    const lots = calls.filter((call) => call.table === "profiles").map((call) => (call.steps.find(([step]) => step === "in")?.[2] as string[]).length);
+    expect(Math.max(...lots)).toBeLessThanOrEqual(100);
+    expect(lots.reduce((a, b) => a + b, 0)).toBe(1500);
+  });
+
   it("falha ao ler os papéis → erro visível, não lista vazia", async () => {
     const { client } = screenClient([], "id,profile_id");
     await expect(readRoleGrantsScreen(client, ME)).rejects.toThrow("role_grants_read_failed:assignments");
@@ -210,6 +239,21 @@ describe("líder de casa (#526, #540)", () => {
     ]);
     // Sem `in(unit_id, …)`: a lista do nacional estouraria a URL.
     expect(calls.find((call) => call.steps.some(([, , value]) => value === "house_coordinator"))?.steps.some(([step]) => step === "in")).toBe(false);
+  });
+
+  it("lê unidades e líderes por páginas: com mais de 1000 de cada, nada some (#685)", async () => {
+    const teams = Array.from({ length: 1500 }, (_, n) => ({ id: `t${n}`, name: `Equipe ${n}`, path: `br.sp.abc.t${n}`, status: "active", type: { key: "team" } }));
+    const leaders = Array.from({ length: 1500 }, (_, n) => leader(`l${n}`, UNIT));
+    const { client } = fakeClient((call) => {
+      if (call.table === "profiles") return { data: [], error: null };
+      // A região fica depois das 1000 primeiras: sem páginas, ela some da lista.
+      if (call.table === "units") return { data: [...teams, ...units], error: null };
+      const isLeaders = call.steps.some(([step, , value]) => step === "eq" && value === "house_coordinator");
+      return isLeaders ? { data: leaders, error: null } : { data: [{ unit: { path: "br.sp.abc" } }], error: null };
+    });
+    const result = await readHouseLeadersScreen(client, ME, async () => "x");
+    expect(result.units.map((unit) => unit.id)).toEqual([UNIT]);
+    expect(result.leaders).toHaveLength(1500);
   });
 
   it("sem gestão: listas vazias, sem ler unidades nem líderes", async () => {
