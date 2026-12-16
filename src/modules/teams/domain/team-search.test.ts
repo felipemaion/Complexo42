@@ -2,8 +2,8 @@ import { describe, expect, it } from "vitest";
 import { filterTeams } from "./team-search";
 
 const teams = [
-  { name: "Praça Central", parentName: "Incubadora ABC" },
-  { name: "Equipe 1", parentName: "Incubadora Sorocaba" },
+  { name: "Praça Central", parentName: "Unidade ABC" },
+  { name: "Equipe 1", parentName: "Unidade Sorocaba" },
   { name: "Comunicação", parentName: null },
 ];
 const names = (query: string) => filterTeams(teams, query).map((t) => t.name);

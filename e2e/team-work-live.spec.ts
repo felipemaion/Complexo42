@@ -546,6 +546,7 @@ test("a lista de equipes é compacta e tem busca; na equipe, as missões vêm pr
   await expect(manager.getByText("Nenhuma equipe encontrada.")).toBeVisible();
   await manager.getByRole("link", { name: "Limpar busca" }).click();
   await expect(rows.filter({ hasText: `Feira ${stamp}` })).toHaveCount(1);
+  await expectAccessible(manager, "lista completa de equipes");
   await rows.filter({ hasText: `Praça ${stamp}` }).getByRole("link", { name: `Missões e tarefas: Praça ${stamp}` }).click();
   await expect(manager).toHaveURL(new RegExp(`/tarefas/equipes/${praca}$`));
 
