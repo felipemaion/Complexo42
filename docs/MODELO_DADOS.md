@@ -996,7 +996,8 @@ Atividade é a tarefa da Nacional, do estado, da região ou da casa; não é a t
 `activities`: `id`, `unit_id` (alvo: raiz, estado, região ou a unidade do líder de casa), `house_key` null (só na da casa),
 `assignee_id` null (atividade para uma pessoa só), `title` (3 a 120), `description` null (≤ 500), `due_on`, `status`
 (`open`, `closed`, `cancelled`), `created_by`, `created_at`, `closed_at`, `badge_id` null (medalha que a aprovação concede,
-`20261216730000`).
+`20261216730000`). Quem concede é quem publicou; se na aprovação ele já não puder, a resposta é aprovada sem medalha e o
+`audit_log` grava `badge_not_granted` (motivo `publisher_cannot_grant`; `actor_id` = quem aprovou).
 `activity_responses`: (`activity_id`, `profile_id`), `status` (`doing`, `delivered`, `approved`, `refused`),
 `refusal_reason` null (lista fechada), `delivered_at`, `approved_by`, `approved_at`, `updated_at`. Sem linha = a fazer.
 `activity_events`: `id`, `activity_id`, `unit_id`, `event`, `actor_id` e `subject_id` (uuid soltos), `old_due_on`,
