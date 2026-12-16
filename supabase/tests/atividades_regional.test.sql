@@ -3,7 +3,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(14);
+select plan(18);
 
 truncate public.badge_images, public.profile_badges, public.badges, public.news_reads, public.news, public.questionnaire_data_grants,
   public.role_assignments, public.unit_members, public.contact_requests, public.team_swap_requests, public.house_members, public.team_tasks,
@@ -88,6 +88,16 @@ select pg_temp.act_as('ana');
 select is((select string_agg(origin, ',') from public.my_activities()), 'region', 'quem é da região recebe, com a origem regional');
 select lives_ok($$ select public.start_activity(pg_temp.ref('regional')); select public.deliver_activity(pg_temp.ref('regional')) $$, 'e entrega');
 select is((select jsonb_path_query_first(public.export_own_data()::jsonb, '$.**.origin') #>> '{}'), 'region', 'a exportação diz que é regional');
+
+reset role;
+select pg_temp.act_as('caio');
+select is((select count(*)::int from public.my_activities()), 0, 'quem é de outra região não recebe');
+select throws_ok($$ select public.start_activity(pg_temp.ref('regional')) $$, '42501', null, 'nem inicia');
+
+reset role;
+select pg_temp.act_as('sp');
+select throws_ok($$ select public.close_activity(pg_temp.ref('regional')) $$, '42501', null, 'o estado não encerra a regional');
+select throws_ok($$ select public.approve_activity_response(pg_temp.ref('regional'), pg_temp.person('ana')) $$, '42501', null, 'nem aprova');
 
 reset role;
 select pg_temp.act_as('rb');
