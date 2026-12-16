@@ -396,6 +396,7 @@ const valid = {
     missionsTitle: "Missões",
     missionsEmpty: "Nenhuma missão ainda.",
     tasksEmpty: "Nenhuma tarefa nesta missão.",
+    firstTaskHint: "Agora adicione a primeira tarefa desta missão.",
     unassignedTitle: "Para redistribuir",
     unassignedHint: "Abra \"Ajustar tarefa\" na missão e escolha quem assume.",
     newMission: "Criar missão",

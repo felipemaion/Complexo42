@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { teamActions } from "./my-tasks";
-import { parseWorkForm } from "./work-forms";
+import { formToReopen, parseWorkForm } from "./work-forms";
 
 const id = "11111111-1111-4111-8111-111111111111";
 const other = "22222222-2222-4222-8222-222222222222";
@@ -44,5 +44,22 @@ describe("teamActions (só conforto: o banco decide)", () => {
   it("aprovada ou cancelada não muda", () => {
     expect(teamActions({ ...task, status: "approved" }, "lider", true)).toEqual([]);
     expect(teamActions({ ...task, status: "cancelled" }, "lider", true)).toEqual([]);
+  });
+});
+
+describe("formToReopen (#666): que formulário a tela reabre depois do envio", () => {
+  it("missão criada: a primeira tarefa da missão nova", () => expect(formToReopen("create_mission", "", { ok: true, id })).toBe(id));
+  it("missão criada sem id do banco: nada", () => {
+    expect(formToReopen("create_mission", "", { ok: true })).toBeNull();
+    expect(formToReopen("create_mission", "", { ok: true, id: "x?erro=1" })).toBeNull();
+  });
+  it("erro ao criar missão: o próprio formulário de missão", () => expect(formToReopen("create_mission", "", { ok: false })).toBe("missao"));
+  it("erro ao criar tarefa: o da mesma missão, só com id válido", () => {
+    expect(formToReopen("create_task", other, { ok: false })).toBe(other);
+    expect(formToReopen("create_task", "../fora", { ok: false })).toBeNull();
+  });
+  it("tarefa criada e outras ações: nada", () => {
+    expect(formToReopen("create_task", other, { ok: true })).toBeNull();
+    expect(formToReopen("approve", other, { ok: false })).toBeNull();
   });
 });
