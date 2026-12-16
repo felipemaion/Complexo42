@@ -446,7 +446,7 @@ test("o quadro: cada um move só o que pode, pelo teclado; resumo, filtros e con
   const feira = mission(lead, "Feira do bairro");
   await expect(feira.getByTestId("mission-summary")).toBeVisible();
   await expect(feira.getByTestId("mission-tasks")).not.toHaveAttribute("open", "");
-  await feira.getByTestId("mission-tasks").locator("summary").click();
+  await feira.getByTestId("mission-tasks").locator("summary").first().click();
   await expect(feira.getByTestId("team-task").first()).toBeVisible();
   await expectAccessible(lead, "equipe com missões recolhidas");
 
