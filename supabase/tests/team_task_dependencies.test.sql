@@ -4,7 +4,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(38);
+select plan(41);
 
 truncate public.badge_images, public.profile_badges, public.badges, public.questionnaire_data_grants, public.role_assignments, public.unit_members, public.contact_requests, public.team_swap_requests, public.house_members, public.news_reads, public.news,
   public.team_task_dependencies, public.team_tasks, public.team_missions, public.unit_coverage, public.activity_responses, public.activities, public.units;
@@ -89,9 +89,10 @@ select is((select count(*)::int from pg_proc where pronamespace = 'public'::regn
     and proname in ('add_team_task_dependency', 'remove_team_task_dependency', 'set_team_task_start')
     and has_function_privilege('authenticated', oid, 'execute') and not has_function_privilege('anon', oid, 'execute')), 3,
   'as três funções novas são de quem está logado, não de anon');
-select ok(app.team_task_is_finished('delivered') and app.team_task_is_finished('approved')
-    and not app.team_task_is_finished('doing') and not app.team_task_is_finished('todo'),
-  'P1: a anterior terminou quando está entregue ou aprovada');
+select ok(app.team_task_is_finished('delivered', false) and app.team_task_is_finished('approved', false)
+    and app.team_task_is_finished('approved', true) and not app.team_task_is_finished('delivered', true)
+    and not app.team_task_is_finished('doing', false) and not app.team_task_is_finished('todo', false),
+  'P1: a entrega basta; com "Requer aprovação da entrega", só a aprovação');
 select ok(app.team_task_must_wait(), 'P2: esperar a anterior é obrigatório');
 
 set local role authenticated;
@@ -168,6 +169,23 @@ select pg_temp.login('lead');
 select throws_ok($$ select pg_temp.link('p1', 'c') $$, '22023', null, 'tarefa cancelada não vira anterior');
 select pg_temp.login('m1');
 select lives_ok($$ select public.start_team_task(pg_temp.id('s1')) $$, 'sem anterior, inicia como antes');
+
+-- "Requer aprovação da entrega" (P1, gestor)
+select pg_temp.login('lead');
+insert into ids select 'r', public.create_team_task(pg_temp.id('mis1'), 'Tarefa r', null, pg_temp.person('m1'), current_date + 7, true);
+select pg_temp.task('q', 'm2');
+select pg_temp.link('q', 'r');
+select is((select requires_approval from public.team_tasks where id = pg_temp.id('r')), true, 'a marca fica gravada na tarefa');
+select pg_temp.login('m1');
+select public.start_team_task(pg_temp.id('r'));
+select public.deliver_team_task(pg_temp.id('r'));
+select pg_temp.login('m2');
+select throws_ok($$ select public.start_team_task(pg_temp.id('q')) $$, '22023', null,
+  'com a marca, a entrega da anterior não basta');
+select pg_temp.login('lead');
+select public.approve_team_task(pg_temp.id('r'));
+select pg_temp.login('m2');
+select lives_ok($$ select public.start_team_task(pg_temp.id('q')) $$, 'aprovada a anterior, a seguinte inicia');
 
 -- ---------------------------------------------------------------------------------------
 -- Desligar
