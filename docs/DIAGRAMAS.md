@@ -649,6 +649,7 @@ erDiagram
         uuid assigned_by FK "quem distribuiu"
         uuid created_by FK
         date starts_on "opcional, até o prazo (ADR 0024)"
+        boolean requires_approval "seguintes esperam a aprovação (ADR 0024)"
         date due_on
         text status "todo, doing, delivered, approved ou cancelled"
         timestamptz delivered_at

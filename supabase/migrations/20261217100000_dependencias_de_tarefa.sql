@@ -2,14 +2,14 @@
 -- ("terminar → começar"). Sem ciclo, no máximo 10 anteriores, escrita só por função, leitura de quem vê a equipe.
 
 -- 1. Regras de produto num lugar só (P1, P2) ----------------------------------------------------------------
--- P1: a anterior "terminou" quando está entregue ou aprovada. A tela usa a mesma regra (FINISHED_STATUSES).
-create or replace function app.team_task_is_finished(p_status text)
+-- P1 (gestor): a entrega basta; com "Requer aprovação da entrega", só a aprovação. A tela usa a mesma regra (`isFinished`).
+create or replace function app.team_task_is_finished(p_status text, p_requires_approval boolean)
 returns boolean
 language sql
 immutable
 set search_path = ''
 as $$
-  select p_status in ('delivered', 'approved');
+  select p_status = 'approved' or (p_status = 'delivered' and not p_requires_approval);
 $$;
 
 -- P2: iniciar espera as anteriores. Devolver `false` aqui faz da espera só um aviso na tela.
@@ -22,11 +22,13 @@ as $$
   select true;
 $$;
 
-revoke execute on function app.team_task_is_finished(text), app.team_task_must_wait() from public, anon, authenticated;
+revoke execute on function app.team_task_is_finished(text, boolean), app.team_task_must_wait() from public, anon, authenticated;
 
 -- 2. Dados ---------------------------------------------------------------------------------------------------
 -- Início opcional; vazio, a tela calcula (ADR 0024 §2). Não gera evento: é planejamento, o compromisso é o prazo.
 alter table public.team_tasks add column starts_on date;
+-- "Requer aprovação da entrega" (P1): escolhido ao criar; só muda quando a seguinte pode começar.
+alter table public.team_tasks add column requires_approval boolean not null default false;
 alter table public.team_tasks add constraint team_tasks_starts_before_due check (starts_on is null or starts_on <= due_on);
 -- Para a chave composta das dependências: as duas pontas na mesma missão.
 alter table public.team_tasks add constraint team_tasks_id_mission_key unique (id, mission_id);
@@ -121,8 +123,9 @@ begin
   if pair[1].status <> 'todo' then
     raise exception 'só tarefa em A fazer ganha anterior' using errcode = 'invalid_parameter_value';
   end if;
-  if pair[2].status = 'cancelled' then
-    raise exception 'tarefa cancelada não vira anterior' using errcode = 'invalid_parameter_value';
+  -- A seguinte já está em A fazer (acima); a proposta (#717) não tem prazo e fica fora das ligações.
+  if pair[2].status in ('cancelled', 'proposed') then
+    raise exception 'tarefa cancelada ou proposta não vira anterior' using errcode = 'invalid_parameter_value';
   end if;
   if exists (select 1 from public.team_task_dependencies as d where d.task_id = p_task and d.depends_on = p_depends_on) then
     raise exception 'as tarefas já estão ligadas' using errcode = 'invalid_parameter_value';
@@ -215,7 +218,7 @@ begin
     select string_agg(b.title, ', ' order by b.title) into waiting
     from public.team_task_dependencies as d
     join public.team_tasks as b on b.id = d.depends_on
-    where d.task_id = p_task and b.status <> 'cancelled' and not app.team_task_is_finished(b.status);
+    where d.task_id = p_task and b.status <> 'cancelled' and not app.team_task_is_finished(b.status, b.requires_approval);
     if waiting is not null then
       raise exception 'a tarefa espera: %', waiting using errcode = 'invalid_parameter_value';
     end if;
@@ -224,6 +227,53 @@ begin
   perform app.log_team_event(task.unit_id, task.mission_id, p_task, 'task_started', task.assignee_id);
 end;
 $$;
+
+-- Criar tarefa (ADR 0019 §3) ganha "Requer aprovação da entrega" (P1). A assinatura antiga sai: duas versões com
+-- padrão deixariam a chamada de 5 argumentos ambígua. O corpo é o de 20261203200000, mais a coluna nova.
+drop function public.create_team_task(uuid, text, text, uuid, date);
+create function public.create_team_task(p_mission uuid, p_title text, p_description text, p_assignee uuid, p_due date,
+  p_requires_approval boolean default false)
+returns uuid
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  caller uuid := (select auth.uid());
+  mission public.team_missions;
+  new_id uuid;
+begin
+  select * into mission from public.team_missions as t where t.id = p_mission;
+  -- Para outra pessoa, só quem conduz a equipe; para si, qualquer membro.
+  if mission.id is null or not app.can_see_team_work(mission.unit_id)
+     or not (app.can_run_team(mission.unit_id) or p_assignee is not distinct from caller) then
+    raise exception 'sem permissão para criar esta tarefa' using errcode = 'insufficient_privilege';
+  end if;
+  perform app.check_team_text(p_title, p_description, 500);
+  if p_due is null then
+    raise exception 'a tarefa precisa de prazo' using errcode = 'invalid_parameter_value';
+  end if;
+  perform app.lock_active_team(mission.unit_id);
+  if not app.can_see_team_work(mission.unit_id) or not (app.can_run_team(mission.unit_id) or p_assignee is not distinct from caller) then
+    raise exception 'sem permissão para criar esta tarefa' using errcode = 'insufficient_privilege';
+  end if;
+  perform app.check_task_assignee(mission.unit_id, p_assignee);
+  perform 1 from public.team_missions as t where t.id = p_mission and t.status = 'open' for update;
+  if not found then
+    raise exception 'a missão está fechada' using errcode = 'invalid_parameter_value';
+  end if;
+  insert into public.team_tasks (mission_id, unit_id, title, description, assignee_id, assigned_by, created_by, due_on, requires_approval)
+  values (p_mission, mission.unit_id, btrim(p_title), nullif(btrim(p_description), ''), p_assignee, caller, caller, p_due,
+    coalesce(p_requires_approval, false))
+  returning id into new_id;
+  perform app.log_team_event(mission.unit_id, p_mission, new_id, 'task_created', p_assignee, null, p_due);
+  perform app.log_team_event(mission.unit_id, p_mission, new_id, 'task_assigned', p_assignee);
+  return new_id;
+end;
+$$;
+
+revoke execute on function public.create_team_task(uuid, text, text, uuid, date, boolean) from public, anon;
+grant execute on function public.create_team_task(uuid, text, text, uuid, date, boolean) to authenticated;
 
 revoke execute on function app.log_dependency_event(public.team_tasks, text, uuid), app.lock_dependency_pair(uuid, uuid)
 from public, anon, authenticated;

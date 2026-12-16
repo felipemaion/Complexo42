@@ -983,7 +983,7 @@ Trabalho interno de **uma** equipe; não usa o catálogo nem dá pontos.
 `team_missions`: `id`, `unit_id` (equipe), `title` (3 a 120), `description` null (≤ 1000), `owner_id` null (responsável),
 `due_on`, `status` (`open`, `completed`, `cancelled`), `created_by`, `created_at`, `closed_at`.
 `team_tasks`: `id`, `mission_id`, `unit_id` (a equipe da missão), `title` (3 a 120), `description` null (≤ 500), `assignee_id` null, `assigned_by`
-(quem distribuiu), `created_by`, `starts_on` null ("Começa em", ≤ `due_on`, ADR 0024), `due_on`, `status` (`todo`, `doing`, `delivered`, `approved`, `cancelled`),
+(quem distribuiu), `created_by`, `starts_on` null ("Começa em", ≤ `due_on`, ADR 0024), `requires_approval` ("Requer aprovação da entrega": as seguintes esperam a aprovação, ADR 0024), `due_on`, `status` (`todo`, `doing`, `delivered`, `approved`, `cancelled`),
 `delivered_at`, `approved_by`, `approved_at`, `created_at`. O quadro é a visão por `status`.
 `team_task_dependencies` (ADR 0024): `task_id` espera `depends_on`, as duas da mesma missão (`mission_id`, `unit_id`);
 `created_by`, `created_at`. Sem ciclo e no máximo 10 anteriores por tarefa. Sem dado pessoal.
