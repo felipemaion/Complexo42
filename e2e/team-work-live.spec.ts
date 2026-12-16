@@ -448,6 +448,70 @@ test("a linha do tempo: a líder vê a recusa e o motivo; o membro só vê que v
   expect((await outsider.goto(url))?.status()).toBe(404);
 });
 
+test("a aba Tarefas: quem coordena vê \"Que eu coordeno\" sem ser membro; o membro cria tarefa para si e não vê abas (#673)", async ({ browser }) => {
+  test.setTimeout(240_000);
+  const root = await createPerson("aba.raiz");
+  await makeManager(root.id, "br");
+  const ana = await createPerson("aba.ana", PARENT_PATH);
+  const beto = await createPerson("aba.beto", PARENT_PATH);
+  const fora = await createPerson("aba.fora", PARENT_PATH);
+  const name = `Equipe da aba ${Date.now()}`;
+  const teamId = (await (await rpcAs(root, "create_team", { p_parent: await unitId(PARENT_PATH), p_name: name })).json()) as string;
+  expect((await rpcAs(root, "add_team_members", { p_team: teamId, p_profiles: [ana.id, beto.id] })).ok).toBe(true);
+  expect((await rpcAs(root, "set_team_lead", { p_team: teamId, p_profile: ana.id })).ok).toBe(true);
+  const tabs = (page: Page) => page.getByRole("navigation", { name: "Suas tarefas" });
+  const row = (page: Page) => page.getByTestId("run-team").filter({ hasText: name });
+
+  // Sem missão aberta, o membro lê a explicação no lugar de um seletor vazio.
+  const member = await session(browser, beto);
+  await member.goto("/tarefas");
+  await expect(member.getByTestId("task-for-me")).toHaveCount(0);
+  await expect(member.getByText("Ainda não há missão aberta nas suas equipes.")).toBeVisible();
+
+  const missionUuid = (await (await rpcAs(ana, "create_team_mission", { p_team: teamId, p_title: "Horta comunitária", p_description: null, p_owner: ana.id, p_due: "2027-05-10" })).json()) as string;
+  await member.reload();
+  await expect(tabs(member)).toHaveCount(0);
+  const mineForm = member.getByTestId("task-for-me");
+  await mineForm.locator("summary").click();
+  await mineForm.getByLabel("Missão").selectOption(missionUuid);
+  await mineForm.getByLabel(/^Título/).fill("Levar as mudas");
+  await mineForm.getByLabel("Prazo", { exact: true }).fill("2027-05-01");
+  await mineForm.getByRole("button", { name: "Criar tarefa" }).click();
+  await expect(member.getByText("Tarefa criada.")).toBeVisible();
+  await expect(mine(member, "Levar as mudas")).toContainText("Horta comunitária");
+  await expectAccessible(member, "aba minhas");
+  await mine(member, "Levar as mudas").getByRole("button", { name: /^Iniciar/ }).click();
+  await mine(member, "Levar as mudas").getByRole("button", { name: /^Entregar/ }).click();
+  // O membro que força a aba não vê equipe de coordenação nenhuma.
+  await member.goto("/tarefas?aba=coordeno");
+  await expect(member.getByTestId("run-team")).toHaveCount(0);
+
+  // A coordenação, fora da equipe: a aba mostra o que espera por ela e leva à equipe; não cria tarefa para si.
+  const manager = await session(browser, root);
+  await manager.goto("/tarefas");
+  await expect(manager.getByTestId("task-for-me")).toHaveCount(0);
+  await tabs(manager).getByRole("link", { name: /^Que eu coordeno \(\d+\)$/ }).click();
+  await expect(tabs(manager).getByRole("link", { name: /^Que eu coordeno/ })).toHaveAttribute("aria-current", "page");
+  await expect(row(manager)).toContainText("Missões abertas: 1 · Tarefas em aberto: 1");
+  await expect(row(manager)).toContainText("Para aprovar: 1");
+  await expectAccessible(manager, "aba que eu coordeno");
+  await row(manager).getByRole("link", { name }).click();
+  await expect(manager).toHaveURL(new RegExp(`/tarefas/equipes/${teamId}$`));
+
+  // A líder coordena só a própria equipe.
+  const lead = await session(browser, ana);
+  await lead.goto("/tarefas?aba=coordeno");
+  await expect(tabs(lead).getByRole("link", { name: "Que eu coordeno (1)" })).toBeVisible();
+  await expect(lead.getByTestId("run-team")).toHaveCount(1);
+
+  // Fora de qualquer equipe: nem aba, nem botão, nem nome da equipe.
+  const outsider = await session(browser, fora);
+  await outsider.goto("/tarefas?aba=coordeno");
+  await expect(tabs(outsider)).toHaveCount(0);
+  await expect(outsider.getByTestId("task-for-me")).toHaveCount(0);
+  await expect(outsider.getByText(name)).toHaveCount(0);
+});
+
 async function missionId(teamId: string): Promise<string> {
   const [row] = await (await admin(`/rest/v1/team_missions?unit_id=eq.${teamId}&select=id`)).json();
   return row.id;
