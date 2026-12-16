@@ -48,6 +48,8 @@ create table public.team_task_dependencies (
 );
 create index team_task_dependencies_depends_on_idx on public.team_task_dependencies (depends_on);
 create index team_task_dependencies_mission_idx on public.team_task_dependencies (mission_id);
+-- A exclusão da conta põe `created_by` em nulo: sem índice, varreria a tabela (guarda de índices em FK).
+create index team_task_dependencies_created_by_idx on public.team_task_dependencies (created_by);
 
 comment on table public.team_task_dependencies is
   'Tarefa que espera outra da mesma missão terminar (ADR 0024). Escrita só por add_/remove_team_task_dependency.';
@@ -59,7 +61,7 @@ alter table public.team_task_events add constraint team_task_events_event_check 
   'mission_created', 'mission_owner_changed', 'mission_due_changed', 'mission_completed', 'mission_cancelled',
   'task_created', 'task_assigned', 'task_reassigned', 'task_unassigned', 'task_refused', 'task_due_changed',
   'task_started', 'task_delivered', 'task_returned', 'task_approved', 'task_cancelled',
-  'task_dependency_added', 'task_dependency_removed'));
+  'task_dependency_added', 'task_dependency_removed', 'task_approval_required', 'task_approval_not_required'));
 alter table public.team_task_events add constraint team_task_events_related_only_on_dependency
   check ((event in ('task_dependency_added', 'task_dependency_removed')) = (related_task_id is not null));
 
@@ -196,6 +198,33 @@ begin
 end;
 $$;
 
+-- Mudar "Requer aprovação da entrega" (decisão do gestor): quem pode editar a tarefa (coordenação e líder; o membro, na
+-- que criou para si) e só antes da entrega. Fica na trilha, porque muda quando as seguintes podem começar.
+create or replace function public.set_team_task_requires_approval(p_task uuid, p_requires boolean)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  task public.team_tasks;
+begin
+  task := app.lock_team_task(p_task);
+  if not app.can_adjust_task(task) then
+    raise exception 'sem permissão para mudar a marca' using errcode = 'insufficient_privilege';
+  end if;
+  if task.status not in ('todo', 'doing') then
+    raise exception 'a marca só muda antes da entrega' using errcode = 'invalid_parameter_value';
+  end if;
+  if p_requires is null or p_requires = task.requires_approval then
+    return;
+  end if;
+  update public.team_tasks set requires_approval = p_requires where id = p_task;
+  perform app.log_team_event(task.unit_id, task.mission_id, p_task,
+    case when p_requires then 'task_approval_required' else 'task_approval_not_required' end);
+end;
+$$;
+
 -- Iniciar (ADR 0019 §3) agora espera as anteriores (P2), com os títulos na mensagem.
 create or replace function public.start_team_task(p_task uuid)
 returns void
@@ -279,9 +308,9 @@ revoke execute on function app.log_dependency_event(public.team_tasks, text, uui
 from public, anon, authenticated;
 revoke execute on function
   public.add_team_task_dependency(uuid, uuid), public.remove_team_task_dependency(uuid, uuid),
-  public.set_team_task_start(uuid, date)
+  public.set_team_task_start(uuid, date), public.set_team_task_requires_approval(uuid, boolean)
 from public, anon;
 grant execute on function
   public.add_team_task_dependency(uuid, uuid), public.remove_team_task_dependency(uuid, uuid),
-  public.set_team_task_start(uuid, date)
+  public.set_team_task_start(uuid, date), public.set_team_task_requires_approval(uuid, boolean)
 to authenticated;
