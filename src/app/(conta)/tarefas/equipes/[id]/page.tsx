@@ -14,6 +14,7 @@ import { workAction } from "../../actions";
 import { KeptForm, KeptSubmit } from "../../kept-form";
 import { DependencyMarks, DependencyPanel, RequiresApprovalField } from "../../dependency-parts";
 import { MissionSummaryLine } from "../../schedule-parts";
+import { OpenHashTarget } from "../../open-hash-target";
 import { ActionButton, dateBr, Field, Hidden, inputClass, OwnActions, Outcome, OverdueMark } from "../../forms";
 
 export const metadata: Metadata = { title: instance.teamWork.title };
@@ -400,6 +401,7 @@ export default async function TeamWorkPage({ params, searchParams }: Readonly<{ 
         <h2 id="missions" className="text-2xl font-bold">
           {text.missionsTitle}
         </h2>
+        {team.missions.length >= COLLAPSE_FROM && <OpenHashTarget />}
         {team.missions.length === 0 ? (
           <p className="text-lg text-ink-muted">{text.missionsEmpty}</p>
         ) : (
