@@ -25,6 +25,8 @@ Hoje a tarefa tem só prazo (`due_on`): não tem início nem ligação com outra
   a ligação se a anterior já alcança a seguinte. No máximo **10 anteriores** por tarefa.
 - A seguinte precisa estar em A fazer e a anterior não pode estar cancelada. Tarefa aprovada não ganha nem perde
   ligação.
+- **Tarefa proposta** (`proposed`, #717) não entra em ligação, nem como seguinte nem como anterior, e fica fora do
+  cronograma: ainda não tem prazo, e o colega nem a vê. Ao ser aceita, vira A fazer e pode ser ligada.
 - **"Terminou" = entregue ou aprovada (P1).** A regra mora num lugar só em cada camada:
   - no banco, `app.team_task_is_finished(status)`;
   - na tela, a constante `FINISHED_STATUSES` do domínio.
@@ -88,7 +90,7 @@ team_task_events + related_task_id uuid null; eventos task_dependency_added e ta
   - Atrasada e "esperando outra" levam padrão de desenho e palavra, nunca só cor.
 - **Cronograma no celular:** linha do tempo vertical, nunca um Gantt com rolagem lateral, porque em 390 px as barras
   ficariam ilegíveis e a rolagem seria nos dois sentidos.
-  - Grupos: Atrasadas → semanas pelo prazo → Concluídas.
+  - Grupos: Atrasadas → semanas pelo prazo (as entregues ficam na semana do prazo) → Aprovadas, recolhido.
   - Cada cartão traz "Espera:" e "Libera:".
   - É também a alternativa do Gantt para leitor de tela.
 - **Cálculos em funções puras do módulo** (`schedule.ts`, `gantt-layout.ts`): início, espera, risco, ordem das linhas
