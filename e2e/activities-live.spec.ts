@@ -206,7 +206,16 @@ test("a Nacional publica, o membro entrega e o coordenador da casa aprova", asyn
 
   // O coordenador da casa: publica para uma pessoa e aprova as duas entregas dela.
   const lia = await newPage(browser, leader.email);
-  await lia.goto("/coordenacao/atividades");
+  // #637: quem aprova vê o número na aba Coordenação e no Início; quem entregou, não.
+  await expect(ana.getByTestId("tab-coordination-count")).toHaveCount(0);
+  await lia.goto("/inicio");
+  await expect(lia.getByTestId("tab-coordination-count")).toHaveText("1");
+  await expect(lia.getByRole("link", { name: "Coordenação 1 entrega para aprovar" })).toBeVisible();
+  const toApprove = lia.getByTestId("approvals-link");
+  await expect(toApprove).toHaveText(/^Entregas para aprovar\s*1$/);
+  await check(lia, "05a-inicio-com-entrega");
+  await toApprove.click();
+  await expect(lia).toHaveURL(/\/coordenacao\/atividades$/);
   await check(lia, "05b-publicar-casa");
   await publish(lia, /^Casa /, houseTitle, memberName);
   await lia.getByRole("link", { name: `Abrir: ${nationalTitle}` }).click();
@@ -214,6 +223,7 @@ test("a Nacional publica, o membro entrega e o coordenador da casa aprova", asyn
   await check(lia, "06-fila");
   await answer.getByRole("button", { name: `Devolver para ajustes: ${memberName}` }).click();
   await expect(lia.getByRole("status")).toHaveText("Entrega devolvida para ajustes.");
+  await expect(lia.getByTestId("tab-coordination-count")).toHaveCount(0);
 
   await ana.goto("/tarefas");
   await card.getByRole("button", { name: `Entregar: ${nationalTitle}` }).click();
@@ -230,6 +240,9 @@ test("a Nacional publica, o membro entrega e o coordenador da casa aprova", asyn
   await lia.reload();
   await answer.getByRole("button", { name: `Aprovar: ${memberName}` }).click();
   await expect(lia.getByRole("status")).toHaveText("Entrega aprovada.");
+  await expect(lia.getByTestId("tab-coordination-count")).toHaveCount(0);
+  await lia.goto("/inicio");
+  await expect(lia.getByTestId("approvals-link")).toHaveCount(0);
   await expect(answer).toContainText("Aprovada");
   await check(lia, "08-aprovada");
 

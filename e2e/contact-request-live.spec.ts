@@ -161,6 +161,11 @@ test("pedido de contato: pedir, liberar só o WhatsApp, ver, deixar de liberar; 
   const ownerPage = await session(browser, owner);
   await ownerPage.goto("/conta/contato");
   const list = ownerPage.getByTestId("received-contact-requests");
+  // #591: o número dos pendentes na aba Conta (no nome acessível) e no título; some no zero.
+  const badge = ownerPage.getByTestId("tab-account-count");
+  await expect(badge).toHaveText("2");
+  await expect(ownerPage.getByRole("link", { name: "Conta 2 pedidos de contato" })).toBeVisible();
+  await expect(list.getByRole("heading", { level: 2 })).toHaveText(/^Pedidos de contato\s*2$/);
   await expect(list.getByText("Pedro Pede pediu para ver seu contato.")).toBeVisible();
   await expect(list.getByText("Rita Recusada pediu para ver seu contato.")).toBeVisible();
   await check(ownerPage, "3-pedidos-recebidos");
@@ -173,6 +178,7 @@ test("pedido de contato: pedir, liberar só o WhatsApp, ver, deixar de liberar; 
   await expect(pedro.getByText("Marque ao menos um contato para liberar.")).toHaveCount(0);
   await list.getByRole("listitem").filter({ hasText: "Pedro Pede" }).getByRole("button", { name: "Liberar" }).click();
   await expect(list.getByRole("status")).toHaveText("Pronto! O contato foi liberado.");
+  await expect(badge).toHaveText("1");
   await expect(list.getByText("Pedro Pede vê: WhatsApp.")).toBeVisible();
   // Com pedido ainda por decidir, os já liberados ficam recolhidos num grupo.
   await ownerPage.goto("/conta/contato");
@@ -182,6 +188,8 @@ test("pedido de contato: pedir, liberar só o WhatsApp, ver, deixar de liberar; 
   await check(ownerPage, "4-liberados-recolhidos");
   await list.getByRole("listitem").filter({ hasText: "Rita Recusada" }).getByRole("button", { name: "Recusar" }).click();
   await expect(list.getByRole("status")).toHaveText("Pedido recusado. A pessoa não recebe aviso.");
+  await expect(badge).toHaveCount(0);
+  await expect(list.getByRole("heading", { level: 2 })).toHaveText("Pedidos de contato");
   await expect(list.getByText("Rita Recusada")).toHaveCount(0);
   await expect(list.getByText("Pedro Pede vê: WhatsApp.")).toBeVisible();
   await check(ownerPage, "4-pedido-liberado");

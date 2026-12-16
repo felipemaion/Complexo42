@@ -3,7 +3,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(62);
+select plan(75);
 
 truncate public.badge_images, public.profile_badges, public.badges, public.news_reads, public.news, public.questionnaire_data_grants,
   public.role_assignments, public.unit_members, public.contact_requests, public.house_members, public.team_tasks,
@@ -149,6 +149,21 @@ select is(pg_temp.compare(p.name,
       where r.profile_id <> auth.uid() and app.can_see_response(a.id, r.profile_id)
     $rule$), 'igual', p.name || ': fila')
 from people as p order by p.name;
+
+-- #637: o contador de entregas para aprovar bate com a regra linha a linha, pessoa por pessoa (própria, aprovada,
+-- devolvida e de atividade cancelada ficam de fora).
+select is(pg_temp.compare(p.name,
+    'select public.activity_approvals_pending()',
+    $rule$
+      select count(*)::int from public.activity_responses as r join public.activities as a on a.id = r.activity_id
+      where r.status = 'delivered' and a.status <> 'cancelled' and app.can_approve_response(a.unit_id, a.house_key, r.profile_id)
+    $rule$), 'igual', p.name || ': entregas para aprovar')
+from people as p order by p.name;
+select pg_temp.claim('nat');
+set local role authenticated;
+select ok(public.activity_approvals_pending() > 0, 'a Nacional tem o que aprovar: a comparação não é vazia');
+reset role;
+select ok(not has_function_privilege('anon', 'public.activity_approvals_pending()', 'execute'), 'anônimo não chama a contagem');
 
 -- Unidade do coordenador de casa inativa: ele ainda aprova, então a tela e as leituras continuam de acordo.
 -- (Região com membros não se arquiva: eles mudam antes para a outra, e as respostas ficam.)
