@@ -881,7 +881,7 @@ test("duas coordenações: equipes e novidades abrem no escopo de onde se veio, 
   await page.getByTestId("command-groups").getByRole("link", { name: "Buscar pessoas" }).click();
   await expect(page).toHaveURL(`${baseURL}/coordenacao/pessoas?escopo=estadual/rj`);
   // No recorte, a tela avisa que o e-mail exato não segue o recorte (sugestão do #691).
-  await expect(page.locator("#people-query-help")).toContainText("A busca por e-mail cobre todas as suas coordenações.");
+  await expect(page.locator("#people-query-help")).toContainText("Ela também cobre todas as suas coordenações.");
   await page.locator("#people-query").fill(`${stamp}`);
   await page.getByRole("button", { name: "Buscar pessoas" }).click();
   const results = page.getByTestId("person-result");
