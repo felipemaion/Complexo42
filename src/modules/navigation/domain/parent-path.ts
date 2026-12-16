@@ -33,6 +33,7 @@ const PARENT_OF: Readonly<Record<string, string>> = {
   "/coordenacao/equipes": "/coordenacao",
   "/coordenacao/habilidades": "/coordenacao",
   "/coordenacao/medalhas": "/coordenacao",
+  "/coordenacao/novidades": "/coordenacao",
   "/coordenacao/missoes": "/coordenacao",
   "/coordenacao/pessoas": "/coordenacao",
   "/coordenacao/casas/analise": "/coordenacao",
