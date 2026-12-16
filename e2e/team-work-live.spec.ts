@@ -898,7 +898,7 @@ test("duas coordenações: equipes e novidades abrem no escopo de onde se veio, 
   await expect(item).toBeVisible();
 });
 
-test("lista de equipes paginada: 30 por página, a que tem entrega para aprovar na primeira, busca volta ao começo (#677)", async ({ browser, baseURL }) => {
+test("lista de equipes paginada: 20 por página, a que tem entrega para aprovar na primeira, busca volta ao começo (#677)", async ({ browser, baseURL }) => {
   test.setTimeout(240_000);
   const stamp = Date.now();
   const root = await createPerson("pagina.raiz");
@@ -910,17 +910,19 @@ test("lista de equipes paginada: 30 por página, a que tem entrega para aprovar 
   const page = await session(browser, root);
   await page.goto(`/coordenacao/equipes?q=${stamp}`);
   const items = page.getByTestId("team-item");
-  await expect(items).toHaveCount(30);
+  await expect(items).toHaveCount(20);
   await expect(page.getByText(`Equipes encontradas: 32`)).toBeVisible();
-  const pager = page.getByRole("navigation", { name: "Páginas de equipes" });
+  const pager = page.getByRole("navigation", { name: "Páginas de equipes", exact: true });
   await expect(pager).toContainText("Página 1 de 2");
+  // No topo também: no celular o fim da lista fica longe (#677).
+  await expect(page.getByRole("navigation", { name: "Páginas de equipes, no topo" }).getByRole("link", { name: "Próxima" })).toBeVisible();
   await expectAccessible(page, "escopo: equipes paginadas");
   await pager.getByRole("link", { name: "Próxima" }).click();
   await expect(page).toHaveURL(`${baseURL}/coordenacao/equipes?q=${stamp}&pagina=2`);
-  await expect(items).toHaveCount(2);
+  await expect(items).toHaveCount(12);
   await expect(items.filter({ hasText: `Pag ${stamp} 32` })).toBeVisible();
   await pager.getByRole("link", { name: "Anterior" }).click();
-  await expect(items).toHaveCount(30);
+  await expect(items).toHaveCount(20);
 });
 
 async function missionId(teamId: string): Promise<string> {
