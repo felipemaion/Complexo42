@@ -33,6 +33,7 @@ export const refusalMessages: ReadonlyMap<string, WorkError> = new Map<string, W
   ["tarefa aprovada não perde anterior", "stale"],
   ["a marca só muda antes da entrega", "stale"],
   ["o prazo não pode vir antes do início", "beforeStart"],
+  ["o início não passa do prazo", "beforeStart"],
 ]);
 
 /** "a tarefa espera: <títulos>" (P2): o começo é fixo; os títulos são da pessoa e não sobem. */

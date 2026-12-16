@@ -1064,7 +1064,8 @@ export const instanceConfigSchema = z.strictObject({
     ganttMissionDue: text, barLabel: text, waitingShort: text, legendTitle: text, legendOverdue: text, legendWaiting: text, legendConflict: text, legendLines: text,
     unlocks: text, startsOn: text, agendaOverdue: text, agendaWeek: text, agendaThisWeek: text, agendaDone: text,
     requiresApprovalLabel: text, requiresApprovalHint: text, requiresApprovalMark: text, waitingOn: text, atRisk: text, atRiskDetail: text,
-    dependenciesTitle: text, predecessorsTitle: text, noPredecessors: text, linkLabel: text, linkChoose: text, link: text, unlink: text, approvalOn: text, approvalOff: text,
+    dependenciesTitle: text, predecessorsTitle: text, noPredecessors: text, linkLabel: text, linkChoose: text, startLabel: text, startHint: text, saveStart: text, viewList: text, listTitle: text, listCaption: text,
+    listColumns: z.strictObject({ task: text, assignee: text, start: text, due: text, status: text, waiting: text }), listNothing: text, link: text, unlink: text, approvalOn: text, approvalOff: text,
     columnEmpty: text,
     backToTeam: text,
     colleaguesTitle: text,
@@ -1091,7 +1092,7 @@ export const instanceConfigSchema = z.strictObject({
     reasons: z.strictObject({ no_time: text, not_my_skill: text, conflict: text, other: text }),
     status: z.strictObject({ todo: text, doing: text, delivered: text, approved: text, cancelled: text }),
     missionStatus: z.strictObject({ open: text, completed: text, cancelled: text }),
-    done: z.strictObject({ create_mission: text, update_mission: text, complete_mission: text, cancel_mission: text, create_task: text, propose: text, accept_proposal: text, reject_proposal: text, reassign: text, due: text, refuse: text, start: text, deliver: text, approve: text, return: text, cancel: text, link: text, unlink: text, approval: text }),
+    done: z.strictObject({ create_mission: text, update_mission: text, complete_mission: text, cancel_mission: text, create_task: text, propose: text, accept_proposal: text, reject_proposal: text, reassign: text, due: text, refuse: text, start: text, deliver: text, approve: text, return: text, cancel: text, link: text, unlink: text, approval: text, inicio: text }),
     errors: z.strictObject({ invalid: text, assignee: text, openTasks: text, missionClosed: text, text: text, due: text, stale: text, team: text, proposalLimit: text, cycle: text, dependency: text, waiting: text, beforeStart: text, forbidden: text, failed: text }),
   }),
   /** Medalhas na coordenação (#35). `{unit}`, `{seq}`, `{date}` e `{max}` são trocados na tela. */
