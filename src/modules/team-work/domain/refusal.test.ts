@@ -15,6 +15,12 @@ describe("refusalFor (#684): o motivo da recusa vira um código fechado", () => 
     ["não há proposta a aceitar", "stale"],
     ["não há proposta a recusar", "stale"],
     ["limite de propostas abertas", "proposalLimit"],
+    ["a ligação criaria um ciclo", "cycle"],
+    ["as tarefas já estão ligadas", "stale"],
+    ["no máximo 10 anteriores por tarefa", "dependency"],
+    ["só tarefa em A fazer ganha anterior", "dependency"],
+    ["a marca só muda antes da entrega", "stale"],
+    ["o prazo não pode vir antes do início", "beforeStart"],
   ])("22023 %s → %s", (message, reason) => expect(refusalFor("22023", message)).toBe(reason));
 
   it("sem permissão, motivo desconhecido e falha qualquer", () => {
@@ -22,6 +28,10 @@ describe("refusalFor (#684): o motivo da recusa vira um código fechado", () => 
     expect(refusalFor("22023", "outra coisa")).toBe("invalid");
     expect(refusalFor("23505", "duplicate key value")).toBe("failed");
     expect(refusalFor(undefined, undefined)).toBe("failed");
+  });
+
+  it("iniciar recusado porque espera outra tarefa: o título que vem na mensagem não sobe (P2)", () => {
+    expect(refusalFor("22023", "a tarefa espera: Escolher o local, Preparar o material")).toBe("waiting");
   });
 
   it("nunca devolve o texto do banco", () => expect(workErrors).toContain(refusalFor("22023", "a missão secreta X")));
