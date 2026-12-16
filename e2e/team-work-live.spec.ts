@@ -584,6 +584,34 @@ test("cronograma (ADR 0024): Gantt com barras que são links no desktop e agenda
   await member.setViewportSize({ width: 1440, height: 900 });
   await member.getByRole("link", { name: /^Fazer a ata:/ }).click();
   await expect(member).toHaveURL(new RegExp(`/tarefas/equipes/${teamId}#tarefa-`));
+  // A líder define "Começa em" em "Ajustar tarefa"; a lista mostra o início.
+  const lead = await session(browser, ana);
+  await lead.setViewportSize({ width: 1440, height: 900 });
+  await lead.goto(`/tarefas/equipes/${teamId}`);
+  const adjust = byTitle(lead, "team-task", "Fazer a ata").getByTestId("adjust-task");
+  await adjust.locator("summary").click();
+  await adjust.getByLabel("Começa em (opcional)").fill(day(8));
+  await adjust.getByRole("button", { name: "Salvar início: Fazer a ata" }).click();
+  await expect(lead.getByRole("status")).toHaveText("Início atualizado.");
+
+  // Lista (fatia 6b): tabela no desktop, na ordem do cronograma, com "Espera por" e os mesmos filtros.
+  await member.goto(`/tarefas/equipes/${teamId}/missoes/${missionUuid}/lista`);
+  await expect(member.getByRole("link", { name: "Lista" })).toHaveAttribute("aria-current", "page");
+  const rows = member.getByTestId("task-row");
+  await expect(rows).toHaveCount(5);
+  const order = await rows.locator("th").allInnerTexts();
+  expect(order.indexOf("Reservar a sala")).toBeLessThan(order.indexOf("Convidar os vizinhos"));
+  await expect(rows.filter({ hasText: "Convidar os vizinhos" }).locator("td").last()).toHaveText("Reservar a sala");
+  const [y, m, d] = day(8).split("-");
+  await expect(rows.filter({ hasText: "Fazer a ata" }).locator("td").nth(1)).toHaveText(`${d}/${m}/${y}`);
+  await expectAccessible(member, "lista da missão");
+  await member.setViewportSize({ width: 1440, height: 900 });
+  await member.getByLabel("Situação").selectOption({ label: "Esperando outra" });
+  await member.getByRole("button", { name: "Filtrar" }).click();
+  await expect(rows).toHaveCount(1);
+  await member.setViewportSize({ width: 390, height: 900 });
+  await expect(member.getByTestId("task-table")).toBeHidden();
+  await expect(member.getByTestId("task-cards").getByRole("heading", { name: "Convidar os vizinhos" })).toBeVisible();
 });
 
 async function taskId(mission: string, title: string): Promise<string> {
