@@ -669,6 +669,7 @@ erDiagram
         date new_due_on
         text refusal_reason "só em task_refused"
         uuid related_task_id "só nos eventos de dependência"
+        uuid related_item_id "só nos eventos de subitem"
         timestamptz created_at
     }
     team_task_dependencies {
@@ -676,6 +677,18 @@ erDiagram
         uuid depends_on PK "a anterior, da mesma missão"
         uuid mission_id FK
         uuid unit_id FK
+        uuid created_by FK
+        timestamptz created_at
+    }
+    team_task_items {
+        uuid id PK
+        uuid task_id FK
+        uuid mission_id FK
+        uuid unit_id FK
+        int position "ordem na tarefa"
+        text title "1 a 120"
+        timestamptz done_at "null: aberto"
+        uuid done_by FK
         uuid created_by FK
         timestamptz created_at
     }
@@ -688,6 +701,7 @@ erDiagram
     units ||--o{ team_missions : "equipe"
     team_missions ||--o{ team_tasks : "tarefas"
     team_tasks ||--o{ team_task_dependencies : "espera (ADR 0024)"
+    team_tasks ||--o{ team_task_items : "subitens (ADR 0025)"
     profiles |o--o{ team_missions : "responsável"
     profiles |o--o{ team_tasks : "responsável"
 ```

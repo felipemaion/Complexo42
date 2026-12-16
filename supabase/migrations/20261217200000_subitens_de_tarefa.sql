@@ -108,7 +108,7 @@ declare
   item_task uuid := (select i.task_id from public.team_task_items as i where i.id = p_item);
 begin
   if item_task is null then
-    raise exception 'subitem não encontrado' using errcode = 'no_data_found';
+    raise exception 'subitem não encontrado' using errcode = 'invalid_parameter_value';
   end if;
   task := app.lock_team_task(item_task);
   if not app.can_adjust_task(task) then
@@ -134,7 +134,7 @@ declare
 begin
   select * into item from public.team_task_items where id = p_item;
   if item.id is null then
-    raise exception 'subitem não encontrado' using errcode = 'no_data_found';
+    raise exception 'subitem não encontrado' using errcode = 'invalid_parameter_value';
   end if;
   task := app.lock_team_task(item.task_id);
   if task.assignee_id is distinct from me and not app.can_run_team(task.unit_id) then

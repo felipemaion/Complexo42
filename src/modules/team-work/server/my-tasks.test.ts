@@ -7,7 +7,8 @@ const { readMyTasks } = await import("./my-tasks");
 /** Cliente falso que grava os filtros pedidos e devolve uma linha válida. */
 function fakeClient() {
   const calls: [string, ...unknown[]][] = [];
-  const row = { id: "t1", title: "Levar", status: "todo", assignee_id: "eu", assigned_by: "lider", due_on: "2027-01-05", unit_id: "e1", mission: { title: "M", due_on: "2027-02-01" } };
+  const row = { id: "t1", title: "Levar", status: "todo", assignee_id: "eu", assigned_by: "lider", due_on: "2027-01-05", unit_id: "e1", mission: { title: "M", due_on: "2027-02-01" },
+    items: [{ done_at: null }, { done_at: "2026-12-16T10:00:00+00:00" }, { done_at: null }] };
   const query: Record<string, unknown> = {};
   for (const name of ["select", "eq", "in", "neq", "order"]) query[name] = (...args: unknown[]) => (calls.push([name, ...args]), query);
   query.limit = async (...args: unknown[]) => (calls.push(["limit", ...args]), { data: [row], error: null });
@@ -21,6 +22,10 @@ describe("readMyTasks", () => {
     expect(calls).toContainEqual(["in", "status", ["todo", "doing"]]);
     expect(calls.some(([name]) => name === "neq")).toBe(false);
     expect(tasks?.[0]).toMatchObject({ id: "t1", teamId: "e1", missionTitle: "M" });
+  });
+  it("conta os subitens abertos, para \"Entregar\" pedir confirmação (ADR 0025, T4)", async () => {
+    const { client } = fakeClient();
+    expect((await readMyTasks(client, "eu"))?.[0]?.openItems).toBe(2);
   });
   it("em Minhas tarefas, só tira as canceladas", async () => {
     const { client, calls } = fakeClient();
