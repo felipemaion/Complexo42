@@ -139,7 +139,7 @@ export async function addAllowlistEmail(
  */
 export async function listWaitlist(
   client: AccessClient,
-  options: { limit?: number; after?: WaitlistCursor } = {},
+  options: { limit?: number; after?: WaitlistCursor; unitId?: string } = {},
   decrypt: Decrypt = decryptField,
 ): Promise<WaitlistPage> {
   const limit = z.number().int().min(1).max(waitlistPageLimit.max).parse(options.limit ?? waitlistPageLimit.default);
@@ -151,6 +151,8 @@ export async function listWaitlist(
       p_limit: limit,
       p_after_created_at: after?.createdAt ?? null,
       p_after_id: after?.profileId ?? null,
+      // Só com o recorte (#661): o banco estreita à unidade, se for uma em que a pessoa é gestora.
+      ...(options.unitId && { p_unit: z.guid().parse(options.unitId) }),
     }),
   );
   const entries = await Promise.all(
