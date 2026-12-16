@@ -4,7 +4,7 @@ import { addDays, agendaGroups, scheduleTasks, type PlannedTask, type ProposedTa
 const today = "2026-12-16"; // uma quarta-feira
 
 const task = (id: string, over: Partial<PlannedTask> = {}): PlannedTask => ({
-  id, title: `tarefa-${id}`, status: "todo", dueOn: "2026-12-20", startsOn: null, createdOn: "2026-12-01", dependsOn: [], ...over,
+  id, title: `tarefa-${id}`, status: "todo", dueOn: "2026-12-20", startsOn: null, createdOn: "2026-12-01", dependsOn: [], requiresApproval: false, ...over,
 });
 const byId = (entries: ReturnType<typeof scheduleTasks>, id: string) => entries.find((e) => e.task.id === id);
 
@@ -46,6 +46,13 @@ describe("scheduleTasks: esperando e liberando", () => {
     );
     expect(byId(entries, "c")?.waitingOn).toEqual([]);
   });
+  it("com \"Requer aprovação da entrega\", a entregue ainda segura; só a aprovada libera (P1)", () => {
+    const entries = scheduleTasks(
+      [task("a", { status: "delivered", requiresApproval: true }), task("b", { status: "approved", requiresApproval: true }), task("c", { dependsOn: ["a", "b"] })],
+      today,
+    );
+    expect(byId(entries, "c")?.waitingOn).toEqual(["a"]);
+  });
   it("quem já começou não fica esperando, mesmo com a anterior devolvida", () => {
     const entries = scheduleTasks([task("a", { status: "doing" }), task("c", { status: "doing", dependsOn: ["a"] })], today);
     expect(byId(entries, "c")?.waitingOn).toEqual([]);
@@ -85,7 +92,7 @@ describe("scheduleTasks: atraso e risco", () => {
 });
 
 describe("scheduleTasks: proposta (#717)", () => {
-  const proposed: ProposedTask = { id: "p", title: "proposta", status: "proposed", dueOn: null, startsOn: null, createdOn: "2026-12-01", dependsOn: [] };
+  const proposed: ProposedTask = { id: "p", title: "proposta", status: "proposed", dueOn: null, startsOn: null, createdOn: "2026-12-01", dependsOn: [], requiresApproval: false };
 
   it("tarefa proposta, sem prazo, fica fora do cronograma", () =>
     expect(scheduleTasks([task("a"), proposed], today).map((e) => e.task.id)).toEqual(["a"]));
@@ -102,6 +109,10 @@ describe("scheduleTasks: quem ameaça o prazo (a mesma regra do risco e da seta 
       today,
     );
     expect([byId(entries, "c")?.threatenedBy, byId(entries, "c")?.isAtRisk]).toEqual([["a"], true]);
+  });
+  it("entregue com \"Requer aprovação da entrega\" ainda ameaça a seguinte", () => {
+    const entries = scheduleTasks([task("a", { dueOn: "2026-12-28", status: "delivered", requiresApproval: true }), task("c", { startsOn: "2026-12-22", dueOn: "2027-01-10", dependsOn: ["a"] })], today);
+    expect(byId(entries, "c")?.threatenedBy).toEqual(["a"]);
   });
   it("anterior que já terminou não ameaça, mesmo vencendo depois do início da seguinte", () => {
     const entries = scheduleTasks([task("a", { dueOn: "2026-12-28", status: "delivered" }), task("c", { startsOn: "2026-12-22", dueOn: "2027-01-10", dependsOn: ["a"] })], today);
