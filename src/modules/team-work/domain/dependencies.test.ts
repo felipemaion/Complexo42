@@ -30,6 +30,10 @@ describe("dependencyControls (ADR 0024 §4; só conforto: o banco decide)", () =
     expect(c.canToggleApproval).toBe(true);
     expect(dependencyControls(list[2], list, "m1", false, true)).toEqual({ linkOptions: [], unlinkable: [], canToggleApproval: false });
   });
+  it("não oferece a proposta (#717) nem as tarefas que já esperam esta, direta ou indiretamente (dariam ciclo)", () => {
+    const chain = [t("a"), t("b", { dependsOn: ["a"] }), t("c", { dependsOn: ["b"] }), t("p", { status: "proposed" as LinkableTask["status"] }), t("z")];
+    expect(dependencyControls(chain[0]!, chain, "lider", true, true).linkOptions.map((o) => o.id)).toEqual(["z"]);
+  });
   it("missão fechada ou dez anteriores: nada a ligar", () => {
     expect(dependencyControls(tasks[0], tasks, "lider", true, false)).toEqual({ linkOptions: [], unlinkable: [], canToggleApproval: false });
     const many = Array.from({ length: 10 }, (_, i) => t(`k${i}`));
