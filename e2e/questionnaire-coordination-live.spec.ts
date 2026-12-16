@@ -351,6 +351,14 @@ test("a coordenação nacional cria, inicia, fecha e reabre um ciclo; tudo fica 
   const cycle = await planned.getAttribute("data-cycle");
   // O resumo no topo leva a cada bloco.
   await expect(page.getByTestId("cycles-summary")).toContainText(/Próximo: ciclo \d+/);
+  // Cada item numa linha própria, e o link diz só a janela e o estado; a explicação fica fora dele, sem sublinhado
+  // (relatório de UX 2026-12-16, A15: eram quatro links emendados que pareciam um parágrafo de erro).
+  const summary = page.getByTestId("cycles-summary");
+  const swapName = /^Troca de casa e de equipe: (Aberta|Fechada) agora\.$/;
+  const swapItem = summary.getByRole("listitem").filter({ has: page.getByRole("link", { name: swapName }) });
+  const swapLink = swapItem.getByRole("link", { name: swapName });
+  await expect(swapLink).toBeVisible();
+  expect((await swapItem.innerText()).length).toBeGreaterThan((await swapLink.innerText()).length);
 
   // As datas mudam: tirar o início deixa o ciclo sem calendário.
   await planned.getByLabel("Início previsto").fill("");

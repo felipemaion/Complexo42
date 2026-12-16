@@ -73,6 +73,13 @@ test.describe("navegação com o Supabase local", () => {
   }
 
   const tabNames = (page: Page) => page.getByRole("navigation", { name: text.navLabel }).getByRole("link");
+  /** No celular as abas ficam numa linha só (relatório de UX 2026-12-16, A14), sem rolagem lateral da página. */
+  async function expectOneTabRow(page: Page) {
+    await page.setViewportSize({ width: 390, height: 844 });
+    const tops = await tabNames(page).evaluateAll((links) => links.map((link) => Math.round(link.getBoundingClientRect().top)));
+    expect(new Set(tops).size).toBe(1);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+  }
 
   test("participante sem papel: as abas fixas sem a Coordenação, e a aba atual marcada", async ({ browser, baseURL }) => {
     const page = await signedIn(browser, { isManager: false });
@@ -87,6 +94,9 @@ test.describe("navegação com o Supabase local", () => {
     await expect(tabNames(page).filter({ hasText: home })).not.toHaveAttribute("aria-current");
     // Página de primeiro nível não tem trilha; a de dentro da Conta tem, e leva de volta por link real.
     await expect(page.getByTestId("trail")).toHaveCount(0);
+    // As cinco abas cabem inteiras em 390.
+    await expectOneTabRow(page);
+    for (const link of await tabNames(page).all()) await expect(link).toBeInViewport({ ratio: 1 });
     await page.goto("/conta/contato");
     await expect(tabNames(page).filter({ hasText: account })).toHaveAttribute("aria-current", "true");
     // A página atual fecha a trilha, em texto (revisão do #550): o leitor de tela diz onde a pessoa está.
@@ -110,8 +120,13 @@ test.describe("navegação com o Supabase local", () => {
     const { home, tasks, messages, house, coordination, account } = text.navTabs;
     await expect(tabNames(page)).toHaveText([home, tasks, messages, house, coordination, account]);
 
+    await page.setViewportSize({ width: 390, height: 844 });
     await page.goto("/coordenacao/casas/resultados");
     await expect(tabNames(page).filter({ hasText: coordination })).toHaveAttribute("aria-current", "true");
+    // Com seis abas, a linha rola de lado (só ela, não a página) e a aba atual fica à vista.
+    await expectOneTabRow(page);
+    await expect(tabNames(page).filter({ hasText: coordination })).toBeInViewport({ ratio: 1 });
+    await page.setViewportSize({ width: 1440, height: 900 });
     const trail = page.getByRole("navigation", { name: text.navTrail });
     await expect(trail.getByRole("link")).toHaveText([COORDINATION_TITLE]);
     // Com um papel só (a nacional), a entrada da coordenação leva direto à tela dele (#540, PR 5).
