@@ -269,7 +269,7 @@ test("a líder distribui, o membro entrega, a líder aprova; a recusa volta para
   // A coordenação, sem ser membro, conduz a equipe.
   const manager = await session(browser, root);
   await manager.goto(`/coordenacao/equipes/${teamId}`);
-  await manager.getByRole("link", { name: "Missões e tarefas" }).click();
+  await manager.getByRole("link", { name: "Missões e tarefas", exact: true }).click();
   await expect(manager.getByTestId("new-mission")).toBeVisible();
 });
 
