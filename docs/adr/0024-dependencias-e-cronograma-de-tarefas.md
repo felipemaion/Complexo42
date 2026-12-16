@@ -1,7 +1,7 @@
 # ADR 0024 — Dependências entre tarefas e cronograma da missão
 
-- **Status:** Aceito (2026-12-16). As decisões de produto (P1 a P6) são do gestor, que aceitou as recomendações da
-  proposta.
+- **Status:** Aceito (2026-12-16). As decisões de produto (P1 a P6) são do gestor: P3 a P6 como recomendado; P1 com a
+  marca "Requer aprovação da entrega", pedida por ele.
 - **Estende:** ADR 0019 (missões e tarefas de equipe). Issue #719.
 
 ## Contexto
@@ -27,10 +27,12 @@ Hoje a tarefa tem só prazo (`due_on`): não tem início nem ligação com outra
   ligação.
 - **Tarefa proposta** (`proposed`, #717) não entra em ligação, nem como seguinte nem como anterior, e fica fora do
   cronograma: ainda não tem prazo, e o colega nem a vê. Ao ser aceita, vira A fazer e pode ser ligada.
-- **"Terminou" = entregue ou aprovada (P1).** A regra mora num lugar só em cada camada:
-  - no banco, `app.team_task_is_finished(status)`;
-  - na tela, a constante `FINISHED_STATUSES` do domínio.
-- **Esperar é obrigatório (P2).** `start_team_task` recusa iniciar enquanto alguma anterior não terminou e diz qual.
+- **"Terminou" (P1, gestor):** a entrega basta. Ao criar a tarefa, quem cria pode marcar **"Requer aprovação da
+  entrega"**; marcada, as seguintes esperam a **aprovação**. A marca (`requires_approval`) vale só para as dependências:
+  toda entrega continua passando pela aprovação do ADR 0019. A regra mora num lugar só em cada camada:
+  - no banco, `app.team_task_is_finished(status, requires_approval)`;
+  - na tela, a função `isFinished` do domínio.
+- **Esperar é obrigatório (P2, gestor):** com dependência, não dá para começar antes. `start_team_task` recusa iniciar enquanto alguma anterior não terminou e diz qual.
   A chave fica numa função só, `app.team_task_must_wait()`: trocar o retorno por `false` transforma a espera em aviso.
   Quem conduz a equipe desfaz a ligação se for preciso.
 - **Anterior cancelada:** a ligação fica guardada, mas deixa de contar.
@@ -49,6 +51,7 @@ Hoje a tarefa tem só prazo (`due_on`): não tem início nem ligação com outra
   2. sem anteriores, o dia da criação;
   3. nunca depois do próprio prazo.
 - O valor calculado não é gravado.
+- "Requer aprovação da entrega" é escolhido ao criar a tarefa (`create_team_task` ganha o parâmetro, com padrão "não").
 - Mudar o início não gera evento: é planejamento; o compromisso combinado continua sendo o prazo.
 
 ### 3. Dados
@@ -57,7 +60,7 @@ Hoje a tarefa tem só prazo (`due_on`): não tem início nem ligação com outra
 team_task_dependencies(task_id, depends_on, mission_id, unit_id, created_by null, created_at)
   pk (task_id, depends_on); check task_id <> depends_on
   fk (task_id, mission_id) e (depends_on, mission_id) → team_tasks (id, mission_id)
-team_tasks + starts_on date null
+team_tasks + starts_on date null + requires_approval boolean (padrão: não)
 team_task_events + related_task_id uuid null; eventos task_dependency_added e task_dependency_removed
 ```
 
