@@ -306,7 +306,8 @@ test.describe("mensagens diretas com o Supabase local", () => {
     await expect(i.getByTestId("tab-messages-count")).toHaveText("1");
     await send("Segunda");
     await expect(i.getByTestId("tab-messages-count")).toHaveText("2", arrival);
-    await expect(i.getByTestId("tab-notice")).toHaveText("Chegou mensagem nova.");
+    // Com o número: o leitor de tela repete o aviso quando ele sobe de novo.
+    await expect(i.getByTestId("tab-notice")).toHaveText("Chegou mensagem nova. 2 não lidas.");
     await i.getByTestId("tab-messages").click();
     await send("Terceira");
     await expect(i.getByTestId("inbox-item")).toContainText("Terceira", arrival);
@@ -323,11 +324,22 @@ test.describe("mensagens diretas com o Supabase local", () => {
     await expect(h.getByTestId("message").last()).toContainText("Lida", arrival);
     await expectUsable(i, "17-chegou");
 
+    // Uma consulta que não volta não segura o Enviar.
+    await i.route("**/mensagens/pulso**", () => {});
+    await visibility(i, "hidden");
+    const asked = i.waitForRequest("**/mensagens/pulso**");
+    await visibility(i, "visible");
+    await asked;
+    await i.getByRole("button", { name: "Enviar" }).click();
+    await expect(i.getByLabel("Sua mensagem")).toHaveValue("", { timeout: 10_000 });
+    await i.unrouteAll({ behavior: "ignoreErrors" });
+    await i.reload();
+
     // Aba escondida: nada; ao voltar, na hora.
     await visibility(i, "hidden");
     await send("Quinta");
     await i.waitForTimeout(32_000);
-    await expect(i.getByTestId("message").last()).toContainText("Quarta");
+    await expect(i.getByTestId("message").last()).toContainText("Estou escrevendo");
     await visibility(i, "visible");
     await expect(i.getByTestId("message").last()).toContainText("Quinta", { timeout: 10_000 });
   });
