@@ -269,9 +269,19 @@ test("o coordenador regional publica para a própria região e aprova (#704)", a
   test.setTimeout(240_000);
   const stamp = randomBytes(3).toString("hex");
   const memberName = `Bia Fictícia ${stamp}`;
-  const regional = await createPerson("regiao", UNIT_PATH, `Rui Fictício ${stamp}`);
-  await makeManager(regional.id, UNIT_PATH);
-  const member = await createPerson("membro.regiao", UNIT_PATH, memberName);
+  // Região própria do teste: a atividade regional é aberta a toda a região, e quem está em br.sp.abc (usada
+  // por outros specs, em paralelo) a veria em "Minhas tarefas".
+  const [regionType] = (await (await admin("/rest/v1/unit_types?key=eq.region&select=id")).json()) as { id: string }[];
+  const created = await admin("/rest/v1/units", {
+    method: "POST",
+    headers: { Prefer: "return=representation" },
+    body: JSON.stringify({ type_id: regionType!.id, parent_id: await unitId("br.sp"), slug: `ativ_${stamp}`, name: `Região da atividade ${stamp}`, path: "x" }),
+  });
+  expect(created.status).toBe(201);
+  const [region] = (await created.json()) as { path: string }[];
+  const regional = await createPerson("regiao", region!.path, `Rui Fictício ${stamp}`);
+  await makeManager(regional.id, region!.path);
+  const member = await createPerson("membro.regiao", region!.path, memberName);
   const title = `Visitar o bairro ${stamp}`;
 
   const rui = await newPage(browser, regional.email);
