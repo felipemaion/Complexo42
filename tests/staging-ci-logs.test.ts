@@ -173,12 +173,12 @@ describe("scripts/staging-ci.sh repete só o download de imagem", () => {
       { encoding: "utf8" },
     );
 
-  it("passa quando o registro volta antes da terceira tentativa", () => {
-    expect(roda(2)).toContain("ok 3");
+  it("passa quando o registro volta antes da quarta tentativa", () => {
+    expect(roda(3)).toContain("ok 4");
   });
 
-  it("desiste na terceira falha", () => {
-    expect(roda(3)).toContain("falhou 3");
+  it("desiste na quarta falha", () => {
+    expect(roda(4)).toContain("falhou 4");
   });
 
   it("baixa as imagens antes da subida e não repete a subida nem o Playwright", () => {

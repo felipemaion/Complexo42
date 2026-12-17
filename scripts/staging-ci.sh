@@ -107,10 +107,11 @@ mostra_logs() {
 # download (3 vezes, com pausa); a subida dos serviços e os testes continuam sem retry.
 baixa() { # baixa <comando de pull...>
   local t
-  for t in 1 2 3; do
+  local esperas=(10 30 60)   # 4 tentativas, com espera crescente
+  for t in 1 2 3 4; do
     "$@" && return 0
-    echo "o download falhou (tentativa $t de 3)"
-    [ "$t" = 3 ] || sleep $((t * 10))
+    echo "o download falhou (tentativa $t de 4)"
+    [ "$t" = 4 ] || sleep "${esperas[$((t - 1))]}"
   done
   return 1
 }
@@ -165,7 +166,8 @@ monta_e_testa() {
   etapa supabase "compose do Supabase com o deploy/initdb (banco vazio)"
   baixa sb pull --quiet db auth rest kong || return 1
   baixa docker pull --quiet "$MAILPIT_IMAGEM" || return 1
-  baixa docker pull --quiet "$NGINX_IMAGEM" || return 1
+  # Pelo baixa-imagem: o ECR limita o ritmo (Rate exceeded) e o espelho do Google tem o mesmo digest.
+  NGINX_IMAGEM=$(bash "$RAIZ/scripts/baixa-imagem.sh" "$NGINX_IMAGEM") || return 1
   sb up -d --wait --wait-timeout 300 db auth rest kong || { echo "o Supabase não ficou saudável"; mostra_logs; return 1; }
   docker run -d --name "$MAILPIT" --network "${PROJ}_interna" --network-alias mailpit \
     -p "127.0.0.1:$PORTA_MAILPIT:8025" "$MAILPIT_IMAGEM" > /dev/null

@@ -224,7 +224,7 @@ jobs:
       # Em segundo plano, enquanto o npm e o navegador instalam.
       - name: Constrói a imagem do app (em segundo plano)
         run: |
-          nohup bash -c 'docker build --build-arg GIT_SHA="$GITHUB_SHA" -t complexo42:staging .; echo $? > "$RUNNER_TEMP/build.exit"' \
+          nohup bash -c 'scripts/docker-build-ci.sh complexo42:staging; echo $? > "$RUNNER_TEMP/build.exit"' \
             > "$RUNNER_TEMP/build.log" 2>&1 &
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with: { node-version: 22, cache: npm }
@@ -338,7 +338,8 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { persist-credentials: false }
-      - run: docker build --build-arg GIT_SHA="$GITHUB_SHA" -t complexo42:ci .
+      # As bases são baixadas com retry e, se o ECR limitar (Rate exceeded), pelo espelho com o mesmo digest.
+      - run: scripts/docker-build-ci.sh complexo42:ci
       - run: ./scripts/check-image.sh complexo42:ci
       # Trivy na imagem (#153). Binário oficial com versão e SHA256 FIXOS, conferidos antes de rodar,
       # como o gitleaks acima: sem action de terceiro (a trivy-action teve tags trocadas em 2026; um SHA
