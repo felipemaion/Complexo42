@@ -124,7 +124,8 @@ async function session(browser: Browser, person: Person): Promise<Page> {
 }
 
 const mission = (page: Page, title: string) => page.getByTestId("mission").filter({ hasText: title });
-const task = (page: Page, title: string) => page.getByTestId("team-task").filter({ hasText: title });
+// Pelo título exato: o painel de dependências (ADR 0024) lista o título das outras tarefas dentro de cada cartão.
+const task = (page: Page, title: string) => page.getByTestId("team-task").filter({ has: page.getByRole("heading", { name: title, exact: true }) });
 const mine = (page: Page, title: string) => page.getByTestId("my-task").filter({ hasText: title });
 
 async function newTask(page: Page, missionTitle: string, title: string, due: string, assignee?: string): Promise<void> {
