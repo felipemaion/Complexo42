@@ -1,6 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { giveHouse } from "./give-house";
 import { uniqueEmail } from "./unique-email";
+import { TAB_BADGE_CLASS } from "../src/modules/navigation/domain/tab-style";
 
 // Abas e trilha das páginas logadas (#540, antes o "Voltar" do #205). Sem Supabase (o CI sem banco) não
 // há o que abrir: todas exigem sessão. Com o Supabase local, participante e gestora da raiz abrem as
@@ -101,6 +102,23 @@ test.describe("navegação com o Supabase local", () => {
     // As cinco abas cabem inteiras em 390.
     await expectOneTabRow(page);
     for (const link of await tabNames(page).all()) await expect(link).toBeInViewport({ ratio: 1 });
+    // Pior caso (revisão do #709, antes dos contadores do #715): contador de dois dígitos e fonte 10% maior (a do CI,
+    // no Linux, já sai ~6% mais larga), em 390 e em 360. Abaixo de 400 px "Minha casa" aparece "Casa" e a Conta, só
+    // ícone; o nome acessível continua o rótulo inteiro.
+    await page.evaluate((badge) => {
+      document.documentElement.style.fontSize = "110%";
+      const span = Object.assign(document.createElement("span"), { className: badge, textContent: "99" });
+      document.querySelector('[data-testid="tab-messages"]')!.append(" ", span);
+    }, TAB_BADGE_CLASS);
+    for (const width of [390, 360]) {
+      await page.setViewportSize({ width, height: 800 });
+      const rowTops = await tabNames(page).evaluateAll((links) => links.map((link) => Math.round(link.getBoundingClientRect().top)));
+      expect(new Set(rowTops).size).toBe(1);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+      for (const link of await tabNames(page).all()) await expect(link).toBeInViewport({ ratio: 1 });
+    }
+    await expect(tabNames(page).nth(3)).toHaveAccessibleName(house);
+    await expect(tabNames(page).nth(4)).toHaveAccessibleName(account);
     await page.goto("/conta/contato");
     await expect(tabNames(page).filter({ hasText: account })).toHaveAttribute("aria-current", "true");
     // A página atual fecha a trilha, em texto (revisão do #550): o leitor de tela diz onde a pessoa está.

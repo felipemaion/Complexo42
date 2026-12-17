@@ -30,6 +30,7 @@ const valid = {
     connectedAs: "t",
     navLabel: "t",
     navTabs: { home: "t", tasks: "t", messages: "t", house: "t", coordination: "t", account: "t" },
+    navTabsShort: {},
     navTrail: "t",
     confirmTitle: "t",
     confirmMessage: "t",
@@ -845,6 +846,13 @@ describe("parseInstanceConfig", () => {
   it("config/instance.ts é válida e tem rótulo para todo papel genérico", () => {
     for (const key of roleKeys) expect(instance.roleLabels[key]).toMatch(/\S/);
     expect(instance.houses.length).toBeGreaterThan(0);
+  });
+
+  it("rótulo curto de aba (#709) está contido no rótulo inteiro, que é o nome acessível (WCAG 2.5.3)", () => {
+    const { navTabs, navTabsShort } = instance.auth;
+    for (const [key, short] of Object.entries(navTabsShort)) {
+      expect(navTabs[key as keyof typeof navTabs].toLocaleLowerCase("pt-BR")).toContain(short!.toLocaleLowerCase("pt-BR"));
+    }
   });
 
   it("falha citando os campos inválidos, sem expor os valores", () => {
