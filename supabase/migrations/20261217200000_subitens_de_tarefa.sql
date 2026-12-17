@@ -109,7 +109,7 @@ declare
 begin
   -- Inexistente responde como o de outra equipe (42501): a resposta não revela se o uuid existe.
   if item_task is null then
-    raise exception 'sem permissão para mudar os subitens' using errcode = 'insufficient_privilege';
+    raise exception 'sem permissão para mexer nesta tarefa' using errcode = 'insufficient_privilege';
   end if;
   task := app.lock_team_task(item_task);
   if not app.can_adjust_task(task) then
@@ -135,7 +135,7 @@ declare
 begin
   select * into item from public.team_task_items where id = p_item;
   if item.id is null then
-    raise exception 'só o responsável, o líder e a coordenação marcam' using errcode = 'insufficient_privilege';
+    raise exception 'sem permissão para mexer nesta tarefa' using errcode = 'insufficient_privilege';
   end if;
   task := app.lock_team_task(item.task_id);
   if task.assignee_id is distinct from me and not app.can_run_team(task.unit_id) then
@@ -165,8 +165,9 @@ grant execute on function
 to authenticated;
 
 -- 5. Linha do tempo --------------------------------------------------------------------------------------------
--- `team_timeline` (20261204100000) devolve também o título do subitem dos eventos de subitem; nulo quando ele já foi
--- tirado, e a tela diz "Subitem removido". O tipo de retorno muda, então a função é recriada; o resto é o mesmo corpo.
+-- `team_timeline` devolve também o título do subitem dos eventos de subitem; nulo quando ele já foi tirado, e a tela
+-- diz "Subitem removido". O tipo de retorno muda, então a função é recriada. O corpo é o da última versão, a do #717
+-- (20261216710000), que esconde proposta e recusa de proposta de quem não conduz nem é o autor; só `item_title` entra.
 drop function public.team_timeline(uuid, uuid, bigint, integer);
 create function public.team_timeline(p_team uuid, p_mission uuid default null, p_before bigint default null, p_limit integer default 30)
 returns table (
@@ -190,6 +191,8 @@ as $$
     where e.unit_id = p_team
       and (p_mission is null or e.mission_id = p_mission)
       and (p_before is null or e.id < p_before)
+      -- Proposta e recusa só para quem conduz e para o autor; antes do limite, para a página continuar cheia.
+      and (v.runs or coalesce(e.actor_id = v.me or e.subject_id = v.me, false) or e.event not in ('task_proposed', 'task_proposal_rejected'))
     order by e.id desc
     limit least(greatest(coalesce(p_limit, 30), 1), 101)
   ),

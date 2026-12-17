@@ -3,7 +3,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(34);
+select plan(36);
 
 truncate public.badge_images, public.profile_badges, public.badges, public.questionnaire_data_grants, public.role_assignments, public.unit_members, public.contact_requests, public.team_swap_requests, public.house_members, public.news_reads, public.news,
   public.team_task_items, public.team_task_dependencies, public.team_tasks, public.team_missions, public.unit_coverage, public.activity_responses, public.activities, public.units;
@@ -82,6 +82,11 @@ create function pg_temp.item(p_name text, p_task text, p_title text default null
 $$;
 create function pg_temp.events(p_event text, p_item text) returns int language sql stable security definer as $$
   select count(*)::int from public.team_task_events where event = p_event and related_item_id = pg_temp.id(p_item)
+$$;
+-- Uma proposta de tarefa (#717) do membro m2, gravada direto: aqui só importa quem a vê na linha do tempo.
+create function pg_temp.proposal_by_m2() returns void language sql security definer as $$
+  insert into public.team_task_events (unit_id, mission_id, task_id, event, actor_id)
+  values (pg_temp.unit('eq1'), pg_temp.id('mis1'), pg_temp.id('b'), 'task_proposed', pg_temp.person('m2'))
 $$;
 create function pg_temp.done_by(p_item text) returns uuid language sql stable security definer as $$
   select done_by from public.team_task_items where id = pg_temp.id(p_item)
@@ -174,8 +179,15 @@ select is((select item_title from public.team_timeline(pg_temp.unit('eq1')) wher
   'Instagram', 'a linha do tempo traz o título do subitem');
 select ok(exists (select 1 from public.team_timeline(pg_temp.unit('eq1')) where event = 'task_item_done' and item_title is null),
   'subitem tirado: o evento fica, sem título ("Subitem removido")');
-select throws_ok($$ select public.remove_team_task_item(gen_random_uuid()) $$, '42501', null, 'tirar subitem inexistente responde como outra equipe');
-select throws_ok($$ select public.set_team_task_item_done(gen_random_uuid(), true) $$, '42501', null, 'marcar subitem inexistente também');
+select pg_temp.proposal_by_m2();
+select is((select count(*)::int from public.team_timeline(pg_temp.unit('eq1')) where event = 'task_proposed'), 1,
+  'a linha do tempo recriada mantém a regra do #717: a líder vê a proposta');
+select pg_temp.login('m1');
+select is((select count(*)::int from public.team_timeline(pg_temp.unit('eq1')) where event = 'task_proposed'), 0,
+  'o colega não vê a proposta de outro membro (#717)');
+select pg_temp.login('lead');
+select throws_ok($$ select public.remove_team_task_item(gen_random_uuid()) $$, '42501', 'sem permissão para mexer nesta tarefa', 'tirar subitem inexistente responde como outra equipe, com a mesma mensagem');
+select throws_ok($$ select public.set_team_task_item_done(gen_random_uuid(), true) $$, '42501', 'sem permissão para mexer nesta tarefa', 'marcar subitem inexistente também');
 select pg_temp.login('m1');
 select public.start_team_task(pg_temp.id('a'));
 select public.deliver_team_task(pg_temp.id('a'));
