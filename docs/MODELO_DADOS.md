@@ -115,7 +115,7 @@ aberto (`unit_members`) e um vínculo de casa aberto (`house_members`), independ
 | casa 1 em `br.sp` | membros ativos da casa 1 cujo território está em SP |
 | casa 1 em `br.sp.abc` (região) | como monitor do ABC: todos os do ABC, de qualquer casa, inclusive os contatos (#582) |
 
-**Membros da casa (#540, PR 7b):** `public.house_members_in(casa, unidade)` lista os membros ativos da casa, com vínculo de casa aberto e aceito e vínculo de território na unidade ou abaixo, só para quem tem o papel `house_coordinator` dessa casa **nessa** unidade. Devolve `profile_id`, o nome da unidade do vínculo e `accepted_at`; o nome da pessoa vem por `profile_names`. Nada de contato: ele fica no perfil, pelo ADR 0010.
+**Membros da casa (#540, PR 7b):** `public.house_members_in(casa, unidade)` lista os membros ativos da casa, com vínculo de casa aberto e aceito e vínculo de território na unidade ou abaixo, só para quem tem o papel `house_coordinator` dessa casa **nessa** unidade. Devolve `profile_id`, o nome da unidade do vínculo, `accepted_at` e `has_role` (papel ativo, para a confirmação de encerrar avisar que a pessoa perde a coordenação); o nome da pessoa vem por `profile_names`. A tela encerra o vínculo por `end_house_membership` (#702), em dois passos. Nada de contato: ele fica no perfil, pelo ADR 0010.
 
 ### `access_allowlist` (ADR 0008 §1)
 `id`, `email_hmac` (único), `source` (`form`, `academy`, `manual`), `added_by`, `added_at`.
@@ -671,14 +671,20 @@ guarda-se só a forma de entrada; a casa sugerida e o totem ficam em `questionna
 - **Troca pela coordenação** só por `coordination_set_house(profile, house_key)`: a **coordenação
   nacional**, a qualquer momento (com a janela aberta ou fechada); gestor de estado, coordenador de casa e a
   delegação de leitura não trocam; gera `house_changed` (`coordination`). Ver ADR 0016.
-- **Quem lê e encerra** (RLS): a pessoa lê os próprios vínculos; a coordenação territorial
-  (monitor ou manager acima do vínculo de território da pessoa) e o coordenador da casa aberta
-  da pessoa, dentro do seu território, leem os vínculos aceitos de perfis ativos e podem
-  encerrar o aberto (`left_at`, a única coluna com grant de escrita). Nunca o próprio vínculo:
-  quem coordena não encerra a própria casa.
+- **Quem lê** (RLS): a pessoa lê os próprios vínculos; a coordenação territorial (monitor ou
+  manager acima do vínculo de território da pessoa) e o coordenador da casa aberta da pessoa,
+  dentro do seu território, leem os vínculos aceitos de perfis ativos.
+- **Quem encerra** (#702): só por `end_house_membership(profile)`, sem escrita direta na tabela.
+  Encerra o vínculo aberto e aceito de um perfil ativo: o coordenador da casa da pessoa, se o
+  território dela está no dele, ou o monitor ou manager acima do vínculo de território (o monitor
+  derivado do #582 não conta; só papel não revogado em unidade ativa). Nunca o próprio vínculo. Quem
+  encerra precisa alcançar **todos** os papéis ativos da pessoa: de baixo ou do lado ninguém tira a
+  coordenação de ninguém, e com papel nacional só a Nacional encerra (regra no ADR 0017). Gera `house_ended` (ator, pessoa e casa),
+  que a pessoa lê. Quem tem papel e fica sem casa perde a coordenação até ter casa, e o papel de
+  equipe que dependia da casa fica fora da regra (ADR 0011, item 7).
 - **`ended_by`**: quem gravou `left_at` (trigger; nulo em operação direta no banco). Se outra
-  pessoa encerrou o vínculo de casa, a pessoa não volta sozinha, nem para a mesma casa nem para
-  outra (erro C7602): a volta é decisão da coordenação.
+  pessoa encerrou o vínculo, a pessoa escolhe **outra** casa na hora, mesmo com a troca fechada;
+  a volta para a **mesma** casa é decisão da coordenação (erro C7602).
 
 ### `circles`, `circle_members` e reuniões (ADR 0013, aceito)
 Nada disso existe em migration ainda: depende de missões e pontos (ADR 0006), do parecer jurídico e, nos
@@ -1097,7 +1103,7 @@ por município do perfil; na capital, também por distrito.
 `submission_rejected`, `points_adjusted`, `account_deleted`, `allowlist_imported`,
 `access_granted`, `access_blocked`, `data_exported`, `house_accepted`, `questionnaire_consented`, `consent_accepted`,
 `member_blocked`, `member_unblocked`, `house_analysis_requested`, `house_analysis_resolved`,
-`house_changed`, `house_window_opened`, `house_window_closed`, `contact_requested`, `contact_granted`,
+`house_changed`, `house_ended`, `house_window_opened`, `house_window_closed`, `contact_requested`, `contact_granted`,
 `contact_refused`, `contact_revoked`),
 `target_id`, `item_count`, `reason`, `term_version`, `house_key`, `created_at`.
 `item_count` só existe em evento de lote (`allowlist_imported`): a quantidade, nunca os itens.
@@ -1108,7 +1114,8 @@ eventos é obrigatório. Em `member_blocked` é opcional (`impersonation`, `cond
 `questionnaire_consented` e em `house_accepted` pelo questionário. Em `house_accepted`,
 `actor_id` e `target_id` são a pessoa e `house_key` é a casa (obrigatória). `house_changed`: o
 ator é quem trocou (a pessoa, motivo `self`, ou a coordenação, motivo `coordination`), o alvo é a
-pessoa e `house_key` é a casa nova. `house_window_opened` e `house_window_closed`: o ator é a
+pessoa e `house_key` é a casa nova. `house_ended` (#702): o ator é quem encerrou, o alvo é a pessoa e
+`house_key` é a casa encerrada; sem motivo. `house_window_opened` e `house_window_closed`: o ator é a
 coordenação nacional; sem alvo, motivo nem casa.
 Pedido de contato (#534): `contact_requested` (ator = quem pediu, alvo = o dono),
 `contact_granted`, `contact_refused` e `contact_revoked` (ator = o dono, alvo = quem pediu), todos com a

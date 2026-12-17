@@ -204,6 +204,7 @@ const valid = {
     rateLimitedWait: "{minutes}",
     consentStoredNotice: "t",
     transferClosedNotice: "t",
+    coordinationEndedNotice: "{house}",
     changeHouseLink: "t",
     viewHouseLink: "t",
     chooseHouseLink: "t",
@@ -573,7 +574,7 @@ const valid = {
     commandGroups: { people: "t", teams: "t", communication: "t", admin: "t" },
     scopeNav: { label: "t", showingAll: "t", seeAll: "t" },
     scopes: { national: "t", state: "t", region: "t", monitoring: "t", house: "t", houseInUnit: "t" },
-    houseMembers: { menuLink: "t", title: "t", intro: "t", count: "t", countOne: "t", empty: "t", unitLabel: "t", sinceLabel: "t", unreadableName: "t", you: "t", failed: "t", backLink: "t" },
+    houseMembers: { menuLink: "t", title: "t", intro: "t", count: "t", countOne: "t", empty: "t", unitLabel: "t", sinceLabel: "t", unreadableName: "t", you: "t", failed: "t", backLink: "t", endButton: "t", endExplain: "{name}", endRoleWarning: "t", endConfirm: "{name}", endCancel: "t", endSaving: "t", endedNotice: "t", endErrors: { forbidden: "t", failed: "t" } },
     allowlist: {
       menuLink: "t",
       title: "t",

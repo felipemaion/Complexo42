@@ -456,6 +456,8 @@ export const instance = parseInstanceConfig({
     consentStoredNotice:
       "Suas respostas ficam guardadas de forma cifrada, só para comparar com as casas se você quiser trocar. Você pode baixá-las ou apagá-las junto com a conta.",
     transferClosedNotice: "A troca de casa está fechada no momento. A coordenação avisa quando abrir.",
+    // A coordenação encerrou o vínculo (#702): a pessoa escolhe outra casa na hora; a mesma, só com a coordenação.
+    coordinationEndedNotice: "A coordenação encerrou o seu vínculo com a casa {house}. Escolha outra casa abaixo. Para voltar para a {house}, fale com a coordenação.",
     changeHouseLink: "Trocar de casa",
     viewHouseLink: "Ver minha casa",
     chooseHouseLink: "Escolher minha casa",
@@ -465,7 +467,7 @@ export const instance = parseInstanceConfig({
       already_accepted: "Você já aceitou uma casa. Para trocar, fale com a coordenação.",
       not_active: "Complete o seu cadastro antes de escolher a casa.",
       stale_consent: "O termo foi atualizado ou ainda não foi aceito. Recarregue a página e leia o termo de novo.",
-      removed_by_coordination: "A coordenação tirou você da sua casa. Para voltar ou trocar de casa, fale com a coordenação.",
+      removed_by_coordination: "A coordenação encerrou o seu vínculo com esta casa. Para voltar para ela, fale com a coordenação. Outra casa você escolhe aqui.",
       window_closed: "A troca de casa está fechada no momento. A coordenação avisa quando abrir.",
       house_conflict: "A sua casa mudou enquanto você escolhia. Recarregue a página e veja a sua casa atual.",
       rate_limited: "Você acabou de enviar as suas respostas. Espere um pouco antes de tentar de novo, ou escolha a casa direto.",
@@ -1681,6 +1683,18 @@ export const instance = parseInstanceConfig({
       you: "(você)",
       failed: "Não deu para carregar a lista agora. Tente de novo em instantes.",
       backLink: "Voltar para a coordenação da casa",
+      // Encerrar o vínculo (#702, ADR 0017): a pessoa sai da casa agora e escolhe outra quando entrar; fica registrado.
+      endButton: "Encerrar vínculo",
+      endExplain: "{name} deixa de ser da casa agora e escolhe outra casa na próxima vez que entrar. Voltar para esta casa, só com a coordenação. O encerramento fica registrado.",
+      endRoleWarning: "Esta pessoa perde a coordenação até ter casa.",
+      endConfirm: "Encerrar o vínculo de {name}",
+      endCancel: "Cancelar",
+      endSaving: "Encerrando...",
+      endedNotice: "Vínculo encerrado. A pessoa já pode escolher outra casa.",
+      endErrors: {
+        forbidden: "Não deu para encerrar: a pessoa saiu da lista da casa ou tem um papel de coordenação fora do seu alcance. Fale com a coordenação acima.",
+        failed: "Não deu para encerrar agora. Tente de novo em instantes.",
+      },
     },
     allowlist: {
       menuLink: "Lista de pessoas autorizadas",

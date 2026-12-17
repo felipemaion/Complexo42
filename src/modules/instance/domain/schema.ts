@@ -406,6 +406,8 @@ export const instanceConfigSchema = z.strictObject({
     /** Aviso de tela (fora do termo): as respostas ficam guardadas cifradas, para a troca de casa. */
     consentStoredNotice: text,
     transferClosedNotice: text,
+    /** Sem casa porque a coordenação encerrou o vínculo (#702): a casa encerrada vai em `{house}`. */
+    coordinationEndedNotice: text.refine((v) => v.includes("{house}"), "use {house}"),
     changeHouseLink: text,
     viewHouseLink: text,
     chooseHouseLink: text,
@@ -1237,6 +1239,15 @@ export const instanceConfigSchema = z.strictObject({
       you: text,
       failed: text,
       backLink: text,
+      /** Encerrar o vínculo (#702, ADR 0017): confirmação em dois passos; `{name}` é a pessoa. */
+      endButton: text,
+      endExplain: text.refine((v) => v.includes("{name}"), "use {name}"),
+      endRoleWarning: text,
+      endConfirm: text.refine((v) => v.includes("{name}"), "use {name}"),
+      endCancel: text,
+      endSaving: text,
+      endedNotice: text,
+      endErrors: z.strictObject({ forbidden: text, failed: text }),
     }),
     allowlist: z.strictObject({
       menuLink: text,

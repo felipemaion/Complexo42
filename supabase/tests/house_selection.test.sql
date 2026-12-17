@@ -6,7 +6,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(89);
+select plan(91);
 
 truncate public.badge_images, public.profile_badges, public.badges, public.news_reads, public.news, public.questionnaire_data_grants, public.role_assignments, public.unit_members, public.house_members, public.team_tasks, public.team_missions, public.unit_coverage, public.contact_requests, public.team_swap_requests, public.activity_responses, public.activities, public.units;
 
@@ -259,7 +259,7 @@ select isnt(public.accept_house('casa-x', 'self', null), null,
   'a casa que a própria pessoa encerrou não impede escolher de novo');
 
 -- ---------------------------------------------------------------------------------------
--- Remoção pela coordenação vale (M3)
+-- Remoção pela coordenação vale (M3), só pela RPC auditada (#702)
 -- ---------------------------------------------------------------------------------------
 select pg_temp.login('p_removed');
 select isnt(public.accept_house('casa-x', 'self', null), null, 'a pessoa aceita a casa X');
@@ -270,15 +270,20 @@ select throws_ok(
   '42501', 'permission denied for table house_members',
   'ninguém grava ended_by pela API'
 );
-select lives_ok(
+select throws_ok(
   $$ update public.house_members set left_at = now()
      where profile_id = pg_temp.person('p_removed') $$,
-  'o coordenador da casa X no ABC encerra o vínculo de quem é do ABC'
+  '42501', null,
+  'o UPDATE direto acabou: o encerramento é só pela RPC, que audita (#702)'
 );
 select lives_ok(
-  $$ update public.house_members set left_at = now()
-     where profile_id = pg_temp.person('p_zl') $$,
-  'o coordenador da casa X no ABC tenta encerrar o vínculo de quem é da Zona Leste: nada é alcançado'
+  $$ select public.end_house_membership(pg_temp.person('p_removed')) $$,
+  'o coordenador da casa X no ABC encerra o vínculo de quem é do ABC'
+);
+select throws_ok(
+  $$ select public.end_house_membership(pg_temp.person('p_zl')) $$,
+  '42501', null,
+  'o coordenador da casa X no ABC NÃO encerra o vínculo de quem é da Zona Leste'
 );
 reset role;
 delete from public.house_members where profile_id = pg_temp.person('coord') and house_key like 'g-%'; -- a casa de fixture dá lugar à escolhida neste teste
@@ -286,9 +291,10 @@ set local role authenticated;
 select pg_temp.login('coord');
 select isnt(public.accept_house('casa-x', 'self', null), null,
   'o coordenador da casa X também é membro da casa X');
-select lives_ok(
-  $$ update public.house_members set left_at = now() where profile_id = (select auth.uid()) $$,
-  'o coordenador tenta encerrar o próprio vínculo de casa: não alcança linha nenhuma (L5)'
+select throws_ok(
+  $$ select public.end_house_membership((select auth.uid())) $$,
+  '42501', null,
+  'o coordenador NÃO encerra o próprio vínculo de casa (L5)'
 );
 select is(
   (select count(*)::int from public.house_members where profile_id = (select auth.uid()) and left_at is null),
@@ -299,7 +305,7 @@ select pg_temp.login('p_removed2');
 select isnt(public.accept_house('casa-x', 'self', null), null, 'p_removed2 aceita a casa X');
 select pg_temp.login('coord2');
 select lives_ok(
-  $$ update public.house_members set left_at = now() where profile_id = pg_temp.person('p_removed2') $$,
+  $$ select public.end_house_membership(pg_temp.person('p_removed2')) $$,
   'coord2 encerra o vínculo de p_removed2'
 );
 -- coord2 exclui a conta: ended_by vira nulo (on delete set null), e a volta continua bloqueada.
@@ -318,13 +324,13 @@ select throws_ok($$ select public.accept_house('casa-x', 'self', null) $$, 'C760
 select pg_temp.login('p_removed');
 select throws_ok($$ select public.accept_house('casa-x', 'self', null) $$, 'C7602', null,
   'tirada pela coordenação, a pessoa NÃO volta sozinha para a mesma casa');
-select throws_ok($$ select public.accept_house('casa-y', 'self', null) $$, 'C7602', null,
-  'nem entra sozinha em outra casa');
 select set_eq(
   $$ select event from public.audit_log $$,
-  array['house_accepted'],
-  'a pessoa lê o próprio house_accepted (#132)'
+  array['house_accepted', 'house_ended'],
+  'a pessoa lê o próprio house_accepted (#132) e o encerramento (#702)'
 );
+select isnt(public.accept_house('casa-y', 'self', null), null,
+  'mas escolhe OUTRA casa na hora, sozinha (#702, decisão da #588)');
 
 -- ---------------------------------------------------------------------------------------
 -- Termo do questionário (M1)
@@ -414,6 +420,7 @@ select results_eq(
             ('p_mg', 'casa-x', 'self', null),
             ('p_open', 'casa-x', 'self', null),
             ('p_q', 'casa-x', 'questionnaire', 'termo-1'),
+            ('p_removed', 'casa-y', 'self', null),
             ('p_self', 'casa-x', 'self', null),
             ('p_state', 'casa-x', 'self', null),
             ('p_team', 'casa-y', 'self', null),
@@ -428,7 +435,7 @@ select results_eq(
   'a casa aberta sem aceite foi encerrada (não apagada) pela própria pessoa'
 );
 select is(
-  (select ended_by from public.house_members where profile_id = pg_temp.person('p_removed')),
+  (select ended_by from public.house_members where profile_id = pg_temp.person('p_removed') and house_key = 'casa-x'),
   pg_temp.person('coord'),
   'quem tirou da casa ficou gravado em ended_by'
 );
@@ -443,22 +450,30 @@ select is_empty(
   'as tentativas recusadas não gravaram casa'
 );
 select is(
-  (select count(*)::int from public.house_members
+  (select house_key from public.house_members
    where profile_id = pg_temp.person('p_removed') and left_at is null),
-  0,
-  'quem a coordenação tirou continua sem casa aberta'
+  'casa-y',
+  'quem a coordenação tirou da casa X está na casa que escolheu depois'
+);
+select is(
+  (select count(*)::int from public.audit_log
+   where event = 'house_ended' and target_id = pg_temp.person('p_removed') and house_key = 'casa-x'
+     and actor_id = pg_temp.person('coord')),
+  1,
+  'o encerramento ficou no audit_log, com quem encerrou e a casa'
 );
 
 -- Auditoria: quem, qual casa, forma e versão; o alvo é a própria pessoa; nunca respostas.
 select results_eq(
   $$ select p.name, a.target_id = a.actor_id, a.house_key, a.reason, a.term_version
      from public.audit_log a join people p on p.id = a.actor_id
-     where a.event = 'house_accepted' order by p.name, a.id $$,
+     where a.event = 'house_accepted' order by p.name, a.house_key $$,
   $$ values ('coord'::text, true, 'casa-x'::text, 'self'::text, null::text),
             ('p_mg', true, 'casa-x', 'self', null),
             ('p_open', true, 'casa-x', 'self', null),
             ('p_q', true, 'casa-x', 'questionnaire', 'termo-1'),
             ('p_removed', true, 'casa-x', 'self', null),
+            ('p_removed', true, 'casa-y', 'self', null),
             ('p_removed2', true, 'casa-x', 'self', null),
             ('p_self', true, 'casa-x', 'self', null),
             ('p_state', true, 'casa-x', 'self', null),
@@ -586,8 +601,8 @@ select ok(
   and not has_column_privilege('authenticated', 'public.house_members', 'ended_by', 'update')
   and not has_column_privilege('authenticated', 'public.house_members', 'house_key', 'update')
   and not has_column_privilege('authenticated', 'public.house_members', 'profile_id', 'update')
-  and has_column_privilege('authenticated', 'public.house_members', 'left_at', 'update'),
-  'aceite, casa, versão e quem encerrou só pelas funções e triggers; a coordenação só encerra'
+  and not has_column_privilege('authenticated', 'public.house_members', 'left_at', 'update'),
+  'aceite, casa, versão, encerramento e quem encerrou só pelas funções e triggers (o encerramento, pela RPC auditada, #702)'
 );
 
 

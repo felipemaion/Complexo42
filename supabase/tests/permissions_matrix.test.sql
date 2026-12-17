@@ -1000,6 +1000,15 @@ create function pg_temp.login(p_name text) returns void language sql as $$
     json_build_object('sub', pg_temp.person(p_name), 'role', 'authenticated')::text, true);
 $$;
 grant select on people to authenticated;
+-- Tenta encerrar o vínculo de casa de alguém pela RPC (#702); a recusa (42501) vira falso, para varrer todo mundo.
+create function pg_temp.try_end(p_profile uuid) returns boolean language plpgsql as $$
+begin
+  perform public.end_house_membership(p_profile);
+  return true;
+exception when insufficient_privilege then
+  return false;
+end;
+$$;
 
 -- Todas as pessoas aceitaram o termo vigente (#11): `save_own_profile` exige o aceite.
 insert into public.consent_acceptances (user_id, version) select id, 'v1' from auth.users;
@@ -1050,7 +1059,7 @@ insert into matrix (actor, action, target, expected) values
   ('stu_ah', 'house_list', 'stu_bh', false),
   ('outsider', 'house_list', 'stu_ah', false);
 
-select plan((select count(*)::int from matrix) + 221);
+select plan((select count(*)::int from matrix) + 223);
 
 -- Nenhum id usado nos testes é nulo (#113): toda unidade e toda pessoa citada na matriz
 -- existe nas tabelas lidas como dono, e as 10 unidades da árvore foram capturadas.
@@ -1705,11 +1714,16 @@ select throws_ok(
   '42501', null,
   'coordenador de casa NÃO concede o papel'
 );
--- Sem WHERE, só a política de UPDATE filtra (a de SELECT não entra): encerra só os vínculos
--- abertos e aceitos da casa 1 no ABC, de quem está ativo.
-select lives_ok(
+-- O UPDATE direto acabou (#702): o encerramento é pela RPC auditada. Tentada com todo mundo, ela encerra só os
+-- vínculos abertos e aceitos da casa 1 no ABC, de quem está ativo.
+select throws_ok(
   $$ update public.house_members set left_at = now() $$,
-  'coordenador da casa 1 encerra vínculos em massa: só os do seu escopo são alcançados'
+  '42501', null,
+  'coordenador da casa NÃO encerra vínculos pelo UPDATE direto'
+);
+select lives_ok(
+  $$ select pg_temp.try_end(id) from people $$,
+  'coordenador da casa 1 tenta encerrar o vínculo de todos pela RPC: só os do seu escopo são alcançados'
 );
 
 -- A pessoa com a casa ainda sem aceite: vê os próprios vínculos de casa
@@ -1738,8 +1752,8 @@ select throws_ok(
 select pg_temp.login('stu_ah');
 select set_eq(
   $$ select event from public.audit_log $$,
-  array['house_accepted', 'questionnaire_consented'],
-  'a pessoa lê os próprios house_accepted e questionnaire_consented, e nada dos outros'
+  array['house_accepted', 'questionnaire_consented', 'house_ended'],
+  'a pessoa lê os próprios house_accepted, questionnaire_consented e o encerramento da casa (#702), e nada dos outros'
 );
 select pg_temp.login('stu_hwait');
 select is_empty($$ select 1 from public.house_members $$, 'quem está na espera NÃO lê nem o próprio vínculo de casa');
@@ -1767,9 +1781,14 @@ select is_empty(
   $$ select 1 from public.audit_log where event = 'questionnaire_consented' $$,
   'gestor NÃO lê o aceite do termo do questionário'
 );
-select lives_ok(
+select throws_ok(
   $$ update public.house_members set left_at = now() $$,
-  'gestor de SP encerra vínculos de casa em massa: a casa ainda sem aceite não é alcançada'
+  '42501', null,
+  'gestor de SP NÃO encerra vínculos pelo UPDATE direto (#702)'
+);
+select lives_ok(
+  $$ select pg_temp.try_end(id) from people $$,
+  'gestor de SP tenta encerrar o vínculo de todos pela RPC: a casa ainda sem aceite não é alcançada'
 );
 -- Concessão do papel de coordenador de casa (ADR 0011 §5 e item 7): só a quem tem vínculo de casa aceito e aberto
 -- com AQUELA casa e território vigente na unidade ou abaixo, seja quem for que nomeie (#540). Os vínculos de casa de
