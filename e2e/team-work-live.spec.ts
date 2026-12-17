@@ -1551,6 +1551,7 @@ test("modelos de missão (fatia 12): a líder usa o modelo; o dia +N vira data e
   const save = lead.getByTestId("save-as-template");
   await save.locator("summary").click();
   await expect(save.getByLabel("Título (3 a 120 letras)")).toHaveValue(title);
+  await expect(save).toContainText("O modelo pode ir para outras equipes: não cite pessoas no título nem nas descrições.");
   await save.getByLabel("Título (3 a 120 letras)").fill(`${title} (cópia)`);
   await expectAccessible(lead, "salvar missão como modelo");
   await save.getByRole("button", { name: "Salvar como modelo" }).click();

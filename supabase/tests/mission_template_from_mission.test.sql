@@ -4,7 +4,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(21);
+select plan(22);
 
 truncate public.badge_images, public.profile_badges, public.badges, public.questionnaire_data_grants, public.role_assignments, public.unit_members, public.contact_requests, public.team_swap_requests, public.house_members, public.news_reads, public.news,
   public.mission_template_items, public.mission_template_dependencies, public.mission_template_tasks, public.mission_template_spheres, public.mission_templates, public.team_task_items, public.team_task_dependencies, public.team_tasks, public.team_missions, public.unit_coverage, public.activity_responses, public.activities, public.units;
@@ -117,6 +117,11 @@ end $$;
 -- Superfície
 select has_function('public', 'create_mission_template_from_mission', array['uuid', 'uuid', 'text'], 'salvar a missão como modelo existe');
 select ok(not has_function_privilege('anon', 'public.create_mission_template_from_mission(uuid, uuid, text)', 'execute'), 'anon não salva modelo');
+
+-- A missão é travada antes de contar as tarefas: o `for share` espera o `for update` de quem cria tarefa, e a contagem
+-- não deixa uma corrida chegar a 51.
+select ok((select position('for share' in prosrc) between 1 and position('no máximo 50' in prosrc) from pg_proc
+  where proname = 'create_mission_template_from_mission'), 'trava a missão antes de contar as tarefas');
 
 -- ---------------------------------------------------------------------------------------
 -- A líder salva na própria equipe: "Só eu", sem pessoa, com os dias contados do começo da missão.
