@@ -2,7 +2,10 @@
 // consulta em curso seguraria o Enviar. Só leitura, com o JWT e a RLS; sem texto nem nome na resposta.
 import { z } from "zod";
 import { instance } from "@config/instance";
+import { countPendingApprovals } from "@/modules/activities/server/approvals";
 import * as messages from "@/modules/messages/server/messages";
+import { countPendingContactRequests } from "@/modules/profiles/server/contact-requests";
+import type { ProfileDbClient } from "@/modules/profiles/types";
 import { requireUserClient } from "@/server/auth/session";
 
 const NO_STORE = { "Cache-Control": "private, no-store" };
@@ -15,7 +18,15 @@ export async function GET(request: Request): Promise<Response> {
   if (!instance.messages.enabled || !isKnown) return new Response(null, { status: 404, headers: NO_STORE });
   const { user, client } = await requireUserClient();
   const db = client as unknown as messages.MessagesClient;
-  if (from === "contador") return Response.json({ count: await messages.countUnreadMessages(db) }, { headers: NO_STORE });
+  // O contador do menu pede tudo de uma vez: não lidas, pedidos de contato (#591) e entregas para aprovar (#637).
+  if (from === "contador") {
+    const [count, contact, deliveries] = await Promise.all([
+      messages.countUnreadMessages(db),
+      countPendingContactRequests(client as unknown as ProfileDbClient, user.id, new Date()),
+      countPendingApprovals(client as unknown as Parameters<typeof countPendingApprovals>[0]),
+    ]);
+    return Response.json({ count, contact, deliveries }, { headers: NO_STORE });
+  }
   const pulse = from === "caixa" ? await messages.readInboxPulse(db) : await messages.readConversationPulse(db, user.id, from);
   return Response.json({ pulse }, { headers: NO_STORE });
 }

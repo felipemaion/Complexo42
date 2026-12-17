@@ -3,12 +3,24 @@
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { readPoll, useVisiblePolling } from "@/modules/ui";
+import { CountBadge, readPoll, useVisiblePolling } from "@/modules/ui";
 import { isScopeScreenPath } from "../domain/coordination-screens";
 import { pageTrail } from "../domain/parent-path";
 import { activeTab, type Tab, type TabKey } from "../domain/tabs";
 import { TAB_BADGE_CLASS } from "../domain/tab-style";
 import { SCOPE_PARAM, SCOPED_PATHS, scopeHrefFromParam } from "../domain/scope-param";
+
+/** Contador de uma aba: o número de agora e o que o leitor de tela ouve depois dele. */
+export type TabCounter = {
+  readonly tab: TabKey;
+  /** Que campo da consulta periódica é o dele. */
+  readonly field: "count" | "contact" | "deliveries";
+  readonly count: number;
+  readonly one: string;
+  readonly many: string;
+  /** O que o leitor de tela ouve quando o número sobe sozinho. */
+  readonly arrived: string;
+};
 
 type Props = {
   readonly tabs: readonly Tab[];
@@ -18,17 +30,9 @@ type Props = {
     /** Rótulo curto abaixo de 400 px (`navTabsShort`); a Conta, ali, vira só ícone. */
     readonly short?: Readonly<Partial<Record<TabKey, string>>>;
   };
-  /** Contador de uma aba: o número de agora e o que o leitor de tela ouve depois dele. */
-  readonly counter?: {
-    readonly tab: TabKey;
-    readonly count: number;
-    readonly one: string;
-    readonly many: string;
-    /** De onde vem o número de agora (`{ count }`). */
-    readonly url: string;
-    /** O que o leitor de tela ouve quando o número sobe sozinho. */
-    readonly arrived: string;
-  };
+  readonly counters?: readonly TabCounter[];
+  /** De onde vêm os números de agora. */
+  readonly countsUrl?: string;
 };
 
 const tabClass = "inline-flex min-h-11 items-center border-b-[3px] px-0.5 pt-2 pb-1.5 text-sm focus-visible:-outline-offset-3 sm:px-2 sm:focus-visible:outline-offset-3 sm:text-base font-semibold whitespace-nowrap no-underline hover:text-ink";
@@ -37,15 +41,14 @@ const tabClass = "inline-flex min-h-11 items-center border-b-[3px] px-0.5 pt-2 p
  * Abas fixas do cabeçalho (#540): sempre à vista, sem menu sanfona nem hambúrguer. A aba atual vai pela cor, pelo
  * traço e por `aria-current`. No celular ficam numa linha só (relatório de UX 2026-12-16, A14: quebrar em duas
  * deixava "Conta" sozinha e o cabeçalho com ~140 px): cinco cabem em 360 mesmo no pior caso (contador de dois
- * dígitos e fonte 10% maior; revisão do #709), com folga mínima nas abas, a sobra repartida entre elas e, abaixo de
+ * dígitos nas Mensagens e na Conta e fonte 10% maior; revisão do #709, e no Linux do CI a fonte sai ~6% mais larga: medido, a linha aguenta até 124%), com folga mínima nas abas, a sobra repartida entre elas e, abaixo de
  * 400 px, rótulo curto e a Conta só com ícone (`TabLabel`); com seis, só a linha rola de lado, com a
  * faixa dourada na ponta onde há aba escondida (`table-scroll`, com a capa no fundo do cabeçalho) e a aba atual trazida
- * para a vista. Nada passa da borda de baixo do cabeçalho: a folga para o foco é só dos lados (`px-2`, desfeita por
- * `-mx-2`), e no celular o contorno de foco das abas fica para dentro, onde a rolagem não o corta.
+ * para a vista. Nada passa da borda de baixo do cabeçalho: a folga para o foco é só dos lados (`px-1` com `-mx-2`, no celular), e no celular o contorno de foco das abas fica para dentro, onde a rolagem não o corta.
  */
-export function AccountNav({ tabs, labels, counter }: Props) {
+export function AccountNav({ tabs, labels, counters = none, countsUrl }: Props) {
   const pathname = usePathname();
-  const { count, grew } = useTabCount(counter, pathname);
+  const { counts, grew } = useTabCounts(counters, countsUrl, pathname);
   // Na conversa aberta quem avisa é ela: aqui seria o mesmo aviso duas vezes.
   const isConversation = /^\/mensagens\/[0-9a-f-]{36}$/.test(pathname);
   const current = activeTab(pathname);
@@ -58,7 +61,7 @@ export function AccountNav({ tabs, labels, counter }: Props) {
   }, [current]);
   return (
     <nav aria-label={labels.nav} className="order-last -mb-2 min-w-0 basis-full sm:-mb-3">
-      <ul ref={row} className="table-scroll relative -mx-2 flex justify-between overflow-x-auto px-2 [--cover:var(--c-surface)] sm:mx-0 sm:justify-start sm:flex-wrap sm:gap-x-2 sm:overflow-visible sm:px-0">
+      <ul ref={row} className="table-scroll relative -mx-2 flex justify-between overflow-x-auto px-1 [--cover:var(--c-surface)] sm:mx-0 sm:justify-start sm:flex-wrap sm:gap-x-2 sm:overflow-visible sm:px-0">
         {tabs.map((tab) => {
           const isCurrent = tab.key === current;
           return (
@@ -70,29 +73,31 @@ export function AccountNav({ tabs, labels, counter }: Props) {
                 data-testid={`tab-${tab.key}`}
               >
                 <TabLabel label={labels.tabs[tab.key]} short={labels.short?.[tab.key]} icon={tab.key === "account"} />
-                {counter?.tab === tab.key && count > 0 && (
-                  <>
-                    {/* O nome acessível é o texto visível e mais o que o número é (WCAG 2.5.3). */}
-                    {" "}
-                    <span className={TAB_BADGE_CLASS} data-testid={`tab-${tab.key}-count`}>
-                      {count > 99 ? "99+" : count}
-                    </span>
-                    <span className="sr-only"> {count === 1 ? counter.one : counter.many}</span>
-                  </>
+                {counters.map(
+                  (counter, index) =>
+                    counter.tab === tab.key && (
+                      <CountBadge key={counter.field} count={counts[index]!} one={counter.one} many={counter.many} testId={`tab-${tab.key}-count`} className={TAB_BADGE_CLASS} />
+                    ),
                 )}
               </Link>
             </li>
           );
         })}
       </ul>
-      {counter && (
+      {countsUrl && (
         <p aria-live="polite" className="sr-only" data-testid="tab-notice">
-          {grew && !isConversation ? `${counter.arrived} ${count} ${count === 1 ? counter.one : counter.many}.` : ""}
+          {counters
+            .map((counter, index) => ({ counter, count: counts[index]! }))
+            .filter(({ counter }) => grew.includes(counter.field) && !(isConversation && counter.field === "count"))
+            .map(({ counter, count }) => `${counter.arrived} ${count} ${count === 1 ? counter.one : counter.many}.`)
+            .join(" ")}
         </p>
       )}
     </nav>
   );
 }
+
+const none: readonly TabCounter[] = [];
 
 /**
  * Abaixo de 400 px a linha precisa caber com um contador de dois dígitos e a fonte 10% maior (revisão do #709): ali a
@@ -104,7 +109,7 @@ function TabLabel({ label, short, icon }: { label: string; short?: string; icon:
   return (
     <>
       {icon ? (
-        <svg aria-hidden="true" viewBox="0 0 24 24" className="size-[1.4em] min-[400px]:hidden" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+        <svg aria-hidden="true" viewBox="0 0 24 24" className="size-[1.25em] min-[400px]:hidden" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
           <circle cx="12" cy="8" r="4" />
           <path d="M4 21a8 8 0 0 1 16 0" />
         </svg>
@@ -117,25 +122,25 @@ function TabLabel({ label, short, icon }: { label: string; short?: string; icon:
 }
 
 /**
- * O número acompanha a navegação e, com a aba visível, é consultado a cada 30 s (ADR 0023). A moldura não é refeita ao
- * trocar de página, então quem refaz a conta é a aba; a do carregamento vem pronta do servidor.
+ * Os números acompanham a navegação e, com a aba visível, são consultados a cada 30 s (ADR 0023). A moldura não é refeita
+ * ao trocar de página, então quem refaz a conta é a aba; a do carregamento vem pronta do servidor.
  *
  * Cada leitura fica marcada com a moldura de quando saiu: ela anda ao lado das ações, e a que saiu antes de "marcar como
  * lida" não pode valer sobre a moldura refeita depois, que já traz o número novo.
  */
-function useTabCount(counter: Props["counter"], pathname: string): { count: number; grew: boolean } {
-  const [loaded, setLoaded] = useState<{ frame: Props["counter"]; value: number } | null>(null);
-  const [grew, setGrew] = useState(false);
+function useTabCounts(counters: readonly TabCounter[], url: string | undefined, pathname: string): { counts: number[]; grew: string[] } {
+  type Read = Partial<Record<TabCounter["field"], number>>;
+  const [loaded, setLoaded] = useState<{ frame: readonly TabCounter[]; values: Read } | null>(null);
+  const [grew, setGrew] = useState<string[]>([]);
   const first = useRef(true);
-  const url = counter?.url;
-  const frame = useRef(counter);
+  const frame = useRef(counters);
   useEffect(() => {
-    frame.current = counter;
-  }, [counter]);
+    frame.current = counters;
+  }, [counters]);
   const load = useCallback(async () => {
     const asked = frame.current;
-    const value = url ? ((await readPoll(url)) as { count: number } | null)?.count : undefined;
-    return value === undefined ? null : { frame: asked, value };
+    const values = url ? ((await readPoll(url)) as Read | null) : null;
+    return values ? { frame: asked, values } : null;
   }, [url]);
   useEffect(() => {
     if (first.current) {
@@ -150,18 +155,19 @@ function useTabCount(counter: Props["counter"], pathname: string): { count: numb
       current = false;
     };
   }, [pathname, load]);
-  const count = loaded && loaded.frame === counter ? loaded.value : (counter?.count ?? 0);
+  const fresh = loaded && loaded.frame === counters ? loaded.values : null;
+  const counts = counters.map((counter) => fresh?.[counter.field] ?? counter.count);
   useVisiblePolling(
     url
       ? async () => {
           const read = await load();
           if (!read) return;
-          setGrew(read.value > count);
+          setGrew(counters.flatMap((counter, index) => ((read.values[counter.field] ?? 0) > counts[index]! ? [counter.field] : [])));
           setLoaded(read);
         }
       : undefined,
   );
-  return { count, grew };
+  return { counts, grew };
 }
 
 type TrailProps = {
