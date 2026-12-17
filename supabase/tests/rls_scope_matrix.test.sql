@@ -29,7 +29,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 
 truncate public.badge_images, public.profile_badges, public.badges, public.news_reads, public.news, public.questionnaire_data_grants, public.role_assignments, public.unit_members, public.contact_requests, public.team_swap_requests, public.house_members,
-  public.team_task_items, public.team_task_dependencies, public.team_tasks, public.team_missions, public.unit_coverage, public.activity_responses, public.activities, public.units;
+  public.mission_template_items, public.mission_template_dependencies, public.mission_template_tasks, public.mission_template_spheres, public.mission_templates, public.team_task_items, public.team_task_dependencies, public.team_tasks, public.team_missions, public.unit_coverage, public.activity_responses, public.activities, public.units;
 
 create function pg_temp.add_unit(p_type text, p_parent text, p_slug text, p_state char(2) default null) returns void language sql as $$
   insert into public.units (type_id, parent_id, slug, name, state_code, path)
@@ -166,6 +166,14 @@ join public.team_tasks as b on b.mission_id = t.mission_id and b.title = 'Anteri
 insert into public.team_task_items (task_id, mission_id, unit_id, position, title)
 select id, mission_id, unit_id, 1, 'Subitem' from public.team_tasks where title = 'Tarefa';
 insert into public.team_task_events (unit_id, mission_id, event, subject_id) select unit, row_id, 'mission_created', person from side;
+-- Modelos de missão (ADR 0025): um por lado, ancorado na equipe, para quem a conduz (`team`), sem dono.
+insert into public.mission_templates (title, anchor_unit_id) select 'Modelo', unit from side;
+insert into public.mission_template_spheres (template_id, sphere) select id, 'team' from public.mission_templates;
+insert into public.mission_template_tasks (template_id, position, title) select id, p, 'Tarefa ' || p from public.mission_templates, generate_series(1, 2) as p;
+insert into public.mission_template_dependencies (template_id, task_id, depends_on)
+select t.template_id, t.id, b.id from public.mission_template_tasks as t
+join public.mission_template_tasks as b on b.template_id = t.template_id and b.position = 2 where t.position = 1;
+insert into public.mission_template_items (template_task_id, position, title) select id, 1, 'Subitem' from public.mission_template_tasks where position = 1;
 -- Atividades (#527): a individual, da casa da pessoa, no estado dela, com a resposta e um evento.
 insert into public.activities (id, unit_id, house_key, assignee_id, title, due_on)
 select s.row_id, u.id, 'casa-' || replace(p.name, '_', '-'), s.person, 'Atividade', current_date
@@ -248,6 +256,13 @@ insert into declared (tbl, dentro, fora, aluno, porta_voz, lider, coordenacao, d
   ('team_tasks', 'unit_id = {team_a}', 'unit_id = {team_m}', 'S/', 'S/', 'S/', 'S/', 'S/', 'S/S', '/', '/', '/', 'S/', '/'),
   -- ADR 0024 §4: as dependências seguem a leitura do trabalho da equipe (sem a exceção do ex-responsável).
   ('team_task_dependencies', 'unit_id = {team_a}', 'unit_id = {team_m}', 'S/', 'S/', 'S/', 'S/', 'S/', 'S/S', '/', '/', '/', 'S/', '/'),
+  -- ADR 0025 §6: o modelo é de quem tem papel DA ÂNCORA PARA BAIXO numa esfera marcada. Aqui a âncora é a equipe e a
+  -- esfera, `team`: o líder e o monitor dela veem; a coordenação do estado e a nacional, acima, não.
+  ('mission_templates', 'anchor_unit_id = {team_a}', 'anchor_unit_id = {team_m}', '/', '/', 'S/', '/', '/', '/', '/', '/', '/', 'S/', '/'),
+  ('mission_template_spheres', 'template_id in (select id from public.mission_templates where anchor_unit_id = {team_a})', 'template_id in (select id from public.mission_templates where anchor_unit_id = {team_m})', '/', '/', 'S/', '/', '/', '/', '/', '/', '/', 'S/', '/'),
+  ('mission_template_tasks', 'template_id in (select id from public.mission_templates where anchor_unit_id = {team_a})', 'template_id in (select id from public.mission_templates where anchor_unit_id = {team_m})', '/', '/', 'S/', '/', '/', '/', '/', '/', '/', 'S/', '/'),
+  ('mission_template_dependencies', 'template_id in (select id from public.mission_templates where anchor_unit_id = {team_a})', 'template_id in (select id from public.mission_templates where anchor_unit_id = {team_m})', '/', '/', 'S/', '/', '/', '/', '/', '/', '/', 'S/', '/'),
+  ('mission_template_items', 'template_task_id in (select id from public.mission_template_tasks where template_id in (select id from public.mission_templates where anchor_unit_id = {team_a}))', 'template_task_id in (select id from public.mission_template_tasks where template_id in (select id from public.mission_templates where anchor_unit_id = {team_m}))', '/', '/', 'S/', '/', '/', '/', '/', '/', '/', 'S/', '/'),
   -- ADR 0025 §6: os subitens seguem a mesma leitura do trabalho da equipe.
   ('team_task_items', 'unit_id = {team_a}', 'unit_id = {team_m}', 'S/', 'S/', 'S/', 'S/', 'S/', 'S/S', '/', '/', '/', 'S/', '/'),
   -- ADR 0019 §7: a trilha direta é da coordenação, do líder e de quem é ator ou alvo (aqui o aluno é o alvo).
