@@ -9,9 +9,13 @@ import { keptWorkAction, workAction } from "./actions";
 
 const Pending = createContext(false);
 
-type Props = Readonly<{ errors: Record<WorkError, string>; className: string; label?: string; children: React.ReactNode }>;
+type Props = Readonly<{
+  errors: Record<WorkError, string>; className: string; label?: string; children: React.ReactNode;
+  /** As actions do formulário; por padrão, as das missões. Os modelos (ADR 0025) passam as suas. */
+  action?: (data: FormData) => Promise<void>; keptAction?: (data: FormData) => Promise<{ error: WorkError } | undefined>;
+}>;
 
-export function KeptForm({ errors, className, label, children }: Props) {
+export function KeptForm({ errors, className, label, children, action = workAction, keptAction = keptWorkAction }: Props) {
   const [error, setError] = useState<WorkError | null>(null);
   const [pending, startTransition] = useTransition();
   // Segura o segundo toque que chegue antes de o botão travar na tela (#684).
@@ -24,7 +28,7 @@ export function KeptForm({ errors, className, label, children }: Props) {
     setError(null);
     startTransition(async () => {
       try {
-        const refused = await keptWorkAction(data);
+        const refused = await keptAction(data);
         if (refused) setError(refused.error);
       } catch (thrown) {
         // O redirecionamento do sucesso segue para o Next; o resto é falha de rede ou do servidor.
@@ -36,7 +40,7 @@ export function KeptForm({ errors, className, label, children }: Props) {
     });
   };
   return (
-    <form action={workAction} onSubmit={submit} aria-label={label} className={className}>
+    <form action={action} onSubmit={submit} aria-label={label} className={className}>
       <Pending.Provider value={pending}>{children}</Pending.Provider>
       {error && (
         <p role="alert" className={noticeClass("error")}>
