@@ -3,10 +3,8 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { instance } from "@config/instance";
 import { isNationalPending, readMyActivities } from "@/modules/activities";
-import { buildNewsFeed, coordinationViewDeps, OwnHouse, readMemberTotems, readNewsParts, readOwnHouseCard, sessionHouseClient } from "@/modules/houses";
-import { totemName } from "@/modules/questionnaire";
+import { buildNewsFeed, coordinationViewDeps, OwnHouse, readNewsParts, readOwnHouseCard, sessionHouseClient } from "@/modules/houses";
 import { readMyTasks, readMyTeams, teamDigest } from "@/modules/team-work";
-import { log } from "@/server/log";
 import { firstName, loadOwnProfile, needsFullNameNotice, SocialLinkList } from "@/modules/profiles";
 import { PROFILE_PATH } from "@/server/auth/routes";
 import { readUnreadCount } from "../unread";
@@ -53,16 +51,6 @@ export default async function SignedInHome({ searchParams }: Props) {
   // Sem a leitura das tarefas ou das equipes, o bloco avisa a falha em vez de dizer que não há equipe.
   const teams = myTasks && myTeams ? teamDigest(myTeams, myTasks) : null;
   const houseCard = houseClient && await readOwnHouseCard(houseClient, user.id, { crypto: deps.crypto, questionnaire: deps.questionnaire, houseIds: instance.houses.map((house) => house.id) });
-  // O totem da própria pessoa (#303): lido pela função do banco e decifrado aqui, no servidor. Se falhar, a página abre sem a medalha.
-  const totemCode = houseCard && houseCard.kind === "house" && houseClient
-    ? await readMemberTotems(houseClient, [user.id], { crypto: deps.crypto, questionnaire: deps.questionnaire, onUnreadable: (count) => log.warn("member_totems_unreadable", { count }) })
-        .then((codes) => codes.get(user.id) ?? null)
-        .catch((error: unknown) => {
-          // Só o motivo curto (`member_totems_failed:<código>`): nunca id, valor cifrado nem mensagem do banco.
-          log.warn("member_totems_failed", { reason: error instanceof Error ? error.message.slice(0, 40) : "unknown" });
-          return null;
-        })
-    : null;
   const action = buttonClass("secondary", "lg");
   // Saudação com o primeiro nome (#324); sem nome legível, o título genérico.
   const name = firstName(own.displayName);
@@ -96,15 +84,8 @@ export default async function SignedInHome({ searchParams }: Props) {
         {/* Sem casa lida nem redes, o cartão não abre vazio. */}
         {(houseCard || own.socialLinks.length > 0) && (
         <div className={cardClass()}>
-          {/* A casa e o gráfico da pessoa, só os eixos da casa (#203). */}
-          {houseCard && (
-            <OwnHouse
-              card={houseCard}
-              houses={instance.houses}
-              text={instance.houseSelection}
-              totem={totemCode ? { code: totemCode, name: totemName(deps.questionnaire, totemCode) } : null}
-            />
-          )}
+          {/* Só escudo, nome e link (#203): o gráfico e a medalha ficam em Minha casa. */}
+          {houseCard && <OwnHouse variant="home" card={houseCard} houses={instance.houses} text={instance.houseSelection} />}
           {/* Os próprios links de rede (#17), sempre pela lista segura do módulo de perfis. */}
           {own.socialLinks.length > 0 && (
             <section aria-labelledby="minhas-redes" className="flex flex-col gap-3">

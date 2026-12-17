@@ -32,9 +32,9 @@ const readerImporters: Record<string, string[]> = {
   openCase: [coordination],
   choseOtherHouse: [coordination],
   // Telas da própria pessoa: o cartão da casa, a troca de casa e a medalha do totem.
-  readOwnHouseCard: ["src/app/(conta)/inicio/page.tsx"],
+  readOwnHouseCard: ["src/app/(conta)/casa/page.tsx", "src/app/(conta)/inicio/page.tsx"],
   readChangeHouse: ["src/app/(conta)/casa/page.tsx"],
-  readMemberTotems: ["src/app/(conta)/inicio/page.tsx", "src/app/(conta)/pessoas/[id]/badge-views.tsx"],
+  readMemberTotems: ["src/app/(conta)/casa/page.tsx", "src/app/(conta)/pessoas/[id]/badge-views.tsx"],
 };
 
 const statement = /\b(?:import|export)\s+(?:type\s+)?([\w*\s{},$]+?)\s+from\s+["']([^"']+)["']/g;

@@ -1,9 +1,10 @@
 import type { Metadata } from "next";
 import { instance } from "@config/instance";
-import { toPublicQuestionnaire } from "@/modules/questionnaire";
+import { toPublicQuestionnaire, totemName } from "@/modules/questionnaire";
 import Link from "next/link";
-import { getQuestionnaire, HouseFlow, HousePresentation, readAcceptedHouse, readChangeHouse, readTransferWindow, sessionHouseClient } from "@/modules/houses";
+import { coordinationViewDeps, getQuestionnaire, HouseFlow, HousePresentation, OwnHouse, readAcceptedHouse, readChangeHouse, readMemberTotems, readOwnHouseCard, readTransferWindow, sessionHouseClient } from "@/modules/houses";
 import { requireUserBeforeHouse } from "@/server/auth/session";
+import { log } from "@/server/log";
 import { buttonClass, cardClass, PageShell, textLinkClass } from "@/modules/ui";
 
 export const metadata: Metadata = { title: instance.houseSelection.title };
@@ -25,6 +26,20 @@ export default async function HousePage({ searchParams }: Readonly<{ searchParam
   // pessoa tem guardado (resultado e respostas cifradas); o navegador só recebe o perfil, a sugerida e um token selado.
   const change = changing && client && house ? { currentId: house.id, ...(await readChangeHouse(client, user.id)) } : undefined;
 
+  // A medalha do totem (#303) e o gráfico da própria pessoa (#203): lidos e decifrados no servidor, só quando a casa é mostrada.
+  const shown = client && house && !changing ? client : null;
+  const deps = coordinationViewDeps();
+  const card = shown && (await readOwnHouseCard(shown, user.id, { crypto: deps.crypto, questionnaire: deps.questionnaire, houseIds }));
+  // Se a leitura do totem falhar, a página abre sem a medalha. Só o motivo curto no log: nunca id, valor cifrado nem mensagem do banco.
+  const totemCode = shown
+    ? await readMemberTotems(shown, [user.id], { crypto: deps.crypto, questionnaire: deps.questionnaire, onUnreadable: (count) => log.warn("member_totems_unreadable", { count }) })
+        .then((codes) => codes.get(user.id) ?? null)
+        .catch((error: unknown) => {
+          log.warn("member_totems_failed", { reason: error instanceof Error ? error.message.slice(0, 40) : "unknown" });
+          return null;
+        })
+    : null;
+
   return (
     <PageShell width="content">
       <h1 className="text-3xl font-bold sm:text-4xl">{text.title}</h1>
@@ -36,6 +51,15 @@ export default async function HousePage({ searchParams }: Readonly<{ searchParam
             firstStepsTitle={text.firstStepsTitle}
             videosTitle={text.videosTitle}
           />
+          {card && (
+            <OwnHouse
+              variant="profile"
+              card={card}
+              houses={instance.houses}
+              text={text}
+              totem={totemCode ? { code: totemCode, name: totemName(deps.questionnaire, totemCode) } : null}
+            />
+          )}
           {/* Casa definida: o próximo passo é o perfil (a página inicial leva a ele), ADR 0017. */}
           <div className="flex flex-col items-center gap-3 border-t border-line pt-5 sm:flex-row sm:justify-between">
             {windowOpen ? (
