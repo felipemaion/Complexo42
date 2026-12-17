@@ -118,7 +118,8 @@ async function rpcAs(person: Person, name: string, args: Record<string, unknown>
 }
 
 async function session(browser: Browser, person: Person): Promise<Page> {
-  const page = await (await browser.newContext()).newPage();
+  // O contexto criado à mão não herda o `use` do projeto: o idioma vem aqui, como o de quem usa (datas dd/mm/aaaa).
+  const page = await (await browser.newContext({ locale: "pt-BR" })).newPage();
   await signIn(page, person.email);
   return page;
 }
@@ -1521,7 +1522,14 @@ test("modelos de missão (fatia 12): a líder usa o modelo; o dia +N vira data e
   await expect(lead.getByLabel("Título (3 a 120 letras)")).toHaveValue(title);
   await lead.getByLabel("Responsável pela missão").selectOption({ label: "Ana Exemplo" });
   await placeGroup.getByLabel("Quem fica responsável").selectOption({ label: "Bia Exemplo" });
+  // As datas falam pt-BR (dia/mês/ano), também no campo vazio.
+  await expect(lead.getByTestId("use-tasks-step")).toContainText("Datas no formato dia/mês/ano.");
+  expect(await lead.evaluate(() => navigator.language)).toBe("pt-BR");
+  // O prazo à mão depois do da missão avisa já no formulário, sem bloquear.
+  await expect(spreadGroup).not.toContainText("O prazo desta tarefa passa o prazo da missão.");
   await spreadGroup.getByLabel("Prazo").fill("2030-03-20");
+  await expect(spreadGroup.getByRole("status")).toHaveText("O prazo desta tarefa passa o prazo da missão.");
+  await expect(placeGroup).not.toContainText("O prazo desta tarefa passa o prazo da missão.");
   await expectAccessible(lead, "usar modelo, tarefas");
   await lead.getByRole("button", { name: "Criar missão" }).click();
   await expect(lead.getByRole("status")).toHaveText("Missão criada a partir do modelo. Confira quem faz cada tarefa.");
