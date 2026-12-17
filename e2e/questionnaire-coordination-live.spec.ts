@@ -1,3 +1,4 @@
+import { createCipheriv, randomBytes } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { expect, test, type Browser, type Page } from "@playwright/test";
 import type { QuestionnaireConfig } from "../src/modules/questionnaire/domain/schema";
@@ -98,6 +99,15 @@ const allA: Record<string, number> = Object.fromEntries(questionnaire.items.map(
 // Eixo 1 todo "muito b": outra casa que a de allA.
 const houseB: Record<string, number> = { ...allA, q01: 5, q05: 5, q09: 5 };
 
+/** As respostas de um pedido aberto, cifradas como o servidor faz (ADR 0003 §3), com a mesma chave de teste do app. */
+function encryptAnswers(answers: Record<string, number>, profileId: string): string {
+  const iv = randomBytes(12);
+  const cipher = createCipheriv("aes-256-gcm", Buffer.from(process.env.E2E_FIELD_ENCRYPTION_KEY!, "base64"), iv);
+  cipher.setAAD(Buffer.from(`house_analysis_requests.answers_enc.${profileId}`));
+  const body = Buffer.concat([cipher.update(JSON.stringify(answers), "utf8"), cipher.final(), cipher.getAuthTag()]);
+  return `v1.${iv.toString("base64url")}.${body.toString("base64url")}`;
+}
+
 async function viewedEvents(targetId: string): Promise<{ actor_id: string }[]> {
   return (await admin(`/rest/v1/audit_log?event=eq.questionnaire_result_viewed&target_id=eq.${targetId}&select=actor_id`)).json();
 }
@@ -182,6 +192,27 @@ test("resultados, fila, delegação e 404 (ADR 0014, #174)", async ({ browser })
   // fica para casos antigos e a correção pela coordenação, coberta nos testes de unidade e do banco.
   await page.goto("/coordenacao/casas/analise");
   await expect(page.getByTestId("case-row")).toHaveCount(0);
+
+  // Com um caso aberto (plantado no banco: o app já não os abre), o item volta ao menu e leva à fila.
+  const [answered] = (await (await admin(`/rest/v1/questionnaire_results?profile_id=eq.${first.id}&select=term_version`)).json()) as {
+    term_version: string;
+  }[];
+  const opened = await admin("/rest/v1/house_analysis_requests", {
+    method: "POST",
+    headers: { Prefer: "return=representation" },
+    body: JSON.stringify({ profile_id: first.id, term_version: answered!.term_version, tied_axes: ["house1"], answers_enc: encryptAnswers(allA, first.id) }),
+  });
+  expect(opened.status).toBe(201);
+  const [openCase] = (await opened.json()) as { id: string }[];
+  try {
+    await page.goto("/coordenacao");
+    await page.getByRole("link", { name: "Casos do questionário para analisar" }).click();
+    await expect(page).toHaveURL(/\/coordenacao\/casas\/analise$/);
+    await expect(page.getByTestId("case-row")).toHaveCount(1);
+  } finally {
+    // O banco é compartilhado entre os specs: o caso plantado não pode sobrar.
+    await admin(`/rest/v1/house_analysis_requests?id=eq.${openCase!.id}`, { method: "DELETE" });
+  }
 
   // --- O gestor de SP, sem delegação: não vê as telas do questionário (nem os atalhos).
   const stateContext = await browser.newContext();
