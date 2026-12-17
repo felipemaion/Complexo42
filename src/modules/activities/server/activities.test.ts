@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import type { HouseClient } from "@/modules/houses";
-import { readActivityQueue, readMyActivities, runActivityCall } from "./activities";
+import { readActivityQueue, readMyActivities, runActivityCall, readTeamMemberActivities } from "./activities";
 
 vi.mock("server-only", () => ({}));
 
@@ -20,6 +20,22 @@ describe("readMyActivities", () => {
   it("erro ou formato inesperado: nulo, para a tela avisar a falha em vez de dizer que não há nada", async () => {
     await expect(readMyActivities(rpc({ error: { code: "XX000" } }).client)).resolves.toBeNull();
     await expect(readMyActivities(rpc({ data: [{ id: 1 }] }).client)).resolves.toBeNull();
+  });
+});
+
+describe("readTeamMemberActivities (#704)", () => {
+  const row = { profile_id: "p", activity_id: "a", title: "Ler", due_on: "2026-12-20", origin: "house", house_key: "casa-a", response_status: null };
+
+  it("pede a equipe e traduz a linha", async () => {
+    const { client, call } = rpc({ data: [row] });
+    await expect(readTeamMemberActivities(client, "t")).resolves.toEqual([
+      { personId: "p", activityId: "a", title: "Ler", dueOn: "2026-12-20", origin: "house", house: "casa-a", response: null },
+    ]);
+    expect(call).toHaveBeenCalledWith("team_member_activities", { p_team: "t" });
+  });
+
+  it("falha: nulo", async () => {
+    await expect(readTeamMemberActivities(rpc({ error: { code: "XX000" } }).client, "t")).resolves.toBeNull();
   });
 });
 

@@ -6,7 +6,7 @@ import { sessionHouseClient } from "@/modules/houses";
 import { CONTACT_VISIBILITY_PATH } from "@/modules/profiles";
 import { colleagues, dueAfterMission, missionOwners, myActions, ownerName, readTeamWork, teamActions, toRedistribute, type Mission, type Person, type TeamTask, type TeamWork } from "@/modules/team-work";
 import { readManagedTeams } from "@/modules/teams";
-import { missionBoardPath, personPath, taskAnchor, TASKS_PATH, teamTimelinePath } from "@/server/auth/routes";
+import { missionBoardPath, personPath, taskAnchor, TASKS_PATH, teamActivitiesPath, teamTimelinePath } from "@/server/auth/routes";
 import { requireUserClient } from "@/server/auth/session";
 import { decryptField } from "@/server/crypto";
 import { buttonClass, cardClass, noticeClass, PageShell, textLinkClass } from "@/modules/ui";
@@ -132,6 +132,44 @@ function TaskCard({ task, mission, team, me }: Readonly<{ task: TeamTask; missio
   );
 }
 
+// Propostas (#704): quem conduz aceita, com responsável e prazo, ou recusa; o autor vê a própria esperando.
+function Proposals({ mission, team }: Readonly<{ mission: Mission; team: TeamWork }>) {
+  if (mission.proposals.length === 0) return null;
+  const members = team.people.filter((p) => p.isMember);
+  return (
+    <div className="flex min-w-0 flex-col gap-3 border-t border-line pt-3">
+      <h4 className="text-lg font-bold">{text.proposalsTitle}</h4>
+      <ul className="flex min-w-0 flex-col gap-4">
+        {mission.proposals.map((proposal) => (
+          <li key={proposal.id} className="flex min-w-0 flex-col gap-2" data-testid="proposal">
+            <p className="text-lg font-semibold break-words">{proposal.title}</p>
+            {proposal.description && <p className="text-base break-words whitespace-pre-line">{proposal.description}</p>}
+            <p className="text-base break-words text-ink-muted">
+              {text.proposedBy.replace("{name}", () => nameOf(team.people, proposal.createdBy))}
+              {!team.canRun && ` · ${text.proposalWaiting}`}
+            </p>
+            {team.canRun && (
+              <>
+                <KeptForm errors={text.errors} className="flex flex-col gap-3">
+                  <Hidden action="accept_proposal" target={proposal.id} back={team.id} />
+                  <PersonSelect people={members} label={text.assigneeLabel} empty={text.choose} required />
+                  <Field label={text.dueLabel}>
+                    <input type="date" name="prazo" required className={inputClass} />
+                  </Field>
+                  <KeptSubmit className={buttonClass("primary", "md")} pendingLabel={instance.activities.saving}>
+                    {text.accept}
+                  </KeptSubmit>
+                </KeptForm>
+                <ActionButton action="reject_proposal" target={proposal.id} back={team.id} label={text.reject} about={proposal.title} />
+              </>
+            )}
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
 function MissionCard({ mission, team, me, openTask }: Readonly<{ mission: Mission; team: TeamWork; me: string; openTask: boolean }>) {
   const open = mission.status === "open";
   const isMember = team.people.some((p) => p.id === me && p.isMember);
@@ -168,6 +206,26 @@ function MissionCard({ mission, team, me, openTask }: Readonly<{ mission: Missio
           )}
         </details>
       )}
+      {open && !team.canRun && isMember && (
+        <details className="group min-w-0" data-testid="new-proposal">
+          <FormToggle label={text.newProposal} context={text.inMission.replace("{mission}", () => mission.title)} />
+          <KeptForm key={mission.proposals.length} errors={text.errors} className="flex flex-col gap-3 pt-3">
+            <p className="text-base text-ink-muted">{text.proposalHint}</p>
+            <Hidden action="propose" target={mission.id} back={team.id} />
+            <Field label={text.titleLabel}>
+              <input name="titulo" required pattern=".*\S.*" minLength={3} maxLength={120} className={inputClass} />
+            </Field>
+            <Field label={text.descriptionLabel}>
+              <textarea name="descricao" maxLength={500} rows={3} className={inputClass} />
+            </Field>
+            <p className="text-base text-ink-muted">{text.noPersonalData}</p>
+            <KeptSubmit className={buttonClass("primary", "md")} pendingLabel={instance.activities.saving}>
+              {text.sendProposal}
+            </KeptSubmit>
+          </KeptForm>
+        </details>
+      )}
+      <Proposals mission={mission} team={team} />
       {mission.tasks.length === 0 ? (
         <p className="text-base text-ink-muted">{text.tasksEmpty}</p>
       ) : (
@@ -264,6 +322,13 @@ export default async function TeamWorkPage({ params, searchParams }: Readonly<{ 
               <a href="#colleagues" className={textLinkClass()}>
                 {text.peopleNav}
               </a>
+            </li>
+          )}
+          {team.canRun && (
+            <li>
+              <Link href={teamActivitiesPath(team.id)} className={textLinkClass()}>
+                {instance.activities.teamLink}
+              </Link>
             </li>
           )}
           <li>

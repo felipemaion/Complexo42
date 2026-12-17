@@ -16,6 +16,9 @@ const forms = z.discriminatedUnion("acao", [
   onTask("complete_mission"),
   onTask("cancel_mission"),
   z.object({ acao: z.literal("create_task"), alvo: id, pessoa: id, titulo: title, descricao: description(500), prazo: due }),
+  z.object({ acao: z.literal("propose"), alvo: id, titulo: title, descricao: description(500) }),
+  z.object({ acao: z.literal("accept_proposal"), alvo: id, pessoa: id, prazo: due }),
+  onTask("reject_proposal"),
   z.object({ acao: z.literal("reassign"), alvo: id, pessoa: id }),
   z.object({ acao: z.literal("due"), alvo: id, prazo: due }),
   z.object({ acao: z.literal("refuse"), alvo: id, motivo: z.enum(refusalReasons) }),
@@ -44,6 +47,12 @@ export function parseWorkForm(data: FormData): WorkCall | null {
       return { rpc: "cancel_team_mission", args: { p_mission: f.alvo } };
     case "create_task":
       return { rpc: "create_team_task", args: { p_mission: f.alvo, p_title: f.titulo, p_description: f.descricao, p_assignee: f.pessoa, p_due: f.prazo } };
+    case "propose":
+      return { rpc: "propose_team_task", args: { p_mission: f.alvo, p_title: f.titulo, p_description: f.descricao } };
+    case "accept_proposal":
+      return { rpc: "accept_team_task_proposal", args: { p_task: f.alvo, p_assignee: f.pessoa, p_due: f.prazo } };
+    case "reject_proposal":
+      return { rpc: "reject_team_task_proposal", args: { p_task: f.alvo } };
     case "reassign":
       return { rpc: "reassign_team_task", args: { p_task: f.alvo, p_assignee: f.pessoa } };
     case "due":

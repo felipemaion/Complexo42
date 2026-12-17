@@ -1,6 +1,6 @@
 // Por que o banco recusou (#684). As exceções têm texto fixo nas migrações; a tela recebe só um código desta lista
 // fechada, nunca o texto do banco (R11).
-export const workErrors = ["invalid", "assignee", "openTasks", "missionClosed", "text", "due", "stale", "team", "forbidden", "failed"] as const;
+export const workErrors = ["invalid", "assignee", "openTasks", "missionClosed", "text", "due", "stale", "team", "proposalLimit", "forbidden", "failed"] as const;
 export type WorkError = (typeof workErrors)[number];
 
 export const refusalMessages: ReadonlyMap<string, WorkError> = new Map<string, WorkError>([
@@ -18,6 +18,9 @@ export const refusalMessages: ReadonlyMap<string, WorkError> = new Map<string, W
   ["a tarefa não pode mais ser cancelada", "stale"],
   ["não há o que reatribuir", "stale"],
   ["equipe inválida", "team"],
+  ["não há proposta a aceitar", "stale"],
+  ["não há proposta a recusar", "stale"],
+  ["limite de propostas abertas", "proposalLimit"],
 ]);
 
 export function refusalFor(code: unknown, message: unknown): WorkError {

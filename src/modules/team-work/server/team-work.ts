@@ -36,10 +36,14 @@ const taskRows = z.array(
   }),
 );
 
+const proposalRows = z.array(z.object({ id: z.string(), mission_id: z.string(), title: z.string(), description: z.string().nullable(), created_by: z.string().nullable() }));
+
 type Decrypt = (value: string, context: { table: string; column: string; rowId: string }) => Promise<string>;
 export type Person = { id: string; name: string | null; isLead: boolean; isMember: boolean };
 export type TeamTask = TaskView & { missionId: string; title: string; description: string | null; createdBy: string | null };
-export type Mission = { id: string; title: string; description: string | null; ownerId: string | null; dueOn: string; status: "open" | "completed" | "cancelled"; tasks: TeamTask[] };
+/** Proposta (#704): a RLS só a devolve a quem conduz a equipe e ao autor. */
+export type Proposal = { id: string; title: string; description: string | null; createdBy: string | null };
+export type Mission = { id: string; title: string; description: string | null; ownerId: string | null; dueOn: string; status: "open" | "completed" | "cancelled"; tasks: TeamTask[]; proposals: Proposal[] };
 export type TeamWork = { id: string; name: string; canRun: boolean; people: Person[]; missions: Mission[] };
 
 /**
@@ -48,16 +52,19 @@ export type TeamWork = { id: string; name: string; canRun: boolean; people: Pers
  */
 export async function readTeamWork(client: HouseClient, teamId: string, userId: string, coordinates: boolean, decrypt: Decrypt): Promise<TeamWork | null> {
   if (!z.guid().safeParse(teamId).success) return null;
-  const [unit, roster, missions, tasks] = await Promise.all([
+  const [unit, roster, missions, tasks, proposals] = await Promise.all([
     client.from("units").select("id,name,status,type:unit_types!inner(is_team)").eq("id", teamId).maybeSingle(),
     client.rpc("team_roster", { p_team: teamId }),
     client.from("team_missions").select("id,title,description,owner_id,due_on,status").eq("unit_id", teamId).order("due_on", { ascending: true }).limit(200),
-    client.from("team_tasks").select("id,mission_id,title,description,status,assignee_id,assigned_by,created_by,due_on").eq("unit_id", teamId).neq("status", "cancelled").order("due_on", { ascending: true }).limit(1000),
+    client.from("team_tasks").select("id,mission_id,title,description,status,assignee_id,assigned_by,created_by,due_on").eq("unit_id", teamId).neq("status", "cancelled").neq("status", "proposed").order("due_on", { ascending: true }).limit(1000),
+    client.from("team_tasks").select("id,mission_id,title,description,created_by").eq("unit_id", teamId).eq("status", "proposed").order("created_at", { ascending: true }).limit(200),
   ]);
   const team = unit.error ? null : teamRow.safeParse(unit.data);
   const who = roster.error ? null : rosterRows.safeParse(roster.data ?? []);
   const found = missions.error ? null : missionRows.safeParse(missions.data);
   const items = tasks.error ? null : taskRows.safeParse(tasks.data);
+  const asked = proposals.error ? null : proposalRows.safeParse(proposals.data);
+  if (!asked?.success) return null;
   if (!team?.success || team.data.status !== "active" || !team.data.type.is_team || !who?.success || !found?.success || !items?.success) return null;
   const me = who.data.find((p) => p.profile_id === userId && p.is_member);
   if (!me && !coordinates) return null;
@@ -84,7 +91,8 @@ export async function readTeamWork(client: HouseClient, teamId: string, userId: 
     canRun: coordinates || (me?.is_lead ?? false),
     people: people.toSorted((a, b) => (a.name ?? "￿").localeCompare(b.name ?? "￿", "pt-BR")),
     missions: found.data
-      .map((m): Mission => ({ id: m.id, title: m.title, description: m.description, ownerId: m.owner_id, dueOn: m.due_on, status: m.status, tasks: list.filter((t) => t.missionId === m.id) }))
+      .map((m): Mission => ({ id: m.id, title: m.title, description: m.description, ownerId: m.owner_id, dueOn: m.due_on, status: m.status, tasks: list.filter((t) => t.missionId === m.id),
+        proposals: asked.data.filter((p) => p.mission_id === m.id).map((p) => ({ id: p.id, title: p.title, description: p.description, createdBy: p.created_by })) }))
       .toSorted((a, b) => Number(a.status !== "open") - Number(b.status !== "open") || a.dueOn.localeCompare(b.dueOn)),
   };
 }

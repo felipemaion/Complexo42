@@ -161,9 +161,12 @@ região).
 
 - Atividade da Nacional: cartão no topo de Início e de "Minhas tarefas", com o selo "Da Nacional" e
   borda de destaque, até a pessoa entregar. Sem e-mail nem notificação.
-- **Medalha automática:** quem publica pode escolher uma, concedida a quem tiver a resposta aprovada.
-  Proposta para a implementação: só entre as que a pessoa já pode conceder, e nunca para si. A nota da avaliação é assunto da #72 (`member_evaluations` poderá apontar
-  para a atividade).
+- **Medalha automática:** quem publica pode escolher uma, concedida a quem tiver a resposta aprovada. Só
+  vale medalha manual que quem publica **já pode conceder** e que alcance o público da atividade, e ela
+  **nunca** vai para quem publicou nem para quem criou a medalha (decisão técnica). Quem concede é quem publicou, e a
+  aprovação só confirma que a atividade foi cumprida: se nessa hora ele já não puder concedê-la, a resposta é aprovada
+  sem medalha e a auditoria registra o motivo (`badge_not_granted`). A nota da avaliação é
+  assunto da #72 (`member_evaluations` poderá apontar para a atividade).
 
 ## Telas (esboço, 390 px)
 

@@ -995,12 +995,16 @@ Escrita só por funções; quem vê, cria, atribui, recusa, entrega e aprova est
 Atividade é a tarefa da Nacional, do estado, da região ou da casa; não é a tarefa de equipe nem a missão do catálogo.
 `activities`: `id`, `unit_id` (alvo: raiz, estado, região ou a unidade do líder de casa), `house_key` null (só na da casa),
 `assignee_id` null (atividade para uma pessoa só), `title` (3 a 120), `description` null (≤ 500), `due_on`, `status`
-(`open`, `closed`, `cancelled`), `created_by`, `created_at`, `closed_at`.
+(`open`, `closed`, `cancelled`), `created_by`, `created_at`, `closed_at`, `badge_id` null (medalha que a aprovação concede,
+`20261216730000`). Quem concede é quem publicou; se na aprovação ele já não puder, a resposta é aprovada sem medalha e o
+`audit_log` grava `badge_not_granted` (motivo `publisher_cannot_grant`; `actor_id` = quem aprovou).
 `activity_responses`: (`activity_id`, `profile_id`), `status` (`doing`, `delivered`, `approved`, `refused`),
 `refusal_reason` null (lista fechada), `delivered_at`, `approved_by`, `approved_at`, `updated_at`. Sem linha = a fazer.
 `activity_events`: `id`, `activity_id`, `unit_id`, `event`, `actor_id` e `subject_id` (uuid soltos), `old_due_on`,
 `new_due_on`, `created_at`. **Só INSERT**, sem texto livre.
-Proposta: `team_tasks.status` ganha `proposed`. Quem publica, aprova e lê está no ADR 0021 §2 e §6.
+Proposta (`20261216710000`): `team_tasks.status` ganha `proposed` e `due_on` fica nulo só na proposta e na recusada, que
+só quem conduz a equipe e o autor leem; `team_task_events` ganha `task_proposed`, `task_proposal_accepted` e
+`task_proposal_rejected`. Quem publica, aprova e lê está no ADR 0021 §2 e §6.
 
 ### `badges`, `badge_images` e `profile_badges` (#34, #503, ADR 0006 §8 e ADR 0007 §3)
 `badges` (catálogo): `id`, `scope_unit_id`, `created_by` (nulo se a conta saiu), `name` (2 a 60,

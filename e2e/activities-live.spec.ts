@@ -265,12 +265,17 @@ test("a Nacional publica, o membro entrega e o coordenador da casa aprova", asyn
   expect((await ana.goto("/coordenacao/atividades"))?.status()).toBe(404);
 });
 
-test("o coordenador regional publica para a própria região e aprova (#704)", async ({ browser }) => {
-  test.setTimeout(240_000);
-  const stamp = randomBytes(3).toString("hex");
-  const memberName = `Bia Fictícia ${stamp}`;
-  // Região própria do teste: a atividade regional é aberta a toda a região, e quem está em br.sp.abc (usada
-  // por outros specs, em paralelo) a veria em "Minhas tarefas".
+/** Encerra pelo banco a atividade que o teste publicou: aberta, ela apareceria em "Minhas tarefas" de quem outros specs criam depois. */
+async function closeActivity(title: string): Promise<void> {
+  const res = await admin(`/rest/v1/activities?title=eq.${encodeURIComponent(title)}`, { method: "PATCH", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ status: "closed", closed_at: new Date().toISOString() }) });
+  expect(res.ok).toBe(true);
+}
+
+/**
+ * Região própria do teste: atividade aberta à região ou à casa também aparece em "Minhas tarefas" de quem está em br.sp.abc
+ * (usada por outros specs, em paralelo), e esconderia a frase de vazio deles.
+ */
+async function ownRegion(stamp: string): Promise<string> {
   const [regionType] = (await (await admin("/rest/v1/unit_types?key=eq.region&select=id")).json()) as { id: string }[];
   const created = await admin("/rest/v1/units", {
     method: "POST",
@@ -279,9 +284,17 @@ test("o coordenador regional publica para a própria região e aprova (#704)", a
   });
   expect(created.status).toBe(201);
   const [region] = (await created.json()) as { path: string }[];
-  const regional = await createPerson("regiao", region!.path, `Rui Fictício ${stamp}`);
-  await makeManager(regional.id, region!.path);
-  const member = await createPerson("membro.regiao", region!.path, memberName);
+  return region!.path;
+}
+
+test("o coordenador regional publica para a própria região e aprova (#704)", async ({ browser }) => {
+  test.setTimeout(240_000);
+  const stamp = randomBytes(3).toString("hex");
+  const memberName = `Bia Fictícia ${stamp}`;
+  const regionPath = await ownRegion(stamp);
+  const regional = await createPerson("regiao", regionPath, `Rui Fictício ${stamp}`);
+  await makeManager(regional.id, regionPath);
+  const member = await createPerson("membro.regiao", regionPath, memberName);
   const title = `Visitar o bairro ${stamp}`;
 
   const rui = await newPage(browser, regional.email);
@@ -309,4 +322,96 @@ test("o coordenador regional publica para a própria região e aprova (#704)", a
   await rui.getByRole("button", { name: `Aprovar: ${memberName}` }).click();
   await expect(rui.getByRole("status")).toBeVisible();
   await check(rui, "13-regional-aprovada");
+});
+
+test("o coordenador da equipe vê as atividades dos membros e de qual casa vieram (#704)", async ({ browser }) => {
+  test.setTimeout(240_000);
+  const stamp = randomBytes(3).toString("hex");
+  const regionPath = await ownRegion(stamp);
+  const lead = await createPerson("equipe.lider", regionPath, `Lu Fictícia ${stamp}`);
+  const member = await createPerson("equipe.membro", regionPath, `Duda Fictícia ${stamp}`);
+  const national = await createPerson("equipe.nacional", undefined, `Noa Fictícia ${stamp}`);
+  await makeManager(national.id, "br");
+  const role = await admin("/rest/v1/role_assignments", {
+    method: "POST",
+    headers: { Prefer: "return=minimal" },
+    body: JSON.stringify({ profile_id: national.id, role: "house_coordinator", unit_id: await unitId(regionPath), house_key: "esparta" }),
+  });
+  expect(role.status).toBe(201);
+  const types = await (await admin("/rest/v1/unit_types?key=eq.team&select=id")).json();
+  const created = await admin("/rest/v1/units", {
+    method: "POST",
+    headers: { Prefer: "return=representation" },
+    body: JSON.stringify({ type_id: types[0].id, parent_id: await unitId(regionPath), slug: `eq${stamp}`, name: `Equipe ${stamp}`, path: `${regionPath}.eq${stamp}` }),
+  });
+  expect(created.status).toBe(201);
+  const teamId = (await created.json())[0].id as string;
+  for (const [person, memberRole] of [[lead, "lead"], [member, "member"]] as const) {
+    await admin(`/rest/v1/unit_members?profile_id=eq.${person.id}&left_at=is.null`, { method: "PATCH", body: JSON.stringify({ left_at: new Date().toISOString() }) });
+    const placed = await admin("/rest/v1/unit_members", { method: "POST", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ unit_id: teamId, profile_id: person.id, member_role: memberRole }) });
+    expect(placed.status).toBe(201);
+  }
+
+  const publisher = await newPage(browser, national.email);
+  await publisher.goto("/coordenacao/atividades");
+  const houseTitle = `Encontro da casa ${stamp}`;
+  await publish(publisher, /^Casa /, houseTitle);
+
+  const lu = await newPage(browser, lead.email);
+  await lu.goto(`/tarefas/equipes/${teamId}`);
+  await lu.getByRole("link", { name: "Atividades dos membros" }).click();
+  const card = lu.getByTestId("member-activities").filter({ hasText: `Duda Fictícia ${stamp}` });
+  await expect(card).toContainText(houseTitle);
+  await expect(card).toContainText("Casa Esparta");
+  await check(lu, "30-atividades-dos-membros");
+
+  const duda = await newPage(browser, member.email);
+  await duda.goto(`/tarefas/equipes/${teamId}`);
+  await expect(duda.getByRole("link", { name: "Atividades dos membros" })).toHaveCount(0);
+  const response = await duda.goto(`/tarefas/equipes/${teamId}/atividades`);
+  expect(response!.status()).toBe(404);
+  await closeActivity(houseTitle);
+});
+
+test("a atividade com medalha concede a medalha na aprovação (#704)", async ({ browser }) => {
+  test.setTimeout(240_000);
+  const stamp = randomBytes(3).toString("hex");
+  const national = await createPerson("medalha.nacional", undefined, `Ivo Fictício ${stamp}`);
+  await makeManager(national.id, "br");
+  const memberName = `Eva Fictícia ${stamp}`;
+  const member = await createPerson("medalha.membro", UNIT_PATH, memberName);
+  // O banco só concede a quem completou o perfil.
+  await admin(`/rest/v1/profiles?id=eq.${member.id}`, { method: "PATCH", body: JSON.stringify({ profile_completed_at: new Date().toISOString() }) });
+  const badgeName = `Presença ${stamp}`;
+  const badge = await admin("/rest/v1/badges", {
+    method: "POST",
+    headers: { Prefer: "return=minimal" },
+    body: JSON.stringify({ scope_unit_id: await unitId("br"), name: badgeName, rule_type: "manual" }),
+  });
+  expect(badge.status).toBe(201);
+  const title = `Participar do encontro ${stamp}`;
+
+  const nat = await newPage(browser, national.email);
+  await nat.goto("/coordenacao/atividades");
+  await nat.getByTestId("create").locator("summary").click(); // B4: recolhido
+  await nat.getByLabel("Medalha ao cumprir (opcional)").selectOption({ label: badgeName });
+  await check(nat, "40-publicar-com-medalha");
+  await publish(nat, /Todas as pessoas do país/, title);
+
+  const eva = await newPage(browser, member.email);
+  await eva.goto("/tarefas");
+  const card = eva.getByTestId("my-activity").filter({ hasText: title });
+  await card.getByRole("button", { name: `Iniciar: ${title}` }).click();
+  await expect(eva.getByRole("status")).toHaveText("Atividade iniciada.");
+  await card.getByRole("button", { name: `Entregar: ${title}` }).click();
+  await expect(eva.getByRole("status")).toHaveText("Entrega enviada. Falta a aprovação.");
+
+  await nat.reload();
+  await nat.getByRole("link", { name: `Abrir: ${title}` }).click();
+  await nat.getByRole("button", { name: `Aprovar: ${memberName}` }).click();
+  await expect(nat.getByRole("status")).toHaveText("Entrega aprovada.");
+
+  const awarded = await (await admin(`/rest/v1/profile_badges?profile_id=eq.${member.id}&select=badge:badges(name)`)).json();
+  expect(awarded).toEqual([{ badge: { name: badgeName } }]);
+  await closeActivity(title);
 });
