@@ -48,7 +48,7 @@ export default async function AccountLayout({ children }: Readonly<{ children: R
           {hasHouse && (
             <AccountNav
               tabs={tabs}
-              labels={{ nav: text.navLabel, tabs: text.navTabs }}
+              labels={{ nav: text.navLabel, tabs: text.navTabs, short: text.navTabsShort }}
               counter={messages ? { tab: "messages", count: unread, one: instance.messages.unreadTabOne, many: instance.messages.unreadTab, url: "/mensagens/pulso?de=contador", arrived: instance.messages.newMessageNotice } : undefined}
             />
           )}

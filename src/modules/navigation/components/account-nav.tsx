@@ -7,11 +7,17 @@ import { readPoll, useVisiblePolling } from "@/modules/ui";
 import { isScopeScreenPath } from "../domain/coordination-screens";
 import { pageTrail } from "../domain/parent-path";
 import { activeTab, type Tab, type TabKey } from "../domain/tabs";
+import { TAB_BADGE_CLASS } from "../domain/tab-style";
 import { SCOPE_PARAM, SCOPED_PATHS, scopeHrefFromParam } from "../domain/scope-param";
 
 type Props = {
   readonly tabs: readonly Tab[];
-  readonly labels: { readonly nav: string; readonly tabs: Readonly<Record<TabKey, string>> };
+  readonly labels: {
+    readonly nav: string;
+    readonly tabs: Readonly<Record<TabKey, string>>;
+    /** Rótulo curto abaixo de 400 px (`navTabsShort`); a Conta, ali, vira só ícone. */
+    readonly short?: Readonly<Partial<Record<TabKey, string>>>;
+  };
   /** Contador de uma aba: o número de agora e o que o leitor de tela ouve depois dele. */
   readonly counter?: {
     readonly tab: TabKey;
@@ -30,8 +36,9 @@ const tabClass = "inline-flex min-h-11 items-center border-b-[3px] px-0.5 pt-2 p
 /**
  * Abas fixas do cabeçalho (#540): sempre à vista, sem menu sanfona nem hambúrguer. A aba atual vai pela cor, pelo
  * traço e por `aria-current`. No celular ficam numa linha só (relatório de UX 2026-12-16, A14: quebrar em duas
- * deixava "Conta" sozinha e o cabeçalho com ~140 px): cinco cabem em 390, com a sobra repartida entre elas (folga
- * mínima nas abas: a fonte no Linux sai ~6% mais larga que no Mac, e com `px-1` a quinta já não cabia); com seis, só a linha rola de lado, com a
+ * deixava "Conta" sozinha e o cabeçalho com ~140 px): cinco cabem em 360 mesmo no pior caso (contador de dois
+ * dígitos e fonte 10% maior; revisão do #709), com folga mínima nas abas, a sobra repartida entre elas e, abaixo de
+ * 400 px, rótulo curto e a Conta só com ícone (`TabLabel`); com seis, só a linha rola de lado, com a
  * faixa dourada na ponta onde há aba escondida (`table-scroll`, com a capa no fundo do cabeçalho) e a aba atual trazida
  * para a vista. Nada passa da borda de baixo do cabeçalho: a folga para o foco é só dos lados (`px-2`, desfeita por
  * `-mx-2`), e no celular o contorno de foco das abas fica para dentro, onde a rolagem não o corta.
@@ -62,12 +69,12 @@ export function AccountNav({ tabs, labels, counter }: Props) {
                 className={`${tabClass} ${isCurrent ? "border-primary text-primary-ink" : "border-transparent text-ink-muted"}`}
                 data-testid={`tab-${tab.key}`}
               >
-                {labels.tabs[tab.key]}
+                <TabLabel label={labels.tabs[tab.key]} short={labels.short?.[tab.key]} icon={tab.key === "account"} />
                 {counter?.tab === tab.key && count > 0 && (
                   <>
                     {/* O nome acessível é o texto visível e mais o que o número é (WCAG 2.5.3). */}
                     {" "}
-                    <span className="ms-1 rounded-full bg-primary px-2 text-sm text-on-primary" data-testid={`tab-${tab.key}-count`}>
+                    <span className={TAB_BADGE_CLASS} data-testid={`tab-${tab.key}-count`}>
                       {count > 99 ? "99+" : count}
                     </span>
                     <span className="sr-only"> {count === 1 ? counter.one : counter.many}</span>
@@ -84,6 +91,28 @@ export function AccountNav({ tabs, labels, counter }: Props) {
         </p>
       )}
     </nav>
+  );
+}
+
+/**
+ * Abaixo de 400 px a linha precisa caber com um contador de dois dígitos e a fonte 10% maior (revisão do #709): ali a
+ * aba mostra o rótulo curto (por `content`, fora do texto) ou só o ícone, e o rótulo inteiro fica para o leitor de tela,
+ * como nome acessível. Acima de 400 px, o rótulo inteiro à vista.
+ */
+function TabLabel({ label, short, icon }: { label: string; short?: string; icon: boolean }) {
+  if (!icon && short === undefined) return label;
+  return (
+    <>
+      {icon ? (
+        <svg aria-hidden="true" viewBox="0 0 24 24" className="size-[1.4em] min-[400px]:hidden" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+          <circle cx="12" cy="8" r="4" />
+          <path d="M4 21a8 8 0 0 1 16 0" />
+        </svg>
+      ) : (
+        <span aria-hidden="true" data-short={short} className="before:content-[attr(data-short)] min-[400px]:hidden" />
+      )}
+      <span className="max-[400px]:sr-only">{label}</span>
+    </>
   );
 }
 
