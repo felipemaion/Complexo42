@@ -413,4 +413,5 @@ test("a atividade com medalha concede a medalha na aprovação (#704)", async ({
 
   const awarded = await (await admin(`/rest/v1/profile_badges?profile_id=eq.${member.id}&select=badge:badges(name)`)).json();
   expect(awarded).toEqual([{ badge: { name: badgeName } }]);
+  await closeActivity(title);
 });
