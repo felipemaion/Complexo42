@@ -4,9 +4,9 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(48);
+select plan(53);
 
-truncate public.badge_images, public.profile_badges, public.badges, public.questionnaire_data_grants, public.role_assignments, public.unit_members, public.contact_requests, public.team_swap_requests, public.house_members,
+truncate public.badge_images, public.profile_badges, public.badges, public.questionnaire_data_grants, public.role_assignments, public.unit_members, public.contact_requests, public.team_swap_requests, public.house_members, public.news_reads, public.news,
   public.mission_template_items, public.mission_template_dependencies, public.mission_template_tasks, public.mission_template_spheres, public.mission_templates, public.team_task_items, public.team_task_dependencies, public.team_tasks, public.team_missions, public.unit_coverage, public.activity_responses, public.activities, public.units;
 
 create function pg_temp.add_unit(p_type text, p_parent text, p_slug text, p_state char(2) default null)
@@ -39,7 +39,9 @@ insert into people values
   ('m1',    '00000000-0000-0000-0000-000000000445'),  -- membro da equipe 1
   ('o1',    '00000000-0000-0000-0000-000000000446'),  -- membro da equipe 2
   ('est2',  '00000000-0000-0000-0000-000000000447'),  -- gestor do estado mg
-  ('lead3', '00000000-0000-0000-0000-000000000448');  -- líder da equipe 3 (mg)
+  ('lead3', '00000000-0000-0000-0000-000000000448'),  -- líder da equipe 3 (mg)
+  ('hc',    '00000000-0000-0000-0000-000000000449'),  -- coordenador de casa na região abc
+  ('hc2',   '00000000-0000-0000-0000-00000000044a');  -- coordenador de casa na região cen (mg)
 insert into auth.users (id, email) select id, name || '.440@exemplo.org' from people;
 create function pg_temp.person(p_name text) returns uuid language sql stable as $$ select id from people where name = p_name $$;
 create function pg_temp.login(p_name text) returns void language sql security definer as $$
@@ -66,6 +68,9 @@ insert into public.role_assignments (profile_id, role, unit_id) values
   (pg_temp.person('reg'), 'manager', pg_temp.unit('abc')),
   (pg_temp.person('mon'), 'monitor', pg_temp.unit('eq1')),
   (pg_temp.person('est2'), 'manager', pg_temp.unit('mg'));
+insert into public.role_assignments (profile_id, role, unit_id, house_key) values
+  (pg_temp.person('hc'), 'house_coordinator', pg_temp.unit('abc'), 'g-' || pg_temp.person('hc')::text),
+  (pg_temp.person('hc2'), 'house_coordinator', pg_temp.unit('cen'), 'g-' || pg_temp.person('hc2')::text);
 
 create temp table ids (name text primary key, id uuid not null);
 grant select, insert on ids to authenticated;
@@ -110,6 +115,8 @@ set local role authenticated;
 select pg_temp.login('est');
 select lives_ok($$ insert into ids select 't1', public.create_mission_template(pg_temp.unit('sp'), 'Mutirão de limpeza', 'Do começo ao fim',
   array['state', 'regional', 'monitor', 'team']) $$, 'o gestor estadual cria um modelo no estado, para as esferas de baixo');
+select lives_ok($$ insert into ids select 't5', public.create_mission_template(pg_temp.unit('sp'), 'Para as casas', null, array['house']) $$,
+  'e um para a coordenação de casa');
 select throws_ok($$ select public.create_mission_template(pg_temp.unit('sp'), 'Outro modelo', null, array['national']) $$,
   '22023', null, 'o estadual não oferece o modelo ao nacional');
 select pg_temp.login('m1');
@@ -171,6 +178,11 @@ select pg_temp.login('mon');
 select is(pg_temp.sees('t3'), 0, 'nem para o monitor abaixo');
 select pg_temp.login('reg');
 select is(pg_temp.sees('t3'), 1, 'só para o dono');
+select pg_temp.login('hc');
+select is(pg_temp.sees('t5'), 1, 'a coordenação de casa abaixo da âncora vê pela esfera house');
+select is(pg_temp.sees('t4'), 0, 'monitor marcado não alcança o coordenador de casa');
+select pg_temp.login('hc2');
+select is(pg_temp.sees('t5'), 0, 'o coordenador de casa de outro estado não vê');
 
 -- ---------------------------------------------------------------------------------------
 -- Usar o modelo
@@ -188,6 +200,10 @@ select is((select assignee_id from pg_temp.mission_task('mis', 'Tarefa a')), pg_
 select is((select assignee_id from pg_temp.mission_task('mis', 'Tarefa b')), null::uuid, 'sem escolha, fica para redistribuir');
 select is(pg_temp.count_in('team_task_dependencies', 'mis'), 2, 'as dependências foram copiadas');
 select is(pg_temp.count_in('team_task_items', 'mis'), 3, 'os subitens também');
+insert into ids select 'mis2', public.create_team_mission_from_template(pg_temp.id('t1'), pg_temp.unit('eq1'), 'Mutirão curto', null,
+  pg_temp.person('lead'), current_date + 1, current_date + 10);
+select is((select array[starts_on, due_on] from pg_temp.mission_task('mis2', 'Tarefa c')), array[current_date + 9, current_date + 10],
+  'o "dia +N" que passa do prazo da missão fica no prazo da missão');
 select throws_ok($$ select public.create_team_mission_from_template(pg_temp.id('t1'), pg_temp.unit('eq1'), 'Com intruso', null,
   pg_temp.person('lead'), current_date, current_date + 20, jsonb_build_array(jsonb_build_object('task', pg_temp.id('a'), 'assignee', pg_temp.person('o1')))) $$,
   '22023', null, 'o responsável precisa ser da equipe');
