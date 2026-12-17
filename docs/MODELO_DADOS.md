@@ -79,6 +79,7 @@ conversations ─< messages ─< message_hidden, message_retained; conversation_
 missions ─< mission_steps
 missions ─< mission_runs (uma equipe assume a missão) ─< step_submissions (entregas)
 team_missions ─< team_tasks ─< team_task_dependencies (ADR 0024), team_task_items (ADR 0025); team_task_events (só INSERT), ADR 0019
+mission_templates ─< mission_template_spheres, mission_template_tasks ─< mission_template_dependencies, mission_template_items (ADR 0025)
 member_map_counts (contagem do dia por unidade e área, sem pessoa; #24)
 step_submissions (approved = "feito") ──> points_ledger (só INSERT)
 audit_log
@@ -991,6 +992,13 @@ Trabalho interno de **uma** equipe; não usa o catálogo nem dá pontos.
 `done_at` e `done_by` null, `created_by` null, `created_at`. No máximo 20 por tarefa. Marcar e desmarcar gravam
 `task_item_done` e `task_item_undone` em `team_task_events` (`related_item_id`). Sem dado pessoal além do título, com o
 aviso de não incluir dados pessoais; na exclusão da conta, `done_by` e `created_by` viram nulo.
+`mission_templates` (ADR 0025): modelo de missão sem pessoa nem data fixa: `title` (3 a 120), `description` null (≤ 1000),
+`anchor_unit_id` (a unidade de onde ele vale para baixo), `owner_id` null, `status` (`active`, `archived`), `created_at`,
+`updated_at`. `mission_template_spheres`: as esferas que podem usá-lo (nenhuma = "Só eu"). `mission_template_tasks`:
+`position`, `title`, `description`, `requires_approval`, `start_offset_days` e `due_offset_days` ("dia +N", 0 a 365);
+`mission_template_dependencies` e `mission_template_items` como nas tarefas. `team_missions.template_id` null guarda de
+onde a missão veio. Lê quem tem papel ativo da âncora para baixo numa esfera marcada, ou o dono enquanto tiver poder na
+âncora; só escrita por função. Na exclusão da conta, o "Só eu" é apagado e o compartilhado fica com `owner_id` nulo.
 `team_task_events`: `id`, `unit_id`, `mission_id`, `task_id` null, `event`, `actor_id` e `subject_id` (uuid soltos),
 `old_due_on`, `new_due_on`, `refusal_reason` null (lista fechada, só em `task_refused`), `related_task_id` null (a outra
 tarefa, só em `task_dependency_added` e `task_dependency_removed`), `created_at`. **Só INSERT**, sem
