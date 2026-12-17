@@ -733,6 +733,8 @@ export const instanceConfigSchema = z.strictObject({
       cohortHint: text,
       cohortAny: text,
       submitButton: text,
+      moreFilters: text,
+      moreFiltersInUse: text,
       queryLabel: text,
       emailAllScopes: text,
       queryHelp: text,

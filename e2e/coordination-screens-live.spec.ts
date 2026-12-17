@@ -296,6 +296,11 @@ test.describe("coordenação por escopo com o Supabase local", () => {
     expect((await page.goto("/coordenacao/pessoas"))?.status()).toBe(200);
     await expect(heading(page)).toHaveText("Buscar pessoas");
     await expect(page.getByLabel("Nome ou e-mail")).toHaveCount(0);
+    // Habilidades e o modo que as combina ficam à vista, fora de "Mais filtros": nada vale escondido (revisão do #714).
+    const more = page.getByTestId("people-more-filters");
+    await expect(page.getByRole("combobox", { name: "Buscar habilidade" })).toBeVisible();
+    await expect(page.getByRole("radio", { name: "Basta ter uma delas" })).toBeVisible();
+    await expect(more.getByRole("radio")).toHaveCount(0);
     await expectAccessible(page, "busca do coordenador de casa");
 
     for (const outside of [`/coordenacao/casa/esparta/${region.id}`, `/coordenacao/casa/atenas/${sp}`, `/coordenacao/casa/esparta/${region.id}/membros`, "/coordenacao/estadual/sp"]) {

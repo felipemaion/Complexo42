@@ -193,6 +193,22 @@ test("com JavaScript: o termo não vai para a URL, a próxima página vai por PO
   const urls: string[] = [];
   page.on("request", (request) => urls.push(request.url()));
   await signIn(page, root.email);
+  // Celular (relatório de UX 2026-12-16, B5): à vista só o nome e o botão; o resto fica em "Mais filtros", que abre
+  // sozinho e diz quantos estão em uso quando a busca já traz algum filtro.
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/coordenacao/pessoas");
+  await expect(page.getByLabel("Nome ou e-mail", { exact: true })).toBeVisible();
+  await expect(page.getByRole("combobox", { name: "Buscar habilidade" })).toBeHidden();
+  await expect(page.getByLabel(/^UF/)).toBeHidden();
+  // O formulário fechado fica curto (com tudo aberto passava de 2.000 px).
+  const form = await page.locator("form").filter({ has: page.getByRole("button", { name: "Buscar pessoas" }) }).boundingBox();
+  expect(form?.height).toBeLessThan(500);
+  await page.getByText("Mais filtros").click();
+  await expect(page.getByRole("combobox", { name: "Buscar habilidade" })).toBeVisible();
+  await page.goto("/coordenacao/pessoas?uf=SP");
+  await expect(page.getByText("Mais filtros (1 em uso)")).toBeVisible();
+  await expect(page.getByLabel(/^UF/)).toHaveValue("SP");
+  await page.setViewportSize({ width: 1280, height: 720 });
   await search(page, mark);
   await expect(page.getByTestId("person-result")).toHaveCount(20);
   await expect(page.getByRole("button", { name: "Buscar pessoas" })).toBeFocused();
@@ -213,6 +229,7 @@ test("com JavaScript: o termo não vai para a URL, a próxima página vai por PO
   expect(urls.join(" ").toLowerCase()).not.toContain(mark.toLowerCase());
   // Sem termo, o mesmo botão leva os filtros (não pessoais) para a URL e limpa o resultado anterior.
   await page.getByLabel("Nome ou e-mail", { exact: true }).fill("");
+  await page.getByText("Mais filtros").click();
   await page.getByLabel(/^UF/).fill("SP");
   await page.getByRole("button", { name: "Buscar pessoas" }).click();
   await expect(page).toHaveURL(/\?uf=SP$/);

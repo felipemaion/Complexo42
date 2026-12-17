@@ -60,3 +60,18 @@ export function searchQueryString(filters: SearchFilters, after?: SearchCursor):
   }
   return params.toString();
 }
+
+/**
+ * Quantos filtros estão em uso, para o resumo de "Mais filtros" (UX B5), que abre sozinho quando há algum. As
+ * habilidades contam uma vez, com o modo que as combina; cada outro filtro conta um.
+ */
+export function activeFilterCount(filters: SearchFilters): number {
+  return [
+    filters.skillIds.length > 0,
+    filters.state !== undefined,
+    filters.municipality !== undefined,
+    filters.unit !== undefined,
+    filters.noTeam === true,
+    filters.cohorts !== undefined,
+  ].filter(Boolean).length;
+}
