@@ -1532,6 +1532,8 @@ test("modelos de missão (fatia 12): a líder usa o modelo; o dia +N vira data e
   await expect(placeGroup).not.toContainText("O prazo desta tarefa passa o prazo da missão.");
   await expectAccessible(lead, "usar modelo, tarefas");
   await lead.getByRole("button", { name: "Criar missão" }).click();
+  // O formulário tem um aviso por tarefa (role status): a mensagem de sucesso só vale já no quadro da missão.
+  await lead.waitForURL(/\/missoes\//);
   await expect(lead.getByRole("status")).toHaveText("Missão criada a partir do modelo. Confira quem faz cada tarefa.");
   await expect(lead.getByRole("heading", { level: 1 })).toContainText(title);
 
