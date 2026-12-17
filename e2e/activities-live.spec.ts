@@ -265,12 +265,17 @@ test("a Nacional publica, o membro entrega e o coordenador da casa aprova", asyn
   expect((await ana.goto("/coordenacao/atividades"))?.status()).toBe(404);
 });
 
-test("o coordenador regional publica para a própria região e aprova (#704)", async ({ browser }) => {
-  test.setTimeout(240_000);
-  const stamp = randomBytes(3).toString("hex");
-  const memberName = `Bia Fictícia ${stamp}`;
-  // Região própria do teste: a atividade regional é aberta a toda a região, e quem está em br.sp.abc (usada
-  // por outros specs, em paralelo) a veria em "Minhas tarefas".
+/** Encerra pelo banco a atividade que o teste publicou: aberta, ela apareceria em "Minhas tarefas" de quem outros specs criam depois. */
+async function closeActivity(title: string): Promise<void> {
+  const res = await admin(`/rest/v1/activities?title=eq.${encodeURIComponent(title)}`, { method: "PATCH", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ status: "closed", closed_at: new Date().toISOString() }) });
+  expect(res.ok).toBe(true);
+}
+
+/**
+ * Região própria do teste: atividade aberta à região ou à casa também aparece em "Minhas tarefas" de quem está em br.sp.abc
+ * (usada por outros specs, em paralelo), e esconderia a frase de vazio deles.
+ */
+async function ownRegion(stamp: string): Promise<string> {
   const [regionType] = (await (await admin("/rest/v1/unit_types?key=eq.region&select=id")).json()) as { id: string }[];
   const created = await admin("/rest/v1/units", {
     method: "POST",
@@ -279,9 +284,17 @@ test("o coordenador regional publica para a própria região e aprova (#704)", a
   });
   expect(created.status).toBe(201);
   const [region] = (await created.json()) as { path: string }[];
-  const regional = await createPerson("regiao", region!.path, `Rui Fictício ${stamp}`);
-  await makeManager(regional.id, region!.path);
-  const member = await createPerson("membro.regiao", region!.path, memberName);
+  return region!.path;
+}
+
+test("o coordenador regional publica para a própria região e aprova (#704)", async ({ browser }) => {
+  test.setTimeout(240_000);
+  const stamp = randomBytes(3).toString("hex");
+  const memberName = `Bia Fictícia ${stamp}`;
+  const regionPath = await ownRegion(stamp);
+  const regional = await createPerson("regiao", regionPath, `Rui Fictício ${stamp}`);
+  await makeManager(regional.id, regionPath);
+  const member = await createPerson("membro.regiao", regionPath, memberName);
   const title = `Visitar o bairro ${stamp}`;
 
   const rui = await newPage(browser, regional.email);
@@ -314,21 +327,22 @@ test("o coordenador regional publica para a própria região e aprova (#704)", a
 test("o coordenador da equipe vê as atividades dos membros e de qual casa vieram (#704)", async ({ browser }) => {
   test.setTimeout(240_000);
   const stamp = randomBytes(3).toString("hex");
-  const lead = await createPerson("equipe.lider", UNIT_PATH, `Lu Fictícia ${stamp}`);
-  const member = await createPerson("equipe.membro", UNIT_PATH, `Duda Fictícia ${stamp}`);
+  const regionPath = await ownRegion(stamp);
+  const lead = await createPerson("equipe.lider", regionPath, `Lu Fictícia ${stamp}`);
+  const member = await createPerson("equipe.membro", regionPath, `Duda Fictícia ${stamp}`);
   const national = await createPerson("equipe.nacional", undefined, `Noa Fictícia ${stamp}`);
   await makeManager(national.id, "br");
   const role = await admin("/rest/v1/role_assignments", {
     method: "POST",
     headers: { Prefer: "return=minimal" },
-    body: JSON.stringify({ profile_id: national.id, role: "house_coordinator", unit_id: await unitId(UNIT_PATH), house_key: "esparta" }),
+    body: JSON.stringify({ profile_id: national.id, role: "house_coordinator", unit_id: await unitId(regionPath), house_key: "esparta" }),
   });
   expect(role.status).toBe(201);
   const types = await (await admin("/rest/v1/unit_types?key=eq.team&select=id")).json();
   const created = await admin("/rest/v1/units", {
     method: "POST",
     headers: { Prefer: "return=representation" },
-    body: JSON.stringify({ type_id: types[0].id, parent_id: await unitId(UNIT_PATH), slug: `eq${stamp}`, name: `Equipe ${stamp}`, path: `${UNIT_PATH}.eq${stamp}` }),
+    body: JSON.stringify({ type_id: types[0].id, parent_id: await unitId(regionPath), slug: `eq${stamp}`, name: `Equipe ${stamp}`, path: `${regionPath}.eq${stamp}` }),
   });
   expect(created.status).toBe(201);
   const teamId = (await created.json())[0].id as string;
@@ -356,4 +370,5 @@ test("o coordenador da equipe vê as atividades dos membros e de qual casa viera
   await expect(duda.getByRole("link", { name: "Atividades dos membros" })).toHaveCount(0);
   const response = await duda.goto(`/tarefas/equipes/${teamId}/atividades`);
   expect(response!.status()).toBe(404);
+  await closeActivity(houseTitle);
 });
