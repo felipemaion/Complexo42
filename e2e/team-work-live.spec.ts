@@ -452,6 +452,13 @@ test("a linha do tempo: a líder vê a recusa e o motivo; o membro só vê que v
   // Controle: o nome decifra e aparece para quem pode ver; sem isto a ausência abaixo não provaria nada.
   await expect(entry(lead, "Tarefa recusada")).toContainText(recusador);
   await expect(entry(lead, "Prazo da tarefa mudou")).toContainText("de 01/03/2027 para 05/03/2027");
+  // B3: criar já distribuindo é uma linha só.
+  await expect(entry(lead, "Tarefa criada e distribuída")).toHaveCount(1);
+  await expect(entry(lead, "Tarefa criada e distribuída")).toContainText("Chamar músicos");
+  await expect(entry(lead, "Tarefa criada e distribuída")).toContainText(`Para ${recusador}`);
+  await expect(entry(lead, "Tarefa criada e distribuída")).not.toContainText("Sobre ");
+  await expect(lead.getByText("Tarefa distribuída", { exact: true })).toHaveCount(0);
+  await expectAccessible(lead, "linha do tempo, líder");
 
   const member = await session(browser, beto);
   await member.goto(`${url}?missao=${missionUuid}`);

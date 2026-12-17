@@ -1529,10 +1529,12 @@ export const instance = parseInstanceConfig({
     timelineAll: "Ver a equipe inteira",
     timelineBy: "Por {name}",
     timelineAbout: "Sobre {name}",
+    timelineTo: "Para {name}",
     timelineDueChange: "Prazo: de {old} para {date}",
     timelineReason: "Motivo: {reason}",
     timelineMission: "Missão: {title}",
     timelineTask: "Tarefa: {title}",
+    timelineCreatedAssigned: "Tarefa criada e distribuída",
     events: {
       mission_created: "Missão criada",
       mission_owner_changed: "Responsável pela missão mudou",
