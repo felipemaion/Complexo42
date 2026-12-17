@@ -6,7 +6,7 @@ import { sessionHouseClient } from "@/modules/houses";
 import { CONTACT_VISIBILITY_PATH } from "@/modules/profiles";
 import { colleagues, dueAfterMission, missionOwners, myActions, ownerName, readTeamWork, teamActions, toRedistribute, type Mission, type Person, type TeamTask, type TeamWork } from "@/modules/team-work";
 import { readManagedTeams } from "@/modules/teams";
-import { missionBoardPath, personPath, taskAnchor, TASKS_PATH, teamTimelinePath } from "@/server/auth/routes";
+import { missionBoardPath, personPath, taskAnchor, TASKS_PATH, teamActivitiesPath, teamTimelinePath } from "@/server/auth/routes";
 import { requireUserClient } from "@/server/auth/session";
 import { decryptField } from "@/server/crypto";
 import { buttonClass, cardClass, noticeClass, PageShell, textLinkClass } from "@/modules/ui";
@@ -322,6 +322,13 @@ export default async function TeamWorkPage({ params, searchParams }: Readonly<{ 
               <a href="#colleagues" className={textLinkClass()}>
                 {text.peopleNav}
               </a>
+            </li>
+          )}
+          {team.canRun && (
+            <li>
+              <Link href={teamActivitiesPath(team.id)} className={textLinkClass()}>
+                {instance.activities.teamLink}
+              </Link>
             </li>
           )}
           <li>
