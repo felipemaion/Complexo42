@@ -10,6 +10,7 @@ const valid = {
   home: { title: "Título", message: "Mensagem" },
   testEnvironment: { label: "Aviso", banner: "Faixa" },
   waitlist: { title: "Espera", message: "Mensagem de espera", signOutButton: "Sair" },
+  blocked: { title: "t", message: "t", deleteLink: "t", signOutButton: "t" },
   auth: {
     title: "t",
     intro: "t",

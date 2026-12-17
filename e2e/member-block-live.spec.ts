@@ -122,9 +122,9 @@ test.describe("bloqueio com o Supabase local", () => {
     await expect(page.getByTestId("member-block-done")).toHaveText(done);
     expect(await accessStatus(person.id)).toBe("blocked");
 
-    // Efeito imediato: a sessão que já estava aberta cai na próxima página.
+    // Efeito imediato: a sessão que já estava aberta cai na tela do bloqueio na próxima página (#703).
     await personPage.goto("/inicio");
-    await expect(personPage).not.toHaveURL(`${baseURL}/inicio`);
+    await expect(personPage).toHaveURL(`${baseURL}/bloqueado`);
 
     // Resposta neutra: e-mail sem conta e o próprio e-mail dão o mesmo texto, sem mudar nada.
     for (const email of [uniqueEmail("ninguem"), manager.email]) {
@@ -140,6 +140,59 @@ test.describe("bloqueio com o Supabase local", () => {
     await page.getByRole("button", { name: "Sim, desbloquear" }).click();
     await expect(page.getByTestId("member-block-done")).toContainText("voltou para a lista de espera");
     expect(await accessStatus(person.id)).toBe("waitlisted");
+  });
+
+  async function allowlistCount(): Promise<number> {
+    const res = await admin("/rest/v1/access_allowlist?select=id", { headers: { Prefer: "count=exact", Range: "0-0" } });
+    return Number(res.headers.get("content-range")?.split("/")[1] ?? "NaN");
+  }
+
+  test("bloqueado só baixa os dados, exclui a conta ou sai; ao excluir, o e-mail sai da lista e a volta é pela espera (#703)", async ({ browser, baseURL }) => {
+    test.setTimeout(180_000);
+    const person = await activeMember("excluir", false);
+    const manager = await activeMember("gestor-excluir", true);
+    const page = await openSession(browser, manager.email);
+    // O e-mail da pessoa entra na lista de autorizados (o app calcula o HMAC com a chave do servidor).
+    await page.goto("/coordenacao/autorizados");
+    await page.getByLabel("E-mail", { exact: true }).fill(person.email);
+    await page.getByRole("button", { name: "Adicionar" }).click();
+    await expect(page.getByTestId("allowlist-add-done")).toHaveText("Adicionado");
+    const listed = await allowlistCount();
+    await page.goto("/coordenacao/bloqueio");
+    await request(page, person.email, BLOCK);
+    await page.getByRole("button", { name: "Sim, bloquear" }).click();
+    await expect(page.getByTestId("member-block-done")).toBeVisible();
+    expect(await accessStatus(person.id)).toBe("blocked");
+
+    // Ao entrar, a pessoa cai na tela do bloqueio, só com os três caminhos; nenhuma outra rota abre.
+    const personPage = await openSession(browser, person.email);
+    await expect(personPage).toHaveURL(`${baseURL}/bloqueado`);
+    await expect(personPage.getByRole("heading", { level: 1 })).toHaveText("Seu acesso está bloqueado");
+    const main = personPage.getByRole("main");
+    await expect(main.getByRole("button")).toHaveText(["Baixar meus dados", "Sair"]);
+    await expect(main.getByRole("link")).toHaveText(["Excluir minha conta"]);
+    for (const path of ["/inicio", "/conta", "/conta/dados", "/casa", "/coordenacao", "/espera"]) {
+      await personPage.goto(path);
+      await expect(personPage, path).toHaveURL(`${baseURL}/bloqueado`);
+    }
+    // Baixar os próprios dados funciona.
+    const download = personPage.waitForEvent("download");
+    await main.getByRole("button", { name: "Baixar meus dados" }).click();
+    expect((await download).suggestedFilename()).toMatch(/\.json$/);
+
+    // Excluir a conta: o e-mail sai da lista de autorizados.
+    await main.getByRole("link", { name: "Excluir minha conta" }).click();
+    await expect(personPage).toHaveURL(`${baseURL}/conta/excluir`);
+    await personPage.getByLabel("Para confirmar, escreva EXCLUIR no campo abaixo").fill("EXCLUIR");
+    await personPage.getByRole("button", { name: "Excluir minha conta para sempre" }).click();
+    await expect(personPage).toHaveURL(`${baseURL}/conta-excluida`);
+    expect(await allowlistCount()).toBe(listed - 1);
+
+    // Volta com o mesmo e-mail: não entra; segue pelo cadastro até a espera.
+    await admin("/auth/v1/admin/users", { method: "POST", body: JSON.stringify({ email: person.email, email_confirm: true }) });
+    const back = await openSession(browser, person.email);
+    await back.goto("/inicio");
+    await expect(back).not.toHaveURL(/\/(inicio|casa|bloqueado)$/);
   });
 
   test("quem não coordena não abre a tela de bloqueio", async ({ browser, baseURL }) => {

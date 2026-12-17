@@ -34,6 +34,8 @@ export const EMAIL_CHANGE_PENDING_PATH = `${CONFIRM_PATH}?aviso=falta-o-outro`;
 export const SIGNOUT_PATH = "/auth/sair";
 /** Tela de quem está na lista de espera (ADR 0008 §1, página da #26). */
 export const WAITLIST_PATH = "/espera";
+/** Tela de quem foi bloqueado (#703): só baixar os dados, excluir a conta e sair. */
+export const BLOCKED_PATH = "/bloqueado";
 /** Despedida depois de excluir a conta (#18): a sessão já acabou quando ela abre. */
 export const ACCOUNT_DELETED_PATH = "/conta-excluida";
 
@@ -135,6 +137,15 @@ export function decideRoute(path: string, search: string, authenticated: boolean
 export function waitlistPageTarget(accessTarget: string | null): string | null {
   if (accessTarget === null) return HOME_PATH;
   return accessTarget === WAITLIST_PATH ? null : accessTarget;
+}
+
+/**
+ * O que /bloqueado faz com quem a abre (#703): a página é só de quem o portão de acesso manda para ela. Liberado vai
+ * para dentro; em espera ou com falha na checagem, segue o destino do portão.
+ */
+export function blockedPageTarget(accessTarget: string | null): string | null {
+  if (accessTarget === null) return HOME_PATH;
+  return accessTarget === BLOCKED_PATH ? null : accessTarget;
 }
 
 /** Respostas de login e as que gravam cookie não podem ficar em cache compartilhado (L3). */

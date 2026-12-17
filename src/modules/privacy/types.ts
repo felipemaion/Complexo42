@@ -6,6 +6,9 @@ import type { AuthClient } from "@/server/auth/client";
  */
 export type PrivacyDbClient = Pick<AuthClient, "rpc">;
 
+/** Para excluir a conta (#703): também o `auth`, para o e-mail verificado da sessão (o HMAC dele sai da lista). */
+export type DeleteAccountClient = Pick<AuthClient, "rpc" | "auth">;
+
 /** Resultado da exportação. O corpo só sai no `ok` e nunca vai para log (R11). */
 export type ExportOwnDataResult =
   | { status: "ok"; body: string; filename: string }

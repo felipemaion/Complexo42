@@ -59,17 +59,18 @@ describe("endSession", () => {
   });
 });
 
-// #130, parte 1: quem está em espera baixa os próprios dados, mas o bloqueado NÃO (a parte dos bloqueados espera decisão do
-// jurídico). `requireHolderClient` dispensa o portão do termo, da casa e da espera, e mantém o do bloqueio.
+// #130: quem está em espera e quem está bloqueado (#703, decisão da #130, opção A) baixam os próprios dados.
+// `requireHolderClient` dispensa o portão do termo, da casa, da espera e do bloqueio; a falha continua encerrando a sessão.
 describe("requireHolderClient", () => {
-  it.each(["active", "waitlisted"])("%s: segue com a sessão", async (status) => {
+  it.each(["active", "waitlisted", "blocked"])("%s: segue com a sessão", async (status) => {
     accessStatus = status;
     expect((await requireHolderClient()).user.id).toBe("u1");
   });
 
-  it("bloqueado: recusa e manda para o logout, como antes", async () => {
+  it("bloqueado: o portão de acesso manda para a tela do bloqueio, não para o logout (#703)", async () => {
     accessStatus = "blocked";
-    await expect(requireHolderClient()).rejects.toThrow("REDIRECT:/auth/sair?motivo=blocked");
+    const { accessRedirect } = await import("./session");
+    expect(await accessRedirect({ from: () => profileQuery } as never, "u1")).toBe("/bloqueado");
   });
 
   it("falha ao ler o status: recusa (falha fechada) e encerra a sessão", async () => {

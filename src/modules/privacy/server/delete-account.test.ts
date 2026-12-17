@@ -4,24 +4,41 @@
 import { describe, expect, it, vi } from "vitest";
 import { createLogger } from "@/server/log";
 import { deleteOwnAccount } from "./delete-account";
-import type { PrivacyDbClient } from "../types";
+import type { DeleteAccountClient } from "../types";
 
 const USER = "0b6f2d4e-3c1a-4f8e-9d2b-7a5c6e1f0a93";
 const EMAIL = "maria@exemplo.org";
+const HMAC = "a".repeat(64);
 
-function setup(error: { code?: string; message?: string } | null = null) {
+function setup(error: { code?: string; message?: string } | null = null, hmac: () => Promise<string | null> = async () => HMAC) {
   const rpc = vi.fn(async () => ({ data: null, error }));
   const lines: string[] = [];
   const log = createLogger(undefined, (line) => lines.push(line));
-  return { client: { rpc } as unknown as PrivacyDbClient, rpc, lines, deps: { log } };
+  return { client: { rpc } as unknown as DeleteAccountClient, rpc, lines, deps: { log, emailHmac: hmac } };
 }
 
 describe("deleteOwnAccount", () => {
-  it("palavra certa: chama delete_own_account sem parâmetro (o banco usa auth.uid())", async () => {
+  it("palavra certa: chama delete_own_account com o HMAC do e-mail da sessão (#703; o banco só o usa se a conta está bloqueada)", async () => {
     const { client, rpc, deps, lines } = setup();
     expect(await deleteOwnAccount(client, { confirmation: "excluir" }, deps)).toEqual({ status: "deleted" });
-    expect(rpc).toHaveBeenCalledExactlyOnceWith("delete_own_account", {});
+    expect(rpc).toHaveBeenCalledExactlyOnceWith("delete_own_account", { p_email_hmac: HMAC });
     expect(lines.map((l) => JSON.parse(l).event)).toEqual(["account_deleted"]);
+  });
+
+  it("sessão sem e-mail: exclui sem o HMAC (não há e-mail para tirar da lista)", async () => {
+    const { client, rpc, deps } = setup(null, async () => null);
+    expect(await deleteOwnAccount(client, { confirmation: "excluir" }, deps)).toEqual({ status: "deleted" });
+    expect(rpc).toHaveBeenCalledExactlyOnceWith("delete_own_account", {});
+  });
+
+  it("o HMAC não pôde ser calculado: não exclui (senão a conta bloqueada sairia e o e-mail ficaria na lista)", async () => {
+    const { client, rpc, deps, lines } = setup(null, async () => {
+      throw new Error(`sem chave para ${EMAIL}`);
+    });
+    expect(await deleteOwnAccount(client, { confirmation: "excluir" }, deps)).toEqual({ status: "failed" });
+    expect(rpc).not.toHaveBeenCalled();
+    expect(JSON.parse(lines[0]!)).toMatchObject({ event: "account_delete_failed", reason: "email_hmac" });
+    expect(lines.join("\n")).not.toContain(EMAIL);
   });
 
   it("palavra errada: não chama o banco", async () => {
@@ -56,5 +73,6 @@ describe("deleteOwnAccount", () => {
     expect(text).not.toContain(USER);
     expect(text).not.toContain(EMAIL);
     expect(text).not.toContain("maria");
+    expect(text).not.toContain(HMAC);
   });
 });

@@ -66,8 +66,12 @@ profiles.access_status: 'pending' | 'active' | 'waitlisted' | 'blocked'
   nível ou acima (o gestor da raiz alcança os papéis de sistema e de casa na raiz), com resposta
   neutra no retorno e limite de tentativas por hora. Desbloquear devolve a pessoa à lista de
   espera; a importação da lista não a libera sozinha (o HMAC dela não fica guardado), só a fila.
-- **Bloqueado que exclui a conta** (2026-12-16, #130; falta no código): o e-mail sai da lista de
-  autorizados e, se a pessoa voltar, cai na espera. Nada dela é guardado.
+- **Bloqueado que exclui a conta (#703, decisão da #130, opção A, 16/12):** a pessoa bloqueada chega a
+  `/bloqueado`, só com "Baixar meus dados", "Excluir minha conta" e "Sair"; nenhuma outra rota abre.
+  Excluir a conta bloqueada tira da lista de autorizados o HMAC do e-mail da sessão, calculado no
+  servidor e aplicado pelo banco só se a conta está bloqueada, na mesma transação da exclusão. Se ela
+  voltar com o mesmo e-mail, cai na espera, e nada dela fica guardado. A exclusão de conta não
+  bloqueada não mexe na lista.
 - **Fora do período de cadastro** (2026-12-16, #612, ADR 0016 item 11; falta no código): sem ciclo
   aberto, quem entra pela primeira vez vai para a espera, mesmo estando na lista; a abertura libera.
 - **Testes obrigatórios:**

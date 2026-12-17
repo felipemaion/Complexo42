@@ -12,7 +12,7 @@ import { consentRedirect } from "./consent";
 import { onFirstLogin } from "./first-login";
 import { houseRedirect } from "./house-gate";
 import { maskEmail } from "./mask";
-import { LOGIN_PATH, SIGNOUT_PATH, WAITLIST_PATH, waitlistPageTarget } from "./routes";
+import { BLOCKED_PATH, blockedPageTarget, LOGIN_PATH, SIGNOUT_PATH, WAITLIST_PATH, waitlistPageTarget } from "./routes";
 import { withDbDigest } from "@/server/db-error";
 
 // Sessão nas páginas, server actions e rotas (#9). O cliente usa a chave anon + o JWT do
@@ -71,8 +71,8 @@ async function readAccessStatus(client: AuthClient, userId: string): Promise<Acc
 
 /**
  * Sessão + portão de acesso (M2), SEM o portão do termo: só a tela do termo (#11) usa esta.
- * `pending`/sem perfil chama o gancho do primeiro login; `waitlisted` vai para a espera;
- * `blocked` e qualquer falha encerram a sessão.
+ * `pending`/sem perfil chama o gancho do primeiro login; `waitlisted` vai para a espera; `blocked` vai para a tela
+ * do bloqueio (#703); qualquer falha encerra a sessão.
  */
 export const requireAccessUser = cache(async (): Promise<CurrentUser> => {
   const session = await getSession();
@@ -91,17 +91,16 @@ export async function requireAccessUserClient(): Promise<{ user: CurrentUser; cl
 }
 
 /**
- * Sessão + portão de acesso, SEM o do termo, o da casa e o da espera: para o titular exercer o direito de acesso aos
- * próprios dados (LGPD art. 18) também em espera (#130, parte 1). Quem está `waitlisted` passa em vez de ir para a
- * espera; quem está `blocked` (ou cuja leitura do status falhou) segue o caminho de sempre: a sessão é encerrada. O
- * acesso dos bloqueados aos próprios dados espera a decisão do jurídico (#130, parte 2). Nunca `service_role`.
+ * Sessão + portão de acesso, SEM o do termo, o da casa, o da espera e o do bloqueio: para o titular exercer o direito
+ * de acesso aos próprios dados (LGPD art. 18) também em espera (#130) e bloqueado (#703, decisão da #130, opção A).
+ * Quem está `waitlisted` ou `blocked` passa; se a leitura do status falhou, a sessão é encerrada. Nunca `service_role`.
  */
 export async function requireHolderClient(): Promise<{ user: CurrentUser; client: AuthClient }> {
   const session = await getSession();
   if (!session) redirect(LOGIN_PATH);
-  // `accessRedirect` manda a espera para /espera: aqui ela passa. Bloqueio e falha continuam saindo pelo logout.
+  // `accessRedirect` manda a espera para /espera e o bloqueio para /bloqueado: aqui os dois passam. A falha sai pelo logout.
   const denied = await accessRedirect(session.client, session.user.id);
-  if (denied && denied !== WAITLIST_PATH) redirect(denied);
+  if (denied && denied !== WAITLIST_PATH && denied !== BLOCKED_PATH) redirect(denied);
   return { user: session.user, client: session.client };
 }
 
@@ -174,8 +173,16 @@ export async function accessRedirect(client: AuthClient, userId: string): Promis
     return `${SIGNOUT_PATH}?motivo=failed`;
   }
   if (decision === "waitlist") return WAITLIST_PATH;
-  if (decision === "blocked") return `${SIGNOUT_PATH}?motivo=blocked`;
+  // Bloqueado (#703, decisão da #130, opção A): a tela dele só tem baixar os dados, excluir a conta e sair.
+  if (decision === "blocked") return BLOCKED_PATH;
   return null;
+}
+
+/** Para onde /bloqueado manda quem a abre (#703), ou null para ficar: a página é só de quem está bloqueado. */
+export async function blockedPageRedirect(): Promise<string | null> {
+  const session = await getSession();
+  if (!session) return LOGIN_PATH;
+  return blockedPageTarget(await accessRedirect(session.client, session.user.id));
 }
 
 /**
