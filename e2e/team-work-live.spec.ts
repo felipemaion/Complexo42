@@ -1438,7 +1438,7 @@ test("modelos de missão (ADR 0025): a gestão estadual monta e compartilha; a l
   const available = lead.getByRole("region", { name: "Disponíveis para mim" });
   await expect(available.getByTestId("template").filter({ hasText: title })).toBeVisible();
   await expectAccessible(lead, "lista de modelos");
-  await available.getByRole("link", { name: title }).click();
+  await available.getByRole("link", { name: title, exact: true }).click();
   await expect(lead.getByRole("heading", { level: 1 })).toHaveText(title);
   await expect(lead.getByText("Só quem criou o modelo pode mudá-lo", { exact: false })).toBeVisible();
   await expect(lead.getByTestId("template-data")).toHaveCount(0);
@@ -1506,7 +1506,7 @@ test("modelos de missão (fatia 12): a líder usa o modelo; o dia +N vira data e
   await lead.goto("/tarefas/modelos");
   await lead.getByRole("link", { name: `Usar este modelo: ${title}` }).click();
   await expect(lead.getByRole("heading", { level: 1 })).toHaveText("Nova missão a partir do modelo");
-  await lead.getByLabel("Equipe").selectOption({ label: teamName });
+  await lead.getByRole("combobox", { name: "Equipe" }).selectOption({ label: teamName });
   await lead.getByLabel("Começo da missão").fill("2030-03-01");
   await lead.getByLabel("Prazo da missão").fill("2030-03-10");
   await expectAccessible(lead, "usar modelo, equipe e período");

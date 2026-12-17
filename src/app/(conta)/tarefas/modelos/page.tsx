@@ -35,9 +35,8 @@ function TemplateCard({ template }: Readonly<{ template: TemplateSummary }>) {
         <span className="sr-only">{whoCanUse(template.spheres)}</span>
       </p>
       {!template.archived && (
-        <Link href={templateUsePath(template.id)} className={`${buttonClass("secondary", "md")} mt-2 w-fit`}>
+        <Link href={templateUsePath(template.id)} className={`${buttonClass("secondary", "md")} mt-2 w-fit`} aria-label={`${t.use}: ${template.title}`}>
           {t.use}
-          <span className="sr-only">: {template.title}</span>
         </Link>
       )}
     </li>
