@@ -118,7 +118,8 @@ async function rpcAs(person: Person, name: string, args: Record<string, unknown>
 }
 
 async function session(browser: Browser, person: Person): Promise<Page> {
-  // O contexto criado à mão não herda o `use` do projeto: o idioma vem aqui, como o de quem usa (datas dd/mm/aaaa).
+  // O contexto criado à mão não herda o `use` do projeto: o idioma (pt-BR) vem aqui. O marcador do campo de data vazio
+  // segue o sistema do navegador de teste, não a página; por isso a tela diz "Datas no formato dia/mês/ano."
   const page = await (await browser.newContext({ locale: "pt-BR" })).newPage();
   await signIn(page, person.email);
   return page;
