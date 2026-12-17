@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { dueAfterMission, myActions, teamDigest, toRedistribute, type TeamDigest } from "./my-tasks";
+import { dueAfterMission, isOverdue, myActions, teamDigest, todayBr, toRedistribute, type TeamDigest } from "./my-tasks";
 
 const task = (over: Partial<Parameters<typeof myActions>[0] & { teamId: string }> = {}) => ({
   id: "t", status: "todo" as const, assigneeId: "eu", assignedBy: "lider", dueOn: "2026-12-10", teamId: "e1", ...over,
@@ -50,4 +50,11 @@ describe("teamDigest", () => {
   it("mostra as três mais próximas pelo prazo", () => expect(praca.next.map((t) => t.id)).toEqual(["a", "b", "c"]));
   it("equipe sem tarefa aberta continua na lista, com zero", () => expect(sarau).toEqual({ id: "e2", name: "Sarau", openCount: 0, next: [] }));
   it("tarefa de equipe que não é da pessoa fica de fora", () => expect(teamDigest([], tasks)).toEqual([]));
+});
+
+describe("isOverdue (A1)", () => {
+  it.each([null, "todo", "doing"])("aberta (%s) e com prazo passado: atrasada", (status) => expect(isOverdue("2026-12-10", status, "2026-12-16")).toBe(true));
+  it("no dia do prazo ainda não atrasou", () => expect(isOverdue("2026-12-16", "todo", "2026-12-16")).toBe(false));
+  it.each(["delivered", "approved", "cancelled", "refused"])("%s não atrasa", (status) => expect(isOverdue("2026-12-10", status, "2026-12-16")).toBe(false));
+  it("o dia é o de Brasília", () => expect(todayBr(new Date("2026-12-17T01:00:00Z"))).toBe("2026-12-16"));
 });

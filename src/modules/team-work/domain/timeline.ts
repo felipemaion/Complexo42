@@ -20,10 +20,27 @@ export function parseTimelineQuery(query: { missao?: unknown; antes?: unknown })
   return { missionId: mission.success ? mission.data : null, before: before.success ? Number(before.data) : null };
 }
 
-/** A leitura pede um item a mais: se veio, há página mais antiga, a partir do último mostrado. */
-export function timelinePage<T extends { id: number }>(rows: readonly T[], size: number): { items: T[]; next: number | null } {
-  const items = rows.slice(0, size);
-  return { items, next: rows.length > size ? (items.at(-1)?.id ?? null) : null };
+type Row = { id: number; event: string; taskId: string | null; at: string };
+
+/** Criar já distribuindo grava dois eventos, da mesma tarefa e no mesmo instante (mesma transação). */
+const isCreationPair = (assigned?: Row, created?: Row) =>
+  assigned?.event === "task_assigned" && created?.event === "task_created" && assigned.taskId === created.taskId && assigned.at === created.at;
+
+/**
+ * A leitura pede dois itens a mais: um para saber se há página mais antiga e outro porque o par criada+distribuída na
+ * divisa fica inteiro na mesma página.
+ */
+export function timelinePage<T extends Row>(rows: readonly T[], size: number): { items: T[]; next: number | null } {
+  const items = rows.slice(0, isCreationPair(rows[size - 1], rows[size]) ? size + 1 : size);
+  return { items, next: rows.length > items.length ? (items.at(-1)?.id ?? null) : null };
+}
+
+/** O par vira uma linha só (B3): a de criada, marcada como já distribuída. */
+export function mergeCreation<T extends Row>(rows: readonly T[]): (T & { assigned?: boolean })[] {
+  return rows.flatMap((row, i) => {
+    if (isCreationPair(row, rows[i + 1])) return [];
+    return [isCreationPair(rows[i - 1], row) ? { ...row, assigned: true } : row];
+  });
 }
 
 export function whenBr(iso: string): string {

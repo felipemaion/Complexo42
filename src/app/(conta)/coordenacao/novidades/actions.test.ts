@@ -68,13 +68,13 @@ describe("publishNewsAction", () => {
   });
 
   it("formulário inválido volta com erro, sem chamar o banco", async () => {
-    await expect(publishNewsAction(form({ ...valid, link: "http://exemplo.org" }))).rejects.toThrow("REDIRECT:/coordenacao/novidades?erro=invalid");
+    await expect(publishNewsAction(form({ ...valid, link: "http://exemplo.org" }))).rejects.toThrow("REDIRECT:/coordenacao/novidades?erro=invalid&de=criar");
     expect(publishNews).not.toHaveBeenCalled();
   });
 
   it("recusa do banco volta com o motivo curto", async () => {
     publishNews.mockResolvedValueOnce({ ok: false, error: "forbidden" });
-    await expect(publishNewsAction(form(valid))).rejects.toThrow("REDIRECT:/coordenacao/novidades?erro=forbidden");
+    await expect(publishNewsAction(form(valid))).rejects.toThrow("REDIRECT:/coordenacao/novidades?erro=forbidden&de=criar");
   });
 });
 
@@ -89,6 +89,6 @@ describe("archiveNewsAction", () => {
     await expect(archiveNewsAction(form({ id: UNIT }))).rejects.toThrow("REDIRECT:/coordenacao/novidades?ok=arquivada");
     expect(archiveNews).toHaveBeenCalledWith(houseClient, { id: UNIT });
     archiveNews.mockResolvedValueOnce({ ok: false, error: "forbidden" });
-    await expect(archiveNewsAction(form({ id: UNIT }))).rejects.toThrow("REDIRECT:/coordenacao/novidades?erro=forbidden");
+    await expect(archiveNewsAction(form({ id: UNIT }))).rejects.toThrow(/REDIRECT:\/coordenacao\/novidades\?erro=forbidden$/);
   });
 });

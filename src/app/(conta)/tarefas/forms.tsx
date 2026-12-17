@@ -1,6 +1,6 @@
 // Peças das telas de tarefas (#431): botões e formulários que chamam `workAction`. Sem JavaScript no navegador.
 import { instance } from "@config/instance";
-import { refusalReasons, workErrors, type MyAction } from "@/modules/team-work";
+import { isOverdue, refusalReasons, workErrors, type MyAction } from "@/modules/team-work";
 import { buttonClass, fieldClass, noticeClass, SubmitButton } from "@/modules/ui";
 import { workAction } from "./actions";
 
@@ -92,4 +92,10 @@ export function Outcome({ ok, error }: Readonly<{ ok?: string; error?: string }>
       )}
     </>
   );
+}
+
+/** A marca de vencida (A1): em texto, além da cor. */
+export function OverdueMark({ dueOn, status }: Readonly<{ dueOn: string; status: string | null }>) {
+  if (!isOverdue(dueOn, status)) return null;
+  return <span className="self-start rounded-control border-2 border-danger bg-danger-soft px-2 text-base font-semibold text-ink">{instance.teamWork.overdue}</span>;
 }

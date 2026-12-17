@@ -81,6 +81,7 @@ test("a gestora da raiz publica numa equipe onde não é membro, vê na lista e 
   const rootPage = await rootContext.newPage();
   await signIn(rootPage, root.email);
   await rootPage.goto("/coordenacao/novidades");
+  await rootPage.getByTestId("create").locator("summary").click(); // B4: recolhido
   await rootPage.getByLabel("Para quem").selectOption(team);
   await rootPage.getByLabel(/^Título/).fill(title);
   await rootPage.getByLabel(/^Texto/).fill("Sábado, às 10h.");
@@ -138,6 +139,7 @@ test("o líder de casa publica só para a casa; quem é da casa vê na área ún
   const date = leaderPage.getByLabel(/^Vale até/);
   await expect(date).toHaveAttribute("max", /^\d{4}-\d{2}-\d{2}$/);
   await expect(date).not.toHaveValue("");
+  await leaderPage.getByTestId("create").locator("summary").click(); // B4: recolhido
   await leaderPage.getByLabel("Para quem").selectOption(`${unit}|esparta`);
   await leaderPage.getByLabel(/^Título/).fill(title);
   await leaderPage.getByLabel(/^Texto/).fill("Quinta, às 19h, na sede.");

@@ -6,6 +6,7 @@ cd "$(dirname "$0")/.."
 imagem=$(grep -oE 'image: kong:[^[:space:]]+' deploy/docker-compose.supabase.yml | head -n1 | cut -d' ' -f2)
 # O digest do compose e da imagem ARM64 (servidor); o runner do CI e amd64. Mesma versao, sem digest.
 imagem=${imagem%%@*}
+imagem=public.ecr.aws/docker/library/$imagem   # mesma tag, fora do Docker Hub
 # E a MESMA lista restrita do compose, nao o padrao do Kong. Sem isto o teste
 # roda com `bundled` (dezenas de plugins) e um plugin ausente da lista de
 # producao passa despercebido -- foi exatamente o que deixou o #247 derrubar o

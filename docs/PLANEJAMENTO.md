@@ -1,6 +1,6 @@
 # Planejamento do POC
 
-> Versão 0.3 (2026-12-12). Itens marcados **[?]**
+> Versão 0.4 (2026-12-16). Itens marcados **[?]**
 > dependem de resposta em `PERGUNTAS_STAKEHOLDER.md`.
 
 ## 0. Contexto
@@ -47,7 +47,7 @@ executa com **medalhas virtuais**. Tudo isso com o mínimo de dados pessoais e c
 
 ## 2. Objetivos do piloto (proposta)
 
-| Objetivo | Métrica sugerida [?] |
+| Objetivo | Métrica |
 |---|---|
 | Cadastrar os alunos da região do piloto | ≥ 60% dos alunos ativos cadastrados em 30 dias |
 | Formar incubadoras | ≥ 5 equipes formadas pela plataforma |
@@ -78,7 +78,7 @@ executa com **medalhas virtuais**. Tudo isso com o mínimo de dados pessoais e c
    histórico. O papel vem da casa: Esparta coordena, Atenas é porta-voz, Alexandria pesquisa e
    Siracusa media. Equipe sem coordenador ou sem porta-voz é permitida, com alerta para a
    coordenação (#608). Na janela do ciclo, o membro **pede** a troca de equipe; a coordenação
-   aprova, recusa ou move para onde quiser, com ou sem pedido (#607).
+   (só a gestão) aprova, recusa ou move para onde quiser, com ou sem pedido (#607).
 5. **Missões** (ADR 0006): catálogo de missões com etapas e pontos (ex.: escrever um projeto
    de lei = 10, protocolar = +30); a equipe assume a missão, envia as entregas, o monitor
    valida, e os pontos vão para um livro-razão imutável. As equipes também podem **propor**
@@ -92,11 +92,12 @@ executa com **medalhas virtuais**. Tudo isso com o mínimo de dados pessoais e c
    revogáveis.
 8. **Ciclos da incubadora** (#607): a coordenação nacional abre, fecha e reabre à mão. Calendário
    opcional, com datas editáveis. O cadastro abre 1 mês antes do ciclo; a troca de casa e de
-   equipe vale de 1 semana antes a 1 semana depois do início. Fechar um ciclo não encerra equipe.
+   equipe vale de 1 semana antes a 1 semana depois do início. Fechar um ciclo não encerra equipe. Fora do período
+   de cadastro (sem ciclo aberto), quem entra pela primeira vez vai para a espera (#612).
 9. **Portfólio por links** (ADR 0007 §5): até 3 itens, com prévia, sem guardar arquivos.
 10. **Avaliação reservada** (ADR 0007 §4, ADR 0008 §3, #72): da equipe e da casa. A **nota oculta**
     é dada pelo líder de casa e vista pela coordenação estadual e pela nacional, com auditoria; se
-    quem avaliou continua vendo é configurável (padrão: não). Desligada até o parecer jurídico.
+    quem avaliou vê a nota que deu (configurável, ligado). Desligada até o parecer jurídico.
 11. **Clãs** (decidido em 2026-11-28; ADR a escrever, #306): equipe maior, criada por um
     coordenador, de pessoas com feitos parecidos em cidades diferentes; tamanho inicial 14
     (configurável); o que a pessoa libera ao clã é por consentimento.
@@ -105,10 +106,10 @@ executa com **medalhas virtuais**. Tudo isso com o mínimo de dados pessoais e c
 13. **Núcleos** (ADR 0013, aceito, marco futuro; a **corte** é outro conceito, separado, que vem mais
     adiante, e o modelo será revisto com a coordenação): árvore de núcleos e subnúcleos fora do
     território, com cargos internos, entrada por pedido aprovado, reuniões com pauta, presença
-    que conta pontos e missões assumidas pelo núcleo. Pendem só as perguntas 91 a 93, com padrão conservador.
-14. **Atividades** (ADR 0019, #527): a coordenação estadual define as comuns às casas do estado,
-    o líder de casa acrescenta as da sua casa e a nacional manda para todos, com destaque. O
-    coordenador da equipe vê as de todos os membros.
+    que conta pontos e missões assumidas pelo núcleo. O gestor da raiz cria os núcleos de topo; pedir subnúcleo não exige ser membro do pai; núcleos não entram em placar.
+14. **Atividades** (ADR 0021, #527): a nacional, o estado, o coordenador regional e o líder de casa
+    publicam, cada um no seu alcance; a da nacional tem destaque e pode haver medalha automática. O
+    coordenador da equipe vê as de todos os membros, com a casa de origem.
 15. **Reportar problema** (#604): botão nas telas logadas; só o admin técnico lê os relatos.
 
 ### Bloqueado, aguardando a coordenação
@@ -238,7 +239,7 @@ auto-hospedada sem custo de licença (ADR 0009), e o Supabase permite rodar tudo
 | Voluntários abandonam o projeto | Alta | Médio | Issues pequenas e autocontidas; documentação forte; dois mantenedores |
 | Escopo cresce ("vira um Trello completo") | Alta | Médio | Lista "fora do POC" explícita; toda mudança de escopo passa pelo stakeholder |
 | Cadastros falsos ou spam | Média | Baixo | Lista de autorizados (#26): só entra quem a coordenação autorizou |
-| Dados de menores | Média | Alto | Bloquear menores de 18 no piloto [?] |
+| Dados de menores | Média | Alto | Só maiores de 18 no piloto |
 
 ## 9. Equipe e cadência (sugestão)
 

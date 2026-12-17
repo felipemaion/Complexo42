@@ -157,9 +157,11 @@
      sozinho na rolagem e no redimensionamento: sem JavaScript, sem mudar o layout e sem animação. */
   .table-scroll {
     --edge: color-mix(in srgb, var(--c-primary) 40%, transparent);
+    /* A capa tem a cor do fundo de quem contém a rolagem (a superfície, salvo quem disser outra). */
+    --cover: var(--c-surface);
     background-image:
-      linear-gradient(to right, var(--c-surface) 50%, transparent),
-      linear-gradient(to left, var(--c-surface) 50%, transparent),
+      linear-gradient(to right, var(--cover) 50%, transparent),
+      linear-gradient(to left, var(--cover) 50%, transparent),
       linear-gradient(to right, var(--c-primary) 0 3px, var(--edge) 3px, transparent),
       linear-gradient(to left, var(--c-primary) 0 3px, var(--edge) 3px, transparent);
     background-position: left, right, left, right;

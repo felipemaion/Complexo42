@@ -30,6 +30,7 @@ const valid = {
     connectedAs: "t",
     navLabel: "t",
     navTabs: { home: "t", tasks: "t", messages: "t", house: "t", coordination: "t", account: "t" },
+    navTabsShort: {},
     navTrail: "t",
     confirmTitle: "t",
     confirmMessage: "t",
@@ -171,6 +172,8 @@ const valid = {
   houseSelection: {
     title: "t",
     activitiesTitle: "t",
+    housesTitle: "t",
+    orByHouse: "t",
     consentTitle: "t",
     consentAccept: "t",
     consentDecline: "t",
@@ -266,6 +269,7 @@ const valid = {
       menuLink: "t", title: "t", intro: "t", unitLabel: "t", unitGroup: "t", houseGroup: "t", houseOption: "t", titleLabel: "t",
       bodyLabel: "t", linkLabel: "t", expiresLabel: "t", expiryNotice: "t", expiryLegacy: "t",
       publishButton: "t", published: "t", listTitle: "t", houseLabel: "t", expiresOn: "t", empty: "t", more: "t", unitsEmpty: "t", archiveButton: "t", archived: "t",
+      createToggle: "Criar novidade",
       errors: { invalid: "t", forbidden: "t", failed: "t" }, backLink: "t",
     },
   },
@@ -334,6 +338,7 @@ const valid = {
     statuses: { open: "Aberta", closed: "Encerrada", cancelled: "Cancelada" },
     closedHint: "Esta atividade foi encerrada. Sua entrega continua valendo.",
     publishTitle: "Nova atividade",
+    createToggle: "Criar atividade",
     targetLabel: "Para quem",
     targetNational: "Todas as pessoas do país",
     targetState: "Todas as pessoas de {unit}",
@@ -446,6 +451,7 @@ const valid = {
     reasonLabel: "Motivo",
     refuse: "Recusar tarefa",
     dueOn: "Prazo: {date}",
+    overdue: "Atrasada",
     owner: "Responsável: {name}",
     noOne: "Sem responsável",
     unnamed: "Nome indisponível",
@@ -470,10 +476,12 @@ const valid = {
     timelineAll: "Ver a equipe inteira",
     timelineBy: "Por {name}",
     timelineAbout: "Sobre {name}",
+    timelineTo: "Para {name}",
     timelineDueChange: "Prazo: de {old} para {date}",
     timelineReason: "Motivo: {reason}",
     timelineMission: "Missão: {title}",
     timelineTask: "Tarefa: {title}",
+    timelineCreatedAssigned: "Tarefa criada e distribuída",
     events: {
       mission_created: "Missão criada",
       mission_owner_changed: "Responsável pela missão mudou",
@@ -840,6 +848,13 @@ describe("parseInstanceConfig", () => {
   it("config/instance.ts é válida e tem rótulo para todo papel genérico", () => {
     for (const key of roleKeys) expect(instance.roleLabels[key]).toMatch(/\S/);
     expect(instance.houses.length).toBeGreaterThan(0);
+  });
+
+  it("rótulo curto de aba (#709) está contido no rótulo inteiro, que é o nome acessível (WCAG 2.5.3)", () => {
+    const { navTabs, navTabsShort } = instance.auth;
+    for (const [key, short] of Object.entries(navTabsShort)) {
+      expect(navTabs[key as keyof typeof navTabs].toLocaleLowerCase("pt-BR")).toContain(short!.toLocaleLowerCase("pt-BR"));
+    }
   });
 
   it("falha citando os campos inválidos, sem expor os valores", () => {

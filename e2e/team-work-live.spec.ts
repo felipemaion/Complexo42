@@ -2,6 +2,7 @@ import { createCipheriv, randomBytes } from "node:crypto";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Browser, type Page } from "@playwright/test";
 import { giveHouse } from "./give-house";
+import { dateBr, day } from "./relative-date";
 import { uniqueEmail } from "./unique-email";
 
 // "Minhas tarefas" e delegação (#431, ADR 0019), contra um Supabase local: a líder cria a missão e distribui; o membro
@@ -159,12 +160,12 @@ test("a líder distribui, o membro entrega, a líder aprova; a recusa volta para
   // Envio recusado (título curto depois de aparado): o formulário volta aberto, com o aviso.
   await create.getByLabel("Responsável pela missão").selectOption(ana.id);
   await create.getByLabel(/^Título/).fill("  a  ");
-  await create.getByLabel("Prazo", { exact: true }).fill("2027-01-10");
+  await create.getByLabel("Prazo", { exact: true }).fill(day(35));
   await create.getByRole("button", { name: "Salvar missão" }).click();
   await expect(lead.getByText("Não deu para fazer: confira o título")).toBeVisible();
   await expect(create.getByLabel(/^Título/)).toBeVisible();
   await create.getByLabel(/^Título/).fill("Mutirão da praça");
-  await create.getByLabel("Prazo", { exact: true }).fill("2027-01-10");
+  await create.getByLabel("Prazo", { exact: true }).fill(day(35));
   await create.getByLabel("Responsável pela missão").selectOption(ana.id);
   await create.getByRole("button", { name: "Salvar missão" }).click();
   await expect(lead.getByText("Missão criada.")).toBeVisible();
@@ -180,9 +181,9 @@ test("a líder distribui, o membro entrega, a líder aprova; a recusa volta para
   await expect(toggle).not.toHaveClass(/bg-primary/);
   await expect(first.getByRole("button", { name: "Criar tarefa" })).toHaveClass(/bg-primary/);
   await expectAccessible(lead, "primeira tarefa aberta");
-  await newTask(lead, "Mutirão da praça", "Levar os sacos", "2027-01-20", beto.id);
+  await newTask(lead, "Mutirão da praça", "Levar os sacos", day(45), beto.id);
   await expect(task(lead, "Levar os sacos")).toContainText("passa o prazo da missão");
-  await newTask(lead, "Mutirão da praça", "Avisar a vizinhança", "2027-01-05", caio.id);
+  await newTask(lead, "Mutirão da praça", "Avisar a vizinhança", day(30), caio.id);
 
   // O membro: vê em "Minhas tarefas", inicia e entrega; cria tarefa só para si e não conduz a missão.
   const member = await session(browser, beto);
@@ -199,9 +200,9 @@ test("a líder distribui, o membro entrega, a líder aprova; a recusa volta para
   await expect(member.getByTestId("edit-mission")).toHaveCount(0);
   await expect(member.getByRole("button", { name: /^Aprovar/ })).toHaveCount(0);
   await expect(member.getByTestId("adjust-task")).toHaveCount(0);
-  await newTask(member, "Mutirão da praça", "Minha anotação", "2027-01-08");
+  await newTask(member, "Mutirão da praça", "Minha anotação", day(33));
   await expect(task(member, "Minha anotação").getByTestId("adjust-task")).toHaveCount(1);
-  const forOther = await rpcAs(beto, "create_team_task", { p_mission: await missionId(teamId), p_title: "Para outro", p_description: null, p_assignee: caio.id, p_due: "2027-01-08" });
+  const forOther = await rpcAs(beto, "create_team_task", { p_mission: await missionId(teamId), p_title: "Para outro", p_description: null, p_assignee: caio.id, p_due: day(33) });
   expect(forOther.status).toBe(403);
 
   // A líder aprova a entregue.
@@ -244,7 +245,7 @@ test("a líder distribui, o membro entrega, a líder aprova; a recusa volta para
   expect((await outsider.goto(teamUrl))?.status()).toBe(404);
   await outsider.goto("/tarefas");
   await expect(outsider.getByText("Você não tem tarefas agora.")).toBeVisible();
-  const denied = await rpcAs(fora, "create_team_mission", { p_team: teamId, p_title: "Intrusa", p_description: null, p_owner: fora.id, p_due: "2027-01-10" });
+  const denied = await rpcAs(fora, "create_team_mission", { p_team: teamId, p_title: "Intrusa", p_description: null, p_owner: fora.id, p_due: day(35) });
   expect(denied.status).toBe(403);
 
   // Resolvidas as abertas, a líder conclui: quem teve tarefa aprovada ganha a medalha automática (#434), visível a
@@ -269,7 +270,7 @@ test("a líder distribui, o membro entrega, a líder aprova; a recusa volta para
   // A coordenação, sem ser membro, conduz a equipe.
   const manager = await session(browser, root);
   await manager.goto(`/coordenacao/equipes/${teamId}`);
-  await manager.getByRole("link", { name: "Missões e tarefas" }).click();
+  await manager.getByRole("link", { name: "Missões e tarefas", exact: true }).click();
   await expect(manager.getByTestId("new-mission")).toBeVisible();
 });
 
@@ -298,15 +299,32 @@ test("colegas: o membro vê os colegas e só o contato liberado para a equipe; m
   expect((await rpcAs(beto, "set_contact_visibility", { p_kind: "email", p_scope: "team" })).ok).toBe(true);
   expect((await rpcAs(fora, "set_contact_visibility", { p_kind: "email", p_scope: "team" })).ok).toBe(true);
   const teamUrl = `/tarefas/equipes/${teamId}`;
+  // A1: uma tarefa do Caio com o prazo já vencido (o banco aceita prazo no passado só por fora da tela).
+  const made = await rpcAs(ana, "create_team_mission", { p_team: teamId, p_title: "Feira do bairro", p_description: null, p_owner: ana.id, p_due: day(85) });
+  expect(made.ok).toBe(true);
+  const task = (await (await rpcAs(ana, "create_team_task", { p_mission: (await made.json()) as string, p_title: "Levar as mesas", p_description: null, p_assignee: caio.id, p_due: day(57) })).json()) as string;
+  expect((await admin(`/rest/v1/team_tasks?id=eq.${task}`, { method: "PATCH", body: JSON.stringify({ due_on: "2026-01-10" }) })).ok).toBe(true);
 
   const member = await session(browser, caio);
   await member.goto(teamUrl);
   const list = member.getByTestId("colleagues");
   await expect(list.getByTestId("colleague")).toHaveText([/Ana Líder · líder/, /Beto Colega/]);
   await expect(list).not.toContainText("Caio Membro");
+  // A12: o link do perfil fica na mesma linha do nome.
+  const row = list.getByTestId("colleague").filter({ hasText: "Beto Colega" });
+  const nameBox = (await row.getByText("Beto Colega", { exact: true }).boundingBox())!;
+  const linkBox = (await row.getByRole("link").boundingBox())!;
+  expect(linkBox.x).toBeGreaterThan(nameBox.x + nameBox.width);
+  expect(Math.abs(linkBox.y + linkBox.height / 2 - (nameBox.y + nameBox.height / 2))).toBeLessThan(8);
   // A tela da equipe não carrega contato nenhum: só o link.
   expect(await member.content()).not.toContain(beto.email);
   await expectAccessible(member, "colegas da equipe");
+  for (const url of [teamUrl, "/tarefas", "/inicio"]) {
+    await member.goto(url);
+    await expect(member.getByText("Atrasada", { exact: true })).toBeVisible();
+    await expectAccessible(member, `atrasada em ${url}`);
+  }
+  await member.goto(teamUrl);
 
   await list.getByRole("link", { name: "Ver perfil e contato: Beto Colega" }).click();
   await expect(member).toHaveURL(new RegExp(`/pessoas/${beto.id}$`));
@@ -343,9 +361,9 @@ test("o quadro: cada um move só o que pode, pelo teclado; \"só as minhas\"; fo
   const teamId = (await (await rpcAs(root, "create_team", { p_parent: await unitId(PARENT_PATH), p_name: `Equipe do quadro ${Date.now()}` })).json()) as string;
   expect((await rpcAs(root, "add_team_members", { p_team: teamId, p_profiles: [ana.id, beto.id] })).ok).toBe(true);
   expect((await rpcAs(root, "set_team_lead", { p_team: teamId, p_profile: ana.id })).ok).toBe(true);
-  const missionUuid = (await (await rpcAs(ana, "create_team_mission", { p_team: teamId, p_title: "Feira do bairro", p_description: null, p_owner: ana.id, p_due: "2027-02-10" })).json()) as string;
+  const missionUuid = (await (await rpcAs(ana, "create_team_mission", { p_team: teamId, p_title: "Feira do bairro", p_description: null, p_owner: ana.id, p_due: day(66) })).json()) as string;
   const make = async (title: string, assignee: string) => {
-    const res = await rpcAs(ana, "create_team_task", { p_mission: missionUuid, p_title: title, p_description: null, p_assignee: assignee, p_due: "2027-02-01" });
+    const res = await rpcAs(ana, "create_team_task", { p_mission: missionUuid, p_title: title, p_description: null, p_assignee: assignee, p_due: day(57) });
     expect(res.ok).toBe(true);
     return (await res.json()) as string;
   };
@@ -422,9 +440,9 @@ test("a linha do tempo: a líder vê a recusa e o motivo; o membro só vê que v
   const teamId = (await (await rpcAs(root, "create_team", { p_parent: await unitId(PARENT_PATH), p_name: `Equipe do tempo ${Date.now()}` })).json()) as string;
   expect((await rpcAs(root, "add_team_members", { p_team: teamId, p_profiles: [ana.id, beto.id, caio.id] })).ok).toBe(true);
   expect((await rpcAs(root, "set_team_lead", { p_team: teamId, p_profile: ana.id })).ok).toBe(true);
-  const missionUuid = (await (await rpcAs(ana, "create_team_mission", { p_team: teamId, p_title: "Sarau", p_description: null, p_owner: ana.id, p_due: "2027-03-10" })).json()) as string;
-  const task = (await (await rpcAs(ana, "create_team_task", { p_mission: missionUuid, p_title: "Chamar músicos", p_description: null, p_assignee: caio.id, p_due: "2027-03-01" })).json()) as string;
-  expect((await rpcAs(ana, "set_team_task_due", { p_task: task, p_due: "2027-03-05" })).ok).toBe(true);
+  const missionUuid = (await (await rpcAs(ana, "create_team_mission", { p_team: teamId, p_title: "Sarau", p_description: null, p_owner: ana.id, p_due: day(94) })).json()) as string;
+  const task = (await (await rpcAs(ana, "create_team_task", { p_mission: missionUuid, p_title: "Chamar músicos", p_description: null, p_assignee: caio.id, p_due: day(85) })).json()) as string;
+  expect((await rpcAs(ana, "set_team_task_due", { p_task: task, p_due: day(89) })).ok).toBe(true);
   expect((await rpcAs(caio, "refuse_team_task", { p_task: task, p_reason: "no_time" })).ok).toBe(true);
   const url = `/tarefas/equipes/${teamId}/linha-do-tempo`;
 
@@ -434,7 +452,14 @@ test("a linha do tempo: a líder vê a recusa e o motivo; o membro só vê que v
   await expect(entry(lead, "Tarefa recusada")).toContainText("Motivo: Sem tempo no prazo");
   // Controle: o nome decifra e aparece para quem pode ver; sem isto a ausência abaixo não provaria nada.
   await expect(entry(lead, "Tarefa recusada")).toContainText(recusador);
-  await expect(entry(lead, "Prazo da tarefa mudou")).toContainText("de 01/03/2027 para 05/03/2027");
+  await expect(entry(lead, "Prazo da tarefa mudou")).toContainText(`de ${dateBr(day(85))} para ${dateBr(day(89))}`);
+  // B3: criar já distribuindo é uma linha só.
+  await expect(entry(lead, "Tarefa criada e distribuída")).toHaveCount(1);
+  await expect(entry(lead, "Tarefa criada e distribuída")).toContainText("Chamar músicos");
+  await expect(entry(lead, "Tarefa criada e distribuída")).toContainText(`Para ${recusador}`);
+  await expect(entry(lead, "Tarefa criada e distribuída")).not.toContainText("Sobre ");
+  await expect(lead.getByText("Tarefa distribuída", { exact: true })).toHaveCount(0);
+  await expectAccessible(lead, "linha do tempo, líder");
 
   const member = await session(browser, beto);
   await member.goto(`${url}?missao=${missionUuid}`);
@@ -470,14 +495,14 @@ test("a aba Tarefas: quem coordena vê \"Que eu coordeno\" sem ser membro; o mem
   await expect(member.getByTestId("task-for-me")).toHaveCount(0);
   await expect(member.getByText("Ainda não há missão aberta nas suas equipes.")).toBeVisible();
 
-  const missionUuid = (await (await rpcAs(ana, "create_team_mission", { p_team: teamId, p_title: "Horta comunitária", p_description: null, p_owner: ana.id, p_due: "2027-05-10" })).json()) as string;
+  const missionUuid = (await (await rpcAs(ana, "create_team_mission", { p_team: teamId, p_title: "Horta comunitária", p_description: null, p_owner: ana.id, p_due: day(155) })).json()) as string;
   await member.reload();
   await expect(tabs(member)).toHaveCount(0);
   const mineForm = member.getByTestId("task-for-me");
   await mineForm.locator("summary").click();
   await mineForm.getByLabel("Missão").selectOption(missionUuid);
   await mineForm.getByLabel(/^Título/).fill("Levar as mudas");
-  await mineForm.getByLabel("Prazo", { exact: true }).fill("2027-05-01");
+  await mineForm.getByLabel("Prazo", { exact: true }).fill(day(146));
   await mineForm.getByRole("button", { name: "Criar tarefa" }).click();
   await expect(member.getByText("Tarefa criada.")).toBeVisible();
   await expect(mine(member, "Levar as mudas")).toContainText("Horta comunitária");
@@ -492,7 +517,7 @@ test("a aba Tarefas: quem coordena vê \"Que eu coordeno\" sem ser membro; o mem
   const manager = await session(browser, root);
   await manager.goto("/tarefas");
   await expect(manager.getByTestId("task-for-me")).toHaveCount(0);
-  await tabs(manager).getByRole("link", { name: /^Que eu coordeno \(equipes: \d+\)$/ }).click();
+  await tabs(manager).getByRole("link", { name: /^Que eu coordeno \(\d+\)$/ }).click();
   await expect(tabs(manager).getByRole("link", { name: /^Que eu coordeno/ })).toHaveAttribute("aria-current", "page");
   await expect(row(manager)).toContainText("Missões abertas: 1 · Tarefas ainda não aprovadas: 1");
   await expect(row(manager)).toContainText("Entregas esperando sua aprovação: 1");
@@ -501,7 +526,7 @@ test("a aba Tarefas: quem coordena vê \"Que eu coordeno\" sem ser membro; o mem
   await expect(manager).toHaveURL(new RegExp(`/tarefas/equipes/${teamId}$`));
 
   // O título da missão entra no rótulo como foi escrito (um "$&" não é marcador).
-  expect((await rpcAs(ana, "create_team_mission", { p_team: teamId, p_title: "Rifa $& $$", p_description: null, p_owner: ana.id, p_due: "2027-06-10" })).ok).toBe(true);
+  expect((await rpcAs(ana, "create_team_mission", { p_team: teamId, p_title: "Rifa $& $$", p_description: null, p_owner: ana.id, p_due: day(186) })).ok).toBe(true);
   const author = await session(browser, ana);
   await author.goto(`/tarefas/equipes/${teamId}`);
   await expect(mission(author, "Rifa $& $$").getByTestId("new-task").locator("summary")).toHaveAccessibleName("Nova tarefa em Rifa $& $$");
@@ -509,7 +534,7 @@ test("a aba Tarefas: quem coordena vê \"Que eu coordeno\" sem ser membro; o mem
   // A líder coordena só a própria equipe.
   const lead = await session(browser, ana);
   await lead.goto("/tarefas?aba=coordeno");
-  await expect(tabs(lead).getByRole("link", { name: "Que eu coordeno (equipes: 1)" })).toBeVisible();
+  await expect(tabs(lead).getByRole("link", { name: "Que eu coordeno (1)" })).toBeVisible();
   await expect(lead.getByTestId("run-team")).toHaveCount(1);
 
   // Fora de qualquer equipe: nem aba, nem botão, nem nome da equipe.
@@ -530,7 +555,7 @@ test("a lista de equipes é compacta e tem busca; na equipe, as missões vêm pr
   const praca = await team(`Praça ${stamp}`);
   await team(`Feira ${stamp}`);
   expect((await rpcAs(root, "add_team_members", { p_team: praca, p_profiles: [ana.id] })).ok).toBe(true);
-  expect((await rpcAs(root, "create_team_mission", { p_team: praca, p_title: "Limpeza", p_description: null, p_owner: ana.id, p_due: "2027-07-10" })).ok).toBe(true);
+  expect((await rpcAs(root, "create_team_mission", { p_team: praca, p_title: "Limpeza", p_description: null, p_owner: ana.id, p_due: day(216) })).ok).toBe(true);
 
   const manager = await session(browser, root);
   await manager.goto("/coordenacao/equipes");
@@ -575,8 +600,8 @@ test("para fazer agora: o cartão conta a entrega, leva às missões entre equip
   const teamId = (await (await rpcAs(root, "create_team", { p_parent: await unitId(PARENT_PATH), p_name: `Equipe do agora ${stamp}` })).json()) as string;
   expect((await rpcAs(root, "add_team_members", { p_team: teamId, p_profiles: [ana.id, beto.id] })).ok).toBe(true);
   expect((await rpcAs(root, "set_team_lead", { p_team: teamId, p_profile: ana.id })).ok).toBe(true);
-  const missionUuid = (await (await rpcAs(ana, "create_team_mission", { p_team: teamId, p_title: `Coleta ${stamp}`, p_description: null, p_owner: ana.id, p_due: "2027-08-10" })).json()) as string;
-  const taskUuid = (await (await rpcAs(ana, "create_team_task", { p_mission: missionUuid, p_title: "Separar o lixo", p_description: null, p_assignee: beto.id, p_due: "2027-08-01" })).json()) as string;
+  const missionUuid = (await (await rpcAs(ana, "create_team_mission", { p_team: teamId, p_title: `Coleta ${stamp}`, p_description: null, p_owner: ana.id, p_due: day(247) })).json()) as string;
+  const taskUuid = (await (await rpcAs(ana, "create_team_task", { p_mission: missionUuid, p_title: "Separar o lixo", p_description: null, p_assignee: beto.id, p_due: day(238) })).json()) as string;
   expect((await rpcAs(beto, "start_team_task", { p_task: taskUuid })).ok).toBe(true);
   expect((await rpcAs(beto, "deliver_team_task", { p_task: taskUuid })).ok).toBe(true);
 
@@ -628,7 +653,7 @@ test("tela da equipe: o botão aberto diz Fechar, o envio recusado guarda o digi
   await expect(newMission).not.toContainText(empty);
   await expect(newMission.getByLabel("Responsável pela missão").locator("option")).toHaveText(["Escolha", "Eu (coordenação)"]);
   await newMission.getByLabel(/^Título/).fill("Abrir a equipe");
-  await newMission.getByLabel("Prazo", { exact: true }).fill("2027-01-10");
+  await newMission.getByLabel("Prazo", { exact: true }).fill(day(35));
   await newMission.getByLabel("Responsável pela missão").selectOption({ label: "Eu (coordenação)" });
   await newMission.getByRole("button", { name: "Salvar missão" }).click();
   await expect(manager.getByText("Missão criada.")).toBeVisible();
@@ -646,13 +671,13 @@ test("tela da equipe: o botão aberto diz Fechar, o envio recusado guarda o digi
   await newMission.locator("summary").click();
   await newMission.getByLabel(/^Título/).fill("  a  ");
   await newMission.getByLabel("Descrição (opcional)").fill("Levar tinta e rolo.");
-  await newMission.getByLabel("Prazo", { exact: true }).fill("2027-01-10");
+  await newMission.getByLabel("Prazo", { exact: true }).fill(day(35));
   await newMission.getByLabel("Responsável pela missão").selectOption(ana.id);
   await newMission.getByRole("button", { name: "Salvar missão" }).click();
   await expect(newMission.getByRole("alert")).toContainText("Não deu para fazer");
   await expect(newMission.getByLabel(/^Título/)).toHaveValue("  a  ");
   await expect(newMission.getByLabel("Descrição (opcional)")).toHaveValue("Levar tinta e rolo.");
-  await expect(newMission.getByLabel("Prazo", { exact: true })).toHaveValue("2027-01-10");
+  await expect(newMission.getByLabel("Prazo", { exact: true })).toHaveValue(day(35));
   // Sem responsável o navegador nem envia (#684).
   await expect(newMission.getByLabel("Responsável pela missão")).toHaveAttribute("required", "");
   await newMission.getByLabel("Responsável pela missão").selectOption(ana.id);
@@ -673,7 +698,7 @@ test("tela da equipe: o botão aberto diz Fechar, o envio recusado guarda o digi
   await expect(form.getByLabel("Quem fica responsável")).toHaveAttribute("required", "");
   await form.getByLabel("Quem fica responsável").selectOption(ana.id);
   await form.getByLabel(/^Título/).fill("  a  ");
-  await form.getByLabel("Prazo", { exact: true }).fill("2027-01-05");
+  await form.getByLabel("Prazo", { exact: true }).fill(day(30));
   await form.getByRole("button", { name: "Criar tarefa" }).click();
   await expect(form.getByRole("alert")).toContainText("Não deu para fazer");
   await expect(form.getByLabel(/^Título/)).toHaveValue("  a  ");
@@ -702,7 +727,7 @@ async function teamWithMission(tag: string): Promise<{ ana: Person; teamId: stri
   const teamId = (await (await rpcAs(root, "create_team", { p_parent: await unitId(PARENT_PATH), p_name: `Equipe ${tag} ${Date.now()}` })).json()) as string;
   expect((await rpcAs(root, "add_team_members", { p_team: teamId, p_profiles: [ana.id] })).ok).toBe(true);
   expect((await rpcAs(root, "set_team_lead", { p_team: teamId, p_profile: ana.id })).ok).toBe(true);
-  expect((await rpcAs(ana, "create_team_mission", { p_team: teamId, p_title: "Mural", p_description: null, p_owner: ana.id, p_due: "2027-09-10" })).ok).toBe(true);
+  expect((await rpcAs(ana, "create_team_mission", { p_team: teamId, p_title: "Mural", p_description: null, p_owner: ana.id, p_due: day(278) })).ok).toBe(true);
   return { ana, teamId };
 }
 
@@ -716,11 +741,11 @@ test("Tarefa para mim: a recusa guarda o digitado, a falha de rede também, e do
   const title = form.getByLabel(/^Título/);
   const save = form.locator('button[type="submit"]');
   await title.fill("  a  ");
-  await form.getByLabel("Prazo", { exact: true }).fill("2027-09-01");
+  await form.getByLabel("Prazo", { exact: true }).fill(day(269));
   await save.click();
   await expect(form.getByRole("alert")).toContainText("Não deu para fazer");
   await expect(title).toHaveValue("  a  ");
-  await expect(form.getByLabel("Prazo", { exact: true })).toHaveValue("2027-09-01");
+  await expect(form.getByLabel("Prazo", { exact: true })).toHaveValue(day(269));
 
   // Sem rede: avisa e não perde nada.
   await title.fill("Separar os pincéis");
@@ -752,7 +777,7 @@ test("o título só com espaços para no navegador, e o formulário zera mesmo s
   test.setTimeout(240_000);
   const { ana, teamId } = await teamWithMission("chave");
   const missionUuid = await missionId(teamId);
-  const old = (await (await rpcAs(ana, "create_team_task", { p_mission: missionUuid, p_title: "Sai da lista", p_description: null, p_assignee: ana.id, p_due: "2027-09-01" })).json()) as string;
+  const old = (await (await rpcAs(ana, "create_team_task", { p_mission: missionUuid, p_title: "Sai da lista", p_description: null, p_assignee: ana.id, p_due: day(269) })).json()) as string;
   const page = await session(browser, ana);
   await page.goto("/tarefas");
   await expect(mine(page, "Sai da lista")).toHaveCount(1);
@@ -762,7 +787,7 @@ test("o título só com espaços para no navegador, e o formulário zera mesmo s
   await title.fill("   ");
   expect(await title.evaluate((el: HTMLInputElement) => el.validity.patternMismatch)).toBe(true);
   await title.fill("Entra na lista");
-  await form.getByLabel("Prazo", { exact: true }).fill("2027-09-01");
+  await form.getByLabel("Prazo", { exact: true }).fill(day(269));
   expect((await rpcAs(ana, "cancel_team_task", { p_task: old })).ok).toBe(true);
   await form.getByRole("button", { name: "Criar tarefa" }).click();
   await expect(mine(page, "Entra na lista")).toHaveCount(1);
@@ -785,13 +810,13 @@ test("sem JavaScript: a recusa volta com o aviso e o formulário aberto, e o env
   await form.locator("summary").click();
   await form.getByLabel("Quem fica responsável").selectOption(ana.id);
   await form.getByLabel(/^Título/).fill("  a  ");
-  await form.getByLabel("Prazo", { exact: true }).fill("2027-09-01");
+  await form.getByLabel("Prazo", { exact: true }).fill(day(269));
   await form.getByRole("button", { name: "Criar tarefa" }).click();
   await expect(page).toHaveURL(/\?erro=text/);
   await expect(page.getByRole("alert").filter({ hasText: "Não deu para fazer" })).toBeVisible();
   await form.getByLabel("Quem fica responsável").selectOption(ana.id);
   await form.getByLabel(/^Título/).fill("Lixar o muro");
-  await form.getByLabel("Prazo", { exact: true }).fill("2027-09-01");
+  await form.getByLabel("Prazo", { exact: true }).fill(day(269));
   await form.getByRole("button", { name: "Criar tarefa" }).click();
   await expect(page).toHaveURL(/\?ok=create_task/);
   await expect(task(page, "Lixar o muro")).toHaveCount(1);
@@ -800,7 +825,7 @@ test("sem JavaScript: a recusa volta com o aviso e o formulário aberto, e o env
   const forMe = page.getByTestId("task-for-me");
   await forMe.locator("summary").click();
   await forMe.getByLabel(/^Título/).fill("Buscar as tintas");
-  await forMe.getByLabel("Prazo", { exact: true }).fill("2027-09-01");
+  await forMe.getByLabel("Prazo", { exact: true }).fill(day(269));
   await forMe.getByRole("button", { name: "Criar tarefa" }).click();
   await expect(page.getByText("Tarefa criada.")).toBeVisible();
   await expect(mine(page, "Buscar as tintas")).toHaveCount(1);
@@ -899,6 +924,7 @@ test("duas coordenações: equipes e novidades abrem no escopo de onde se veio, 
   await page.getByTestId("command-groups").getByRole("link", { name: "Novidades da página inicial" }).click();
   await expect(page).toHaveURL(`${baseURL}/coordenacao/novidades?escopo=estadual/sp`);
   await expect(page.locator("#news-unit option").filter({ hasText: "Rio de Janeiro" })).toHaveCount(0);
+  await page.getByTestId("create").locator("summary").click(); // B4: recolhido
   await page.locator("#news-title").fill(`Aviso ${stamp}`);
   await page.locator("#news-body").fill("Texto do aviso fictício.");
   await page.getByRole("button", { name: "Publicar" }).click();
@@ -960,8 +986,8 @@ test("o Início mostra as equipes com as tarefas abertas e leva à tarefa em um 
   const name = `Equipe do início ${Date.now()}`;
   const teamId = (await (await rpcAs(root, "create_team", { p_parent: await unitId(PARENT_PATH), p_name: name })).json()) as string;
   expect((await rpcAs(root, "add_team_members", { p_team: teamId, p_profiles: [ana.id] })).ok).toBe(true);
-  const missionUuid = (await (await rpcAs(root, "create_team_mission", { p_team: teamId, p_title: "Feira", p_description: null, p_owner: root.id, p_due: "2027-04-10" })).json()) as string;
-  for (const [title, due] of [["Montar a banca", "2027-04-03"], ["Trazer as mesas", "2027-04-01"], ["Fazer os cartazes", "2027-04-05"], ["Guardar o troco", "2027-04-08"]]) {
+  const missionUuid = (await (await rpcAs(root, "create_team_mission", { p_team: teamId, p_title: "Feira", p_description: null, p_owner: root.id, p_due: day(125) })).json()) as string;
+  for (const [title, due] of [["Montar a banca", day(118)], ["Trazer as mesas", day(116)], ["Fazer os cartazes", day(120)], ["Guardar o troco", day(123)]]) {
     expect((await rpcAs(root, "create_team_task", { p_mission: missionUuid, p_title: title, p_description: null, p_assignee: ana.id, p_due: due })).ok).toBe(true);
   }
 

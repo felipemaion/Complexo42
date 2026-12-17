@@ -1,7 +1,8 @@
 # ADR 0021 — Atividades da nacional, do estado e da casa; proposta de tarefa
 
-- **Status:** Proposto (2026-12-12). Sem código nem migration. As frases marcadas **(reunião)** são
-  decisões de 11/12; o resto é proposta, e o que depende da coordenação está em "Perguntas em aberto".
+- **Status:** Aceito em 2026-12-16 (decisões do gestor na #527). As partes 1 e 2 (atividades) estão
+  no código (#631, #635). **Ainda faltam no código:** o coordenador regional publicar, a casa de origem
+  na visão do coordenador da equipe, a medalha automática e a proposta de tarefa.
 - **Estende:** ADR 0019 (tarefas), ADR 0011 (casas) e ADR 0008 (quem avalia). Issue #527.
 
 ## Contexto
@@ -36,6 +37,7 @@ Para a pessoa continua sendo uma lista só: "Minhas tarefas" junta as duas, com 
 |---|---|---|---|
 | Nacional | raiz | nulo | todos, com ou sem região |
 | Estadual | um estado | nulo | quem tem vínculo vigente no estado ou abaixo |
+| Regional | uma região | nulo | quem tem vínculo vigente na região ou abaixo |
 | Casa | a unidade do papel do líder | a casa dele | quem é da casa (vínculo aceito) **e** tem vínculo na unidade ou abaixo |
 
 - A origem é derivada do alvo, nunca escolhida no formulário.
@@ -49,12 +51,17 @@ Para a pessoa continua sendo uma lista só: "Minhas tarefas" junta as duas, com 
 |---|---|---|
 | Gestor da Nacional (raiz) | Nacional | qualquer uma |
 | Gestor do estado | Estadual, só no próprio estado | as do próprio estado |
+| Gestor da região | Regional, só na própria região | as da própria região |
 | Líder de casa | Casa, só a própria casa e a própria unidade | dos membros da própria casa na unidade |
-| Monitor, gestor regional, porta-voz, coordenador de equipe, admin técnico | não publicam | não (ver pergunta 3) |
+| Monitor, porta-voz, coordenador de equipe, admin técnico | não publicam | não |
 
 - "Gestor" é o papel `manager` **na própria unidade-alvo**.
+- O líder de casa, mesmo nomeado no estado ou na raiz, publica só para a própria casa na própria
+  unidade.
+- Resposta a atividade estadual ou nacional é aprovada por quem publicou **ou** pelo líder de casa
+  da pessoa.
 - Ninguém aprova a própria resposta.
-- Atividade coletiva não se atribui. A individual é atribuída pelo líder a alguém da própria casa e
+- Atividade coletiva não se atribui nem se recusa (quem não faz apenas não entrega). A individual é atribuída pelo líder a alguém da própria casa e
   unidade; a pessoa pode recusar, com a mesma lista fechada de motivos do ADR 0019 §4.
 - Quem perde o papel perde o poder; as atividades continuam, e outro líder da mesma casa na unidade
   (ou o estado, ou a Nacional) passa a cuidar delas.
@@ -83,8 +90,8 @@ membro propõe ─► proposed ─► (coordenação ou líder aceita, escolhe r
                     └──────► (recusa) ─► cancelled
 ```
 
-- Propõem **pesquisador e mediador** da equipe (#526), numa missão aberta. Quem conduz a equipe cria
-  direto.
+- Propõem **pesquisador, mediador, militante e porta-voz** da equipe (#526), numa missão aberta. Quem
+  conduz a equipe cria direto.
 - `proposed` não aparece no quadro nem conta para medalha; a lista "Propostas" é de quem conduz, e o
   autor vê a própria.
 - Eventos novos em `team_task_events`: `task_proposed`, `task_proposal_accepted`,
@@ -95,7 +102,7 @@ membro propõe ─► proposed ─► (coordenação ou líder aceita, escolhe r
 ```
 activities(id, unit_id, house_key null, assignee_id null, title (3 a 120),
            description null (≤ 500), due_on date, status ('open','closed','cancelled'),
-           created_by null, created_at, closed_at null)
+           created_by null, created_at, closed_at null, badge_id null)
            -- assignee_id exige house_key; house_key só em unidade que aceita líder de casa
 activity_responses(activity_id, profile_id, status ('doing','delivered','approved','refused'),
            refusal_reason null ('no_time','not_my_skill','conflict','other'),
@@ -107,7 +114,7 @@ activity_events(id, activity_id, unit_id, event, actor_id, subject_id null,
 
 - Título e descrição são texto puro, com o aviso "não inclua dados pessoais".
 - **Dado novo por pessoa:** em que atividades respondeu, o estado e, na individual, o motivo de lista
-  da recusa. Aceitar este ADR aprova o dado (R4); o termo (#7) precisa citá-lo.
+  da recusa. Dado aprovado com este ADR (R4); o termo (#7) precisa citá-lo.
 - **Auditoria:** `activity_events` é a trilha (`activity_created`, `activity_due_changed`,
   `activity_closed`, `activity_cancelled`, `response_started`, `response_delivered`,
   `response_returned`, `response_approved`, `response_refused`), sem texto livre e sem nome, gravada
@@ -138,8 +145,8 @@ lendo resposta; coordenador de equipe lendo resposta de ex-membro.
 ### 7. O coordenador da equipe vê as atividades dos membros
 
 `public.team_member_activities(equipe)` devolve, para os membros **atuais**: pessoa, título, origem,
-prazo e estado. Sem motivo de recusa. A origem de casa aparece como **"Casa", sem dizer qual**, para a
-função não revelar a casa de ninguém.
+prazo e estado. Sem motivo de recusa. A atividade de casa mostra **de qual casa** veio, o que revela ao
+coordenador a casa do membro.
 
 ### 8. Relatório por casa (#49)
 
@@ -151,8 +158,8 @@ região).
 
 - Atividade da Nacional: cartão no topo de Início e de "Minhas tarefas", com o selo "Da Nacional" e
   borda de destaque, até a pessoa entregar. Sem e-mail nem notificação.
-- Medalha: nenhuma automática nesta versão. Quem já pode conceder medalha concede, tendo a resposta
-  aprovada como evidência. A nota da avaliação é assunto da #72 (`member_evaluations` poderá apontar
+- **Medalha automática:** quem publica pode escolher uma, concedida a quem tiver a resposta aprovada.
+  Proposta para a implementação: só entre as que a pessoa já pode conceder, e nunca para si. A nota da avaliação é assunto da #72 (`member_evaluations` poderá apontar
   para a atividade).
 
 ## Telas (esboço, 390 px)
@@ -191,23 +198,6 @@ Equipe › Atividades dos membros         │       [Aprovar] [Devolver]   │
 - **Uma linha de tarefa por pessoa na publicação:** consultas simples, mas milhares de linhas por
   atividade nacional, e quem entra depois fica de fora.
 - **Missão do catálogo (#33):** traria etapas e pontos que ninguém pediu.
-
-## Perguntas em aberto
-
-Cada uma tem o padrão que será implementado se não houver resposta.
-
-1. **Quem mais publica?** O coordenador regional publica para a região inteira? *Padrão: não.*
-2. **Líder de casa nomeado no estado ou na raiz** publica para a casa no estado todo ou no país?
-   *Padrão: sim, só na própria casa e unidade.*
-3. **Quem aprova a resposta a uma atividade estadual ou nacional?** Só quem publica não dá conta de
-   todos. *Padrão: quem publica e o líder de casa da pessoa.*
-4. **Proposta de tarefa:** só pesquisador e mediador (como diz a issue) ou também militante e
-   porta-voz? *Padrão: só pesquisador e mediador.*
-5. **Coordenador da equipe** vê de qual casa é a atividade do membro? *Padrão: não.*
-6. **Destaque da Nacional:** basta o cartão no topo ou precisa de aviso por e-mail? *Padrão: só o
-   cartão.*
-7. **Medalha automática** ao cumprir atividade, escolhida na publicação? *Padrão: não nesta versão.*
-8. **Recusa de atividade coletiva:** existe? *Padrão: não; quem não faz apenas não entrega.*
 
 ## Entrega em partes
 

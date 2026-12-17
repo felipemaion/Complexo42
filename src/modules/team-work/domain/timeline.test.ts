@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseTimelineQuery, timelinePage, whenBr } from "./timeline";
+import { mergeCreation, parseTimelineQuery, timelinePage, whenBr } from "./timeline";
 
 const mission = "11111111-1111-4111-8111-111111111111";
 
@@ -13,11 +13,30 @@ describe("parseTimelineQuery", () => {
 });
 
 describe("timelinePage", () => {
-  const rows = [{ id: 9 }, { id: 7 }, { id: 4 }];
-  it("veio um a mais: mostra o tamanho da página e devolve o cursor", () => expect(timelinePage(rows, 2)).toEqual({ items: [{ id: 9 }, { id: 7 }], next: 7 }));
+  const rows = [9, 7, 4].map((id) => ({ id, event: "task_started", taskId: "t", at: "x" }));
+  it("veio um a mais: mostra o tamanho da página e devolve o cursor", () => expect(timelinePage(rows, 2)).toEqual({ items: rows.slice(0, 2), next: 7 }));
   it("fim da lista: sem cursor", () => expect(timelinePage(rows, 3)).toEqual({ items: rows, next: null }));
 });
 
 describe("whenBr", () => {
   it("mostra no horário de Brasília", () => expect(whenBr("2026-12-04T01:30:00+00:00")).toBe("03/12/2026, 22:30"));
+});
+
+const row = (id: number, event: string, taskId: string | null = "t1", at = "2026-12-04T01:30:00+00:00") => ({ id, event, taskId, at });
+
+describe("criada e distribuída numa linha só (B3)", () => {
+  it("junta o par da mesma tarefa e do mesmo instante", () =>
+    expect(mergeCreation([row(3, "task_assigned"), row(2, "task_created"), row(1, "mission_created", null)])).toEqual([
+      { ...row(2, "task_created"), assigned: true },
+      row(1, "mission_created", null),
+    ]));
+  it("não junta outra tarefa, outro instante nem distribuição posterior", () => {
+    const rows = [row(5, "task_assigned", "t2"), row(4, "task_created"), row(3, "task_assigned", "t1", "2026-12-05T00:00:00+00:00"), row(2, "task_created")];
+    expect(mergeCreation(rows)).toEqual(rows);
+  });
+  it("o par na divisa fica na mesma página", () => {
+    const rows = [row(9, "task_started"), row(8, "task_assigned"), row(7, "task_created"), row(6, "mission_created", null)];
+    expect(timelinePage(rows, 2)).toEqual({ items: rows.slice(0, 3), next: 7 });
+    expect(timelinePage(rows.slice(0, 3), 2)).toEqual({ items: rows.slice(0, 3), next: null });
+  });
 });
