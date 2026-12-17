@@ -21,7 +21,7 @@ function details(item: TimelineItem): string[] {
   const actor = item.actor;
   if (actor) lines.push(text.timelineBy.replace("{name}", () => who(actor)));
   const subject = item.subject;
-  if (subject) lines.push(text.timelineAbout.replace("{name}", () => who(subject)));
+  if (subject) lines.push((item.assigned ? text.timelineTo : text.timelineAbout).replace("{name}", () => who(subject)));
   if (item.oldDueOn && item.newDueOn) lines.push(text.timelineDueChange.replace("{old}", dateBr(item.oldDueOn)).replace("{date}", dateBr(item.newDueOn)));
   else if (item.newDueOn) lines.push(text.dueOn.replace("{date}", dateBr(item.newDueOn)));
   if (item.reason) lines.push(text.timelineReason.replace("{reason}", text.reasons[item.reason]));
@@ -62,20 +62,19 @@ export default async function TeamTimelinePage({ params, searchParams }: Props) 
       ) : timeline.items.length === 0 ? (
         <p className="text-lg text-ink-muted">{text.timelineEmpty}</p>
       ) : (
-        <ol className="flex min-w-0 flex-col gap-3">
+        <ol className={`${cardClass()} min-w-0 gap-0! py-1! sm:py-2!`}>
           {timeline.items.map((item) => (
-            <li key={item.id} className={`${cardClass()} min-w-0`} data-testid="timeline-item">
-              <h2 className="text-lg font-bold">{text.events[item.event]}</h2>
-              <p className="text-base text-ink-muted">
+            <li key={item.id} className="flex min-w-0 flex-col border-t border-line py-2 first:border-t-0" data-testid="timeline-item">
+              <h2 className="text-lg font-bold break-words">
+                {item.assigned ? text.timelineCreatedAssigned : text.events[item.event]}
+                {item.taskTitle && <span className="font-normal"> · {item.taskTitle}</span>}
+              </h2>
+              <p className="text-base break-words text-ink-muted">
                 <time dateTime={item.at}>{whenBr(item.at)}</time>
+                {[!mission && missionTitle(item.missionId) ? text.timelineMission.replace("{title}", () => missionTitle(item.missionId) ?? "") : null, ...details(item)]
+                  .filter(Boolean)
+                  .map((line) => ` · ${line}`)}
               </p>
-              {!mission && missionTitle(item.missionId) && <p className="text-base break-words">{text.timelineMission.replace("{title}", () => missionTitle(item.missionId) ?? "")}</p>}
-              {item.taskTitle && <p className="text-base break-words">{text.timelineTask.replace("{title}", () => item.taskTitle ?? "")}</p>}
-              {details(item).map((line) => (
-                <p key={line} className="text-base break-words">
-                  {line}
-                </p>
-              ))}
             </li>
           ))}
         </ol>

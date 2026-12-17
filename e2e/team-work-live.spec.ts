@@ -269,7 +269,7 @@ test("a líder distribui, o membro entrega, a líder aprova; a recusa volta para
   // A coordenação, sem ser membro, conduz a equipe.
   const manager = await session(browser, root);
   await manager.goto(`/coordenacao/equipes/${teamId}`);
-  await manager.getByRole("link", { name: "Missões e tarefas" }).click();
+  await manager.getByRole("link", { name: "Missões e tarefas", exact: true }).click();
   await expect(manager.getByTestId("new-mission")).toBeVisible();
 });
 
@@ -298,15 +298,32 @@ test("colegas: o membro vê os colegas e só o contato liberado para a equipe; m
   expect((await rpcAs(beto, "set_contact_visibility", { p_kind: "email", p_scope: "team" })).ok).toBe(true);
   expect((await rpcAs(fora, "set_contact_visibility", { p_kind: "email", p_scope: "team" })).ok).toBe(true);
   const teamUrl = `/tarefas/equipes/${teamId}`;
+  // A1: uma tarefa do Caio com o prazo já vencido (o banco aceita prazo no passado só por fora da tela).
+  const made = await rpcAs(ana, "create_team_mission", { p_team: teamId, p_title: "Feira do bairro", p_description: null, p_owner: ana.id, p_due: "2027-03-01" });
+  expect(made.ok).toBe(true);
+  const task = (await (await rpcAs(ana, "create_team_task", { p_mission: (await made.json()) as string, p_title: "Levar as mesas", p_description: null, p_assignee: caio.id, p_due: "2027-02-01" })).json()) as string;
+  expect((await admin(`/rest/v1/team_tasks?id=eq.${task}`, { method: "PATCH", body: JSON.stringify({ due_on: "2026-01-10" }) })).ok).toBe(true);
 
   const member = await session(browser, caio);
   await member.goto(teamUrl);
   const list = member.getByTestId("colleagues");
   await expect(list.getByTestId("colleague")).toHaveText([/Ana Líder · líder/, /Beto Colega/]);
   await expect(list).not.toContainText("Caio Membro");
+  // A12: o link do perfil fica na mesma linha do nome.
+  const row = list.getByTestId("colleague").filter({ hasText: "Beto Colega" });
+  const nameBox = (await row.getByText("Beto Colega", { exact: true }).boundingBox())!;
+  const linkBox = (await row.getByRole("link").boundingBox())!;
+  expect(linkBox.x).toBeGreaterThan(nameBox.x + nameBox.width);
+  expect(Math.abs(linkBox.y + linkBox.height / 2 - (nameBox.y + nameBox.height / 2))).toBeLessThan(8);
   // A tela da equipe não carrega contato nenhum: só o link.
   expect(await member.content()).not.toContain(beto.email);
   await expectAccessible(member, "colegas da equipe");
+  for (const url of [teamUrl, "/tarefas", "/inicio"]) {
+    await member.goto(url);
+    await expect(member.getByText("Atrasada", { exact: true })).toBeVisible();
+    await expectAccessible(member, `atrasada em ${url}`);
+  }
+  await member.goto(teamUrl);
 
   await list.getByRole("link", { name: "Ver perfil e contato: Beto Colega" }).click();
   await expect(member).toHaveURL(new RegExp(`/pessoas/${beto.id}$`));
@@ -435,6 +452,13 @@ test("a linha do tempo: a líder vê a recusa e o motivo; o membro só vê que v
   // Controle: o nome decifra e aparece para quem pode ver; sem isto a ausência abaixo não provaria nada.
   await expect(entry(lead, "Tarefa recusada")).toContainText(recusador);
   await expect(entry(lead, "Prazo da tarefa mudou")).toContainText("de 01/03/2027 para 05/03/2027");
+  // B3: criar já distribuindo é uma linha só.
+  await expect(entry(lead, "Tarefa criada e distribuída")).toHaveCount(1);
+  await expect(entry(lead, "Tarefa criada e distribuída")).toContainText("Chamar músicos");
+  await expect(entry(lead, "Tarefa criada e distribuída")).toContainText(`Para ${recusador}`);
+  await expect(entry(lead, "Tarefa criada e distribuída")).not.toContainText("Sobre ");
+  await expect(lead.getByText("Tarefa distribuída", { exact: true })).toHaveCount(0);
+  await expectAccessible(lead, "linha do tempo, líder");
 
   const member = await session(browser, beto);
   await member.goto(`${url}?missao=${missionUuid}`);
@@ -492,7 +516,7 @@ test("a aba Tarefas: quem coordena vê \"Que eu coordeno\" sem ser membro; o mem
   const manager = await session(browser, root);
   await manager.goto("/tarefas");
   await expect(manager.getByTestId("task-for-me")).toHaveCount(0);
-  await tabs(manager).getByRole("link", { name: /^Que eu coordeno \(equipes: \d+\)$/ }).click();
+  await tabs(manager).getByRole("link", { name: /^Que eu coordeno \(\d+\)$/ }).click();
   await expect(tabs(manager).getByRole("link", { name: /^Que eu coordeno/ })).toHaveAttribute("aria-current", "page");
   await expect(row(manager)).toContainText("Missões abertas: 1 · Tarefas ainda não aprovadas: 1");
   await expect(row(manager)).toContainText("Entregas esperando sua aprovação: 1");
@@ -509,7 +533,7 @@ test("a aba Tarefas: quem coordena vê \"Que eu coordeno\" sem ser membro; o mem
   // A líder coordena só a própria equipe.
   const lead = await session(browser, ana);
   await lead.goto("/tarefas?aba=coordeno");
-  await expect(tabs(lead).getByRole("link", { name: "Que eu coordeno (equipes: 1)" })).toBeVisible();
+  await expect(tabs(lead).getByRole("link", { name: "Que eu coordeno (1)" })).toBeVisible();
   await expect(lead.getByTestId("run-team")).toHaveCount(1);
 
   // Fora de qualquer equipe: nem aba, nem botão, nem nome da equipe.

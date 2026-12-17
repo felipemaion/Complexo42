@@ -79,11 +79,11 @@ Ao fim de um ciclo, o porta-voz e o coordenador podem **avaliar** quem trabalhou
 - `member_evaluations`: `id`, `profile_id`, `evaluator_id`, `unit_id`, `cycle_ends_on`,
   `grade_enc` (bronze, prata ou ouro, **cifrado**, ADR 0003), `note_enc` null (≤ 500
   caracteres, cifrado), `created_at`. **Só INSERT**: avaliação não se edita.
-- **Quem lê:**
-  - quem avaliou vê **só as avaliações que deu**;
-  - **ninguém mais**, nem coordenadores nem porta-vozes, vê avaliações de outros;
-  - o gestor vê as avaliações de alguém **só por pedido** (`app.request_evaluation_access`)
-    com motivo obrigatório. O pedido gera `evaluation_viewed` no `audit_log`.
+- **Quem lê** (decisões de 12 e 16/12, #72):
+  - quem avaliou vê **a nota que deu** (opção da instância, ligada);
+  - a coordenação estadual e a nacional veem a nota, sem pedir motivo, e cada leitura gera
+    `evaluation_viewed` no `audit_log`;
+  - **ninguém mais**: nem o avaliado, nem o coordenador regional, nem outros coordenadores.
 - Não há média pública nem "estrelinhas". Uma avaliação pública tende a não ser honesta e
   gera disputa interna.
 - **[jurídico]** A LGPD garante ao titular o **acesso aos próprios dados** (art. 18, II).

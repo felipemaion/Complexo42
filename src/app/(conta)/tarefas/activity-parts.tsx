@@ -3,7 +3,7 @@ import { instance } from "@config/instance";
 import { activityRefusalReasons, activitySteps, isNationalPending, type Activity } from "@/modules/activities";
 import { buttonClass, cardClass, noticeClass, SubmitButton, type ButtonVariant } from "@/modules/ui";
 import { activityAction } from "./activity-actions";
-import { dateBr, Field, inputClass } from "./forms";
+import { dateBr, Field, inputClass, OverdueMark } from "./forms";
 
 const text = instance.activities;
 
@@ -37,6 +37,7 @@ export function ActivityCard({ activity }: Readonly<{ activity: Activity }>) {
     <li className={`${cardClass()} min-w-0${highlight}`} data-testid="my-activity">
       <OriginBadge origin={activity.origin} />
       <h2 className="text-lg font-bold break-words">{activity.title}</h2>
+      {activity.status === "open" && <OverdueMark dueOn={activity.dueOn} status={activity.response} />}
       <p className="text-base break-words text-ink-muted">
         {text.responses[activity.response ?? "todo"]} · {work.dueOn.replace("{date}", dateBr(activity.dueOn))}
         {activity.individual ? ` · ${text.onlyYou}` : ""}

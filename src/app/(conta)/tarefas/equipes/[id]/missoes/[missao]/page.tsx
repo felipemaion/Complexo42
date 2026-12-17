@@ -9,7 +9,7 @@ import { missionBoardPath, teamTimelinePath, teamWorkPath } from "@/server/auth/
 import { requireUserClient } from "@/server/auth/session";
 import { decryptField } from "@/server/crypto";
 import { buttonClass, cardClass, noticeClass, PageShell, textLinkClass } from "@/modules/ui";
-import { ActionButton, dateBr, Outcome } from "../../../../forms";
+import { ActionButton, dateBr, Outcome, OverdueMark } from "../../../../forms";
 
 export const metadata: Metadata = { title: instance.teamWork.boardTitle };
 
@@ -58,6 +58,7 @@ export default async function MissionBoardPage({ params, searchParams }: Props) 
                 {column.tasks.map((task) => (
                   <li key={task.id} className="flex min-w-0 flex-col gap-2 border-t border-line pt-3" data-testid="board-task">
                     <h3 className="text-lg font-bold break-words">{task.title}</h3>
+                    <OverdueMark dueOn={task.dueOn} status={task.status} />
                     <p className="text-base break-words text-ink-muted">
                       {task.assigneeId === null ? text.noOne : nameOf(task.assigneeId)} · {text.dueOn.replace("{date}", dateBr(task.dueOn))}
                     </p>

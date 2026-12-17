@@ -66,6 +66,10 @@ profiles.access_status: 'pending' | 'active' | 'waitlisted' | 'blocked'
   nível ou acima (o gestor da raiz alcança os papéis de sistema e de casa na raiz), com resposta
   neutra no retorno e limite de tentativas por hora. Desbloquear devolve a pessoa à lista de
   espera; a importação da lista não a libera sozinha (o HMAC dela não fica guardado), só a fila.
+- **Bloqueado que exclui a conta** (2026-12-16, #130; falta no código): o e-mail sai da lista de
+  autorizados e, se a pessoa voltar, cai na espera. Nada dela é guardado.
+- **Fora do período de cadastro** (2026-12-16, #612, ADR 0016 item 11; falta no código): sem ciclo
+  aberto, quem entra pela primeira vez vai para a espera, mesmo estando na lista; a abertura libera.
 - **Testes obrigatórios:**
   - quem está `waitlisted` não lê nenhuma tabela além do próprio perfil;
   - um e-mail fora da lista nunca vira `active` sem aprovação;
@@ -101,7 +105,8 @@ consentimento próprio.
   - o resultado mostra a casa sugerida e o botão **"escolher outra casa"**.
 - **O aceite do termo** é registrado com a versão do texto e a data, sem assinatura nem
   e-mail, porque a conta já identifica a pessoa. Quem recusar o termo escolhe a casa
-  diretamente (`join_method = self`).
+  diretamente (`join_method = self`). A casa cujas atividades ainda são
+  marcador (`[PREENCHER]`, #292) é oferecida pelo nome: quem recusa nunca fica sem caminho.
 - **O texto das perguntas, a chave e o termo não entram no repositório público** enquanto a
   licença não for confirmada (pergunta 73).
   - Em `config/` fica um **questionário fictício** com o mesmo formato, usado no

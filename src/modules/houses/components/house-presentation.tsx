@@ -1,6 +1,7 @@
 // Apresentação de uma casa: descrição e "primeiros passos" com vídeos, tudo de config/ (R17).
 // Só apresentação, sem estado: serve à tela do fluxo e à de quem já aceitou.
 
+import { isPlaceholder } from "../domain/placeholder";
 import { HouseHero } from "./house-shield";
 
 export type HouseView = {
@@ -21,6 +22,8 @@ type Props = {
 };
 
 export function HousePresentation({ house, title, firstStepsTitle, videosTitle }: Readonly<Props>) {
+  const firstSteps = isPlaceholder(house.firstSteps.text) ? null : house.firstSteps.text;
+  const hasFirstSteps = firstSteps !== null || house.firstSteps.videoUrls.length > 0;
   return (
     // No computador, o brasão à esquerda e o texto à direita (#324); no celular, um embaixo do outro.
     <section className="grid gap-6 md:grid-cols-[14rem_1fr] md:items-start" aria-labelledby="house-name">
@@ -30,8 +33,8 @@ export function HousePresentation({ house, title, firstStepsTitle, videosTitle }
       </div>
       <div className="flex min-w-0 flex-col gap-4">
         <p className="max-w-prose text-lg">{house.description}</p>
-        <h3 className="text-xl font-bold">{firstStepsTitle}</h3>
-        <p className="max-w-prose whitespace-pre-line text-lg">{house.firstSteps.text}</p>
+        {hasFirstSteps && <h3 className="text-xl font-bold">{firstStepsTitle}</h3>}
+        {firstSteps !== null && <p className="max-w-prose whitespace-pre-line text-lg">{firstSteps}</p>}
         {house.firstSteps.videoUrls.length > 0 && (
           <>
             <h3 className="text-xl font-bold">{videosTitle}</h3>

@@ -1,8 +1,7 @@
 # ADR 0013: Núcleos, uma árvore de grupos fora do território
 
 - **Status:** Aceito (pelo gestor, em 2026-11-27). Decisão do gestor de 2026-11-24, fechada com
-  as respostas de 2026-11-27. Só as perguntas 91 a 93 seguem com [?] (`PERGUNTAS_STAKEHOLDER.md`),
-  e cada uma traz o **padrão conservador** que vale até a resposta.
+  as respostas de 2026-11-27. As perguntas 91 a 93 foram respondidas em 2026-12-16 (valem os padrões).
 - **Data:** 2026-11-24 (aceito em 2026-11-27)
 - **Numeração:** o 0012 está reservado pela issue #136.
 - **Complementa:** ADR 0005 (árvore `ltree`), 0006 (missões e pontos), 0007 (medalhas), 0010
@@ -36,7 +35,7 @@ O gestor confirmou que valem **duas hierarquias ao mesmo tempo**: (1) a **árvor
   cada subnúcleo tem o seu.
 - **Núcleo dentro de núcleo é permitido.** Um subnúcleo não muda de pai: para reorganizar,
   arquiva-se e cria-se de novo. Arquivar um núcleo arquiva os de baixo.
-- **Quem cria:** o núcleo de topo, o `manager` da raiz [?] (pergunta 91); um subnúcleo, quem
+- **Quem cria:** o núcleo de topo, o `manager` da raiz; um subnúcleo, quem
   está no nível de topo (§4) do núcleo pai ou de um núcleo acima dele.
 - **Independente da casa:** nenhuma regra de casa vale no núcleo, e nenhuma de núcleo vale na
   casa. O coordenador de casa não vê núcleos.
@@ -79,7 +78,7 @@ circle_join_requests(id, circle_id, profile_id, status, requested_at, decided_by
   pedido. Os de cima podem **remover** quem já entrou (§2), mas não decidem quem entra.
 - **Sem diretório:** a pessoa não lista núcleos. Ela chega ao núcleo por um **link de pedido**
   que o coordenador compartilha; o link só abre a tela de pedir, e não dá entrada.
-- **Para pedir um subnúcleo, não é preciso ser membro do pai** [?] (pergunta 92, padrão).
+- **Para pedir um subnúcleo, não é preciso ser membro do pai.**
 - Pedido, aprovação, recusa, entrada e saída geram evento no `audit_log` (§7), sem dado pessoal
   em claro.
 
@@ -145,7 +144,7 @@ circle_attendance(meeting_id, profile_id, registered_by)          -- só quem es
   dele e acima. Sem município, só as nacionais.
 - **Validação:** quem tem escopo sobre a missão (monitor ou gestor). **Quem está no núcleo não
   valida as entregas dele** (ADR 0006 §4). O núcleo **não entra no placar de equipes** (ADR 0006
-  §6) até decisão [?] (pergunta 93).
+  §6).
 - **Sem localização das pessoas.** A pessoa, por causa do núcleo, nunca ganha local novo. Nada
   de mapa nem de endereço de reunião. A conversa continua no WhatsApp (ADR 0006 §5).
 - **O vínculo e a presença só os veem a própria pessoa e quem a vê pelo §5.** O gestor da raiz
@@ -205,5 +204,4 @@ níveis de cargo configuráveis (§4); as duas hierarquias valem juntas (§5).
 - (−) Presença é dado novo, pauta é texto livre e o vínculo pode revelar convicção: termo de
   consentimento e parecer jurídico antes do lançamento.
 - (−) Nada disso existe em código: as issues #168 a #170 ficam bloqueadas porque dependem de
-  missões e pontos (ADR 0006) e do parecer jurídico. As perguntas 91 a 93 seguem com o padrão
-  conservador até a resposta.
+  missões e pontos (ADR 0006) e do parecer jurídico. As perguntas 91 a 93 valem pelo padrão (2026-12-16).
