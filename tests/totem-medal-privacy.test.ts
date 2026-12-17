@@ -17,7 +17,7 @@ const migration = () => {
 
 describe("o totem é do membro, as notas e as respostas não", () => {
   it("a página da própria pessoa lê o totem pelo leitor do servidor e o entrega ao card", () => {
-    const home = read("src/app/(conta)/inicio/page.tsx");
+    const home = read("src/app/(conta)/casa/page.tsx");
     expect(home).toMatch(/readMemberTotems/);
     expect(home).toMatch(/totem=/);
   });

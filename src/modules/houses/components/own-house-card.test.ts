@@ -11,25 +11,47 @@ import { OwnHouse } from "./own-house-card";
 const house = instance.houses[0]!;
 const byPoles = example.houseByPoles as unknown as HouseByPoles;
 const card = { kind: "house" as const, houseId: house.id, isAccepted: true, chart: null, byPoles };
-const render = (props: { totem?: { code: string; name: string } | null; card?: Parameters<typeof OwnHouse>[0]["card"] }) =>
-  renderToStaticMarkup(createElement(OwnHouse, { card: props.card ?? card, houses: instance.houses, text: instance.houseSelection, totem: props.totem }));
+type Props = { totem?: { code: string; name: string } | null; card?: Parameters<typeof OwnHouse>[0]["card"]; variant?: "home" | "profile" };
+const render = (props: Props) =>
+  renderToStaticMarkup(createElement(OwnHouse, { variant: props.variant ?? "profile", card: props.card ?? card, houses: instance.houses, text: instance.houseSelection, totem: props.totem }));
 const images = (html: string) => [...html.matchAll(/<img[^>]*>/g)].map((m) => m[0]);
 
-describe("OwnHouse com a medalha do totem (#303)", () => {
-  it("com totem: o brasão da casa e a medalha do totem lado a lado, com o nome do totem", () => {
-    const out = render({ totem: { code: "PR", name: "Nome do Totem" } });
-    expect(images(out)).toHaveLength(2);
-    expect(out.indexOf(`/casas/${house.id}`)).toBeLessThan(out.indexOf("/totens/pr-"));
-    expect(out).toContain('alt="Nome do Totem"');
-    expect(out).toContain('data-testid="result-hero"');
+describe("OwnHouse no Início: só escudo, nome e link", () => {
+  const chart = [{ axis: "house1", score: 40 }] as never;
+  const html = () => render({ variant: "home", card: { ...card, chart }, totem: { code: "PR", name: "Nome do Totem" } });
+
+  it("mostra o escudo, o nome e o link para Minha casa", () => {
+    expect(images(html())).toHaveLength(1);
+    expect(html()).toContain(`/casas/${house.id}`);
+    expect(html()).toContain(house.name);
+    expect(html()).toContain('href="/casa"');
   });
 
-  it("sem totem (ainda pendente, ilegível ou não decifrado): só o brasão da casa, como antes", () => {
-    for (const totem of [undefined, null]) {
-      const out = render({ totem });
-      expect(out).not.toContain("/totens/");
-      expect(out).toContain(`/casas/${house.id}`);
-    }
+  it("com a casa só sugerida, o link convida a escolher", () => {
+    const suggested = render({ variant: "home", card: { ...card, isAccepted: false } });
+    expect(suggested).toContain(`>${instance.houseSelection.chooseHouseLink}</a>`);
+    expect(suggested).not.toContain(instance.houseSelection.viewHouseLink);
+    expect(html()).toContain(`>${instance.houseSelection.viewHouseLink}</a>`);
+  });
+
+  it("sem descrição, gráfico nem medalha", () => {
+    expect(html()).not.toContain(house.description);
+    expect(html()).not.toContain('data-testid="spider-chart"');
+    expect(html()).not.toContain("/totens/");
+  });
+});
+
+describe("OwnHouse em Minha casa: medalha do totem (#303), sem repetir o brasão", () => {
+  it("com totem: a medalha com o nome do totem", () => {
+    const out = render({ totem: { code: "PR", name: "Nome do Totem" } });
+    expect(images(out)).toHaveLength(1);
+    expect(out).toContain('alt="Nome do Totem"');
+    expect(out).not.toContain(`/casas/${house.id}`);
+    expect(out).not.toContain(house.description);
+  });
+
+  it("sem totem nem gráfico: nada", () => {
+    for (const totem of [undefined, null]) expect(render({ totem })).toBe("");
   });
 
   it("código sem medalha na lista de assets: nada de imagem quebrada", () => {
@@ -37,7 +59,7 @@ describe("OwnHouse com a medalha do totem (#303)", () => {
   });
 
   it("o convite (sem casa nem resultado) não mostra medalha mesmo que chegue um totem", () => {
-    const out = render({ card: { kind: "invite" }, totem: { code: "PR", name: "Nome do Totem" } });
+    const out = render({ variant: "home", card: { kind: "invite" }, totem: { code: "PR", name: "Nome do Totem" } });
     expect(out).not.toContain("/totens/");
     expect(out).toContain('data-testid="own-house-invite"');
   });

@@ -407,6 +407,8 @@ export const instanceConfigSchema = z.strictObject({
     consentStoredNotice: text,
     transferClosedNotice: text,
     changeHouseLink: text,
+    viewHouseLink: text,
+    chooseHouseLink: text,
     /** Depois da casa aceita: o próximo passo é o perfil (via /inicio), ADR 0017. */
     continueLink: text,
     errors: z.strictObject({
