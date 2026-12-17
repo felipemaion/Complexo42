@@ -45,7 +45,7 @@ Colunas: **Backlog → Pronta → Em andamento → Em revisão → Feito**
 | **Pull Request** | Revisão de código |
 | **Discussions** | Ideias, dúvidas gerais, apresentações, propostas de ADR |
 | **WhatsApp** | Avisos e urgências. **Decisão tomada no WhatsApp só vale se registrada na issue ou no ADR** |
-| **"Reportar problema" no app** (#604, a construir) | Problemas de quem usa. Só o admin técnico lê; o que for pertinente vira issue, sem dado pessoal |
+| **"Reportar problema" no app** (#604) | Problemas de quem usa. Só o admin técnico lê; o que for pertinente vira issue, sem dado pessoal |
 
 ## 5. Revisão de código
 

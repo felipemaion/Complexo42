@@ -8,6 +8,7 @@
 - **Substitui:** o formato e a pontuação do ADR 0008 §2.1 (quatro eixos de temperamento).
   Continuam valendo dele: a escolha da casa, o aceite do termo, a interface e o fato de a
   pessoa poder escolher outra casa.
+- **Instrumento (2026-12-16, #394):** o questionário atual fica; falta resolver a licença.
 - **Refs:** issues #91, #76 e #172.
 
 ## Contexto
@@ -233,7 +234,7 @@ meus dados" decifra e entrega o totem, as notas dos eixos e as respostas.
 
 ## Limites
 
-> Proposta (#395), **a aprovar pelo gestor**. O código de hoje já a cumpre, e duas guardas a fixam:
+> **Aprovado pelo gestor em 2026-12-16** (#395). O código cumpre, e duas guardas a fixam:
 > `tests/questionnaire-result-privacy.test.ts` (quem lê ou importa o resultado no `src`) e
 > `supabase/tests/questionnaire_readers.test.sql` (funções, políticas e visões do banco que o tocam).
 > Um leitor novo só passa se entrar na lista.

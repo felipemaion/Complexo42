@@ -30,22 +30,20 @@
 
 ## Incubadora (sem milestone)
 
-- #604 Botão "Reportar problema", com fila lida só pelo admin técnico
-- #607 Ciclos: cadastro um mês antes e janela de troca de casa e equipe
-- #610 Critério de entrada: ter feito a Academia, sem exigir aprovação
 - #588 Líder de casa: encerrar o vínculo de um membro com a casa
+- #612 Cadastro fora do período do ciclo vai para a espera
 
-Bloqueadas, aguardando a coordenação (ou o gestor, na #612):
+Bloqueadas, aguardando a Nacional:
 
 - #605 Séries D, C, B e Elite
 - #606 Onboarding por casa e elegibilidade para equipe
 - #608 Formação de equipes: primeira formação e quem sobrar
 - #609 Draft do coordenador da equipe e porta-voz Elite
-- #612 Cadastro fechado fora do período do ciclo
 
 ## M0 · Fundação e decisões
 
-- #6 Proteger a `main`, CODEOWNERS e MFA dos mantenedores
+Concluída: #6 (`main` protegida, CODEOWNERS e MFA ligado).
+
 - #7 Termo de consentimento e página 'Seus dados'
 - #38 Épico: infraestrutura da POC (ADR 0009)
 - #52 Ambiente de dev: scripts e devcontainer
@@ -87,9 +85,9 @@ Bloqueadas, aguardando a coordenação (ou o gestor, na #612):
 - #56 Identidade da equipe: nome, lema, cores e emblema
 - #70 Portfólio por links
 - #120 Chat da equipe dentro da plataforma
-- #136 Registrar equipes anteriores à plataforma
-- #137 Papel de veterano/mentor
-- #306 Clãs
+- #136 Registrar equipes anteriores à plataforma (depois do piloto)
+- #137 Papel de veterano/mentor (depois do piloto)
+- #306 Clãs (depois do piloto)
 
 ## M4 · Missões, tarefas e pontos
 
@@ -114,7 +112,7 @@ Sem issues abertas.
 
 ## M8 · Núcleos
 
-Bloqueadas por missões e pontos (M4) e pelo parecer jurídico sobre o vínculo; as perguntas 91 a 93 seguem com padrão conservador.
+Bloqueadas por missões e pontos (M4) e pelo parecer jurídico sobre o vínculo.
 
 - #168 Núcleos: árvore, vínculos, cargos, pedido de entrada e RLS (ADR 0013)
 - #169 Núcleos: reuniões, presença e pontos

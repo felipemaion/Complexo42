@@ -35,7 +35,7 @@ Na prática, isso vira quatro camadas:
 | Foto do perfil (#308, ADR 0006 revisão 2026-11-28) | **Finalidade:** a coordenação reconhecer a pessoa na vida real. **Guarda:** só uma miniatura (~256 px, WebP, ~20 KB), sem EXIF e sem o original. **Regras:** foto da própria pessoa, real, estilo 3x4, sem anime nem imagem de IA; é **opcional** por ora; a coordenação confere conversando com a pessoa (sem fluxo de moderação no sistema). **Quem vê:** só membros logados. **Consentimento:** envio por ato da pessoa, com aviso; ela troca ou remove quando quiser. **Exclusão:** some com a conta e entra em "Baixar meus dados". **Chave:** o envio fica desligado (`profile.photoEnabled`) até o termo v2 (#311) cobrir a foto; limite de 10 envios por hora e de 2 MB. Dado biométrico (art. 5º, II) só se a foto for usada para identificar a pessoa por máquina, o que não fazemos [jurídico: confirmar]. |
 | Formação e atividade profissional (#304) | **Finalidade:** encaixar a pessoa num eixo da casa e achar quem pode ajudar. **Opcional**, cifrada, e vista só pela própria pessoa e pela coordenação do escopo; nada no perfil público sem a escolha do dono (#305). Entra em "Baixar meus dados" e some com a conta. |
 | Eliminação | Botão "Excluir minha conta" (#18): apaga na hora a conta (`auth.users`), o perfil, o contato e os vínculos, com confirmação escrita e login de no máximo 10 minutos (conferido no banco), sem `service_role`; preserva só a contagem anônima de ações e um `account_deleted` sem dado pessoal. Detalhes e regra para tabelas novas em `MODELO_DADOS.md` |
-| Menores | Bloqueio de menores de 18 no piloto [?] [jurídico] |
+| Menores | Só maiores de 18 no piloto (decisão de 2026-12-16); jurídico a confirmar |
 | Dado sensível | Uma lista de membros de um movimento político pode indicar opinião política (art. 5º, II) [jurídico] |
 | Controlador e encarregado | Definir quem é [?] |
 | Incidente | Plano em `SECURITY.md`; comunicação à ANPD em prazo razoável (art. 48) |
@@ -56,9 +56,9 @@ Na prática, isso vira quatro camadas:
 | Aluno se promove a admin | Papéis só em `role_assignments`, concedidos de cima para baixo (ADR 0002) + teste |
 | Monitor ou gestor acessa fora do seu escopo | Funções `app.can_*` em todas as políticas + matriz de testes de permissão |
 | Dump do banco ou backup vazado | Nome, WhatsApp e redes cifrados; chave só nos secrets da hospedagem (ADR 0003) |
-| Monitor copia contatos em massa | Contato fora da listagem; "ver contato" auditado; exportação só nacional e sem WhatsApp |
+| Monitor copia contatos em massa | Contato fora da listagem; "ver contato" auditado; exportação só por administrador e sem WhatsApp |
 | Base da Academia reaproveitada em outro uso | Instâncias separadas: banco, chaves e domínio próprios (ADR 0005) |
-| Avaliação reservada vazada ou usada para disputa interna | Cifrada; só quem avaliou lê a própria; gestor só por pedido com motivo, auditado; desligada até parecer jurídico (ADR 0007 §4) |
+| Avaliação reservada vazada ou usada para disputa interna | Cifrada; lê quem avaliou (só a que deu) e a coordenação estadual e nacional, auditado; desligada até parecer jurídico (ADR 0007 §4) |
 | Portfólio usado para injetar conteúdo | Sem upload; prévia só de domínios de lista fechada com `frame-src` restrito; demais links como link comum (ADR 0007 §5) |
 | Segredo commitado | gitleaks no CI + `.gitignore` + rotação de chaves |
 | Conta de admin roubada | MFA obrigatório nas contas do GitHub, Supabase e hospedagem; no máximo 3 admins |
@@ -69,7 +69,7 @@ Na prática, isso vira quatro camadas:
 | Link de login usado para mandar a pessoa a outro site | Destino pós-login só por caminho interno (`safeNextPath`, #9); mensagens de erro só por código conhecido |
 | Senha opcional (ADR 0018): sequestro prévio da conta, força bruta, senha fraca ou vazada, senha em log | Senha só definida por quem já está logado (`updateUser`); `/auth/v1/signup` responde 404 no Kong e `/token`, `/recover`, `/otp`, `/user` só atendem o app (404 vindo de fora, `deploy/kong.test.sh`); política de 12 a 72 bytes com lista local e HIBP no GoTrue; mesma mensagem para senha errada, e-mail sem conta e e-mail não confirmado; Turnstile conferido antes de cada tentativa; troca exige a senha atual ou a sessão de recuperação, e reautenticação se a sessão tem mais de 24 h; o acesso segue por `requireUser` e pela lista de autorizados depois de qualquer login; o log leva só o código do erro, nunca a senha nem o e-mail |
 | Token de uso único (link do e-mail, `code`, tokens de sessão) vazando na URL do login | O destino pós-login (`next`) leva só o caminho, nunca query nem fragmento; caminhos de link antigo (`/verify`, `/callback`, ...) e `/entrar` com credencial na query viram `/entrar?erro=legacy_link` sem ecoar nada; lista central de parâmetros de credencial em `src/server/auth/routes.ts`; o log do app registra só códigos, nunca URL nem query de auth (#231) |
-| Planilha exportada vazando | Exportação sem WhatsApp, ou só para admin, com registro no `audit_log` |
+| Planilha exportada vazando | Exportação só por administradores, sem WhatsApp, com registro no `audit_log` |
 | Dependência maliciosa | Dependabot; regra R9 (justificar toda dependência); `npm ci` com lockfile |
 | Voluntário com acesso a produção | Voluntários **não** têm acesso a produção; usam o Supabase local com dados fictícios |
 
