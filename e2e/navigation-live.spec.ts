@@ -102,13 +102,15 @@ test.describe("navegação com o Supabase local", () => {
     // As cinco abas cabem inteiras em 390.
     await expectOneTabRow(page);
     for (const link of await tabNames(page).all()) await expect(link).toBeInViewport({ ratio: 1 });
-    // Pior caso (revisão do #709, antes dos contadores do #715): contador de dois dígitos e fonte 10% maior (a do CI,
-    // no Linux, já sai ~6% mais larga), em 390 e em 360. Abaixo de 400 px "Minha casa" aparece "Casa" e a Conta, só
-    // ícone; o nome acessível continua o rótulo inteiro.
+    // Pior caso (revisão do #709, e com os contadores do #715): contador de dois dígitos nas Mensagens e na Conta (pedidos
+    // de contato) e fonte 10% maior (a do CI, no Linux, já sai ~6% mais larga), em 390 e em 360. Abaixo de 400 px
+    // "Minha casa" aparece "Casa" e a Conta, só ícone; o nome acessível continua o rótulo inteiro.
     await page.evaluate((badge) => {
       document.documentElement.style.fontSize = "110%";
-      const span = Object.assign(document.createElement("span"), { className: badge, textContent: "99" });
-      document.querySelector('[data-testid="tab-messages"]')!.append(" ", span);
+      for (const tab of ["messages", "account"]) {
+        const span = Object.assign(document.createElement("span"), { className: badge, textContent: "99" });
+        document.querySelector(`[data-testid="tab-${tab}"]`)!.append(" ", span);
+      }
     }, TAB_BADGE_CLASS);
     for (const width of [390, 360]) {
       await page.setViewportSize({ width, height: 800 });
@@ -118,7 +120,8 @@ test.describe("navegação com o Supabase local", () => {
       for (const link of await tabNames(page).all()) await expect(link).toBeInViewport({ ratio: 1 });
     }
     await expect(tabNames(page).nth(3)).toHaveAccessibleName(house);
-    await expect(tabNames(page).nth(4)).toHaveAccessibleName(account);
+    // O nome acessível é o rótulo inteiro, mesmo com o ícone no lugar do texto, mais o contador.
+    await expect(tabNames(page).nth(4)).toHaveAccessibleName(`${account} 99`);
     await page.goto("/conta/contato");
     await expect(tabNames(page).filter({ hasText: account })).toHaveAttribute("aria-current", "true");
     // A página atual fecha a trilha, em texto (revisão do #550): o leitor de tela diz onde a pessoa está.
