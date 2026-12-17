@@ -41,11 +41,10 @@ const tabClass = "inline-flex min-h-11 items-center border-b-[3px] px-0.5 pt-2 p
  * Abas fixas do cabeçalho (#540): sempre à vista, sem menu sanfona nem hambúrguer. A aba atual vai pela cor, pelo
  * traço e por `aria-current`. No celular ficam numa linha só (relatório de UX 2026-12-16, A14: quebrar em duas
  * deixava "Conta" sozinha e o cabeçalho com ~140 px): cinco cabem em 360 mesmo no pior caso (contador de dois
- * dígitos e fonte 10% maior; revisão do #709), com folga mínima nas abas, a sobra repartida entre elas e, abaixo de
+ * dígitos nas Mensagens e na Conta e fonte 10% maior; revisão do #709, e no Linux do CI a fonte sai ~6% mais larga: medido, a linha aguenta até 124%), com folga mínima nas abas, a sobra repartida entre elas e, abaixo de
  * 400 px, rótulo curto e a Conta só com ícone (`TabLabel`); com seis, só a linha rola de lado, com a
  * faixa dourada na ponta onde há aba escondida (`table-scroll`, com a capa no fundo do cabeçalho) e a aba atual trazida
- * para a vista. Nada passa da borda de baixo do cabeçalho: a folga para o foco é só dos lados (`px-2`, desfeita por
- * `-mx-2`), e no celular o contorno de foco das abas fica para dentro, onde a rolagem não o corta.
+ * para a vista. Nada passa da borda de baixo do cabeçalho: a folga para o foco é só dos lados (`px-1` com `-mx-2`, no celular), e no celular o contorno de foco das abas fica para dentro, onde a rolagem não o corta.
  */
 export function AccountNav({ tabs, labels, counters = none, countsUrl }: Props) {
   const pathname = usePathname();
@@ -62,7 +61,7 @@ export function AccountNav({ tabs, labels, counters = none, countsUrl }: Props) 
   }, [current]);
   return (
     <nav aria-label={labels.nav} className="order-last -mb-2 min-w-0 basis-full sm:-mb-3">
-      <ul ref={row} className="table-scroll relative -mx-2 flex justify-between overflow-x-auto px-2 [--cover:var(--c-surface)] sm:mx-0 sm:justify-start sm:flex-wrap sm:gap-x-2 sm:overflow-visible sm:px-0">
+      <ul ref={row} className="table-scroll relative -mx-2 flex justify-between overflow-x-auto px-1 [--cover:var(--c-surface)] sm:mx-0 sm:justify-start sm:flex-wrap sm:gap-x-2 sm:overflow-visible sm:px-0">
         {tabs.map((tab) => {
           const isCurrent = tab.key === current;
           return (
@@ -110,7 +109,7 @@ function TabLabel({ label, short, icon }: { label: string; short?: string; icon:
   return (
     <>
       {icon ? (
-        <svg aria-hidden="true" viewBox="0 0 24 24" className="size-[1.4em] min-[400px]:hidden" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+        <svg aria-hidden="true" viewBox="0 0 24 24" className="size-[1.25em] min-[400px]:hidden" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
           <circle cx="12" cy="8" r="4" />
           <path d="M4 21a8 8 0 0 1 16 0" />
         </svg>
