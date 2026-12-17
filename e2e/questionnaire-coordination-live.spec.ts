@@ -3,6 +3,7 @@ import { expect, test, type Browser, type Page } from "@playwright/test";
 import type { QuestionnaireConfig } from "../src/modules/questionnaire/domain/schema";
 import { giveHouse } from "./give-house";
 import { uniqueEmail } from "./unique-email";
+import { dateBr, day } from "./relative-date";
 
 // Telas da coordenação do questionário (#174, ADR 0014) contra um Supabase local: resultados com o
 // gráfico completo, fila de análise vazia, delegações e o 404 de quem
@@ -131,9 +132,9 @@ test("resultados, fila, delegação e 404 (ADR 0014, #174)", async ({ browser })
   const page = await rootContext.newPage();
   await signIn(page, root.email);
   await page.goto("/coordenacao");
-  await expect(page.getByRole("link", { name: "Questionário: resultados" })).toBeVisible();
-  await expect(page.getByRole("link", { name: "Questionário: casos para analisar" })).toBeVisible();
-  await expect(page.getByRole("link", { name: "Questionário: delegar acesso" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Resultados do questionário" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Casos do questionário para analisar" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Delegar acesso ao questionário" })).toBeVisible();
 
   // Lista: as três pessoas com resultado (a do estado de Minas também: a nacional vê todas), com casa e totem.
   await page.goto("/coordenacao/casas/resultados");
@@ -186,7 +187,7 @@ test("resultados, fila, delegação e 404 (ADR 0014, #174)", async ({ browser })
   const statePage = await stateContext.newPage();
   await signIn(statePage, state.email);
   await statePage.goto("/coordenacao");
-  await expect(statePage.getByRole("link", { name: "Questionário: resultados" })).toHaveCount(0);
+  await expect(statePage.getByRole("link", { name: "Resultados do questionário" })).toHaveCount(0);
   expect((await statePage.goto("/coordenacao/casas/resultados"))?.status()).toBe(404);
 
   // --- Delegações: só a nacional. Concede ao gestor de SP.
@@ -200,8 +201,8 @@ test("resultados, fila, delegação e 404 (ADR 0014, #174)", async ({ browser })
 
   // O delegado passa a ver os atalhos de resultados e fila (não o de delegações), só o escopo dele.
   await statePage.goto("/coordenacao");
-  await expect(statePage.getByRole("link", { name: "Questionário: resultados" })).toBeVisible();
-  await expect(statePage.getByRole("link", { name: "Questionário: delegar acesso" })).toHaveCount(0);
+  await expect(statePage.getByRole("link", { name: "Resultados do questionário" })).toBeVisible();
+  await expect(statePage.getByRole("link", { name: "Delegar acesso ao questionário" })).toHaveCount(0);
   await statePage.goto("/coordenacao/casas/resultados");
   await expect(statePage.locator(`a[href="/coordenacao/casas/resultados/${first.id}"]`)).toHaveCount(1);
   await expect(statePage.locator(`a[href="/coordenacao/casas/resultados/${outside.id}"]`)).toHaveCount(0);
@@ -342,15 +343,23 @@ test("a coordenação nacional cria, inicia, fecha e reabre um ciclo; tudo fica 
 
   // Novo ciclo com início previsto: a tela mostra as datas das janelas automáticas.
   const create = page.getByTestId("cycle-create");
-  await create.getByLabel("Início previsto").fill("2027-03-10");
+  await create.getByLabel("Início previsto").fill(day(90));
   await create.getByRole("button", { name: "Novo ciclo" }).click();
   await expect(done).toHaveText("Ciclo criado.");
   const planned = page.getByTestId("cycle-planned");
-  await expect(planned).toContainText("Início previsto em 10/03/2027.");
-  await expect(planned).toContainText("de 03/03/2027 a 17/03/2027");
+  await expect(planned).toContainText(`Início previsto em ${dateBr(day(90))}.`);
+  await expect(planned).toContainText(`de ${dateBr(day(83))} a ${dateBr(day(97))}`);
   const cycle = await planned.getAttribute("data-cycle");
   // O resumo no topo leva a cada bloco.
   await expect(page.getByTestId("cycles-summary")).toContainText(/Próximo: ciclo \d+/);
+  // Cada item numa linha própria, e o link diz só a janela e o estado; a explicação fica fora dele, sem sublinhado
+  // (relatório de UX 2026-12-16, A15: eram quatro links emendados que pareciam um parágrafo de erro).
+  const summary = page.getByTestId("cycles-summary");
+  const swapName = /^Troca de casa e de equipe: (Aberta|Fechada) agora\.$/;
+  const swapItem = summary.getByRole("listitem").filter({ has: page.getByRole("link", { name: swapName }) });
+  const swapLink = swapItem.getByRole("link", { name: swapName });
+  await expect(swapLink).toBeVisible();
+  expect((await swapItem.innerText()).length).toBeGreaterThan((await swapLink.innerText()).length);
 
   // As datas mudam: tirar o início deixa o ciclo sem calendário.
   await planned.getByLabel("Início previsto").fill("");

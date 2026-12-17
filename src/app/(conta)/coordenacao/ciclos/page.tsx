@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { Fragment } from "react";
 import { instance } from "@config/instance";
 import { COORDINATION_PATH } from "@/modules/access";
 import { requireCoordinationScreen } from "@/modules/houses";
@@ -170,11 +171,14 @@ function WindowCard({ kind, mode, open, range, today }: Readonly<{ kind: WindowK
 /** Resumo no topo, com âncoras: no celular a página é longa, e o estado de tudo cabe numa olhada. */
 function Summary({ view, windows, notes }: Readonly<{ view: ReturnType<typeof cyclesView>; windows: WindowsAdmin | null; notes: Record<WindowKind, string> }>) {
   const name = (template: string, cycle: Cycle) => fill(template, { number: String(cycle.number) });
-  const item = (href: string, text: string) => (
-    <li>
-      <a href={href} className={`${textLinkClass()} inline-flex min-h-11 items-center`}>
+  // Um item por linha, separados por traço (relatório de UX 2026-12-16, A15): o link diz só o que é e o estado; a
+  // explicação da janela vem embaixo, em texto comum, para não virar um bloco de links sublinhados emendados.
+  const item = (href: string, text: string, note = "") => (
+    <li className="flex flex-col border-t border-line py-1 first:border-t-0">
+      <a href={href} className={`${textLinkClass()} inline-flex min-h-11 items-center self-start`}>
         {text}
       </a>
+      {note && <span className="pb-2 text-base text-ink-muted">{note}</span>}
     </li>
   );
   return (
@@ -182,17 +186,13 @@ function Summary({ view, windows, notes }: Readonly<{ view: ReturnType<typeof cy
       <h2 id="summary-title" className="text-xl font-bold">
         {t.summaryTitle}
       </h2>
-      <ul className="flex flex-col text-lg">
+      <ul role="list" className="flex flex-col text-lg">
         {item("#running-title", view.running ? name(t.summaryRunning, view.running) : t.summaryNoRunning)}
         {item("#planned-title", view.planned ? name(t.summaryPlanned, view.planned) : t.summaryNoPlanned)}
         {view.lastClosed && item("#closed-title", name(t.summaryLastClosed, view.lastClosed))}
         {windows &&
           (["swap", "registration"] as const).map((kind) => (
-            <li key={kind}>
-              <a href={`#window-${kind}-title`} className={`${textLinkClass()} inline-flex min-h-11 items-center`}>
-                {`${t[kind].title}: ${windows[kind].open ? t[kind].stateOpen : t[kind].stateClosed} ${notes[kind]}`.trim()}
-              </a>
-            </li>
+            <Fragment key={kind}>{item(`#window-${kind}-title`, `${t[kind].title}: ${windows[kind].open ? t[kind].stateOpen : t[kind].stateClosed}`, notes[kind])}</Fragment>
           ))}
       </ul>
     </nav>

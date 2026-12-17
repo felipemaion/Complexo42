@@ -14,7 +14,7 @@ verifica() {
 
 docker info > /dev/null 2>&1 || { echo "sem Docker em funcionamento -- integracao PULADA"; exit 0; }
 
-IMG=${PG_IMAGEM:-postgres:17-alpine}
+IMG=${PG_IMAGEM:-public.ecr.aws/docker/library/postgres:17-alpine}
 NOME=migra-it-$$-$(head -c 4 /dev/urandom | od -An -tx1 | tr -d ' \n')
 BASE=$(mktemp -d)
 limpar() { docker rm -f "$NOME" > /dev/null 2>&1; rm -rf -- "$BASE"; return 0; }

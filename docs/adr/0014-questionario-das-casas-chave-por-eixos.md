@@ -8,6 +8,7 @@
 - **Substitui:** o formato e a pontuação do ADR 0008 §2.1 (quatro eixos de temperamento).
   Continuam valendo dele: a escolha da casa, o aceite do termo, a interface e o fato de a
   pessoa poder escolher outra casa.
+- **Instrumento (2026-12-16, #394):** o questionário atual fica; falta resolver a licença.
 - **Refs:** issues #91, #76 e #172.
 
 ## Contexto
@@ -88,9 +89,9 @@ A pessoa vê a casa ("a casa sugerida para você") e o **gráfico de aranha dos 
 definem a casa. As **notas** dos eixos 3 e 4 são internas e não aparecem na tela da casa. O
 **totem** (a medalha) passou a ser público entre membros (revisão de 2026-11-28). Por serem dados pessoais, aparecem em "Baixar meus dados" (LGPD art. 18).
 
-**Na página inicial da pessoa** (#203): a casa aceita (ou, sem ela, a sugerida pelo questionário) com nome, cor, descrição
-curta e o gráfico dos eixos 1 e 2 com as zonas; sem casa nem resultado, um convite para o questionário. O servidor
-nunca pede o totem a essa leitura (`readOwnHouseCard`; regra em `domain/home-card.ts`).
+**Na página inicial da pessoa** (#203): só o escudo, o nome e o link para "Minha casa"; sem casa nem resultado, um convite para
+o questionário. **Em "Minha casa"**, abaixo da apresentação: a medalha do totem e o gráfico dos eixos 1 e 2 com as zonas. O
+servidor nunca pede o totem à leitura da casa (`readOwnHouseCard`; regra em `domain/home-card.ts`).
 
 **Medalha do totem** (#266, só coordenação): no **detalhe** do resultado de cada pessoa, o brasão da casa **escolhida** e a medalha do totem aparecem em destaque, lado a lado e do mesmo tamanho, com o nome de cada um embaixo (`public/totens/`, WebP e PNG em 512 e 128, gerada por `scripts/otimizar-totens.mjs`; sem casa escolhida, só a medalha; sem medalha para o código, só o brasão). A **lista** de resultados continua sem totem e sem pedi-lo ao banco: o totem só aparece ao abrir a pessoa, o que registra o acesso (`log_questionnaire_view`). Até a #303 a pessoa não vê a própria medalha (guarda em `tests/totem-medal-privacy.test.ts` e E2E); `/totens/` exige login (o proxy não o exclui, ao contrário de `/casas/`).
 
@@ -233,7 +234,7 @@ meus dados" decifra e entrega o totem, as notas dos eixos e as respostas.
 
 ## Limites
 
-> Proposta (#395), **a aprovar pelo gestor**. O código de hoje já a cumpre, e duas guardas a fixam:
+> **Aprovado pelo gestor em 2026-12-16** (#395). O código cumpre, e duas guardas a fixam:
 > `tests/questionnaire-result-privacy.test.ts` (quem lê ou importa o resultado no `src`) e
 > `supabase/tests/questionnaire_readers.test.sql` (funções, políticas e visões do banco que o tocam).
 > Um leitor novo só passa se entrar na lista.

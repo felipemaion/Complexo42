@@ -100,6 +100,11 @@ export const instanceConfigSchema = z.strictObject({
     /** Nome da lista de abas do cabeçalho, para o leitor de tela (#540). */
     navLabel: text,
     navTabs: z.strictObject({ home: text, tasks: text, messages: text, house: text, coordination: text, account: text }),
+    /**
+     * Rótulo curto de uma aba abaixo de 400 px, onde a linha precisa caber com um contador (#709). Só na tela: o nome
+     * acessível continua o de `navTabs`, que deve conter o curto (WCAG 2.5.3).
+     */
+    navTabsShort: z.strictObject({ home: text.optional(), tasks: text.optional(), messages: text.optional(), house: text.optional(), coordination: text.optional() }),
     /** Nome da trilha da página ("Você está em"), para o leitor de tela. */
     navTrail: text,
     /** Página intermediária do link mágico: o login só acontece no clique (POST). */
@@ -331,6 +336,8 @@ export const instanceConfigSchema = z.strictObject({
     title: text,
     /** Pergunta inicial: "Você sabe o que quer fazer?". */
     activitiesTitle: text,
+    housesTitle: text,
+    orByHouse: text,
     consentTitle: text,
     consentAccept: text,
     /** Recusar o termo leva à escolha direta (join_method = self). */
@@ -400,6 +407,8 @@ export const instanceConfigSchema = z.strictObject({
     consentStoredNotice: text,
     transferClosedNotice: text,
     changeHouseLink: text,
+    viewHouseLink: text,
+    chooseHouseLink: text,
     /** Depois da casa aceita: o próximo passo é o perfil (via /inicio), ADR 0017. */
     continueLink: text,
     errors: z.strictObject({
@@ -611,6 +620,7 @@ export const instanceConfigSchema = z.strictObject({
       expiryNotice: text,
       expiryLegacy: text,
       publishButton: text,
+      createToggle: text,
       published: text,
       listTitle: text,
       houseLabel: text,
@@ -922,6 +932,7 @@ export const instanceConfigSchema = z.strictObject({
     statuses: z.strictObject({ open: text, closed: text, cancelled: text }),
     closedHint: text,
     publishTitle: text,
+    createToggle: text,
     targetLabel: text,
     targetNational: text,
     targetState: text.refine((v) => v.includes("{unit}"), "use {unit}"),
@@ -1045,10 +1056,12 @@ export const instanceConfigSchema = z.strictObject({
     timelineAll: text,
     timelineBy: text,
     timelineAbout: text,
+    timelineTo: text,
     timelineDueChange: text,
     timelineReason: text,
     timelineMission: text,
     timelineTask: text,
+    timelineCreatedAssigned: text,
     events: z.strictObject({ mission_created: text, mission_owner_changed: text, mission_due_changed: text, mission_completed: text, mission_cancelled: text, task_created: text, task_assigned: text, task_reassigned: text, task_unassigned: text, task_refused: text, task_released: text, task_due_changed: text, task_started: text, task_delivered: text, task_returned: text, task_approved: text, task_cancelled: text }),
     reasons: z.strictObject({ no_time: text, not_my_skill: text, conflict: text, other: text }),
     status: z.strictObject({ todo: text, doing: text, delivered: text, approved: text, cancelled: text }),

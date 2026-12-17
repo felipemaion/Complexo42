@@ -110,8 +110,10 @@ test("a gestora cria a medalha, concede no perfil com justificativa e revoga com
   await page.goto("/coordenacao");
   await page.getByRole("link", { name: "Medalhas", exact: true }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Medalhas" })).toBeVisible();
-  await expect(page.getByText(/Não escreva dado pessoal/)).toBeVisible();
   await expectAccessible(page, "lista de medalhas");
+  await expect(page.getByLabel("Unidade da medalha")).toBeHidden(); // B4
+  await page.getByTestId("create").locator("summary").click(); // B4: recolhido
+  await expect(page.getByText(/Não escreva dado pessoal/)).toBeVisible();
   await page.getByLabel("Unidade da medalha").selectOption(await unitId(PARENT_PATH));
   await page.getByLabel(/^Nome da medalha/).fill(badgeName);
   await page.getByLabel(/^Descrição/).fill("Ajudou no mutirão");
@@ -211,6 +213,7 @@ test("action enviada por quem não pode é recusada pelo banco: nada é concedid
   const page = await context.newPage();
   await signIn(page, root.email);
   await page.goto("/coordenacao/medalhas");
+  await page.getByTestId("create").locator("summary").click(); // B4: recolhido
   await page.getByLabel("Unidade da medalha").selectOption(await unitId(PARENT_PATH));
   await page.getByLabel(/^Nome da medalha/).fill(`Recusa ${stamp}`);
   await chooseImage(page);
@@ -230,6 +233,7 @@ test("action enviada por quem não pode é recusada pelo banco: nada é concedid
   await grantTab.getByLabel(/^Justificativa/).fill("Enviada por quem não pode");
   const createTab = await context.newPage();
   await createTab.goto("/coordenacao/medalhas");
+  await createTab.getByTestId("create").locator("summary").click(); // B4: recolhido
   await createTab.getByLabel(/^Nome da medalha/).fill(`Intrusa ${stamp}`);
   await chooseImage(createTab);
   await page.goto(`/coordenacao/medalhas/${badgeId}`);
@@ -275,6 +279,7 @@ test("a medalha aparece no perfil, o dono oculta e a coordenação continua vend
   await expect(owner.getByText(/Você ainda não recebeu medalhas/)).toBeVisible();
 
   await boss.goto("/coordenacao/medalhas");
+  await boss.getByTestId("create").locator("summary").click(); // B4: recolhido
   await boss.getByLabel("Unidade da medalha").selectOption(await unitId(PARENT_PATH));
   await boss.getByLabel(/^Nome da medalha/).fill(badgeName);
   await chooseImage(boss);

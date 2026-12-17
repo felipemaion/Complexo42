@@ -14,6 +14,7 @@ import { catalogAction } from "./actions";
 import {
   buttonClass,
   cardClass,
+  CreateDetails,
   fieldClass,
   noticeClass,
   PageShell,
@@ -32,7 +33,7 @@ const ERROR_ID = "erro-do-catalogo";
 // desativar e mesclar; renomear um grupo é uma operação à parte. Cada mudança fica registrada no banco.
 export default async function SkillCatalogPage({
   searchParams,
-}: Readonly<{ searchParams: Promise<{ erro?: string; feito?: string; habilidade?: string }> }>) {
+}: Readonly<{ searchParams: Promise<{ erro?: string; feito?: string; habilidade?: string; de?: string }> }>) {
   const { client } = await requireCoordinationScreen("skills");
   const query = await searchParams;
   const skills = await listAdminCatalog(client);
@@ -68,39 +69,6 @@ export default async function SkillCatalogPage({
           <option key={skill.id} value={skill.name} />
         ))}
       </datalist>
-      <section className={cardClass()}>
-        <h2 className="text-xl font-semibold">{c.createTitle}</h2>
-        <form action={catalogAction} className="flex flex-col gap-3">
-          <input type="hidden" name="acao" value="criar" />
-          <label className="flex flex-col gap-1 text-lg">
-            {c.nameLabel}
-            <input
-              name="nome"
-              type="text"
-              required
-              maxLength={skillNameLimits.max}
-              autoComplete="off"
-              className={field}
-            />
-          </label>
-          <label className="flex flex-col gap-1 text-lg">
-            {c.groupLabel}
-            <input
-              name="grupo"
-              type="text"
-              required
-              list={LIST_ID}
-              maxLength={skillNameLimits.max}
-              autoComplete="off"
-              className={field}
-            />
-          </label>
-          <p className="text-ink-muted">{c.groupHint}</p>
-          <button type="submit" className={button}>
-            {c.createButton}
-          </button>
-        </form>
-      </section>
       <CatalogFilter label={c.filterLabel}>
         {[...groups.entries()].map(([group, items]) => (
           <details
@@ -255,6 +223,38 @@ export default async function SkillCatalogPage({
           </details>
         ))}
       </CatalogFilter>
+      <CreateDetails key={skills.length} label={c.createButton} closeLabel={instance.teamWork.closeForm} open={Boolean(errorText) && query.de === "criar"}>
+        <form action={catalogAction} aria-label={c.createTitle} className={cardClass()}>
+          <input type="hidden" name="acao" value="criar" />
+          <label className="flex flex-col gap-1 text-lg">
+            {c.nameLabel}
+            <input
+              name="nome"
+              type="text"
+              required
+              maxLength={skillNameLimits.max}
+              autoComplete="off"
+              className={field}
+            />
+          </label>
+          <label className="flex flex-col gap-1 text-lg">
+            {c.groupLabel}
+            <input
+              name="grupo"
+              type="text"
+              required
+              list={LIST_ID}
+              maxLength={skillNameLimits.max}
+              autoComplete="off"
+              className={field}
+            />
+          </label>
+          <p className="text-ink-muted">{c.groupHint}</p>
+          <button type="submit" className={button}>
+            {c.createButton}
+          </button>
+        </form>
+      </CreateDetails>
       <Link
         href="/coordenacao/habilidades"
         className={`${textLinkClass()} self-center`}

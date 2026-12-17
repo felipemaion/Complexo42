@@ -43,8 +43,8 @@ docker image inspect "$IMAGEM" > /dev/null 2>&1 || { echo "imagem não encontrad
 
 # Imagens auxiliares fixadas por digest, como as do compose. Só existem aqui: no servidor, o proxy e
 # o relay de e-mail são do operador.
-NGINX_IMAGEM=nginx:1.27.5-alpine@sha256:65645c7bb6a0661892a8b03b89d0743208a18dd2f3f17a54ef4b76fb8e2f2a10
-MAILPIT_IMAGEM=axllent/mailpit:v1.27.11@sha256:e22dce5b36f93c77082e204a3942fb6b283b7896e057458400a4c88344c3df68
+NGINX_IMAGEM=public.ecr.aws/docker/library/nginx:1.27.5-alpine@sha256:65645c7bb6a0661892a8b03b89d0743208a18dd2f3f17a54ef4b76fb8e2f2a10
+MAILPIT_IMAGEM=ghcr.io/axllent/mailpit:v1.27.11@sha256:e22dce5b36f93c77082e204a3942fb6b283b7896e057458400a4c88344c3df68
 
 PROJ=c42stg; APP_PROJ=$PROJ-app
 PORTA=${STAGING_PORTA:-56430}; PORTA_MAILPIT=${STAGING_PORTA_MAILPIT:-56431}
@@ -118,6 +118,10 @@ baixa() { # baixa <comando de pull...>
 monta_e_testa() {
   etapa preparo "diretório do deploy, como no servidor"
   cp "$RAIZ/deploy/docker-compose.supabase.yml" "$RAIZ/deploy/kong.yml" "$RAIZ/deploy/docker-compose.app.yml" "$DIR/"
+  bash "$RAIZ/scripts/staging-ci/espelho.sh" "$DIR/docker-compose.supabase.yml"
+  # O restore-test tem a imagem do Postgres por padrão no próprio script: aqui, a mesma da cópia.
+  local db_imagem
+  db_imagem=$(awk '$1 == "image:" && $2 ~ /supabase\/postgres:/ { print $2; exit }' "$DIR/docker-compose.supabase.yml")
   cp -R "$RAIZ/deploy/initdb" "$DIR/initdb"
   mkdir -p "$DIR/questionario" "$DIR/data/logs"
   cp "$RAIZ/config/questionnaire.example.json" "$DIR/questionario/questionnaire.json"
@@ -280,9 +284,9 @@ monta_e_testa() {
   arq=$(ls -1t "$DIR"/backups/diario/*.age | head -n1)
   # O que o E2E deixou: 1 perfil e 1 casa aceita (a 2ª pessoa se excluiu, #155), 1 papel (a coordenação), a raiz e os municípios.
   MINIMOS="perfis=1 casas=1 papeis=1 unidades=1 municipios=5000" REGISTRO="$DIR/backup.log" \
-    INITDB_DIR="$DIR/initdb" bash "$RAIZ/deploy/restore-test.sh" "$arq" "$chave"
+    IMAGEM="$db_imagem" INITDB_DIR="$DIR/initdb" bash "$RAIZ/deploy/restore-test.sh" "$arq" "$chave"
   # A conferência morde: um mínimo impossível TEM de reprovar.
-  if MINIMOS="perfis=999999" INITDB_DIR="$DIR/initdb" bash "$RAIZ/deploy/restore-test.sh" "$arq" "$chave" > /dev/null 2>&1; then
+  if MINIMOS="perfis=999999" IMAGEM="$db_imagem" INITDB_DIR="$DIR/initdb" bash "$RAIZ/deploy/restore-test.sh" "$arq" "$chave" > /dev/null 2>&1; then
     echo "ERRO: o restore-test aprovou um banco abaixo do minimo"; return 1
   fi
   grep -q ' restore-test ok segundos=' "$DIR/backup.log" || { echo "o registro do restore-test nao saiu"; return 1; }

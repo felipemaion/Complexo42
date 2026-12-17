@@ -124,11 +124,11 @@ test.describe("coordenação por escopo com o Supabase local", () => {
     // Agrupada por tema (#667), com os rótulos que diziam pouco reescritos.
     await expect(page.getByRole("main").getByRole("heading", { level: 2 })).toHaveText(["Para fazer agora", "Pessoas", "Equipes", "Comunicação", "Administração"]); // #678
     const admin = page.getByRole("region", { name: "Administração" }).getByRole("link");
-    await expect(admin.filter({ hasText: "Quem coordena: cada estado" })).toHaveAttribute("href", "/coordenacao/estados");
-    await expect(admin.filter({ hasText: "Quem coordena: dar e retirar papéis" })).toHaveAttribute("href", "/coordenacao/papeis");
-    await expect(admin.filter({ hasText: "Regiões: escolher o estado" })).toHaveAttribute("href", "/coordenacao/regioes");
-    await expect(page.getByRole("region", { name: "Pessoas" }).getByRole("link", { name: "Enviar lista de pessoas autorizadas" })).toBeVisible();
-    await expect(page.getByRole("region", { name: "Comunicação" }).getByRole("link", { name: "Atividades: chamadas abertas a todos" })).toBeVisible();
+    await expect(admin.filter({ hasText: "Coordenação de cada estado" })).toHaveAttribute("href", "/coordenacao/estados");
+    await expect(admin.filter({ hasText: "Papéis da coordenação" })).toHaveAttribute("href", "/coordenacao/papeis");
+    await expect(admin.filter({ hasText: "Regiões do estado" })).toHaveAttribute("href", "/coordenacao/regioes");
+    await expect(page.getByRole("region", { name: "Pessoas" }).getByRole("link", { name: "Lista de pessoas autorizadas" })).toBeVisible();
+    await expect(page.getByRole("region", { name: "Comunicação" }).getByRole("link", { name: "Atividades abertas a todos" })).toBeVisible();
     // Um papel só: sem seletor, sem o submenu das coordenações (#660) e sem a trilha "Coordenação", que voltaria à mesma tela.
     await expect(page.getByTestId("scope-nav")).toHaveCount(0);
     await expect(page.getByTestId("trail")).toHaveCount(0);
@@ -149,7 +149,7 @@ test.describe("coordenação por escopo com o Supabase local", () => {
     // No estado, a tela de regiões é a dele: o rótulo diz "do estado".
     await expect(commands(page).filter({ hasText: "Regiões do estado" })).toBeVisible();
     await expect(commands(page).filter({ hasText: "Pessoas esperando liberação" })).toBeVisible();
-    for (const root of ["Enviar lista de pessoas autorizadas", "Quem coordena: cada estado", "Questionário: resultados"]) {
+    for (const root of ["Lista de pessoas autorizadas", "Coordenação de cada estado", "Resultados do questionário"]) {
       await expect(commands(page).filter({ hasText: root })).toHaveCount(0);
     }
     await expectAccessible(page, "/coordenacao/estadual/sp");
@@ -283,7 +283,7 @@ test.describe("coordenação por escopo com o Supabase local", () => {
     await expect(heading(page)).toHaveText(/^Coordenação da casa · Esparta · /);
     // Dois grupos (#667): pessoas da casa e o que a casa publica.
     await expect(page.getByRole("main").getByRole("heading", { level: 2 })).toHaveText(["Pessoas", "Comunicação"]);
-    await expect(commands(page)).toHaveText(["Buscar pessoas", "Membros da casa", "Novidades da página inicial", "Atividades: chamadas abertas a todos"]);
+    await expect(commands(page)).toHaveText(["Buscar pessoas", "Membros da casa", "Novidades da página inicial", "Atividades abertas a todos"]);
     await expectAccessible(page, "tela da casa");
 
     await commands(page).filter({ hasText: "Membros da casa" }).click();

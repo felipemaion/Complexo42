@@ -21,15 +21,21 @@ test.skip(!API || !SERVICE, "precisa do Supabase local e da chave service_role")
 const questionnaire = JSON.parse(readFileSync("config/questionnaire.example.json", "utf8")) as QuestionnaireConfig;
 
 /**
- * O totem é do membro (#303, ADR 0014 revisão de 28/11): na /inicio aparece a medalha com o nome do totem, lido e decifrado no
+ * O totem é do membro (#303, ADR 0014 revisão de 28/11): em Minha casa (/casa) aparece a medalha com o nome do totem, lido e decifrado no
  * servidor. As notas dos eixos, as respostas e o texto cifrado nunca vão à tela (nem ao HTML das telas da pessoa).
  */
 async function expectTotemAsMedalOnly(page: Page, totemCode: string) {
   const name = questionnaire.totemLabels[totemCode]!.name;
-  await page.goto("/inicio");
+  await page.goto("/casa");
   const medal = page.getByTestId("totem-medal");
   await expect(medal).toBeVisible();
   await expect(medal).toHaveAttribute("alt", name);
+  // No Início, só o escudo, o nome e o link: nada de medalha nem gráfico (#203).
+  await page.goto("/inicio");
+  await expect(page.getByTestId("own-house").getByTestId("house-shield")).toBeVisible();
+  await expect(page.getByRole("link", { name: "Ver minha casa" })).toHaveAttribute("href", "/casa");
+  await expect(page.getByTestId("totem-medal")).toHaveCount(0);
+  await expect(page.getByTestId("spider-chart")).toHaveCount(0);
   const sources = [await page.content(), ...(await Promise.all(["/casa", "/inicio"].map(async (path) => (await page.request.get(path)).text())))];
   for (const source of sources) {
     for (const internal of ["totem_enc", "scores_enc", "answers_enc"]) expect(source).not.toContain(internal);
@@ -444,11 +450,11 @@ test("sabe → atividade → apresentação → escolher outra → aceitar (self
   const requests = recordRequests(page);
 
   await page.getByRole("button", { name: "Não aceito, prefiro escolher a casa" }).click();
-  await page.getByRole("button", { name: "[PREENCHER] Atividade exemplo 2A" }).click();
+  await page.getByRole("button", { name: "Atenas", exact: true }).click();
   await expect(page.getByText("Conheça a casa")).toBeVisible();
   await expect(page.getByTestId("house-name")).toHaveText("Atenas");
   await page.getByRole("button", { name: "Escolher outra casa" }).click();
-  await page.getByRole("button", { name: "[PREENCHER] Atividade exemplo 3A" }).click();
+  await page.getByRole("button", { name: "Alexandria", exact: true }).click();
   await expect(page.getByTestId("house-name")).toHaveText("Alexandria");
   // O escudo da casa ao lado do nome, com o nome como alt e tamanho fixo (sem salto de layout).
   await expect(page.getByTestId("house-shield")).toHaveAttribute("alt", "Alexandria");
@@ -478,8 +484,11 @@ test("recusar o termo leva à escolha direta e não grava aceite", async ({ page
   const requests = recordRequests(page);
 
   await page.getByRole("button", { name: "Não aceito, prefiro escolher a casa" }).click();
-  await expect(page.getByRole("heading", { name: "O que você quer fazer?" })).toBeVisible();
-  await page.getByRole("button", { name: "[PREENCHER] Atividade exemplo 1A" }).click();
+  // Atividades ainda por preencher (#292): as quatro casas pelo nome, sem marcador na tela.
+  await expect(page.getByRole("heading", { name: "Escolha a sua casa" })).toBeVisible();
+  await expect(page.getByRole("main").getByRole("listitem").getByRole("button")).toHaveCount(4);
+  await expect(page.getByRole("main")).not.toContainText("PREENCHER");
+  await page.getByRole("button", { name: "Esparta", exact: true }).click();
   await page.getByRole("button", { name: "Aceitar" }).click();
   await expect(page.getByRole("main").getByText("Minha casa", { exact: true }).first()).toBeVisible();
 
@@ -495,7 +504,7 @@ test("quem ainda não está ativo vê o motivo e nada é gravado", async ({ page
   await admin(`/rest/v1/profiles?id=eq.${member.id}`, { method: "PATCH", body: JSON.stringify({ status: "suspended" }) });
   await page.goto("/casa");
   await page.getByRole("button", { name: "Não aceito, prefiro escolher a casa" }).click();
-  await page.getByRole("button", { name: "[PREENCHER] Atividade exemplo 1A" }).click();
+  await page.getByRole("button", { name: "Esparta", exact: true }).click();
   await page.getByRole("button", { name: "Aceitar" }).click();
   await expect(page.getByRole("main").getByRole("alert")).toHaveText("Complete o seu cadastro antes de escolher a casa.");
   expect(await houseRows(member.id)).toEqual([]);
@@ -506,7 +515,7 @@ test("quem ainda está só no estado (sem região) escolhe a casa (ADR 0011)", a
   await signIn(page, member.email);
   await page.goto("/casa");
   await page.getByRole("button", { name: "Não aceito, prefiro escolher a casa" }).click();
-  await page.getByRole("button", { name: "[PREENCHER] Atividade exemplo 1A" }).click();
+  await page.getByRole("button", { name: "Esparta", exact: true }).click();
   await page.getByRole("button", { name: "Aceitar" }).click();
   await expect(page.getByRole("main").getByText("Minha casa", { exact: true }).first()).toBeVisible();
   await expect(page.getByRole("main").getByRole("alert")).toHaveCount(0);
@@ -520,7 +529,7 @@ test("tirada da casa pela coordenação, a pessoa vê o motivo e não volta sozi
   await signIn(page, member.email);
   await page.goto("/casa");
   await page.getByRole("button", { name: "Não aceito, prefiro escolher a casa" }).click();
-  await page.getByRole("button", { name: "[PREENCHER] Atividade exemplo 1A" }).click();
+  await page.getByRole("button", { name: "Esparta", exact: true }).click();
   await page.getByRole("button", { name: "Aceitar" }).click();
   await expect(page.getByRole("main").getByText("Minha casa", { exact: true }).first()).toBeVisible();
   // Encerrado fora do JWT da pessoa (ended_by fica nulo, como numa operação da coordenação).
@@ -531,7 +540,7 @@ test("tirada da casa pela coordenação, a pessoa vê o motivo e não volta sozi
   expect(ended.ok).toBe(true);
   await page.goto("/casa");
   await page.getByRole("button", { name: "Não aceito, prefiro escolher a casa" }).click();
-  await page.getByRole("button", { name: "[PREENCHER] Atividade exemplo 2A" }).click();
+  await page.getByRole("button", { name: "Atenas", exact: true }).click();
   await page.getByRole("button", { name: "Aceitar" }).click();
   await expect(page.getByRole("main").getByRole("alert")).toHaveText(/A coordenação tirou você da sua casa/);
   expect(await houseRows(member.id)).toEqual([]);

@@ -7,7 +7,7 @@ import { BADGE_IMAGE_UPLOAD_PATH, BadgeImage, BadgeImageFields, badgeLimits, rea
 import { sessionHouseClient } from "@/modules/houses";
 import { lookupOwn } from "@/lib/lookup-own";
 import { requireUserClient } from "@/server/auth/session";
-import { buttonClass, cardClass, fieldClass, noticeClass, PageShell, textLinkClass } from "@/modules/ui";
+import { buttonClass, cardClass, CreateDetails, fieldClass, noticeClass, PageShell, textLinkClass } from "@/modules/ui";
 
 export const metadata: Metadata = { title: instance.badgesAdmin.title };
 
@@ -31,40 +31,6 @@ export default async function BadgesPage({ searchParams }: Readonly<{ searchPara
           {error}
         </p>
       )}
-      <form method="post" action={BADGE_IMAGE_UPLOAD_PATH} encType="multipart/form-data" className={cardClass()}>
-        <h2 className="text-xl font-bold">{text.create.title}</h2>
-        <p id="badge-public" className={noticeClass("info")}>
-          {text.publicWarning}
-        </p>
-        <div className="flex flex-col gap-2">
-          <label htmlFor="badge-unit" className="text-lg font-bold">
-            {text.create.unitLabel}
-          </label>
-          <select id="badge-unit" name="unidade" required className={fieldClass()}>
-            {units.map((unit) => (
-              <option key={unit.id} value={unit.id}>
-                {unit.name}
-              </option>
-            ))}
-          </select>
-        </div>
-        <div className="flex flex-col gap-2">
-          <label htmlFor="badge-name" className="text-lg font-bold">
-            {text.create.nameLabel}
-          </label>
-          <input id="badge-name" name="nome" type="text" required minLength={badgeLimits.name.min} maxLength={badgeLimits.name.max} autoComplete="off" aria-describedby="badge-public" className={fieldClass()} />
-        </div>
-        <div className="flex flex-col gap-2">
-          <label htmlFor="badge-description" className="text-lg font-bold">
-            {text.create.descriptionLabel}
-          </label>
-          <textarea id="badge-description" name="descricao" rows={3} maxLength={badgeLimits.description.max} aria-describedby="badge-public" className={fieldClass()} />
-        </div>
-        <BadgeImageFields text={text.image} />
-        <button type="submit" className={buttonClass("primary", "lg")}>
-          {text.create.button}
-        </button>
-      </form>
       <section aria-labelledby="badges-list" className="flex flex-col gap-3">
         <h2 id="badges-list" className="text-xl font-bold">
           {text.listTitle}
@@ -86,6 +52,41 @@ export default async function BadgesPage({ searchParams }: Readonly<{ searchPara
           </ul>
         )}
       </section>
+      <CreateDetails key={badges.length} label={text.create.title} closeLabel={instance.teamWork.closeForm} open={Boolean(error)}>
+        <form method="post" action={BADGE_IMAGE_UPLOAD_PATH} encType="multipart/form-data" aria-label={text.create.title} className={cardClass()}>
+          <p id="badge-public" className={noticeClass("info")}>
+            {text.publicWarning}
+          </p>
+          <div className="flex flex-col gap-2">
+            <label htmlFor="badge-unit" className="text-lg font-bold">
+              {text.create.unitLabel}
+            </label>
+            <select id="badge-unit" name="unidade" required className={fieldClass()}>
+              {units.map((unit) => (
+                <option key={unit.id} value={unit.id}>
+                  {unit.name}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="flex flex-col gap-2">
+            <label htmlFor="badge-name" className="text-lg font-bold">
+              {text.create.nameLabel}
+            </label>
+            <input id="badge-name" name="nome" type="text" required minLength={badgeLimits.name.min} maxLength={badgeLimits.name.max} autoComplete="off" aria-describedby="badge-public" className={fieldClass()} />
+          </div>
+          <div className="flex flex-col gap-2">
+            <label htmlFor="badge-description" className="text-lg font-bold">
+              {text.create.descriptionLabel}
+            </label>
+            <textarea id="badge-description" name="descricao" rows={3} maxLength={badgeLimits.description.max} aria-describedby="badge-public" className={fieldClass()} />
+          </div>
+          <BadgeImageFields text={text.image} />
+          <button type="submit" className={buttonClass("primary", "lg")}>
+            {text.create.button}
+          </button>
+        </form>
+      </CreateDetails>
       <Link href={COORDINATION_PATH} className={`${textLinkClass()} self-center`}>
         {instance.coordination.backLink}
       </Link>

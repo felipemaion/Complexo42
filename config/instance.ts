@@ -63,6 +63,7 @@ export const instance = parseInstanceConfig({
     // Abas do cabeçalho e trilha da página (#540): a trilha substitui o "Voltar" do #205.
     navLabel: "Áreas",
     navTabs: { home: "Início", tasks: "Tarefas", messages: "Mensagens", house: "Minha casa", coordination: "Coordenação", account: "Conta" },
+    navTabsShort: { house: "Casa" },
     navTrail: "Você está em",
     confirmTitle: "Entrar",
     confirmMessage: "Toque no botão abaixo para concluir a entrada.",
@@ -264,7 +265,7 @@ export const instance = parseInstanceConfig({
     title: "Excluir minha conta",
     warnings: [
       "Vamos apagar a sua conta e tudo o que guardamos sobre você: nome, WhatsApp, redes, cidade, equipe, casa e papéis.",
-      "Não dá para desfazer. Se quiser uma cópia dos seus dados, baixe antes em Conta, no termo aceito.",
+      "Não dá para desfazer. Se quiser uma cópia dos seus dados, baixe antes: em Conta, toque em “Baixar meus dados”.",
       "Fica só uma contagem anônima das atividades, sem nada que identifique você. As cópias de segurança são apagadas sozinhas em até 35 dias.",
     ],
     reauthMessage:
@@ -396,6 +397,9 @@ export const instance = parseInstanceConfig({
   houseSelection: {
     title: "Sua casa de formação",
     activitiesTitle: "O que você quer fazer?",
+    // Sem atividade entregue (#292), quem recusa o termo escolhe a casa pelo nome.
+    housesTitle: "Escolha a sua casa",
+    orByHouse: "Ou escolha pela casa:",
     consentTitle: "Antes do questionário",
     consentAccept: "Aceito e quero responder",
     consentDecline: "Não aceito, prefiro escolher a casa",
@@ -440,7 +444,7 @@ export const instance = parseInstanceConfig({
       expectUnavailable: "Não foi possível mostrar o que se espera desta casa agora.",
       loading: "Carregando a comparação...",
       confirmButton: "Escolher esta casa",
-      backButton: "Voltar à casa sugerida",
+      backButton: "Voltar para a casa sugerida",
     },
     submitting: "Calculando o seu resultado...",
     acceptedTitle: "Minha casa",
@@ -450,6 +454,8 @@ export const instance = parseInstanceConfig({
       "Suas respostas ficam guardadas de forma cifrada, só para comparar com as casas se você quiser trocar. Você pode baixá-las ou apagá-las junto com a conta.",
     transferClosedNotice: "A troca de casa está fechada no momento. A coordenação avisa quando abrir.",
     changeHouseLink: "Trocar de casa",
+    viewHouseLink: "Ver minha casa",
+    chooseHouseLink: "Escolher minha casa",
     continueLink: "Continuar",
     errors: {
       unavailable: "Esta casa não está disponível no momento. Fale com a coordenação.",
@@ -482,7 +488,7 @@ export const instance = parseInstanceConfig({
       saveButton: "Salvar medalhas",
       saved: "Medalhas salvas.",
       errors: { invalid: "Não entendi a escolha. Confira as posições e tente de novo.", forbidden: "Só quem está ativo escolhe as medalhas.", failed: "Não foi possível salvar agora. Tente de novo." },
-      backLink: "Voltar ao perfil",
+      backLink: "Voltar para o perfil",
       medals: {
         title: "Medalhas recebidas",
         empty: "Você ainda não recebeu medalhas. Quando a coordenação reconhecer um feito seu, ele aparece aqui.",
@@ -500,7 +506,7 @@ export const instance = parseInstanceConfig({
   // Ciclos da incubadora (#607, ADR 0016): a tela da coordenação nacional.
   cycles: {
     menuLink: "Ciclos e janelas",
-    title: "Ciclos da incubadora",
+    title: "Ciclos e janelas",
     intro: "Crie o próximo ciclo, inicie, feche e, para corrigir um erro, reabra o último. As datas são opcionais e podem mudar. Fechar um ciclo não encerra nenhuma equipe. Tudo fica registrado.",
     cycleName: "Ciclo {number}",
     runningTitle: "Ciclo em andamento",
@@ -741,6 +747,7 @@ export const instance = parseInstanceConfig({
       // Só para a gestão, que publicava antes da validade obrigatória (ADR 0022).
       expiryLegacy: "As que foram publicadas antes, sem data, passaram a valer 90 dias desde a publicação.",
       publishButton: "Publicar",
+      createToggle: "Criar novidade",
       published: "Novidade publicada.",
       listTitle: "Publicadas",
       houseLabel: "casa {house}",
@@ -756,7 +763,7 @@ export const instance = parseInstanceConfig({
         forbidden: "Você não pode publicar ou arquivar nesta unidade.",
         failed: "Não deu certo agora. Tente de novo.",
       },
-      backLink: "Voltar à coordenação",
+      backLink: "Voltar para a coordenação",
     },
   },
   // Participação anterior na Academia (#397): pergunta opcional no perfil e fila da coordenação nacional.
@@ -797,10 +804,10 @@ export const instance = parseInstanceConfig({
       forbidden: "Sua conta não pode alterar esta resposta agora.",
       failed: "Não deu certo agora. Tente de novo.",
     },
-    backLink: "Voltar à página inicial",
+    backLink: "Voltar para o início",
     queue: {
-      menuLink: "Turmas na Academia: confirmar",
-      title: "Turmas na Academia",
+      menuLink: "Confirmar turmas na Academia",
+      title: "Confirmar turmas na Academia",
       intro: "Turmas aguardando a confirmação da coordenação nacional, das pessoas mais antigas na fila para as mais novas. Cada uma se decide separadamente.",
       empty: "Nenhuma resposta aguardando.",
       yearsLabel: "Turma",
@@ -815,7 +822,7 @@ export const instance = parseInstanceConfig({
         not_pending: "Esta turma já foi decidida ou a pessoa alterou a resposta. A fila foi atualizada.",
         failed: "Não deu certo agora. Tente de novo.",
       },
-      backLink: "Voltar à coordenação",
+      backLink: "Voltar para a coordenação",
     },
   },
   skills: {
@@ -823,7 +830,7 @@ export const instance = parseInstanceConfig({
     title: "Minhas habilidades",
     intro: "Marque o que você faz no dia a dia (luta, teatro, banda, jardinagem...). Pode marcar até {max}. Não pedimos nível: é só marcar.",
     searchLabel: "Buscar habilidade",
-    counter: "Suas {count} de {max}",
+    counter: "{count} de {max} escolhidas",
     limitReached: "Você chegou ao máximo. Tire uma para escolher outra.",
     empty: "Nenhuma habilidade encontrada.",
     removeSkill: "Tirar",
@@ -1022,9 +1029,9 @@ export const instance = parseInstanceConfig({
   },
   questionnaireCoordination: {
     columnActions: "Ações",
-    linkResults: "Questionário: resultados",
-    linkQueue: "Questionário: casos para analisar",
-    linkDelegations: "Questionário: delegar acesso",
+    linkResults: "Resultados do questionário",
+    linkQueue: "Casos do questionário para analisar",
+    linkDelegations: "Delegar acesso ao questionário",
     backLink: "Voltar para a coordenação",
     noName: "(sem nome: perfil incompleto ou nome indisponível)",
     results: {
@@ -1063,7 +1070,7 @@ export const instance = parseInstanceConfig({
       backLink: "Voltar para a lista",
     },
     queue: {
-      title: "Casos para analisar",
+      title: "Casos do questionário para analisar",
       intro: "Casos esperando a decisão da coordenação (pedidos de análise antigos). Abrir um caso fica registrado.",
       empty: "Não há casos abertos.",
       columnPerson: "Pessoa",
@@ -1163,7 +1170,7 @@ export const instance = parseInstanceConfig({
       revokeButton: "Confirmar revogação",
       revokedOn: "Revogada em {date}:",
       truncated: "Aparecem só as {max} concessões mais recentes.",
-      backLink: "Voltar às medalhas",
+      backLink: "Voltar para as medalhas",
     },
     grant: {
       title: "Conceder medalha",
@@ -1273,7 +1280,7 @@ export const instance = parseInstanceConfig({
   teams: {
     // Missões e tarefas ficam dentro de cada equipe (#667): o rótulo diz onde achá-las.
     menuLink: "Equipes, missões e tarefas",
-    title: "Equipes",
+    title: "Equipes, missões e tarefas",
     intro: "Abra uma equipe para escolher quem participa e quem lidera. Para adicionar pessoas, marque-as na busca de pessoas.",
     createTitle: "Criar equipe",
     parentLabel: "Dentro de",
@@ -1323,9 +1330,9 @@ export const instance = parseInstanceConfig({
       spokespersonByAbove: "Quem nomeia o porta-voz é a coordenação acima da equipe.",
       removeSpokesperson: "Tirar o porta-voz",
       leadNone: "Sem coordenador. Escolha alguém de {house} na lista de membros.",
-      leadNoCandidate: "Ninguém de {house} na equipe: ela fica sem coordenador.",
+      leadNoCandidate: "não há ninguém de {house} na equipe.",
       spokespersonNone: "Sem porta-voz. Escolha alguém de {house} na lista de membros.",
-      spokespersonNoCandidate: "Ninguém de {house} na equipe: ela fica sem porta-voz.",
+      spokespersonNoCandidate: "não há ninguém de {house} na equipe.",
       offRuleLead: "Fora da regra da casa: o coordenador deve ser de {house}. Para trocar, use “Passar a coordenação para esta pessoa” em alguém de {house}.",
       offRuleSpokesperson: "Fora da regra da casa: o porta-voz deve ser de {house}. Para trocar, use “Passar o porta-voz para esta pessoa” em alguém de {house}.",
       offRuleBadge: "Fora da regra da casa",
@@ -1338,7 +1345,7 @@ export const instance = parseInstanceConfig({
       full: "A equipe está cheia: não cabem mais pessoas. Tire alguém para abrir vaga.",
       addHint: "Para adicionar pessoas, marque-as na busca de pessoas e escolha esta equipe.",
       addLink: "Buscar pessoas",
-      backLink: "Voltar às equipes",
+      backLink: "Voltar para as equipes",
     },
     select: {
       legend: "Formar equipe com as pessoas marcadas",
@@ -1380,8 +1387,8 @@ export const instance = parseInstanceConfig({
   // Missões e tarefas de equipe (#431, ADR 0019). `{date}` e `{name}` são trocados na tela.
   /** Atividades da Nacional, do estado e da casa (#527). */
   activities: {
-    title: "Atividades",
-    menuLink: "Atividades: chamadas abertas a todos",
+    title: "Atividades abertas a todos",
+    menuLink: "Atividades abertas a todos",
     intro: "Publique uma atividade para o país, o seu estado ou a sua casa, e aprove o que as pessoas entregam.",
     origins: { national: "Da Nacional", state: "Do seu estado", house: "Da sua casa" },
     nationalCardTitle: "A Nacional pediu",
@@ -1390,6 +1397,7 @@ export const instance = parseInstanceConfig({
     statuses: { open: "Aberta", closed: "Encerrada", cancelled: "Cancelada" },
     closedHint: "Esta atividade foi encerrada. Sua entrega continua valendo.",
     publishTitle: "Nova atividade",
+    createToggle: "Criar atividade",
     targetLabel: "Para quem",
     targetNational: "Todas as pessoas do país",
     targetState: "Todas as pessoas de {unit}",
@@ -1419,7 +1427,7 @@ export const instance = parseInstanceConfig({
     closeHint: "Ninguém mais poderá começar ou entregar. O que já foi entregue ainda pode ser aprovado.",
     cancel: "Cancelar atividade",
     cancelHint: "A atividade some da lista de quem recebeu e nada mais pode ser aprovado. Não há como desfazer.",
-    back: "Voltar às atividades",
+    back: "Voltar para as atividades",
     saving: "Salvando…",
     unnamed: "Nome indisponível",
     errors: {
@@ -1445,8 +1453,8 @@ export const instance = parseInstanceConfig({
     mineEmpty: "Você não tem tarefas agora.",
     // Aba Tarefas (#673): "Minhas" e, para quem coordena equipes, "Que eu coordeno".
     tabsLabel: "Suas tarefas",
-    tabMine: "Minhas (itens: {count})",
-    tabRun: "Que eu coordeno (equipes: {count})",
+    tabMine: "Minhas ({count})",
+    tabRun: "Que eu coordeno ({count})",
     forMe: "Tarefa para mim",
     forMeMission: "Missão",
     forMeNoMission: "Ainda não há missão aberta nas suas equipes. Quem conduz a equipe cria a missão.",
@@ -1514,7 +1522,7 @@ export const instance = parseInstanceConfig({
     onlyMine: "Só as minhas",
     showAll: "Todas as tarefas",
     columnEmpty: "Nada aqui.",
-    backToTeam: "Voltar à equipe",
+    backToTeam: "Voltar para a equipe",
     colleaguesTitle: "Colegas da equipe",
     colleaguesEmpty: "Por enquanto, só você está nesta equipe.",
     colleaguesNote: "No perfil de cada colega aparece o contato que ele ou ela liberou para a equipe. Quem vê o seu, você escolhe em",
@@ -1529,10 +1537,12 @@ export const instance = parseInstanceConfig({
     timelineAll: "Ver a equipe inteira",
     timelineBy: "Por {name}",
     timelineAbout: "Sobre {name}",
+    timelineTo: "Para {name}",
     timelineDueChange: "Prazo: de {old} para {date}",
     timelineReason: "Motivo: {reason}",
     timelineMission: "Missão: {title}",
     timelineTask: "Tarefa: {title}",
+    timelineCreatedAssigned: "Tarefa criada e distribuída",
     events: {
       mission_created: "Missão criada",
       mission_owner_changed: "Responsável pela missão mudou",
@@ -1617,7 +1627,7 @@ export const instance = parseInstanceConfig({
     // Missões abertas entre as equipes coordenadas (#678).
     missions: {
       menuLink: "Missões abertas das equipes",
-      title: "Missões abertas",
+      title: "Missões abertas das equipes",
       intro: "As missões das equipes que você coordena. Para aprovar uma entrega, abra a missão.",
       all: "Todas",
       onlyToApprove: "Só com entrega para aprovar",
@@ -1666,7 +1676,7 @@ export const instance = parseInstanceConfig({
       backLink: "Voltar para a coordenação da casa",
     },
     allowlist: {
-      menuLink: "Enviar lista de pessoas autorizadas",
+      menuLink: "Lista de pessoas autorizadas",
       title: "Lista de pessoas autorizadas",
       intro:
         "Envie o arquivo com os e-mails de quem pode entrar: todo mundo que fez a formação, com ou sem aprovação. Pode ser uma planilha salva como CSV ou um arquivo de texto com um e-mail por linha. Quem estava esperando com um desses e-mails é liberado na hora.",
@@ -1781,8 +1791,8 @@ export const instance = parseInstanceConfig({
     },
     // Coordenação estadual pelo mapa do Brasil (#541): a nacional vê quais estados têm coordenação, nomeia e retira.
     states: {
-      menuLink: "Quem coordena: cada estado",
-      title: "Coordenação estadual",
+      menuLink: "Coordenação de cada estado",
+      title: "Coordenação de cada estado",
       intro: "Veja quais estados têm coordenação, nomeie quem coordena cada um ou retire.",
       mapLabel: "Mapa do Brasil",
       legendWith: "Com coordenação ({n})",
@@ -1820,7 +1830,7 @@ export const instance = parseInstanceConfig({
     regions: {
       menuLink: "Regiões do estado",
       // Na nacional a tela pede o estado antes (#667: "Regiões do estado" ali não dizia qual).
-      menuLinkNational: "Regiões: escolher o estado",
+      menuLinkNational: "Regiões do estado",
       title: "Regiões do estado",
       intro: "Crie as regiões do estado, nomeie quem coordena cada uma e escolha os municípios e distritos que ela cobre.",
       noStates: "Você não coordena nenhum estado.",
@@ -1831,7 +1841,7 @@ export const instance = parseInstanceConfig({
       nameLabel: "Nome da região",
       createButton: "Criar região",
       createdNotice: "Região criada.",
-      backToRegions: "Voltar às regiões",
+      backToRegions: "Voltar para as regiões",
       coordinatorTitle: "Coordenação da região",
       coordinator: {
         emailLabel: "E-mail de login de quem vai coordenar",
@@ -1898,7 +1908,7 @@ export const instance = parseInstanceConfig({
         zoomReset: "Ver o mapa inteiro",
         stateView: "Municípios do estado",
         capitalView: "Capital por distrito",
-        backToState: "Voltar aos municípios",
+        backToState: "Voltar para os municípios",
         paintCapital: "Pintar a capital inteira",
         stateHint:
           "Clique num município para pintar com a região do pincel. Clique na capital para dividir por distrito. Os municípios pequenos ficam mais fáceis com o zoom ou pela lista.",
@@ -1912,7 +1922,7 @@ export const instance = parseInstanceConfig({
         listTitle: "Áreas por região",
         listIntro: "Toque num município para pôr na região do pincel; tocar de novo tira. É a mesma divisão do mapa.",
         searchLabel: "Buscar município ou distrito",
-        searchHint: "Enter põe o primeiro achado na região do pincel (nunca tira) e limpa a busca. Os achados ficam contornados no mapa.",
+        searchHint: "A tecla Enter coloca o primeiro resultado na região escolhida (nunca remove) e limpa a busca. Os resultados ficam contornados no mapa.",
         found: "Áreas achadas: {count}.",
         municipalities: "Municípios: {count}",
         districts: "Distritos",
@@ -1942,7 +1952,7 @@ export const instance = parseInstanceConfig({
     },
     // Papéis por escopo (#22, ADR 0002): só para baixo e dentro da própria área.
     roles: {
-      menuLink: "Quem coordena: dar e retirar papéis",
+      menuLink: "Papéis da coordenação",
       title: "Papéis da coordenação",
       intro:
         "Dê um papel a alguém da sua área numa unidade abaixo da sua, ou retire um papel que você pode revogar. Por segurança, a resposta é a mesma exista ou não uma conta com o e-mail, e há um limite de tentativas por hora.",

@@ -117,6 +117,23 @@ test("a coordenação vê os dois mapas só com faixas; o membro e a leitura dir
   await expect(manager.getByTestId("map-legend").getByRole("listitem")).toHaveText(BANDS);
   await expect(manager.getByTestId("map-rmsp").locator("svg path")).toHaveCount(39);
   await expect(manager.getByTestId("map-sp").locator("svg path")).toHaveCount(96);
+  // Contorno visível em toda área, com ou sem gente: traço da cor de borda de campo (3:1 sobre o fundo) e de 1 px na
+  // tela, não 1 unidade do desenho encolhida a 0,35 px (relatório de UX 2026-12-16, A11).
+  const outline = await manager
+    .getByTestId("map-sp")
+    .locator("svg path")
+    .first()
+    .evaluate((path) => {
+      const style = getComputedStyle(path);
+      const probe = document.createElement("span");
+      probe.style.color = "var(--c-field)";
+      document.body.append(probe);
+      const field = getComputedStyle(probe).color;
+      probe.remove();
+      return { stroke: style.stroke, field, effect: style.vectorEffect };
+    });
+  expect(outline.stroke).toBe(outline.field);
+  expect(outline.effect).toBe("non-scaling-stroke");
   const rmsp = await bandsOf(manager, "rmsp");
   const sp = await bandsOf(manager, "sp");
   expect(rmsp).toHaveLength(39);

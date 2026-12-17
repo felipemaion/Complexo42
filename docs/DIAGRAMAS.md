@@ -862,6 +862,6 @@ erDiagram
 ## O que ainda não existe
 
 - Núcleos, cargos internos, reuniões e presença: só o ADR 0013 (aceito), nas issues #168 a
-  #170, bloqueadas por missões e pontos; pendem só as perguntas 91 a 93 (padrão conservador).
+  #170, bloqueadas por missões e pontos; nas perguntas 91 a 93 valem os padrões.
 - Porta-voz do ciclo e avaliação (dupla): sem código ainda, nas issues #69 e #72. O painel da casa
   (ADR 0008 §3) e as funções `app.can_*` dele ainda não têm issue própria.

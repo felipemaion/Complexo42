@@ -55,7 +55,8 @@ export async function catalogAction(formData: FormData): Promise<void> {
     log.warn("skill_catalog_change_refused", { action, reason: result.error });
     // Na mesclagem, a linha vai junto: a tela liga a mensagem ao campo que a causou.
     const row = action === "mesclar" ? `&habilidade=${encodeURIComponent(text(formData, "habilidade"))}` : "";
-    redirect(`${CATALOG_PATH}?erro=${result.error}${row}`);
+    const from = action === "criar" ? "&de=criar" : ""; // o formulário de criar volta aberto (B4)
+    redirect(`${CATALOG_PATH}?erro=${result.error}${row}${from}`);
   }
   revalidatePath(CATALOG_PATH);
   redirect(`${CATALOG_PATH}?feito=1`);

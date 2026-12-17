@@ -98,7 +98,8 @@ Navegador → Cloudflare (proxy, TLS, WAF) → Caddy do servidor
 ### 5. E-mail
 
 O link mágico e os convites saem por um **relay SMTP com plano gratuito** (decisão e limites
-na #73). O login com Google é a via principal, porque não depende de cota de e-mail.
+na #73). O login com Google é a via principal, porque não depende de cota de e-mail. No cadastro em
+massa, os convites saem em lotes de cerca de 80 por dia (decisão de 2026-12-16).
 
 ### 6. Borda e monitoramento
 

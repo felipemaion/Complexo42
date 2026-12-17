@@ -8,7 +8,7 @@ import { sessionHouseClient } from "@/modules/houses";
 import { decryptField } from "@/server/crypto";
 import { activityPath } from "@/server/auth/routes";
 import { requireUserClient } from "@/server/auth/session";
-import { buttonClass, cardClass, noticeClass, PageShell, SubmitButton, textLinkClass } from "@/modules/ui";
+import { buttonClass, cardClass, CreateDetails, noticeClass, PageShell, SubmitButton, textLinkClass } from "@/modules/ui";
 import { activityAction } from "../../tarefas/activity-actions";
 import { ActivityOutcome, OriginBadge } from "../../tarefas/activity-parts";
 import { dateBr, Field, inputClass } from "../../tarefas/forms";
@@ -48,60 +48,6 @@ export default async function ActivitiesPage({ searchParams }: Readonly<{ search
           {text.errors.load}
         </p>
       )}
-      {targets !== null && targets.length > 0 && (
-        <form action={activityAction} className={cardClass()} aria-labelledby="new-activity">
-          <h2 id="new-activity" className="text-xl font-bold">
-            {text.publishTitle}
-          </h2>
-          <input type="hidden" name="acao" value="publish" />
-          <input type="hidden" name="volta" value="lista" />
-          <Field label={text.targetLabel}>
-            <select name="alvo" required className={inputClass}>
-              {targets.map((target) => (
-                <option key={`${target.unitId}|${target.house ?? ""}`} value={`${target.unitId}|${target.house ?? ""}`}>
-                  {targetLabel(target)}
-                </option>
-              ))}
-            </select>
-          </Field>
-          {houses.length > 0 && (
-            <div className="flex flex-col gap-1">
-              <Field label={text.personLabel}>
-                <select name="pessoa" defaultValue="" className={inputClass} aria-describedby="person-hint">
-                  <option value="">{text.personAll}</option>
-                  {houses.map(({ target, people }) => (
-                    <optgroup key={`${target.unitId}|${target.house}`} label={targetLabel(target)}>
-                      {(people ?? []).map((person) => (
-                        <option key={person.id} value={person.id}>
-                          {person.name ?? text.unnamed}
-                        </option>
-                      ))}
-                    </optgroup>
-                  ))}
-                </select>
-              </Field>
-              <p id="person-hint" className="text-base text-ink-muted">
-                {text.personHint}
-              </p>
-            </div>
-          )}
-          <Field label={text.titleLabel}>
-            <input name="titulo" required minLength={3} maxLength={activityTitleMaxLength} className={inputClass} />
-          </Field>
-          <Field label={text.descriptionLabel}>
-            <textarea name="descricao" rows={3} maxLength={activityDescriptionMaxLength} className={inputClass} aria-describedby="no-personal-data" />
-          </Field>
-          <p id="no-personal-data" className="text-base text-ink-muted">
-            {text.noPersonalData}
-          </p>
-          <Field label={text.dueLabel}>
-            <input type="date" name="prazo" required className={inputClass} />
-          </Field>
-          <SubmitButton className={buttonClass("primary", "lg")} pendingLabel={text.saving}>
-            {text.publish}
-          </SubmitButton>
-        </form>
-      )}
       {activities !== null && (
         <section aria-labelledby="activity-list" className="flex flex-col gap-3">
           <h2 id="activity-list" className="text-xl font-bold">
@@ -131,8 +77,61 @@ export default async function ActivitiesPage({ searchParams }: Readonly<{ search
           )}
         </section>
       )}
+      {targets !== null && targets.length > 0 && (
+        <CreateDetails key={activities?.[0]?.id ?? ""} label={text.createToggle} closeLabel={instance.teamWork.closeForm} open={Boolean(query.erro)}>
+          <form action={activityAction} className={cardClass()} id="new-activity" aria-label={text.publishTitle}>
+            <input type="hidden" name="acao" value="publish" />
+            <input type="hidden" name="volta" value="lista" />
+            <Field label={text.targetLabel}>
+              <select name="alvo" required className={inputClass}>
+                {targets.map((target) => (
+                  <option key={`${target.unitId}|${target.house ?? ""}`} value={`${target.unitId}|${target.house ?? ""}`}>
+                    {targetLabel(target)}
+                  </option>
+                ))}
+              </select>
+            </Field>
+            {houses.length > 0 && (
+              <div className="flex flex-col gap-1">
+                <Field label={text.personLabel}>
+                  <select name="pessoa" defaultValue="" className={inputClass} aria-describedby="person-hint">
+                    <option value="">{text.personAll}</option>
+                    {houses.map(({ target, people }) => (
+                      <optgroup key={`${target.unitId}|${target.house}`} label={targetLabel(target)}>
+                        {(people ?? []).map((person) => (
+                          <option key={person.id} value={person.id}>
+                            {person.name ?? text.unnamed}
+                          </option>
+                        ))}
+                      </optgroup>
+                    ))}
+                  </select>
+                </Field>
+                <p id="person-hint" className="text-base text-ink-muted">
+                  {text.personHint}
+                </p>
+              </div>
+            )}
+            <Field label={text.titleLabel}>
+              <input name="titulo" required minLength={3} maxLength={activityTitleMaxLength} className={inputClass} />
+            </Field>
+            <Field label={text.descriptionLabel}>
+              <textarea name="descricao" rows={3} maxLength={activityDescriptionMaxLength} className={inputClass} aria-describedby="no-personal-data" />
+            </Field>
+            <p id="no-personal-data" className="text-base text-ink-muted">
+              {text.noPersonalData}
+            </p>
+            <Field label={text.dueLabel}>
+              <input type="date" name="prazo" required className={inputClass} />
+            </Field>
+            <SubmitButton className={buttonClass("primary", "lg")} pendingLabel={text.saving}>
+              {text.publish}
+            </SubmitButton>
+          </form>
+        </CreateDetails>
+      )}
       <Link href={COORDINATION_PATH} className={`${textLinkClass()} self-center`}>
-        {instance.coordination.title}
+        {instance.coordination.backLink}
       </Link>
     </PageShell>
   );
