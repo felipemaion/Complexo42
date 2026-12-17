@@ -10,7 +10,7 @@ import { buttonClass, cardClass, noticeClass, PageShell, textLinkClass } from "@
 import { KeptForm, KeptSubmit } from "../kept-form";
 import { Field, inputClass, Outcome } from "../forms";
 import { keptTemplateAction, templateAction } from "./actions";
-import { whoCanUse } from "./template-parts";
+import { whoCanUse, whoCanUseShort } from "./template-parts";
 
 const text = instance.teamWork;
 const t = text.templates;
@@ -29,8 +29,10 @@ function TemplateCard({ template }: Readonly<{ template: TemplateSummary }>) {
       </h3>
       {template.archived && <p className="w-fit rounded bg-soft px-2 text-base font-semibold">{t.archived}</p>}
       <p className="text-base break-words text-ink-muted">{[where, count].filter(Boolean).join(" · ")}</p>
+      {/* O resumo à vista; a lista completa para o leitor de tela e no editor. */}
       <p className="text-base break-words">
-        {t.whoTitle}: {whoCanUse(template.spheres)}
+        {t.whoTitle}: <span aria-hidden="true">{whoCanUseShort(template.spheres)}</span>
+        <span className="sr-only">{whoCanUse(template.spheres)}</span>
       </p>
     </li>
   );

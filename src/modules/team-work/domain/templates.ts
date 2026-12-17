@@ -75,6 +75,12 @@ export function parseTemplateForm(data: FormData): WorkCall | null {
   }
 }
 
+/** Para o cartão: as duas primeiras esferas, na ordem de cima para baixo, e quantas faltam. */
+export function summarizeSpheres(spheres: readonly TemplateSphere[]): { shown: TemplateSphere[]; more: number } {
+  const ordered = templateSpheres.filter((s) => spheres.includes(s));
+  return { shown: ordered.slice(0, 2), more: Math.max(ordered.length - 2, 0) };
+}
+
 export type TemplateSummary = {
   id: string; title: string; description: string | null; archived: boolean; mine: boolean;
   anchorName: string | null; spheres: TemplateSphere[]; taskCount: number;

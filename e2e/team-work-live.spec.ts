@@ -1423,10 +1423,12 @@ test("modelos de missão (ADR 0025): a gestão estadual monta e compartilha; a l
   // Compartilha com quem conduz as equipes do estado. Não há como oferecer à gestão nacional, acima.
   await manager.getByTestId("template-data").locator("summary").click();
   await expect(manager.getByLabel("Gestão nacional")).toHaveCount(0);
-  await manager.getByLabel("Quem conduz as equipes (líder e coordenação)").check();
+  await expect(manager.getByLabel("Líderes de equipe")).toBeVisible();
+  await expectAccessible(manager, "quem pode usar, coordenação estadual");
+  await manager.getByLabel("Coordenações de equipe").check();
   await manager.getByRole("button", { name: "Salvar modelo" }).click();
   await expect(manager.getByRole("status")).toHaveText("Modelo salvo.");
-  await expect(manager.getByText("Quem pode usar: Quem conduz as equipes (líder e coordenação)")).toBeVisible();
+  await expect(manager.getByText("Quem pode usar: Coordenações de equipe")).toBeVisible();
   await expectAccessible(manager, "editor do modelo");
 
   // A líder de uma equipe abaixo chega pela aba "Que eu coordeno", vê em "Disponíveis para mim" e só lê.
@@ -1441,6 +1443,17 @@ test("modelos de missão (ADR 0025): a gestão estadual monta e compartilha; a l
   await expect(lead.getByText("Só quem criou o modelo pode mudá-lo", { exact: false })).toBeVisible();
   await expect(lead.getByTestId("template-data")).toHaveCount(0);
   await expect(lead.getByTestId("adjust-template-task")).toHaveCount(0);
+
+  // O cartão resume as esferas; a líder também cria, só para a própria equipe e só para quem a conduz (T5).
+  await lead.goto("/tarefas/modelos");
+  await lead.getByTestId("new-template").locator("summary").click();
+  await lead.getByTestId("new-template").getByLabel("Título (3 a 120 letras)").fill(`Da equipe ${Date.now()}`);
+  await lead.getByRole("button", { name: "Criar modelo" }).click();
+  await expect(lead.getByRole("status")).toHaveText("Modelo criado. Agora acrescente as tarefas e escolha quem pode usar.");
+  await lead.getByTestId("template-data").locator("summary").click();
+  await expect(lead.getByTestId("template-data").getByRole("checkbox")).toHaveCount(1);
+  await expect(lead.getByLabel("Coordenações de equipe")).toBeVisible();
+  await expectAccessible(lead, "quem pode usar, líder");
 
   // A busca ignora acento e caixa.
   await lead.goto(`/tarefas/modelos?busca=${encodeURIComponent("MUTIRAO DO BAIRRO")}`);

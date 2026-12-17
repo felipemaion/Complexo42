@@ -1700,7 +1700,12 @@ export const instance = parseInstanceConfig({
       archive: "Arquivar",
       back: "Voltar para os modelos",
       notFound: "Este modelo não existe ou não está disponível para você.",
-      spheres: { national: "Gestão nacional", state: "Gestão estadual", regional: "Gestão regional", monitor: "Monitoria", house: "Coordenação de casa", team_lead: "Líderes de equipe", team: "Quem conduz as equipes (líder e coordenação)" },
+      spheres: { national: "Gestão nacional", state: "Gestão estadual", regional: "Gestão regional", monitor: "Monitoria", house: "Coordenação de casa", team_lead: "Líderes de equipe", team: "Coordenações de equipe" },
+      /** Nomes curtos para o cartão da lista ("Estadual, Regional e +3"). */
+      spheresShort: { national: "Nacional", state: "Estadual", regional: "Regional", monitor: "Monitoria", house: "Casas", team_lead: "Líderes", team: "Coordenações de equipe" },
+      spheresHint: "Líderes de equipe: só quem lidera cada equipe. Coordenações de equipe: o líder e também a monitoria e a gestão que conduzem a equipe.",
+      andJoin: "{first} e {second}",
+      moreSpheres: "{list} e +{count}",
     },
     events: {
       mission_created: "Missão criada",

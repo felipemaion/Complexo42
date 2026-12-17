@@ -629,6 +629,10 @@ const valid = {
       back: "a",
       notFound: "a",
       spheres: { national: "a", state: "a", regional: "a", monitor: "a", house: "a", team_lead: "a", team: "a" },
+      spheresShort: { national: "a", state: "a", regional: "a", monitor: "a", house: "a", team_lead: "a", team: "a" },
+      spheresHint: "a",
+      andJoin: "a",
+      moreSpheres: "a",
     },
     events: {
       mission_created: "Missão criada",

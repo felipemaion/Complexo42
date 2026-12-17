@@ -178,6 +178,7 @@ export default async function TemplatePage({ params, searchParams }: Readonly<{ 
                 <p id="quem-dica" className="text-base text-ink-muted">
                   {t.whoHint.replace("{unit}", () => unit)}
                 </p>
+                {offeredSpheres(template.anchor.key, power.coordinates).some((s) => s === "team_lead" || s === "team") && <p className="text-base text-ink-muted">{t.spheresHint}</p>}
                 {offeredSpheres(template.anchor.key, power.coordinates).map((sphere) => (
                   <label key={sphere} className="flex min-w-0 items-start gap-2 text-base">
                     <input type="checkbox" name="esfera" value={sphere} defaultChecked={template.spheres.includes(sphere)} className="mt-1 size-5 shrink-0" />

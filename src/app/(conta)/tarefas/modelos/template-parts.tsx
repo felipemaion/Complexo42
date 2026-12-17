@@ -1,7 +1,7 @@
 // Peças das telas de modelos de missão (ADR 0025): campos da tarefa do modelo, o "dia +N" em palavras e os botões que
 // chamam `templateAction`. Sem JavaScript no navegador.
 import { instance } from "@config/instance";
-import type { TemplateSphere, TemplateTask } from "@/modules/team-work";
+import { summarizeSpheres, type TemplateSphere, type TemplateTask } from "@/modules/team-work";
 import { buttonClass, SubmitButton } from "@/modules/ui";
 import { RequiresApprovalField } from "../dependency-parts";
 import { Field, inputClass } from "../forms";
@@ -12,6 +12,16 @@ const t = text.templates;
 
 /** Quem pode usar, em palavras: "Só eu" ou as esferas marcadas. */
 export const whoCanUse = (spheres: readonly TemplateSphere[]) => (spheres.length === 0 ? t.onlyMe : spheres.map((s) => t.spheres[s]).join(", "));
+
+/** No cartão: "Só eu", uma ou duas esferas, ou "Estadual, Regional e +3". A lista completa fica no editor. */
+export function whoCanUseShort(spheres: readonly TemplateSphere[]): string {
+  if (spheres.length === 0) return t.onlyMe;
+  const { shown, more } = summarizeSpheres(spheres);
+  const names = shown.map((s) => t.spheresShort[s]);
+  if (more > 0) return t.moreSpheres.replace("{list}", () => names.join(", ")).replace("{count}", String(more));
+  const [first = "", second] = names;
+  return second === undefined ? first : t.andJoin.replace("{first}", () => first).replace("{second}", () => second);
+}
 
 /** O "dia +N" da tarefa em palavras; sem prazo relativo, o da missão. */
 export function daysLabel(task: Pick<TemplateTask, "startOffset" | "dueOffset">): string {

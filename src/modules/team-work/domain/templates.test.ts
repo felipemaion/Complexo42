@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { canArchiveTemplate, holdsAnchor, offeredSpheres, parseTemplateForm, splitTemplates, type TemplateAnchor, type TemplateSummary } from "./templates";
+import { canArchiveTemplate, holdsAnchor, offeredSpheres, parseTemplateForm, splitTemplates, summarizeSpheres, type TemplateAnchor, type TemplateSummary } from "./templates";
 
 const form = (entries: [string, string][]) => {
   const data = new FormData();
@@ -99,5 +99,13 @@ describe("holdsAnchor e canArchiveTemplate", () => {
     expect(canArchiveTemplate({ mine: false, spheres: [], anchor: { id: "abc", path: "br.sp.abc" } }, anchors)).toBe(false);
     expect(canArchiveTemplate({ mine: true, spheres: [], anchor: { id: "eq9", path: "br.mg.cen.eq9" } }, anchors)).toBe(true);
     expect(canArchiveTemplate({ mine: false, spheres: ["team"], anchor: { id: "eq9", path: "br.mg.cen.eq9" } }, anchors)).toBe(false);
+  });
+});
+
+describe("summarizeSpheres", () => {
+  it("as duas primeiras de cima para baixo e quantas faltam", () => {
+    expect(summarizeSpheres(["team", "state", "regional", "house", "monitor"])).toEqual({ shown: ["state", "regional"], more: 3 });
+    expect(summarizeSpheres(["team"])).toEqual({ shown: ["team"], more: 0 });
+    expect(summarizeSpheres([])).toEqual({ shown: [], more: 0 });
   });
 });
