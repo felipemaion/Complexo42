@@ -1722,6 +1722,7 @@ export const instance = parseInstanceConfig({
       fromTemplate: "Pelo modelo: {days}",
       datesHint: "As datas vêm do \"dia +N\" do modelo e não passam do prazo da missão. Se você puser um prazo depois do da missão, a tarefa mostra um aviso na equipe.",
       toRedistribute: "Para redistribuir",
+      dateFormat: "Datas no formato dia/mês/ano.",
       createMission: "Criar missão",
       backToTemplate: "Voltar para o modelo",
       waitedByOne: "{titles} deixa de esperar esta tarefa se ela sair do modelo.",

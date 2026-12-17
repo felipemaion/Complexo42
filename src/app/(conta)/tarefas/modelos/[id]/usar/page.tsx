@@ -13,6 +13,7 @@ import { KeptForm, KeptSubmit } from "../../../kept-form";
 import { dateBr, Field, inputClass, Outcome } from "../../../forms";
 import { keptUseTemplateAction, useTemplateAction } from "../../actions";
 import { daysLabel } from "../../template-parts";
+import { DueField } from "./due-field";
 
 const text = instance.teamWork;
 const t = text.templates;
@@ -110,53 +111,55 @@ function PeopleSelect({ name, people, empty, required = false }: Readonly<{ name
 function TasksStep({ template, team, start, due, owners, members }: Readonly<{ template: TemplateDetail; team: Team; start: string; due: string; owners: Person[]; members: Person[] }>) {
   const change = `${templateUsePath(template.id)}?${new URLSearchParams({ inicio: start, prazo: due }).toString()}`;
   return (
-    <KeptForm errors={text.errors} label={t.useStepTasks} className={`${cardClass()} flex min-w-0 flex-col gap-4`} action={useTemplateAction} keptAction={keptUseTemplateAction}>
-      <h2 className="text-xl font-bold">{t.useStepTasks}</h2>
-      <p className="text-base break-words">
-        {t.chosen.replace("{team}", () => team.name).replace("{start}", dateBr(start)).replace("{due}", dateBr(due))}{" "}
-        <Link href={change} className={textLinkClass()}>
-          {t.change}
-        </Link>
-      </p>
-      <input type="hidden" name="modelo" value={template.id} />
-      <input type="hidden" name="equipe" value={team.id} />
-      <input type="hidden" name="inicio" value={start} />
-      <input type="hidden" name="prazo" value={due} />
-      <Field label={text.titleLabel}>
-        <input name="titulo" required pattern=".*\S.*" minLength={3} maxLength={120} defaultValue={template.title} className={inputClass} />
-      </Field>
-      <Field label={text.descriptionLabel}>
-        <textarea name="descricao" maxLength={1000} rows={3} defaultValue={template.description ?? ""} className={inputClass} />
-      </Field>
-      <p className="text-base text-ink-muted">{text.noPersonalData}</p>
-      <Field label={text.ownerLabel}>
-        <PeopleSelect name="pessoa" people={owners} empty={text.choose} required />
-      </Field>
-      <p className="text-base text-ink-muted">{t.datesHint}</p>
-      {template.tasks.map((task) => {
-        const dates = taskDates(start, due, task.startOffset, task.dueOffset);
-        return (
-          <fieldset key={task.id} className="flex min-w-0 flex-col gap-3 border-t border-line pt-3" data-testid="use-task">
-            <legend className="text-lg font-bold break-words">{task.title}</legend>
-            <input type="hidden" name="tarefa" value={task.id} />
-            <p className="text-base text-ink-muted">{t.fromTemplate.replace("{days}", daysLabel(task))}</p>
-            <Field label={text.assigneeLabel}>
-              <PeopleSelect name={`responsavel:${task.id}`} people={members} empty={t.toRedistribute} />
-            </Field>
-            <div className="flex min-w-0 flex-wrap gap-3">
-              <Field label={text.startLabel}>
-                <input type="date" name={`inicio:${task.id}`} defaultValue={dates.start ?? ""} className={inputClass} />
+    <div className="min-w-0" data-testid="use-tasks-step">
+      <KeptForm errors={text.errors} label={t.useStepTasks} className={`${cardClass()} flex min-w-0 flex-col gap-4`} action={useTemplateAction} keptAction={keptUseTemplateAction}>
+        <h2 className="text-xl font-bold">{t.useStepTasks}</h2>
+        <p className="text-base break-words">
+          {t.chosen.replace("{team}", () => team.name).replace("{start}", dateBr(start)).replace("{due}", dateBr(due))}{" "}
+          <Link href={change} className={textLinkClass()}>
+            {t.change}
+          </Link>
+        </p>
+        <input type="hidden" name="modelo" value={template.id} />
+        <input type="hidden" name="equipe" value={team.id} />
+        <input type="hidden" name="inicio" value={start} />
+        <input type="hidden" name="prazo" value={due} />
+        <Field label={text.titleLabel}>
+          <input name="titulo" required pattern=".*\S.*" minLength={3} maxLength={120} defaultValue={template.title} className={inputClass} />
+        </Field>
+        <Field label={text.descriptionLabel}>
+          <textarea name="descricao" maxLength={1000} rows={3} defaultValue={template.description ?? ""} className={inputClass} />
+        </Field>
+        <p className="text-base text-ink-muted">{text.noPersonalData}</p>
+        <Field label={text.ownerLabel}>
+          <PeopleSelect name="pessoa" people={owners} empty={text.choose} required />
+        </Field>
+        <p className="text-base text-ink-muted">
+          {t.datesHint} {t.dateFormat}
+        </p>
+        {template.tasks.map((task) => {
+          const dates = taskDates(start, due, task.startOffset, task.dueOffset);
+          return (
+            <fieldset key={task.id} className="flex min-w-0 flex-col gap-3 border-t border-line pt-3" data-testid="use-task">
+              <legend className="text-lg font-bold break-words">{task.title}</legend>
+              <input type="hidden" name="tarefa" value={task.id} />
+              <p className="text-base text-ink-muted">{t.fromTemplate.replace("{days}", daysLabel(task))}</p>
+              <Field label={text.assigneeLabel}>
+                <PeopleSelect name={`responsavel:${task.id}`} people={members} empty={t.toRedistribute} />
               </Field>
-              <Field label={text.dueLabel}>
-                <input type="date" name={`prazo:${task.id}`} required defaultValue={dates.due} className={inputClass} />
-              </Field>
-            </div>
-          </fieldset>
-        );
-      })}
-      <KeptSubmit className={buttonClass("primary", "md")} pendingLabel={instance.activities.saving}>
-        {t.createMission}
-      </KeptSubmit>
-    </KeptForm>
+              <div className="flex min-w-0 flex-wrap gap-3">
+                <Field label={text.startLabel}>
+                  <input type="date" name={`inicio:${task.id}`} defaultValue={dates.start ?? ""} className={inputClass} />
+                </Field>
+                <DueField name={`prazo:${task.id}`} label={text.dueLabel} defaultValue={dates.due} missionDue={due} notice={text.lateForMission} className={inputClass} />
+              </div>
+            </fieldset>
+          );
+        })}
+        <KeptSubmit className={buttonClass("primary", "md")} pendingLabel={instance.activities.saving}>
+          {t.createMission}
+        </KeptSubmit>
+      </KeptForm>
+    </div>
   );
 }
