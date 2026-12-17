@@ -4,4 +4,10 @@
 #   - id: CVE-2026-00000
 #     statement: só alcançável no build; a imagem final não leva o pacote
 #     expired_at: 2027-01-31
-vulnerabilities: []
+vulnerabilities:
+  - id: CVE-2026-38754
+    statement: >-
+      busybox, busybox-binsh e ssl_client 1.37.0-r32 (alpine 3.24.4): correção r33+ ainda não publicada
+      para aarch64 no Alpine 3.24 (x86_64 já está em r34); o apk upgrade do Dockerfile já instala a
+      correção assim que sair. Remover esta exceção quando o índice aarch64 trouxer r33+.
+    expired_at: 2026-12-24
