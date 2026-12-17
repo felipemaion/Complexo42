@@ -393,6 +393,7 @@ test("a atividade com medalha concede a medalha na aprovação (#704)", async ({
 
   const nat = await newPage(browser, national.email);
   await nat.goto("/coordenacao/atividades");
+  await nat.getByTestId("create").locator("summary").click(); // B4: recolhido
   await nat.getByLabel("Medalha ao cumprir (opcional)").selectOption({ label: badgeName });
   await check(nat, "40-publicar-com-medalha");
   await publish(nat, /Todas as pessoas do país/, title);
