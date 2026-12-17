@@ -77,6 +77,8 @@ export function parseActivityForm(formData: FormData): ActivityCall | null {
     const due = date.safeParse(field("prazo"));
     const description = field("descricao").trim();
     const person = field("pessoa");
+    const badge = field("medalha");
+    if (badge !== "" && !uuid.safeParse(badge).success) return null;
     if (!to.success || !name.success || !due.success || description.length > activityDescriptionMaxLength) return null;
     if (person !== "" && !uuid.safeParse(person).success) return null;
     const [unit = "", house = ""] = to.data.split("|");
@@ -84,7 +86,7 @@ export function parseActivityForm(formData: FormData): ActivityCall | null {
     return {
       action,
       rpc: "create_activity",
-      args: { p_unit: unit, p_house: house || null, p_assignee: person || null, p_title: name.data, p_description: description, p_due: due.data },
+      args: { p_unit: unit, p_house: house || null, p_assignee: person || null, p_title: name.data, p_description: description, p_due: due.data, ...(badge && { p_badge: badge }) },
     };
   }
 

@@ -59,6 +59,12 @@ describe("parseActivityForm", () => {
     expect(parseActivityForm(form({ ...publish, alvo: `${ID}|`, pessoa: PERSON }))).toMatchObject({ args: { p_house: null, p_assignee: PERSON } });
   });
 
+  it("publicar com medalha (#704): só entra quando escolhida", () => {
+    expect(parseActivityForm(form({ ...publish, medalha: PERSON }))).toMatchObject({ args: { p_badge: PERSON } });
+    expect(parseActivityForm(form({ ...publish, medalha: "" }))?.args).not.toHaveProperty("p_badge");
+    expect(parseActivityForm(form({ ...publish, medalha: "x" }))).toBeNull();
+  });
+
   it.each([
     [{ acao: "start", atividade: ID }, "start_activity", { p_activity: ID }],
     [{ acao: "deliver", atividade: ID }, "deliver_activity", { p_activity: ID }],
