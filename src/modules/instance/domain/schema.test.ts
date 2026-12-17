@@ -171,6 +171,8 @@ const valid = {
   houseSelection: {
     title: "t",
     activitiesTitle: "t",
+    housesTitle: "t",
+    orByHouse: "t",
     consentTitle: "t",
     consentAccept: "t",
     consentDecline: "t",
@@ -444,6 +446,7 @@ const valid = {
     reasonLabel: "Motivo",
     refuse: "Recusar tarefa",
     dueOn: "Prazo: {date}",
+    overdue: "Atrasada",
     owner: "Responsável: {name}",
     noOne: "Sem responsável",
     unnamed: "Nome indisponível",

@@ -12,6 +12,7 @@ compose=deploy/docker-compose.supabase.yml
 imagem=$(grep -oE 'image: kong:[^[:space:]]+' "$compose" | head -n1 | cut -d' ' -f2)
 # O digest do compose e da imagem ARM64 (servidor); o runner do CI e amd64. Mesma versao, sem digest.
 imagem=${imagem%%@*}
+imagem=public.ecr.aws/docker/library/$imagem   # mesma tag, fora do Docker Hub
 valor() { grep -oE "^[[:space:]]*$1:[[:space:]]*.*" "$compose" | head -n1 | sed "s/.*$1:[[:space:]]*//" | tr -d '"'"'"''; }
 plugins=$(valor KONG_PLUGINS)
 incluir=$(valor KONG_NGINX_HTTP_INCLUDE)

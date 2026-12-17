@@ -12,7 +12,7 @@ import { decryptField } from "@/server/crypto";
 import { buttonClass, cardClass, noticeClass, PageShell, textLinkClass } from "@/modules/ui";
 import { workAction } from "../../actions";
 import { KeptForm, KeptSubmit } from "../../kept-form";
-import { ActionButton, dateBr, Field, Hidden, inputClass, OwnActions, Outcome } from "../../forms";
+import { ActionButton, dateBr, Field, Hidden, inputClass, OwnActions, Outcome, OverdueMark } from "../../forms";
 
 export const metadata: Metadata = { title: instance.teamWork.title };
 
@@ -91,6 +91,7 @@ function TaskCard({ task, mission, team, me }: Readonly<{ task: TeamTask; missio
   return (
     <li id={taskAnchor(task.id)} className="flex min-w-0 flex-col gap-2 border-t border-line pt-3" data-testid="team-task">
       <h4 className="text-lg font-bold break-words">{task.title}</h4>
+      <OverdueMark dueOn={task.dueOn} status={task.status} />
       {task.description && <p className="text-base break-words whitespace-pre-line">{task.description}</p>}
       <p className="text-base break-words text-ink-muted">
         {text.status[task.status]} · {nameOf(team.people, task.assigneeId)} · {text.dueOn.replace("{date}", dateBr(task.dueOn))}
@@ -211,12 +212,12 @@ function Colleagues({ team, me }: Readonly<{ team: TeamWork; me: string }>) {
       ) : (
         <ul className="flex min-w-0 flex-col gap-3">
           {list.map((c) => (
-            <li key={c.id} className="flex min-w-0 flex-col gap-1" data-testid="colleague">
+            <li key={c.id} className="flex min-w-0 flex-wrap items-center justify-between gap-x-4" data-testid="colleague">
               <span className="text-lg break-words">
                 {c.name ?? text.unnamed}
                 {c.isLead && <span className="text-ink-muted"> · {text.colleagueLead}</span>}
               </span>
-              <Link href={personPath(c.id)} className={`${textLinkClass()} self-start`} aria-label={`${text.colleagueLink}: ${c.name ?? text.unnamed}`}>
+              <Link href={personPath(c.id)} className={textLinkClass()} aria-label={`${text.colleagueLink}: ${c.name ?? text.unnamed}`}>
                 {text.colleagueLink}
               </Link>
             </li>
@@ -280,7 +281,7 @@ export default async function TeamWorkPage({ params, searchParams }: Readonly<{ 
           <ul className="flex flex-col gap-2">
             {unassigned.map((task) => (
               <li key={task.id} className="text-lg break-words">
-                {task.title} · {text.dueOn.replace("{date}", dateBr(task.dueOn))}
+                {task.title} · {text.dueOn.replace("{date}", dateBr(task.dueOn))} <OverdueMark dueOn={task.dueOn} status={task.status} />
               </li>
             ))}
           </ul>

@@ -35,7 +35,11 @@
 9. Na janela, o membro **pede** a troca de equipe; a coordenação aprova, recusa ou move a pessoa para onde
    quiser, inclusive sem pedido. Fora da janela, ninguém troca sozinho.
 10. As equipes continuam **sem duração própria**: fechar um ciclo não encerra equipe.
-11. O cadastro aberto, por ora, só informa. Se ele bloqueia o primeiro acesso de quem está na lista é a #612.
+11. Fora do período de cadastro, quem entra pela primeira vez vai para a espera, mesmo estando na lista
+    de autorizados (#612). **Fora do período é sem ciclo aberto:** um ciclo aberto pela nacional conta como
+    período aberto, mesmo sem datas, além do mês anterior ao início previsto (item 8). O fechamento forçado
+    da janela pela nacional continua valendo (decisões de 2026-12-16). **Ainda não no código:** hoje o
+    período só informa e, no automático, exige datas.
 
 ## Estado do código (a partir da #607)
 
@@ -55,7 +59,7 @@ exigir a coordenação nacional. Trocas (`moved`) não contam como "tirada pela 
 O item da área de novidades fica para a issue própria.
 O pedido de troca de equipe fica em `team_swap_requests`: na janela, o membro numa equipe pede outra
 equipe ativa da mesma região, ou "qualquer outra", sem texto livre, um pedido aberto por vez, e pode
-desistir. A gestão (manager) com alcance sobre a equipe atual aprova, recusa ou move para outra equipe do
+desistir. Só a gestão (manager; não o líder de casa nem o monitor) com alcance sobre a equipe atual aprova, recusa ou move para outra equipe do
 seu alcance, pelo mesmo caminho da tela de equipes. O pedido aberto expira quando a janela fecha (também o
 de uma abertura anterior) e fecha
 sozinho se a pessoa for movida por outro caminho. Tudo vai para o `audit_log` (`team_swap_*`). O membro

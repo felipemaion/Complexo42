@@ -28,6 +28,16 @@ export function dueAfterMission(taskDue: string, missionDue: string): boolean {
   return taskDue > missionDue;
 }
 
+/** O dia de hoje em Brasília, `AAAA-MM-DD`. */
+export function todayBr(now: Date = new Date()): string {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(now);
+}
+
+/** Vencida (A1): o prazo passou e o trabalho ainda é de quem faz. Entregue, aprovada, cancelada ou recusada não atrasa. */
+export function isOverdue(dueOn: string, status: string | null, today: string = todayBr()): boolean {
+  return (status === null || (OPEN_STATUSES as readonly string[]).includes(status)) && dueOn < today;
+}
+
 export type TeamAction = "approve" | "return" | "reassign" | "due" | "cancel";
 
 /** O que se pode fazer na tarefa além do que é do responsável (ADR 0019 §7). Só conforto. */

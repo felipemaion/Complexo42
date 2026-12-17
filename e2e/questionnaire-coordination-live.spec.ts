@@ -131,9 +131,9 @@ test("resultados, fila, delegação e 404 (ADR 0014, #174)", async ({ browser })
   const page = await rootContext.newPage();
   await signIn(page, root.email);
   await page.goto("/coordenacao");
-  await expect(page.getByRole("link", { name: "Questionário: resultados" })).toBeVisible();
-  await expect(page.getByRole("link", { name: "Questionário: casos para analisar" })).toBeVisible();
-  await expect(page.getByRole("link", { name: "Questionário: delegar acesso" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Resultados do questionário" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Casos do questionário para analisar" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Delegar acesso ao questionário" })).toBeVisible();
 
   // Lista: as três pessoas com resultado (a do estado de Minas também: a nacional vê todas), com casa e totem.
   await page.goto("/coordenacao/casas/resultados");
@@ -186,7 +186,7 @@ test("resultados, fila, delegação e 404 (ADR 0014, #174)", async ({ browser })
   const statePage = await stateContext.newPage();
   await signIn(statePage, state.email);
   await statePage.goto("/coordenacao");
-  await expect(statePage.getByRole("link", { name: "Questionário: resultados" })).toHaveCount(0);
+  await expect(statePage.getByRole("link", { name: "Resultados do questionário" })).toHaveCount(0);
   expect((await statePage.goto("/coordenacao/casas/resultados"))?.status()).toBe(404);
 
   // --- Delegações: só a nacional. Concede ao gestor de SP.
@@ -200,8 +200,8 @@ test("resultados, fila, delegação e 404 (ADR 0014, #174)", async ({ browser })
 
   // O delegado passa a ver os atalhos de resultados e fila (não o de delegações), só o escopo dele.
   await statePage.goto("/coordenacao");
-  await expect(statePage.getByRole("link", { name: "Questionário: resultados" })).toBeVisible();
-  await expect(statePage.getByRole("link", { name: "Questionário: delegar acesso" })).toHaveCount(0);
+  await expect(statePage.getByRole("link", { name: "Resultados do questionário" })).toBeVisible();
+  await expect(statePage.getByRole("link", { name: "Delegar acesso ao questionário" })).toHaveCount(0);
   await statePage.goto("/coordenacao/casas/resultados");
   await expect(statePage.locator(`a[href="/coordenacao/casas/resultados/${first.id}"]`)).toHaveCount(1);
   await expect(statePage.locator(`a[href="/coordenacao/casas/resultados/${outside.id}"]`)).toHaveCount(0);
