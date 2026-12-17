@@ -276,8 +276,8 @@ test("o coordenador regional publica para a própria região e aprova (#704)", a
 
   const rui = await newPage(browser, regional.email);
   await rui.goto("/coordenacao");
-  await rui.getByRole("link", { name: "Atividades: chamadas abertas a todos" }).click();
-  await expect(rui.getByRole("heading", { level: 1, name: "Atividades" })).toBeVisible();
+  await rui.getByRole("link", { name: "Atividades abertas a todos" }).click();
+  await expect(rui.getByRole("heading", { level: 1, name: "Atividades abertas a todos" })).toBeVisible();
   // O único destino oferecido é a própria região.
   await expect(rui.getByLabel("Para quem").locator("option:not([value=''])")).toHaveCount(1);
   await check(rui, "10-regional-publicar");
