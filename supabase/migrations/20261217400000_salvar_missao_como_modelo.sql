@@ -35,11 +35,12 @@ begin
     raise exception 'sem permissão para criar modelo aqui' using errcode = 'insufficient_privilege';
   end if;
   perform app.check_template_text(p_title, m.description, 1000);
+  -- A missão não muda no meio da cópia. A trava vem antes da contagem: o `for share` espera o `for update` de quem
+  -- cria tarefa nela, e uma corrida não chega a 51.
+  perform 1 from public.team_missions where id = p_mission for share;
   if (select count(*) from public.team_tasks where mission_id = p_mission and status not in ('cancelled', 'proposed')) > 50 then
     raise exception 'no máximo 50 tarefas por modelo' using errcode = 'invalid_parameter_value';
   end if;
-  -- A missão não muda no meio da cópia.
-  perform 1 from public.team_missions where id = p_mission for share;
 
   select least((m.created_at at time zone 'America/Sao_Paulo')::date, min(coalesce(k2.starts_on, k2.due_on)), min(k2.due_on))
   into base

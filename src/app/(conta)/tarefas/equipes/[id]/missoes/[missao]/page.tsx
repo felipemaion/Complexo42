@@ -140,6 +140,7 @@ export default async function MissionBoardPage({ params, searchParams }: Props) 
             <input type="hidden" name="acao" value="tpl_from_mission" />
             <input type="hidden" name="alvo" value={mission.id} />
             <p className="text-base break-words">{text.templates.saveHint}</p>
+            <p className="text-base break-words text-ink-muted">{text.templates.saveNoPeople}</p>
             <Field label={text.titleLabel}>
               <input name="titulo" required pattern=".*\S.*" minLength={3} maxLength={120} defaultValue={mission.title} className={inputClass} />
             </Field>

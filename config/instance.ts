@@ -1731,6 +1731,7 @@ export const instance = parseInstanceConfig({
       saveTitle: "Salvar esta missão como modelo",
       saveHint: "O modelo leva as tarefas, a ordem entre elas, os subitens e os dias contados do começo da missão. Não leva pessoas nem o que já foi feito. Ele começa \"Só eu\".",
       saveAs: "Salvar como modelo",
+      saveNoPeople: "O modelo pode ir para outras equipes: não cite pessoas no título nem nas descrições.",
     },
     events: {
       mission_created: "Missão criada",
