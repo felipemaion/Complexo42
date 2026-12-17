@@ -78,7 +78,7 @@ create function pg_temp.task(p_n int) returns uuid language sql immutable as $$ 
 insert into public.team_missions (id, unit_id, title, description, owner_id, due_on, created_by, created_at) values
   (pg_temp.mission(), pg_temp.unit('eq1'), 'Mutirão do bairro', 'Limpeza da praça', pg_temp.person('lead'), '2027-03-31', pg_temp.person('lead'), '2027-03-01 12:00-03');
 insert into public.team_tasks (id, mission_id, unit_id, title, description, assignee_id, assigned_by, created_by, due_on, starts_on, requires_approval, status, created_at) values
-  (pg_temp.task(1), pg_temp.mission(), pg_temp.unit('eq1'), 'Escolher o local', 'Ver com a vizinhança', pg_temp.person('m1'), pg_temp.person('lead'), pg_temp.person('lead'), '2027-03-08', null, false, 'approved', '2027-03-01 12:01-03'),
+  (pg_temp.task(1), pg_temp.mission(), pg_temp.unit('eq1'), 'Escolher o local', 'Ver com a vizinhança', pg_temp.person('m1'), pg_temp.person('lead'), pg_temp.person('lead'), '2027-03-08', null, false, 'doing', '2027-03-01 12:01-03'),
   (pg_temp.task(2), pg_temp.mission(), pg_temp.unit('eq1'), 'Divulgar nas redes', null, null, null, pg_temp.person('lead'), '2027-03-15', '2027-03-09', true, 'todo', '2027-03-01 12:02-03'),
   (pg_temp.task(3), pg_temp.mission(), pg_temp.unit('eq1'), 'Tarefa cancelada', null, null, null, pg_temp.person('lead'), '2027-03-10', null, false, 'cancelled', '2027-03-01 12:03-03');
 insert into public.team_task_dependencies (task_id, depends_on, mission_id, unit_id, created_by) values
