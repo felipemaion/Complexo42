@@ -174,7 +174,7 @@ describe("readManagedTeams", () => {
     const f = fake({ role_assignments: roles, unit_types: unitTypes, units });
     expect(await readManagedTeams(f.client, ME)).toEqual({
       parents: [{ id: PARENT, name: "São Paulo" }],
-      teams: [{ id: TEAM, name: "Equipe Norte", parentName: "São Paulo" }],
+      teams: [{ id: TEAM, name: "Equipe Norte", path: "br.sp.equipe_norte", parentName: "São Paulo" }],
     });
     expect(f.reads[0]).toMatchObject({ table: "role_assignments", filters: expect.arrayContaining([["eq", "profile_id", ME], ["is", "revoked_at", null]]) });
     expect(f.reads.find((r) => r.table === "units")?.filters).toEqual(expect.arrayContaining([["eq", "status", "active"]]));

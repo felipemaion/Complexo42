@@ -1471,3 +1471,66 @@ test("modelos de missão (ADR 0025): a gestão estadual monta e compartilha; a l
   await lead.goto("/tarefas/modelos");
   await expect(lead.getByTestId("template").filter({ hasText: title })).toHaveCount(0);
 });
+
+test("modelos de missão (fatia 12): a líder usa o modelo; o dia +N vira data e não passa do prazo da missão; prazo à mão depois do da missão só avisa", async ({ browser }) => {
+  test.setTimeout(240_000);
+  const root = await createPerson("uso.raiz");
+  await makeManager(root.id, "br");
+  const est = await createPerson("uso.est");
+  await makeManager(est.id, "br.sp");
+  const ana = await createPerson("uso.ana", PARENT_PATH, "Ana Exemplo");
+  const bia = await createPerson("uso.bia", PARENT_PATH, "Bia Exemplo");
+  const teamName = `Equipe do uso ${Date.now()}`;
+  const teamId = (await (await rpcAs(root, "create_team", { p_parent: await unitId(PARENT_PATH), p_name: teamName })).json()) as string;
+  expect((await rpcAs(root, "add_team_members", { p_team: teamId, p_profiles: [ana.id, bia.id] })).ok).toBe(true);
+  expect((await rpcAs(root, "set_team_lead", { p_team: teamId, p_profile: ana.id })).ok).toBe(true);
+
+  // O modelo da gestão estadual, compartilhado com quem conduz as equipes: duas tarefas, uma espera a outra, um subitem.
+  const title = `Mutirão de uso ${Date.now()}`;
+  const templateId = (await (await rpcAs(est, "create_mission_template", { p_anchor: await unitId("br.sp"), p_title: title, p_description: null, p_spheres: ["team"] })).json()) as string;
+  const addTask = async (name: string, start: number | null, due: number) =>
+    (await (await rpcAs(est, "add_mission_template_task", { p_template: templateId, p_title: name, p_description: null, p_requires_approval: false, p_start_offset: start, p_due_offset: due })).json()) as string;
+  const place = await addTask("Escolher o local", null, 7);
+  const spread = await addTask("Divulgar nas redes", 8, 14);
+  expect((await rpcAs(est, "add_mission_template_dependency", { p_task: spread, p_depends_on: place })).ok).toBe(true);
+  expect((await rpcAs(est, "add_mission_template_item", { p_task: spread, p_title: "Cartaz" })).ok).toBe(true);
+
+  // Tirar uma tarefa de que outra depende avisa antes.
+  const manager = await session(browser, est);
+  await manager.goto(`/tarefas/modelos/${templateId}`);
+  await templateTask(manager, "Escolher o local").getByTestId("adjust-template-task").locator("summary").click();
+  await expect(templateTask(manager, "Escolher o local")).toContainText("Divulgar nas redes deixa de esperar esta tarefa se ela sair do modelo.");
+
+  // A líder parte do cartão: primeiro a equipe e o período.
+  const lead = await session(browser, ana);
+  await lead.goto("/tarefas/modelos");
+  await lead.getByRole("link", { name: `Usar este modelo: ${title}` }).click();
+  await expect(lead.getByRole("heading", { level: 1 })).toHaveText("Nova missão a partir do modelo");
+  await lead.getByLabel("Equipe").selectOption({ label: teamName });
+  await lead.getByLabel("Começo da missão").fill("2030-03-01");
+  await lead.getByLabel("Prazo da missão").fill("2030-03-10");
+  await expectAccessible(lead, "usar modelo, equipe e período");
+  await lead.getByRole("button", { name: "Continuar" }).click();
+
+  // Depois as tarefas, com as datas já calculadas: o dia +14 fica no prazo da missão.
+  const placeGroup = lead.getByRole("group", { name: "Escolher o local" });
+  const spreadGroup = lead.getByRole("group", { name: "Divulgar nas redes" });
+  await expect(placeGroup.getByLabel("Prazo")).toHaveValue("2030-03-08");
+  await expect(spreadGroup.getByLabel("Começa em")).toHaveValue("2030-03-09");
+  await expect(spreadGroup.getByLabel("Prazo")).toHaveValue("2030-03-10");
+  await expect(lead.getByLabel("Título (3 a 120 letras)")).toHaveValue(title);
+  await lead.getByLabel("Responsável pela missão").selectOption({ label: "Ana Exemplo" });
+  await placeGroup.getByLabel("Quem fica responsável").selectOption({ label: "Bia Exemplo" });
+  await spreadGroup.getByLabel("Prazo").fill("2030-03-20");
+  await expectAccessible(lead, "usar modelo, tarefas");
+  await lead.getByRole("button", { name: "Criar missão" }).click();
+  await expect(lead.getByRole("status")).toHaveText("Missão criada a partir do modelo. Confira quem faz cada tarefa.");
+  await expect(lead.getByRole("heading", { level: 1 })).toContainText(title);
+
+  // Na equipe: a tarefa distribuída, a que espera, o subitem copiado e o aviso do prazo depois do da missão.
+  await lead.goto(`/tarefas/equipes/${teamId}`);
+  await expect(task(lead, "Escolher o local")).toContainText("Bia Exemplo");
+  await expect(task(lead, "Divulgar nas redes")).toContainText("Cartaz");
+  await expect(task(lead, "Divulgar nas redes")).toContainText("O prazo desta tarefa passa o prazo da missão.");
+  await expect(task(lead, "Escolher o local")).not.toContainText("O prazo desta tarefa passa o prazo da missão.");
+});

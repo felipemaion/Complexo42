@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { canArchiveTemplate, holdsAnchor, offeredSpheres, parseTemplateForm, splitTemplates, summarizeSpheres, type TemplateAnchor, type TemplateSummary } from "./templates";
+import { canArchiveTemplate, holdsAnchor, missionDefaults, offeredSpheres, parseTemplateForm, parseUseTemplateForm, splitTemplates, summarizeSpheres, taskDates, usableTeams, waitingOn, type TemplateAnchor, type TemplateSummary } from "./templates";
 
 const form = (entries: [string, string][]) => {
   const data = new FormData();
@@ -107,5 +107,88 @@ describe("summarizeSpheres", () => {
     expect(summarizeSpheres(["team", "state", "regional", "house", "monitor"])).toEqual({ shown: ["state", "regional"], more: 3 });
     expect(summarizeSpheres(["team"])).toEqual({ shown: ["team"], more: 0 });
     expect(summarizeSpheres([])).toEqual({ shown: [], more: 0 });
+  });
+});
+
+// Fatia 12: nova missão a partir de um modelo.
+const M = "33333333-3333-4333-8333-333333333333";
+const P = "44444444-4444-4444-8444-444444444444";
+const A = "55555555-5555-4555-8555-555555555555";
+const B = "66666666-6666-4666-8666-666666666666";
+const useBase: [string, string][] = [["modelo", M], ["equipe", T], ["titulo", "Mutirão do bairro"], ["descricao", ""], ["pessoa", P], ["inicio", "2027-03-01"], ["prazo", "2027-03-20"]];
+
+describe("parseUseTemplateForm", () => {
+  it("vira create_team_mission_from_template com a escolha de cada tarefa", () => {
+    const call = parseUseTemplateForm(form([...useBase, ["tarefa", A], [`responsavel:${A}`, U], [`inicio:${A}`, "2027-03-02"], [`prazo:${A}`, "2027-03-05"], ["tarefa", B], [`responsavel:${B}`, ""], [`inicio:${B}`, ""], [`prazo:${B}`, "2027-03-20"]]));
+    expect(call).toEqual({
+      rpc: "create_team_mission_from_template",
+      args: {
+        p_template: M, p_team: T, p_title: "Mutirão do bairro", p_description: null, p_owner: P, p_start: "2027-03-01", p_due: "2027-03-20",
+        p_tasks: [{ task: A, assignee: U, start: "2027-03-02", due: "2027-03-05" }, { task: B, assignee: null, start: null, due: "2027-03-20" }],
+      },
+    });
+  });
+
+  it("sem tarefas escolhidas, manda a lista vazia e o banco calcula pelo dia +N", () => {
+    expect(parseUseTemplateForm(form(useBase))?.args.p_tasks).toEqual([]);
+  });
+
+  it("o prazo à mão pode passar o da missão, como no create_team_task: só avisa depois", () => {
+    expect(parseUseTemplateForm(form([...useBase, ["tarefa", A], [`prazo:${A}`, "2027-04-30"]]))?.args.p_tasks).toEqual([{ task: A, assignee: null, start: null, due: "2027-04-30" }]);
+  });
+
+  it("recusa a forma errada: missão sem começo, começo depois do prazo, tarefa com início depois do prazo, uuid ou data inválidos", () => {
+    expect(parseUseTemplateForm(form(useBase.filter(([key]) => key !== "inicio")))).toBeNull();
+    expect(parseUseTemplateForm(form(useBase.map(([key, value]) => [key, key === "inicio" ? "2027-03-21" : value] as [string, string])))).toBeNull();
+    expect(parseUseTemplateForm(form([...useBase, ["tarefa", A], [`inicio:${A}`, "2027-03-06"], [`prazo:${A}`, "2027-03-05"]]))).toBeNull();
+    expect(parseUseTemplateForm(form([...useBase, ["tarefa", "x"]]))).toBeNull();
+    expect(parseUseTemplateForm(form([...useBase, ["tarefa", A], [`responsavel:${A}`, "x"]]))).toBeNull();
+    expect(parseUseTemplateForm(form([...useBase, ["tarefa", A], [`prazo:${A}`, "2027-02-30"]]))).toBeNull();
+  });
+});
+
+describe("taskDates", () => {
+  it("conta o dia +N do começo e não passa do prazo da missão, como o banco", () => {
+    expect(taskDates("2027-03-01", "2027-03-20", 0, 7)).toEqual({ start: "2027-03-01", due: "2027-03-08" });
+    expect(taskDates("2027-03-01", "2027-03-10", 8, 14)).toEqual({ start: "2027-03-09", due: "2027-03-10" });
+    expect(taskDates("2027-03-01", "2027-03-05", 8, 14)).toEqual({ start: "2027-03-05", due: "2027-03-05" });
+    expect(taskDates("2027-03-01", "2027-03-20", null, null)).toEqual({ start: null, due: "2027-03-20" });
+    expect(taskDates("2027-12-30", "2028-01-31", 2, 3)).toEqual({ start: "2028-01-01", due: "2028-01-02" });
+  });
+});
+
+describe("missionDefaults", () => {
+  it("começa hoje e o prazo cobre o maior dia +N do modelo", () => {
+    expect(missionDefaults("2027-03-01", [{ startOffset: 0, dueOffset: 7 }, { startOffset: 15, dueOffset: 28 }])).toEqual({ start: "2027-03-01", due: "2027-03-29" });
+    expect(missionDefaults("2027-03-01", [{ startOffset: 3, dueOffset: null }])).toEqual({ start: "2027-03-01", due: "2027-03-04" });
+    expect(missionDefaults("2027-03-01", [])).toEqual({ start: "2027-03-01", due: "2027-03-01" });
+  });
+});
+
+describe("usableTeams", () => {
+  const managed = [
+    { id: "t1", name: "Equipe B", path: "br.sp.abc.t1", parentName: "ABC" },
+    { id: "t2", name: "Equipe A", path: "br.mg.cen.t2", parentName: "Centro" },
+  ];
+  const lead = (id: string, path: string): TemplateAnchor => ({ id, name: `Liderada ${id}`, key: "team", path, coordinates: false, manager: false });
+  it("só as equipes que a pessoa conduz dentro da âncora, sem repetir, por nome", () => {
+    expect(usableTeams("br.sp", managed, [lead("t3", "br.sp.abc.t3"), lead("t1", "br.sp.abc.t1"), lead("t4", "br.mg.t4")])).toEqual([
+      { id: "t1", name: "Equipe B", parentName: "ABC" },
+      { id: "t3", name: "Liderada t3", parentName: null },
+    ]);
+    expect(usableTeams("br", managed, [])).toEqual([
+      { id: "t2", name: "Equipe A", parentName: "Centro" },
+      { id: "t1", name: "Equipe B", parentName: "ABC" },
+    ]);
+    expect(usableTeams("br.sp.abc.t3", managed, [lead("t3", "br.sp.abc.t3")])).toEqual([{ id: "t3", name: "Liderada t3", parentName: null }]);
+    expect(usableTeams("br.s", managed, [])).toEqual([]);
+  });
+});
+
+describe("waitingOn", () => {
+  it("os títulos das tarefas que esperam esta, para avisar antes de tirá-la do modelo", () => {
+    const tasks = [{ id: "a", title: "Divulgar", after: [] }, { id: "b", title: "Montar", after: ["a"] }, { id: "c", title: "Fechar", after: ["a", "b"] }];
+    expect(waitingOn(tasks, "a")).toEqual(["Montar", "Fechar"]);
+    expect(waitingOn(tasks, "c")).toEqual([]);
   });
 });
