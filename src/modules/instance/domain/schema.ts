@@ -1066,7 +1066,7 @@ export const instanceConfigSchema = z.strictObject({
     requiresApprovalLabel: text, requiresApprovalHint: text, requiresApprovalMark: text, waitingOn: text, atRisk: text, atRiskDetail: text,
     dependenciesTitle: text, predecessorsTitle: text, noPredecessors: text, linkLabel: text, linkChoose: text, startLabel: text, startHint: text, saveStart: text, viewList: text, listTitle: text, listCaption: text,
     listColumns: z.strictObject({ task: text, assignee: text, start: text, due: text, status: text, waiting: text }), listNone: text, startPlanned: text, tasksToggle: text,
-    itemsTitle: text, itemsProgress: text, itemsShort: text, itemDone: text, itemOpen: text, newItemLabel: text, addItem: text, removeItem: text, itemsFull: text, deliverOpenItems: text, deliverAnyway: text, link: text, unlink: text, approvalOn: text, approvalOff: text,
+    itemsTitle: text, timelineItem: text, timelineItemRemoved: text, itemsProgress: text, itemsShort: text, itemDone: text, itemOpen: text, newItemLabel: text, addItem: text, removeItem: text, itemsFull: text, deliverOpenItems: text, deliverAnyway: text, link: text, unlink: text, approvalOn: text, approvalOff: text,
     columnEmpty: text,
     backToTeam: text,
     colleaguesTitle: text,

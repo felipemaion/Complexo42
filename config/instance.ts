@@ -1615,6 +1615,8 @@ export const instance = parseInstanceConfig({
     startPlanned: "(previsto)",
     tasksToggle: "Tarefas ({count})",
     itemsTitle: "Subitens",
+    timelineItem: "Subitem: {title}",
+    timelineItemRemoved: "Subitem removido",
     itemsProgress: "{done} de {total} subitens feitos",
     itemsShort: "{done}/{total}",
     itemDone: "Feito",

@@ -3,7 +3,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(30);
+select plan(34);
 
 truncate public.badge_images, public.profile_badges, public.badges, public.questionnaire_data_grants, public.role_assignments, public.unit_members, public.contact_requests, public.team_swap_requests, public.house_members, public.news_reads, public.news,
   public.team_task_items, public.team_task_dependencies, public.team_tasks, public.team_missions, public.unit_coverage, public.activity_responses, public.activities, public.units;
@@ -170,6 +170,12 @@ select pg_temp.login('m2');
 select throws_ok($$ select public.remove_team_task_item(pg_temp.id('i2')) $$, '42501', null, 'outro membro não tira');
 select pg_temp.login('lead');
 select lives_ok($$ select public.remove_team_task_item(pg_temp.id('i2')) $$, 'o líder tira um subitem');
+select is((select item_title from public.team_timeline(pg_temp.unit('eq1')) where event = 'task_item_done' and item_title = 'Instagram' limit 1),
+  'Instagram', 'a linha do tempo traz o título do subitem');
+select ok(exists (select 1 from public.team_timeline(pg_temp.unit('eq1')) where event = 'task_item_done' and item_title is null),
+  'subitem tirado: o evento fica, sem título ("Subitem removido")');
+select throws_ok($$ select public.remove_team_task_item(gen_random_uuid()) $$, '42501', null, 'tirar subitem inexistente responde como outra equipe');
+select throws_ok($$ select public.set_team_task_item_done(gen_random_uuid(), true) $$, '42501', null, 'marcar subitem inexistente também');
 select pg_temp.login('m1');
 select public.start_team_task(pg_temp.id('a'));
 select public.deliver_team_task(pg_temp.id('a'));

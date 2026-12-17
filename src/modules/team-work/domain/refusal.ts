@@ -37,7 +37,6 @@ export const refusalMessages: ReadonlyMap<string, WorkError> = new Map<string, W
   // Subitens (ADR 0025).
   ["o subitem precisa de 1 a 120 letras", "itemText"],
   ["no máximo 20 subitens por tarefa", "itemLimit"],
-  ["subitem não encontrado", "stale"],
   ["a tarefa está fechada", "stale"],
 ]);
 

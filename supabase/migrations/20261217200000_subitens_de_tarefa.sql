@@ -107,8 +107,9 @@ declare
   task public.team_tasks;
   item_task uuid := (select i.task_id from public.team_task_items as i where i.id = p_item);
 begin
+  -- Inexistente responde como o de outra equipe (42501): a resposta não revela se o uuid existe.
   if item_task is null then
-    raise exception 'subitem não encontrado' using errcode = 'invalid_parameter_value';
+    raise exception 'sem permissão para mudar os subitens' using errcode = 'insufficient_privilege';
   end if;
   task := app.lock_team_task(item_task);
   if not app.can_adjust_task(task) then
@@ -134,7 +135,7 @@ declare
 begin
   select * into item from public.team_task_items where id = p_item;
   if item.id is null then
-    raise exception 'subitem não encontrado' using errcode = 'invalid_parameter_value';
+    raise exception 'só o responsável, o líder e a coordenação marcam' using errcode = 'insufficient_privilege';
   end if;
   task := app.lock_team_task(item.task_id);
   if task.assignee_id is distinct from me and not app.can_run_team(task.unit_id) then
@@ -162,3 +163,58 @@ from public, anon;
 grant execute on function
   public.add_team_task_item(uuid, text), public.remove_team_task_item(uuid), public.set_team_task_item_done(uuid, boolean)
 to authenticated;
+
+-- 5. Linha do tempo --------------------------------------------------------------------------------------------
+-- `team_timeline` (20261204100000) devolve também o título do subitem dos eventos de subitem; nulo quando ele já foi
+-- tirado, e a tela diz "Subitem removido". O tipo de retorno muda, então a função é recriada; o resto é o mesmo corpo.
+drop function public.team_timeline(uuid, uuid, bigint, integer);
+create function public.team_timeline(p_team uuid, p_mission uuid default null, p_before bigint default null, p_limit integer default 30)
+returns table (
+  id bigint, created_at timestamptz, mission_id uuid, task_id uuid, event text,
+  actor_id uuid, actor_name_enc text, subject_id uuid, subject_name_enc text,
+  old_due_on date, new_due_on date, refusal_reason text, item_title text
+)
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  with viewer as (
+    select (select auth.uid()) as me, app.can_run_team(p_team) as runs
+    where app.can_see_team_work(p_team)
+  ),
+  page as (
+    select e.*, v.me, v.runs, coalesce(e.actor_id = v.me or e.subject_id = v.me, false) as own
+    from public.team_task_events as e
+    cross join viewer as v
+    where e.unit_id = p_team
+      and (p_mission is null or e.mission_id = p_mission)
+      and (p_before is null or e.id < p_before)
+    order by e.id desc
+    limit least(greatest(coalesce(p_limit, 30), 1), 101)
+  ),
+  shown as (
+    select p.id, p.created_at, p.mission_id, p.task_id,
+      case when not (p.runs or p.own) and p.event in ('task_refused', 'task_unassigned') then 'task_released' else p.event end as event,
+      case
+        when p.runs or p.own then p.actor_id
+        when p.event in ('task_refused', 'task_unassigned') or p.actor_id = p.subject_id then null
+        else p.actor_id
+      end as actor_id,
+      case when p.runs or p.subject_id = p.me then p.subject_id end as subject_id,
+      p.old_due_on, p.new_due_on,
+      case when p.runs or p.own then p.refusal_reason end as refusal_reason,
+      p.related_item_id
+    from page as p
+  )
+  select s.id, s.created_at, s.mission_id, s.task_id, s.event,
+    s.actor_id, a.display_name_enc, s.subject_id, t.display_name_enc,
+    s.old_due_on, s.new_due_on, s.refusal_reason, i.title
+  from shown as s
+  left join public.profiles as a on a.id = s.actor_id and app.is_active_profile(a.id)
+  left join public.profiles as t on t.id = s.subject_id and app.is_active_profile(t.id)
+  left join public.team_task_items as i on i.id = s.related_item_id
+  order by s.id desc;
+$$;
+revoke execute on function public.team_timeline(uuid, uuid, bigint, integer) from public, anon;
+grant execute on function public.team_timeline(uuid, uuid, bigint, integer) to authenticated;

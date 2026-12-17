@@ -24,7 +24,6 @@ describe("refusalFor (#684): o motivo da recusa vira um código fechado", () => 
     ["o início não passa do prazo", "beforeStart"],
     ["o subitem precisa de 1 a 120 letras", "itemText"],
     ["no máximo 20 subitens por tarefa", "itemLimit"],
-    ["subitem não encontrado", "stale"],
     ["a tarefa está fechada", "stale"],
   ])("22023 %s → %s", (message, reason) => expect(refusalFor("22023", message)).toBe(reason));
 

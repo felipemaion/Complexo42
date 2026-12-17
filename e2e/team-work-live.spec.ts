@@ -1359,4 +1359,5 @@ test("subitens (ADR 0025): a líder monta a lista, o responsável marca, o quadr
   // A linha do tempo registra as marcas (T3).
   await lead.goto(`${teamUrl}/linha-do-tempo`);
   await expect(lead.getByText("Subitem marcado como feito").first()).toBeVisible();
+  await expect(lead.getByText("Subitem: WhatsApp")).toBeVisible();
 });
