@@ -100,6 +100,11 @@ export const instanceConfigSchema = z.strictObject({
     /** Nome da lista de abas do cabeçalho, para o leitor de tela (#540). */
     navLabel: text,
     navTabs: z.strictObject({ home: text, tasks: text, messages: text, house: text, coordination: text, account: text }),
+    /**
+     * Rótulo curto de uma aba abaixo de 400 px, onde a linha precisa caber com um contador (#709). Só na tela: o nome
+     * acessível continua o de `navTabs`, que deve conter o curto (WCAG 2.5.3).
+     */
+    navTabsShort: z.strictObject({ home: text.optional(), tasks: text.optional(), messages: text.optional(), house: text.optional(), coordination: text.optional() }),
     /** Nome da trilha da página ("Você está em"), para o leitor de tela. */
     navTrail: text,
     /** Página intermediária do link mágico: o login só acontece no clique (POST). */
