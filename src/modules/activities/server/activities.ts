@@ -6,7 +6,7 @@ import type { Activity, ActivityCall, ActivityOrigin, ResponseStatus } from "../
 
 export type Decrypt = (value: string, context: { table: string; column: string; rowId: string }) => Promise<string>;
 
-const origin = z.enum(["national", "state", "house"]);
+const origin = z.enum(["national", "state", "region", "house"]);
 const status = z.enum(["open", "closed", "cancelled"]);
 const response = z.enum(["doing", "delivered", "approved", "refused"]);
 

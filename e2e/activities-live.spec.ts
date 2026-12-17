@@ -264,3 +264,49 @@ test("a Nacional publica, o membro entrega e o coordenador da casa aprova", asyn
   expect((await ana.goto(address))?.status()).toBe(404);
   expect((await ana.goto("/coordenacao/atividades"))?.status()).toBe(404);
 });
+
+test("o coordenador regional publica para a própria região e aprova (#704)", async ({ browser }) => {
+  test.setTimeout(240_000);
+  const stamp = randomBytes(3).toString("hex");
+  const memberName = `Bia Fictícia ${stamp}`;
+  // Região própria do teste: a atividade regional é aberta a toda a região, e quem está em br.sp.abc (usada
+  // por outros specs, em paralelo) a veria em "Minhas tarefas".
+  const [regionType] = (await (await admin("/rest/v1/unit_types?key=eq.region&select=id")).json()) as { id: string }[];
+  const created = await admin("/rest/v1/units", {
+    method: "POST",
+    headers: { Prefer: "return=representation" },
+    body: JSON.stringify({ type_id: regionType!.id, parent_id: await unitId("br.sp"), slug: `ativ_${stamp}`, name: `Região da atividade ${stamp}`, path: "x" }),
+  });
+  expect(created.status).toBe(201);
+  const [region] = (await created.json()) as { path: string }[];
+  const regional = await createPerson("regiao", region!.path, `Rui Fictício ${stamp}`);
+  await makeManager(regional.id, region!.path);
+  const member = await createPerson("membro.regiao", region!.path, memberName);
+  const title = `Visitar o bairro ${stamp}`;
+
+  const rui = await newPage(browser, regional.email);
+  await rui.goto("/coordenacao");
+  await rui.getByRole("link", { name: "Atividades abertas a todos" }).click();
+  await expect(rui.getByRole("heading", { level: 1, name: "Atividades abertas a todos" })).toBeVisible();
+  // O único destino oferecido é a própria região.
+  await expect(rui.getByLabel("Para quem").locator("option:not([value=''])")).toHaveCount(1);
+  await check(rui, "10-regional-publicar");
+  await publish(rui, /Todas as pessoas de/, title);
+  await check(rui, "11-regional-publicada");
+
+  const bia = await newPage(browser, member.email);
+  await bia.goto("/tarefas");
+  const card = bia.getByTestId("my-activity").filter({ hasText: title });
+  await expect(card).toContainText("Da sua região");
+  await check(bia, "12-regional-recebida");
+  await card.getByRole("button", { name: `Iniciar: ${title}` }).click();
+  await expect(bia.getByRole("status")).toHaveText("Atividade iniciada.");
+  await card.getByRole("button", { name: `Entregar: ${title}` }).click();
+  await expect(bia.getByRole("status")).toHaveText("Entrega enviada. Falta a aprovação.");
+
+  await rui.reload();
+  await rui.getByRole("link", { name: title }).click();
+  await rui.getByRole("button", { name: `Aprovar: ${memberName}` }).click();
+  await expect(rui.getByRole("status")).toBeVisible();
+  await check(rui, "13-regional-aprovada");
+});

@@ -138,6 +138,9 @@ linha, conferem a regra e gravam o evento. Tudo exige quem chama ativo.
 | Coordenador da equipe | as dos membros atuais, só por função (§7) | só o estado, por função (§7) |
 | Porta-voz, colega, outra casa, outro estado, anônimo | não (salvo como quem recebe) | não |
 
+A atividade **regional** é gerida só pelo gestor da própria região: o do estado lê, mas não edita, encerra nem
+aprova. A resposta também pode ser aprovada pelo líder de casa da pessoa e pelo gestor da Nacional.
+
 Casos negativos obrigatórios na matriz: estado publicando em outro estado; líder publicando para
 outra casa ou região; atribuir a quem não é da casa; aprovar a própria; escrever direto; colega
 lendo resposta; coordenador de equipe lendo resposta de ex-membro.

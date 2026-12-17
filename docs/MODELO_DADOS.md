@@ -992,8 +992,8 @@ Escrita só por funções; quem vê, cria, atribui, recusa, entrega e aprova est
 (`unit_members.member_role = 'lead'`) passa a mandar nas tarefas da própria equipe, sem virar papel.
 
 ### Atividades e proposta de tarefa (ADR 0021; banco em `20261212180000`, telas e leituras em `20261212200000`)
-Atividade é a tarefa da Nacional, do estado ou da casa; não é a tarefa de equipe nem a missão do catálogo.
-`activities`: `id`, `unit_id` (alvo: raiz, estado ou a unidade do líder de casa), `house_key` null (só na da casa),
+Atividade é a tarefa da Nacional, do estado, da região ou da casa; não é a tarefa de equipe nem a missão do catálogo.
+`activities`: `id`, `unit_id` (alvo: raiz, estado, região ou a unidade do líder de casa), `house_key` null (só na da casa),
 `assignee_id` null (atividade para uma pessoa só), `title` (3 a 120), `description` null (≤ 500), `due_on`, `status`
 (`open`, `closed`, `cancelled`), `created_by`, `created_at`, `closed_at`.
 `activity_responses`: (`activity_id`, `profile_id`), `status` (`doing`, `delivered`, `approved`, `refused`),

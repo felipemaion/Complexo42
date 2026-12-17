@@ -930,7 +930,7 @@ export const instanceConfigSchema = z.strictObject({
     title: text,
     menuLink: text,
     intro: text,
-    origins: z.strictObject({ national: text, state: text, house: text }),
+    origins: z.strictObject({ national: text, state: text, region: text, house: text }),
     nationalCardTitle: text,
     nationalCardLink: text,
     responses: z.strictObject({ todo: text, doing: text, delivered: text, approved: text, refused: text }),
