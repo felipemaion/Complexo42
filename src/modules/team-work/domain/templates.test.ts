@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { canArchiveTemplate, holdsAnchor, missionDefaults, offeredSpheres, parseTemplateForm, parseUseTemplateForm, splitTemplates, summarizeSpheres, taskDates, usableTeams, waitingOn, type TemplateAnchor, type TemplateSummary } from "./templates";
+import { canArchiveTemplate, holdsAnchor, missionDefaults, offeredSpheres, saveAnchors, parseTemplateForm, parseUseTemplateForm, splitTemplates, summarizeSpheres, taskDates, usableTeams, waitingOn, type TemplateAnchor, type TemplateSummary } from "./templates";
 
 const form = (entries: [string, string][]) => {
   const data = new FormData();
@@ -190,5 +190,27 @@ describe("waitingOn", () => {
     const tasks = [{ id: "a", title: "Divulgar", after: [] }, { id: "b", title: "Montar", after: ["a"] }, { id: "c", title: "Fechar", after: ["a", "b"] }];
     expect(waitingOn(tasks, "a")).toEqual(["Montar", "Fechar"]);
     expect(waitingOn(tasks, "c")).toEqual([]);
+  });
+});
+
+// Fatia 13: "Salvar esta missão como modelo".
+describe("tpl_from_mission", () => {
+  it("vira create_mission_template_from_mission com a missão, a âncora e o título", () => {
+    expect(parseTemplateForm(form([["acao", "tpl_from_mission"], ["alvo", M], ["ancora", T], ["titulo", " Mutirão do bairro "]]))).toEqual({
+      rpc: "create_mission_template_from_mission",
+      args: { p_mission: M, p_anchor: T, p_title: "Mutirão do bairro" },
+    });
+    expect(parseTemplateForm(form([["acao", "tpl_from_mission"], ["alvo", M], ["ancora", T], ["titulo", "x"]]))).toBeNull();
+    expect(parseTemplateForm(form([["acao", "tpl_from_mission"], ["alvo", "x"], ["ancora", T], ["titulo", "Mutirão"]]))).toBeNull();
+  });
+});
+
+describe("saveAnchors", () => {
+  const anchor = (id: string, path: string, coordinates: boolean): TemplateAnchor => ({ id, name: id, key: coordinates ? "state" : "team", path, coordinates, manager: coordinates });
+  it("as âncoras que contêm a equipe e onde a pessoa cria modelo, de cima para baixo", () => {
+    const anchors = [anchor("sp", "br.sp", true), anchor("mg", "br.mg", true), anchor("eq1", "br.sp.abc.eq1", false), anchor("eq2", "br.sp.abc.eq2", false)];
+    expect(saveAnchors({ id: "eq1", path: "br.sp.abc.eq1" }, anchors).map((a) => a.id)).toEqual(["sp", "eq1"]);
+    expect(saveAnchors({ id: "eq9", path: "br.sp.abc.eq9" }, anchors).map((a) => a.id)).toEqual(["sp"]);
+    expect(saveAnchors({ id: "eq3", path: "br.rj.eq3" }, anchors)).toEqual([]);
   });
 });
