@@ -22,7 +22,8 @@ tenta() { # tenta <imagem>: até 4 pulls
 tenta "$ref" && { echo "$ref"; exit 0; }
 if [[ "$ref" =~ ^public\.ecr\.aws/docker/library/([^@]+@sha256:[0-9a-f]{64}|[^@:]+:[^@:]+)$ ]]; then
   espelho="mirror.gcr.io/library/${BASH_REMATCH[1]}"
-  echo "ECR indisponível; usando o espelho oficial: $espelho" >&2
+  if [[ "$ref" == *@sha256:* ]]; then quando="o mesmo digest"; else quando="a mesma tag (sem digest)"; fi
+  echo "ECR indisponível; usando o espelho com $quando: $espelho" >&2
   tenta "$espelho" && { echo "$espelho"; exit 0; }
 fi
 echo "não consegui baixar $ref" >&2

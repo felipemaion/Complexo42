@@ -33,7 +33,7 @@ exit 0
     encoding: "utf8",
     env: { ...process.env, PATH: `${dir}:${process.env.PATH}`, BAIXA_ESPERAS: "0 0 0", FALHAS: String(opcoes.falhas ?? 0), FALHA_ONDE: opcoes.onde ?? "public.ecr.aws", FALHA_ERRO: opcoes.erro ?? "toomanyrequests: Rate exceeded", ...opcoes.env },
   });
-  return { saida: r.stdout.trim(), codigo: r.status, chamadas: readFileSync(log, "utf8").trim().split("\n").filter(Boolean) };
+  return { saida: r.stdout.trim(), erro: r.stderr, codigo: r.status, chamadas: readFileSync(log, "utf8").trim().split("\n").filter(Boolean) };
 }
 
 describe("scripts/baixa-imagem.sh", () => {
@@ -73,6 +73,21 @@ describe("scripts/baixa-imagem.sh", () => {
     expect(r.saida).toBe("mirror.gcr.io/library/kong:3.9.4");
     expect(r.chamadas).toHaveLength(5);
     expect(r.chamadas.slice(0, 4).every((c) => c.endsWith("public.ecr.aws/docker/library/kong:3.9.4"))).toBe(true);
+  });
+
+  it("o log do fallback diz se o espelho tem o mesmo digest ou só a mesma tag", () => {
+    const com = roda("scripts/baixa-imagem.sh", [ECR], { falhas: 99 });
+    const sem = roda("scripts/baixa-imagem.sh", ["public.ecr.aws/docker/library/kong:3.9.4"], { falhas: 99 });
+    expect(com.erro).toContain("espelho com o mesmo digest");
+    expect(com.erro).not.toContain("mesma tag");
+    expect(sem.erro).toContain("espelho com a mesma tag (sem digest)");
+  });
+
+  it("referência sem tag nem digest não tem espelho: repete e falha", () => {
+    const r = roda("scripts/baixa-imagem.sh", ["public.ecr.aws/docker/library/kong"], { falhas: 99 });
+    expect(r.codigo).not.toBe(0);
+    expect(r.chamadas).toHaveLength(4);
+    expect(r.chamadas.join()).not.toContain("mirror.gcr.io");
   });
 
   it("imagem de outro registro não tem espelho: repete e falha", () => {
