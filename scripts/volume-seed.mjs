@@ -334,7 +334,9 @@ const volumeTaskGroup = 20;
 
 /**
  * Missões, tarefas e eventos das equipes do volume (#74), depois de todos os lotes: cada 20 membros de uma equipe formam uma
- * missão (o primeiro é o responsável) com uma tarefa para cada um; 1 em cada 4 grupos completos é missão concluída. Tudo sai
+ * missão (o primeiro é o responsável) com uma tarefa para cada um; 1 em cada 4 grupos completos é missão concluída, e
+ * também o primeiro grupo completo de 1 em cada 4 equipes (pelo md5 do id), para haver missão concluída quando os perfis se
+ * espalham por muitas equipes pequenas (como no CI, com as equipes dos outros E2E). Tudo sai
  * do que já está no banco, com ids derivados (`5eed0001` missões, `5eed0002` tarefas): rodar de novo não duplica, e o evento
  * só é gravado para o que entrou agora.
  */
@@ -350,7 +352,8 @@ with members as (
 ), grouped as (
   select unit_id, profile_id, n / ${volumeTaskGroup} as k, (n % 10)::int as pos,
     first_value(profile_id) over w as owner_id,
-    count(*) over (partition by unit_id, n / ${volumeTaskGroup}) = ${volumeTaskGroup} and (n / ${volumeTaskGroup}) % 4 = 3 as completed
+    count(*) over (partition by unit_id, n / ${volumeTaskGroup}) = ${volumeTaskGroup}
+      and ((n / ${volumeTaskGroup}) % 4 = 3 or (n / ${volumeTaskGroup} = 0 and get_byte(decode(md5(unit_id::text), 'hex'), 0) % 4 = 0)) as completed
   from members
   window w as (partition by unit_id, n / ${volumeTaskGroup} order by n)
 )

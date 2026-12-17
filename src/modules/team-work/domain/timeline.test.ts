@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { mergeCreation, parseTimelineQuery, timelinePage, whenBr } from "./timeline";
+import { instance } from "@config/instance";
+import { mergeCreation, parseTimelineQuery, timelineEvents, timelinePage, whenBr } from "./timeline";
 
 const mission = "11111111-1111-4111-8111-111111111111";
 
@@ -38,5 +39,14 @@ describe("criada e distribuída numa linha só (B3)", () => {
     const rows = [row(9, "task_started"), row(8, "task_assigned"), row(7, "task_created"), row(6, "mission_created", null)];
     expect(timelinePage(rows, 2)).toEqual({ items: rows.slice(0, 3), next: 7 });
     expect(timelinePage(rows.slice(0, 3), 2)).toEqual({ items: rows.slice(0, 3), next: null });
+  });
+});
+
+describe("eventos de dependência (ADR 0024)", () => {
+  it("a linha do tempo aceita ligar e desligar tarefas e mudar a marca de aprovação, com rótulo", () => {
+    for (const event of ["task_dependency_added", "task_dependency_removed", "task_approval_required", "task_approval_not_required"] as const) {
+      expect(timelineEvents).toContain(event);
+      expect(instance.teamWork.events[event]).toMatch(/\S/);
+    }
   });
 });

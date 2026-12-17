@@ -524,6 +524,10 @@ const valid = {
       task_proposed: "Tarefa proposta",
       task_proposal_accepted: "Proposta aceita",
       task_proposal_rejected: "Proposta recusada",
+      task_dependency_added: "Passou a esperar outra tarefa",
+      task_dependency_removed: "Deixou de esperar outra tarefa",
+      task_approval_required: "Passou a exigir aprovação da entrega",
+      task_approval_not_required: "Deixou de exigir aprovação da entrega",
     },
     reasons: {
       no_time: "Sem tempo no prazo",

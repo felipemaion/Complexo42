@@ -395,6 +395,10 @@ describe("teamWorkSql (missões, tarefas e eventos das equipes do volume)", () =
   it("não apaga, não atualiza e não mexe em gatilho", () => {
     expect(sql).not.toMatch(/\b(delete|update|truncate|alter)\b/i);
   });
+  it("tem missão concluída mesmo com o volume espalhado por muitas equipes: 1 em 4 equipes conclui o primeiro grupo cheio", () => {
+    // No CI as equipes criadas pelos outros E2E diluem os 2.000 perfis e o quarto grupo de 20 pode não existir em nenhuma.
+    expect(sql).toContain("(n / 20) % 4 = 3 or (n / 20 = 0 and get_byte(decode(md5(unit_id::text), 'hex'), 0) % 4 = 0)");
+  });
 });
 
 describe("cleanSql", () => {
