@@ -20,7 +20,7 @@ trap 'docker rm -f "$nome" >/dev/null 2>&1 || true; rm -rf "$dir"' EXIT
 cp deploy/kong.yml "$dir/kong.yml"
 # O Kong roda como usuario sem privilegio: o diretorio do mktemp (0700) precisa ser legivel.
 chmod 755 "$dir"; chmod 644 "$dir/kong.yml"
-bash "$(dirname "$0")/../scripts/baixa-imagem.sh" "$imagem" > /dev/null || { echo "ERRO: nao baixei $imagem"; exit 1; }
+imagem=$(bash "$(dirname "$0")/../scripts/baixa-imagem.sh" "$imagem") || { echo "ERRO: nao baixei $imagem"; exit 1; }
 docker run -d --name "$nome" -p "$porta:8000" -e KONG_DATABASE=off -e KONG_DECLARATIVE_CONFIG=/k/kong.yml \
   -e KONG_PLUGINS="$plugins" \
   -e KONG_PROXY_LISTEN=0.0.0.0:8000 -v "$dir:/k:ro" "$imagem" >/dev/null

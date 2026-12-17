@@ -34,7 +34,7 @@ grep -c 'log_format c42_mascarado' "$dir/log-mascara.conf" >/dev/null \
 cp deploy/kong.yml "$dir/kong.yml"
 chmod 755 "$dir"; chmod 644 "$dir/kong.yml" "$dir/log-mascara.conf"
 
-bash "$(dirname "$0")/../scripts/baixa-imagem.sh" "$imagem" > /dev/null || { echo "ERRO: nao baixei $imagem"; exit 1; }
+imagem=$(bash "$(dirname "$0")/../scripts/baixa-imagem.sh" "$imagem") || { echo "ERRO: nao baixei $imagem"; exit 1; }
 docker run -d --name "$nome" -p "$porta:8000" -e KONG_DATABASE=off -e KONG_DECLARATIVE_CONFIG=/k/kong.yml \
   -e KONG_PLUGINS="$plugins" -e KONG_PROXY_LISTEN=0.0.0.0:8000 \
   -e KONG_NGINX_HTTP_INCLUDE="$incluir" -e KONG_PROXY_ACCESS_LOG="$access_log" \

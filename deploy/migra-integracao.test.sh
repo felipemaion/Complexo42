@@ -25,7 +25,7 @@ printf 'create table alfa(id int);\n'              > "$BASE/m/20260101000000_alf
 printf 'create table beta(id int);\nselect 1/0;\n' > "$BASE/m/20260202000000_beta.sql"
 
 echo "== subindo Postgres descartavel ($IMG)"
-bash "$(dirname "$0")/../scripts/baixa-imagem.sh" "$IMG" > /dev/null || { echo "nao baixei $IMG -- integracao PULADA"; exit 0; }
+IMG=$(bash "$(dirname "$0")/../scripts/baixa-imagem.sh" "$IMG") || { echo "ERRO: nao baixei $IMG"; exit 1; }
 docker run -d --name "$NOME" -e POSTGRES_PASSWORD=x "$IMG" > /dev/null
 # Esperar por TCP, nao pelo socket: a imagem oficial sobe um servidor
 # TEMPORARIO durante o initdb que escuta SO no socket Unix e e derrubado em
