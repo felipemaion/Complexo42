@@ -87,6 +87,8 @@ $$;
 
 -- As esferas que quem chama tem DA ÂNCORA PARA BAIXO: papel ativo numa unidade com `path <@` o da âncora, do tipo de
 -- cada esfera (ADR 0025 §6). Não usa `has_scope_over`, que responde no sentido oposto (papel na âncora ou acima).
+-- `monitor` e `house` leem `role_assignments` direto: `my_scopes` devolve o coordenador de casa da região como monitor
+-- (#582), e aqui as duas esferas são separadas (decisão do gestor na revisão do #733).
 create function app.my_template_spheres(p_anchor_path extensions.ltree)
 returns setof text
 language sql
@@ -94,17 +96,17 @@ stable
 security definer
 set search_path = ''
 as $$
-  select case
-      when s.role = 'manager' and t.key = 'national' then 'national'
-      when s.role = 'manager' and t.key = 'state' then 'state'
-      when s.role = 'manager' and t.key = 'region' then 'regional'
-      when s.role = 'monitor' then 'monitor'
-      when s.role = 'house_coordinator' then 'house'
-    end
+  select case t.key when 'national' then 'national' when 'state' then 'state' when 'region' then 'regional' end
   from app.my_scopes() as s
   join public.units as u on u.id = s.unit_id
   join public.unit_types as t on t.id = u.type_id
-  where s.unit_path operator(extensions.<@) p_anchor_path
+  where s.role = 'manager' and s.unit_path operator(extensions.<@) p_anchor_path
+  union
+  select case r.role when 'monitor' then 'monitor' else 'house' end
+  from public.role_assignments as r
+  join public.units as u on u.id = r.unit_id
+  where app.is_active_member() and r.profile_id = (select auth.uid()) and r.revoked_at is null
+    and r.role in ('monitor', 'house_coordinator') and u.path operator(extensions.<@) p_anchor_path
   union
   -- Liderar uma equipe abaixo da âncora: `team_lead` e `team` (quem conduz a equipe).
   select v.sphere from (values ('team_lead'), ('team')) as v(sphere)
@@ -502,7 +504,7 @@ $$;
 -- 5. Usar o modelo (ADR 0025 §4) -------------------------------------------------------------------------------
 -- Copia tarefas, dependências e subitens para uma missão nova, numa transação. `p_tasks` traz, por tarefa do modelo,
 -- o responsável (ou nenhum: "Para redistribuir") e as datas; o que faltar vem do "dia +N" a partir de `p_start` e,
--- sem prazo relativo, do prazo da missão. Formato: [{"task": uuid, "assignee": uuid|null, "start": date|null, "due": date|null}].
+-- sem prazo relativo ou passando dele, do prazo da missão. Formato: [{"task": uuid, "assignee": uuid|null, "start": date|null, "due": date|null}].
 create function public.create_team_mission_from_template(p_template uuid, p_team uuid, p_title text,
   p_description text, p_owner uuid, p_start date, p_due date, p_tasks jsonb default '[]'::jsonb)
 returns uuid
@@ -539,6 +541,8 @@ begin
   if jsonb_typeof(coalesce(p_tasks, '[]'::jsonb)) <> 'array' then
     raise exception 'tarefas do modelo inválidas' using errcode = 'invalid_parameter_value';
   end if;
+  -- O dono não muda o modelo no meio da cópia: tarefas e dependências lidas são as mesmas.
+  perform 1 from public.mission_templates where id = p_template for share;
   -- Confere quem conduz a equipe e o responsável da missão, e grava o evento da missão.
   mission := public.create_team_mission(p_team, p_title, p_description, p_owner, p_due);
   update public.team_missions set template_id = p_template where id = mission;
@@ -548,8 +552,9 @@ begin
     select e into choice from jsonb_array_elements(coalesce(p_tasks, '[]'::jsonb)) as e where e ->> 'task' = tt.id::text limit 1;
     begin
       assignee := nullif(choice ->> 'assignee', '')::uuid;
-      task_start := coalesce(nullif(choice ->> 'start', '')::date, p_start + tt.start_offset_days);
-      task_due := coalesce(nullif(choice ->> 'due', '')::date, p_start + tt.due_offset_days, p_due);
+      -- O "dia +N" que passa do prazo da missão fica no prazo da missão.
+      task_due := coalesce(nullif(choice ->> 'due', '')::date, least(p_start + tt.due_offset_days, p_due), p_due);
+      task_start := coalesce(nullif(choice ->> 'start', '')::date, least(p_start + tt.start_offset_days, task_due));
     exception when invalid_text_representation or invalid_datetime_format or datetime_field_overflow then
       raise exception 'tarefas do modelo inválidas' using errcode = 'invalid_parameter_value';
     end;
