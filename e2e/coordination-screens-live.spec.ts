@@ -182,7 +182,8 @@ test.describe("coordenação por escopo com o Supabase local", () => {
     await expect(heading(page)).toHaveText(`Incubadora regional · ${region.name}`);
     await expect(page.getByRole("main").getByRole("link", { name: "Equipes, missões e tarefas", exact: true })).toBeVisible();
     await expect(commands(page).filter({ hasText: /^Regiões/ })).toHaveCount(0);
-    await expect(commands(page).filter({ hasText: "Atividades" })).toHaveCount(0);
+    // O gestor regional publica atividade da própria região (#704): o atalho aparece.
+    await expect(commands(page).filter({ hasText: "Atividades abertas a todos" })).toHaveCount(1);
     expect((await page.goto("/coordenacao/estadual/sp"))?.status()).toBe(404);
   });
 
