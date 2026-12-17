@@ -39,7 +39,7 @@ async function perform(formData: FormData): Promise<{ url: string; error?: WorkE
   revalidatePath(TEMPLATES_PATH, "layout");
   // A ação já foi conferida por `parseTemplateForm`. Criar leva ao editor do modelo novo.
   const action = formData.get("acao") as string;
-  const created = action === "tpl_create" && isUuid(result.id) ? templatePath(result.id.toLowerCase()) : null;
+  const created = (action === "tpl_create" || action === "tpl_from_mission") && isUuid(result.id) ? templatePath(result.id.toLowerCase()) : null;
   return { url: `${created ?? path}?ok=${action}` };
 }
 

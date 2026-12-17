@@ -1727,6 +1727,10 @@ export const instance = parseInstanceConfig({
       backToTemplate: "Voltar para o modelo",
       waitedByOne: "{titles} deixa de esperar esta tarefa se ela sair do modelo.",
       waitedByMany: "{titles} deixam de esperar esta tarefa se ela sair do modelo.",
+      /** Fatia 13: "Salvar esta missão como modelo". */
+      saveTitle: "Salvar esta missão como modelo",
+      saveHint: "O modelo leva as tarefas, a ordem entre elas, os subitens e os dias contados do começo da missão. Não leva pessoas nem o que já foi feito. Ele começa \"Só eu\".",
+      saveAs: "Salvar como modelo",
     },
     events: {
       mission_created: "Missão criada",
@@ -1796,6 +1800,7 @@ export const instance = parseInstanceConfig({
       item_done: "Subitem atualizado.",
       tpl_create: "Modelo criado. Agora acrescente as tarefas e escolha quem pode usar.",
       tpl_use: "Missão criada a partir do modelo. Confira quem faz cada tarefa.",
+      tpl_from_mission: "Modelo salvo a partir da missão. Só você o vê até escolher quem pode usar.",
       tpl_update: "Modelo salvo.",
       tpl_archive: "Modelo arquivado.",
       tpl_task_add: "Tarefa acrescentada ao modelo.",

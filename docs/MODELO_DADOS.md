@@ -999,6 +999,8 @@ aviso de não incluir dados pessoais; na exclusão da conta, `done_by` e `create
 `mission_template_dependencies` e `mission_template_items` como nas tarefas. `team_missions.template_id` null guarda de
 onde a missão veio. Lê quem tem papel ativo da âncora para baixo numa esfera marcada, ou o dono enquanto tiver poder na
 âncora; só escrita por função. Na exclusão da conta, o "Só eu" é apagado e o compartilhado fica com `owner_id` nulo.
+"Salvar esta missão como modelo" faz o caminho inverso: títulos, descrições, aprovação, dependências, subitens e os
+dias contados do começo da missão, sem pessoa nem marca de feito; o modelo nasce "Só eu".
 `team_task_events`: `id`, `unit_id`, `mission_id`, `task_id` null, `event`, `actor_id` e `subject_id` (uuid soltos),
 `old_due_on`, `new_due_on`, `refusal_reason` null (lista fechada, só em `task_refused`), `related_task_id` null (a outra
 tarefa, só em `task_dependency_added` e `task_dependency_removed`), `created_at`. **Só INSERT**, sem

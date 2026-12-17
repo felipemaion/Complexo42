@@ -30,6 +30,8 @@ const startUpToDue = (f: { inicio_dia: number | null; prazo_dia: number | null }
 
 const forms = z.discriminatedUnion("acao", [
   z.object({ acao: z.literal("tpl_create"), ancora: id, titulo: title, descricao: description(1000) }),
+  // Fatia 13: a missão volta a ser modelo, "Só eu".
+  z.object({ acao: z.literal("tpl_from_mission"), alvo: id, ancora: id, titulo: title }),
   z.object({ acao: z.literal("tpl_update"), alvo: id, titulo: title, descricao: description(1000), esfera: z.array(z.enum(templateSpheres)) }),
   z.object({ acao: z.literal("tpl_archive"), alvo: id }),
   z.object({ acao: z.literal("tpl_task_add"), alvo: id, ...task }).refine(startUpToDue),
@@ -51,6 +53,8 @@ export function parseTemplateForm(data: FormData): WorkCall | null {
   switch (f.acao) {
     case "tpl_create":
       return { rpc: "create_mission_template", args: { p_anchor: f.ancora, p_title: f.titulo, p_description: f.descricao, p_spheres: [] } };
+    case "tpl_from_mission":
+      return { rpc: "create_mission_template_from_mission", args: { p_mission: f.alvo, p_anchor: f.ancora, p_title: f.titulo } };
     case "tpl_update":
       return { rpc: "update_mission_template", args: { p_template: f.alvo, p_title: f.titulo, p_description: f.descricao, p_spheres: f.esfera } };
     case "tpl_archive":
@@ -191,4 +195,9 @@ export function usableTeams(
 /** Os títulos das tarefas do modelo que esperam esta: o editor avisa antes de tirá-la. */
 export function waitingOn(tasks: readonly { id: string; title: string; after: readonly string[] }[], taskId: string): string[] {
   return tasks.filter((t) => t.after.includes(taskId)).map((t) => t.title);
+}
+
+/** Onde salvar a missão como modelo: âncoras que contêm a equipe, como `create_mission_template_from_mission`. */
+export function saveAnchors(team: { id: string; path: string }, anchors: readonly TemplateAnchor[]): TemplateAnchor[] {
+  return anchors.filter((a) => (a.coordinates ? within(team.path, a.path) : a.id === team.id)).sort((a, b) => a.path.localeCompare(b.path));
 }
