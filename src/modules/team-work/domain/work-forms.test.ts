@@ -47,6 +47,21 @@ describe("teamActions (só conforto: o banco decide)", () => {
   });
 });
 
+describe("proposta de tarefa (#704, ADR 0021 §4)", () => {
+  it("propor: missão, título e descrição; sem responsável nem prazo", () => {
+    expect(parseWorkForm(form({ acao: "propose", alvo: id, titulo: " Mapear escolas ", descricao: "" }))).toEqual({
+      rpc: "propose_team_task", args: { p_mission: id, p_title: "Mapear escolas", p_description: null },
+    });
+  });
+  it("aceitar pede responsável e prazo; recusar só a proposta", () => {
+    expect(parseWorkForm(form({ acao: "accept_proposal", alvo: id, pessoa: other, prazo: "2027-01-10" }))).toEqual({
+      rpc: "accept_team_task_proposal", args: { p_task: id, p_assignee: other, p_due: "2027-01-10" },
+    });
+    expect(parseWorkForm(form({ acao: "accept_proposal", alvo: id, pessoa: other }))).toBeNull();
+    expect(parseWorkForm(form({ acao: "reject_proposal", alvo: id }))).toEqual({ rpc: "reject_team_task_proposal", args: { p_task: id } });
+  });
+});
+
 describe("formToReopen (#666): que formulário a tela reabre depois do envio", () => {
   it("missão criada: a primeira tarefa da missão nova", () => expect(formToReopen("create_mission", "", { ok: true, id })).toBe(id));
   it("missão criada sem id do banco: nada", () => {

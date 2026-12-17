@@ -6,6 +6,7 @@ export const timelineEvents = [
   "mission_created", "mission_owner_changed", "mission_due_changed", "mission_completed", "mission_cancelled",
   "task_created", "task_assigned", "task_reassigned", "task_unassigned", "task_refused", "task_released", "task_due_changed",
   "task_started", "task_delivered", "task_returned", "task_approved", "task_cancelled",
+  "task_proposed", "task_proposal_accepted", "task_proposal_rejected",
 ] as const;
 export type TimelineEvent = (typeof timelineEvents)[number];
 
