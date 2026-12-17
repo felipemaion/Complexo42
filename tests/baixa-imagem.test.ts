@@ -1,5 +1,6 @@
-// O ECR público devolve "Rate exceeded" em rajada e derrubava o job da imagem. O pull repete com espera
-// crescente e, para imagem fixada por digest, cai no espelho do Google (mesmo digest, mesmo conteúdo).
+// O ECR público devolve "Rate exceeded" em rajada ou "Data limit exceeded" (cota) e derrubava o job. O pull
+// repete com espera crescente, qualquer que seja o erro, e cai no espelho do Google (mesmo digest, ou a mesma
+// tag oficial quando a imagem não tem digest).
 import { spawnSync } from "node:child_process";
 import { chmodSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -11,7 +12,7 @@ const ECR = `public.ecr.aws/docker/library/node:22-alpine@${DIG}`;
 const GCR = `mirror.gcr.io/library/node:22-alpine@${DIG}`;
 
 /** Um `docker` de mentira: registra as chamadas e falha `falhas` vezes nos pulls cujo nome contém `onde`. */
-function roda(script: string, args: string[], opcoes: { falhas?: number; onde?: string; env?: Record<string, string> } = {}) {
+function roda(script: string, args: string[], opcoes: { falhas?: number; onde?: string; erro?: string; env?: Record<string, string> } = {}) {
   const dir = mkdtempSync(join(tmpdir(), "baixa-"));
   const log = join(dir, "chamadas");
   const falhou = join(dir, "contador");
@@ -22,7 +23,7 @@ function roda(script: string, args: string[], opcoes: { falhas?: number; onde?: 
 echo "$*" >> "${log}"
 if [ "$1" = pull ] && [[ "$*" == *"\${FALHA_ONDE}"* ]]; then
   n=$(cat "${falhou}"); echo $((n+1)) > "${falhou}"
-  [ "$n" -lt "\${FALHAS}" ] && { echo "toomanyrequests: Rate exceeded" >&2; exit 1; }
+  [ "$n" -lt "\${FALHAS}" ] && { echo "\${FALHA_ERRO}" >&2; exit 1; }
 fi
 exit 0
 `,
@@ -30,7 +31,7 @@ exit 0
   chmodSync(join(dir, "docker"), 0o755);
   const r = spawnSync("bash", [script, ...args], {
     encoding: "utf8",
-    env: { ...process.env, PATH: `${dir}:${process.env.PATH}`, BAIXA_ESPERAS: "0 0 0", FALHAS: String(opcoes.falhas ?? 0), FALHA_ONDE: opcoes.onde ?? "public.ecr.aws", ...opcoes.env },
+    env: { ...process.env, PATH: `${dir}:${process.env.PATH}`, BAIXA_ESPERAS: "0 0 0", FALHAS: String(opcoes.falhas ?? 0), FALHA_ONDE: opcoes.onde ?? "public.ecr.aws", FALHA_ERRO: opcoes.erro ?? "toomanyrequests: Rate exceeded", ...opcoes.env },
   });
   return { saida: r.stdout.trim(), codigo: r.status, chamadas: readFileSync(log, "utf8").trim().split("\n").filter(Boolean) };
 }
@@ -58,8 +59,24 @@ describe("scripts/baixa-imagem.sh", () => {
     expect(r.chamadas.at(-1)).toBe(`pull --quiet ${GCR}`);
   });
 
-  it("sem digest não há espelho: repete e falha", () => {
-    const r = roda("scripts/baixa-imagem.sh", ["public.ecr.aws/docker/library/kong:3.9.4"], { falhas: 99 });
+  it("'Data limit exceeded' do ECR também repete e cai no espelho", () => {
+    const erro = "Error response from daemon: error from registry: Data limit exceeded";
+    const r = roda("scripts/baixa-imagem.sh", [ECR], { falhas: 99, erro });
+    expect(r.codigo).toBe(0);
+    expect(r.saida).toBe(GCR);
+    expect(r.chamadas).toHaveLength(5);
+  });
+
+  it("sem digest (tag do ECR): repete 4 vezes e cai no espelho com a mesma tag", () => {
+    const r = roda("scripts/baixa-imagem.sh", ["public.ecr.aws/docker/library/kong:3.9.4"], { falhas: 99, erro: "Data limit exceeded" });
+    expect(r.codigo).toBe(0);
+    expect(r.saida).toBe("mirror.gcr.io/library/kong:3.9.4");
+    expect(r.chamadas).toHaveLength(5);
+    expect(r.chamadas.slice(0, 4).every((c) => c.endsWith("public.ecr.aws/docker/library/kong:3.9.4"))).toBe(true);
+  });
+
+  it("imagem de outro registro não tem espelho: repete e falha", () => {
+    const r = roda("scripts/baixa-imagem.sh", ["quay.io/x/y:1"], { falhas: 99, onde: "quay.io" });
     expect(r.codigo).not.toBe(0);
     expect(r.chamadas).toHaveLength(4);
     expect(r.chamadas.join()).not.toContain("mirror.gcr.io");
