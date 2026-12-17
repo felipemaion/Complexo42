@@ -542,7 +542,7 @@ test("tirada da casa pela coordenação, a pessoa vê o aviso, não volta sozinh
   await expect(page.getByTestId("house-ended-notice")).toContainText("A coordenação encerrou o seu vínculo com a casa Esparta.");
   // A mesma casa: o banco recusa (a volta é com a coordenação).
   await page.getByRole("button", { name: "Não aceito, prefiro escolher a casa" }).click();
-  await page.getByRole("button", { name: "[PREENCHER] Atividade exemplo 1A" }).click();
+  await page.getByRole("button", { name: "Esparta", exact: true }).click();
   await page.getByRole("button", { name: "Aceitar" }).click();
   await expect(page.getByRole("main").getByRole("alert")).toHaveText(/A coordenação encerrou o seu vínculo com esta casa/);
   expect(await houseRows(member.id)).toEqual([]);
