@@ -744,6 +744,7 @@ export const instance = parseInstanceConfig({
       // Só para a gestão, que publicava antes da validade obrigatória (ADR 0022).
       expiryLegacy: "As que foram publicadas antes, sem data, passaram a valer 90 dias desde a publicação.",
       publishButton: "Publicar",
+      createToggle: "Criar novidade",
       published: "Novidade publicada.",
       listTitle: "Publicadas",
       houseLabel: "casa {house}",
@@ -1390,6 +1391,7 @@ export const instance = parseInstanceConfig({
     statuses: { open: "Aberta", closed: "Encerrada", cancelled: "Cancelada" },
     closedHint: "Esta atividade foi encerrada. Sua entrega continua valendo.",
     publishTitle: "Nova atividade",
+    createToggle: "Criar atividade",
     targetLabel: "Para quem",
     targetNational: "Todas as pessoas do país",
     targetState: "Todas as pessoas de {unit}",

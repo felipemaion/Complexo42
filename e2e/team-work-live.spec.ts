@@ -923,6 +923,7 @@ test("duas coordenações: equipes e novidades abrem no escopo de onde se veio, 
   await page.getByTestId("command-groups").getByRole("link", { name: "Novidades da página inicial" }).click();
   await expect(page).toHaveURL(`${baseURL}/coordenacao/novidades?escopo=estadual/sp`);
   await expect(page.locator("#news-unit option").filter({ hasText: "Rio de Janeiro" })).toHaveCount(0);
+  await page.getByTestId("create").locator("summary").click(); // B4: recolhido
   await page.locator("#news-title").fill(`Aviso ${stamp}`);
   await page.locator("#news-body").fill("Texto do aviso fictício.");
   await page.getByRole("button", { name: "Publicar" }).click();

@@ -146,6 +146,7 @@ const inDays = (days: number) => {
 
 async function publish(page: Page, target: RegExp, title: string, person?: string): Promise<void> {
   const select = page.getByLabel("Para quem");
+  if (!(await select.isVisible())) await page.getByTestId("create").locator("summary").click(); // B4: recolhido
   const value = await select.locator("option", { hasText: target }).first().getAttribute("value");
   await select.selectOption(value!);
   if (person) await page.getByLabel("Só uma pessoa (opcional)").selectOption({ label: person });
