@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { instance } from "@config/instance";
 import { sessionHouseClient } from "@/modules/houses";
 import { readTemplateAnchors, readTemplates, splitTemplates, type TemplateSummary } from "@/modules/team-work";
-import { TASKS_PATH, TEMPLATES_PATH, templatePath } from "@/server/auth/routes";
+import { TASKS_PATH, TEMPLATES_PATH, templatePath, templateUsePath } from "@/server/auth/routes";
 import { requireUserClient } from "@/server/auth/session";
 import { buttonClass, cardClass, noticeClass, PageShell, textLinkClass } from "@/modules/ui";
 import { KeptForm, KeptSubmit } from "../kept-form";
@@ -34,6 +34,12 @@ function TemplateCard({ template }: Readonly<{ template: TemplateSummary }>) {
         {t.whoTitle}: <span aria-hidden="true">{whoCanUseShort(template.spheres)}</span>
         <span className="sr-only">{whoCanUse(template.spheres)}</span>
       </p>
+      {!template.archived && (
+        <Link href={templateUsePath(template.id)} className={`${buttonClass("secondary", "md")} mt-2 w-fit`}>
+          {t.use}
+          <span className="sr-only">: {template.title}</span>
+        </Link>
+      )}
     </li>
   );
 }

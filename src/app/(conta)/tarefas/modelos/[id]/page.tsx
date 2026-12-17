@@ -3,9 +3,9 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { instance } from "@config/instance";
 import { sessionHouseClient } from "@/modules/houses";
-import { canArchiveTemplate, holdsAnchor, offeredSpheres, readTemplate, readTemplateAnchors, type TemplateDetail, type TemplateTask } from "@/modules/team-work";
+import { canArchiveTemplate, holdsAnchor, offeredSpheres, readTemplate, readTemplateAnchors, waitingOn, type TemplateDetail, type TemplateTask } from "@/modules/team-work";
 import { isUuid } from "@/modules/teams";
-import { TEMPLATES_PATH } from "@/server/auth/routes";
+import { TEMPLATES_PATH, templateUsePath } from "@/server/auth/routes";
 import { requireUserClient } from "@/server/auth/session";
 import { buttonClass, cardClass, PageShell, textLinkClass } from "@/modules/ui";
 import { KeptForm, KeptSubmit } from "../../kept-form";
@@ -33,6 +33,8 @@ function TaskCard({ task, template, editable }: Readonly<{ task: TemplateTask; t
   const titles = new Map(template.tasks.map((other) => [other.id, other.title]));
   const after = task.after.map((id) => titles.get(id)).filter((title): title is string => Boolean(title));
   const linkable = template.tasks.filter((other) => other.id !== task.id && !task.after.includes(other.id));
+  // Quem espera esta tarefa deixa de esperar se ela sair: o aviso vem antes do botão.
+  const waiting = waitingOn(template.tasks, task.id);
   return (
     <li className={`${cardClass()} flex min-w-0 flex-col gap-2`} data-testid="template-task">
       <h3 className="text-lg font-bold break-words">{task.title}</h3>
@@ -121,6 +123,9 @@ function TaskCard({ task, template, editable }: Readonly<{ task: TemplateTask; t
                 <p className="text-base text-ink-muted">{text.itemsFull}</p>
               )}
             </div>
+            {waiting.length > 0 && (
+              <p className="text-base break-words text-ink-muted">{(waiting.length === 1 ? t.waitedByOne : t.waitedByMany).replace("{titles}", () => waiting.join(", "))}</p>
+            )}
             <TemplateButton action="tpl_task_remove" target={task.id} template={template.id} label={t.removeTask} about={task.title} />
           </div>
         </details>
@@ -160,6 +165,11 @@ export default async function TemplatePage({ params, searchParams }: Readonly<{ 
         {t.whoTitle}: {whoCanUse(template.spheres)}
       </p>
       {!editable && !template.archived && <p className="text-base text-ink-muted">{t.readOnly.replace("{unit}", () => unit)}</p>}
+      {!template.archived && (
+        <Link href={templateUsePath(template.id)} className={`${buttonClass("primary", "md")} w-fit`} data-testid="use-template">
+          {t.use}
+        </Link>
+      )}
       {editable && (
         <details className="min-w-0" data-testid="template-data">
           <summary className={disclosure}>{t.dataTitle}</summary>

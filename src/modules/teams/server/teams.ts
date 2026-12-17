@@ -110,7 +110,7 @@ const unitRows = z.array(
 );
 
 export type ParentUnit = { id: string; name: string };
-export type ManagedTeam = { id: string; name: string; parentName: string | null };
+export type ManagedTeam = { id: string; name: string; path: string; parentName: string | null };
 
 async function readTeamTypeIds(client: HouseClient): Promise<Set<string> | null> {
   const { data, error } = await client.from("unit_types").select("id,is_team");
@@ -153,7 +153,7 @@ export async function readManagedTeams(client: HouseClient, userId: string): Pro
       .map(({ id, name }) => ({ id, name })),
     teams: inScope
       .filter((unit) => teamTypes.has(unit.type_id))
-      .map((unit) => ({ id: unit.id, name: unit.name, parentName: (unit.parent_id && nameById.get(unit.parent_id)) || null })),
+      .map((unit) => ({ id: unit.id, name: unit.name, path: unit.path, parentName: (unit.parent_id && nameById.get(unit.parent_id)) || null })),
   };
 }
 
