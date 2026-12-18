@@ -8,6 +8,7 @@ import { decryptField } from "@/server/crypto";
 import { log as appLog, type Logger } from "@/server/log";
 import {
   contactKinds,
+  contactViewKinds,
   parseContactVisibilityChoice,
   visibilityFromRows,
   type ContactAccess,
@@ -155,7 +156,7 @@ const viewRows = z.array(
   z.object({
     viewer_id: z.string().nullable(),
     viewer_name_enc: z.string().nullable(),
-    kind: z.enum(contactKinds),
+    kind: z.enum(contactViewKinds),
     viewed_at: z.string().min(1),
   }),
 );
@@ -187,7 +188,7 @@ export async function listContactViews(client: ProfileDbClient, deps: ContactDep
   return Promise.all(
     rows.map(async (row) => ({
       viewerName: await nameOf(row.viewer_id, row.viewer_name_enc),
-      kind: row.kind as ContactKind,
+      kind: row.kind,
       viewedAt: row.viewed_at,
     })),
   );

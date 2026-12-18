@@ -66,7 +66,10 @@ export type ViewContactState =
     };
 
 /** Um acesso ao contato da pessoa, já com o nome de quem viu decifrado (ou nulo). */
-export type ContactView = { viewerName: string | null; kind: ContactKind; viewedAt: string };
+/** O que foi visto: um contato, ou os links das redes mandados numa atividade (#742, ADR 0027 §4). */
+export const contactViewKinds = [...contactKinds, "activity_links"] as const;
+export type ContactViewKind = (typeof contactViewKinds)[number];
+export type ContactView = { viewerName: string | null; kind: ContactViewKind; viewedAt: string };
 
 /** Tela "Quem vê meu contato". */
 export const CONTACT_VISIBILITY_PATH = "/conta/contato";
@@ -83,7 +86,7 @@ export function parseContactVisibilityStatus(raw: unknown): ContactVisibilitySta
 /** Textos da lista de quem viu (vêm de config/, R17). */
 export type ContactViewText = {
   viewsLine: string;
-  viewsKinds: Record<ContactKind, string>;
+  viewsKinds: Record<ContactViewKind, string>;
   viewsUnknownPerson: string;
 };
 

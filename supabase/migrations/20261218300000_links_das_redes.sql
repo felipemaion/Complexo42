@@ -208,6 +208,8 @@ as $$
 declare
   activity public.activities;
 begin
+  -- A trava `for update` da atividade espera o `for share` de quem começa (`lock_my_activity`): a conferência de
+  -- respostas abaixo não corre com a primeira resposta.
   activity := app.lock_managed_activity(p_activity);
   if activity.house_key is null or activity.status <> 'open' then
     raise exception 'só a atividade aberta de uma casa pede links' using errcode = 'invalid_parameter_value';
@@ -621,13 +623,13 @@ begin
       select jsonb_agg(jsonb_build_object(
         'viewer_id', a.actor_id,
         'viewer_name_enc', p.display_name_enc,
-        'kind', a.reason,
+        'kind', case when a.event = 'activity_links_viewed' then 'activity_links' else a.reason end,
         'viewed_at', a.created_at
       ) order by a.created_at, a.id)
       from public.audit_log as a
       left join public.profiles as p on p.id = a.actor_id
       where a.target_id = caller
-        and a.event = 'contact_viewed'
+        and a.event in ('contact_viewed', 'activity_links_viewed')
     ), '[]'::jsonb),
     -- Pedidos de contato (#534): do lado de quem baixa. A outra ponta não vai (nem id nem nome). Quem pediu vê o
     -- mesmo da tela (recusa silenciosa): pendente (no prazo, pendente ou recusado), liberado (com os tipos) ou não
@@ -813,4 +815,93 @@ begin
     ), '[]'::jsonb)
   );
 end;
+$$;
+
+-- 8. O mesmo limite e a mesma transparência do ADR 0010, nos dois sentidos (revisão do #751) --------------------
+
+-- `view_contact` parte da única versão (20261119210000): as duas contagens do limite de 60 pessoas por hora passam a
+-- somar `activity_links_viewed`. O registro de 10 minutos continua só do próprio evento.
+create or replace function public.view_contact(p_target uuid, p_kind text)
+returns text
+language plpgsql
+volatile
+security definer
+set search_path = ''
+as $$
+declare
+  caller uuid := (select auth.uid());
+  max_people_per_hour constant integer := 60;
+  result text;
+begin
+  if caller is null then
+    raise exception 'sessão obrigatória' using errcode = 'insufficient_privilege';
+  end if;
+  if p_kind is null or p_kind not in ('whatsapp', 'social', 'email') then
+    raise exception 'tipo de contato inválido' using errcode = 'invalid_parameter_value';
+  end if;
+  if p_target is null or not app.can_view_contact(p_target, p_kind) then
+    raise exception 'sem permissão para ver este contato' using errcode = 'insufficient_privilege';
+  end if;
+
+  if p_target <> caller then
+    perform pg_advisory_xact_lock(hashtextextended('view_contact:' || caller::text, 0));
+    if not exists (
+      select 1 from public.audit_log as a
+      where a.actor_id = caller
+        and a.event in ('contact_viewed', 'activity_links_viewed')
+        and a.target_id = p_target
+        and a.created_at > now() - interval '1 hour'
+    ) and (
+      select count(distinct a.target_id) from public.audit_log as a
+      where a.actor_id = caller
+        and a.event in ('contact_viewed', 'activity_links_viewed')
+        and a.created_at > now() - interval '1 hour'
+    ) >= max_people_per_hour then
+      raise exception 'limite de contatos vistos por hora atingido'
+        using errcode = 'program_limit_exceeded';
+    end if;
+  end if;
+
+  if p_kind = 'whatsapp' then
+    select c.whatsapp_enc into result from public.profile_contacts as c where c.profile_id = p_target;
+  elsif p_kind = 'social' then
+    select c.social_links_enc into result from public.profile_contacts as c where c.profile_id = p_target;
+  else
+    select u.email::text into result from auth.users as u where u.id = p_target;
+  end if;
+
+  if result is not null
+     and p_target <> caller
+     and not exists (
+       select 1 from public.audit_log as a
+       where a.actor_id = caller
+         and a.event = 'contact_viewed'
+         and a.target_id = p_target
+         and a.reason = p_kind
+         and a.created_at > now() - interval '10 minutes'
+     ) then
+    insert into public.audit_log (actor_id, event, target_id, reason)
+    values (caller, 'contact_viewed', p_target, p_kind);
+  end if;
+  return result;
+end;
+$$;
+
+-- Quem acessou o meu contato, agora também quem leu os links das minhas redes numa atividade (tipo `activity_links`).
+-- Parte da única versão (20261119210000).
+create or replace function public.list_contact_views()
+returns table (viewer_id uuid, viewer_name_enc text, kind text, viewed_at timestamptz)
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select a.actor_id, p.display_name_enc, case when a.event = 'activity_links_viewed' then 'activity_links' else a.reason end,
+    a.created_at
+  from public.audit_log as a
+  left join public.profiles as p on p.id = a.actor_id
+  where a.target_id = (select auth.uid())
+    and a.event in ('contact_viewed', 'activity_links_viewed')
+  order by a.created_at desc, a.id desc
+  limit 200;
 $$;

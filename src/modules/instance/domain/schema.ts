@@ -326,7 +326,7 @@ export const instanceConfigSchema = z.strictObject({
     /** Linha da lista: `{name}`, `{kind}` e `{date}`. */
     viewsLine: text,
     /** O contato visto, dentro da frase da lista. */
-    viewsKinds: z.strictObject({ whatsapp: text, social: text, email: text }),
+    viewsKinds: z.strictObject({ whatsapp: text, social: text, email: text, activity_links: text }),
     /** Quem viu e depois excluiu a conta. */
     viewsUnknownPerson: text,
     viewsNote: text,

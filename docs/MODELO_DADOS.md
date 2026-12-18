@@ -1148,8 +1148,10 @@ por município do perfil; na capital, também por distrito.
 `contact_refused`, `contact_revoked`, `activity_links_viewed`),
 `target_id`, `item_count`, `reason`, `term_version`, `house_key`, `activity_id`, `created_at`.
 `activity_links_viewed` (#742, ADR 0027): `actor_id` é quem leu os links das redes, `target_id` a pessoa e
-`activity_id` a atividade (só neste evento); sem o link nem motivo. Uma vez a cada 10 minutos por pessoa e atividade, e
-conta no limite de 60 pessoas distintas por hora junto com `contact_viewed`.
+`activity_id` a atividade (só neste evento); sem o link nem motivo. Uma vez a cada 10 minutos por pessoa e atividade.
+Os dois eventos somam no mesmo limite de 60 pessoas distintas por hora, em `view_contact` e em
+`activity_response_links_for`, e a pessoa vê os dois em "quem acessou o meu contato" (`list_contact_views`, tipo
+`activity_links`) e em "Baixar meus dados" (ADR 0010).
 `item_count` só existe em evento de lote (`allowlist_imported`): a quantidade, nunca os itens.
 `reason` existe nas decisões de acesso (`manual`, fila do gestor; `import`, liberação
 automática na importação), em `house_accepted` (a forma de entrada: `self` ou

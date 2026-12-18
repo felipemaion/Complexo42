@@ -317,7 +317,7 @@ export const instance = parseInstanceConfig({
     viewsTitle: "Quem viu seu contato",
     viewsEmpty: "Ninguém viu seu contato até agora.",
     viewsLine: "{name} viu {kind} em {date}",
-    viewsKinds: { whatsapp: "seu WhatsApp", social: "suas redes sociais", email: "seu e-mail" },
+    viewsKinds: { whatsapp: "seu WhatsApp", social: "suas redes sociais", email: "seu e-mail", activity_links: "os links das suas redes numa atividade" },
     viewsUnknownPerson: "Uma pessoa que saiu da plataforma",
     viewsNote: "Aqui aparecem os 200 acessos mais recentes. A lista completa vem no arquivo de \"Baixar meus dados\".",
   },
