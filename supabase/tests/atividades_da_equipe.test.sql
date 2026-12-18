@@ -3,7 +3,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(10);
+select plan(12);
 
 truncate public.badge_images, public.profile_badges, public.badges, public.news_reads, public.news, public.questionnaire_data_grants,
   public.role_assignments, public.unit_members, public.contact_requests, public.team_swap_requests, public.house_members, public.mission_template_items, public.mission_template_dependencies, public.mission_template_tasks, public.mission_template_spheres, public.mission_templates, public.team_task_items, public.team_task_dependencies, public.team_tasks,
@@ -88,6 +88,13 @@ select public.start_activity(pg_temp.ref('casa'));
 create function pg_temp.team_seen() returns text language sql stable as $$
   select coalesce(string_agg(p.name || ':' || r.key || ':' || a.origin || ':' || coalesce(a.house_key, '-') || ':' || coalesce(a.response_status, 'todo'), ' ' order by p.name, r.key), '')
   from public.team_member_activities(pg_temp.ref('team_a')) as a join people as p on p.id = a.profile_id join refs as r on r.val = a.activity_id
+  where r.key <> 'aberto'
+$$;
+-- O curso aberto de Atenas (#740): o que cada membro vê e se é obrigatório para ele.
+create function pg_temp.team_course() returns text language sql stable as $$
+  select coalesce(string_agg(p.name || ':' || a.required::text, ',' order by p.name), '')
+  from public.team_member_activities(pg_temp.ref('team_a')) as a join people as p on p.id = a.profile_id join refs as r on r.val = a.activity_id
+  where r.key = 'aberto'
 $$;
 
 reset role;
@@ -110,6 +117,22 @@ select is(pg_temp.team_seen(), '', 'quem não é da equipe não vê');
 reset role;
 set local role anon;
 select throws_ok($$ select * from public.team_member_activities(pg_temp.ref('team_a')) $$, '42501', null, 'sem sessão: negado');
+
+-- Curso aberto de outra casa (#740, ADR 0026): para quem não é da casa de origem é optativo, então não vira pendência
+-- (nem atraso) para quem conduz a equipe; aparece só depois que a pessoa responde, marcado como optativo.
+reset role;
+select pg_temp.act_as('lider');
+insert into refs values ('aberto', public.create_course(pg_temp.ref('reg_a'), 'atenas', 'Gestão de crise', '', current_date + 7,
+  'video', 'unit', 'https://youtu.be/abc', null, null, null));
+reset role;
+select pg_temp.act_as('lu');
+select is(pg_temp.team_course(), 'cris:true', 'o curso aberto vira pendência só para quem é da casa de origem');
+reset role;
+select pg_temp.act_as('bia');
+select public.start_activity(pg_temp.ref('aberto'));
+reset role;
+select pg_temp.act_as('lu');
+select is(pg_temp.team_course(), 'bia:false,cris:true', 'quem é de outra casa aparece depois de responder, como optativo');
 
 reset role;
 update public.profiles set access_status = 'waitlisted' where id = pg_temp.person('cris');

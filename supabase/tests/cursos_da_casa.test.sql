@@ -3,7 +3,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(59);
+select plan(61);
 
 truncate public.badge_images, public.profile_badges, public.badges, public.news_reads, public.news, public.questionnaire_data_grants,
   public.role_assignments, public.unit_members, public.contact_requests, public.team_swap_requests, public.house_members, public.mission_template_items, public.mission_template_dependencies, public.mission_template_tasks, public.mission_template_spheres, public.mission_templates, public.team_task_items, public.team_task_dependencies, public.team_tasks,
@@ -175,6 +175,10 @@ select lives_ok($$ select public.update_course(pg_temp.ref('aberto'), 'Gestão d
   'o líder edita: vira vídeo só para a casa');
 select is((select count(*)::int from public.activity_events where activity_id = pg_temp.ref('aberto') and event = 'course_updated'), 1, 'a edição fica na trilha');
 select is((select count(*)::int from public.activity_events where activity_id = pg_temp.ref('aberto') and event = 'activity_due_changed'), 1, 'e a mudança de prazo também');
+select lives_ok($$ select public.update_course(pg_temp.ref('aberto'), 'Gestão de crise 2', null, current_date + 9, 'video', 'house', 'https://www.youtube.com/watch?v=abc', null, null, null) $$,
+  'salvar sem mudar nada');
+select is((select count(*)::int from public.activity_events where activity_id = pg_temp.ref('aberto') and event in ('course_updated', 'activity_due_changed')), 2,
+  'não grava evento quando nada mudou');
 select is((select count(*)::int from public.activity_events where event = 'activity_created' and activity_id in (select val from refs)), 3, 'cada criação na trilha');
 select pg_temp.act_as('bia');
 select is(pg_temp.mine(), 'aberto:false', 'quem já respondeu continua vendo a própria resposta');
