@@ -166,10 +166,15 @@ test("o líder cria cursos; a casa vê como obrigatório, a outra casa como opta
   // Quem edita vê o link da aula antes da hora.
   const leaderOnline = courses.getByTestId("course-card").filter({ hasText: onlineTitle });
   await expect(leaderOnline.getByRole("link", { name: /Entrar na aula/ })).toBeVisible();
+  // ... e o aviso de que os membros só o veem perto da hora.
+  await expect(leaderOnline.getByText("Os membros veem o link a partir de 30 minutos antes do início.")).toBeVisible();
 
   // 2. A pessoa de Atenas: os dois, obrigatórios; o link da aula ainda não aparece.
   const mine = await newPage(browser, own.email);
   await mine.goto("/casa");
+  // No celular, o atalho no alto leva direto aos cursos.
+  await mine.getByRole("link", { name: /^Ver cursos/ }).click();
+  await expect(mine).toHaveURL(/\/casa#cursos$/);
   const ownCourses = mine.locator("#cursos");
   await expect(ownCourses.getByTestId("course-card").filter({ hasText: videoTitle }).getByText("Obrigatório")).toBeVisible();
   const online = ownCourses.getByTestId("course-card").filter({ hasText: onlineTitle });
@@ -200,7 +205,9 @@ test("o líder cria cursos; a casa vê como obrigatório, a outra casa como opta
   await shot(visitor, "cursos-outra-casa");
   // Em "Minhas tarefas", o curso aberto aparece como optativo.
   await visitor.goto("/tarefas");
-  await expect(visitor.getByTestId("my-activity").filter({ hasText: videoTitle }).getByText("Curso aberto · optativo")).toBeVisible();
+  // O selo leva aos cursos em Minha casa.
+  await visitor.getByTestId("my-activity").filter({ hasText: videoTitle }).getByRole("link", { name: "Curso aberto · optativo" }).click();
+  await expect(visitor).toHaveURL(/\/casa#cursos$/);
 
   // 4. O líder da casa de origem confirma.
   await lead.goto("/casa");
