@@ -43,3 +43,5 @@ export {
   type MemberActivity,
   type QueuedResponse,
 } from "./server/activities";
+export { linkCipherRow, linkOnHosts, parseActivityLinks, type LinkNetwork, type LinkReturnReason } from "./domain/link-checks";
+export { readResponseLinks, saveActivityLinks, type LinkError, type LinksClient } from "./server/link-checks";

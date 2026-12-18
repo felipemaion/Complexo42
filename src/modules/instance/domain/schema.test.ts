@@ -464,6 +464,10 @@ const valid = {
     audiences: ["house", "unit"],
     linkHosts: { video: ["youtu.be"], online: ["meet.google.com"] },
   },
+  linkChecks: {
+    networks: [{ key: "youtube", label: "YouTube", hosts: ["youtube.com"] }],
+    returnReasons: ["photo_differs", "other"],
+  },
   teamWork: {
     title: "Minhas tarefas",
     mineEmpty: "Você não tem tarefas agora.",
