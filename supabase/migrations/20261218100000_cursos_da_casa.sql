@@ -178,14 +178,14 @@ as $$
   select app.activity_reaches(p_unit, p_house, p_assignee, p_person, null::text);
 $$;
 
-revoke execute on function app.activity_reaches(uuid, text, uuid, uuid, text), app.course_audience(uuid),
-  app.course_required(text, text, uuid), app.course_audiences(), app.course_link_hosts(text), app.course_link_ok(text, text),
-  app.check_course(text, text, text, text, timestamptz, timestamptz),
+revoke execute on function app.activity_reaches(uuid, text, uuid, uuid, text), app.course_audiences(), app.course_link_hosts(text),
+  app.course_link_ok(text, text), app.check_course(text, text, text, text, timestamptz, timestamptz),
   app.course_link_visible(text, text, timestamptz, timestamptz, boolean) from public, anon;
-grant execute on function app.activity_reaches(uuid, text, uuid, uuid, text), app.course_audience(uuid),
-  app.course_required(text, text, uuid), app.course_audiences(), app.course_link_hosts(text), app.course_link_ok(text, text),
-  app.check_course(text, text, text, text, timestamptz, timestamptz),
+grant execute on function app.activity_reaches(uuid, text, uuid, uuid, text), app.course_audiences(), app.course_link_hosts(text),
+  app.course_link_ok(text, text), app.check_course(text, text, text, text, timestamptz, timestamptz),
   app.course_link_visible(text, text, timestamptz, timestamptz, boolean) to authenticated;
+-- De uso interno: só as funções `security definer` acima as chamam (a abertura de qualquer atividade não sai pela API).
+revoke execute on function app.course_audience(uuid), app.course_required(text, text, uuid) from public, anon, authenticated;
 
 -- 4. Prazo não fica antes do dia do início, por qualquer caminho (ADR 0026 §2) ---------------------------
 
@@ -343,9 +343,12 @@ $$;
 revoke execute on function public.my_activities() from public, anon;
 grant execute on function public.my_activities() to authenticated;
 
--- Atividades dos membros da equipe: a última versão (20261216720000), com o curso aberto.
-create or replace function public.team_member_activities(p_team uuid)
-returns table (profile_id uuid, activity_id uuid, title text, due_on date, origin text, house_key text, response_status text)
+-- Atividades dos membros da equipe: a última versão (20261216720000), com o curso aberto. O curso optativo (de outra
+-- casa) não vira pendência para quem conduz a equipe: só aparece depois que o membro responde, com `required` falso.
+drop function public.team_member_activities(uuid);
+create function public.team_member_activities(p_team uuid)
+returns table (profile_id uuid, activity_id uuid, title text, due_on date, origin text, house_key text, response_status text,
+  required boolean)
 language sql
 stable
 security definer
@@ -354,7 +357,7 @@ as $$
   select m.profile_id, a.id, a.title, a.due_on,
     case when a.house_key is not null then 'house' when u.parent_id is null then 'national'
       when exists (select 1 from public.unit_types as y where y.id = u.type_id and y.key = 'region') then 'region' else 'state' end,
-    a.house_key, r.status
+    a.house_key, r.status, app.course_required(a.house_key, c.audience, m.profile_id)
   from public.unit_members as m
   join public.units as team on team.id = m.unit_id and team.status = 'active'
   cross join public.activities as a
@@ -364,10 +367,13 @@ as $$
   where (select app.can_run_team(p_team))
     and m.unit_id = p_team and m.left_at is null and m.profile_id <> (select auth.uid()) and app.is_active_profile(m.profile_id)
     and a.status <> 'cancelled'
-    and (r.profile_id is not null or (a.status = 'open' and app.activity_reaches(a.unit_id, a.house_key, a.assignee_id, m.profile_id, c.audience)))
+    and (r.profile_id is not null or (a.status = 'open' and app.activity_reaches(a.unit_id, a.house_key, a.assignee_id, m.profile_id, c.audience)
+      and app.course_required(a.house_key, c.audience, m.profile_id)))
   order by coalesce(r.status, '') = 'approved', a.due_on, a.title
   limit 1000;
 $$;
+revoke execute on function public.team_member_activities(uuid) from public, anon;
+grant execute on function public.team_member_activities(uuid) to authenticated;
 
 -- "Baixar meus dados": a última versão (20261216700000), com os campos do curso.
 create or replace function public.export_own_data()
@@ -886,7 +892,12 @@ begin
   if p_due <> activity.due_on then
     perform app.log_activity_event(p_activity, activity.unit_id, 'activity_due_changed', null, activity.due_on, p_due);
   end if;
-  perform app.log_activity_event(p_activity, activity.unit_id, 'course_updated');
+  -- Só quando algo além do prazo mudou: salvar sem mudança não vai à trilha.
+  if (btrim(p_title), nullif(btrim(p_description), ''), p_format, p_audience, btrim(p_url), btrim(p_place), p_starts, p_ends)
+     is distinct from (activity.title, activity.description, course.format, course.audience, course.url, course.place,
+       course.starts_at, course.ends_at) then
+    perform app.log_activity_event(p_activity, activity.unit_id, 'course_updated');
+  end if;
 end;
 $$;
 
