@@ -14,7 +14,7 @@ vi.mock("@/modules/team-work", async (original) => ({
   readOpenWork: (...args: unknown[]) => readOpenWork(...args),
 }));
 vi.mock("./actions", () => ({ workAction: async () => {} }));
-vi.mock("./activity-parts", () => ({ ActivityCard: () => null, ActivityOutcome: () => null }));
+vi.mock("./activity-parts", () => ({ ActivityCard: () => null, ActivityOutcome: () => null, readMyLinks: async () => new Map() }));
 const { default: MyTasksPage } = await import("./page");
 
 const render = async (query: Record<string, string> = {}) => renderToStaticMarkup(await MyTasksPage({ searchParams: Promise.resolve(query) }));

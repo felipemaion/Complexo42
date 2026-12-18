@@ -7,7 +7,12 @@ import { log as appLog, type Logger } from "@/server/log";
 import { linkCipherRow } from "../domain/link-checks";
 
 export type LinksClient = {
-  rpc: (fn: string, args: Record<string, unknown>) => PromiseLike<{ data: unknown; error: { code?: string } | null }>;
+  rpc: (fn: string, args: Record<string, unknown>) => PromiseLike<{ data: unknown; error: unknown }>;
+};
+/** O código do erro do PostgREST, sem confiar na forma. */
+const codeOf = (error: unknown): string | undefined => {
+  const code = (error as { code?: unknown } | null)?.code;
+  return typeof code === "string" ? code : undefined;
 };
 type Cipher = (value: string, context: { table: string; column: string; rowId: string }) => Promise<string>;
 type Deps = { log: Logger; encrypt: Cipher; decrypt: Cipher };
@@ -32,9 +37,9 @@ export async function saveActivityLinks(
     ),
   );
   const { error } = await client.rpc("set_activity_links", { p_activity: input.activityId, p_links: sealed });
-  if (!error) return { ok: true };
-  const reason = errorOf(error.code);
-  if (reason === "failed") deps.log.error("activity_links_save_failed", { reason: error.code ?? "unknown" });
+  if (error === null || error === undefined) return { ok: true };
+  const reason = errorOf(codeOf(error));
+  if (reason === "failed") deps.log.error("activity_links_save_failed", { reason: codeOf(error) ?? "unknown" });
   return { ok: false, error: reason };
 }
 
@@ -48,10 +53,10 @@ export async function readResponseLinks(
   deps: Deps = defaultDeps,
 ): Promise<{ ok: true; links: { network: string; url: string | null }[] } | { ok: false; error: "forbidden" | "limit" | "failed" }> {
   const { data, error } = await client.rpc("activity_response_links_for", { p_activity: activityId, p_person: personId });
-  if (error) {
-    if (error.code === "42501") return { ok: false, error: "forbidden" };
-    if (error.code === "54000") return { ok: false, error: "limit" };
-    deps.log.error("activity_links_read_failed", { reason: error.code ?? "unknown" });
+  if (error !== null && error !== undefined) {
+    if (codeOf(error) === "42501") return { ok: false, error: "forbidden" };
+    if (codeOf(error) === "54000") return { ok: false, error: "limit" };
+    deps.log.error("activity_links_read_failed", { reason: codeOf(error) ?? "unknown" });
     return { ok: false, error: "failed" };
   }
   const rows = rowsSchema.safeParse(data);
@@ -69,4 +74,46 @@ export async function readResponseLinks(
     }),
   );
   return { ok: true, links };
+}
+
+const mineSchema = z
+  .object({ networks: z.array(z.string()), return_reason: z.string().nullable(), links: rowsSchema })
+  .nullable();
+
+/**
+ * O que a pessoa vê na própria atividade com pedido de links: as redes, o motivo da última devolução e os links que já
+ * mandou, decifrados (a própria leitura não é registrada). Sem pedido ou com falha, nulo.
+ */
+export async function readMyActivityLinks(
+  client: LinksClient,
+  activityId: string,
+  userId: string,
+  deps: Deps = defaultDeps,
+): Promise<{ networks: string[]; returnReason: string | null; links: Record<string, string> } | null> {
+  const { data, error } = await client.rpc("my_activity_links", { p_activity: activityId });
+  if (error !== null && error !== undefined) {
+    deps.log.error("activity_links_read_failed", { reason: codeOf(error) ?? "unknown" });
+    return null;
+  }
+  const parsed = mineSchema.safeParse(data);
+  if (!parsed.success || parsed.data === null) return null;
+  const opened = await Promise.all(
+    parsed.data.links.map(async (row) => {
+      const url = await deps.decrypt(row.url_enc, context(linkCipherRow(activityId, userId, row.network))).catch(() => null);
+      return url === null ? null : ([row.network, url] as [string, string]);
+    }),
+  );
+  return {
+    networks: parsed.data.networks,
+    returnReason: parsed.data.return_reason,
+    links: Object.fromEntries(opened.filter((pair) => pair !== null)),
+  };
+}
+
+/** As redes que a atividade pede, para a fila de quem confirma. Sem pedido ou com falha, vazio (a fila segue sem links). */
+export async function readActivityLinkNetworks(client: LinksClient, activityId: string): Promise<string[]> {
+  const { data, error } = await client.rpc("activity_link_networks", { p_activity: activityId });
+  if (error !== null && error !== undefined) return [];
+  const parsed = z.array(z.string()).nullable().safeParse(data);
+  return parsed.success ? (parsed.data ?? []) : [];
 }
