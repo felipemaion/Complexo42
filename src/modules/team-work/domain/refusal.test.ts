@@ -29,6 +29,8 @@ describe("refusalFor (#684): o motivo da recusa vira um código fechado", () => 
     ["no máximo 50 tarefas por modelo", "templateLimit"],
     ["esfera fora do alcance da âncora", "sphere"],
     ["o modelo está arquivado", "stale"],
+    ["a missão precisa de começo e prazo", "beforeStart"],
+    ["tarefas do modelo inválidas", "invalid"],
   ])("22023 %s → %s", (message, reason) => expect(refusalFor("22023", message)).toBe(reason));
 
   it("sem permissão, motivo desconhecido e falha qualquer", () => {

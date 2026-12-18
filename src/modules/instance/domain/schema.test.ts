@@ -632,7 +632,7 @@ const valid = {
       spheresShort: { national: "a", state: "a", regional: "a", monitor: "a", house: "a", team_lead: "a", team: "a" },
       spheresHint: "a",
       andJoin: "a",
-      moreSpheres: "a",
+      moreSpheres: "a", use: "a", useTitle: "a", useIntro: "a", useStepTeam: "a", useStepTasks: "a", teamLabel: "a", missionStart: "a", next: "a", noTeam: "a", useArchived: "a", chosen: "a", change: "a", fromTemplate: "a", datesHint: "a", toRedistribute: "a", dateFormat: "a", createMission: "a", backToTemplate: "a", waitedByOne: "a", waitedByMany: "a",
     },
     events: {
       mission_created: "Missão criada",
@@ -694,7 +694,7 @@ const valid = {
       approve: "Tarefa aprovada.",
       return: "Tarefa devolvida para ajustes.",
       cancel: "Tarefa cancelada.",
-      link: "a", unlink: "a", approval: "a", inicio: "a", item_add: "a", item_remove: "a", item_done: "a", tpl_create: "a", tpl_update: "a", tpl_archive: "a", tpl_task_add: "a", tpl_task_update: "a", tpl_task_remove: "a", tpl_link: "a", tpl_unlink: "a", tpl_item_add: "a", tpl_item_remove: "a",
+      link: "a", unlink: "a", approval: "a", inicio: "a", item_add: "a", item_remove: "a", item_done: "a", tpl_create: "a", tpl_use: "a", tpl_update: "a", tpl_archive: "a", tpl_task_add: "a", tpl_task_update: "a", tpl_task_remove: "a", tpl_link: "a", tpl_unlink: "a", tpl_item_add: "a", tpl_item_remove: "a",
     },
     errors: {
       invalid: "Não deu para fazer: confira os dados e se a tarefa ou a missão ainda está nesse estado. Missão com tarefas em aberto não se conclui.",

@@ -13,6 +13,7 @@ export const activityPath = (activityId: string): string => `${ACTIVITIES_PATH}/
 /** Modelos de missão (ADR 0025): a lista e o editor de um modelo. */
 export const TEMPLATES_PATH = `${TASKS_PATH}/modelos`;
 export const templatePath = (templateId: string): string => `${TEMPLATES_PATH}/${templateId}`;
+export const templateUsePath = (templateId: string): string => `${templatePath(templateId)}/usar`;
 export const teamWorkPath = (teamId: string): string => `${TASKS_PATH}/equipes/${teamId}`;
 /** A tarefa na página da equipe: a âncora é o `id` do cartão dela (`taskAnchor`). */
 export const taskAnchor = (taskId: string): string => `tarefa-${taskId}`;

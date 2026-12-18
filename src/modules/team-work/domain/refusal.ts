@@ -45,6 +45,9 @@ export const refusalMessages: ReadonlyMap<string, WorkError> = new Map<string, W
   ["esfera fora do alcance da âncora", "sphere"],
   ["o modelo está arquivado", "stale"],
   ["as duas tarefas precisam ser do mesmo modelo", "dependency"],
+  // Nova missão a partir de modelo (fatia 12).
+  ["a missão precisa de começo e prazo", "beforeStart"],
+  ["tarefas do modelo inválidas", "invalid"],
 ]);
 
 /** "a tarefa espera: <títulos>" (P2): o começo é fixo; os títulos são da pessoa e não sobem. */

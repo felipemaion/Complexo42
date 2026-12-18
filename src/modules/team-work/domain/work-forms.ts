@@ -39,7 +39,8 @@ const forms = z.discriminatedUnion("acao", [
   onTask("cancel"),
 ]);
 
-export type WorkCall = { rpc: string; args: Record<string, string | number | boolean | null | string[]> };
+/** `p_tasks` da cópia do modelo (fatia 12) vai como lista de objetos, que o PostgREST entrega como jsonb. */
+export type WorkCall = { rpc: string; args: Record<string, string | number | boolean | null | string[] | Record<string, string | null>[]> };
 export type WorkAction = z.infer<typeof forms>["acao"];
 
 export function parseWorkForm(data: FormData): WorkCall | null {
