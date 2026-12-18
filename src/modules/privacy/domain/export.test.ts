@@ -150,6 +150,7 @@ const plain: Record<string, string> = {
   "enc:oi": "Oi, tudo bem?",
   "enc:totem": "AB",
   "enc:https://exemplo.org/a": "https://exemplo.org/a",
+  "enc:https://youtube.com/@perfil": "https://youtube.com/@perfil",
   "enc:respostas": JSON.stringify({ q01: -3, q02: 2 }),
   "enc:notas": JSON.stringify({ house1: -40, house2: 75, totem1: 0, totem2: -100 }),
   "enc:nivel": "college_complete",
