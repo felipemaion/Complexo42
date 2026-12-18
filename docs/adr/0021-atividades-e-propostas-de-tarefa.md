@@ -4,6 +4,7 @@
   no código (#631, #635). **Ainda faltam no código:** o coordenador regional publicar, a casa de origem
   na visão do coordenador da equipe, a medalha automática e a proposta de tarefa.
 - **Estende:** ADR 0019 (tarefas), ADR 0011 (casas) e ADR 0008 (quem avalia). Issue #527.
+- **Estendido por:** ADR 0026 (cursos da casa, #740).
 
 ## Contexto
 
