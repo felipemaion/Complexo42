@@ -6,7 +6,8 @@ import { coordinationViewDeps, getQuestionnaire, HouseFlow, HousePresentation, O
 import { requireUserBeforeHouse } from "@/server/auth/session";
 import { log } from "@/server/log";
 import { buttonClass, cardClass, noticeClass, PageShell, textLinkClass } from "@/modules/ui";
-import { HouseCourses } from "./courses";
+import { readHouseCourses } from "@/modules/activities";
+import { CoursesShortcut, HouseCourses } from "./courses";
 
 export const metadata: Metadata = { title: instance.houseSelection.title };
 
@@ -35,6 +36,8 @@ export default async function HousePage({ searchParams }: Readonly<{ searchParam
   const shown = client && house && !changing ? client : null;
   const deps = coordinationViewDeps();
   const card = shown && (await readOwnHouseCard(shown, user.id, { crypto: deps.crypto, questionnaire: deps.questionnaire, houseIds }));
+  // Os cursos da casa (#740): lidos uma vez, para o atalho no alto e para a seção.
+  const courses = shown ? await readHouseCourses(shown) : null;
   // Se a leitura do totem falhar, a página abre sem a medalha. Só o motivo curto no log: nunca id, valor cifrado nem mensagem do banco.
   const totemCode = shown
     ? await readMemberTotems(shown, [user.id], { crypto: deps.crypto, questionnaire: deps.questionnaire, onUnreadable: (count) => log.warn("member_totems_unreadable", { count }) })
@@ -48,6 +51,8 @@ export default async function HousePage({ searchParams }: Readonly<{ searchParam
   return (
     <PageShell width="content">
       <h1 className="text-3xl font-bold sm:text-4xl">{text.title}</h1>
+      {/* No celular os cursos ficam depois do cartão da casa: o atalho leva direto a eles (#740). */}
+      {courses && <CoursesShortcut courses={courses} />}
       {ended && (
         <p role="status" className={noticeClass("info")} data-testid="house-ended-notice">
           {text.coordinationEndedNotice.replaceAll("{house}", ended.name)}
@@ -95,7 +100,7 @@ export default async function HousePage({ searchParams }: Readonly<{ searchParam
         />
       )}
       {/* Cursos da casa (#740): só com a casa mostrada (não durante a troca). */}
-      {shown && <HouseCourses client={shown} ok={params.curso_ok} error={params.curso_erro} />}
+      {shown && <HouseCourses client={shown} courses={courses} ok={params.curso_ok} error={params.curso_erro} />}
     </PageShell>
   );
 }

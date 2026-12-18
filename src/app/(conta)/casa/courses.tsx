@@ -8,8 +8,8 @@ import {
   courseFormats,
   courseLinkState,
   courseWhen,
+  coursesToDo,
   readActivityTargets,
-  readHouseCourses,
   splitCourses,
   type ActivityTarget,
   type Course,
@@ -23,8 +23,18 @@ import { courseAction } from "./course-actions";
 const text = instance.courses;
 const houseName = (key: string | null): string => instance.houses.find((h) => h.id === key)?.name ?? "";
 
-export async function HouseCourses({ client, ok, error }: Readonly<{ client: HouseClient; ok?: string; error?: string }>) {
-  const [courses, targets] = await Promise.all([readHouseCourses(client), readActivityTargets(client)]);
+/** Atalho do celular, no alto de Minha casa: leva a `#cursos` e diz quantos obrigatórios faltam. */
+export function CoursesShortcut({ courses }: Readonly<{ courses: readonly Course[] }>) {
+  const count = coursesToDo(courses);
+  return (
+    <a href="#cursos" className={`${buttonClass("secondary", "md")} sm:hidden`} data-testid="courses-shortcut">
+      {count > 0 ? text.shortcut.replace("{count}", String(count)) : text.shortcutNone}
+    </a>
+  );
+}
+
+export async function HouseCourses({ client, courses, ok, error }: Readonly<{ client: HouseClient; courses: Course[] | null; ok?: string; error?: string }>) {
+  const targets = await readActivityTargets(client);
   // O líder cria só para a própria casa, na unidade do papel (a mesma lista que o banco confere).
   const houseTargets = (targets ?? []).filter((t) => t.house !== null);
   const { required, optional } = splitCourses(courses ?? []);
@@ -108,6 +118,7 @@ function CourseCard({ course, now }: Readonly<{ course: Course; now: Date }>) {
         )}
         {link === "soon" && <p className="text-base">{text.linkSoon}</p>}
         {link === "ended" && <p className="text-base text-ink-muted">{text.linkEnded}</p>}
+        {course.canEdit && course.format === "online" && <p className="basis-full text-base text-ink-muted">{text.editorLinkHint}</p>}
         {canMark && (
           <form action={courseAction}>
             <input type="hidden" name="acao" value="course_done" />
@@ -126,7 +137,7 @@ function CourseCard({ course, now }: Readonly<{ course: Course; now: Date }>) {
           </Link>
           {course.status === "open" && (
             <details className="min-w-0">
-              <summary className="flex min-h-11 cursor-pointer items-center text-base font-semibold">
+              <summary className={`${buttonClass("secondary", "md")} cursor-pointer list-none sm:w-auto`}>
                 {text.edit}
                 <span className="sr-only">: {course.title}</span>
               </summary>

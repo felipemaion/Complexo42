@@ -18,6 +18,7 @@ export {
   courseDayIso,
   courseFormats,
   courseLinkState,
+  coursesToDo,
   courseWhen,
   parseCourseForm,
   splitCourses,

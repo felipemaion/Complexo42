@@ -25,13 +25,16 @@ export async function courseAction(formData: FormData): Promise<void> {
     // "Marcar como feito" é começar (se ainda não começou) e entregar, as mesmas funções da atividade.
     const id = formData.get("curso");
     if (!isUuid(id)) redirect(back("curso_erro=invalid"));
-    const calls = formData.get("estado") === "doing" ? ["deliver_activity"] : ["start_activity", "deliver_activity"];
-    for (const rpc of calls) {
-      const result = await runActivityCall(client, { action: rpc === "start_activity" ? "start" : "deliver", rpc, args: { p_activity: id.toLowerCase() } });
-      if (!result.ok) {
-        error = result.error;
-        break;
-      }
+    const args = { p_activity: id.toLowerCase() };
+    // O estado oculto pode estar velho (outra aba): se "começar" falha por já ter começado (22023), segue para entregar.
+    // Antes do início, a entrega também falha e a pessoa vê o erro.
+    if (formData.get("estado") !== "doing") {
+      const started = await runActivityCall(client, { action: "start", rpc: "start_activity", args });
+      if (!started.ok && started.error !== "invalid") error = started.error;
+    }
+    if (!error) {
+      const delivered = await runActivityCall(client, { action: "deliver", rpc: "deliver_activity", args });
+      if (!delivered.ok) error = delivered.error;
     }
   } else {
     const call = parseCourseForm(formData, { audiences: instance.courses.audiences, hosts: instance.courses.linkHosts });

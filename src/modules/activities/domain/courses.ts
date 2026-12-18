@@ -114,6 +114,11 @@ export function splitCourses(courses: readonly Course[]): { required: Course[]; 
   return { required: courses.filter((c) => c.required), optional: courses.filter((c) => !c.required) };
 }
 
+/** Para o atalho de Minha casa: os obrigatórios abertos que a pessoa ainda não entregou. */
+export function coursesToDo(courses: readonly Course[]): number {
+  return courses.filter((c) => c.required && c.status === "open" && (c.response === null || c.response === "doing")).length;
+}
+
 /** "Marcar como feito": aberto, ainda sem entrega e, na aula online e no presencial, depois do início. */
 export function courseCanMark(course: Course, now: Date): boolean {
   if (course.status !== "open" || (course.response !== null && course.response !== "doing")) return false;

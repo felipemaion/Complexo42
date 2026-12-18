@@ -1,5 +1,7 @@
 // Peças das telas de atividades (#527): o cartão de quem recebe, os botões e o aviso do resultado.
+import Link from "next/link";
 import { instance } from "@config/instance";
+import { HOUSE_PATH } from "@/server/auth/house-gate";
 import { activityRefusalReasons, activitySteps, isNationalPending, type Activity } from "@/modules/activities";
 import { buttonClass, cardClass, noticeClass, SubmitButton, type ButtonVariant } from "@/modules/ui";
 import { activityAction } from "./activity-actions";
@@ -27,8 +29,16 @@ export function ActivityButton({ action, activityId, person, back, label, about,
 /** A origem; o curso da casa (#740) diz se é da casa (obrigatório) ou aberto de outra casa (optativo). */
 export function OriginBadge({ origin, course = null }: Readonly<{ origin: Activity["origin"]; course?: "required" | "optional" | null }>) {
   const strong = origin === "national" ? "border-primary-ink bg-primary text-on-primary" : "border-line bg-soft";
-  const label = course ? text.courseOrigins[course] : text.origins[origin];
-  return <span className={`self-start rounded-control border-2 px-2 text-base font-semibold ${strong}`}>{label}</span>;
+  const badge = `self-start rounded-control border-2 px-2 text-base font-semibold ${strong}`;
+  // O curso se faz em Minha casa: o selo leva até lá.
+  if (course) {
+    return (
+      <Link href={`${HOUSE_PATH}#cursos`} className={`${badge} inline-flex min-h-11 items-center underline underline-offset-4`}>
+        {text.courseOrigins[course]}
+      </Link>
+    );
+  }
+  return <span className={badge}>{text.origins[origin]}</span>;
 }
 
 export function ActivityCard({ activity }: Readonly<{ activity: Activity }>) {
