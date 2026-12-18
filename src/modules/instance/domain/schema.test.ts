@@ -541,6 +541,7 @@ const valid = {
     listColumns: { task: "Tarefa", assignee: "Responsável", start: "Início", due: "Prazo", status: "Situação", waiting: "Espera por" },
     listNone: "nenhuma",
     startPlanned: "(previsto)",
+    tasksToggle: "Tarefas ({count})",
     link: "Ligar",
     unlink: "Deixar de esperar",
     approvalOn: "Exigir aprovação da entrega",

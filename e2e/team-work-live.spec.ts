@@ -439,8 +439,16 @@ test("o quadro: cada um move só o que pode, pelo teclado; resumo, filtros e con
   const emptyMission = (await (await rpcAs(ana, "create_team_mission", { p_team: teamId, p_title: "Missão vazia", p_description: null, p_owner: ana.id, p_due: "2027-03-10" })).json()) as string;
   await lead.goto(`/tarefas/equipes/${teamId}/missoes/${emptyMission}`);
   await expect(lead.getByTestId("mission-empty")).toContainText("Esta missão ainda não tem tarefas.");
+  // Com 3 missões, as tarefas de cada uma vêm recolhidas na tela da equipe (revisão do #730).
+  await rpcAs(ana, "create_team_mission", { p_team: teamId, p_title: "Missão extra", p_description: null, p_owner: ana.id, p_due: "2027-03-20" });
   await lead.getByRole("link", { name: "Criar a primeira tarefa" }).click();
   await expect(mission(lead, "Missão vazia").getByTestId("new-task")).toHaveAttribute("open", "");
+  const feira = mission(lead, "Feira do bairro");
+  await expect(feira.getByTestId("mission-summary")).toBeVisible();
+  await expect(feira.getByTestId("mission-tasks")).not.toHaveAttribute("open", "");
+  await feira.getByTestId("mission-tasks").locator("summary").first().click();
+  await expect(feira.getByTestId("team-task").first()).toBeVisible();
+  await expectAccessible(lead, "equipe com missões recolhidas");
 
   const outsider = await session(browser, fora);
   expect((await outsider.goto(boardUrl))?.status()).toBe(404);
@@ -588,6 +596,9 @@ test("cronograma (ADR 0024): Gantt com barras que são links no desktop e agenda
   const lead = await session(browser, ana);
   await lead.setViewportSize({ width: 1440, height: 900 });
   await lead.goto(`/tarefas/equipes/${teamId}`);
+  // Fatia 7: cada missão mostra o resumo na tela da equipe.
+  await expect(mission(lead, "Reunião de moradores").getByTestId("mission-summary")).toContainText("1 de 5 aprovadas");
+  await expect(mission(lead, "Reunião de moradores").getByTestId("mission-summary")).toContainText("Atrasadas: 1 · Esperando outra: 1");
   const adjust = byTitle(lead, "team-task", "Fazer a ata").getByTestId("adjust-task");
   await adjust.locator("summary").click();
   await adjust.getByLabel("Começa em (opcional)").fill(day(8));

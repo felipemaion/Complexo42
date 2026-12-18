@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { instance } from "@config/instance";
 import { sessionHouseClient } from "@/modules/houses";
 import { CONTACT_VISIBILITY_PATH } from "@/modules/profiles";
-import { colleagues, dependencyControls, dueAfterMission, missionOwners, myActions, ownerName, readTeamWork, scheduleTasks, teamActions, todayBr, toRedistribute, type Mission, type Person, type ScheduledTask, type TeamTask, type TeamWork } from "@/modules/team-work";
+import { colleagues, dependencyControls, dueAfterMission, missionOwners, missionSummary, myActions, ownerName, readTeamWork, scheduleTasks, teamActions, todayBr, toRedistribute, type Mission, type Person, type ScheduledTask, type TeamTask, type TeamWork } from "@/modules/team-work";
 import { readManagedTeams } from "@/modules/teams";
 import { missionBoardPath, personPath, taskAnchor, TASKS_PATH, teamActivitiesPath, teamTimelinePath } from "@/server/auth/routes";
 import { requireUserClient } from "@/server/auth/session";
@@ -13,6 +13,8 @@ import { buttonClass, cardClass, noticeClass, PageShell, textLinkClass } from "@
 import { workAction } from "../../actions";
 import { KeptForm, KeptSubmit } from "../../kept-form";
 import { DependencyMarks, DependencyPanel, RequiresApprovalField } from "../../dependency-parts";
+import { MissionSummaryLine } from "../../schedule-parts";
+import { OpenHashTarget } from "../../open-hash-target";
 import { ActionButton, dateBr, Field, Hidden, inputClass, OwnActions, Outcome, OverdueMark } from "../../forms";
 
 export const metadata: Metadata = { title: instance.teamWork.title };
@@ -187,12 +189,33 @@ function Proposals({ mission, team }: Readonly<{ mission: Mission; team: TeamWor
   );
 }
 
-function MissionCard({ mission, team, me, openTask }: Readonly<{ mission: Mission; team: TeamWork; me: string; openTask: boolean }>) {
+function TaskList({ collapse, label, children }: Readonly<{ collapse: boolean; label: string; children: React.ReactNode }>) {
+  const list = <ul className="flex min-w-0 flex-col gap-3">{children}</ul>;
+  if (!collapse) return list;
+  return (
+    <details className="group min-w-0" data-testid="mission-tasks">
+      <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 text-lg font-semibold [&::-webkit-details-marker]:hidden">
+        <span aria-hidden="true" className="transition-transform group-open:rotate-90 motion-reduce:transition-none">
+          ▸
+        </span>
+        {label}
+      </summary>
+      <div className="pt-3">{list}</div>
+    </details>
+  );
+}
+
+// Com muitas missões, as tarefas de cada uma vêm recolhidas: à vista ficam o resumo e o link do quadro (revisão do #730).
+// O link para uma tarefa (`#tarefa-…`) abre o <details> sozinho nos navegadores atuais.
+const COLLAPSE_FROM = 3;
+
+function MissionCard({ mission, team, me, openTask, collapse }: Readonly<{ mission: Mission; team: TeamWork; me: string; openTask: boolean; collapse: boolean }>) {
   const open = mission.status === "open";
   const isMember = team.people.some((p) => p.id === me && p.isMember);
   const assignees = team.people.filter((p) => p.isMember && (team.canRun || p.id === me));
   const owners = missionOwners(team.people, me, team.canRun, text.meCoordinator);
-  const schedule = new Map(scheduleTasks(mission.tasks, todayBr()).map((entry) => [entry.task.id, entry]));
+  const entries = scheduleTasks(mission.tasks, todayBr());
+  const schedule = new Map(entries.map((entry) => [entry.task.id, entry]));
   return (
     <li id={`missao-${mission.id}`} className={`${cardClass()} min-w-0`} data-testid="mission">
       <h3 className="text-xl font-bold break-words">{mission.title}</h3>
@@ -200,6 +223,8 @@ function MissionCard({ mission, team, me, openTask }: Readonly<{ mission: Missio
       <p className="text-base break-words text-ink-muted">
         {text.missionStatus[mission.status]} · {text.owner.replace("{name}", () => ownerName(team.people, mission.ownerId, me, { noOne: text.noOne, unnamed: text.unnamed, you: text.ownerYou, coordination: text.ownerCoordination }))} · {text.dueOn.replace("{date}", dateBr(mission.dueOn))}
       </p>
+      {/* Fatia 7 (ADR 0024 §5): o mesmo resumo do quadro, para ver o andamento sem abrir a missão. */}
+      {entries.length > 0 && <MissionSummaryLine summary={missionSummary(entries)} />}
       <Link href={missionBoardPath(team.id, mission.id)} className={`${textLinkClass()} self-start`} aria-label={`${text.boardLink}: ${mission.title}`}>
         {text.boardLink}
       </Link>
@@ -248,11 +273,11 @@ function MissionCard({ mission, team, me, openTask }: Readonly<{ mission: Missio
       {mission.tasks.length === 0 ? (
         <p className="text-base text-ink-muted">{text.tasksEmpty}</p>
       ) : (
-        <ul className="flex min-w-0 flex-col gap-3">
+        <TaskList collapse={collapse && !openTask} label={text.tasksToggle.replace("{count}", String(mission.tasks.length))}>
           {mission.tasks.map((task) => (
             <TaskCard key={task.id} task={task} mission={mission} team={team} me={me} entry={schedule.get(task.id)} />
           ))}
-        </ul>
+        </TaskList>
       )}
       {open && team.canRun && (
         <details className="min-w-0" data-testid="edit-mission">
@@ -376,12 +401,13 @@ export default async function TeamWorkPage({ params, searchParams }: Readonly<{ 
         <h2 id="missions" className="text-2xl font-bold">
           {text.missionsTitle}
         </h2>
+        {team.missions.length >= COLLAPSE_FROM && <OpenHashTarget />}
         {team.missions.length === 0 ? (
           <p className="text-lg text-ink-muted">{text.missionsEmpty}</p>
         ) : (
           <ul className="flex min-w-0 flex-col gap-4">
             {team.missions.map((mission) => (
-              <MissionCard key={mission.id} mission={mission} team={team} me={user.id} openTask={query.abrir === mission.id} />
+              <MissionCard key={mission.id} mission={mission} team={team} me={user.id} openTask={query.abrir === mission.id} collapse={team.missions.length >= COLLAPSE_FROM} />
             ))}
           </ul>
         )}
