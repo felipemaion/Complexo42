@@ -114,6 +114,12 @@ export function splitCourses(courses: readonly Course[]): { required: Course[]; 
   return { required: courses.filter((c) => c.required), optional: courses.filter((c) => !c.required) };
 }
 
+/** "Marcar como feito": aberto, ainda sem entrega e, na aula online e no presencial, depois do início. */
+export function courseCanMark(course: Course, now: Date): boolean {
+  if (course.status !== "open" || (course.response !== null && course.response !== "doing")) return false;
+  return course.startsAt === null || now.getTime() >= Date.parse(course.startsAt);
+}
+
 /** O que mostrar no lugar do link: o botão, "aparece 30 minutos antes", "já terminou" ou nada (presencial). */
 export function courseLinkState(course: Course, now: Date): "open" | "soon" | "ended" | "none" {
   if (course.url) return "open";

@@ -14,6 +14,7 @@ export {
   type ResponseStatus,
 } from "./domain/activities";
 export {
+  courseCanMark,
   courseDayIso,
   courseFormats,
   courseLinkState,

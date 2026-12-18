@@ -1515,7 +1515,6 @@ export const instance = parseInstanceConfig({
       timeHint: "Horário de Brasília, até 12 horas de duração.",
       dueLabel: "Prazo para marcar como feito",
       dueHint: "Datas no formato dia/mês/ano. Na aula online e no presencial, o prazo é o dia do curso ou depois.",
-      formatOnlyHint: "Preencha só os campos do tipo escolhido; os outros são ignorados.",
       audienceLegend: "Para quem",
       audiences: { house: "Só para esta casa", unit: "Aberto às demais casas da região", state: "Aberto a todo o estado", national: "Aberto a todo o país" },
       audienceHint: "Para a sua casa o curso é sempre obrigatório; para as outras casas, optativo.",

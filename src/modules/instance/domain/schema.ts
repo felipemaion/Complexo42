@@ -1029,7 +1029,6 @@ export const instanceConfigSchema = z.strictObject({
       timeHint: text,
       dueLabel: text,
       dueHint: text,
-      formatOnlyHint: text,
       audienceLegend: text,
       audiences: z.strictObject({ house: text, unit: text, state: text, national: text }),
       audienceHint: text,

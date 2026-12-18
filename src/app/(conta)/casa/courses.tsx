@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { instance } from "@config/instance";
 import {
+  courseCanMark,
   courseDayIso,
   courseFormats,
   courseLinkState,
@@ -74,7 +75,7 @@ export async function HouseCourses({ client, ok, error }: Readonly<{ client: Hou
 function CourseCard({ course, now }: Readonly<{ course: Course; now: Date }>) {
   const when = course.startsAt && course.endsAt ? courseWhen(course.startsAt, course.endsAt) : null;
   const link = courseLinkState(course, now);
-  const canMark = course.status === "open" && (course.response === null || course.response === "doing");
+  const canMark = courseCanMark(course, now);
   return (
     <li className="flex min-w-0 flex-col gap-2 rounded-control border-2 border-line p-4" data-testid="course-card">
       <p className="flex flex-wrap gap-2 text-base font-semibold">
@@ -89,8 +90,9 @@ function CourseCard({ course, now }: Readonly<{ course: Course; now: Date }>) {
       {course.place && <p className="text-base break-words">{text.place.replace("{place}", course.place)}</p>}
       {course.description && <p className="text-base break-words whitespace-pre-line">{course.description}</p>}
       <p className="text-base text-ink-muted">
-        {course.status === "open" ? text.responses[course.response ?? "todo"] : text.statuses[course.status]} ·{" "}
-        {text.dueOn.replace("{date}", dateBr(course.dueOn))}
+        {course.status === "open" ? text.responses[course.response ?? "todo"] : text.statuses[course.status]}
+        {/* O prazo só interessa a quem ainda vai marcar. */}
+        {course.status === "open" && (course.response === null || course.response === "doing") && ` · ${text.dueOn.replace("{date}", dateBr(course.dueOn))}`}
       </p>
       <div className="flex min-w-0 flex-wrap items-center gap-3">
         {link === "open" && course.url && (
@@ -144,7 +146,7 @@ function CourseForm({ targets, course }: Readonly<{ targets?: ActivityTarget[]; 
   const prefix = course ? `curso-${course.id}` : "curso-novo";
   const [only] = targets ?? [];
   return (
-    <form action={courseAction} className="flex min-w-0 flex-col gap-4 pt-4" data-testid="course-form">
+    <form action={courseAction} className="group/curso flex min-w-0 flex-col gap-4 pt-4" data-testid="course-form">
       <input type="hidden" name="acao" value={course ? "course_update" : "course_create"} />
       {course && <input type="hidden" name="curso" value={course.id} />}
       {targets && targets.length === 1 && only && <input type="hidden" name="alvo" value={`${only.unitId}|${only.house}`} />}
@@ -174,8 +176,10 @@ function CourseForm({ targets, course }: Readonly<{ targets?: ActivityTarget[]; 
             {text.formats[format]}
           </label>
         ))}
-        <p className="text-base text-ink-muted">{form.formatOnlyHint}</p>
       </fieldset>
+      {/* Só os campos do tipo escolhido, por CSS (sem JavaScript): o link some no presencial, o local fora dele e o
+          horário no vídeo. O servidor ignora o que não é do tipo. */}
+      <div className="flex min-w-0 flex-col gap-2 group-has-[[value=in_person]:checked]/curso:hidden">
       <Field label={form.linkLabel}>
         <input name="link" type="url" inputMode="url" maxLength={300} placeholder="https://" defaultValue={course?.url ?? ""} aria-describedby={`${prefix}-link`} className={inputClass} />
       </Field>
@@ -183,12 +187,16 @@ function CourseForm({ targets, course }: Readonly<{ targets?: ActivityTarget[]; 
         <li>{form.linkHints.video}</li>
         <li>{form.linkHints.online}</li>
       </ul>
+      </div>
+      <div className="hidden min-w-0 flex-col gap-2 group-has-[[value=in_person]:checked]/curso:flex">
       <Field label={form.placeLabel}>
         <input name="local" maxLength={120} defaultValue={course?.place ?? ""} aria-describedby={`${prefix}-local`} className={inputClass} />
       </Field>
       <p id={`${prefix}-local`} className="text-base text-ink-muted">
         {form.placeHint}
       </p>
+      </div>
+      <div className="flex min-w-0 flex-col gap-2 group-has-[[value=video]:checked]/curso:hidden">
       <div className="grid min-w-0 gap-3 sm:grid-cols-3">
         <Field label={form.dayLabel}>
           <input name="dia" type="date" defaultValue={course?.startsAt ? courseDayIso(course.startsAt) : ""} className={inputClass} />
@@ -201,6 +209,7 @@ function CourseForm({ targets, course }: Readonly<{ targets?: ActivityTarget[]; 
         </Field>
       </div>
       <p className="text-base text-ink-muted">{form.timeHint}</p>
+      </div>
       <Field label={form.dueLabel}>
         <input name="prazo" type="date" required defaultValue={course?.dueOn} aria-describedby={`${prefix}-prazo`} className={inputClass} />
       </Field>
