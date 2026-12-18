@@ -1,7 +1,7 @@
 // Links das redes no servidor (#742, ADR 0027): cifra cada link com o contexto da linha antes de gravar e decifra na
 // leitura; o banco decide quem lê (e registra), o servidor só traduz os erros.
 import { describe, expect, it, vi } from "vitest";
-import { readMyActivityLinks, readResponseLinks, saveActivityLinks, type LinksClient } from "./link-checks";
+import { readActivityLinkNetworks, readMyActivityLinks, readResponseLinks, saveActivityLinks, type LinksClient } from "./link-checks";
 
 vi.mock("server-only", () => ({}));
 
@@ -88,5 +88,15 @@ describe("readMyActivityLinks", () => {
   it("link que não decifra fica vazio, para a pessoa preencher de novo", async () => {
     const { fake } = client({ data: { networks: ["youtube"], return_reason: null, links: [{ network: "youtube", url_enc: "outra-linha" }] } });
     await expect(readMyActivityLinks(fake, ACTIVITY, PERSON, deps)).resolves.toEqual({ networks: ["youtube"], returnReason: null, links: {} });
+  });
+});
+
+describe("readActivityLinkNetworks", () => {
+  it("as redes pedidas; sem pedido ou com falha, vazio", async () => {
+    const { fake, calls } = client({ data: ["youtube", "x"] });
+    await expect(readActivityLinkNetworks(fake, ACTIVITY)).resolves.toEqual(["youtube", "x"]);
+    expect(calls).toEqual([{ fn: "activity_link_networks", args: { p_activity: ACTIVITY } }]);
+    await expect(readActivityLinkNetworks(client({ data: null }).fake, ACTIVITY)).resolves.toEqual([]);
+    await expect(readActivityLinkNetworks(client({ error: { code: "XX000" } }).fake, ACTIVITY)).resolves.toEqual([]);
   });
 });
