@@ -2,6 +2,7 @@
 
 - **Status:** Aceito (decisões do gestor na #528, em 2026-12-09)
 - **Data:** 2026-12-09
+- **Estendido por:** ADR 0028 (remanejamento de pessoas entre regionais e entre estados, #743).
 - **Emenda:** ADR 0005 §2 (a região deixa de ser só um nó da árvore e passa a cobrir áreas) e ADR 0011 (a
   coordenação por território passa a enxergar também pela área do membro).
 
