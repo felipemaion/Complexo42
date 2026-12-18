@@ -5,7 +5,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(49);
+select plan(50);
 
 insert into public.units (type_id, parent_id, slug, name, path)
 select t.id, u.id, v.slug, v.name, v.slug::extensions.ltree
@@ -202,7 +202,11 @@ select ok(not app.team_accepts(pg_temp.unit('ts743'), pg_temp.person('dan')), 'e
 -- 9. Arquivar a região de destino devolve as pessoas à cobertura, com registro.
 select pg_temp.put_in('dan', pg_temp.unit('tn743'));
 select pg_temp.login('nat');
-update public.units set status = 'archived' where id = pg_temp.unit('rc743');
+-- Arquivar pela API administrativa (service_role, como os E2E e o painel): o gatilho não depende de quem atualiza
+-- poder executar as funções internas.
+set local role service_role;
+select lives_ok($$ update public.units set status = 'archived' where slug = 'rc743' $$, 'arquivar a região pela service_role');
+reset role;
 select is((select count(*)::int from public.profile_region_overrides where unit_id = pg_temp.unit('rc743')), 0,
   'arquivar a região apaga as exceções que apontam para ela');
 select is((select to_unit_id from public.audit_log where event = 'member_relocated' and target_id = pg_temp.person('dan')
