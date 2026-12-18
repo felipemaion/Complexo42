@@ -9,7 +9,7 @@ import { readManagedTeams } from "@/modules/teams";
 import { HOME_PATH, TASKS_PATH, teamWorkPath, TEMPLATES_PATH } from "@/server/auth/routes";
 import { requireUserClient } from "@/server/auth/session";
 import { cardClass, noticeClass, PageShell, textLinkClass } from "@/modules/ui";
-import { ActivityCard, ActivityOutcome } from "./activity-parts";
+import { ActivityCard, ActivityOutcome, readMyLinks } from "./activity-parts";
 import { RunTeams, TaskForMe, TaskTabs } from "./coordination-parts";
 import { dateBr, OverdueMark, OwnActions, Outcome } from "./forms";
 
@@ -19,7 +19,7 @@ export const metadata: Metadata = { title: instance.teamWork.title };
 // do estado e da casa, e o caminho para as equipes.
 // Quem coordena equipes (líder, monitor ou coordenação da árvore) ganha a aba "Que eu coordeno" (#673).
 export default async function MyTasksPage({ searchParams }: Readonly<{ searchParams: Promise<{ erro?: string; ok?: string; de?: string; aba?: string; abrir?: string }> }>) {
-  const { user } = await requireUserClient();
+  const { user, client: profileClient } = await requireUserClient();
   const client = await sessionHouseClient();
   if (!client) notFound();
   const [tasks, teams, activities, managed, query] = await Promise.all([
@@ -30,7 +30,10 @@ export default async function MyTasksPage({ searchParams }: Readonly<{ searchPar
     searchParams,
   ]);
   // Só as equipes que a pessoa coordena ou de que é membro: sem o filtro, a Nacional leria o país inteiro (#673).
-  const work = await readOpenWork(client, [...managed.teams, ...(teams ?? [])].map((team) => team.id));
+  const [work, myLinks] = await Promise.all([
+    readOpenWork(client, [...managed.teams, ...(teams ?? [])].map((team) => team.id)),
+    readMyLinks(client, profileClient, user.id, activities ?? []),
+  ]);
   const text = instance.teamWork;
   // Falha só na leitura das missões: avisa no lugar dos números e não esconde as tarefas da pessoa.
   const workError = work === null && (
@@ -81,7 +84,7 @@ export default async function MyTasksPage({ searchParams }: Readonly<{ searchPar
               ) : (
                 <ul className="flex flex-col gap-3">
                   {list.map((entry) => {
-                    if (entry.kind === "activity") return <ActivityCard key={entry.item.id} activity={entry.item} />;
+                    if (entry.kind === "activity") return <ActivityCard key={entry.item.id} activity={entry.item} links={myLinks.get(entry.item.id)} />;
                     const task = entry.item;
                     return (
                       <li key={task.id} className={`${cardClass()} min-w-0`} data-testid="my-task">

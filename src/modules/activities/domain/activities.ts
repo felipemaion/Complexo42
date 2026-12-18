@@ -16,6 +16,8 @@ export type Activity = {
   /** Curso da casa (#740, ADR 0026); `required` falso é o curso aberto de outra casa, optativo. */
   course: boolean;
   required: boolean;
+  /** As redes cujos links a atividade pede (#742, ADR 0027); vazio sem pedido. */
+  linkNetworks: readonly string[];
 };
 export type ActivityStep = "start" | "deliver" | "refuse";
 
@@ -54,7 +56,10 @@ export function singleList<T extends { dueOn: string; status: string }>(tasks: r
 export type ActivityAction =
   | "publish" | "start" | "deliver" | "refuse" | "approve" | "return" | "due" | "close" | "cancel"
   | "course_create" | "course_update";
-export type ActivityCall = { action: ActivityAction; rpc: string; args: Record<string, string | null> };
+/** `networks`: as redes pedidas na publicação (#742), gravadas logo depois de criar a atividade. */
+export type ActivityCall = { action: ActivityAction; rpc: string; args: Record<string, string | null>; networks?: string[] };
+/** As listas fechadas da config para os links das redes: as chaves das redes e os motivos da devolução. */
+export type LinkLists = { networks: readonly string[]; reasons: readonly string[] };
 
 const uuid = z.uuid();
 const date = z.iso.date();
@@ -69,7 +74,7 @@ const BY_ACTIVITY = {
   cancel: "cancel_activity",
 } as const;
 
-export function parseActivityForm(formData: FormData): ActivityCall | null {
+export function parseActivityForm(formData: FormData, links: LinkLists = { networks: [], reasons: [] }): ActivityCall | null {
   const field = (name: string): string => {
     const value = formData.get(name);
     return typeof value === "string" ? value : "";
@@ -88,10 +93,14 @@ export function parseActivityForm(formData: FormData): ActivityCall | null {
     if (person !== "" && !uuid.safeParse(person).success) return null;
     const [unit = "", house = ""] = to.data.split("|");
     if (!uuid.safeParse(unit).success) return null;
+    // Os links das redes (#742) só se pedem na atividade de casa, com redes da config e sem repetir.
+    const networks = formData.getAll("rede").map(String);
+    if (networks.length > 0 && (house === "" || new Set(networks).size !== networks.length || networks.some((n) => !links.networks.includes(n)))) return null;
     return {
       action,
       rpc: "create_activity",
       args: { p_unit: unit, p_house: house || null, p_assignee: person || null, p_title: name.data, p_description: description, p_due: due.data, ...(badge && { p_badge: badge }) },
+      ...(networks.length > 0 && { networks }),
     };
   }
 
@@ -108,7 +117,11 @@ export function parseActivityForm(formData: FormData): ActivityCall | null {
   if (action === "approve" || action === "return") {
     const person = uuid.safeParse(field("pessoa"));
     if (!person.success) return null;
-    return { action, rpc: action === "approve" ? "approve_activity_response" : "return_activity_response", args: { p_activity, p_person: person.data } };
+    if (action === "approve") return { action, rpc: "approve_activity_response", args: { p_activity, p_person: person.data } };
+    // Devolver com motivo (#742): só da lista fechada; sem motivo, a devolução de sempre.
+    const reason = field("motivo");
+    if (reason !== "" && !links.reasons.includes(reason)) return null;
+    return { action, rpc: "return_activity_response", args: { p_activity, p_person: person.data, ...(reason && { p_reason: reason }) } };
   }
   if (action === "due") {
     const due = date.safeParse(field("prazo"));

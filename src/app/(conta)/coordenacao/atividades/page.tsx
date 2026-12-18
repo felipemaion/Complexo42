@@ -142,6 +142,23 @@ export default async function ActivitiesPage({ searchParams }: Readonly<{ search
                 </p>
               </div>
             )}
+            {houses.length > 0 && (
+              // Os links das redes (#742, ADR 0027 §1): só na atividade de uma casa; o servidor recusa no alvo sem casa.
+              <fieldset className="flex flex-col gap-2" aria-describedby="links-hint">
+                <legend className="text-base font-semibold">{instance.linkChecks.text.requestLegend}</legend>
+                <p id="links-hint" className="text-base text-ink-muted">
+                  {instance.linkChecks.text.requestHint}
+                </p>
+                <div className="flex flex-wrap gap-x-6 gap-y-1">
+                  {instance.linkChecks.networks.map((network) => (
+                    <label key={network.key} className="inline-flex min-h-11 items-center gap-2 text-lg">
+                      <input type="checkbox" name="rede" value={network.key} className="size-6 accent-primary" />
+                      {network.label}
+                    </label>
+                  ))}
+                </div>
+              </fieldset>
+            )}
             <SubmitButton className={buttonClass("primary", "lg")} pendingLabel={text.saving}>
               {text.publish}
             </SubmitButton>

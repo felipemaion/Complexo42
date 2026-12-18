@@ -4,7 +4,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(55);
+select plan(57);
 
 truncate public.badge_images, public.profile_badges, public.badges, public.news_reads, public.news, public.questionnaire_data_grants,
   public.role_assignments, public.unit_members, public.contact_requests, public.team_swap_requests, public.house_members, public.mission_template_items, public.mission_template_dependencies, public.mission_template_tasks, public.mission_template_spheres, public.mission_templates, public.team_task_items, public.team_task_dependencies, public.team_tasks,
@@ -95,6 +95,9 @@ select lives_ok($$ select public.set_activity_link_check(pg_temp.ref('outra'), a
 select is(public.activity_link_networks(pg_temp.ref('redes')), array['youtube', 'instagram'], 'o líder lê as redes pedidas');
 select pg_temp.act_as('ana');
 select is(public.activity_link_networks(pg_temp.ref('redes')), array['youtube', 'instagram'], 'quem a atividade alcança também');
+select is((select link_networks from public.my_activities() where id = pg_temp.ref('redes')), array['youtube', 'instagram'],
+  'Minhas tarefas traz as redes pedidas, para a tela mostrar os campos');
+select is((select link_networks from public.my_activities() where id = pg_temp.ref('curso')), null, 'e nada na atividade sem pedido');
 select throws_ok($$ select count(*) from public.activity_link_checks $$, '42501', null, 'ninguém lê o pedido direto pela API');
 select throws_ok($$ select count(*) from public.activity_response_links $$, '42501', null, 'nem os links');
 reset role;

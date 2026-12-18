@@ -355,7 +355,7 @@ describe("buildOwnDataExport", () => {
         // A mensagem (ADR 0023): o AAD usa o id da própria linha.
         { table: "messages", column: "body_enc", rowId: "msg-1" },
         // O link de uma rede (#742): o AAD é a linha, atividade:pessoa:rede.
-        { table: "activity_response_links", column: "url_enc", rowId: `act-1:${USER}:youtube` },
+        { table: "activity_response_links", column: "url_enc", rowId: `act-1_${USER}_youtube` },
       ]),
     );
     expect(seen).toHaveLength(21);

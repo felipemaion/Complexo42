@@ -791,7 +791,7 @@ export async function buildOwnDataExport(input: BuildExportInput): Promise<OwnDa
     linksDasRedes: await Promise.all(
       rows.activity_links.map(async (l) => ({
         rede: l.network,
-        link: await open(l.url_enc, "activity_response_links", "url_enc", `${l.activity_id}:${rowId}:${l.network}`),
+        link: await open(l.url_enc, "activity_response_links", "url_enc", `${l.activity_id}_${rowId}_${l.network}`),
         em: l.updated_at,
       })),
     ),
