@@ -90,7 +90,7 @@ ativa.
 
 - **Auditoria:** cada remanejamento grava `member_relocated` no `audit_log`, com quem autorizou (`actor_id`), quem foi
   remanejado (`target_id`), a origem (`from_unit_id`) e o destino (`to_unit_id`).
-- **Aviso:** um cartão derivado na área de novidades da pessoa (ADR 0022), "Você agora faz parte da {regional}", lido
+- **Aviso:** um cartão derivado na área de novidades da pessoa (ADR 0022), "Você agora atua em {unidade}.", com a data, lido
   do último `member_relocated` dela nos últimos 14 dias. O cartão não mostra quem remanejou: a decisão é da
   coordenação, não de alguém em particular.
 - **Exportação:** o remanejamento entra em "Baixar meus dados" (`export_own_data`), com a origem, o destino e a data,
@@ -100,7 +100,9 @@ ativa.
 
 Em `/coordenacao/pessoas`, no resultado da busca, a ação "Remanejar" aparece para quem pode remanejar aquela pessoa. Ela
 abre um select das unidades de destino: o `manager` do estado vê as regionais do estado e o próprio estado; a Nacional
-vê todas, agrupadas por estado. Depois vem a confirmação.
+vê todas, agrupadas por estado. Depois vem a confirmação, que diz a pessoa, onde ela atua hoje e onde passa a atuar, se
+ela sai da equipe atual (ou continua, se a equipe a aceita na unidade nova) e quantas tarefas abertas dela ali ficam
+sem responsável (`relocation_preview`). O termo da tela e do aviso é "atua em".
 
 ## Alternativas consideradas
 

@@ -32,6 +32,13 @@ describe("buildNewsFeed", () => {
     expect(buildNewsFeed({ ...none, windowOpen: true }).map((entry) => entry.kind)).toEqual(["house_window"]);
   });
 
+  it("o remanejamento recente vem primeiro, com a unidade e a data, sem quem remanejou (#743)", () => {
+    const relocation = { unit: "Região B", at: "2026-12-18T10:00:00+00:00" };
+    const feed = buildNewsFeed({ ...none, teamSwap: "open", relocation });
+    expect(feed[0]).toEqual({ kind: "relocation", unit: "Região B", at: "2026-12-18T10:00:00+00:00" });
+    expect(feed.map((entry) => entry.kind)).toEqual(["relocation", "team_swap"]);
+  });
+
   it("no máximo 5 publicadas", () => {
     const feed = buildNewsFeed({ ...none, items: [1, 2, 3, 4, 5, 6, 7].map((n) => item(n)) });
     expect(feed).toHaveLength(5);

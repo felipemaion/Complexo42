@@ -5,7 +5,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(50);
+select plan(63);
 
 insert into public.units (type_id, parent_id, slug, name, path)
 select t.id, u.id, v.slug, v.name, v.slug::extensions.ltree
@@ -112,6 +112,35 @@ select throws_ok(pg_temp.relocate('bia', 'ra743'), '22023', null, 'a unidade atu
 select throws_ok(pg_temp.relocate('eli', 'rb743'), '22023', null, 'quem não está ativo não é remanejado');
 select throws_ok(pg_temp.relocate('hc', 'rb743'), '22023', 'role_at_origin:house_coordinator', 'papel na origem recusa e diz qual');
 
+-- 3b. O que a tela mostra (ADR 0028 §6): as mesmas regras, só para ler.
+select pg_temp.login('spm');
+select is((select array_agg(v.code order by v.code) from unnest(array['ra743', 'rb743', 'rc743', 'SP', 'MG']) as v (code)
+           join jsonb_array_elements(public.relocation_options(pg_temp.person('bia'))->'targets') as e
+             on e->>'id' = pg_temp.unit(v.code)::text),
+  array['rb743', 'SP'], 'o manager do estado vê as outras regiões do estado e o estado, sem a atual nem outro estado');
+select is(public.relocation_options(pg_temp.person('bia'))->>'current', 'Região A 743', 'e a unidade atual');
+select is(public.relocation_options(pg_temp.person('hc'))->>'blocking_role', 'house_coordinator', 'e o papel que impede');
+select ok((select count(*) from jsonb_array_elements(public.relocation_options(pg_temp.person('cai'))->'targets')) = 0
+  or public.relocation_options(pg_temp.person('cai')) is null, 'quem é de outro estado: nada');
+select is(public.relocation_options(pg_temp.person('spm')), null, 'a si mesmo: nada');
+select is(array(select public.relocatable_people(array[pg_temp.person('bia'), pg_temp.person('cai'), pg_temp.person('spm'), pg_temp.person('eli')]))::text,
+  array[pg_temp.person('bia')]::text, 'na busca, o link só em quem ele pode remanejar');
+select pg_temp.login('am');
+select is(public.relocation_options(pg_temp.person('bia')), null, 'o coordenador regional não vê a opção');
+select pg_temp.login('nat');
+select ok(exists (select 1 from jsonb_array_elements(public.relocation_options(pg_temp.person('bia'))->'targets') as e
+                  where e->>'id' = pg_temp.unit('rc743')::text), 'a Nacional vê as regiões de outro estado');
+-- A prévia da confirmação: se a pessoa sai da equipe atual e quantas tarefas abertas ficam sem responsável.
+select pg_temp.login('spm');
+select is(public.relocation_preview(pg_temp.person('ana'), pg_temp.unit('rb743')),
+  jsonb_build_object('team', 'ta743', 'leaves_team', true, 'open_tasks', 1),
+  'prévia: a Ana sai da equipe da região A e uma tarefa fica sem responsável');
+select is(public.relocation_preview(pg_temp.person('bia'), pg_temp.unit('rb743')),
+  jsonb_build_object('team', null, 'leaves_team', false, 'open_tasks', 0), 'prévia: sem equipe, nada a dizer');
+select pg_temp.login('am');
+select is(public.relocation_preview(pg_temp.person('ana'), pg_temp.unit('rb743')), null, 'prévia: o coordenador regional não vê');
+select pg_temp.login('spm');
+
 -- 4. O manager do estado remaneja a Ana, que está numa equipe da região A, para a região B.
 select lives_ok(pg_temp.relocate('ana', 'rb743'), 'o manager do estado remaneja entre regionais do estado');
 reset role;
@@ -133,6 +162,9 @@ select is((select count(*)::int from public.audit_log where event = 'member_relo
 select pg_temp.put_in('bia', pg_temp.unit('ts743'));
 set local role authenticated;
 select pg_temp.login('spm');
+select is(public.relocation_preview(pg_temp.person('bia'), pg_temp.unit('rb743')),
+  jsonb_build_object('team', 'ts743', 'leaves_team', false, 'open_tasks', 0), 'prévia: a equipe estadual continua a aceitando');
+select is(public.relocation_preview(pg_temp.person('bia'), pg_temp.unit('rc743')), null, 'prévia: destino fora do alcance de quem chama');
 select lives_ok(pg_temp.relocate('bia', 'rb743'), 'remanejar quem está numa equipe estadual');
 reset role;
 select is(pg_temp.at('bia'), pg_temp.unit('ts743'), 'a equipe estadual continua a aceitando: ela fica');

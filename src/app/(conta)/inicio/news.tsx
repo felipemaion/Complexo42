@@ -82,6 +82,13 @@ function Entry({ entry }: Readonly<{ entry: NewsEntry }>) {
         </li>
       );
     }
+    case "relocation":
+      return (
+        <li className="flex flex-col gap-1" data-testid="news-relocation">
+          <p className="text-lg font-semibold">{instance.relocation.homeCard.replace("{unit}", entry.unit)}</p>
+          <p className="text-lg text-ink-muted">{instance.relocation.homeCardHint.replace("{date}", brDate(entry.at))}</p>
+        </li>
+      );
     case "house_window":
       return (
         <li className="flex flex-col gap-1" data-testid="news-house-window">

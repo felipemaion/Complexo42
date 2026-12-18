@@ -354,6 +354,43 @@ export const instance = parseInstanceConfig({
     failed: "Não foi possível carregar o histórico agora. Tente de novo em alguns minutos.",
     reasons: { moved: "foi para outra unidade", removed: "a coordenação tirou da equipe", unknown: "motivo não registrado" },
   },
+  // Remanejamento entre regionais e entre estados (#743, ADR 0028): na busca de pessoas, para o coordenador do estado e
+  // a Nacional; o aviso na página inicial não diz quem remanejou.
+  relocation: {
+    linkLabel: "Remanejar",
+    title: "Remanejar",
+    intro: "Mude onde a pessoa atua: outra regional ou outro estado. A casa dela continua a mesma. Se a equipe atual não a aceitar na unidade nova, ela sai da equipe e as tarefas abertas dela ali ficam sem responsável.",
+    personLabel: "Pessoa",
+    currentLabel: "Atua hoje em",
+    targetLabel: "Para onde",
+    targetPlaceholder: "Escolha a regional",
+    stateSuffix: "(o estado, sem regional)",
+    continueButton: "Continuar",
+    confirmTitle: "Confirme o remanejamento",
+    confirm: "{name} sai de {from} e passa a atuar em {to}.",
+    leavesTeam: "Sai da equipe {team}.",
+    staysTeam: "Continua na equipe {team}, que aceita a unidade nova.",
+    tasksOne: "1 tarefa aberta da pessoa nessa equipe fica sem responsável.",
+    tasksMany: "{count} tarefas abertas da pessoa nessa equipe ficam sem responsável.",
+    confirmHint: "A pessoa vê um aviso na página inicial, sem o nome de quem remanejou.",
+    confirmButton: "Remanejar",
+    otherTarget: "Escolher outro destino",
+    blocked: "Esta pessoa tem o papel de {role} na unidade atual. Revogue o papel antes de remanejar.",
+    rolesLink: "Ir para Papéis",
+    done: "Pronto: {name} agora atua em {to}.",
+    doneShort: "Pronto: o remanejamento foi gravado.",
+    unnamed: "Nome indisponível",
+    backToSearch: "Voltar para a busca de pessoas",
+    errors: {
+      forbidden: "Você não pode remanejar esta pessoa para essa unidade.",
+      invalid: "Esse destino não vale mais. Escolha outro.",
+      role: "Esta pessoa tem um papel na unidade atual. Revogue o papel antes de remanejar.",
+      failed: "Não foi possível remanejar agora. Tente de novo em alguns minutos.",
+    },
+    roles: { monitor: "monitor", manager: "coordenador", spokesperson: "porta-voz", tech_admin: "administrador técnico", house_coordinator: "líder de casa" },
+    homeCard: "Você agora atua em {unit}.",
+    homeCardHint: "A coordenação mudou a sua unidade em {date}. A sua casa continua a mesma.",
+  },
   // Pedido de contato entre colegas de equipe (#534): pedir no perfil do colega; liberar, recusar e revogar em
   // "Quem vê meu contato". Recusa silenciosa: quem pediu não fica sabendo; o pedido sem resposta vale 7 dias.
   contactRequest: {

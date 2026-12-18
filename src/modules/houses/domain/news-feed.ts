@@ -12,6 +12,8 @@ export type NewsEntry =
   | { kind: "team_swap"; state: TeamSwapNotice }
   | { kind: "house_window" }
   | { kind: "messages"; count: number }
+  /** Remanejamento recente (#743, ADR 0028): a unidade nova e a data, sem quem remanejou. */
+  | { kind: "relocation"; unit: string; at: string }
   | ({ kind: "news" } & NewsItem);
 
 type FeedInput = {
@@ -21,6 +23,8 @@ type FeedInput = {
   windowOpen: boolean;
   /** Mensagens diretas não lidas (ADR 0023); zero não avisa. */
   unreadMessages?: number;
+  /** O último remanejamento dos últimos 14 dias; nulo, sem aviso. */
+  relocation?: { unit: string; at: string } | null;
   items: readonly NewsItem[];
 };
 
@@ -35,8 +39,9 @@ export function safeNewsLink(link: string | null): string | null {
   return link !== null && link.length <= 300 && LINK.test(link) ? link : null;
 }
 
-export function buildNewsFeed({ national, teamSwap, windowOpen, unreadMessages = 0, items }: FeedInput): NewsEntry[] {
+export function buildNewsFeed({ national, teamSwap, windowOpen, unreadMessages = 0, relocation = null, items }: FeedInput): NewsEntry[] {
   const derived: NewsEntry[] = [
+    ...(relocation ? [{ kind: "relocation" as const, unit: relocation.unit, at: relocation.at }] : []),
     ...(unreadMessages > 0 ? [{ kind: "messages" as const, count: unreadMessages }] : []),
     ...(national === null || national.length > 0 ? [{ kind: "national" as const, activities: national }] : []),
     ...(teamSwap ? [{ kind: "team_swap" as const, state: teamSwap }] : []),
