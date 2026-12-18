@@ -3,6 +3,7 @@ import "server-only";
 import { z } from "zod";
 import type { HouseClient } from "@/modules/houses";
 import type { Activity, ActivityCall, ActivityOrigin, ResponseStatus } from "../domain/activities";
+import type { Course } from "../domain/courses";
 
 export type Decrypt = (value: string, context: { table: string; column: string; rowId: string }) => Promise<string>;
 
@@ -28,23 +29,26 @@ async function nameOf(value: string | null, personId: string, decrypt: Decrypt):
 
 const mine = z.object({
   id: z.string(), title: z.string(), description: z.string().nullable(), due_on: z.string(), status, origin, individual: z.boolean(), response_status: response.nullable(),
+  course: z.boolean(), required: z.boolean(),
 });
 
 export async function readMyActivities(client: HouseClient): Promise<Activity[] | null> {
   const rows = await read(client, "my_activities", {}, mine);
-  return rows?.map((r) => ({ id: r.id, title: r.title, description: r.description, dueOn: r.due_on, status: r.status, origin: r.origin, individual: r.individual, response: r.response_status })) ?? null;
+  return rows?.map((r) => ({ id: r.id, title: r.title, description: r.description, dueOn: r.due_on, status: r.status, origin: r.origin, individual: r.individual, response: r.response_status, course: r.course, required: r.required })) ?? null;
 }
 
 export type MemberActivity = {
   personId: string; activityId: string; title: string; dueOn: string; origin: ActivityOrigin; house: string | null; response: ResponseStatus | null;
+  /** Falso no curso aberto de outra casa (#740): optativo para o membro. */
+  required: boolean;
 };
 
-const member = z.object({ profile_id: z.string(), activity_id: z.string(), title: z.string(), due_on: z.string(), origin, house_key: z.string().nullable(), response_status: response.nullable() });
+const member = z.object({ profile_id: z.string(), activity_id: z.string(), title: z.string(), due_on: z.string(), origin, house_key: z.string().nullable(), response_status: response.nullable(), required: z.boolean() });
 
 /** As atividades dos membros atuais, para quem conduz a equipe (#704): o banco devolve vazio para os demais. */
 export async function readTeamMemberActivities(client: HouseClient, teamId: string): Promise<MemberActivity[] | null> {
   const rows = await read(client, "team_member_activities", { p_team: teamId }, member);
-  return rows?.map((r) => ({ personId: r.profile_id, activityId: r.activity_id, title: r.title, dueOn: r.due_on, origin: r.origin, house: r.house_key, response: r.response_status })) ?? null;
+  return rows?.map((r) => ({ personId: r.profile_id, activityId: r.activity_id, title: r.title, dueOn: r.due_on, origin: r.origin, house: r.house_key, response: r.response_status, required: r.required })) ?? null;
 }
 
 /** As medalhas que quem publica já pode conceder (#704). Falha: lista vazia, para publicar sem medalha continuar possível. */
@@ -117,4 +121,23 @@ export async function runActivityCall(client: HouseClient, call: ActivityCall): 
   if (!error) return { ok: true };
   const code = (error as { code?: unknown }).code;
   return { ok: false, error: code === "42501" ? "forbidden" : code === "22023" ? "invalid" : "failed" };
+}
+
+const courseRow = z.object({
+  id: z.string(), unit_id: z.string(), unit_name: z.string(), house_key: z.string().nullable(), title: z.string(), description: z.string().nullable(),
+  due_on: z.string(), status, format: z.enum(["video", "online", "in_person"]), audience: z.enum(["house", "unit", "state", "national"]),
+  url: z.string().nullable(), place: z.string().nullable(), starts_at: z.string().nullable(), ends_at: z.string().nullable(),
+  required: z.boolean(), response_status: response.nullable(), can_edit: z.boolean(),
+});
+
+/** Os cursos de "Minha casa" (#740): os que alcançam a pessoa, os que já respondeu e os que edita. O link já vem na janela. */
+export async function readHouseCourses(client: HouseClient): Promise<Course[] | null> {
+  const rows = await read(client, "house_courses", {}, courseRow);
+  return (
+    rows?.map((r) => ({
+      id: r.id, unitId: r.unit_id, unitName: r.unit_name, house: r.house_key, title: r.title, description: r.description, dueOn: r.due_on,
+      status: r.status, format: r.format, audience: r.audience, url: r.url, place: r.place, startsAt: r.starts_at, endsAt: r.ends_at,
+      required: r.required, response: r.response_status, canEdit: r.can_edit,
+    })) ?? null
+  );
 }

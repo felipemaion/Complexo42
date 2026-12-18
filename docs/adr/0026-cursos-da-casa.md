@@ -45,6 +45,8 @@ do ADR 0021 §3. A recusa não se aplica, porque o curso é coletivo.
   não pode ser anterior ao dia do início. A regra fica num **gatilho** em `activities` e `activity_courses`, e não só
   em `create_course` e `update_course`, porque `set_activity_due` muda o prazo de qualquer atividade.
 - O fim vem depois do início, e o curso dura no máximo 12 horas.
+- Na aula online e no presencial, **marcar feito só depois do início**: a tela esconde o botão antes, e um gatilho em
+  `activity_responses` recusa a resposta (`20261218200000`).
 - O local é texto puro de 3 a 120 caracteres, com o aviso "não inclua endereço de pessoa": é o lugar do encontro,
   como a sede ou um auditório.
 
