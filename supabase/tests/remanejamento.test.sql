@@ -5,7 +5,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(44);
+select plan(49);
 
 insert into public.units (type_id, parent_id, slug, name, path)
 select t.id, u.id, v.slug, v.name, v.slug::extensions.ltree
@@ -127,6 +127,22 @@ select is((select house_key from public.house_members where profile_id = pg_temp
 select is((select count(*)::int from public.audit_log where event = 'member_relocated' and target_id = pg_temp.person('ana')
            and actor_id = pg_temp.person('spm') and from_unit_id = pg_temp.unit('ra743') and to_unit_id = pg_temp.unit('rb743')), 1,
   'member_relocated com quem autorizou, origem e destino');
+
+-- 4b. Equipe que continua aceitando a pessoa: ela fica. A Bia, numa equipe estadual de SP, vai para a região B e
+-- continua na equipe; ao sair dela, volta para a região B (a exceção), não para a A (a cobertura).
+select pg_temp.put_in('bia', pg_temp.unit('ts743'));
+set local role authenticated;
+select pg_temp.login('spm');
+select lives_ok(pg_temp.relocate('bia', 'rb743'), 'remanejar quem está numa equipe estadual');
+reset role;
+select is(pg_temp.at('bia'), pg_temp.unit('ts743'), 'a equipe estadual continua a aceitando: ela fica');
+select is((select to_unit_id from public.audit_log where event = 'member_relocated' and target_id = pg_temp.person('bia')),
+  pg_temp.unit('rb743'), 'o remanejamento fica registrado mesmo sem trocar de vínculo');
+set local role authenticated;
+select pg_temp.login('spm');
+select ok(public.remove_team_member(pg_temp.unit('ts743'), pg_temp.person('bia')), 'o manager tira a Bia da equipe');
+reset role;
+select is(pg_temp.at('bia'), pg_temp.unit('rb743'), 'ao sair da equipe, volta para a região da exceção');
 
 -- 5. A regional de destino vale em tudo o que decidia pela cobertura.
 select ok(app.team_accepts(pg_temp.unit('tb743'), pg_temp.person('ana')), 'a equipe da região B aceita a Ana');
