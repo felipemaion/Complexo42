@@ -25,8 +25,9 @@ pessoa, entregar e aprovar, encerrar, eventos, exportação e exclusão de conta
 Não há entidade nova de curso nem tabela de respostas nova. O curso é uma linha de `activities` com `house_key`
 preenchido e sem `assignee_id`. Os dados próprios do curso ficam em `activity_courses`, uma tabela 1:1:
 
-- **sem leitura direta pela API**, porque o link da aula online só pode sair perto do horário (§5). RLS ligada e
-  nenhuma política: só as funções `security definer` leem e escrevem;
+- **sem leitura direta pela API**, porque o link da aula online só pode sair perto do horário (§5). RLS ligada,
+  nenhuma política e `revoke all` explícito para `anon` e `authenticated`: só as funções `security definer` leem e
+  escrevem;
 - a atividade comum não muda. "É curso" é ter a linha em `activity_courses`.
 
 Para a pessoa, "entregar" é "marcar como feito", e "aprovar" é "confirmar" (textos da `config/`). Os estados são os
@@ -41,7 +42,8 @@ do ADR 0021 §3. A recusa não se aplica, porque o curso é coletivo.
 | `in_person` | local (`place`), início e fim | link |
 
 - O prazo (`due_on`) continua obrigatório: é até quando a pessoa pode marcar como feito. No online e no presencial ele
-  não pode ser anterior ao dia do início.
+  não pode ser anterior ao dia do início. A regra fica num **gatilho** em `activities` e `activity_courses`, e não só
+  em `create_course` e `update_course`, porque `set_activity_due` muda o prazo de qualquer atividade.
 - O fim vem depois do início, e o curso dura no máximo 12 horas.
 - O local é texto puro de 3 a 120 caracteres, com o aviso "não inclua endereço de pessoa": é o lugar do encontro,
   como a sede ou um auditório.
@@ -57,10 +59,21 @@ do ADR 0021 §3. A recusa não se aplica, porque o curso é coletivo.
 
 - O curso aberto é **obrigatório** só para quem é da casa de origem. Para os demais aparece como **optativo**, sem
   "atrasado". A leitura devolve `required`, calculado como o público: quem troca de casa passa a vê-lo como optativo.
-- O campo já aceita `state` e `national`, e `app.activity_reaches` já sabe calcular os quatro. Quais valores o líder
-  pode escolher fica numa lista só, a função `app.course_audiences()`, espelhada em `config/` (um teste confere que as
-  duas listas são iguais). Ampliar o alcance é trocar essa lista e o texto da tela: não muda tabela nem dado.
-  A lista fica também no banco porque o banco não confia no navegador: ele precisa barrar quem chama a função direto.
+- **`app.activity_reaches` ganha a abertura.** Hoje ela recebe só unidade, casa, responsável e pessoa, e com o curso
+  aberto a casa de origem continua preenchida: sem a abertura, quem é de outra casa não veria o curso nem conseguiria
+  marcar feito. Com `unit`, ela ignora a casa; com `state`, sobe ao estado acima da unidade; com `national`, alcança
+  todos. A política de leitura de `activities` (`can_see_activity`) e os demais chamadores são **recriados a partir
+  da última versão de cada um**: `lock_my_activity`, `my_activities`, o desempenho (`my_visible_activities`) e
+  `team_member_activities`. Também são revistas as leituras que contam respostas (`activity_targets`,
+  `managed_activities`, a fila de confirmação e a medalha).
+- O campo já aceita `state` e `national`. Quais valores o líder pode escolher fica numa lista só, a função
+  `app.course_audiences()`, espelhada em `config/` (um teste confere que as duas listas são iguais). A lista fica
+  também no banco porque o banco não confia no navegador: ele precisa barrar quem chama a função direto.
+- **Ampliar para `state` ou `national` pede revisão de privacidade antes**, e não é só trocar a lista. Quem confirma o
+  feito (§6) vê o nome de quem marcou. Com `unit`, essas pessoas já são da regional do líder; com `state` ou
+  `national`, o líder de uma casa passaria a ver nomes do estado ou do país inteiro. A revisão decide se isso vale ou se
+  a confirmação passa a outro papel nesses casos. A tabela e os dados não mudam.
+- **Desempenho:** o curso optativo **não** entra nos números da casa da pessoa, só nos da casa de origem.
 - Reduzir o alcance ao editar (de `unit` para `house`) tira o curso de quem é de fora; quem já respondeu continua
   vendo a própria resposta, como na atividade que deixa de alcançar alguém (ADR 0021 §1).
 
@@ -75,10 +88,13 @@ do ADR 0021 §3. A recusa não se aplica, porque o curso é coletivo.
 ### 5. Quando o link aparece
 
 - **Vídeo:** sempre, para quem o curso alcança.
-- **Aula online:** só de **30 minutos antes do início até o fim**. Fora disso, a leitura devolve o link nulo e a tela
+- **Aula online:** só de **30 minutos antes do início até 15 minutos depois do fim**, para quem entra atrasado ou
+  recarrega a página. Fora disso, a leitura devolve o link nulo e a tela
   mostra "O link aparece 30 minutos antes". A hora é a do banco, não a do navegador.
 - **Presencial:** local, início e fim, sempre.
 - Quem pode editar o curso (§6) vê o link sempre, para conferir.
+- A janela vale em **toda** leitura que devolve o curso, por uma função só (`app.course_link_visible`), e não só na de
+  "Minha casa".
 
 ### 6. Quem faz o quê
 
@@ -97,7 +113,8 @@ do ADR 0021 §3. A recusa não se aplica, porque o curso é coletivo.
 ### 7. Auditoria
 
 A trilha é `activity_events`, como no ADR 0021 §5, sem duplicar no `audit_log`. A criação grava
-`activity_created`; a edição grava o evento novo `course_updated`, sem texto livre (a mudança de prazo continua sendo
+`activity_created`; a edição grava o evento novo `course_updated`, sem texto livre. O CHECK de evento de
+`activity_events` é recriado a partir da última versão (a mudança de prazo continua sendo
 `activity_due_changed`).
 
 ### 8. Dados
@@ -161,6 +178,6 @@ Depois, a #741 (avaliação curta, nota, medalha e presença no presencial) e a 
 
 - (+) O curso herda respostas, aprovação, encerramento, auditoria e dados pessoais da atividade, sem tabela de
   respostas nova.
-- (+) Ampliar o alcance do curso aberto não muda tabela nem dado.
+- (+) Ampliar o alcance do curso aberto não muda tabela nem dado, mas pede revisão de privacidade antes (§3).
 - (−) Ler um curso junta duas tabelas, e a leitura das atividades passa a ter casos por abertura.
 - (−) O link da aula online depende da hora do banco: quem abre a tela antes precisa recarregar perto do horário.
