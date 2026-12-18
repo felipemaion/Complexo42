@@ -6,7 +6,7 @@ import { readMyActivities, singleList } from "@/modules/activities";
 import { sessionHouseClient } from "@/modules/houses";
 import { coordinationOverview, dueAfterMission, myActions, readMyTasks, readMyTeams, readOpenWork } from "@/modules/team-work";
 import { readManagedTeams } from "@/modules/teams";
-import { HOME_PATH, TASKS_PATH, teamWorkPath } from "@/server/auth/routes";
+import { HOME_PATH, TASKS_PATH, teamWorkPath, TEMPLATES_PATH } from "@/server/auth/routes";
 import { requireUserClient } from "@/server/auth/session";
 import { cardClass, noticeClass, PageShell, textLinkClass } from "@/modules/ui";
 import { ActivityCard, ActivityOutcome } from "./activity-parts";
@@ -60,7 +60,13 @@ export default async function MyTasksPage({ searchParams }: Readonly<{ searchPar
         <>
           {coordinated.length > 0 && <TaskTabs path={TASKS_PATH} run={run} mine={list.length} coordinated={coordinated.length} />}
           {run ? (
-            workError || <RunTeams teams={coordinated} />
+            <>
+              {workError || <RunTeams teams={coordinated} />}
+              {/* Modelos de missão (ADR 0025): de quem coordena ou lidera, como esta aba. */}
+              <Link href={TEMPLATES_PATH} className={`${textLinkClass()} w-fit`} data-testid="templates-link">
+                {text.templates.link}
+              </Link>
+            </>
           ) : (
             <>
               {workError || (teams.length > 0 && <TaskForMe userId={user.id} missions={forMe} open={Boolean(query.abrir)} mine={list.map((entry) => entry.item.id).join()} />)}

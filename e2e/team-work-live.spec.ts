@@ -1361,3 +1361,113 @@ test("subitens (ADR 0025): a líder monta a lista, o responsável marca, o quadr
   await expect(lead.getByText("Subitem marcado como feito").first()).toBeVisible();
   await expect(lead.getByText("Subitem: WhatsApp")).toBeVisible();
 });
+
+const templateTask = (page: Page, title: string) => page.getByTestId("template-task").filter({ has: page.getByRole("heading", { name: title, exact: true }) });
+
+test("modelos de missão (ADR 0025): a gestão estadual monta e compartilha; a líder abaixo só lê; outro estado não vê; arquivar tira da lista", async ({ browser }) => {
+  test.setTimeout(240_000);
+  const root = await createPerson("mod.raiz");
+  await makeManager(root.id, "br");
+  const est = await createPerson("mod.est");
+  await makeManager(est.id, "br.sp");
+  const other = await createPerson("mod.mg");
+  await makeManager(other.id, "br.mg");
+  const ana = await createPerson("mod.ana", PARENT_PATH, "Ana Exemplo");
+  const teamId = (await (await rpcAs(root, "create_team", { p_parent: await unitId(PARENT_PATH), p_name: `Equipe dos modelos ${Date.now()}` })).json()) as string;
+  expect((await rpcAs(root, "add_team_members", { p_team: teamId, p_profiles: [ana.id] })).ok).toBe(true);
+  expect((await rpcAs(root, "set_team_lead", { p_team: teamId, p_profile: ana.id })).ok).toBe(true);
+  const title = `Mutirão do bairro ${Date.now()}`;
+
+  // A gestão estadual cria o modelo: nasce "Só eu" e abre no editor.
+  const manager = await session(browser, est);
+  await manager.goto("/tarefas/modelos");
+  await manager.getByTestId("new-template").locator("summary").click();
+  await manager.getByTestId("new-template").getByLabel("Título (3 a 120 letras)").fill(title);
+  await manager.getByRole("button", { name: "Criar modelo" }).click();
+  await expect(manager.getByRole("status")).toHaveText("Modelo criado. Agora acrescente as tarefas e escolha quem pode usar.");
+  await expect(manager.getByRole("heading", { level: 1 })).toHaveText(title);
+  await expect(manager.getByText("Quem pode usar: Só eu")).toBeVisible();
+
+  // Duas tarefas com "dia +N"; o formulário da primeira já vem aberto.
+  const newTask = manager.getByTestId("new-template-task");
+  await newTask.getByLabel("Título (3 a 120 letras)").fill("Escolher o local");
+  await newTask.getByLabel("Prazo no dia (opcional)").fill("7");
+  await newTask.getByRole("button", { name: "Acrescentar tarefa" }).click();
+  await expect(manager.getByRole("status")).toHaveText("Tarefa acrescentada ao modelo.");
+  await newTask.locator("summary").click();
+  await newTask.getByLabel("Título (3 a 120 letras)").fill("Divulgar nas redes");
+  await newTask.getByLabel("Começa no dia (opcional)").fill("8");
+  await newTask.getByLabel("Prazo no dia (opcional)").fill("14");
+  await newTask.getByRole("button", { name: "Acrescentar tarefa" }).click();
+  await expect(manager.getByRole("status")).toHaveText("Tarefa acrescentada ao modelo.");
+  await expect(templateTask(manager, "Escolher o local")).toContainText("Prazo no dia +7");
+  await expect(templateTask(manager, "Divulgar nas redes")).toContainText("Dia +8 a +14");
+
+  // "Depois de" e um subitem, em "Ajustar tarefa".
+  const adjust = () => templateTask(manager, "Divulgar nas redes").getByTestId("adjust-template-task");
+  // Depois do envio com JavaScript o painel continua aberto: só abre se estiver fechado.
+  const openAdjust = async () => {
+    if ((await adjust().getAttribute("open")) === null) await adjust().locator("summary").click();
+  };
+  await openAdjust();
+  await adjust().getByLabel("Passar a esperar").selectOption({ label: "Escolher o local" });
+  await adjust().getByRole("button", { name: "Ligar" }).click();
+  await expect(manager.getByRole("status")).toHaveText("Ligação feita: a tarefa passa a esperar a outra.");
+  await openAdjust();
+  await adjust().getByLabel("Novo subitem (1 a 120 letras)").fill("Cartaz");
+  await adjust().getByRole("button", { name: "Acrescentar subitem" }).click();
+  await expect(manager.getByRole("status")).toHaveText("Subitem acrescentado.");
+  await expect(templateTask(manager, "Divulgar nas redes")).toContainText("Depois de: Escolher o local");
+  await expect(templateTask(manager, "Divulgar nas redes")).toContainText("Cartaz");
+
+  // Compartilha com quem conduz as equipes do estado. Não há como oferecer à gestão nacional, acima.
+  await manager.getByTestId("template-data").locator("summary").click();
+  await expect(manager.getByLabel("Gestão nacional")).toHaveCount(0);
+  await expect(manager.getByLabel("Líderes de equipe")).toBeVisible();
+  await expectAccessible(manager, "quem pode usar, coordenação estadual");
+  await manager.getByLabel("Coordenações de equipe").check();
+  await manager.getByRole("button", { name: "Salvar modelo" }).click();
+  await expect(manager.getByRole("status")).toHaveText("Modelo salvo.");
+  await expect(manager.getByText("Quem pode usar: Coordenações de equipe")).toBeVisible();
+  await expectAccessible(manager, "editor do modelo");
+
+  // A líder de uma equipe abaixo chega pela aba "Que eu coordeno", vê em "Disponíveis para mim" e só lê.
+  const lead = await session(browser, ana);
+  await lead.goto("/tarefas?aba=coordeno");
+  await lead.getByTestId("templates-link").click();
+  const available = lead.getByRole("region", { name: "Disponíveis para mim" });
+  await expect(available.getByTestId("template").filter({ hasText: title })).toBeVisible();
+  await expectAccessible(lead, "lista de modelos");
+  await available.getByRole("link", { name: title }).click();
+  await expect(lead.getByRole("heading", { level: 1 })).toHaveText(title);
+  await expect(lead.getByText("Só quem criou o modelo pode mudá-lo", { exact: false })).toBeVisible();
+  await expect(lead.getByTestId("template-data")).toHaveCount(0);
+  await expect(lead.getByTestId("adjust-template-task")).toHaveCount(0);
+
+  // O cartão resume as esferas; a líder também cria, só para a própria equipe e só para quem a conduz (T5).
+  await lead.goto("/tarefas/modelos");
+  await lead.getByTestId("new-template").locator("summary").click();
+  await lead.getByTestId("new-template").getByLabel("Título (3 a 120 letras)").fill(`Da equipe ${Date.now()}`);
+  await lead.getByRole("button", { name: "Criar modelo" }).click();
+  await expect(lead.getByRole("status")).toHaveText("Modelo criado. Agora acrescente as tarefas e escolha quem pode usar.");
+  await lead.getByTestId("template-data").locator("summary").click();
+  await expect(lead.getByTestId("template-data").getByRole("checkbox")).toHaveCount(1);
+  await expect(lead.getByLabel("Coordenações de equipe")).toBeVisible();
+  await expectAccessible(lead, "quem pode usar, líder");
+
+  // A busca ignora acento e caixa.
+  await lead.goto(`/tarefas/modelos?busca=${encodeURIComponent("MUTIRAO DO BAIRRO")}`);
+  await expect(lead.getByTestId("template").filter({ hasText: title })).toBeVisible();
+
+  // A gestão de outro estado não vê.
+  const outside = await session(browser, other);
+  await outside.goto("/tarefas/modelos");
+  await expect(outside.getByTestId("template").filter({ hasText: title })).toHaveCount(0);
+
+  // Arquivar tira da lista de quem usa.
+  await manager.getByTestId("archive-template").locator("summary").click();
+  await manager.getByRole("button", { name: `Arquivar: ${title}` }).click();
+  await expect(manager.getByRole("status")).toHaveText("Modelo arquivado.");
+  await lead.goto("/tarefas/modelos");
+  await expect(lead.getByTestId("template").filter({ hasText: title })).toHaveCount(0);
+});

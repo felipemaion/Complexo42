@@ -1,6 +1,6 @@
 // Por que o banco recusou (#684). As exceções têm texto fixo nas migrações; a tela recebe só um código desta lista
 // fechada, nunca o texto do banco (R11).
-export const workErrors = ["invalid", "assignee", "openTasks", "missionClosed", "text", "due", "stale", "team", "proposalLimit", "cycle", "dependency", "waiting", "beforeStart", "itemText", "itemLimit", "forbidden", "failed"] as const;
+export const workErrors = ["invalid", "assignee", "openTasks", "missionClosed", "text", "due", "stale", "team", "proposalLimit", "cycle", "dependency", "waiting", "beforeStart", "itemText", "itemLimit", "templateDays", "templateLimit", "sphere", "forbidden", "failed"] as const;
 export type WorkError = (typeof workErrors)[number];
 
 export const refusalMessages: ReadonlyMap<string, WorkError> = new Map<string, WorkError>([
@@ -38,6 +38,13 @@ export const refusalMessages: ReadonlyMap<string, WorkError> = new Map<string, W
   ["o subitem precisa de 1 a 120 letras", "itemText"],
   ["no máximo 20 subitens por tarefa", "itemLimit"],
   ["a tarefa está fechada", "stale"],
+  // Modelos de missão (ADR 0025).
+  ["título ou descrição do modelo inválidos", "text"],
+  ["dias do modelo inválidos", "templateDays"],
+  ["no máximo 50 tarefas por modelo", "templateLimit"],
+  ["esfera fora do alcance da âncora", "sphere"],
+  ["o modelo está arquivado", "stale"],
+  ["as duas tarefas precisam ser do mesmo modelo", "dependency"],
 ]);
 
 /** "a tarefa espera: <títulos>" (P2): o começo é fixo; os títulos são da pessoa e não sobem. */

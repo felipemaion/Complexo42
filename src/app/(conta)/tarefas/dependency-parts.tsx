@@ -92,11 +92,11 @@ export function DependencyPanel({ task, tasks, controls, back }: Readonly<{ task
 }
 
 /** A caixa "Requer aprovação da entrega" do formulário de criar tarefa (P1), com a explicação ligada a ela. */
-export function RequiresApprovalField({ id }: Readonly<{ id: string }>) {
+export function RequiresApprovalField({ id, checked }: Readonly<{ id: string; checked?: boolean }>) {
   return (
     <div className="flex min-w-0 flex-col gap-1">
       <label className="flex min-w-0 items-start gap-2 text-base font-semibold">
-        <input type="checkbox" name="aprovacao" className="mt-1 size-5 shrink-0" aria-describedby={`${id}-hint`} />
+        <input type="checkbox" name="aprovacao" defaultChecked={checked} className="mt-1 size-5 shrink-0" aria-describedby={`${id}-hint`} />
         {text.requiresApprovalLabel}
       </label>
       <p id={`${id}-hint`} className="text-base text-ink-muted">

@@ -39,7 +39,7 @@ const forms = z.discriminatedUnion("acao", [
   onTask("cancel"),
 ]);
 
-export type WorkCall = { rpc: string; args: Record<string, string | boolean | null> };
+export type WorkCall = { rpc: string; args: Record<string, string | number | boolean | null | string[]> };
 export type WorkAction = z.infer<typeof forms>["acao"];
 
 export function parseWorkForm(data: FormData): WorkCall | null {
