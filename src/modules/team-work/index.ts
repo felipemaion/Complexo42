@@ -15,3 +15,4 @@ export { readMyTeams, readTeamWork, runWorkCall, type Mission, type Person, type
 export { addDays, agendaGroups, scheduleTasks, type AgendaGroup, type PlannedTask, type ProposedTask, type ScheduledTask } from "./domain/schedule";
 export { ganttLayout, type GanttArrow, type GanttBar, type GanttLayout, type GanttRow, type GanttScale } from "./domain/gantt-layout";
 export { dependencyControls, MAX_PREDECESSORS, type DependencyControls, type LinkableTask } from "./domain/dependencies";
+export { filterEntries, filterQuery, filterValues, missionSummary, parseMissionFilter, situationFilters, type MissionFilter, type MissionSummary, type PersonFilter, type SituationFilter } from "./domain/mission-view";

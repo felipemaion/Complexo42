@@ -2,7 +2,7 @@
 // celular. No desktop, as barras são links com o nome completo, para o leitor de tela e o teclado. Sem biblioteca, sem animação, sem JavaScript.
 import Link from "next/link";
 import { instance } from "@config/instance";
-import { agendaGroups, ganttLayout, type AgendaGroup, type GanttScale, type ScheduledTask, type TeamTask } from "@/modules/team-work";
+import { agendaGroups, ganttLayout, type AgendaGroup, type GanttScale, type MissionSummary, type ScheduledTask, type TeamTask } from "@/modules/team-work";
 import { missionBoardPath, missionSchedulePath, taskAnchor, teamWorkPath } from "@/server/auth/routes";
 import { DependencyMarks } from "./dependency-parts";
 import { dateBr, OverdueMark } from "./forms";
@@ -207,6 +207,27 @@ export function MissionAgenda({ entries, tasks, today, nameOf }: Readonly<{ entr
           </section>
         );
       })}
+    </div>
+  );
+}
+
+/** "N de M aprovadas" com a barra de progresso (decorativa: o número está no texto) e as contagens que pedem atenção. */
+export function MissionSummaryLine({ summary }: Readonly<{ summary: MissionSummary }>) {
+  const percent = summary.total === 0 ? 0 : Math.round((summary.approved / summary.total) * 100);
+  const alerts = [
+    summary.overdue > 0 && text.summaryOverdue.replace("{count}", String(summary.overdue)),
+    summary.waiting > 0 && text.summaryWaiting.replace("{count}", String(summary.waiting)),
+    summary.unassigned > 0 && text.summaryUnassigned.replace("{count}", String(summary.unassigned)),
+  ].filter(Boolean);
+  return (
+    <div className="flex min-w-0 flex-col gap-2" data-testid="mission-summary">
+      <p className="text-base font-semibold">
+        {text.summaryApproved.replace("{approved}", String(summary.approved)).replace("{total}", String(summary.total))}
+      </p>
+      <div aria-hidden="true" className="h-2 w-full max-w-md overflow-hidden rounded-control bg-soft">
+        <div className="h-full bg-success" style={{ width: `${percent}%` }} />
+      </div>
+      {alerts.length > 0 && <p className="text-base break-words">{alerts.join(" · ")}</p>}
     </div>
   );
 }

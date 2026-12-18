@@ -355,7 +355,7 @@ test("colegas: o membro vê os colegas e só o contato liberado para a equipe; m
 const column = (page: Page, status: string) => page.getByTestId(`column-${status}`);
 const card = (page: Page, status: string, title: string) => column(page, status).getByTestId("board-task").filter({ hasText: title });
 
-test("o quadro: cada um move só o que pode, pelo teclado; \"só as minhas\"; fora da equipe é 404", async ({ browser }) => {
+test("o quadro: cada um move só o que pode, pelo teclado; resumo, filtros e contagem; fora da equipe é 404", async ({ browser }) => {
   test.setTimeout(240_000);
   const root = await createPerson("quadro.raiz");
   await makeManager(root.id, "br");
@@ -385,11 +385,20 @@ test("o quadro: cada um move só o que pode, pelo teclado; \"só as minhas\"; fo
   await expect(card(member, "todo", "Montar as bancas")).toHaveCount(1);
   await expect(member.getByText("Tarefa cancelada")).toHaveCount(0);
   await expect(card(member, "todo", "Falar com a prefeitura").getByRole("button")).toHaveCount(0);
-  await member.getByRole("link", { name: "Só as minhas" }).click();
+  // Resumo e contagem por coluna (ADR 0024 §5); a cancelada não conta.
+  await expect(member.getByTestId("mission-summary")).toContainText("0 de 2 aprovadas");
+  await expect(member.getByRole("heading", { name: "A fazer (2)" })).toBeVisible();
+  // Sem filtro ligado, os filtros vêm recolhidos; com filtro, abertos.
+  await expect(member.getByTestId("filters")).not.toHaveAttribute("open", "");
+  await member.getByTestId("filters").locator("summary").click();
+  await member.getByLabel("Pessoa").selectOption({ label: "Só as minhas" });
+  await member.getByRole("button", { name: "Filtrar" }).click();
+  await expect(member.getByRole("heading", { name: "A fazer (1)" })).toBeVisible();
   await expect(member.getByText("Falar com a prefeitura")).toHaveCount(0);
   await card(member, "todo", "Montar as bancas").getByRole("button", { name: /^Iniciar/ }).press("Enter");
   await expect(card(member, "doing", "Montar as bancas")).toHaveCount(1);
-  await expect(member).toHaveURL(/minhas=1/);
+  // O filtro continua depois de mover.
+  await expect(member).toHaveURL(/pessoa=minhas/);
   await card(member, "doing", "Montar as bancas").getByRole("button", { name: /^Entregar/ }).press("Enter");
   await expect(card(member, "delivered", "Montar as bancas")).toHaveCount(1);
   await expect(card(member, "delivered", "Montar as bancas").getByRole("button")).toHaveCount(0);
@@ -408,7 +417,7 @@ test("o quadro: cada um move só o que pode, pelo teclado; \"só as minhas\"; fo
   await expect(card(lead, "approved", "Montar as bancas")).toHaveCount(1);
 
   // O filtro também passa no axe; a coordenação, sem ser membro, vê o quadro e conduz.
-  await member.goto(`${boardUrl}?minhas=1`);
+  await member.goto(`${boardUrl}?pessoa=minhas`);
   await expectAccessible(member, "quadro só com as minhas");
   const manager = await session(browser, root);
   await manager.goto(boardUrl);
@@ -420,6 +429,18 @@ test("o quadro: cada um move só o que pode, pelo teclado; \"só as minhas\"; fo
   await manager.reload();
   await card(manager, "delivered", "Pendurar a faixa").getByRole("button", { name: /^Aprovar/ }).click();
   await expect(card(manager, "approved", "Pendurar a faixa")).toHaveCount(1);
+
+  // Filtro sem resultado diz o que houve e oferece limpar; missão sem tarefas chama a primeira.
+  await lead.goto(`${boardUrl}?situacao=atrasadas`);
+  await expect(lead.getByTestId("filters")).toHaveAttribute("open", "");
+  await expect(lead.getByRole("status")).toHaveText("Nenhuma tarefa com esses filtros.");
+  await lead.getByRole("link", { name: "Limpar filtros" }).click();
+  await expect(lead).toHaveURL(new RegExp(`${boardUrl}$`));
+  const emptyMission = (await (await rpcAs(ana, "create_team_mission", { p_team: teamId, p_title: "Missão vazia", p_description: null, p_owner: ana.id, p_due: "2027-03-10" })).json()) as string;
+  await lead.goto(`/tarefas/equipes/${teamId}/missoes/${emptyMission}`);
+  await expect(lead.getByTestId("mission-empty")).toContainText("Esta missão ainda não tem tarefas.");
+  await lead.getByRole("link", { name: "Criar a primeira tarefa" }).click();
+  await expect(mission(lead, "Missão vazia").getByTestId("new-task")).toHaveAttribute("open", "");
 
   const outsider = await session(browser, fora);
   expect((await outsider.goto(boardUrl))?.status()).toBe(404);

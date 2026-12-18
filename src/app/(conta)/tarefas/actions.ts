@@ -4,7 +4,7 @@
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { sessionHouseClient } from "@/modules/houses";
-import { formToReopen, parseWorkForm, runWorkCall, type WorkError } from "@/modules/team-work";
+import { filterQuery, formToReopen, parseMissionFilter, parseWorkForm, runWorkCall, type WorkError } from "@/modules/team-work";
 import { isUuid } from "@/modules/teams";
 import { HOME_PATH, missionBoardPath, TASKS_PATH, teamWorkPath } from "@/server/auth/routes";
 import { requireUserClient } from "@/server/auth/session";
@@ -20,7 +20,10 @@ async function perform(formData: FormData): Promise<{ url: string; error?: WorkE
   const mission = formData.get("quadro");
   let path = TASKS_PATH;
   if (isUuid(team)) path = isUuid(mission) ? missionBoardPath(team.toLowerCase(), mission.toLowerCase()) : teamWorkPath(team.toLowerCase());
-  const filter = formData.get("minhas") === "1" ? "&minhas=1" : "";
+  // Os filtros do quadro voltam conferidos (ADR 0024 §5): só valores conhecidos vão para a URL. No formulário têm outro
+  // nome, porque `pessoa` já é o responsável em criar e reatribuir.
+  const kept = filterQuery(parseMissionFilter({ pessoa: formData.get("filtro_pessoa"), situacao: formData.get("filtro_situacao") }));
+  const filter = kept ? `&${kept}` : "";
   // Só a tela da equipe tem os formulários de criar: reabre o que o envio pede (#666) e leva a página até ele.
   const reopen = (outcome: { ok: boolean; id?: string }) => {
     const form = formToReopen(formData.get("acao"), formData.get("alvo"), outcome);
