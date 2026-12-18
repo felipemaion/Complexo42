@@ -23,7 +23,7 @@ async function expectAccessible(page: Page, where: string, scope?: string): Prom
   }
 }
 
-for (const path of ["/", "/entrar", "/conta-excluida", "/espera", "/auth/confirmar"]) {
+for (const path of ["/", "/entrar", "/privacidade", "/conta-excluida", "/espera", "/auth/confirmar"]) {
   test(`${path} passa no axe, sem rolagem horizontal`, async ({ page }) => {
     await page.goto(path);
     await expectAccessible(page, path);

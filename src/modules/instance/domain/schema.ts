@@ -90,6 +90,8 @@ export const instanceConfigSchema = z.strictObject({
     recoverButton: text,
     recoverySent: text,
     emailNeedsScript: text,
+    privacyLink: text,
+    privacyBack: text,
     emailSent: text,
     signupClosed: text,
     signedOut: text,
