@@ -129,6 +129,7 @@ select is(public.relocation_options(pg_temp.person('bia')), null, 'o coordenador
 select pg_temp.login('nat');
 select ok(exists (select 1 from jsonb_array_elements(public.relocation_options(pg_temp.person('bia'))->'targets') as e
                   where e->>'id' = pg_temp.unit('rc743')::text), 'a Nacional vê as regiões de outro estado');
+select pg_temp.login('spm');
 
 -- 4. O manager do estado remaneja a Ana, que está numa equipe da região A, para a região B.
 select lives_ok(pg_temp.relocate('ana', 'rb743'), 'o manager do estado remaneja entre regionais do estado');
