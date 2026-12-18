@@ -469,9 +469,12 @@ as $$
 $$;
 revoke execute on function app.drop_region_overrides(uuid) from public, anon, authenticated;
 
+-- `security definer`: o gatilho apaga exceções e grava no `audit_log`, que quem atualiza a unidade (a service_role ou
+-- uma função da coordenação) não pode tocar direto; as conferências também deixam de depender da RLS de quem chama.
 create or replace function app.tg_units_archive_with_coverage()
 returns trigger
 language plpgsql
+security definer
 set search_path = ''
 as $$
 begin
