@@ -38,6 +38,7 @@ a escrita passam por funções.
   - a realocação ao redesenhar a cobertura (`app.reallocate_state`, ADR 0020 §5) e a prévia dela: quem tem exceção não
     é movido nem aparece como movido;
   - a marca de equipe mista (ADR 0020 §7): o remanejado não torna mista a equipe da regional nova;
+  - a saída de equipe (`remove_team_member`): quem sai volta para a unidade da exceção, não para a da cobertura;
   - o mapa de membros (`member_map`): o remanejado conta na regional de destino. A regional antiga não o vê no
     mapa, e a nova o vê sem a localização, porque o endereço dele fica fora da área dela.
 - A exceção vale até uma autoridade desfazer. Ela não expira e não cai quando a pessoa muda de cidade.
@@ -65,10 +66,12 @@ Um pedido feito pelo coordenador regional, para a autoridade aprovar depois, fic
 
 ### 3. O que acontece com a pessoa
 
-- **Equipe:** a pessoa sai da equipe atual, porque a equipe é da regional antiga. O vínculo atual, de equipe ou de
-  território, fecha com `left_reason = 'moved'` e `ended_by` = quem remanejou, e abre um vínculo na unidade nova. Um
-  pedido de troca de equipe pendente fecha pelo gatilho que já existe.
-- **Tarefas abertas na equipe antiga:** seguem a saída de equipe que já existe (`app.release_team_work`, ADR 0019 §5). O
+- **Equipe:** a pessoa só sai da equipe atual se a equipe não a aceitar mais (`app.team_accepts` com a exceção nova).
+  A equipe regional da regional antiga não a aceita, e ela sai. Uma equipe estadual que continua a aceitando, ou a
+  nacional, fica, e o remanejamento muda só a área dela. Quando sai, o vínculo atual, de equipe ou de território, fecha
+  com `left_reason = 'moved'` e `ended_by` = quem remanejou, e abre um vínculo na unidade nova. Um pedido de troca de
+  equipe pendente fecha pelo gatilho que já existe.
+- **Tarefas abertas na equipe que ela deixa:** seguem a saída de equipe que já existe (`app.release_team_work`, ADR 0019 §5). O
   fechamento do vínculo desatribui a pessoa das tarefas e das subtarefas em aberto, com o evento de sempre.
 - **Casa e série:** não mudam, porque a casa é a mesma (a série recomeça só na troca de casa, #605).
 - **Visibilidade:** quem coordena a regional nova, e o líder da casa nela, passam a ver a pessoa, e quem coordena a
@@ -77,9 +80,11 @@ Um pedido feito pelo coordenador regional, para a autoridade aprovar depois, fic
 
 ### 4. Região arquivada
 
-Arquivar uma região, ou esvaziar a cobertura dela (`tg_units_archive_with_coverage`), apaga as exceções que apontam
-para ela. As pessoas voltam à unidade da própria cobertura pelo mesmo caminho da realocação, e cada uma ganha um
-`member_relocated` com o ator do arquivamento.
+Arquivar uma região (`tg_units_archive_with_coverage`) apaga as exceções que apontam para ela, e cada pessoa ganha um
+`member_relocated` da região arquivada para a unidade da própria cobertura, com o ator do arquivamento. O arquivamento
+já exige a região sem vínculo aberto e sem equipe ativa: quem tem a exceção está numa equipe estadual ou nacional e
+continua nela, e a área volta a ser a da cobertura. Esvaziar a cobertura não apaga a exceção, porque a região continua
+ativa.
 
 ### 5. Registro, aviso e exportação
 
@@ -111,7 +116,8 @@ vê todas, agrupadas por estado. Depois vem a confirmação.
 
 1. Este ADR e o critério da issue.
 2. Banco e servidor: a exceção e `app.home_unit` em tudo o que decide pela cobertura (o gatilho, `team_accepts`,
-   `coverage_region_of`, `reallocate_state` e a prévia, a equipe mista e o mapa); `relocate_person` com as barreiras;
+   `coverage_region_of`, `reallocate_state` e a prévia, a equipe mista, o mapa e `remove_team_member`);
+   `relocate_person` com as barreiras;
    o arquivamento; a auditoria; a exportação; o MODELO_DADOS; pgTAP e a matriz de permissões.
 3. A tela em `/coordenacao/pessoas`, o cartão de aviso e o E2E.
 

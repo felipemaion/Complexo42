@@ -21,6 +21,7 @@ insert into declared values
   ('activity_courses', '', ''),
   ('activity_link_checks', '', ''),
   ('activity_response_links', '', ''),
+  ('profile_region_overrides', '', ''),
   ('activity_events', '', 'S'),
   ('activity_responses', '', 'S'),
   ('access_allowlist', '', ''),
