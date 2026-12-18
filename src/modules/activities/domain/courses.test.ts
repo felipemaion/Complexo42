@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { courseCanMark, courseLinkOk, courseLinkState, courseWhen, parseCourseForm, splitCourses, type Course } from "./courses";
+import { courseCanMark, courseLinkOk, coursesToDo, courseLinkState, courseWhen, parseCourseForm, splitCourses, type Course } from "./courses";
 
 const hosts = { video: ["youtube.com", "www.youtube.com", "m.youtube.com", "youtu.be"], online: ["meet.google.com"] } as const;
 const options = { audiences: ["house", "unit"] as const, hosts };
@@ -123,5 +123,19 @@ describe("courseCanMark", () => {
     const later = course({ format: "online", url: null, startsAt: "2027-01-11T22:00:00Z", endsAt: "2027-01-12T00:00:00Z" });
     expect(courseCanMark(later, now)).toBe(false);
     expect(courseCanMark({ ...later, startsAt: "2027-01-10T22:30:00Z" }, now)).toBe(true);
+  });
+});
+
+describe("coursesToDo", () => {
+  it("conta só os obrigatórios abertos que a pessoa ainda não entregou", () => {
+    expect(
+      coursesToDo([
+        course({ id: "a" }),
+        course({ id: "b", response: "doing" }),
+        course({ id: "c", response: "delivered" }),
+        course({ id: "d", required: false }),
+        course({ id: "e", status: "closed" }),
+      ]),
+    ).toBe(2);
   });
 });
