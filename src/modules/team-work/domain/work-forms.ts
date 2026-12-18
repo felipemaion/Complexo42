@@ -26,6 +26,8 @@ const forms = z.discriminatedUnion("acao", [
   z.object({ acao: z.literal("link"), alvo: id, anterior: id }),
   z.object({ acao: z.literal("unlink"), alvo: id, anterior: id }),
   z.object({ acao: z.literal("approval"), alvo: id, valor: z.enum(["1", "0"]) }),
+  // "Começa em" (P3, ADR 0024 §2): vazio limpa, e a tela volta a calcular o início.
+  z.object({ acao: z.literal("inicio"), alvo: id, inicio: z.union([due, z.literal("").transform(() => null)]) }),
   onTask("start"),
   onTask("deliver"),
   onTask("approve"),
@@ -58,6 +60,8 @@ export function parseWorkForm(data: FormData): WorkCall | null {
       return { rpc: "add_team_task_dependency", args: { p_task: f.alvo, p_depends_on: f.anterior } };
     case "unlink":
       return { rpc: "remove_team_task_dependency", args: { p_task: f.alvo, p_depends_on: f.anterior } };
+    case "inicio":
+      return { rpc: "set_team_task_start", args: { p_task: f.alvo, p_start: f.inicio } };
     case "approval":
       return { rpc: "set_team_task_requires_approval", args: { p_task: f.alvo, p_requires: f.valor === "1" } };
     case "propose":

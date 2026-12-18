@@ -127,6 +127,19 @@ function TaskCard({ task, mission, team, me, entry }: Readonly<{ task: TeamTask;
                 {text.changeDue}
               </button>
             </form>
+            {/* "Começa em" (P3, ADR 0024 §2): vazio, o cronograma calcula; o banco recusa início depois do prazo. */}
+            <form action={workAction} className="flex flex-col gap-3">
+              <Hidden action="inicio" target={task.id} back={team.id} />
+              <Field label={text.startLabel}>
+                <input type="date" name="inicio" defaultValue={task.startsOn ?? ""} max={task.dueOn} aria-describedby={`inicio-${task.id}`} className={inputClass} />
+              </Field>
+              <p id={`inicio-${task.id}`} className="text-base text-ink-muted">
+                {text.startHint}
+              </p>
+              <button type="submit" className={buttonClass("secondary", "md")} aria-label={`${text.saveStart}: ${task.title}`}>
+                {text.saveStart}
+              </button>
+            </form>
             <ActionButton action="cancel" target={task.id} back={team.id} label={text.cancelTask} about={task.title} />
           </div>
         </details>

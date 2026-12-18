@@ -9,24 +9,21 @@ import {
   dueAfterMission,
   filterEntries,
   filterQuery,
-  filterValues,
   missionSummary,
   parseMissionFilter,
   readTeamWork,
   scheduleTasks,
-  situationFilters,
   todayBr,
   type BoardMove,
-  type MissionFilter,
-  type TeamWork,
 } from "@/modules/team-work";
 import { readManagedTeams } from "@/modules/teams";
 import { missionBoardPath, teamTimelinePath, teamWorkPath } from "@/server/auth/routes";
 import { requireUserClient } from "@/server/auth/session";
 import { decryptField } from "@/server/crypto";
-import { buttonClass, cardClass, fieldClass, noticeClass, PageShell, textLinkClass } from "@/modules/ui";
+import { buttonClass, cardClass, noticeClass, PageShell, textLinkClass } from "@/modules/ui";
 import { DependencyMarks } from "../../../../dependency-parts";
-import { ActionButton, dateBr, Field, Outcome, OverdueMark } from "../../../../forms";
+import { ActionButton, dateBr, Outcome, OverdueMark } from "../../../../forms";
+import { MissionFilters } from "../../../../mission-filters";
 import { MissionSummaryLine, MissionTabs } from "../../../../schedule-parts";
 
 export const metadata: Metadata = { title: instance.teamWork.boardTitle };
@@ -38,55 +35,6 @@ type Props = Readonly<{
   params: Promise<{ id: string; missao: string }>;
   searchParams: Promise<{ erro?: string; ok?: string; pessoa?: string; situacao?: string; minhas?: string }>;
 }>;
-
-/** Filtros por GET (sem JavaScript): pessoa e situação. "Limpar filtros" só aparece com filtro ligado. */
-function Filters({ path, filter, team, me }: Readonly<{ path: string; filter: MissionFilter; team: TeamWork; me: string }>) {
-  const others = team.people.filter((p) => p.isMember && p.id !== me);
-  const values = filterValues(filter);
-  const filtered = filterQuery(filter) !== "";
-  // Recolhido sem filtro ligado, para o quadro subir no celular (como a busca de pessoas, #714).
-  return (
-    <details open={filtered} className="group min-w-0 rounded-control border border-line px-3" data-testid="filters">
-      <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 text-lg font-semibold [&::-webkit-details-marker]:hidden">
-        <span aria-hidden="true" className="transition-transform group-open:rotate-90 motion-reduce:transition-none">
-          ▸
-        </span>
-        {text.filterLegend}
-      </summary>
-        <form method="get" action={path} className="flex min-w-0 flex-col gap-3 pb-3 sm:flex-row sm:flex-wrap sm:items-end" aria-label={text.filterLegend}>
-          <Field label={text.filterPerson}>
-            <select name="pessoa" defaultValue={values.pessoa} className={fieldClass()}>
-              <option value="todas">{text.personAll}</option>
-              <option value="minhas">{text.onlyMine}</option>
-              <option value="ninguem">{text.personNone}</option>
-              {others.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.name ?? text.unnamed}
-                </option>
-              ))}
-            </select>
-          </Field>
-          <Field label={text.filterSituation}>
-            <select name="situacao" defaultValue={values.situacao} className={fieldClass()}>
-              {situationFilters.map((s) => (
-                <option key={s} value={filterValues({ person: "all", situation: s }).situacao}>
-                  {text.situations[s]}
-                </option>
-              ))}
-            </select>
-          </Field>
-          <button type="submit" className={buttonClass("secondary", "md")}>
-            {text.applyFilters}
-          </button>
-          {filtered && (
-            <Link href={path} className={`${textLinkClass()} self-start sm:self-center`}>
-              {text.clearFilters}
-            </Link>
-          )}
-        </form>
-    </details>
-  );
-}
 
 // O quadro de uma missão (#432, ADR 0019 §3; ADR 0024 §5): as colunas são o `status`, com resumo, filtros e contagem.
 // Move por botão (teclado e toque); cada função do banco confere quem chama (R15). Sem contagem por pessoa. Quem não é
@@ -129,7 +77,7 @@ export default async function MissionBoardPage({ params, searchParams }: Props) 
       ) : (
         <>
           <MissionSummaryLine summary={missionSummary(entries)} />
-          <Filters path={path} filter={filter} team={team} me={user.id} />
+          <MissionFilters path={path} filter={filter} team={team} me={user.id} />
           {shown.length === 0 && (
             <p className={noticeClass("info")} role="status">
               {text.filterEmpty}

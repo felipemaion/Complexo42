@@ -21,6 +21,7 @@ describe("refusalFor (#684): o motivo da recusa vira um código fechado", () => 
     ["só tarefa em A fazer ganha anterior", "dependency"],
     ["a marca só muda antes da entrega", "stale"],
     ["o prazo não pode vir antes do início", "beforeStart"],
+    ["o início não passa do prazo", "beforeStart"],
   ])("22023 %s → %s", (message, reason) => expect(refusalFor("22023", message)).toBe(reason));
 
   it("sem permissão, motivo desconhecido e falha qualquer", () => {

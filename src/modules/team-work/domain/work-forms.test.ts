@@ -36,6 +36,11 @@ describe("parseWorkForm", () => {
     expect(parseWorkForm(form({ acao: "approval", alvo: id, valor: "0" }))?.args).toMatchObject({ p_requires: false });
     expect(parseWorkForm(form({ acao: "link", alvo: id, anterior: "x" }))).toBeNull();
   });
+  it("\"Começa em\" (P3): data ou vazio, que limpa o início", () => {
+    expect(parseWorkForm(form({ acao: "inicio", alvo: id, inicio: "2026-12-20" }))).toEqual({ rpc: "set_team_task_start", args: { p_task: id, p_start: "2026-12-20" } });
+    expect(parseWorkForm(form({ acao: "inicio", alvo: id, inicio: "" }))).toEqual({ rpc: "set_team_task_start", args: { p_task: id, p_start: null } });
+    expect(parseWorkForm(form({ acao: "inicio", alvo: id, inicio: "20/12/2026" }))).toBeNull();
+  });
   it("recusa id, data, título e ação inválidos", () => {
     expect(parseWorkForm(form({ acao: "start", alvo: "x" }))).toBeNull();
     expect(parseWorkForm(form({ acao: "due", alvo: id, prazo: "10/12/2026" }))).toBeNull();

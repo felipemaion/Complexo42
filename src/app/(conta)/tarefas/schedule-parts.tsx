@@ -3,17 +3,18 @@
 import Link from "next/link";
 import { instance } from "@config/instance";
 import { agendaGroups, ganttLayout, type AgendaGroup, type GanttScale, type MissionSummary, type ScheduledTask, type TeamTask } from "@/modules/team-work";
-import { missionBoardPath, missionSchedulePath, taskAnchor, teamWorkPath } from "@/server/auth/routes";
+import { missionBoardPath, missionListPath, missionSchedulePath, taskAnchor, teamWorkPath } from "@/server/auth/routes";
 import { DependencyMarks } from "./dependency-parts";
 import { dateBr, OverdueMark } from "./forms";
 
 const text = instance.teamWork;
 type Entry = ScheduledTask<TeamTask>;
 
-/** Quadro | Cronograma: links comuns, com a aba atual marcada para o leitor de tela. */
-export function MissionTabs({ teamId, missionId, current }: Readonly<{ teamId: string; missionId: string; current: "board" | "schedule" }>) {
+/** Quadro | Lista | Cronograma: links comuns, com a aba atual marcada para o leitor de tela. */
+export function MissionTabs({ teamId, missionId, current }: Readonly<{ teamId: string; missionId: string; current: "board" | "list" | "schedule" }>) {
   const tabs = [
     { key: "board", href: missionBoardPath(teamId, missionId), label: text.viewBoard },
+    { key: "list", href: missionListPath(teamId, missionId), label: text.viewList },
     { key: "schedule", href: missionSchedulePath(teamId, missionId), label: text.viewSchedule },
   ] as const;
   return (
@@ -32,10 +33,10 @@ export function MissionTabs({ teamId, missionId, current }: Readonly<{ teamId: s
   );
 }
 
-const titlesOf = (ids: readonly string[], tasks: readonly TeamTask[]) => ids.map((id) => tasks.find((t) => t.id === id)?.title ?? "").filter(Boolean).join(", ");
+export const titlesOf = (ids: readonly string[], tasks: readonly TeamTask[]) => ids.map((id) => tasks.find((t) => t.id === id)?.title ?? "").filter(Boolean).join(", ");
 
 /** As palavras que a cor não diz sozinha: situação, atrasada, esperando e em risco. */
-function statusWords(entry: Entry): string {
+export function statusWords(entry: Entry): string {
   return [text.status[entry.task.status as keyof typeof text.status], entry.isOverdue && text.overdue, entry.waitingOn.length > 0 && text.waitingShort, entry.isAtRisk && text.atRisk]
     .filter(Boolean)
     .join(" · ");
@@ -157,7 +158,7 @@ function groupTitle(group: AgendaGroup<TeamTask>): string {
   return (group.isCurrent ? text.agendaThisWeek : text.agendaWeek).replace("{from}", dateBr(group.from)).replace("{to}", dateBr(group.to));
 }
 
-function AgendaCard({ entry, tasks, nameOf }: Readonly<{ entry: Entry; tasks: readonly TeamTask[]; nameOf: (id: string | null) => string }>) {
+export function AgendaCard({ entry, tasks, nameOf }: Readonly<{ entry: Entry; tasks: readonly TeamTask[]; nameOf: (id: string | null) => string }>) {
   const { task } = entry;
   const unlocks = titlesOf(entry.unlocks, tasks);
   return (
