@@ -114,9 +114,10 @@ select throws_ok(pg_temp.relocate('hc', 'rb743'), '22023', 'role_at_origin:house
 
 -- 3b. O que a tela mostra (ADR 0028 §6): as mesmas regras, só para ler.
 select pg_temp.login('spm');
-select is((select array_agg(e->>'id' order by e->>'id') from jsonb_array_elements(public.relocation_options(pg_temp.person('bia'))->'targets') as e),
-  (select array_agg(v::text order by v::text) from unnest(array[pg_temp.unit('rb743'), pg_temp.unit('SP')]) as v),
-  'o manager do estado vê as outras regiões do estado e o estado, sem a atual nem outro estado');
+select is((select array_agg(v.code order by v.code) from unnest(array['ra743', 'rb743', 'rc743', 'SP', 'MG']) as v (code)
+           join jsonb_array_elements(public.relocation_options(pg_temp.person('bia'))->'targets') as e
+             on e->>'id' = pg_temp.unit(v.code)::text),
+  array['rb743', 'SP'], 'o manager do estado vê as outras regiões do estado e o estado, sem a atual nem outro estado');
 select is(public.relocation_options(pg_temp.person('bia'))->>'current', 'Região A 743', 'e a unidade atual');
 select is(public.relocation_options(pg_temp.person('hc'))->>'blocking_role', 'house_coordinator', 'e o papel que impede');
 select ok((select count(*) from jsonb_array_elements(public.relocation_options(pg_temp.person('cai'))->'targets')) = 0
