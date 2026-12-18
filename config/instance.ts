@@ -707,7 +707,7 @@ export const instance = parseInstanceConfig({
     viewProfile: "Ver perfil",
     sendFromProfile: "Enviar mensagem",
     searchLabel: "Para quem?",
-    searchHint: "Digite pelo menos 4 letras do nome.",
+    searchHint: "Digite pelo menos 4 letras do nome; nome e sobrenome ajudam.",
     searchButton: "Buscar",
     searching: "Buscando…",
     searchShort: "Digite pelo menos 4 letras.",
