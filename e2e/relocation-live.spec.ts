@@ -133,6 +133,9 @@ async function shot(page: Page, name: string): Promise<void> {
   await page.setViewportSize({ width: 390, height: 900 });
 }
 
+/** O dia (AAAA-MM-DD) daqui a `offset` dias. */
+const isoDay = (offset: number): string => new Date(Date.now() + offset * 86_400_000).toISOString().split("T")[0] ?? "";
+
 test("o coordenador do estado remaneja uma pessoa para outra região e ela vê o aviso na página inicial", async ({ browser }) => {
   const from = await ownRegion("Origem");
   const to = await ownRegion("Destino");
@@ -162,14 +165,14 @@ test("o coordenador do estado remaneja uma pessoa para outra região e ela vê o
   const missionRes = await admin("/rest/v1/team_missions", {
     method: "POST",
     headers: { Prefer: "return=representation" },
-    body: JSON.stringify({ unit_id: team!.id, title: `Missão ${stamp}`, due_on: new Date(Date.now() + 30 * 86_400_000).toISOString().slice(0, 10) }),
+    body: JSON.stringify({ unit_id: team!.id, title: `Missão ${stamp}`, due_on: isoDay(30) }),
   });
   expect(missionRes.status).toBe(201);
   const [mission] = (await missionRes.json()) as { id: string }[];
   const taskRes = await admin("/rest/v1/team_tasks", {
     method: "POST",
     headers: { Prefer: "return=representation" },
-    body: JSON.stringify({ mission_id: mission!.id, unit_id: team!.id, title: `Tarefa ${stamp}`, assignee_id: person.id, due_on: new Date(Date.now() + 10 * 86_400_000).toISOString().slice(0, 10), status: "doing" }),
+    body: JSON.stringify({ mission_id: mission!.id, unit_id: team!.id, title: `Tarefa ${stamp}`, assignee_id: person.id, due_on: isoDay(10), status: "doing" }),
   });
   expect(taskRes.status).toBe(201);
   const [task] = (await taskRes.json()) as { id: string }[];
