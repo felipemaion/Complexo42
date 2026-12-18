@@ -3,7 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { instance } from "@config/instance";
 import { sessionHouseClient } from "@/modules/houses";
-import { readRelocationOptions, RELOCATION_FIELDS, relocationPath, relocationRoles, type RelocateError, type RelocationGroup, type RelocationRole } from "@/modules/regions";
+import { readRelocationOptions, readRelocationPreview, RELOCATION_FIELDS, relocationPath, relocationRoles, type RelocateError, type RelocationGroup, type RelocationRole } from "@/modules/regions";
 import { requireUserClient } from "@/server/auth/session";
 import { decryptField } from "@/server/crypto";
 import { buttonClass, cardClass, fieldClass, noticeClass, PageShell, SubmitButton, textLinkClass } from "@/modules/ui";
@@ -44,6 +44,9 @@ export default async function RelocatePage({
   const targets = options?.groups.flatMap((group) => group.targets) ?? [];
   const chosen = targets.find((target) => target.id === query[RELOCATION_FIELDS.to]) ?? null;
   const blockingRole = options?.blockingRole ?? null;
+  // A prévia só na confirmação: a equipe que a pessoa deixa (ou mantém) e as tarefas que ficam sem responsável.
+  const preview = chosen && !blockingRole && !done ? await readRelocationPreview(client, id, chosen.id) : null;
+  const tasksLine = preview?.leavesTeam && preview.openTasks > 0 ? (preview.openTasks === 1 ? text.tasksOne : fill(text.tasksMany, { count: String(preview.openTasks) })) : null;
 
   return (
     <PageShell width="form">
@@ -83,6 +86,12 @@ export default async function RelocatePage({
             <form action={relocateAction} className={cardClass()} data-testid="relocation-confirm">
               <h2 className="text-2xl font-bold">{text.confirmTitle}</h2>
               <p className="text-lg">{fill(text.confirm, { name, from: options.current, to: chosen.name })}</p>
+              {preview?.team && (
+                <ul className="flex list-disc flex-col gap-1 pl-6 text-lg" data-testid="relocation-team">
+                  <li>{fill(preview.leavesTeam ? text.leavesTeam : text.staysTeam, { team: preview.team })}</li>
+                  {tasksLine && <li>{tasksLine}</li>}
+                </ul>
+              )}
               <p className="text-base text-ink-muted">{text.confirmHint}</p>
               <input type="hidden" name={RELOCATION_FIELDS.person} value={id} />
               <input type="hidden" name={RELOCATION_FIELDS.to} value={chosen.id} />
@@ -100,7 +109,9 @@ export default async function RelocatePage({
               <label className="flex flex-col gap-1 text-lg font-semibold">
                 {text.targetLabel}
                 <select name={RELOCATION_FIELDS.to} required defaultValue="" className={fieldClass()}>
-                  <option value="" disabled />
+                  <option value="" disabled>
+                    {text.targetPlaceholder}
+                  </option>
                   {options.groups.map((group) => (
                     <optgroup key={group.state} label={groupLabel(group)}>
                       {group.targets.map((target) => (

@@ -18,6 +18,7 @@ const optionsRow = z.object({
   targets: z.array(targetRow),
 });
 const ids = z.array(z.string());
+const previewRow = z.object({ team: z.string().nullable(), leaves_team: z.boolean(), open_tasks: z.number().int().nonnegative() });
 const myRows = z.array(z.object({ unit_name: z.string(), relocated_at: z.string() }));
 
 const codeOf = (error: unknown) => {
@@ -45,6 +46,20 @@ export async function readRelocationOptions(
   const role = row.blocking_role;
   const blockingRole = role !== null && (relocationRoles as readonly string[]).includes(role) ? (role as RelocationRole) : null;
   return { ok: true, options: { name, current: row.current, blockingRole, groups: groupTargets(row.targets) } };
+}
+
+export type RelocationPreview = { team: string | null; leavesTeam: boolean; openTasks: number };
+
+/** Para a confirmação: a equipe atual, se a pessoa sai dela e quantas tarefas abertas ficam sem responsável. Nulo: sem prévia. */
+export async function readRelocationPreview(client: RegionsClient, person: string, to: string): Promise<RelocationPreview | null> {
+  if (!uuid.safeParse(person).success || !uuid.safeParse(to).success) return null;
+  const { data, error } = await client.rpc("relocation_preview", { p_person: person, p_to: to });
+  if (error) {
+    log.warn("relocation_preview_failed", { reason: codeOf(error) });
+    return null;
+  }
+  const parsed = previewRow.safeParse(data);
+  return parsed.success ? { team: parsed.data.team, leavesTeam: parsed.data.leaves_team, openTasks: parsed.data.open_tasks } : null;
 }
 
 export async function relocatePerson(client: RegionsClient, person: string, to: string): Promise<RelocateResult> {

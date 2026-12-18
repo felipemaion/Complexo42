@@ -442,8 +442,8 @@ export const instanceConfigSchema = z.strictObject({
   personHistory: z.strictObject({ title: text, intro: text, linkLabel: text, otherTeam: text, current: text, period: text, reasonLabel: text, spokespersonsLabel: text, noSpokesperson: text, unnamed: text, empty: text, failed: text, reasons: z.strictObject({ moved: text, removed: text, unknown: text }) }),
   /** Remanejamento (#743, ADR 0028). `{name}`, `{from}`, `{to}`, `{role}`, `{unit}` e `{date}` são trocados na tela. */
   relocation: z.strictObject({
-    linkLabel: text, title: text, intro: text, personLabel: text, currentLabel: text, targetLabel: text, stateSuffix: text,
-    continueButton: text, confirmTitle: text, confirm: text, confirmHint: text, confirmButton: text, otherTarget: text,
+    linkLabel: text, title: text, intro: text, personLabel: text, currentLabel: text, targetLabel: text, targetPlaceholder: text, stateSuffix: text,
+    continueButton: text, confirmTitle: text, confirm: text, leavesTeam: text, staysTeam: text, tasksOne: text, tasksMany: text, confirmHint: text, confirmButton: text, otherTarget: text,
     blocked: text, rolesLink: text, done: text, doneShort: text, unnamed: text, backToSearch: text,
     errors: z.strictObject({ forbidden: text, invalid: text, role: text, failed: text }),
     roles: z.strictObject({ monitor: text, manager: text, spokesperson: text, tech_admin: text, house_coordinator: text }),

@@ -646,7 +646,10 @@ política e sem acesso direto: só `public.relocate_person` grava e só as funç
 - **Tela** (`/coordenacao/pessoas/[id]/remanejar`, `20261218600000`): `public.relocation_options(pessoa)` devolve, só a
   quem pode remanejá-la (senão nulo, e a página dá 404), o nome cifrado, a unidade atual, o papel que impede e os
   destinos (as regiões e os estados onde quem chama tem escopo de `manager` no mesmo estado, ou todos para a Nacional).
-  `public.relocatable_people(ids)` diz em quais pessoas do resultado da busca aparece o link "Remanejar" (até 100).
+  `public.relocatable_people(ids)` diz em quais pessoas do resultado da busca aparece o link "Remanejar" (até 100;
+  os destinos de quem chama são montados uma vez). `public.relocation_preview(pessoa, destino)` dá à confirmação a
+  equipe atual, se a pessoa sai dela (`app.team_accepts_as`, a regra de `team_accepts` com a exceção que seria
+  gravada) e quantas tarefas abertas (`todo`, `doing`) ficam sem responsável.
   As duas só leem; `relocate_person` confere tudo de novo.
 
 ### `houses` e `house_members` (ADR 0008 §2, ADR 0011)

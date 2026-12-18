@@ -66,4 +66,4 @@ export {
   type RelocationGroup,
   type RelocationRole,
 } from "./domain/relocation";
-export { readMyRelocation, readRelocatable, readRelocationOptions, relocatePerson, type RelocationOptions } from "./server/relocation";
+export { readMyRelocation, readRelocatable, readRelocationOptions, readRelocationPreview, relocatePerson, type RelocationOptions, type RelocationPreview } from "./server/relocation";

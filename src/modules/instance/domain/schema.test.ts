@@ -225,8 +225,8 @@ const valid = {
   },
   memberMap: { menuLink: "x", title: "x", intro: "x", rmspTitle: "x", spTitle: "x", legendTitle: "x", fewNote: "x", listSummary: "x", placeColumn: "x", bandColumn: "x", noBand: "x", source: "x", notCovered: "t", failed: "x" },
   relocation: {
-    linkLabel: "x", title: "x", intro: "x", personLabel: "x", currentLabel: "x", targetLabel: "x", stateSuffix: "x",
-    continueButton: "x", confirmTitle: "x", confirm: "x", confirmHint: "x", confirmButton: "x", otherTarget: "x",
+    linkLabel: "x", title: "x", intro: "x", personLabel: "x", currentLabel: "x", targetLabel: "x", targetPlaceholder: "x", stateSuffix: "x",
+    continueButton: "x", confirmTitle: "x", confirm: "x", leavesTeam: "x", staysTeam: "x", tasksOne: "x", tasksMany: "x", confirmHint: "x", confirmButton: "x", otherTarget: "x",
     blocked: "x", rolesLink: "x", done: "x", doneShort: "x", unnamed: "x", backToSearch: "x",
     errors: { forbidden: "x", invalid: "x", role: "x", failed: "x" },
     roles: { monitor: "x", manager: "x", spokesperson: "x", tech_admin: "x", house_coordinator: "x" },
