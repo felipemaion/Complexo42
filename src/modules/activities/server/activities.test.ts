@@ -26,14 +26,14 @@ describe("readMyActivities", () => {
 describe("readHouseCourses (#740)", () => {
   it("traduz a linha do banco, com o link que já veio na janela", async () => {
     const row = {
-      id: "a", unit_id: "u", unit_name: "reg", house_key: "atenas", title: "Gestão de crise", description: null, due_on: "2027-01-20",
+      id: "a", unit_id: "u", unit_name: "reg", house_key: "casa-a", title: "Gestão de crise", description: null, due_on: "2027-01-20",
       status: "open", format: "online", audience: "unit", url: null, place: null, starts_at: "2027-01-10T22:00:00+00:00",
       ends_at: "2027-01-11T00:00:00+00:00", required: false, response_status: "delivered", can_edit: false,
     };
     const { client, call } = rpc({ data: [row] });
     await expect(readHouseCourses(client)).resolves.toEqual([
       {
-        id: "a", unitId: "u", unitName: "reg", house: "atenas", title: "Gestão de crise", description: null, dueOn: "2027-01-20", status: "open",
+        id: "a", unitId: "u", unitName: "reg", house: "casa-a", title: "Gestão de crise", description: null, dueOn: "2027-01-20", status: "open",
         format: "online", audience: "unit", url: null, place: null, startsAt: "2027-01-10T22:00:00+00:00", endsAt: "2027-01-11T00:00:00+00:00",
         required: false, response: "delivered", canEdit: false,
       },

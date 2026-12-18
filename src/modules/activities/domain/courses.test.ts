@@ -13,7 +13,7 @@ function form(fields: Record<string, string>): FormData {
 }
 
 const course = (over: Partial<Course> = {}): Course => ({
-  id: COURSE, unitId: UNIT, unitName: "reg", house: "atenas", title: "Gestão de crise", description: null, dueOn: "2027-01-20",
+  id: COURSE, unitId: UNIT, unitName: "reg", house: "casa-a", title: "Gestão de crise", description: null, dueOn: "2027-01-20",
   status: "open", format: "video", audience: "house", url: "https://youtu.be/abc", place: null, startsAt: null, endsAt: null,
   required: true, response: null, canEdit: false, ...over,
 });
@@ -38,14 +38,14 @@ describe("courseLinkOk: a mesma regra do banco", () => {
 });
 
 describe("parseCourseForm", () => {
-  const base = { acao: "course_create", alvo: `${UNIT}|atenas`, titulo: "Gestão de crise", descricao: "", prazo: "2027-01-20", abertura: "unit" };
+  const base = { acao: "course_create", alvo: `${UNIT}|casa-a`, titulo: "Gestão de crise", descricao: "", prazo: "2027-01-20", abertura: "unit" };
 
   it("vídeo: link, sem local nem horário", () => {
     expect(parseCourseForm(form({ ...base, tipo: "video", link: " https://youtu.be/abc ", local: "ignorado", dia: "2027-01-10", inicio: "19:00", fim: "21:00" }), options)).toEqual({
       action: "course_create",
       rpc: "create_course",
       args: {
-        p_unit: UNIT, p_house: "atenas", p_title: "Gestão de crise", p_description: "", p_due: "2027-01-20", p_format: "video",
+        p_unit: UNIT, p_house: "casa-a", p_title: "Gestão de crise", p_description: "", p_due: "2027-01-20", p_format: "video",
         p_audience: "unit", p_url: "https://youtu.be/abc", p_place: null, p_starts: null, p_ends: null,
       },
     });
@@ -88,7 +88,7 @@ describe("parseCourseForm", () => {
 describe("splitCourses", () => {
   it("separa os obrigatórios (da casa) dos optativos (de outras casas)", () => {
     const own = course({ id: "a" });
-    const other = course({ id: "b", required: false, house: "esparta" });
+    const other = course({ id: "b", required: false, house: "casa-b" });
     expect(splitCourses([other, own])).toEqual({ required: [own], optional: [other] });
   });
 });

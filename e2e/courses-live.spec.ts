@@ -109,7 +109,7 @@ async function shot(page: Page, name: string): Promise<void> {
   await page.setViewportSize({ width: 390, height: 900 });
 }
 
-const isoDay = (offset: number): string => new Date(Date.now() + offset * 86_400_000).toISOString().slice(0, 10);
+const isoDay = (offset: number): string => new Date(Date.now() + offset * 86_400_000).toISOString().split("T")[0] ?? "";
 
 test("o líder cria cursos; a casa vê como obrigatório, a outra casa como optativo, marca feito e o líder confirma", async ({ browser }) => {
   test.setTimeout(180_000);
@@ -142,7 +142,7 @@ test("o líder cria cursos; a casa vê como obrigatório, a outra casa como opta
   await form.getByLabel("Prazo para marcar como feito").fill(isoDay(7));
   await form.getByRole("radio", { name: "Aberto às demais casas da região" }).check();
   await form.getByRole("button", { name: "Publicar curso" }).click();
-  await expect(lead.getByRole("alert")).toContainText("Confira os campos");
+  await expect(courses.getByRole("alert")).toContainText("Confira os campos");
   await courses.getByText("Novo curso").click();
   await form.getByLabel("Título (3 a 120 letras)").fill(videoTitle);
   await form.getByRole("radio", { name: "Vídeo" }).check();
@@ -150,7 +150,7 @@ test("o líder cria cursos; a casa vê como obrigatório, a outra casa como opta
   await form.getByLabel("Prazo para marcar como feito").fill(isoDay(7));
   await form.getByRole("radio", { name: "Aberto às demais casas da região" }).check();
   await form.getByRole("button", { name: "Publicar curso" }).click();
-  await expect(lead.getByRole("status")).toContainText("Curso publicado.");
+  await expect(courses.getByRole("status")).toContainText("Curso publicado.");
 
   await courses.getByText("Novo curso").click();
   await form.getByLabel("Título (3 a 120 letras)").fill(onlineTitle);
@@ -162,7 +162,7 @@ test("o líder cria cursos; a casa vê como obrigatório, a outra casa como opta
   await form.getByLabel("Prazo para marcar como feito").fill(isoDay(3));
   await form.getByRole("radio", { name: "Só para esta casa" }).check();
   await form.getByRole("button", { name: "Publicar curso" }).click();
-  await expect(lead.getByRole("status")).toContainText("Curso publicado.");
+  await expect(courses.getByRole("status")).toContainText("Curso publicado.");
   // Quem edita vê o link da aula antes da hora.
   const leaderOnline = courses.getByTestId("course-card").filter({ hasText: onlineTitle });
   await expect(leaderOnline.getByRole("link", { name: /Entrar na aula/ })).toBeVisible();
@@ -194,7 +194,7 @@ test("o líder cria cursos; a casa vê como obrigatório, a outra casa como opta
   await expect(video).toHaveAttribute("target", "_blank");
   await expect(video).toHaveAttribute("rel", "noopener noreferrer");
   await open.getByRole("button", { name: `Marcar como feito: ${videoTitle}` }).click();
-  await expect(visitor.getByRole("status")).toContainText("Marcado como feito.");
+  await expect(otherCourses.getByRole("status")).toContainText("Marcado como feito.");
   await expect(otherCourses.getByTestId("course-card").filter({ hasText: videoTitle })).toContainText("Feito, falta a confirmação do líder");
   await expectAccessible(visitor, "cursos de outra casa");
   await shot(visitor, "cursos-outra-casa");
