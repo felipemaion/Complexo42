@@ -619,6 +619,29 @@ Não guarda dado pessoal.
   desbloquear, decidir acesso, conceder papel por e-mail) e `can_manage_house_member` (que usa
   `app.coordinates_house_by_link`) seguem só pelo vínculo.
 
+### `profile_region_overrides`: remanejamento (ADR 0028, #743; `20261218500000`)
+`profile_id` (PK), `unit_id` (uma região ou um estado ativo), `set_by`, `set_at`. Sem dado pessoal novo. RLS sem
+política e sem acesso direto: só `public.relocate_person` grava e só as funções leem.
+
+- **A exceção fica acima da cobertura:** `app.home_unit(pessoa)` = a exceção (se a unidade está ativa) ou a cobertura
+  pelo endereço (`app.address_unit`: a região que cobre, ou o estado). Ela vale no gatilho do município, em
+  `app.team_accepts` (com exceção, a equipe regional só da região escolhida e a estadual só do estado dela), na área
+  (`app.coverage_region_of`), na realocação e na prévia (`app.state_member_moves`, `app.reallocate_state`,
+  `region_members` pela UF da exceção), na equipe mista (`app.regional_team_targets`) e no mapa (quem tem exceção não
+  entra nas contagens por município ou distrito). Mudar de cidade não a desfaz.
+- **Quem remaneja** (`relocate_person(pessoa, destino)`): dentro do estado, o `manager` com escopo na origem e no
+  destino; entre estados, só a Nacional (`42501` para os demais e para si mesmo). O destino é uma região ou um estado
+  ativo, nunca equipe nem a unidade atual; a pessoa está ativa e tem vínculo aberto (`22023`). Papel ativo na origem ou
+  abaixo dela recusa com `22023` e a mensagem `role_at_origin:<papel>` (a autoridade revoga antes).
+- **Efeitos:** de volta à unidade da cobertura, a exceção é apagada; senão, gravada. O vínculo aberto fecha
+  (`left_reason` `moved`, `ended_by` = quem remanejou; as tarefas abertas na equipe antiga seguem
+  `release_team_work`) e abre um no destino. A casa não muda. Grava `member_relocated`.
+- **Região arquivada:** `tg_units_archive_with_coverage` apaga as exceções que apontam para ela e grava um
+  `member_relocated` por pessoa, da região para a unidade da cobertura, com o ator do arquivamento. Esvaziar a
+  cobertura não apaga a exceção.
+- **Aviso:** `public.my_relocation()` devolve à própria pessoa o último remanejamento dos últimos 14 dias (nome da
+  unidade de destino e data), sem quem remanejou.
+
 ### `houses` e `house_members` (ADR 0008 §2, ADR 0011)
 `houses`: `key` (PK; o `id` da casa em `config/instance.ts`: minúsculas, números e hífens, até
 63), `active`, `created_at` e `team_role` (o papel que a casa cumpre na equipe, #526: `lead`,
@@ -1145,8 +1168,10 @@ por município do perfil; na capital, também por distrito.
 `access_granted`, `access_blocked`, `data_exported`, `house_accepted`, `questionnaire_consented`, `consent_accepted`,
 `member_blocked`, `member_unblocked`, `house_analysis_requested`, `house_analysis_resolved`,
 `house_changed`, `house_ended`, `house_window_opened`, `house_window_closed`, `contact_requested`, `contact_granted`,
-`contact_refused`, `contact_revoked`, `activity_links_viewed`),
+`contact_refused`, `contact_revoked`, `activity_links_viewed`, `member_relocated`),
 `target_id`, `item_count`, `reason`, `term_version`, `house_key`, `activity_id`, `created_at`.
+`member_relocated` (#743, ADR 0028): `actor_id` é quem remanejou (ou arquivou a região), `target_id` a pessoa,
+`from_unit_id`/`to_unit_id` a origem e o destino.
 `activity_links_viewed` (#742, ADR 0027): `actor_id` é quem leu os links das redes, `target_id` a pessoa e
 `activity_id` a atividade (só neste evento); sem o link nem motivo. Uma vez a cada 10 minutos por pessoa e atividade.
 Os dois eventos somam no mesmo limite de 60 pessoas distintas por hora, em `view_contact` e em
@@ -1198,7 +1223,7 @@ lê só as linhas de `auth.uid()` (perfil, contato, vínculos de território e d
 encerrados, aceites do termo do questionário, o resultado do questionário (casa, **totem** e **notas por eixo**, cifrados e decifrados pelo servidor; formato 9 do arquivo), as medalhas recebidas e o nome e a data das que concedeu (#34; formato 14), os pedidos de
 análise (com as respostas, se abertos, idem), as concessões de acesso que recebeu, papéis (com a casa do coordenador de casa),
 eventos do `audit_log` cujo alvo é a pessoa (as trocas de casa, `house_changed`, da pessoa ou da coordenação; **sem** `locked_until`, que não existe mais), os `house_accepted` e `questionnaire_consented` que
-ela fez (#132), quem acessou o contato dela e os pedidos de contato que fez ou recebeu (#534)) e devolve os valores ainda cifrados. O servidor
+ela fez (#132), quem acessou o contato dela, os pedidos de contato que fez ou recebeu (#534) e os remanejamentos (`relocations`: origem, destino e data, sem quem autorizou; ADR 0028)) e devolve os valores ainda cifrados. O servidor
 decifra (ADR 0003) e acrescenta o e-mail de login, lido da sessão.
 
 - **Fica de fora:** `whatsapp_hmac`, os HMACs de e-mail (lista e espera), ids de terceiros

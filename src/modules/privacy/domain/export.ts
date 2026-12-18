@@ -307,6 +307,10 @@ export const ownDataRowsSchema = z.object({
       created_at: timestamp,
     }),
   ),
+  /** Remanejamentos da pessoa (#743, ADR 0028): origem, destino e data, sem quem autorizou. */
+  relocations: z
+    .array(z.object({ from_unit: z.string().nullable(), to_unit: z.string().nullable(), relocated_at: timestamp }))
+    .default([]),
   /** Quem acessou o contato (#119, ADR 0010). O id serve só para decifrar o nome. */
   contact_views: z.array(
     z.object({
@@ -493,6 +497,8 @@ export type OwnDataExport = {
   }[];
   /** Registros da auditoria sobre a pessoa e os eventos de casa e do termo feitos por ela (#132). */
   registrosSobreVoce: { evento: string; motivo: string | null; versaoDoTermo: string | null; casa: string | null; em: string }[];
+  /** Remanejamentos (ADR 0028): origem, destino e data, sem quem autorizou. */
+  remanejamentos: { de: string | null; para: string | null; em: string }[];
   /**
    * Quem acessou o contato (#119, ADR 0010): o nome de quem viu (nulo se a conta foi excluída
    * ou o nome não decifra), qual contato e quando. Nunca o id de quem viu.
@@ -837,6 +843,7 @@ export async function buildOwnDataExport(input: BuildExportInput): Promise<OwnDa
       casa: houseName(e.house_key),
       em: e.created_at,
     })),
+    remanejamentos: rows.relocations.map((r) => ({ de: r.from_unit, para: r.to_unit, em: r.relocated_at })),
     quemViuSeuContato: await Promise.all(
       rows.contact_views.map(async (v) => ({
         quem: v.viewer_id && v.viewer_name_enc ? await openAs(v.viewer_name_enc, v.viewer_id) : null,

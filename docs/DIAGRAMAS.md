@@ -576,7 +576,18 @@ erDiagram
     units ||--o{ unit_coverage : "áreas da região"
     municipalities ||--o{ unit_coverage : "coberto por"
     districts |o--o{ unit_coverage : "coberto por"
+    profile_region_overrides {
+        uuid profile_id PK "remanejamento (ADR 0028)"
+        uuid unit_id FK "região ou estado"
+        uuid set_by FK
+        timestamptz set_at
+    }
+    profiles ||--o| profile_region_overrides : "remanejada para"
+    units ||--o{ profile_region_overrides : "recebe"
 ```
+
+A exceção do remanejamento (ADR 0028) fica acima da cobertura: onde a pessoa atua é `app.home_unit` (a exceção, ou a
+região que cobre o endereço, ou o estado).
 
 ### 5.5 Auditoria e infraestrutura
 
