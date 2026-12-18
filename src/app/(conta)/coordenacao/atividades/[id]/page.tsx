@@ -6,12 +6,13 @@ import { readActivityLinkNetworks, readActivityQueue, readActivityStaff, readMan
 import { sessionHouseClient } from "@/modules/houses";
 import { isUuid } from "@/modules/teams";
 import { decryptField } from "@/server/crypto";
-import { ACTIVITIES_PATH, activityPath } from "@/server/auth/routes";
+import { ACTIVITIES_PATH } from "@/server/auth/routes";
 import { requireUserClient } from "@/server/auth/session";
 import { buttonClass, cardClass, noticeClass, PageShell, SubmitButton, textLinkClass } from "@/modules/ui";
 import { activityAction } from "../../../tarefas/activity-actions";
 import { ActivityButton, ActivityOutcome, networkLabel, OriginBadge } from "../../../tarefas/activity-parts";
 import { dateBr, Field, inputClass } from "../../../tarefas/forms";
+import { ViewLinksLink } from "./view-links";
 
 export const metadata: Metadata = { title: instance.activities.title };
 
@@ -38,6 +39,7 @@ async function ResponseLinks({ client, activityId, personId, name, networks }: R
   const byNetwork = new Map(read.links.map((link) => [link.network, link.url]));
   return (
     <section aria-label={linkText.linksOf.replace("{name}", name)} className="flex flex-col gap-2">
+      <p className="text-base">{linkText.checkHint}</p>
       <ul className="grid gap-2 sm:grid-cols-2" data-testid="response-links">
         {networks.map((network) => {
           const url = byNetwork.get(network);
@@ -45,8 +47,8 @@ async function ResponseLinks({ client, activityId, personId, name, networks }: R
             <li key={network} className="flex min-w-0 flex-col rounded-control border-2 border-line p-3">
               <span className="text-base font-semibold">{networkLabel(network)}</span>
               {url ? (
-                <a href={url} target="_blank" rel="noopener noreferrer" className="block min-h-target py-2 text-lg break-all text-link underline underline-offset-4">
-                  {url}
+                <a href={url} target="_blank" rel="noopener noreferrer" className="block min-h-target py-2 text-lg break-all text-link no-underline">
+                  <span className="underline underline-offset-4">{url}</span>
                   <span className="block text-base break-normal text-ink-muted">{linkText.opensNewTab}</span>
                 </a>
               ) : (
@@ -124,13 +126,7 @@ export default async function ActivityPage({ params, searchParams }: Props) {
                   </p>
                   {linksHere && !showing && (
                     <div className="flex flex-col gap-1">
-                      <Link
-                        href={`${activityPath(activity.id)}?links=${response.personId}#pessoa-${response.personId}`}
-                        className={`${buttonClass("secondary", "md")} self-start`}
-                        aria-label={`${linkText.viewLinks}: ${name}`}
-                      >
-                        {linkText.viewLinks}
-                      </Link>
+                      <ViewLinksLink activityId={activity.id} personId={response.personId} name={name} label={linkText.viewLinks} />
                       <p className="text-base text-ink-muted">{linkText.viewHint}</p>
                     </div>
                   )}

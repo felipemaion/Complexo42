@@ -92,6 +92,15 @@ function LinksForm({ activity, mine }: Readonly<{ activity: Activity; mine: MyLi
         <SubmitButton className={buttonClass("primary", "md")} pendingLabel={text.saving} name={`${linkText.send}: ${activity.title}`}>
           {linkText.send}
         </SubmitButton>
+        {/* Salvar aos poucos (cinco redes no celular cansam): sem a validação de campo obrigatório do navegador. */}
+        {activity.linkNetworks.length > 1 && (
+          <div className="flex flex-col gap-1">
+            <button type="submit" name="enviar" value="nao" formNoValidate className={`${buttonClass("secondary", "md")} self-start`} aria-label={`${linkText.save}: ${activity.title}`}>
+              {linkText.save}
+            </button>
+            <p className="text-base text-ink-muted">{linkText.saveHint}</p>
+          </div>
+        )}
       </form>
     </section>
   );

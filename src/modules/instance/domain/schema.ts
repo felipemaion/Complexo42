@@ -986,7 +986,7 @@ export const instanceConfigSchema = z.strictObject({
     saving: text,
     unnamed: text,
     errors: z.strictObject({ invalid: text, forbidden: text, failed: text, load: text, links: text }),
-    done: z.strictObject({ publish: text, start: text, deliver: text, refuse: text, approve: text, return: text, due: text, close: text, cancel: text }),
+    done: z.strictObject({ publish: text, start: text, deliver: text, refuse: text, approve: text, return: text, due: text, close: text, cancel: text, links_saved: text }),
   }),
   // Cursos da casa (#740, ADR 0026): a abertura que o líder pode escolher e os hosts aceitos por tipo. Espelham
   // `app.course_audiences()` e `app.course_link_hosts()` (teste compara); ampliar a abertura pede revisão de privacidade.
@@ -1064,7 +1064,8 @@ export const instanceConfigSchema = z.strictObject({
     text: z.strictObject({
       requestLegend: text, requestHint: text, asked: text, fieldHint: text, useProfile: text, useProfileDone: text, send: text,
       sendHint: text, returned: text, sentTitle: text, viewLinks: text, viewHint: text, linksOf: text, opensNewTab: text,
-      unreadable: text, missing: text, limit: text, readFailed: text, reasonLabel: text, giveBack: text,
+      unreadable: text, missing: text, limit: text, readFailed: text, reasonLabel: text, giveBack: text, checkHint: text, save: text,
+      saveHint: text,
       reasons: z.strictObject({ photo_differs: text, handle_differs: text, link_broken: text, other: text }),
     }),
   }),

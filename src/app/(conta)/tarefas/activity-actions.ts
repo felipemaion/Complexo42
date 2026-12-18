@@ -52,13 +52,18 @@ export async function activityLinksAction(formData: FormData): Promise<void> {
   const requested = asked?.networks ?? [];
   const fields = Object.fromEntries(requested.map((key) => [`link_${key}`, String(formData.get(`link_${key}`) ?? "")]));
   const parsed = parseActivityLinks(fields, requested, instance.linkChecks.networks);
-  // Entregar exige todas as redes pedidas (o banco confere de novo).
-  if (!parsed.ok || Object.keys(parsed.links).length !== requested.length) back("erro=links");
+  // "Salvar sem enviar" guarda o que já tem; enviar exige todas as redes pedidas (o banco confere de novo).
+  const send = formData.get("enviar") !== "nao";
+  if (!parsed.ok || (send && Object.keys(parsed.links).length !== requested.length)) back("erro=links");
   const links = parsed.ok ? parsed.links : {};
   const saved = await saveActivityLinks(client, { activityId, userId: user.id, links });
   if (!saved.ok) {
     log.warn("activity_links_refused", { reason: saved.error });
     back(`erro=${saved.error}`);
+  }
+  if (!send) {
+    revalidatePath(TASKS_PATH);
+    back("ok=links_saved");
   }
   const delivered = await runActivityCall(client, { action: "deliver", rpc: "deliver_activity", args: { p_activity: activityId } });
   if (!delivered.ok) {

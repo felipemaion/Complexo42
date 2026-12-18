@@ -1472,6 +1472,7 @@ export const instance = parseInstanceConfig({
       due: "Prazo alterado.",
       close: "Atividade encerrada.",
       cancel: "Atividade cancelada.",
+      links_saved: "Links salvos. Envie quando tiver os de todas as redes.",
     },
   },
   courses: {
@@ -1573,6 +1574,9 @@ export const instance = parseInstanceConfig({
       readFailed: "Não foi possível ler os links agora. Tente de novo.",
       reasonLabel: "Motivo da devolução",
       giveBack: "Devolver",
+      checkHint: "Abra cada link e confira se a foto e o @ são os mesmos em todas as redes.",
+      save: "Salvar sem enviar",
+      saveHint: "Guarda os links que você já pôs, para terminar depois. A atividade só fica feita quando você envia.",
       reasons: {
         photo_differs: "a foto é diferente da do perfil no app",
         handle_differs: "o @ é diferente",
