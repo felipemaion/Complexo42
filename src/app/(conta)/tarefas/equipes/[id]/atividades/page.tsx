@@ -54,9 +54,11 @@ export default async function TeamActivitiesPage({ params }: Readonly<{ params: 
                   <li key={item.activityId} className="flex min-w-0 flex-col gap-1 border-t border-line pt-3">
                     <span className="self-start rounded-control border-2 border-line bg-soft px-2 text-base font-semibold">
                       {text.teamOrigins[item.origin].replace("{house}", () => houseName(item.house ?? ""))}
+                      {!item.required && ` · ${instance.courses.optional}`}
                     </span>
                     <p className="text-lg font-semibold break-words">{item.title}</p>
-                    <OverdueMark dueOn={item.dueOn} status={item.response} />
+                    {/* O curso aberto de outra casa é optativo para o membro: não atrasa (#740). */}
+                    {item.required && <OverdueMark dueOn={item.dueOn} status={item.response} />}
                     <p className="text-base break-words text-ink-muted">
                       {text.responses[item.response ?? "todo"]} · {instance.teamWork.dueOn.replace("{date}", dateBr(item.dueOn))}
                     </p>

@@ -3,7 +3,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(61);
+select plan(62);
 
 truncate public.badge_images, public.profile_badges, public.badges, public.news_reads, public.news, public.questionnaire_data_grants,
   public.role_assignments, public.unit_members, public.contact_requests, public.team_swap_requests, public.house_members, public.mission_template_items, public.mission_template_dependencies, public.mission_template_tasks, public.mission_template_spheres, public.mission_templates, public.team_task_items, public.team_task_dependencies, public.team_tasks,
@@ -134,6 +134,11 @@ select is(pg_temp.courses(), '', 'nem em Minha casa');
 
 -- 5. Responder e confirmar -----------------------------------------------------------------------------
 select pg_temp.act_as('bia');
+select throws_ok($$ select public.start_activity(pg_temp.ref('aberto')) $$, '22023', null, 'antes do início da aula ninguém marca feito');
+-- A aula começa (o horário volta a ser amanhã depois desta parte, para a janela do link abaixo).
+reset role;
+update public.activity_courses set starts_at = now() - interval '1 hour', ends_at = now() + interval '1 hour' where activity_id = pg_temp.ref('aberto');
+select pg_temp.act_as('bia');
 select lives_ok($$ select public.start_activity(pg_temp.ref('aberto')), public.deliver_activity(pg_temp.ref('aberto')) $$, 'quem é de outra casa marca feito no aberto');
 select throws_ok($$ select public.start_activity(pg_temp.ref('video')) $$, '42501', null, 'e não responde o curso só da casa');
 select pg_temp.act_as('lider2');
@@ -141,6 +146,9 @@ select throws_ok($$ select public.approve_activity_response(pg_temp.ref('aberto'
   'o líder da casa da pessoa não confirma curso de outra casa');
 select pg_temp.act_as('lider');
 select lives_ok($$ select public.approve_activity_response(pg_temp.ref('aberto'), pg_temp.person('bia')) $$, 'o líder da casa de origem confirma');
+reset role;
+update public.activity_courses set starts_at = date_trunc('day', now()) + interval '1 day 19 hours', ends_at = date_trunc('day', now()) + interval '1 day 21 hours'
+where activity_id = pg_temp.ref('aberto');
 
 -- 6. Janela do link ------------------------------------------------------------------------------------
 select pg_temp.act_as('ana');

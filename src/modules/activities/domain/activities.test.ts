@@ -5,7 +5,7 @@ const ID = "00000000-0000-4000-8000-000000000001";
 const PERSON = "00000000-0000-4000-8000-000000000002";
 
 const activity = (over: Partial<Activity> = {}): Activity => ({
-  id: ID, title: "Ler", description: null, dueOn: "2026-12-20", status: "open", origin: "house", individual: false, response: null, ...over,
+  id: ID, title: "Ler", description: null, dueOn: "2026-12-20", status: "open", origin: "house", individual: false, response: null, course: false, required: true, ...over,
 });
 
 describe("activitySteps", () => {

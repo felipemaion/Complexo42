@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import type { HouseClient } from "@/modules/houses";
-import { readActivityQueue, readMyActivities, runActivityCall, readTeamMemberActivities } from "./activities";
+import { readActivityQueue, readHouseCourses, readMyActivities, runActivityCall, readTeamMemberActivities } from "./activities";
 
 vi.mock("server-only", () => ({}));
 
@@ -11,9 +11,9 @@ const rpc = (result: { data?: unknown; error?: unknown }) => {
 
 describe("readMyActivities", () => {
   it("traduz a linha do banco", async () => {
-    const row = { id: "a", title: "Ler", description: null, due_on: "2026-12-20", status: "open", origin: "national", individual: false, response_status: null };
+    const row = { id: "a", title: "Ler", description: null, due_on: "2026-12-20", status: "open", origin: "national", individual: false, response_status: null, course: true, required: false };
     await expect(readMyActivities(rpc({ data: [row] }).client)).resolves.toEqual([
-      { id: "a", title: "Ler", description: null, dueOn: "2026-12-20", status: "open", origin: "national", individual: false, response: null },
+      { id: "a", title: "Ler", description: null, dueOn: "2026-12-20", status: "open", origin: "national", individual: false, response: null, course: true, required: false },
     ]);
   });
 
@@ -23,13 +23,37 @@ describe("readMyActivities", () => {
   });
 });
 
+describe("readHouseCourses (#740)", () => {
+  it("traduz a linha do banco, com o link que já veio na janela", async () => {
+    const row = {
+      id: "a", unit_id: "u", unit_name: "reg", house_key: "casa-a", title: "Gestão de crise", description: null, due_on: "2027-01-20",
+      status: "open", format: "online", audience: "unit", url: null, place: null, starts_at: "2027-01-10T22:00:00+00:00",
+      ends_at: "2027-01-11T00:00:00+00:00", required: false, response_status: "delivered", can_edit: false,
+    };
+    const { client, call } = rpc({ data: [row] });
+    await expect(readHouseCourses(client)).resolves.toEqual([
+      {
+        id: "a", unitId: "u", unitName: "reg", house: "casa-a", title: "Gestão de crise", description: null, dueOn: "2027-01-20", status: "open",
+        format: "online", audience: "unit", url: null, place: null, startsAt: "2027-01-10T22:00:00+00:00", endsAt: "2027-01-11T00:00:00+00:00",
+        required: false, response: "delivered", canEdit: false,
+      },
+    ]);
+    expect(call).toHaveBeenCalledWith("house_courses", {});
+  });
+
+  it("erro ou tipo desconhecido: nulo", async () => {
+    await expect(readHouseCourses(rpc({ error: { code: "XX000" } }).client)).resolves.toBeNull();
+    await expect(readHouseCourses(rpc({ data: [{ id: "a", format: "webinar" }] }).client)).resolves.toBeNull();
+  });
+});
+
 describe("readTeamMemberActivities (#704)", () => {
-  const row = { profile_id: "p", activity_id: "a", title: "Ler", due_on: "2026-12-20", origin: "house", house_key: "casa-a", response_status: null };
+  const row = { profile_id: "p", activity_id: "a", title: "Ler", due_on: "2026-12-20", origin: "house", house_key: "casa-a", response_status: null, required: false };
 
   it("pede a equipe e traduz a linha", async () => {
     const { client, call } = rpc({ data: [row] });
     await expect(readTeamMemberActivities(client, "t")).resolves.toEqual([
-      { personId: "p", activityId: "a", title: "Ler", dueOn: "2026-12-20", origin: "house", house: "casa-a", response: null },
+      { personId: "p", activityId: "a", title: "Ler", dueOn: "2026-12-20", origin: "house", house: "casa-a", response: null, required: false },
     ]);
     expect(call).toHaveBeenCalledWith("team_member_activities", { p_team: "t" });
   });
