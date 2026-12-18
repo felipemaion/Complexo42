@@ -42,11 +42,23 @@ export function Field({ label, children }: Readonly<{ label: string; children: R
 export const inputClass = `${fieldClass()} w-full min-w-0 font-normal`;
 
 /** O que é do responsável: iniciar, entregar e recusar com motivo da lista fechada. */
-export function OwnActions({ actions, taskId, title, back }: Readonly<{ actions: MyAction[]; taskId: string; title: string; back?: string }>) {
+export function OwnActions({ actions, taskId, title, back, openItems = 0 }: Readonly<{ actions: MyAction[]; taskId: string; title: string; back?: string; openItems?: number }>) {
   return (
     <>
       {actions.includes("start") && <ActionButton action="start" target={taskId} back={back} label={text.start} about={title} />}
-      {actions.includes("deliver") && <ActionButton action="deliver" target={taskId} back={back} label={text.deliver} about={title} />}
+      {/* Com subitem aberto, entregar pede confirmação, sem bloquear (T4, ADR 0025 §1). */}
+      {actions.includes("deliver") &&
+        (openItems > 0 ? (
+          <details className="min-w-0 basis-full" data-testid="deliver-confirm">
+            <summary className="cursor-pointer py-2 text-base font-semibold">{text.deliver}</summary>
+            <div className="flex flex-col gap-3 pt-2">
+              <p className="text-base">{text.deliverOpenItems.replace("{count}", String(openItems))}</p>
+              <ActionButton action="deliver" target={taskId} back={back} label={text.deliverAnyway} about={title} />
+            </div>
+          </details>
+        ) : (
+          <ActionButton action="deliver" target={taskId} back={back} label={text.deliver} about={title} />
+        ))}
       {actions.includes("refuse") && (
         <details className="min-w-0 basis-full" data-testid="refuse">
           <summary className="cursor-pointer py-2 text-base font-semibold">{text.refuseTitle}</summary>

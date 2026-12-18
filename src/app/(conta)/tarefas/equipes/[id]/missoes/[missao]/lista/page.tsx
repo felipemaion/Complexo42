@@ -10,6 +10,7 @@ import { requireUserClient } from "@/server/auth/session";
 import { decryptField } from "@/server/crypto";
 import { noticeClass, PageShell, textLinkClass } from "@/modules/ui";
 import { dateBr } from "../../../../../forms";
+import { ItemsBadge } from "../../../../../item-parts";
 import { MissionFilters } from "../../../../../mission-filters";
 import { AgendaCard, MissionSummaryLine, MissionTabs, statusWords, titlesOf } from "../../../../../schedule-parts";
 
@@ -73,6 +74,9 @@ export default async function MissionListPage({ params, searchParams }: Props) {
                           <Link href={`${teamWorkPath(team.id)}#${taskAnchor(entry.task.id)}`} className={textLinkClass()}>
                             {entry.task.title}
                           </Link>
+                          <span className="block font-normal">
+                            <ItemsBadge items={entry.task.items} />
+                          </span>
                         </th>
                         <td className={cell}>{nameOf(entry.task.assigneeId)}</td>
                         {/* O início calculado (ninguém escolheu a data) leva "(previsto)", como pediu a revisão do #729. */}

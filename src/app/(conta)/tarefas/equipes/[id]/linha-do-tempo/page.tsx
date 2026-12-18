@@ -25,6 +25,10 @@ function details(item: TimelineItem): string[] {
   if (item.oldDueOn && item.newDueOn) lines.push(text.timelineDueChange.replace("{old}", dateBr(item.oldDueOn)).replace("{date}", dateBr(item.newDueOn)));
   else if (item.newDueOn) lines.push(text.dueOn.replace("{date}", dateBr(item.newDueOn)));
   if (item.reason) lines.push(text.timelineReason.replace("{reason}", text.reasons[item.reason]));
+  // Subitem (ADR 0025): o título, ou "Subitem removido" quando ele já saiu da tarefa.
+  if (item.event === "task_item_done" || item.event === "task_item_undone") {
+    lines.push(item.itemTitle === null ? text.timelineItemRemoved : text.timelineItem.replace("{title}", () => item.itemTitle ?? ""));
+  }
   return lines;
 }
 

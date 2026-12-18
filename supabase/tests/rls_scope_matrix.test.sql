@@ -29,7 +29,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 
 truncate public.badge_images, public.profile_badges, public.badges, public.news_reads, public.news, public.questionnaire_data_grants, public.role_assignments, public.unit_members, public.contact_requests, public.team_swap_requests, public.house_members,
-  public.team_task_dependencies, public.team_tasks, public.team_missions, public.unit_coverage, public.activity_responses, public.activities, public.units;
+  public.team_task_items, public.team_task_dependencies, public.team_tasks, public.team_missions, public.unit_coverage, public.activity_responses, public.activities, public.units;
 
 create function pg_temp.add_unit(p_type text, p_parent text, p_slug text, p_state char(2) default null) returns void language sql as $$
   insert into public.units (type_id, parent_id, slug, name, state_code, path)
@@ -162,6 +162,9 @@ insert into public.team_tasks (mission_id, unit_id, title, assignee_id, due_on) 
 insert into public.team_task_dependencies (task_id, depends_on, mission_id, unit_id)
 select t.id, b.id, t.mission_id, t.unit_id from public.team_tasks as t
 join public.team_tasks as b on b.mission_id = t.mission_id and b.title = 'Anterior' where t.title = 'Tarefa';
+-- Subitens (ADR 0025): um por tarefa.
+insert into public.team_task_items (task_id, mission_id, unit_id, position, title)
+select id, mission_id, unit_id, 1, 'Subitem' from public.team_tasks where title = 'Tarefa';
 insert into public.team_task_events (unit_id, mission_id, event, subject_id) select unit, row_id, 'mission_created', person from side;
 -- Atividades (#527): a individual, da casa da pessoa, no estado dela, com a resposta e um evento.
 insert into public.activities (id, unit_id, house_key, assignee_id, title, due_on)
@@ -245,6 +248,8 @@ insert into declared (tbl, dentro, fora, aluno, porta_voz, lider, coordenacao, d
   ('team_tasks', 'unit_id = {team_a}', 'unit_id = {team_m}', 'S/', 'S/', 'S/', 'S/', 'S/', 'S/S', '/', '/', '/', 'S/', '/'),
   -- ADR 0024 §4: as dependências seguem a leitura do trabalho da equipe (sem a exceção do ex-responsável).
   ('team_task_dependencies', 'unit_id = {team_a}', 'unit_id = {team_m}', 'S/', 'S/', 'S/', 'S/', 'S/', 'S/S', '/', '/', '/', 'S/', '/'),
+  -- ADR 0025 §6: os subitens seguem a mesma leitura do trabalho da equipe.
+  ('team_task_items', 'unit_id = {team_a}', 'unit_id = {team_m}', 'S/', 'S/', 'S/', 'S/', 'S/', 'S/S', '/', '/', '/', 'S/', '/'),
   -- ADR 0019 §7: a trilha direta é da coordenação, do líder e de quem é ator ou alvo (aqui o aluno é o alvo).
   ('team_task_events', 'unit_id = {team_a}', 'unit_id = {team_m}', 'S/', '/', 'S/', 'S/', 'S/', 'S/S', '/', '/', '/', 'S/', '/'),
   -- MODELO_DADOS, `unit_members`, e ADR 0019: cada pessoa lê o próprio vínculo e a gestão o do escopo. Liderar não é

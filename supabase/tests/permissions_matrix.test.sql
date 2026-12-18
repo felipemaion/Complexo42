@@ -7,7 +7,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 
-truncate public.badge_images, public.profile_badges, public.badges, public.news_reads, public.news, public.questionnaire_data_grants, public.role_assignments, public.unit_members, public.house_members, public.team_task_dependencies, public.team_tasks, public.team_missions, public.unit_coverage, public.contact_requests, public.team_swap_requests, public.activity_responses, public.activities, public.units;
+truncate public.badge_images, public.profile_badges, public.badges, public.news_reads, public.news, public.questionnaire_data_grants, public.role_assignments, public.unit_members, public.house_members, public.team_task_items, public.team_task_dependencies, public.team_tasks, public.team_missions, public.unit_coverage, public.contact_requests, public.team_swap_requests, public.activity_responses, public.activities, public.units;
 
 -- ---------------------------------------------------------------------------------------
 -- Árvore
@@ -1059,7 +1059,7 @@ insert into matrix (actor, action, target, expected) values
   ('stu_ah', 'house_list', 'stu_bh', false),
   ('outsider', 'house_list', 'stu_ah', false);
 
-select plan((select count(*)::int from matrix) + 228);
+select plan((select count(*)::int from matrix) + 230);
 
 -- Nenhum id usado nos testes é nulo (#113): toda unidade e toda pessoa citada na matriz
 -- existe nas tabelas lidas como dono, e as 10 unidades da árvore foram capturadas.
@@ -1170,6 +1170,17 @@ select throws_ok(
   $$ delete from public.team_task_dependencies $$,
   '42501', 'permission denied for table team_task_dependencies',
   'nem desliga por DELETE direto: só remove_team_task_dependency (ADR 0024)'
+);
+select throws_ok(
+  $$ insert into public.team_task_items (task_id, mission_id, unit_id, position, title)
+     values (gen_random_uuid(), gen_random_uuid(), pg_temp.unit('team_a'), 1, 'Subitem') $$,
+  '42501', 'permission denied for table team_task_items',
+  'nem o coordenador da equipe A cria subitem por INSERT direto: só add_team_task_item (ADR 0025)'
+);
+select throws_ok(
+  $$ update public.team_task_items set done_at = now() $$,
+  '42501', 'permission denied for table team_task_items',
+  'nem marca subitem por UPDATE direto: só set_team_task_item_done, que grava o evento (ADR 0025)'
 );
 select throws_ok(
   $$ update public.units set parent_id = pg_temp.unit('zl') where slug = 'team_a' $$,

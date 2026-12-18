@@ -41,6 +41,15 @@ describe("parseWorkForm", () => {
     expect(parseWorkForm(form({ acao: "inicio", alvo: id, inicio: "" }))).toEqual({ rpc: "set_team_task_start", args: { p_task: id, p_start: null } });
     expect(parseWorkForm(form({ acao: "inicio", alvo: id, inicio: "20/12/2026" }))).toBeNull();
   });
+  it("subitens (ADR 0025): acrescentar com título limpo, tirar e marcar", () => {
+    expect(parseWorkForm(form({ acao: "item_add", alvo: id, subitem: "  Instagram " }))).toEqual({ rpc: "add_team_task_item", args: { p_task: id, p_title: "Instagram" } });
+    expect(parseWorkForm(form({ acao: "item_add", alvo: id, subitem: "   " }))).toBeNull();
+    expect(parseWorkForm(form({ acao: "item_add", alvo: id, subitem: "x".repeat(121) }))).toBeNull();
+    expect(parseWorkForm(form({ acao: "item_remove", alvo: id }))).toEqual({ rpc: "remove_team_task_item", args: { p_item: id } });
+    expect(parseWorkForm(form({ acao: "item_done", alvo: id, valor: "1" }))).toEqual({ rpc: "set_team_task_item_done", args: { p_item: id, p_done: true } });
+    expect(parseWorkForm(form({ acao: "item_done", alvo: id, valor: "0" }))?.args).toMatchObject({ p_done: false });
+    expect(parseWorkForm(form({ acao: "item_done", alvo: "x", valor: "1" }))).toBeNull();
+  });
   it("recusa id, data, título e ação inválidos", () => {
     expect(parseWorkForm(form({ acao: "start", alvo: "x" }))).toBeNull();
     expect(parseWorkForm(form({ acao: "due", alvo: id, prazo: "10/12/2026" }))).toBeNull();

@@ -86,7 +86,7 @@ export default async function MyTasksPage({ searchParams }: Readonly<{ searchPar
                         </p>
                         {dueAfterMission(task.dueOn, task.missionDueOn) && <p className={noticeClass("info")}>{text.lateForMission}</p>}
                         <div className="flex min-w-0 flex-wrap gap-3">
-                          <OwnActions actions={myActions(task, user.id)} taskId={task.id} title={task.title} />
+                          <OwnActions actions={myActions(task, user.id)} taskId={task.id} title={task.title} openItems={task.openItems} />
                         </div>
                       </li>
                     );

@@ -11,6 +11,7 @@ const rows = z.array(
     id: z.number().int(), created_at: z.string(), mission_id: z.string(), task_id: z.string().nullable(), event: z.enum(timelineEvents),
     actor_id: z.string().nullable(), actor_name_enc: z.string().nullable(), subject_id: z.string().nullable(), subject_name_enc: z.string().nullable(),
     old_due_on: z.string().nullable(), new_due_on: z.string().nullable(), refusal_reason: z.enum(refusalReasons).nullable(),
+    item_title: z.string().nullable(),
   }),
 );
 const titles = z.array(z.object({ id: z.string(), title: z.string() }));
@@ -24,6 +25,8 @@ export type TimelineItem = {
   assigned: boolean;
   actor: { name: string | null } | null; subject: { name: string | null } | null;
   oldDueOn: string | null; newDueOn: string | null; reason: (typeof refusalReasons)[number] | null;
+  /** Eventos de subitem (ADR 0025): o título, ou `null` quando o subitem já foi tirado. */
+  itemTitle: string | null;
 };
 
 export async function readTimeline(
@@ -51,7 +54,7 @@ export async function readTimeline(
     mergeCreation(page.items).map(async (r): Promise<TimelineItem> => ({
       id: r.id, at: r.created_at, assigned: r.assigned ?? false, missionId: r.mission_id, taskTitle: r.task_id ? (titleOf.get(r.task_id) ?? null) : null, event: r.event,
       actor: await person(r.actor_id, r.actor_name_enc), subject: await person(r.subject_id, r.subject_name_enc),
-      oldDueOn: r.old_due_on, newDueOn: r.new_due_on, reason: r.refusal_reason,
+      oldDueOn: r.old_due_on, newDueOn: r.new_due_on, reason: r.refusal_reason, itemTitle: r.item_title,
     })),
   );
   return { items, next: page.next };

@@ -67,6 +67,7 @@ insert into declared values
   ('team_missions', '', 'S'),
   ('team_swap_requests', '', 'S'),
   ('team_task_dependencies', '', 'S'),
+  ('team_task_items', '', 'S'),
   ('team_task_events', '', 'S'),
   ('team_tasks', '', 'S'),
   ('unit_coverage', '', 'S'),
