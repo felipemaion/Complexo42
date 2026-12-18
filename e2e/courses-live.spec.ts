@@ -213,6 +213,11 @@ test("o líder cria cursos; a casa vê como obrigatório, a outra casa como opta
   await lead.goto("/casa");
   await courses.getByTestId("course-card").filter({ hasText: videoTitle }).getByRole("link", { name: "Ver quem marcou feito e confirmar" }).click();
   await lead.getByRole("button", { name: "Aprovar: Pessoa Esparta" }).click();
-  await visitor.goto("/casa");
-  await expect(visitor.locator("#cursos").getByTestId("course-card").filter({ hasText: videoTitle })).toContainText("Feito e confirmado");
+  // A confirmação termina no servidor depois do clique: recarrega a tela da pessoa até ela aparecer.
+  await expect(async () => {
+    await visitor.goto("/casa");
+    await expect(visitor.locator("#cursos").getByTestId("course-card").filter({ hasText: videoTitle })).toContainText("Feito e confirmado", {
+      timeout: 2_000,
+    });
+  }).toPass({ timeout: 15_000 });
 });
