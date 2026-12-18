@@ -12,6 +12,8 @@ import {
   missionSummary,
   parseMissionFilter,
   readTeamWork,
+  readTemplateAnchors,
+  saveAnchors,
   scheduleTasks,
   todayBr,
   type BoardMove,
@@ -22,7 +24,9 @@ import { requireUserClient } from "@/server/auth/session";
 import { decryptField } from "@/server/crypto";
 import { buttonClass, cardClass, noticeClass, PageShell, textLinkClass } from "@/modules/ui";
 import { DependencyMarks } from "../../../../dependency-parts";
-import { ActionButton, dateBr, Outcome, OverdueMark } from "../../../../forms";
+import { ActionButton, dateBr, Field, inputClass, Outcome, OverdueMark } from "../../../../forms";
+import { KeptForm, KeptSubmit } from "../../../../kept-form";
+import { keptTemplateAction, templateAction } from "../../../../modelos/actions";
 import { MissionFilters } from "../../../../mission-filters";
 import { ItemsBadge } from "../../../../item-parts";
 import { MissionSummaryLine, MissionTabs } from "../../../../schedule-parts";
@@ -45,7 +49,7 @@ export default async function MissionBoardPage({ params, searchParams }: Props) 
   const client = await sessionHouseClient();
   if (!client) notFound();
   const [{ id, missao }, query] = await Promise.all([params, searchParams]);
-  const managed = await readManagedTeams(client, user.id);
+  const [managed, anchors] = await Promise.all([readManagedTeams(client, user.id), readTemplateAnchors(client, user.id)]);
   const team = await readTeamWork(client, id, user.id, managed.teams.some((t) => t.id === id), decryptField);
   const mission = team?.missions.find((m) => m.id === missao);
   if (!team || !mission) notFound();
@@ -57,6 +61,9 @@ export default async function MissionBoardPage({ params, searchParams }: Props) 
   const schedule = new Map(entries.map((entry) => [entry.task.id, entry]));
   const shown = filterEntries(entries, filter, user.id).map((entry) => entry.task);
   const nameOf = (personId: string) => team.people.find((p) => p.id === personId)?.name ?? text.unnamed;
+  // Fatia 13: onde salvar a missão como modelo. O caminho da equipe vem da coordenação ou da liderança.
+  const teamPath = managed.teams.find((t) => t.id === team.id)?.path ?? anchors.find((a) => a.id === team.id)?.path;
+  const saveOptions = team.canRun && teamPath && mission.tasks.length > 0 ? saveAnchors({ id: team.id, path: teamPath }, anchors) : [];
   const canCreate = mission.status === "open" && (team.canRun || team.people.some((p) => p.id === user.id && p.isMember));
   return (
     <PageShell width="wide">
@@ -125,6 +132,32 @@ export default async function MissionBoardPage({ params, searchParams }: Props) 
             ))}
           </div>
         </>
+      )}
+      {saveOptions.length > 0 && (
+        <details className="min-w-0" data-testid="save-as-template">
+          <summary className={`${buttonClass("secondary", "md")} w-fit cursor-pointer list-none [&::-webkit-details-marker]:hidden`}>{text.templates.saveTitle}</summary>
+          <KeptForm action={templateAction} keptAction={keptTemplateAction} errors={text.errors} label={text.templates.saveTitle} className={`${cardClass()} mt-3 flex min-w-0 flex-col gap-3`}>
+            <input type="hidden" name="acao" value="tpl_from_mission" />
+            <input type="hidden" name="alvo" value={mission.id} />
+            <p className="text-base break-words">{text.templates.saveHint}</p>
+            <p className="text-base break-words text-ink-muted">{text.templates.saveNoPeople}</p>
+            <Field label={text.titleLabel}>
+              <input name="titulo" required pattern=".*\S.*" minLength={3} maxLength={120} defaultValue={mission.title} className={inputClass} />
+            </Field>
+            <Field label={text.templates.anchorLabel}>
+              <select name="ancora" required defaultValue={saveOptions[0]?.id} className={inputClass}>
+                {saveOptions.map((a) => (
+                  <option key={a.id} value={a.id}>
+                    {a.name}
+                  </option>
+                ))}
+              </select>
+            </Field>
+            <KeptSubmit className={buttonClass("primary", "md")} pendingLabel={instance.activities.saving}>
+              {text.templates.saveAs}
+            </KeptSubmit>
+          </KeptForm>
+        </details>
       )}
       <Link href={teamTimelinePath(team.id, mission.id)} className={`${textLinkClass()} self-start`}>
         {text.timelineLink}

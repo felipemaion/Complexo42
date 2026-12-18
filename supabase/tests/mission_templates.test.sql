@@ -103,8 +103,8 @@ select is_empty($$
 select ok(not has_table_privilege('anon', 'public.mission_templates', 'SELECT'), 'anon não lê modelos');
 select is((select count(*)::int from pg_proc where pronamespace = 'public'::regnamespace
     and (proname like '%mission_template%' or proname = 'create_team_mission_from_template')
-    and has_function_privilege('authenticated', oid, 'execute') and not has_function_privilege('anon', oid, 'execute')), 11,
-  'as onze funções dos modelos são de quem está logado, não de anon');
+    and has_function_privilege('authenticated', oid, 'execute') and not has_function_privilege('anon', oid, 'execute')), 12,
+  'as doze funções dos modelos (com salvar a missão como modelo) são de quem está logado, não de anon');
 select ok(not has_function_privilege('authenticated', 'app.lock_own_template(uuid)', 'execute'), 'as travas internas não ficam expostas');
 
 set local role authenticated;

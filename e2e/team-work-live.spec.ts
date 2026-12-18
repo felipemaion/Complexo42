@@ -1537,6 +1537,7 @@ test("modelos de missão (fatia 12): a líder usa o modelo; o dia +N vira data e
   await lead.waitForURL(/\/missoes\//);
   await expect(lead.getByRole("status")).toHaveText("Missão criada a partir do modelo. Confira quem faz cada tarefa.");
   await expect(lead.getByRole("heading", { level: 1 })).toContainText(title);
+  const boardUrl = new URL(lead.url()).pathname;
 
   // Na equipe: a tarefa distribuída, a que espera, o subitem copiado e o aviso do prazo depois do da missão.
   await lead.goto(`/tarefas/equipes/${teamId}`);
@@ -1544,4 +1545,20 @@ test("modelos de missão (fatia 12): a líder usa o modelo; o dia +N vira data e
   await expect(task(lead, "Divulgar nas redes")).toContainText("Cartaz");
   await expect(task(lead, "Divulgar nas redes")).toContainText("O prazo desta tarefa passa o prazo da missão.");
   await expect(task(lead, "Escolher o local")).not.toContainText("O prazo desta tarefa passa o prazo da missão.");
+
+  // Fatia 13: a missão volta a ser modelo, "Só eu", sem pessoa, com a ordem e os subitens.
+  await lead.goto(boardUrl);
+  const save = lead.getByTestId("save-as-template");
+  await save.locator("summary").click();
+  await expect(save.getByLabel("Título (3 a 120 letras)")).toHaveValue(title);
+  await expect(save).toContainText("O modelo pode ir para outras equipes: não cite pessoas no título nem nas descrições.");
+  await save.getByLabel("Título (3 a 120 letras)").fill(`${title} (cópia)`);
+  await expectAccessible(lead, "salvar missão como modelo");
+  await save.getByRole("button", { name: "Salvar como modelo" }).click();
+  await expect(lead.getByRole("status")).toHaveText("Modelo salvo a partir da missão. Só você o vê até escolher quem pode usar.");
+  await expect(lead.getByRole("heading", { level: 1 })).toHaveText(`${title} (cópia)`);
+  await expect(lead.getByText("Quem pode usar: Só eu")).toBeVisible();
+  await expect(templateTask(lead, "Divulgar nas redes")).toContainText("Depois de: Escolher o local");
+  await expect(templateTask(lead, "Divulgar nas redes")).toContainText("Cartaz");
+  await expect(templateTask(lead, "Escolher o local")).not.toContainText("Bia Exemplo");
 });

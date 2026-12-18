@@ -17,5 +17,5 @@ export { ganttLayout, type GanttArrow, type GanttBar, type GanttLayout, type Gan
 export { dependencyControls, MAX_PREDECESSORS, type DependencyControls, type LinkableTask } from "./domain/dependencies";
 export { filterEntries, filterQuery, filterValues, missionSummary, parseMissionFilter, situationFilters, type MissionFilter, type MissionSummary, type PersonFilter, type SituationFilter } from "./domain/mission-view";
 export { itemsProgress, type ItemsProgress } from "./domain/items";
-export { canArchiveTemplate, holdsAnchor, missionDefaults, offeredSpheres, parseTemplateForm, parseUseTemplateForm, splitTemplates, taskDates, usableTeams, waitingOn, summarizeSpheres, templateSpheres, type TemplateAction, type TemplateAnchor, type TemplateSphere, type TemplateSummary } from "./domain/templates";
+export { canArchiveTemplate, holdsAnchor, missionDefaults, offeredSpheres, parseTemplateForm, parseUseTemplateForm, saveAnchors, splitTemplates, taskDates, usableTeams, waitingOn, summarizeSpheres, templateSpheres, type TemplateAction, type TemplateAnchor, type TemplateSphere, type TemplateSummary } from "./domain/templates";
 export { readTemplate, readTemplateAnchors, readTemplates, type TemplateDetail, type TemplateTask } from "./server/templates";
