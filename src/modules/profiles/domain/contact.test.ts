@@ -51,13 +51,19 @@ describe("parseContactVisibilityStatus", () => {
 describe("describeContactView", () => {
   const text = {
     viewsLine: "{name} viu {kind} em {date}",
-    viewsKinds: { whatsapp: "seu WhatsApp", social: "suas redes", email: "seu e-mail" },
+    viewsKinds: { whatsapp: "seu WhatsApp", social: "suas redes", email: "seu e-mail", activity_links: "os links das suas redes numa atividade" },
     viewsUnknownPerson: "Alguém que saiu",
   };
 
   it("nome, contato e data de Brasília", () => {
     expect(describeContactView({ viewerName: "Joana", kind: "whatsapp", viewedAt: "2026-11-20T01:30:00Z" }, text)).toBe(
       "Joana viu seu WhatsApp em 19/11/2026, 22:30",
+    );
+  });
+
+  it("a leitura dos links das redes de uma atividade aparece na mesma lista (#742)", () => {
+    expect(describeContactView({ viewerName: "Joana", kind: "activity_links", viewedAt: "2026-11-20T01:30:00Z" }, text)).toBe(
+      "Joana viu os links das suas redes numa atividade em 19/11/2026, 22:30",
     );
   });
 
