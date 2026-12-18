@@ -13,6 +13,9 @@ export type Activity = {
   origin: ActivityOrigin;
   individual: boolean;
   response: ResponseStatus | null;
+  /** Curso da casa (#740, ADR 0026); `required` falso é o curso aberto de outra casa, optativo. */
+  course: boolean;
+  required: boolean;
 };
 export type ActivityStep = "start" | "deliver" | "refuse";
 
@@ -48,7 +51,9 @@ export function singleList<T extends { dueOn: string; status: string }>(tasks: r
   return entries.toSorted((a, b) => rank(a) - rank(b) || a.item.dueOn.localeCompare(b.item.dueOn));
 }
 
-export type ActivityAction = "publish" | "start" | "deliver" | "refuse" | "approve" | "return" | "due" | "close" | "cancel";
+export type ActivityAction =
+  | "publish" | "start" | "deliver" | "refuse" | "approve" | "return" | "due" | "close" | "cancel"
+  | "course_create" | "course_update";
 export type ActivityCall = { action: ActivityAction; rpc: string; args: Record<string, string | null> };
 
 const uuid = z.uuid();

@@ -14,10 +14,22 @@ export {
   type ResponseStatus,
 } from "./domain/activities";
 export {
+  courseDayIso,
+  courseFormats,
+  courseLinkState,
+  courseWhen,
+  parseCourseForm,
+  splitCourses,
+  type Course,
+  type CourseAudience,
+  type CourseFormat,
+} from "./domain/courses";
+export {
   readActivityBadges,
   readActivityQueue,
   readActivityStaff,
   readActivityTargets,
+  readHouseCourses,
   readHousePeople,
   readManagedActivities,
   readMyActivities,
