@@ -7,10 +7,10 @@
 --    município (20261209120000), `team_accepts` (20261209130000), a área (`coverage_region_of`, 20261209140000), a
 --    realocação e a prévia (`state_member_moves`, 20261212030000; `regional_team_targets`, 20261211100000;
 --    `reallocate_state`, 20261212040000) e o mapa (`member_map_refresh`, 20261205120000, sem a localização de quem
---    tem exceção).
+--    tem exceção). `remove_team_member` (20261209130000) devolve à unidade da exceção.
 -- 4. `public.relocate_person`: o manager com escopo na origem e no destino, dentro do estado; a Nacional, entre
---    estados. Ninguém remaneja a si mesmo; papel ativo na origem recusa. Fecha o vínculo (as tarefas abertas seguem
---    `release_team_work`), abre o novo e grava `member_relocated`.
+--    estados. Ninguém remaneja a si mesmo; papel ativo na origem recusa. A equipe que continua aceitando a pessoa fica;
+--    senão, fecha o vínculo (as tarefas abertas seguem `release_team_work`) e abre o novo. Grava `member_relocated`.
 -- 5. Arquivar a região apaga as exceções que apontam para ela (`tg_units_archive_with_coverage`, 20261212040000).
 -- 6. O aviso da própria pessoa (`my_relocation`) e a exportação (`export_own_data`, 20261218300000), sem quem autorizou.
 
@@ -565,16 +565,62 @@ begin
     on conflict (profile_id) do update set unit_id = excluded.unit_id, set_by = excluded.set_by, set_at = now();
   end if;
 
-  -- O vínculo: sai da equipe ou do território (as tarefas abertas seguem `release_team_work`) e entra no destino.
-  update public.unit_members set left_at = now(), left_reason = 'moved', ended_by = caller
-  where profile_id = p_person and left_at is null;
-  insert into public.unit_members (unit_id, profile_id) values (target.id, p_person);
+  -- O vínculo: a equipe que continua aceitando a pessoa (`team_accepts`, já com a exceção nova) fica. Senão, sai da
+  -- equipe ou do território (as tarefas abertas seguem `release_team_work`) e entra no destino.
+  if not (exists (select 1 from public.units as u join public.unit_types as t on t.id = u.type_id
+                  where u.id = open_unit and t.is_team)
+          and app.team_accepts(open_unit, p_person)) then
+    update public.unit_members set left_at = now(), left_reason = 'moved', ended_by = caller
+    where profile_id = p_person and left_at is null;
+    insert into public.unit_members (unit_id, profile_id) values (target.id, p_person);
+  end if;
   insert into public.audit_log (actor_id, event, target_id, from_unit_id, to_unit_id)
   values (caller, 'member_relocated', p_person, origin, target.id);
 end;
 $$;
 revoke execute on function public.relocate_person(uuid, uuid) from public, anon;
 grant execute on function public.relocate_person(uuid, uuid) to authenticated;
+
+-- Sair da equipe devolve à unidade onde a pessoa atua (`home_unit`), a partir de 20261209130000.
+create or replace function public.remove_team_member(p_team uuid, p_profile uuid)
+returns boolean
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  caller uuid := (select auth.uid());
+  state_unit uuid;
+begin
+  if caller is null or p_team is null or p_profile is null or not app.is_active_member() or not app.can_manage_unit(p_team) then
+    raise exception 'sem permissão para mexer nesta equipe' using errcode = 'insufficient_privilege';
+  end if;
+  -- Espera a gravação da cobertura do estado da pessoa, se houver uma em curso (#528), antes de travar a equipe (ver
+  -- `add_team_members`).
+  perform pg_advisory_xact_lock_shared(hashtext('region_coverage:' || p.state_code))
+  from public.profiles as p where p.id = p_profile;
+  perform 1 from public.units as u where u.id = p_team for update;
+  if not exists (
+    select 1 from public.units as u join public.unit_types as t on t.id = u.type_id
+    where u.id = p_team and t.is_team and u.status = 'active'
+  ) then
+    raise exception 'equipe inválida' using errcode = 'invalid_parameter_value';
+  end if;
+  perform 1 from public.profiles as p where p.id = p_profile for update;
+  if not exists (select 1 from public.unit_members as m where m.unit_id = p_team and m.profile_id = p_profile and m.left_at is null) then
+    return false;
+  end if;
+  update public.unit_members as m set left_at = now(), left_reason = 'removed' where m.unit_id = p_team and m.profile_id = p_profile and m.left_at is null;
+  -- Volta para onde atua: a unidade do remanejamento (ADR 0028) ou a da área, a região que a cobre ou o estado (#528).
+  state_unit := app.home_unit(p_profile);
+  if state_unit is not null then
+    insert into public.unit_members (unit_id, profile_id) values (state_unit, p_profile);
+  end if;
+  insert into public.audit_log (actor_id, event, target_id, from_unit_id, to_unit_id)
+  values (caller, 'member_moved', p_profile, p_team, state_unit);
+  return true;
+end;
+$$;
 
 -- 6. O aviso e a exportação ---------------------------------------------------------------------------------------------
 -- O último remanejamento da própria pessoa nos últimos 14 dias: só a regional e a data, sem quem remanejou.
