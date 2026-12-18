@@ -748,7 +748,7 @@ erDiagram
     profiles |o--o{ team_tasks : "responsável"
 ```
 
-Atividades da Nacional, do estado e da casa (ADR 0021): mesma regra de escrita; `activity_events` sem FK e só inserção.
+Atividades da Nacional, do estado e da casa (ADR 0021): mesma regra de escrita; `activity_events` sem FK e só inserção; o curso da casa (ADR 0026) é uma atividade com a linha de detalhes em `activity_courses`.
 
 ```mermaid
 erDiagram
@@ -786,6 +786,16 @@ erDiagram
         date new_due_on
         timestamptz created_at
     }
+    activity_courses {
+        uuid activity_id PK "curso da casa (ADR 0026); sem leitura direta"
+        text format "video, online ou in_person"
+        text audience "house, unit, state ou national"
+        text url "https, host da lista do tipo"
+        text place "presencial"
+        timestamptz starts_at
+        timestamptz ends_at
+        timestamptz updated_at
+    }
     units {
         uuid id PK
     }
@@ -797,6 +807,7 @@ erDiagram
     }
     units ||--o{ activities : "alvo"
     houses |o--o{ activities : "da casa"
+    activities ||--o| activity_courses : "curso"
     activities ||--o{ activity_responses : "respostas"
     profiles ||--o{ activity_responses : "responde"
 ```

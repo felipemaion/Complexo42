@@ -11,7 +11,7 @@ function sqlArray(marker: string): string[] {
   const start = sql.indexOf(marker);
   expect(start, marker).toBeGreaterThanOrEqual(0);
   const found = /array\[([^\]]*)\]/.exec(sql.slice(start));
-  return [...(found?.[1] ?? "").matchAll(/'([^']+)'/g)].map((m) => m[1]);
+  return [...(found?.[1] ?? "").matchAll(/'([^']+)'/g)].map((m) => m[1] ?? "");
 }
 
 describe("cursos: config espelha o banco", () => {

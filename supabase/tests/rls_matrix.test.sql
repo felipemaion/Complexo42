@@ -18,6 +18,7 @@ create temp table declared (tbl text primary key, anon_ops text not null, auth_o
 -- tbl | anon | authenticated
 insert into declared values
   ('activities', '', 'S'),
+  ('activity_courses', '', ''),
   ('activity_events', '', 'S'),
   ('activity_responses', '', 'S'),
   ('access_allowlist', '', ''),

@@ -1018,7 +1018,15 @@ Atividade é a tarefa da Nacional, do estado, da região ou da casa; não é a t
 `activity_responses`: (`activity_id`, `profile_id`), `status` (`doing`, `delivered`, `approved`, `refused`),
 `refusal_reason` null (lista fechada), `delivered_at`, `approved_by`, `approved_at`, `updated_at`. Sem linha = a fazer.
 `activity_events`: `id`, `activity_id`, `unit_id`, `event`, `actor_id` e `subject_id` (uuid soltos), `old_due_on`,
-`new_due_on`, `created_at`. **Só INSERT**, sem texto livre.
+`new_due_on`, `created_at`. **Só INSERT**, sem texto livre. Eventos de curso: `course_updated` (`20261218100000`).
+`activity_courses` (cursos da casa, ADR 0026, `20261218100000`): 1:1 com a atividade de casa coletiva, `activity_id` (PK,
+apagada com a atividade), `format` (`video`, `online`, `in_person`), `audience` (`house`, `unit`, `state`, `national`;
+hoje só `house` e `unit` se escolhem), `url` null (só `https://`, até 300, host da lista do tipo), `place` null (3 a 120,
+texto puro, sem endereço de pessoa), `starts_at` e `ends_at` null (até 12 horas), `updated_at`. **Sem leitura nem escrita
+direta pela API**: só `house_courses`, `create_course` e `update_course`, e o link da aula online só sai de 30 min antes
+do início até 15 min depois do fim. Nenhum dado pessoal: o "feito" de cada um é a `activity_responses`; o curso é
+obrigatório só para quem é da casa de origem (calculado na leitura). "Baixar meus dados" traz os campos do curso nas
+atividades criadas e a marca `course` nas respostas; excluir a conta não muda o curso (`created_by` fica nulo).
 Proposta (`20261216710000`): `team_tasks.status` ganha `proposed` e `due_on` fica nulo só na proposta e na recusada, que
 só quem conduz a equipe e o autor leem; `team_task_events` ganha `task_proposed`, `task_proposal_accepted` e
 `task_proposal_rejected`. Quem publica, aprova e lê está no ADR 0021 §2 e §6.

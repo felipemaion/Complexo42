@@ -1472,6 +1472,14 @@ export const instance = parseInstanceConfig({
       cancel: "Atividade cancelada.",
     },
   },
+  courses: {
+    // Ampliar para "state" ou "national" pede antes a revisão de privacidade do ADR 0026 §3.
+    audiences: ["house", "unit"],
+    linkHosts: {
+      video: ["youtube.com", "www.youtube.com", "m.youtube.com", "youtu.be"],
+      online: ["meet.google.com"],
+    },
+  },
   teamWork: {
     title: "Minhas tarefas",
     mineEmpty: "Você não tem tarefas agora.",
