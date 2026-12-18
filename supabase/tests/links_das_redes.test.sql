@@ -4,7 +4,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(51);
+select plan(55);
 
 truncate public.badge_images, public.profile_badges, public.badges, public.news_reads, public.news, public.questionnaire_data_grants,
   public.role_assignments, public.unit_members, public.contact_requests, public.team_swap_requests, public.house_members, public.mission_template_items, public.mission_template_dependencies, public.mission_template_tasks, public.mission_template_spheres, public.mission_templates, public.team_task_items, public.team_task_dependencies, public.team_tasks,
@@ -26,7 +26,9 @@ insert into people values
   ('lider',  '00000000-0000-0000-0000-000000074203', 'atenas',  'reg_a'),  -- líder de Atenas em reg_a
   ('lider2', '00000000-0000-0000-0000-000000074204', 'esparta', 'reg_a'),  -- líder de outra casa
   ('mon',    '00000000-0000-0000-0000-000000074205', 'esparta', 'reg_a'),  -- monitor da região
-  ('nat',    '00000000-0000-0000-0000-000000074206', 'esparta', null);     -- gestão da raiz
+  ('nat',    '00000000-0000-0000-0000-000000074206', 'esparta', null),     -- gestão da raiz
+  ('nat2',   '00000000-0000-0000-0000-000000074207', 'esparta', null),     -- outra pessoa da gestão da raiz
+  ('regmgr', '00000000-0000-0000-0000-000000074208', 'esparta', 'reg_a');  -- gestor da região
 grant select on people to authenticated;
 
 insert into auth.users (id, email) select id, name || '742@exemplo.org' from people;
@@ -40,7 +42,9 @@ delete from public.unit_members;
 insert into public.unit_members (unit_id, profile_id)
 select u.id, p.id from people as p join public.units as u on u.slug = p.unit;
 insert into public.role_assignments (profile_id, role, unit_id)
-select p.id, 'manager', u.id from people as p, public.units as u where p.name = 'nat' and u.slug = 'br';
+select p.id, 'manager', u.id from people as p, public.units as u where p.name in ('nat', 'nat2') and u.slug = 'br';
+insert into public.role_assignments (profile_id, role, unit_id)
+select p.id, 'manager', u.id from people as p, public.units as u where p.name = 'regmgr' and u.slug = 'reg_a';
 insert into public.role_assignments (profile_id, role, unit_id)
 select p.id, 'monitor', u.id from people as p, public.units as u where p.name = 'mon' and u.slug = 'reg_a';
 insert into public.role_assignments (profile_id, role, unit_id, house_key)
@@ -148,6 +152,9 @@ select pg_temp.act_as('lider');
 select pg_temp.act_as('lider2');
 select throws_ok($$ select * from public.activity_response_links_for(pg_temp.ref('redes'), pg_temp.person('ana')) $$, '42501', null,
   'líder de outra casa não lê');
+select pg_temp.act_as('regmgr');
+select throws_ok($$ select * from public.activity_response_links_for(pg_temp.ref('redes'), pg_temp.person('ana')) $$, '42501', null,
+  'o gestor da região não lê');
 select pg_temp.act_as('mon');
 select lives_ok($$ select * from public.activity_queue(pg_temp.ref('redes')) $$, 'o monitor da região lê a fila');
 select throws_ok($$ select * from public.activity_response_links_for(pg_temp.ref('redes'), pg_temp.person('ana')) $$, '42501', null,
@@ -160,6 +167,19 @@ select pg_temp.person('nat'), 'contact_viewed', gen_random_uuid(), 'social' from
 select pg_temp.act_as('nat');
 select throws_ok($$ select * from public.activity_response_links_for(pg_temp.ref('redes'), pg_temp.person('bia')) $$, '54000', null,
   'o gestor nacional que já viu 60 pessoas na hora para no limite');
+-- E no sentido inverso: quem leu os links de 60 pessoas na hora não vê o contato de uma 61ª.
+reset role;
+insert into public.audit_log (actor_id, event, target_id, activity_id)
+select pg_temp.person('nat2'), 'activity_links_viewed', gen_random_uuid(), pg_temp.ref('redes') from generate_series(1, 60);
+select pg_temp.act_as('nat2');
+select throws_ok($$ select public.view_contact(pg_temp.person('ana'), 'social') $$, '54000', null,
+  'quem leu os links de 60 pessoas na hora para no limite de ver contato');
+-- A pessoa sabe quem leu os links dela, na tela de quem viu o contato e em Baixar meus dados (ADR 0010).
+select pg_temp.act_as('ana');
+select is((select count(*)::int from public.list_contact_views() where kind = 'activity_links' and viewer_id = pg_temp.person('lider')), 1,
+  'a pessoa vê que o líder leu os links dela');
+select is((select count(*)::int from jsonb_array_elements((public.export_own_data())->'contact_views') as v
+  where v->>'kind' = 'activity_links' and v->>'viewer_id' = pg_temp.person('lider')::text), 1, 'e isso vem em Baixar meus dados');
 
 -- 5. Devolver com motivo ----------------------------------------------------------------------------------------
 select pg_temp.act_as('lider');

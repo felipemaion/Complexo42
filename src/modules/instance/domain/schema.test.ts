@@ -166,7 +166,7 @@ const valid = {
     viewsTitle: "t",
     viewsEmpty: "t",
     viewsLine: "{name} {kind} {date}",
-    viewsKinds: { whatsapp: "t", social: "t", email: "t" },
+    viewsKinds: { whatsapp: "t", social: "t", email: "t", activity_links: "t" },
     viewsUnknownPerson: "t",
     viewsNote: "t",
   },
