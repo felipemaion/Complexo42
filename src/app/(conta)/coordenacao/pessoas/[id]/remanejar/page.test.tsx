@@ -77,7 +77,7 @@ describe("tela Remanejar", () => {
     reads.preview.mockResolvedValue({ team: "Equipe Leste", leavesTeam: true, openTasks: 1 });
     expect(await render({ para: B })).toContain("1 tarefa aberta da pessoa nessa equipe fica sem responsável.");
     reads.preview.mockResolvedValue({ team: "Equipe Leste", leavesTeam: true, openTasks: 0 });
-    expect(await render({ para: B })).not.toContain("sem responsável");
+    expect(await render({ para: B })).not.toContain("nessa equipe");
   });
 
   it("a equipe que continua aceitando a pessoa: ela fica", async () => {
@@ -85,7 +85,7 @@ describe("tela Remanejar", () => {
     reads.preview.mockResolvedValue({ team: "Equipe Estadual", leavesTeam: false, openTasks: 3 });
     const html = await render({ para: B });
     expect(html).toContain("Continua na equipe Equipe Estadual, que aceita a unidade nova.");
-    expect(html).not.toContain("sem responsável");
+    expect(html).not.toContain("nessa equipe");
   });
 
   it("destino fora da lista volta para a escolha", async () => {
