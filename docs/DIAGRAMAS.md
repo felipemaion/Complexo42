@@ -692,6 +692,41 @@ erDiagram
         uuid created_by FK
         timestamptz created_at
     }
+    mission_templates {
+        uuid id PK
+        text title "3 a 120"
+        text description "até 1000"
+        uuid anchor_unit_id FK "vale da âncora para baixo"
+        uuid owner_id FK "nulo: sem autor"
+        text status "active ou archived"
+        timestamptz created_at
+        timestamptz updated_at
+    }
+    mission_template_spheres {
+        uuid template_id PK
+        text sphere PK "nenhuma = Só eu"
+    }
+    mission_template_tasks {
+        uuid id PK
+        uuid template_id FK
+        int position
+        text title "3 a 120"
+        text description "até 500"
+        boolean requires_approval
+        int start_offset_days "dia +N"
+        int due_offset_days "dia +N"
+    }
+    mission_template_dependencies {
+        uuid template_id FK
+        uuid task_id PK
+        uuid depends_on PK
+    }
+    mission_template_items {
+        uuid id PK
+        uuid template_task_id FK
+        int position
+        text title "1 a 120"
+    }
     units {
         uuid id PK
     }
@@ -699,6 +734,13 @@ erDiagram
         uuid id PK
     }
     units ||--o{ team_missions : "equipe"
+    units ||--o{ mission_templates : "âncora (ADR 0025)"
+    profiles |o--o{ mission_templates : "dono"
+    mission_templates ||--o{ mission_template_spheres : "esferas"
+    mission_templates ||--o{ mission_template_tasks : "tarefas"
+    mission_template_tasks ||--o{ mission_template_dependencies : "espera"
+    mission_template_tasks ||--o{ mission_template_items : "subitens"
+    mission_templates |o--o{ team_missions : "veio do modelo"
     team_missions ||--o{ team_tasks : "tarefas"
     team_tasks ||--o{ team_task_dependencies : "espera (ADR 0024)"
     team_tasks ||--o{ team_task_items : "subitens (ADR 0025)"

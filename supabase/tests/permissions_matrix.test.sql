@@ -7,7 +7,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 
-truncate public.badge_images, public.profile_badges, public.badges, public.news_reads, public.news, public.questionnaire_data_grants, public.role_assignments, public.unit_members, public.house_members, public.team_task_items, public.team_task_dependencies, public.team_tasks, public.team_missions, public.unit_coverage, public.contact_requests, public.team_swap_requests, public.activity_responses, public.activities, public.units;
+truncate public.badge_images, public.profile_badges, public.badges, public.news_reads, public.news, public.questionnaire_data_grants, public.role_assignments, public.unit_members, public.house_members, public.mission_template_items, public.mission_template_dependencies, public.mission_template_tasks, public.mission_template_spheres, public.mission_templates, public.team_task_items, public.team_task_dependencies, public.team_tasks, public.team_missions, public.unit_coverage, public.contact_requests, public.team_swap_requests, public.activity_responses, public.activities, public.units;
 
 -- ---------------------------------------------------------------------------------------
 -- Árvore
@@ -1059,7 +1059,7 @@ insert into matrix (actor, action, target, expected) values
   ('stu_ah', 'house_list', 'stu_bh', false),
   ('outsider', 'house_list', 'stu_ah', false);
 
-select plan((select count(*)::int from matrix) + 230);
+select plan((select count(*)::int from matrix) + 232);
 
 -- Nenhum id usado nos testes é nulo (#113): toda unidade e toda pessoa citada na matriz
 -- existe nas tabelas lidas como dono, e as 10 unidades da árvore foram capturadas.
@@ -1181,6 +1181,16 @@ select throws_ok(
   $$ update public.team_task_items set done_at = now() $$,
   '42501', 'permission denied for table team_task_items',
   'nem marca subitem por UPDATE direto: só set_team_task_item_done, que grava o evento (ADR 0025)'
+);
+select throws_ok(
+  $$ insert into public.mission_templates (title, anchor_unit_id) values ('Modelo', pg_temp.unit('team_a')) $$,
+  '42501', 'permission denied for table mission_templates',
+  'nem o coordenador cria modelo por INSERT direto: só create_mission_template (ADR 0025)'
+);
+select throws_ok(
+  $$ update public.mission_templates set status = 'archived' $$,
+  '42501', 'permission denied for table mission_templates',
+  'nem arquiva por UPDATE direto: só archive_mission_template (ADR 0025)'
 );
 select throws_ok(
   $$ update public.units set parent_id = pg_temp.unit('zl') where slug = 'team_a' $$,
