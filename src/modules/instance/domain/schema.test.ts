@@ -224,6 +224,14 @@ const valid = {
     },
   },
   memberMap: { menuLink: "x", title: "x", intro: "x", rmspTitle: "x", spTitle: "x", legendTitle: "x", fewNote: "x", listSummary: "x", placeColumn: "x", bandColumn: "x", noBand: "x", source: "x", notCovered: "t", failed: "x" },
+  relocation: {
+    linkLabel: "x", title: "x", intro: "x", personLabel: "x", currentLabel: "x", targetLabel: "x", stateSuffix: "x",
+    continueButton: "x", confirmTitle: "x", confirm: "x", confirmHint: "x", confirmButton: "x", otherTarget: "x",
+    blocked: "x", rolesLink: "x", done: "x", doneShort: "x", unnamed: "x", backToSearch: "x",
+    errors: { forbidden: "x", invalid: "x", role: "x", failed: "x" },
+    roles: { monitor: "x", manager: "x", spokesperson: "x", tech_admin: "x", house_coordinator: "x" },
+    homeCard: "x", homeCardHint: "x",
+  },
   personHistory: { title: "x", intro: "x", linkLabel: "x", otherTeam: "x", current: "x", period: "x", reasonLabel: "x", spokespersonsLabel: "x", noSpokesperson: "x", unnamed: "x", empty: "x", failed: "x", reasons: { moved: "m", removed: "r", unknown: "u" } },
   contactRequest: {
     title: "t", intro: "t", requestButton: "t", requestAgainButton: "t", pending: "t", granted: "t", notGranted: "t", notGrantedRetry: "t", sent: "t",

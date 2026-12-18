@@ -1,0 +1,91 @@
+// A tela "Remanejar" (#743, ADR 0028 §6): 404 para quem não pode; o papel na origem impede e diz qual; o destino
+// escolhido leva à confirmação, com a pessoa, a origem e o destino; os destinos vêm agrupados por estado.
+import { renderToStaticMarkup } from "react-dom/server";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+const P = "00000000-0000-4000-8000-000000000001";
+const B = "00000000-0000-4000-8000-000000000002";
+const reads = vi.hoisted(() => ({ options: vi.fn() }));
+
+vi.mock("server-only", () => ({}));
+vi.mock("next/navigation", () => ({ notFound: () => { throw new Error("NOT_FOUND"); } }));
+vi.mock("@/server/auth/session", () => ({ requireUserClient: async () => ({}) }));
+vi.mock("@/server/crypto", () => ({ decryptField: async () => "x" }));
+vi.mock("@/modules/houses", () => ({ sessionHouseClient: async () => ({}) }));
+vi.mock("./actions", () => ({ relocateAction: async () => {} }));
+vi.mock("@/modules/regions", async () => {
+  const domain = await import("@/modules/regions/domain/relocation");
+  return { ...domain, readRelocationOptions: reads.options };
+});
+
+const { default: RelocatePage } = await import("./page");
+const render = async (query: Record<string, string> = {}) =>
+  renderToStaticMarkup(await RelocatePage({ params: Promise.resolve({ id: P }), searchParams: Promise.resolve(query) }));
+const options = (extra: object = {}) => ({
+  ok: true,
+  options: {
+    name: "Ana Teste",
+    current: "Região A",
+    blockingRole: null,
+    groups: [
+      { state: "SP", targets: [{ id: "s", name: "São Paulo", isState: true }, { id: B, name: "Região B", isState: false }] },
+      { state: "MG", targets: [{ id: "c", name: "Região C", isState: false }] },
+    ],
+    ...extra,
+  },
+});
+
+beforeEach(() => reads.options.mockReset());
+
+describe("tela Remanejar", () => {
+  it("quem não pode remanejar recebe 404", async () => {
+    reads.options.mockResolvedValue({ ok: false, error: "forbidden" });
+    await expect(render()).rejects.toThrow("NOT_FOUND");
+  });
+
+  it("mostra a pessoa, a unidade atual e os destinos agrupados por estado", async () => {
+    reads.options.mockResolvedValue(options());
+    const html = await render();
+    expect(html).toContain("Ana Teste");
+    expect(html).toContain("Região A");
+    expect(html).toContain('<optgroup label="São Paulo">');
+    expect(html).toContain('<optgroup label="MG">');
+    expect(html).toContain("São Paulo (o estado, sem regional)");
+    expect(html).not.toContain('data-testid="relocation-confirm"');
+  });
+
+  it("o destino escolhido leva à confirmação", async () => {
+    reads.options.mockResolvedValue(options());
+    const html = await render({ para: B });
+    expect(html).toContain('data-testid="relocation-confirm"');
+    expect(html).toContain("Ana Teste sai de Região A e passa a atuar em Região B.");
+    expect(html).toContain(`name="para" value="${B}"`);
+  });
+
+  it("destino fora da lista volta para a escolha", async () => {
+    reads.options.mockResolvedValue(options());
+    expect(await render({ para: "00000000-0000-4000-8000-00000000ffff" })).toContain('data-testid="relocation-pick"');
+  });
+
+  it("papel na origem impede, diz qual e não oferece destino", async () => {
+    reads.options.mockResolvedValue(options({ blockingRole: "house_coordinator" }));
+    const html = await render({ para: B });
+    expect(html).toContain("papel de líder de casa");
+    expect(html).not.toContain("<select");
+    expect(html).not.toContain('data-testid="relocation-confirm"');
+  });
+
+  it("depois de gravar, o aviso de pronto; mesmo sem escopo sobre a pessoa", async () => {
+    reads.options.mockResolvedValue({ ok: false, error: "forbidden" });
+    const html = await render({ ok: "1" });
+    expect(html).toContain('data-testid="relocation-done"');
+    expect(html).toContain("o remanejamento foi gravado");
+  });
+
+  it("o erro da gravação aparece, e o papel só se for conhecido", async () => {
+    reads.options.mockResolvedValue(options());
+    expect(await render({ erro: "role", papel: "monitor" })).toContain("papel de monitor");
+    expect(await render({ erro: "role", papel: "<x>" })).toContain("Esta pessoa tem um papel na unidade atual");
+    expect(await render({ erro: "outro" })).not.toContain('data-testid="relocation-error"');
+  });
+});
