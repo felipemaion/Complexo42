@@ -40,7 +40,24 @@ export function parseActivityLinks(
   return { ok: true, links: Object.fromEntries(links) };
 }
 
-/** O contexto da cifra é a linha (ADR 0027 §2): um link copiado de outra linha não decifra. */
+/**
+ * O contexto da cifra é a linha (ADR 0027 §2): um link copiado de outra linha não decifra. Separado por `_`, que a cifra
+ * aceita no id da linha e que não aparece no uuid nem na chave da rede.
+ */
 export function linkCipherRow(activityId: string, profileId: string, network: string): string {
-  return `${activityId}:${profileId}:${network}`;
+  return `${activityId}_${profileId}_${network}`;
+}
+
+/**
+ * "Usar os do meu perfil" (ADR 0027 §2): para cada rede pedida, o primeiro link do próprio perfil no host dela. Só
+ * preenche o formulário no navegador; nada vai do perfil para a atividade sem a pessoa enviar.
+ */
+export function profileLinksFor(profileLinks: readonly string[], requested: readonly string[], networks: readonly LinkNetwork[]): Record<string, string> {
+  const pairs: [string, string][] = [];
+  for (const key of requested) {
+    const network = networks.find((n) => n.key === key);
+    const link = network && profileLinks.find((url) => linkOnHosts(url, network.hosts));
+    if (link) pairs.push([key, link]);
+  }
+  return Object.fromEntries(pairs);
 }

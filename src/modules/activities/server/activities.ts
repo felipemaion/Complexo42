@@ -29,12 +29,12 @@ async function nameOf(value: string | null, personId: string, decrypt: Decrypt):
 
 const mine = z.object({
   id: z.string(), title: z.string(), description: z.string().nullable(), due_on: z.string(), status, origin, individual: z.boolean(), response_status: response.nullable(),
-  course: z.boolean(), required: z.boolean(),
+  course: z.boolean(), required: z.boolean(), link_networks: z.array(z.string()).nullable().default(null),
 });
 
 export async function readMyActivities(client: HouseClient): Promise<Activity[] | null> {
   const rows = await read(client, "my_activities", {}, mine);
-  return rows?.map((r) => ({ id: r.id, title: r.title, description: r.description, dueOn: r.due_on, status: r.status, origin: r.origin, individual: r.individual, response: r.response_status, course: r.course, required: r.required })) ?? null;
+  return rows?.map((r) => ({ id: r.id, title: r.title, description: r.description, dueOn: r.due_on, status: r.status, origin: r.origin, individual: r.individual, response: r.response_status, course: r.course, required: r.required, linkNetworks: r.link_networks ?? [] })) ?? null;
 }
 
 export type MemberActivity = {
@@ -116,11 +116,23 @@ export async function readActivityQueue(client: HouseClient, activityId: string,
 
 export type ActivityError = "forbidden" | "invalid" | "failed";
 
-export async function runActivityCall(client: HouseClient, call: ActivityCall): Promise<{ ok: true } | { ok: false; error: ActivityError }> {
-  const { error } = await client.rpc(call.rpc, call.args);
-  if (!error) return { ok: true };
+function activityError(error: unknown): ActivityError {
   const code = (error as { code?: unknown }).code;
-  return { ok: false, error: code === "42501" ? "forbidden" : code === "22023" ? "invalid" : "failed" };
+  return code === "42501" ? "forbidden" : code === "22023" ? "invalid" : "failed";
+}
+
+export async function runActivityCall(client: HouseClient, call: ActivityCall): Promise<{ ok: true } | { ok: false; error: ActivityError }> {
+  const { data, error } = await client.rpc(call.rpc, call.args);
+  if (error) return { ok: false, error: activityError(error) };
+  if (!call.networks) return { ok: true };
+  // Publicar pedindo os links das redes (#742): o pedido vai logo depois de criar. Se ele falha, a atividade recém-criada
+  // é cancelada, para nada ficar publicado sem as redes que o líder marcou.
+  const id = z.string().safeParse(data);
+  if (!id.success) return { ok: false, error: "failed" };
+  const asked = await client.rpc("set_activity_link_check", { p_activity: id.data, p_networks: call.networks });
+  if (!asked.error) return { ok: true };
+  await client.rpc("cancel_activity", { p_activity: id.data });
+  return { ok: false, error: activityError(asked.error) };
 }
 
 const courseRow = z.object({

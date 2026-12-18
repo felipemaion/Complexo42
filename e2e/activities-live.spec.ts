@@ -113,10 +113,10 @@ async function shot(page: Page, name: string): Promise<void> {
   }
 }
 
-/** Alvos de toque de 44 px nos controles da página (fora o cabeçalho). */
+/** Alvos de toque de 44 px nos controles da página (fora o cabeçalho). A caixa de seleção conta pelo rótulo, que a envolve. */
 async function expectTouchTargets(page: Page): Promise<void> {
   await page.setViewportSize({ width: 390, height: 900 });
-  const small = await page.locator("main").locator("button, select, input:not([type=hidden]), summary, a").evaluateAll((elements) =>
+  const small = await page.locator("main").locator("button, select, input:not([type=hidden]):not([type=checkbox]), summary, a, label:has(input[type=checkbox])").evaluateAll((elements) =>
     elements
       .filter((el) => (el as HTMLElement).offsetParent !== null && el.getBoundingClientRect().height < 44)
       .map((el) => `${el.tagName} ${el.textContent?.slice(0, 40)} (${Math.round(el.getBoundingClientRect().height)})`),

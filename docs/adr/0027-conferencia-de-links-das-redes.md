@@ -46,8 +46,8 @@ a própria pessoa já cadastrou para os campos do formulário; nada vai do perfi
 O link identifica a pessoa (o @ está nele), então vai **cifrado** (AES-256-GCM, `url_enc` com
 `app.is_encrypted_value`), como no portfólio.
 
-- **O contexto da cifra** é a linha (`activity_id:profile_id:network`): um `url_enc` copiado de outra linha não
-  decifra.
+- **O contexto da cifra** é a linha (`activity_id_profile_id_network`, com `_`, que a cifra aceita no id da linha):
+  um `url_enc` copiado de outra linha não decifra.
 - **A regra do link é a mesma do curso:** `https://`, sem espaço, até 300 caracteres, e o host ancorado logo depois de
   `https://`, seguido só de porta, `/`, `?`, `#` ou fim. Isso recusa `instagram.com.golpe…` e `instagram.com@golpe…` e
   aceita o `@` no caminho (`tiktok.com/@usuario`). O servidor confere antes de cifrar; o banco confere a rede e o
