@@ -77,9 +77,11 @@ Um pedido feito pelo coordenador regional, para a autoridade aprovar depois, fic
 
 ### 4. Região arquivada
 
-Arquivar uma região, ou esvaziar a cobertura dela (`tg_units_archive_with_coverage`), apaga as exceções que apontam
-para ela. As pessoas voltam à unidade da própria cobertura pelo mesmo caminho da realocação, e cada uma ganha um
-`member_relocated` com o ator do arquivamento.
+Arquivar uma região (`tg_units_archive_with_coverage`) apaga as exceções que apontam para ela, e cada pessoa ganha um
+`member_relocated` da região arquivada para a unidade da própria cobertura, com o ator do arquivamento. O arquivamento
+já exige a região sem vínculo aberto e sem equipe ativa: quem tem a exceção está numa equipe estadual ou nacional e
+continua nela, e a área volta a ser a da cobertura. Esvaziar a cobertura não apaga a exceção, porque a região continua
+ativa.
 
 ### 5. Registro, aviso e exportação
 
