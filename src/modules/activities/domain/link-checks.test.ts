@@ -1,4 +1,6 @@
 import { describe, expect, it } from "vitest";
+import { decryptWith, encryptWith } from "@/server/crypto/field";
+import { importKeyring } from "@/server/crypto/keys";
 import { linkCipherRow, linkOnHosts, parseActivityLinks, profileLinksFor, type LinkNetwork } from "./link-checks";
 
 const networks: LinkNetwork[] = [
@@ -56,7 +58,18 @@ describe("parseActivityLinks", () => {
 
 describe("linkCipherRow", () => {
   it("o contexto da cifra é a linha: atividade, pessoa e rede", () => {
-    expect(linkCipherRow("a1", "p1", "youtube")).toBe("a1:p1:youtube");
+    expect(linkCipherRow("a1", "p1", "youtube")).toBe("a1_p1_youtube");
+  });
+
+  // A cifra de verdade recusa contexto fora de `[A-Za-z0-9_-]` (o `:` derrubava o envio no E2E da parte 3).
+  it("serve de contexto para a cifra de verdade, e o link de outra linha não decifra", async () => {
+    const keyring = await importKeyring({ currentVersion: 1, fieldKeys: new Map([[1, crypto.getRandomValues(new Uint8Array(32))]]), blindIndexKey: crypto.getRandomValues(new Uint8Array(32)) });
+    const activity = "5f0c8a1e-2b3d-4c5e-8f9a-0b1c2d3e4f5a";
+    const person = "7a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d";
+    const here = { table: "activity_response_links", column: "url_enc", rowId: linkCipherRow(activity, person, "kwai") };
+    const sealed = await encryptWith(keyring, "https://www.kwai.com/@perfil", here);
+    await expect(decryptWith(keyring, sealed, here)).resolves.toBe("https://www.kwai.com/@perfil");
+    await expect(decryptWith(keyring, sealed, { ...here, rowId: linkCipherRow(activity, person, "x") })).rejects.toThrow();
   });
 });
 

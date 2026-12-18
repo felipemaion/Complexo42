@@ -31,7 +31,7 @@ describe("saveActivityLinks", () => {
     const { fake, calls } = client({});
     const result = await saveActivityLinks(fake, { activityId: ACTIVITY, userId: PERSON, links: { youtube: "https://youtube.com/@p" } }, deps);
     expect(result).toEqual({ ok: true });
-    expect(contexts).toEqual([{ table: "activity_response_links", column: "url_enc", rowId: `${ACTIVITY}:${PERSON}:youtube` }]);
+    expect(contexts).toEqual([{ table: "activity_response_links", column: "url_enc", rowId: `${ACTIVITY}_${PERSON}_youtube` }]);
     expect(calls).toEqual([{ fn: "set_activity_links", args: { p_activity: ACTIVITY, p_links: { youtube: "enc:https://youtube.com/@p" } } }]);
   });
 
@@ -49,7 +49,7 @@ describe("readResponseLinks", () => {
     const { fake, calls } = client({ data: [{ network: "youtube", url_enc: "enc:https://youtube.com/@p" }] });
     expect(await readResponseLinks(fake, ACTIVITY, PERSON, deps)).toEqual({ ok: true, links: [{ network: "youtube", url: "https://youtube.com/@p" }] });
     expect(calls[0]).toEqual({ fn: "activity_response_links_for", args: { p_activity: ACTIVITY, p_person: PERSON } });
-    expect(contexts).toEqual([{ table: "activity_response_links", column: "url_enc", rowId: `${ACTIVITY}:${PERSON}:youtube` }]);
+    expect(contexts).toEqual([{ table: "activity_response_links", column: "url_enc", rowId: `${ACTIVITY}_${PERSON}_youtube` }]);
   });
 
   it("link que não decifra sai como nulo, com aviso no log sem o valor", async () => {
@@ -75,7 +75,7 @@ describe("readMyActivityLinks", () => {
       networks: ["youtube", "x"], returnReason: "photo_differs", links: { youtube: "https://youtube.com/@p" },
     });
     expect(calls).toEqual([{ fn: "my_activity_links", args: { p_activity: ACTIVITY } }]);
-    expect(contexts).toEqual([{ table: "activity_response_links", column: "url_enc", rowId: `${ACTIVITY}:${PERSON}:youtube` }]);
+    expect(contexts).toEqual([{ table: "activity_response_links", column: "url_enc", rowId: `${ACTIVITY}_${PERSON}_youtube` }]);
   });
 
   it("sem pedido, nulo; erro do banco, nulo e registrado", async () => {
