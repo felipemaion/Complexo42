@@ -73,7 +73,8 @@ do ADR 0021 §3. A recusa não se aplica, porque o curso é coletivo.
   feito (§6) vê o nome de quem marcou. Com `unit`, essas pessoas já são da regional do líder; com `state` ou
   `national`, o líder de uma casa passaria a ver nomes do estado ou do país inteiro. A revisão decide se isso vale ou se
   a confirmação passa a outro papel nesses casos. A tabela e os dados não mudam.
-- **Desempenho:** o curso optativo **não** entra nos números da casa da pessoa, só nos da casa de origem.
+- **Desempenho:** o curso optativo **não** entra nos números da casa da pessoa, só nos da casa de origem. Pontos e
+  medalha de quem o cumpre estão no §10.
 - Reduzir o alcance ao editar (de `unit` para `house`) tira o curso de quem é de fora; quem já respondeu continua
   vendo a própria resposta, como na atividade que deixa de alcançar alguém (ADR 0021 §1).
 
@@ -154,6 +155,20 @@ Minha casa                                Novo curso (líder da casa)
   com o nome da casa de origem). O líder vê "Novo curso" e, em cada curso, "Editar" e a lista de quem marcou feito.
 - Em "Minhas tarefas", o curso entra na lista única com a origem "Curso", e o optativo com "Curso aberto".
 - O tipo vem em texto, não só em ícone. O horário mostra o fuso de Brasília, como o resto do app.
+
+### 10. Pontos e medalha de quem cumpre o curso optativo
+
+Decisão do gestor (#740): quem cumpre um curso **optativo** de outra casa ganha **pontos no perfil geral** e uma
+**medalha**.
+
+- O momento é a **confirmação** do feito (`response_approved`), como no resto da atividade.
+- Os pontos são **creditados à casa do curso** (`activities.house_key`), e não à casa da pessoa. Por isso o optativo
+  continua fora do desempenho da casa da pessoa (§3).
+- **Ainda não há livro de pontos no banco.** O `points_ledger` do ADR 0006 não foi criado. O gancho fica nos dados que
+  já existem: a resposta confirmada, a casa do curso e o `required` falso. O lançamento entra junto com o livro de
+  pontos, sem refazer o curso.
+- A medalha usa o gancho que a atividade já tem: `activities.badge_id` e o gatilho que a concede na confirmação
+  (ADR 0021 §9). A escolha da medalha no formulário do curso, e a regra de "mínimo cumprido e nota", são da #741.
 
 ## Alternativas consideradas
 
