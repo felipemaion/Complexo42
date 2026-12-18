@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { dueAfterMission, isOverdue, myActions, teamDigest, todayBr, toRedistribute, type TeamDigest } from "./my-tasks";
+import { dayBr, dueAfterMission, isOverdue, myActions, teamDigest, todayBr, toRedistribute, type TeamDigest } from "./my-tasks";
 
 const task = (over: Partial<Parameters<typeof myActions>[0] & { teamId: string }> = {}) => ({
   id: "t", status: "todo" as const, assigneeId: "eu", assignedBy: "lider", dueOn: "2026-12-10", teamId: "e1", ...over,
@@ -57,4 +57,9 @@ describe("isOverdue (A1)", () => {
   it("no dia do prazo ainda não atrasou", () => expect(isOverdue("2026-12-16", "todo", "2026-12-16")).toBe(false));
   it.each(["delivered", "approved", "cancelled", "refused"])("%s não atrasa", (status) => expect(isOverdue("2026-12-10", status, "2026-12-16")).toBe(false));
   it("o dia é o de Brasília", () => expect(todayBr(new Date("2026-12-17T01:00:00Z"))).toBe("2026-12-16"));
+  it("o dia de criação também: a tarefa criada às 22h de Brasília é do mesmo dia, não do seguinte em UTC", () => {
+    expect(dayBr("2026-12-17T01:00:00+00:00")).toBe("2026-12-16");
+    expect(dayBr("2026-12-16T22:00:00.123456-03:00")).toBe("2026-12-16");
+    expect(dayBr("2026-12-17T03:00:00+00:00")).toBe("2026-12-17");
+  });
 });

@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { instance } from "@config/instance";
 import { sessionHouseClient } from "@/modules/houses";
 import { CONTACT_VISIBILITY_PATH } from "@/modules/profiles";
-import { colleagues, dueAfterMission, missionOwners, myActions, ownerName, readTeamWork, teamActions, toRedistribute, type Mission, type Person, type TeamTask, type TeamWork } from "@/modules/team-work";
+import { colleagues, dependencyControls, dueAfterMission, missionOwners, myActions, ownerName, readTeamWork, scheduleTasks, teamActions, todayBr, toRedistribute, type Mission, type Person, type ScheduledTask, type TeamTask, type TeamWork } from "@/modules/team-work";
 import { readManagedTeams } from "@/modules/teams";
 import { missionBoardPath, personPath, taskAnchor, TASKS_PATH, teamActivitiesPath, teamTimelinePath } from "@/server/auth/routes";
 import { requireUserClient } from "@/server/auth/session";
@@ -12,6 +12,7 @@ import { decryptField } from "@/server/crypto";
 import { buttonClass, cardClass, noticeClass, PageShell, textLinkClass } from "@/modules/ui";
 import { workAction } from "../../actions";
 import { KeptForm, KeptSubmit } from "../../kept-form";
+import { DependencyMarks, DependencyPanel, RequiresApprovalField } from "../../dependency-parts";
 import { ActionButton, dateBr, Field, Hidden, inputClass, OwnActions, Outcome, OverdueMark } from "../../forms";
 
 export const metadata: Metadata = { title: instance.teamWork.title };
@@ -84,7 +85,7 @@ function TextFields({ title, description, due, max }: Readonly<{ title?: string;
   );
 }
 
-function TaskCard({ task, mission, team, me }: Readonly<{ task: TeamTask; mission: Mission; team: TeamWork; me: string }>) {
+function TaskCard({ task, mission, team, me, entry }: Readonly<{ task: TeamTask; mission: Mission; team: TeamWork; me: string; entry: ScheduledTask<TeamTask> | undefined }>) {
   const members = team.people.filter((p) => p.isMember && p.id !== task.assigneeId);
   const open = mission.status === "open";
   const actions = open ? teamActions(task, me, team.canRun) : [];
@@ -92,13 +93,15 @@ function TaskCard({ task, mission, team, me }: Readonly<{ task: TeamTask; missio
     <li id={taskAnchor(task.id)} className="flex min-w-0 flex-col gap-2 border-t border-line pt-3" data-testid="team-task">
       <h4 className="text-lg font-bold break-words">{task.title}</h4>
       <OverdueMark dueOn={task.dueOn} status={task.status} />
+      <DependencyMarks task={task} entry={entry} tasks={mission.tasks} />
       {task.description && <p className="text-base break-words whitespace-pre-line">{task.description}</p>}
       <p className="text-base break-words text-ink-muted">
         {text.status[task.status]} · {nameOf(team.people, task.assigneeId)} · {text.dueOn.replace("{date}", dateBr(task.dueOn))}
       </p>
       {dueAfterMission(task.dueOn, mission.dueOn) && <p className={noticeClass("info")}>{text.lateForMission}</p>}
       <div className="flex min-w-0 flex-wrap gap-3">
-        {open && <OwnActions actions={myActions(task, me)} taskId={task.id} title={task.title} back={team.id} />}
+        {/* Enquanto espera outra tarefa, "Iniciar" não aparece (P2, ADR 0024); o banco recusa de todo jeito. */}
+        {open && <OwnActions actions={myActions(task, me).filter((a) => a !== "start" || (entry?.waitingOn.length ?? 0) === 0)} taskId={task.id} title={task.title} back={team.id} />}
         {actions.includes("approve") && <ActionButton action="approve" target={task.id} back={team.id} label={text.approve} about={task.title} />}
         {actions.includes("return") && <ActionButton action="return" target={task.id} back={team.id} label={text.giveBack} about={task.title} />}
       </div>
@@ -128,6 +131,7 @@ function TaskCard({ task, mission, team, me }: Readonly<{ task: TeamTask; missio
           </div>
         </details>
       )}
+      <DependencyPanel task={task} tasks={mission.tasks} controls={dependencyControls(task, mission.tasks, me, team.canRun, open)} back={team.id} />
     </li>
   );
 }
@@ -175,6 +179,7 @@ function MissionCard({ mission, team, me, openTask }: Readonly<{ mission: Missio
   const isMember = team.people.some((p) => p.id === me && p.isMember);
   const assignees = team.people.filter((p) => p.isMember && (team.canRun || p.id === me));
   const owners = missionOwners(team.people, me, team.canRun, text.meCoordinator);
+  const schedule = new Map(scheduleTasks(mission.tasks, todayBr()).map((entry) => [entry.task.id, entry]));
   return (
     <li id={`missao-${mission.id}`} className={`${cardClass()} min-w-0`} data-testid="mission">
       <h3 className="text-xl font-bold break-words">{mission.title}</h3>
@@ -199,6 +204,7 @@ function MissionCard({ mission, team, me, openTask }: Readonly<{ mission: Missio
               <Hidden action="create_task" target={mission.id} back={team.id} />
               <TextFields max={500} />
               {team.canRun ? <PersonSelect people={assignees} label={text.assigneeLabel} empty={text.choose} required /> : <input type="hidden" name="pessoa" value={me} />}
+              <RequiresApprovalField id={`aprovacao-${mission.id}`} />
               <KeptSubmit className={buttonClass("primary", "md")} pendingLabel={instance.activities.saving}>
                 {text.createTask}
               </KeptSubmit>
@@ -231,7 +237,7 @@ function MissionCard({ mission, team, me, openTask }: Readonly<{ mission: Missio
       ) : (
         <ul className="flex min-w-0 flex-col gap-3">
           {mission.tasks.map((task) => (
-            <TaskCard key={task.id} task={task} mission={mission} team={team} me={me} />
+            <TaskCard key={task.id} task={task} mission={mission} team={team} me={me} entry={schedule.get(task.id)} />
           ))}
         </ul>
       )}

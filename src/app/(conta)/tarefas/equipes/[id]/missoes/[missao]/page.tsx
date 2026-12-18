@@ -3,12 +3,13 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { instance } from "@config/instance";
 import { sessionHouseClient } from "@/modules/houses";
-import { boardColumns, boardMoves, dueAfterMission, readTeamWork, type BoardMove } from "@/modules/team-work";
+import { boardColumns, boardMoves, dueAfterMission, readTeamWork, scheduleTasks, todayBr, type BoardMove } from "@/modules/team-work";
 import { readManagedTeams } from "@/modules/teams";
 import { missionBoardPath, teamTimelinePath, teamWorkPath } from "@/server/auth/routes";
 import { requireUserClient } from "@/server/auth/session";
 import { decryptField } from "@/server/crypto";
 import { buttonClass, cardClass, noticeClass, PageShell, textLinkClass } from "@/modules/ui";
+import { DependencyMarks } from "../../../../dependency-parts";
 import { ActionButton, dateBr, Outcome, OverdueMark } from "../../../../forms";
 
 export const metadata: Metadata = { title: instance.teamWork.boardTitle };
@@ -31,6 +32,8 @@ export default async function MissionBoardPage({ params, searchParams }: Props) 
   if (!team || !mission) notFound();
   const onlyMine = query.minhas === "1";
   const path = missionBoardPath(team.id, mission.id);
+  // ADR 0024: quem a tarefa espera e o risco. Enquanto espera, "Iniciar" não aparece (P2); o banco recusa de todo jeito.
+  const schedule = new Map(scheduleTasks(mission.tasks, todayBr()).map((entry) => [entry.task.id, entry]));
   const nameOf = (personId: string) => team.people.find((p) => p.id === personId)?.name ?? text.unnamed;
   return (
     <PageShell width="content">
@@ -59,13 +62,16 @@ export default async function MissionBoardPage({ params, searchParams }: Props) 
                   <li key={task.id} className="flex min-w-0 flex-col gap-2 border-t border-line pt-3" data-testid="board-task">
                     <h3 className="text-lg font-bold break-words">{task.title}</h3>
                     <OverdueMark dueOn={task.dueOn} status={task.status} />
+                    <DependencyMarks task={task} entry={schedule.get(task.id)} tasks={mission.tasks} />
                     <p className="text-base break-words text-ink-muted">
                       {task.assigneeId === null ? text.noOne : nameOf(task.assigneeId)} · {text.dueOn.replace("{date}", dateBr(task.dueOn))}
                     </p>
                     {dueAfterMission(task.dueOn, mission.dueOn) && <p className={noticeClass("info")}>{text.lateForMission}</p>}
                     <div className="flex min-w-0 flex-wrap gap-3">
                       {mission.status === "open" &&
-                        boardMoves(task, user.id, team.canRun).map((move) => (
+                        boardMoves(task, user.id, team.canRun)
+                          .filter((move) => move !== "start" || (schedule.get(task.id)?.waitingOn.length ?? 0) === 0)
+                          .map((move) => (
                           <ActionButton key={move} action={move} target={task.id} back={team.id} label={moveLabel[move]} about={task.title}>
                             <input type="hidden" name="quadro" value={mission.id} />
                             {onlyMine && <input type="hidden" name="minhas" value="1" />}

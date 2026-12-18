@@ -1,7 +1,7 @@
 // API pública do módulo de missões de equipe (#431, #432).
 export { colleagues, type Colleague } from "./domain/colleagues";
 export { boardColumns, boardMoves, boardStatuses, type BoardMove, type BoardStatus } from "./domain/board";
-export { dueAfterMission, isOverdue, myActions, OPEN_STATUSES, refusalReasons, teamActions, teamDigest, toRedistribute, type MyAction, type TaskStatus, type TaskView, type TeamAction, type TeamDigest } from "./domain/my-tasks";
+export { dayBr, dueAfterMission, isOverdue, myActions, todayBr, OPEN_STATUSES, refusalReasons, teamActions, teamDigest, toRedistribute, type MyAction, type TaskStatus, type TaskView, type TeamAction, type TeamDigest } from "./domain/my-tasks";
 export { parseTimelineQuery, timelineEvents, whenBr, type TimelineEvent } from "./domain/timeline";
 export { readTimeline, type TimelineItem } from "./server/timeline";
 export { missionOwners, ownerName } from "./domain/owners";
@@ -14,3 +14,4 @@ export { readMyTasks, type MyTask } from "./server/my-tasks";
 export { readMyTeams, readTeamWork, runWorkCall, type Mission, type Person, type TeamTask, type TeamWork } from "./server/team-work";
 export { addDays, agendaGroups, scheduleTasks, type AgendaGroup, type PlannedTask, type ProposedTask, type ScheduledTask } from "./domain/schedule";
 export { ganttLayout, type GanttArrow, type GanttBar, type GanttLayout, type GanttRow, type GanttScale } from "./domain/gantt-layout";
+export { dependencyControls, MAX_PREDECESSORS, type DependencyControls, type LinkableTask } from "./domain/dependencies";

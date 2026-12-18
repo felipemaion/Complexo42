@@ -23,6 +23,19 @@ describe("parseWorkForm", () => {
     expect(parseWorkForm(form({ acao: "refuse", alvo: id, motivo: "no_time" }))).toEqual({ rpc: "refuse_team_task", args: { p_task: id, p_reason: "no_time" } });
     expect(parseWorkForm(form({ acao: "refuse", alvo: id, motivo: "preguiça" }))).toBeNull();
   });
+  it("criar tarefa: \"Requer aprovação da entrega\" vem da caixa marcada (P1)", () => {
+    const fields = { acao: "create_task", alvo: id, titulo: "Divulgar", pessoa: other, prazo: "2026-12-10" };
+    expect(parseWorkForm(form({ ...fields, aprovacao: "on" }))?.args).toMatchObject({ p_requires_approval: true });
+    expect(parseWorkForm(form(fields))?.args).toMatchObject({ p_requires_approval: false });
+    expect(parseWorkForm(form({ ...fields, aprovacao: "talvez" }))).toBeNull();
+  });
+  it("ligar, desligar e mudar a marca (ADR 0024)", () => {
+    expect(parseWorkForm(form({ acao: "link", alvo: id, anterior: other }))).toEqual({ rpc: "add_team_task_dependency", args: { p_task: id, p_depends_on: other } });
+    expect(parseWorkForm(form({ acao: "unlink", alvo: id, anterior: other }))).toEqual({ rpc: "remove_team_task_dependency", args: { p_task: id, p_depends_on: other } });
+    expect(parseWorkForm(form({ acao: "approval", alvo: id, valor: "1" }))).toEqual({ rpc: "set_team_task_requires_approval", args: { p_task: id, p_requires: true } });
+    expect(parseWorkForm(form({ acao: "approval", alvo: id, valor: "0" }))?.args).toMatchObject({ p_requires: false });
+    expect(parseWorkForm(form({ acao: "link", alvo: id, anterior: "x" }))).toBeNull();
+  });
   it("recusa id, data, título e ação inválidos", () => {
     expect(parseWorkForm(form({ acao: "start", alvo: "x" }))).toBeNull();
     expect(parseWorkForm(form({ acao: "due", alvo: id, prazo: "10/12/2026" }))).toBeNull();

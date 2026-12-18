@@ -1,6 +1,6 @@
 // Por que o banco recusou (#684). As exceções têm texto fixo nas migrações; a tela recebe só um código desta lista
 // fechada, nunca o texto do banco (R11).
-export const workErrors = ["invalid", "assignee", "openTasks", "missionClosed", "text", "due", "stale", "team", "proposalLimit", "forbidden", "failed"] as const;
+export const workErrors = ["invalid", "assignee", "openTasks", "missionClosed", "text", "due", "stale", "team", "proposalLimit", "cycle", "dependency", "waiting", "beforeStart", "forbidden", "failed"] as const;
 export type WorkError = (typeof workErrors)[number];
 
 export const refusalMessages: ReadonlyMap<string, WorkError> = new Map<string, WorkError>([
@@ -21,10 +21,27 @@ export const refusalMessages: ReadonlyMap<string, WorkError> = new Map<string, W
   ["não há proposta a aceitar", "stale"],
   ["não há proposta a recusar", "stale"],
   ["limite de propostas abertas", "proposalLimit"],
+  // Dependências (ADR 0024).
+  ["a ligação criaria um ciclo", "cycle"],
+  ["as tarefas já estão ligadas", "stale"],
+  ["as tarefas não estão ligadas", "stale"],
+  ["no máximo 10 anteriores por tarefa", "dependency"],
+  ["só tarefa em A fazer ganha anterior", "dependency"],
+  ["tarefa cancelada ou proposta não vira anterior", "dependency"],
+  ["as duas tarefas precisam ser da mesma missão", "dependency"],
+  ["uma tarefa não depende de si mesma", "dependency"],
+  ["tarefa aprovada não perde anterior", "stale"],
+  ["a marca só muda antes da entrega", "stale"],
+  ["o prazo não pode vir antes do início", "beforeStart"],
 ]);
+
+/** "a tarefa espera: <títulos>" (P2): o começo é fixo; os títulos são da pessoa e não sobem. */
+const WAITING_PREFIX = "a tarefa espera: ";
 
 export function refusalFor(code: unknown, message: unknown): WorkError {
   if (code === "42501") return "forbidden";
   if (code !== "22023") return "failed";
-  return (typeof message === "string" && refusalMessages.get(message)) || "invalid";
+  if (typeof message !== "string") return "invalid";
+  if (message.startsWith(WAITING_PREFIX)) return "waiting";
+  return refusalMessages.get(message) ?? "invalid";
 }

@@ -1058,6 +1058,8 @@ export const instanceConfigSchema = z.strictObject({
     boardTitle: text,
     onlyMine: text,
     showAll: text,
+    requiresApprovalLabel: text, requiresApprovalHint: text, requiresApprovalMark: text, waitingOn: text, atRisk: text, atRiskDetail: text,
+    dependenciesTitle: text, predecessorsTitle: text, noPredecessors: text, linkLabel: text, linkChoose: text, link: text, unlink: text, approvalOn: text, approvalOff: text,
     columnEmpty: text,
     backToTeam: text,
     colleaguesTitle: text,
@@ -1084,8 +1086,8 @@ export const instanceConfigSchema = z.strictObject({
     reasons: z.strictObject({ no_time: text, not_my_skill: text, conflict: text, other: text }),
     status: z.strictObject({ todo: text, doing: text, delivered: text, approved: text, cancelled: text }),
     missionStatus: z.strictObject({ open: text, completed: text, cancelled: text }),
-    done: z.strictObject({ create_mission: text, update_mission: text, complete_mission: text, cancel_mission: text, create_task: text, propose: text, accept_proposal: text, reject_proposal: text, reassign: text, due: text, refuse: text, start: text, deliver: text, approve: text, return: text, cancel: text }),
-    errors: z.strictObject({ invalid: text, assignee: text, openTasks: text, missionClosed: text, text: text, due: text, stale: text, team: text, proposalLimit: text, forbidden: text, failed: text }),
+    done: z.strictObject({ create_mission: text, update_mission: text, complete_mission: text, cancel_mission: text, create_task: text, propose: text, accept_proposal: text, reject_proposal: text, reassign: text, due: text, refuse: text, start: text, deliver: text, approve: text, return: text, cancel: text, link: text, unlink: text, approval: text }),
+    errors: z.strictObject({ invalid: text, assignee: text, openTasks: text, missionClosed: text, text: text, due: text, stale: text, team: text, proposalLimit: text, cycle: text, dependency: text, waiting: text, beforeStart: text, forbidden: text, failed: text }),
   }),
   /** Medalhas na coordenação (#35). `{unit}`, `{seq}`, `{date}` e `{max}` são trocados na tela. */
   badgesAdmin: z.strictObject({

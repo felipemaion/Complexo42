@@ -33,6 +33,9 @@ export function todayBr(now: Date = new Date()): string {
   return new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(now);
 }
 
+/** O dia, em Brasília, de um instante do banco (`timestamptz`): o `created_at` das 22h é do mesmo dia, não do seguinte em UTC. */
+export const dayBr = (timestamp: string): string => todayBr(new Date(timestamp));
+
 /** Vencida (A1): o prazo passou e o trabalho ainda é de quem faz. Entregue, aprovada, cancelada ou recusada não atrasa. */
 export function isOverdue(dueOn: string, status: string | null, today: string = todayBr()): boolean {
   return (status === null || (OPEN_STATUSES as readonly string[]).includes(status)) && dueOn < today;
