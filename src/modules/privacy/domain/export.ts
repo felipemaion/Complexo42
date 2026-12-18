@@ -184,6 +184,8 @@ export const ownDataRowsSchema = z.object({
       }),
     )
     .default([]),
+  /** Links das redes (#742, ADR 0027): os que a pessoa mandou e ainda não foram apagados, cifrados na linha. */
+  activity_links: z.array(z.object({ activity_id: z.string(), network: z.string(), url_enc: z.string(), updated_at: timestamp })).default([]),
   /** Novidades que a pessoa marcou como lidas (#307, ADR 0022): o título e quando. */
   news_reads: z.array(z.object({ title: z.string(), read_at: timestamp })).default([]),
   /** Mensagens diretas (ADR 0023): as visíveis na caixa. O texto e o nome do outro vêm cifrados. */
@@ -465,6 +467,8 @@ export type OwnDataExport = {
   }[];
   atividadesCriadas: { titulo: string; prazo: string; situacao: string; criadaEm: string }[];
   registrosDeAtividades: { evento: string; feitoPorVoce: boolean; sobreVoce: boolean; prazoAnterior: string | null; prazoNovo: string | null; em: string }[];
+  /** Links das redes mandados numa atividade (#742): somem na aprovação, no encerramento e no cancelamento. */
+  linksDasRedes: { rede: string; link: string | null; em: string }[];
   /**
    * Pedidos de troca de equipe (#607); `paraEquipe` nulo é "qualquer outra". `situacao`: pendente, aprovado, movido
    * (para outra equipe que a pedida), recusado, cancelado, expirado (a janela fechou) ou encerrado (saiu da equipe por
@@ -784,6 +788,13 @@ export async function buildOwnDataExport(input: BuildExportInput): Promise<OwnDa
       prazoNovo: e.new_due_on,
       em: e.created_at,
     })),
+    linksDasRedes: await Promise.all(
+      rows.activity_links.map(async (l) => ({
+        rede: l.network,
+        link: await open(l.url_enc, "activity_response_links", "url_enc", `${l.activity_id}:${rowId}:${l.network}`),
+        em: l.updated_at,
+      })),
+    ),
     novidadesLidas: rows.news_reads.map((r) => ({ titulo: r.title, lidaEm: r.read_at })),
     mensagens: await Promise.all(
       rows.messages.map(async (m) => ({

@@ -164,6 +164,7 @@ describe("listContactViews", () => {
       { viewer_id: VIEWER, viewer_name_enc: nameEnc, kind: "whatsapp", viewed_at: "2026-11-19T16:00:00+00:00" },
       { viewer_id: VIEWER, viewer_name_enc: nameEnc, kind: "email", viewed_at: "2026-11-19T15:00:00+00:00" },
       { viewer_id: null, viewer_name_enc: null, kind: "social", viewed_at: "2026-11-19T14:00:00+00:00" },
+      { viewer_id: VIEWER, viewer_name_enc: nameEnc, kind: "activity_links", viewed_at: "2026-11-19T13:00:00+00:00" },
     ];
     const { client, calls } = fakeClient(() => ({ data: rows, error: null }));
     const { deps: d, lines } = deps();
@@ -171,6 +172,8 @@ describe("listContactViews", () => {
       { viewerName: NAME, kind: "whatsapp", viewedAt: "2026-11-19T16:00:00+00:00" },
       { viewerName: NAME, kind: "email", viewedAt: "2026-11-19T15:00:00+00:00" },
       { viewerName: null, kind: "social", viewedAt: "2026-11-19T14:00:00+00:00" },
+      // A leitura dos links das redes de uma atividade (#742) entra na mesma lista (ADR 0010).
+      { viewerName: NAME, kind: "activity_links", viewedAt: "2026-11-19T13:00:00+00:00" },
     ]);
     expect(calls).toEqual([{ fn: "list_contact_views", args: {} }]);
     expect(leaks(lines.join(""))).toEqual([]);

@@ -317,7 +317,7 @@ export const instance = parseInstanceConfig({
     viewsTitle: "Quem viu seu contato",
     viewsEmpty: "Ninguém viu seu contato até agora.",
     viewsLine: "{name} viu {kind} em {date}",
-    viewsKinds: { whatsapp: "seu WhatsApp", social: "suas redes sociais", email: "seu e-mail" },
+    viewsKinds: { whatsapp: "seu WhatsApp", social: "suas redes sociais", email: "seu e-mail", activity_links: "os links das suas redes numa atividade" },
     viewsUnknownPerson: "Uma pessoa que saiu da plataforma",
     viewsNote: "Aqui aparecem os 200 acessos mais recentes. A lista completa vem no arquivo de \"Baixar meus dados\".",
   },
@@ -1537,6 +1537,19 @@ export const instance = parseInstanceConfig({
       video: ["youtube.com", "www.youtube.com", "m.youtube.com", "youtu.be"],
       online: ["meet.google.com"],
     },
+  },
+  // Links das redes (#742, ADR 0027): as redes que a atividade da casa pode pedir (chave, rótulo e hosts aceitos, com a
+  // mesma regra de host do curso) e os motivos da devolução. Espelham `app.link_check_networks()` e
+  // `app.link_return_reasons()` (teste compara). Encurtador só se for da própria rede.
+  linkChecks: {
+    networks: [
+      { key: "youtube", label: "YouTube", hosts: ["youtube.com", "www.youtube.com", "m.youtube.com"] },
+      { key: "instagram", label: "Instagram", hosts: ["instagram.com", "www.instagram.com"] },
+      { key: "tiktok", label: "TikTok", hosts: ["tiktok.com", "www.tiktok.com", "m.tiktok.com", "vm.tiktok.com"] },
+      { key: "kwai", label: "Kwai", hosts: ["kwai.com", "www.kwai.com", "m.kwai.com", "k.kwai.com"] },
+      { key: "x", label: "X", hosts: ["x.com", "www.x.com", "twitter.com", "www.twitter.com", "mobile.twitter.com"] },
+    ],
+    returnReasons: ["photo_differs", "handle_differs", "link_broken", "other"],
   },
   teamWork: {
     title: "Minhas tarefas",

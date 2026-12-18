@@ -19,6 +19,7 @@
 | Turmas no programa (#397; cada ano é uma turma, #517 e #519): participa, participou ou tem inscrição? Se sim, os **anos** (as turmas listadas em `config/`, de 2020 a 2027, uma por ano), cada um com a **situação** (pendente, aprovado ou recusado). **Opcional.** **Finalidade:** reconhecer a experiência e ajudar a coordenação a achar pessoas por turma e montar equipes | `profile_academy_years.year_enc` (o ano, cifrado) e `year_hmac` (índice cego); `state` em claro | AES-256-GCM no ano | O dono; a coordenação do escopo (`app.can_view_background`); a fila e a decisão, ano a ano, são só da coordenação nacional. Fora do perfil público |
 | WhatsApp | `profile_contacts.whatsapp_enc` + `whatsapp_hmac` | AES-256-GCM + HMAC | Coordenação do escopo, ao clicar em "ver contato" (auditado); equipe e casa só se a pessoa autorizar (ADR 0010) ou liberar o pedido do colega (#534) |
 | Redes sociais (máx. 5 URLs https) | `profile_contacts.social_links_enc` | AES-256-GCM | Coordenação do escopo (auditado); equipe e casa só se a pessoa autorizar (ADR 0010) ou liberar o pedido do colega (#534) |
+| Links das redes numa atividade da casa (#742, ADR 0027): um link `https://` por rede pedida (YouTube, Instagram, TikTok, Kwai, X), com o host da rede. **Finalidade:** o líder da casa conferir à mão a mesma foto e o mesmo @. Nada é buscado nem processado no servidor | `activity_response_links.url_enc` | AES-256-GCM (contexto `activity_id:profile_id:network`) | A própria pessoa; quem confirma a resposta (líder da casa ou gestor nacional, `app.can_approve_response`), com cada leitura no `audit_log` (`activity_links_viewed`) e o limite de 60 pessoas por hora do ADR 0010. **Some** na aprovação, no encerramento e no cancelamento da atividade, e com a resposta ou a conta. Entra em "Baixar meus dados" |
 | Portfólio (máx. 3 links https, com título) | `portfolio_items.url_enc` (o `title` fica em claro) | AES-256-GCM no link | A própria pessoa; escopo, porta-voz da equipe e líder de casa (`app.can_view_profile`; ADR 0007 §5) |
 | Totem do questionário (ADR 0014) | `questionnaire_results.totem_enc` | AES-256-GCM | O código do totem (a medalha): todo membro logado, desde 2026-11-28 (#303; até lá, só a coordenação e a própria pessoa em "Baixar meus dados"). As notas e o resto: a pessoa, a coordenação nacional e quem ela delegou (`questionnaire_data_grants`) |
 | Respostas do pedido de análise (ADR 0014) | `house_analysis_requests.answers_enc` | AES-256-GCM (JSON) | A pessoa, a coordenação nacional e quem ela delegou; só com o pedido aberto |
@@ -1016,9 +1017,12 @@ Atividade é a tarefa da Nacional, do estado, da região ou da casa; não é a t
 `20261216730000`). Quem concede é quem publicou; se na aprovação ele já não puder, a resposta é aprovada sem medalha e o
 `audit_log` grava `badge_not_granted` (motivo `publisher_cannot_grant`; `actor_id` = quem aprovou).
 `activity_responses`: (`activity_id`, `profile_id`), `status` (`doing`, `delivered`, `approved`, `refused`),
-`refusal_reason` null (lista fechada), `delivered_at`, `approved_by`, `approved_at`, `updated_at`. Sem linha = a fazer.
+`refusal_reason` null (lista fechada), `return_reason` null (motivo da última devolução, lista fechada de
+`app.link_return_reasons()`; só em `doing`, limpo na nova entrega; `20261218300000`), `delivered_at`, `approved_by`,
+`approved_at`, `updated_at`. Sem linha = a fazer.
 `activity_events`: `id`, `activity_id`, `unit_id`, `event`, `actor_id` e `subject_id` (uuid soltos), `old_due_on`,
-`new_due_on`, `created_at`. **Só INSERT**, sem texto livre. Eventos de curso: `course_updated` (`20261218100000`).
+`new_due_on`, `reason` null (só em `response_returned`, a mesma lista fechada; `20261218300000`), `created_at`. **Só
+INSERT**, sem texto livre. Eventos de curso: `course_updated` (`20261218100000`).
 `activity_courses` (cursos da casa, ADR 0026, `20261218100000`): 1:1 com a atividade de casa coletiva, `activity_id` (PK,
 apagada com a atividade), `format` (`video`, `online`, `in_person`), `audience` (`house`, `unit`, `state`, `national`;
 hoje só `house` e `unit` se escolhem), `url` null (só `https://`, até 300, host da lista do tipo), `place` null (3 a 120,
@@ -1027,6 +1031,14 @@ direta pela API**: só `house_courses`, `create_course` e `update_course`, e o l
 do início até 15 min depois do fim. Na aula online e no presencial, a resposta só nasce depois do início (gatilho, `20261218200000`). Nenhum dado pessoal: o "feito" de cada um é a `activity_responses`; o curso é
 obrigatório só para quem é da casa de origem (calculado na leitura). "Baixar meus dados" traz os campos do curso nas
 atividades criadas e a marca `course` nas respostas; excluir a conta não muda o curso (`created_by` fica nulo).
+`activity_link_checks` (links das redes, ADR 0027, `20261218300000`): 1:1 com a atividade aberta de uma casa que não é
+curso (o banco barra os dois juntos), `activity_id` (PK, apagada com a atividade), `networks` (1 a 5 chaves de
+`app.link_check_networks()`, sem repetir; fixas depois da primeira resposta), `updated_at`. Sem dado pessoal.
+`activity_response_links` (`20261218300000`): (`activity_id`, `profile_id`, `network`), `url_enc` (o link cifrado; ver a
+tabela de dados pessoais acima), `updated_at`; FK composta para `activity_responses` com cascata. A entrega exige um link
+por rede pedida (gatilho). As duas tabelas **não têm leitura nem escrita direta pela API**: só `set_activity_link_check`,
+`activity_link_networks`, `set_activity_links`, `my_activity_links` e `activity_response_links_for` (a única que entrega
+links de outra pessoa, a quem confirma, com registro e limite). A fila (`activity_queue`) não traz os links.
 Proposta (`20261216710000`): `team_tasks.status` ganha `proposed` e `due_on` fica nulo só na proposta e na recusada, que
 só quem conduz a equipe e o autor leem; `team_task_events` ganha `task_proposed`, `task_proposal_accepted` e
 `task_proposal_rejected`. Quem publica, aprova e lê está no ADR 0021 §2 e §6.
@@ -1133,8 +1145,13 @@ por município do perfil; na capital, também por distrito.
 `access_granted`, `access_blocked`, `data_exported`, `house_accepted`, `questionnaire_consented`, `consent_accepted`,
 `member_blocked`, `member_unblocked`, `house_analysis_requested`, `house_analysis_resolved`,
 `house_changed`, `house_ended`, `house_window_opened`, `house_window_closed`, `contact_requested`, `contact_granted`,
-`contact_refused`, `contact_revoked`),
-`target_id`, `item_count`, `reason`, `term_version`, `house_key`, `created_at`.
+`contact_refused`, `contact_revoked`, `activity_links_viewed`),
+`target_id`, `item_count`, `reason`, `term_version`, `house_key`, `activity_id`, `created_at`.
+`activity_links_viewed` (#742, ADR 0027): `actor_id` é quem leu os links das redes, `target_id` a pessoa e
+`activity_id` a atividade (só neste evento); sem o link nem motivo. Uma vez a cada 10 minutos por pessoa e atividade.
+Os dois eventos somam no mesmo limite de 60 pessoas distintas por hora, em `view_contact` e em
+`activity_response_links_for`, e a pessoa vê os dois em "quem acessou o meu contato" (`list_contact_views`, tipo
+`activity_links`) e em "Baixar meus dados" (ADR 0010).
 `item_count` só existe em evento de lote (`allowlist_imported`): a quantidade, nunca os itens.
 `reason` existe nas decisões de acesso (`manual`, fila do gestor; `import`, liberação
 automática na importação), em `house_accepted` (a forma de entrada: `self` ou

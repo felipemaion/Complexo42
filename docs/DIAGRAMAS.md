@@ -748,7 +748,7 @@ erDiagram
     profiles |o--o{ team_tasks : "responsável"
 ```
 
-Atividades da Nacional, do estado e da casa (ADR 0021): mesma regra de escrita; `activity_events` sem FK e só inserção; o curso da casa (ADR 0026) é uma atividade com a linha de detalhes em `activity_courses`.
+Atividades da Nacional, do estado e da casa (ADR 0021): mesma regra de escrita; `activity_events` sem FK e só inserção; o curso da casa (ADR 0026) é uma atividade com a linha de detalhes em `activity_courses`; o pedido de links das redes (ADR 0027) fica em `activity_link_checks`, e os links cifrados de cada resposta em `activity_response_links`.
 
 ```mermaid
 erDiagram
@@ -796,6 +796,18 @@ erDiagram
         timestamptz ends_at
         timestamptz updated_at
     }
+    activity_link_checks {
+        uuid activity_id PK "pede links das redes (ADR 0027); sem leitura direta"
+        text_array networks "chaves da config, fixas depois da 1a resposta"
+        timestamptz updated_at
+    }
+    activity_response_links {
+        uuid activity_id PK "FK composta para a resposta, com cascata"
+        uuid profile_id PK
+        text network PK
+        text url_enc "cifrado; some na aprovação e ao encerrar"
+        timestamptz updated_at
+    }
     units {
         uuid id PK
     }
@@ -808,6 +820,8 @@ erDiagram
     units ||--o{ activities : "alvo"
     houses |o--o{ activities : "da casa"
     activities ||--o| activity_courses : "curso"
+    activities ||--o| activity_link_checks : "pede links"
+    activity_responses ||--o{ activity_response_links : "links"
     activities ||--o{ activity_responses : "respostas"
     profiles ||--o{ activity_responses : "responde"
 ```

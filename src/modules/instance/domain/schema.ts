@@ -326,7 +326,7 @@ export const instanceConfigSchema = z.strictObject({
     /** Linha da lista: `{name}`, `{kind}` e `{date}`. */
     viewsLine: text,
     /** O contato visto, dentro da frase da lista. */
-    viewsKinds: z.strictObject({ whatsapp: text, social: text, email: text }),
+    viewsKinds: z.strictObject({ whatsapp: text, social: text, email: text, activity_links: text }),
     /** Quem viu e depois excluiu a conta. */
     viewsUnknownPerson: text,
     viewsNote: text,
@@ -1049,6 +1049,17 @@ export const instanceConfigSchema = z.strictObject({
       video: z.array(linkHost).min(1),
       online: z.array(linkHost).min(1),
     }),
+  }),
+  // Links das redes (#742, ADR 0027): espelham `app.link_check_networks()` e `app.link_return_reasons()` (teste compara).
+  linkChecks: z.strictObject({
+    networks: z
+      .array(z.strictObject({ key: z.enum(["youtube", "instagram", "tiktok", "kwai", "x"]), label: text, hosts: z.array(linkHost).min(1) }))
+      .min(1)
+      .refine((list) => new Set(list.map((n) => n.key)).size === list.length, "sem repetir a rede"),
+    returnReasons: z
+      .array(z.enum(["photo_differs", "handle_differs", "link_broken", "other"]))
+      .min(1)
+      .refine((list) => new Set(list).size === list.length, "sem repetir"),
   }),
   teamWork: z.strictObject({
     title: text,

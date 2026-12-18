@@ -166,7 +166,7 @@ const valid = {
     viewsTitle: "t",
     viewsEmpty: "t",
     viewsLine: "{name} {kind} {date}",
-    viewsKinds: { whatsapp: "t", social: "t", email: "t" },
+    viewsKinds: { whatsapp: "t", social: "t", email: "t", activity_links: "t" },
     viewsUnknownPerson: "t",
     viewsNote: "t",
   },
@@ -463,6 +463,10 @@ const valid = {
     },
     audiences: ["house", "unit"],
     linkHosts: { video: ["youtu.be"], online: ["meet.google.com"] },
+  },
+  linkChecks: {
+    networks: [{ key: "youtube", label: "YouTube", hosts: ["youtube.com"] }],
+    returnReasons: ["photo_differs", "other"],
   },
   teamWork: {
     title: "Minhas tarefas",
