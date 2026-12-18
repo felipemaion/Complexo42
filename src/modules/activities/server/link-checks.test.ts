@@ -1,7 +1,7 @@
 // Links das redes no servidor (#742, ADR 0027): cifra cada link com o contexto da linha antes de gravar e decifra na
 // leitura; o banco decide quem lê (e registra), o servidor só traduz os erros.
 import { describe, expect, it, vi } from "vitest";
-import { readResponseLinks, saveActivityLinks, type LinksClient } from "./link-checks";
+import { readMyActivityLinks, readResponseLinks, saveActivityLinks, type LinksClient } from "./link-checks";
 
 vi.mock("server-only", () => ({}));
 
@@ -62,5 +62,31 @@ describe("readResponseLinks", () => {
     expect(await readResponseLinks(client({ error: { code: "42501" } }).fake, ACTIVITY, PERSON, deps)).toEqual({ ok: false, error: "forbidden" });
     expect(await readResponseLinks(client({ error: { code: "54000" } }).fake, ACTIVITY, PERSON, deps)).toEqual({ ok: false, error: "limit" });
     expect(await readResponseLinks(client({ error: { code: "XX000" } }).fake, ACTIVITY, PERSON, deps)).toEqual({ ok: false, error: "failed" });
+  });
+});
+
+describe("readMyActivityLinks", () => {
+  it("as redes pedidas, o motivo da devolução e os próprios links, decifrados com a linha", async () => {
+    contexts.length = 0;
+    const { fake, calls } = client({
+      data: { networks: ["youtube", "x"], return_reason: "photo_differs", links: [{ network: "youtube", url_enc: "enc:https://youtube.com/@p" }] },
+    });
+    await expect(readMyActivityLinks(fake, ACTIVITY, PERSON, deps)).resolves.toEqual({
+      networks: ["youtube", "x"], returnReason: "photo_differs", links: { youtube: "https://youtube.com/@p" },
+    });
+    expect(calls).toEqual([{ fn: "my_activity_links", args: { p_activity: ACTIVITY } }]);
+    expect(contexts).toEqual([{ table: "activity_response_links", column: "url_enc", rowId: `${ACTIVITY}:${PERSON}:youtube` }]);
+  });
+
+  it("sem pedido, nulo; erro do banco, nulo e registrado", async () => {
+    await expect(readMyActivityLinks(client({ data: null }).fake, ACTIVITY, PERSON, deps)).resolves.toBeNull();
+    log.error.mockClear();
+    await expect(readMyActivityLinks(client({ error: { code: "XX000" } }).fake, ACTIVITY, PERSON, deps)).resolves.toBeNull();
+    expect(log.error).toHaveBeenCalledWith("activity_links_read_failed", { reason: "XX000" });
+  });
+
+  it("link que não decifra fica vazio, para a pessoa preencher de novo", async () => {
+    const { fake } = client({ data: { networks: ["youtube"], return_reason: null, links: [{ network: "youtube", url_enc: "outra-linha" }] } });
+    await expect(readMyActivityLinks(fake, ACTIVITY, PERSON, deps)).resolves.toEqual({ networks: ["youtube"], returnReason: null, links: {} });
   });
 });

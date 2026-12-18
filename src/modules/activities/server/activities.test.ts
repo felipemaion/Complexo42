@@ -11,10 +11,11 @@ const rpc = (result: { data?: unknown; error?: unknown }) => {
 
 describe("readMyActivities", () => {
   it("traduz a linha do banco", async () => {
-    const row = { id: "a", title: "Ler", description: null, due_on: "2026-12-20", status: "open", origin: "national", individual: false, response_status: null, course: true, required: false };
+    const row = { id: "a", title: "Ler", description: null, due_on: "2026-12-20", status: "open", origin: "national", individual: false, response_status: null, course: true, required: false, link_networks: null };
     await expect(readMyActivities(rpc({ data: [row] }).client)).resolves.toEqual([
-      { id: "a", title: "Ler", description: null, dueOn: "2026-12-20", status: "open", origin: "national", individual: false, response: null, course: true, required: false },
+      { id: "a", title: "Ler", description: null, dueOn: "2026-12-20", status: "open", origin: "national", individual: false, response: null, course: true, required: false, linkNetworks: [] },
     ]);
+    await expect(readMyActivities(rpc({ data: [{ ...row, link_networks: ["youtube"] }] }).client)).resolves.toMatchObject([{ linkNetworks: ["youtube"] }]);
   });
 
   it("erro ou formato inesperado: nulo, para a tela avisar a falha em vez de dizer que não há nada", async () => {
@@ -90,5 +91,37 @@ describe("runActivityCall", () => {
     const { client, call: spy } = rpc({ error });
     await expect(runActivityCall(client, call)).resolves.toEqual(result);
     expect(spy).toHaveBeenCalledWith("start_activity", { p_activity: "a" });
+  });
+});
+
+describe("publicar pedindo os links das redes (#742)", () => {
+  const publish = { action: "publish" as const, rpc: "create_activity", args: { p_unit: "u", p_house: "casa-a" }, networks: ["youtube", "x"] };
+  const answers = (...results: { data?: unknown; error?: unknown }[]) => {
+    const call = vi.fn(async () => {
+      const next = results.shift() ?? {};
+      return { data: next.data ?? null, error: next.error ?? null };
+    });
+    return { client: { rpc: call } as unknown as HouseClient, call };
+  };
+
+  it("cria a atividade e logo pede as redes nela", async () => {
+    const { client, call } = answers({ data: "nova" }, {});
+    await expect(runActivityCall(client, publish)).resolves.toEqual({ ok: true });
+    expect(call.mock.calls).toEqual([
+      ["create_activity", { p_unit: "u", p_house: "casa-a" }],
+      ["set_activity_link_check", { p_activity: "nova", p_networks: ["youtube", "x"] }],
+    ]);
+  });
+
+  it("se o pedido falha, cancela a atividade recém-criada: nada fica publicado sem as redes", async () => {
+    const { client, call } = answers({ data: "nova" }, { error: { code: "22023" } }, {});
+    await expect(runActivityCall(client, publish)).resolves.toEqual({ ok: false, error: "invalid" });
+    expect(call).toHaveBeenLastCalledWith("cancel_activity", { p_activity: "nova" });
+  });
+
+  it("se a criação falha, não pede nada", async () => {
+    const { client, call } = answers({ error: { code: "42501" } });
+    await expect(runActivityCall(client, publish)).resolves.toEqual({ ok: false, error: "forbidden" });
+    expect(call).toHaveBeenCalledTimes(1);
   });
 });

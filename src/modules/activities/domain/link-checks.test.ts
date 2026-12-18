@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { linkCipherRow, linkOnHosts, parseActivityLinks, type LinkNetwork } from "./link-checks";
+import { linkCipherRow, linkOnHosts, parseActivityLinks, profileLinksFor, type LinkNetwork } from "./link-checks";
 
 const networks: LinkNetwork[] = [
   { key: "youtube", label: "YouTube", hosts: ["youtube.com", "www.youtube.com"] },
@@ -57,5 +57,21 @@ describe("parseActivityLinks", () => {
 describe("linkCipherRow", () => {
   it("o contexto da cifra é a linha: atividade, pessoa e rede", () => {
     expect(linkCipherRow("a1", "p1", "youtube")).toBe("a1:p1:youtube");
+  });
+});
+
+describe("profileLinksFor: o botão \"Usar os do meu perfil\"", () => {
+  const profile = ["https://www.instagram.com/perfil", "https://site.com/eu", "https://www.tiktok.com/@perfil", "https://instagram.com/outro"];
+
+  it("leva para cada rede pedida o primeiro link do perfil no host dela", () => {
+    expect(profileLinksFor(profile, ["instagram", "tiktok", "youtube"], networks)).toEqual({
+      instagram: "https://www.instagram.com/perfil",
+      tiktok: "https://www.tiktok.com/@perfil",
+    });
+  });
+
+  it("rede não pedida ou link fora dos hosts fica de fora", () => {
+    expect(profileLinksFor(profile, ["youtube"], networks)).toEqual({});
+    expect(profileLinksFor(["https://instagram.com.golpe.com/x"], ["instagram"], networks)).toEqual({});
   });
 });

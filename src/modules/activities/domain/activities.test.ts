@@ -5,7 +5,7 @@ const ID = "00000000-0000-4000-8000-000000000001";
 const PERSON = "00000000-0000-4000-8000-000000000002";
 
 const activity = (over: Partial<Activity> = {}): Activity => ({
-  id: ID, title: "Ler", description: null, dueOn: "2026-12-20", status: "open", origin: "house", individual: false, response: null, course: false, required: true, ...over,
+  id: ID, title: "Ler", description: null, dueOn: "2026-12-20", status: "open", origin: "house", individual: false, response: null, course: false, required: true, linkNetworks: [], ...over,
 });
 
 describe("activitySteps", () => {
@@ -63,6 +63,41 @@ describe("parseActivityForm", () => {
     expect(parseActivityForm(form({ ...publish, medalha: PERSON }))).toMatchObject({ args: { p_badge: PERSON } });
     expect(parseActivityForm(form({ ...publish, medalha: "" }))?.args).not.toHaveProperty("p_badge");
     expect(parseActivityForm(form({ ...publish, medalha: "x" }))).toBeNull();
+  });
+
+  describe("links das redes (#742)", () => {
+    const links = { networks: ["youtube", "instagram", "x"], reasons: ["photo_differs", "handle_differs", "link_broken", "other"] };
+    const withNetworks = (fields: Record<string, string>, networks: string[]) => {
+      const data = form(fields);
+      for (const network of networks) data.append("rede", network);
+      return data;
+    };
+
+    it("publicar pedindo as redes marcadas", () => {
+      expect(parseActivityForm(withNetworks(publish, ["youtube", "x"]), links)).toMatchObject({ rpc: "create_activity", networks: ["youtube", "x"] });
+      expect(parseActivityForm(form(publish), links)).not.toHaveProperty("networks");
+    });
+
+    it.each([
+      ["rede fora da config", publish, ["orkut"]],
+      ["rede repetida", publish, ["youtube", "youtube"]],
+      ["alvo sem casa (Nacional ou estado)", { ...publish, alvo: `${ID}|` }, ["youtube"]],
+    ])("recusa: %s", (_, fields, networks) => {
+      expect(parseActivityForm(withNetworks(fields, networks), links)).toBeNull();
+    });
+
+    it("sem a lista da config, nenhuma rede passa", () => {
+      expect(parseActivityForm(withNetworks(publish, ["youtube"]))).toBeNull();
+    });
+
+    it("devolver com o motivo da lista fechada", () => {
+      const back = { acao: "return", atividade: ID, pessoa: PERSON };
+      expect(parseActivityForm(form({ ...back, motivo: "photo_differs" }), links)).toMatchObject({
+        rpc: "return_activity_response", args: { p_activity: ID, p_person: PERSON, p_reason: "photo_differs" },
+      });
+      expect(parseActivityForm(form(back), links)?.args).not.toHaveProperty("p_reason");
+      expect(parseActivityForm(form({ ...back, motivo: "texto livre" }), links)).toBeNull();
+    });
   });
 
   it.each([
