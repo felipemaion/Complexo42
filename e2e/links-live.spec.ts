@@ -178,6 +178,10 @@ test("o líder pede os links das redes, a pessoa manda com os do perfil, o líde
   await card.getByRole("button", { name: "Usar os do meu perfil" }).click();
   await expect(card.getByLabel("Instagram")).toHaveValue("https://www.instagram.com/pessoa.atenas");
   await expect(card.getByLabel("YouTube")).toHaveValue("");
+  // Salvar sem enviar: guarda o que já tem e volta depois.
+  await card.getByRole("button", { name: `Salvar sem enviar: ${title}` }).click();
+  await expect(pessoa.getByRole("status").first()).toHaveText("Links salvos. Envie quando tiver os de todas as redes.");
+  await expect(card.getByLabel("Instagram")).toHaveValue("https://www.instagram.com/pessoa.atenas");
   await card.getByLabel("YouTube").fill("https://www.youtube.com/@pessoa.atenas");
   await expectAccessible(pessoa, "o formulário dos links");
   await expectTouchTargets(pessoa, "[data-testid=my-activity]");
@@ -192,6 +196,7 @@ test("o líder pede os links das redes, a pessoa manda com os do perfil, o líde
   await expect(answer.getByTestId("response-links")).toHaveCount(0);
   await answer.getByRole("link", { name: "Ver os links: Pessoa Atenas" }).click();
   const links = answer.getByTestId("response-links");
+  await expect(answer).toContainText("Abra cada link e confira se a foto e o @ são os mesmos em todas as redes.");
   await expect(links.getByRole("link", { name: /youtube\.com\/@pessoa\.atenas/ })).toHaveAttribute("target", "_blank");
   await expect(links.getByRole("link", { name: /instagram\.com\/pessoa\.atenas/ })).toHaveAttribute("rel", "noopener noreferrer");
   await expectAccessible(lider, "a fila com os links");

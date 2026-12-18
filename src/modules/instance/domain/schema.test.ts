@@ -402,6 +402,7 @@ const valid = {
       due: "Prazo alterado.",
       close: "Atividade encerrada.",
       cancel: "Atividade cancelada.",
+      links_saved: "t",
     },
   },
   courses: {
@@ -471,7 +472,7 @@ const valid = {
     text: {
       requestLegend: "t", requestHint: "t", asked: "t", fieldHint: "t", useProfile: "t", useProfileDone: "t", send: "t", sendHint: "t",
       returned: "t", sentTitle: "t", viewLinks: "t", viewHint: "t", linksOf: "t", opensNewTab: "t", unreadable: "t", missing: "t",
-      limit: "t", readFailed: "t", reasonLabel: "t", giveBack: "t",
+      limit: "t", readFailed: "t", reasonLabel: "t", giveBack: "t", checkHint: "t", save: "t", saveHint: "t",
       reasons: { photo_differs: "t", handle_differs: "t", link_broken: "t", other: "t" },
     },
   },
