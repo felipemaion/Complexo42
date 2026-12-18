@@ -3,7 +3,7 @@
 # referência completa: https://supabase.com/docs/guides/local-development/cli/config
 # Produção e staging rodam Supabase auto-hospedado (ADR 0009, pasta deploy/): evitar recursos
 # que só existem no Supabase Cloud.
-project_id = "complexo42-tarefas-gantt"
+project_id = "complexo42"
 
 [api]
 port = 54321
