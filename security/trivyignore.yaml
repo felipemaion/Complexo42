@@ -8,6 +8,12 @@ vulnerabilities:
   - id: CVE-2026-38754
     statement: >-
       busybox, busybox-binsh e ssl_client 1.37.0-r32 (alpine 3.24.4): correção r33+ ainda não publicada
-      para aarch64 no Alpine 3.24 (x86_64 já está em r34); o apk upgrade do Dockerfile já instala a
+      para aarch64 no Alpine 3.24 (x86_64 já está em r35); o apk upgrade do Dockerfile já instala a
       correção assim que sair. Remover esta exceção quando o índice aarch64 trouxer r33+.
+    expired_at: 2026-12-24
+  - id: CVE-2026-124747
+    statement: >-
+      busybox, busybox-binsh e ssl_client 1.37.0-r32 (alpine 3.24.4): correção r35+ ainda não publicada
+      para aarch64 no Alpine 3.24 (x86_64 já está em r35); o apk upgrade do Dockerfile já instala a
+      correção assim que sair. Remover esta exceção quando o índice aarch64 trouxer r35+.
     expired_at: 2026-12-24
