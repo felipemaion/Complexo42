@@ -508,6 +508,63 @@ test("dependências (ADR 0024): a líder liga e marca \"Requer aprovação\"; a 
   await expect(byTitle(lead, "team-task", "Montar as mesas").getByTestId("at-risk")).toHaveCount(0);
 });
 
+test("cronograma (ADR 0024): Gantt com barras que são links no desktop e agenda por semana no celular", async ({ browser }) => {
+  test.setTimeout(240_000);
+  const day = (offset: number) => new Date(Date.now() + offset * 86_400_000).toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" });
+  const root = await createPerson("crono.raiz");
+  await makeManager(root.id, "br");
+  const ana = await createPerson("crono.ana", PARENT_PATH, "Ana Exemplo");
+  const beto = await createPerson("crono.beto", PARENT_PATH, "Beto Exemplo");
+  const teamId = (await (await rpcAs(root, "create_team", { p_parent: await unitId(PARENT_PATH), p_name: `Equipe do cronograma ${Date.now()}` })).json()) as string;
+  expect((await rpcAs(root, "add_team_members", { p_team: teamId, p_profiles: [ana.id, beto.id] })).ok).toBe(true);
+  expect((await rpcAs(root, "set_team_lead", { p_team: teamId, p_profile: ana.id })).ok).toBe(true);
+  const missionUuid = (await (await rpcAs(ana, "create_team_mission", { p_team: teamId, p_title: "Reunião de moradores", p_description: null, p_owner: ana.id, p_due: day(20) })).json()) as string;
+  const make = async (title: string, due: string) => {
+    const res = await rpcAs(ana, "create_team_task", { p_mission: missionUuid, p_title: title, p_description: null, p_assignee: beto.id, p_due: due });
+    expect(res.ok).toBe(true);
+    return (await res.json()) as string;
+  };
+  const room = await make("Reservar a sala", day(-2));
+  const invite = await make("Convidar os vizinhos", day(5));
+  await make("Fazer a ata", day(12));
+  await make("Confirmar o som", day(0));
+  const signup = await make("Abrir a inscrição", day(-5));
+  expect((await rpcAs(ana, "add_team_task_dependency", { p_task: invite, p_depends_on: room })).ok).toBe(true);
+  for (const step of ["start_team_task", "deliver_team_task"]) expect((await rpcAs(beto, step, { p_task: signup })).ok).toBe(true);
+  expect((await rpcAs(ana, "approve_team_task", { p_task: signup })).ok).toBe(true);
+
+  // Do quadro, a aba leva ao cronograma; a aba atual fica marcada.
+  const member = await session(browser, beto);
+  await member.setViewportSize({ width: 1440, height: 900 });
+  await member.goto(`/tarefas/equipes/${teamId}/missoes/${missionUuid}`);
+  await member.getByRole("navigation", { name: "Vistas da missão" }).getByRole("link", { name: "Cronograma" }).click();
+  await expect(member).toHaveURL(new RegExp(`/missoes/${missionUuid}/cronograma$`));
+  await expect(member.getByRole("link", { name: "Cronograma" })).toHaveAttribute("aria-current", "page");
+
+  // Desktop: uma barra por tarefa, cada uma um link que diz a situação, as datas e o que espera.
+  await expect(member.getByTestId("gantt-bar")).toHaveCount(5);
+  await expect(member.getByRole("link", { name: /^Reservar a sala: a fazer · atrasada, de / })).toHaveCount(1);
+  await expect(member.getByRole("link", { name: /^Convidar os vizinhos: a fazer · espera outra tarefa · em risco, de .*\. Espera: Reservar a sala$/ })).toHaveCount(1);
+  await expect(member.getByTestId("agenda")).toBeHidden();
+  await expectAccessible(member, "cronograma");
+
+  // Celular: a agenda, sem Gantt; atrasadas primeiro, "Libera:" na anterior, aprovadas recolhidas.
+  await member.setViewportSize({ width: 390, height: 900 });
+  await expect(member.getByTestId("gantt")).toBeHidden();
+  await expect(member.getByTestId("agenda-overdue").getByRole("heading", { name: "Reservar a sala" })).toHaveCount(1);
+  await expect(member.getByTestId("agenda-overdue")).toContainText("Libera: Convidar os vizinhos");
+  // A semana de hoje é dita em palavra, não só por destaque.
+  await expect(member.getByTestId("agenda-week").getByRole("heading", { name: /^Esta semana, de / })).toHaveCount(1);
+  await expect(member.getByTestId("agenda-done").getByRole("heading", { name: "Abrir a inscrição" })).toBeHidden();
+  await member.getByTestId("agenda-done").locator("summary").click();
+  await expect(member.getByTestId("agenda-done").getByRole("heading", { name: "Abrir a inscrição" })).toBeVisible();
+
+  // A barra leva ao cartão da tarefa na tela da equipe.
+  await member.setViewportSize({ width: 1440, height: 900 });
+  await member.getByRole("link", { name: /^Fazer a ata:/ }).click();
+  await expect(member).toHaveURL(new RegExp(`/tarefas/equipes/${teamId}#tarefa-`));
+});
+
 async function taskId(mission: string, title: string): Promise<string> {
   const [row] = await (await admin(`/rest/v1/team_tasks?mission_id=eq.${mission}&title=eq.${encodeURIComponent(title)}&select=id`)).json();
   return row.id;
