@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { courseLinkOk, courseLinkState, courseWhen, parseCourseForm, splitCourses, type Course } from "./courses";
+import { courseCanMark, courseLinkOk, courseLinkState, courseWhen, parseCourseForm, splitCourses, type Course } from "./courses";
 
 const hosts = { video: ["youtube.com", "www.youtube.com", "m.youtube.com", "youtu.be"], online: ["meet.google.com"] } as const;
 const options = { audiences: ["house", "unit"] as const, hosts };
@@ -106,5 +106,22 @@ describe("courseLinkState e courseWhen", () => {
 
   it("mostra dia e horário em Brasília", () => {
     expect(courseWhen("2027-01-10T22:00:00Z", "2027-01-11T00:30:00Z")).toEqual({ date: "10/01/2027", start: "19:00", end: "21:30" });
+  });
+});
+
+describe("courseCanMark", () => {
+  const now = new Date("2027-01-10T20:00:00-03:00");
+
+  it("vídeo: a qualquer hora, enquanto está aberto e a pessoa não entregou", () => {
+    expect(courseCanMark(course(), now)).toBe(true);
+    expect(courseCanMark(course({ response: "doing" }), now)).toBe(true);
+    expect(courseCanMark(course({ response: "delivered" }), now)).toBe(false);
+    expect(courseCanMark(course({ status: "closed" }), now)).toBe(false);
+  });
+
+  it("aula online e presencial: só depois do início", () => {
+    const later = course({ format: "online", url: null, startsAt: "2027-01-11T22:00:00Z", endsAt: "2027-01-12T00:00:00Z" });
+    expect(courseCanMark(later, now)).toBe(false);
+    expect(courseCanMark({ ...later, startsAt: "2027-01-10T22:30:00Z" }, now)).toBe(true);
   });
 });
