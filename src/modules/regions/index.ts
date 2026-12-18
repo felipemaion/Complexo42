@@ -56,3 +56,14 @@ export {
 } from "./domain/state-coordination";
 export { isActiveState, readStateCoordination } from "./server/state-coordination";
 export { StateCoordinationPicker, type StateCoordinationText, type StatePickerItem } from "./components/state-coordination-picker";
+export {
+  RELOCATION_FIELDS,
+  parseRelocateForm,
+  relocationHref,
+  relocationPath,
+  relocationRoles,
+  type RelocateError,
+  type RelocationGroup,
+  type RelocationRole,
+} from "./domain/relocation";
+export { readMyRelocation, readRelocatable, readRelocationOptions, relocatePerson, type RelocationOptions } from "./server/relocation";

@@ -32,6 +32,8 @@ type Props = {
   text: InstanceConfig["skills"]["search"];
   teamsText: InstanceConfig["teams"];
   historyLabel: string;
+  /** "Remanejar" (#743): o link aparece só em quem `relocatable_people` devolve. */
+  relocateLabel: string;
   /** As coortes da instância, já com o nome (#519). */
   cohorts: { year: number; label: string }[];
 };
@@ -41,6 +43,7 @@ export function PeopleSearch({
   text,
   teamsText,
   historyLabel,
+  relocateLabel,
   cohorts,
 }: Readonly<Props>) {
   const [posted, action] = useActionState(searchPeopleAction, null);
@@ -54,9 +57,11 @@ export function PeopleSearch({
     current,
     result,
     managed,
+    relocatable,
     access,
     escopo,
   } = data;
+  const canRelocate = new Set(relocatable);
   const skillById = new Map(catalog.map((skill) => [skill.id, skill]));
   // A contagem fica sempre montada, para o leitor de tela anunciar a resposta; se o botão usado sumiu (a última
   // página), o foco vai para ela em vez de se perder no começo do documento.
@@ -362,6 +367,17 @@ export function PeopleSearch({
                       aria-label={`${historyLabel}: ${person.name ?? text.unreadableName}`}
                     >
                       {historyLabel}
+                    </Link>
+                  )}
+                  {canRelocate.has(person.id) && (
+                    <Link
+                      href={`/coordenacao/pessoas/${person.id}/remanejar`}
+                      prefetch={false}
+                      className={`${textLinkClass()} self-start text-base`}
+                      aria-label={`${relocateLabel}: ${person.name ?? text.unreadableName}`}
+                      data-testid="relocate-link"
+                    >
+                      {relocateLabel}
                     </Link>
                   )}
                   <SkillChips

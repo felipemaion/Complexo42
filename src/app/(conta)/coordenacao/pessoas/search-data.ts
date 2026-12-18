@@ -4,6 +4,7 @@ import "server-only";
 import { academyCohortMembers } from "@/modules/academy";
 import type { HouseClient } from "@/modules/houses";
 import { readSubtreeUnitIds } from "@/modules/navigation/server";
+import { readRelocatable } from "@/modules/regions";
 import { readManagedTeams } from "@/modules/teams";
 import { defaultSearchPageSize, findPersonByEmail, morePeopleByName, listMunicipalities, listSearchSkills, listTeams, parsePeopleQuery, searchPeople, searchPeopleByName, searchQueryString, type MunicipalityOption, type PersonResult, type SearchCursor, type SearchError, type SearchFilters, type SearchSkill, type TeamOption } from "@/modules/skills";
 import { academyYearIndexer, decryptField } from "@/server/crypto";
@@ -25,6 +26,8 @@ export type SearchData = {
   current: string;
   result: Found | null;
   managed: Awaited<ReturnType<typeof readManagedTeams>> | null;
+  /** Quem do resultado quem busca pode remanejar (#743): só conforto, `relocate_person` confere de novo. */
+  relocatable: string[];
   /** O que a tela mostra a quem busca: o campo de nome e o histórico (#540, PR 7b). */
   access: Pick<SearchAccess, "byName" | "teamWork">;
   escopo: string | null;
@@ -74,9 +77,13 @@ export async function loadSearch(request: Request): Promise<SearchData> {
   const [catalog, teams, municipalities] = await Promise.all([listSearchSkills(client), listTeams(client), filters.state ? listMunicipalities(client, filters.state) : Promise.resolve([])]);
   const result = await search(request);
   // Equipes onde o gestor pode pôr as pessoas marcadas (#28). Só conforto: `add_team_members` confere o escopo no banco.
-  const managed = access.teamWork && result?.ok && result.people.length > 0 ? await readManagedTeams(client, userId) : null;
+  const found = result?.ok ? result.people.map((person) => person.id) : [];
+  const [managed, relocatable] = await Promise.all([
+    access.teamWork && found.length > 0 ? readManagedTeams(client, userId) : Promise.resolve(null),
+    access.teamWork ? readRelocatable(client, found) : Promise.resolve(new Set<string>()),
+  ]);
   // As equipes do filtro e de "pôr em equipe" acompanham o recorte.
   const subtree = scope && !scope.houseKey ? await readSubtreeUnitIds(client, scope.unitId) : null;
   const inScope = <T extends { id: string }>(items: T[]) => (subtree ? items.filter((item) => subtree.has(item.id)) : items);
-  return { catalog, teams: inScope(teams), municipalities, filters, ...(q && { q }), current, result, managed: managed && { ...managed, teams: inScope(managed.teams) }, escopo: scope?.param ?? null, access: { byName: access.byName, teamWork: access.teamWork } };
+  return { catalog, teams: inScope(teams), municipalities, filters, ...(q && { q }), current, result, managed: managed && { ...managed, teams: inScope(managed.teams) }, relocatable: [...relocatable], escopo: scope?.param ?? null, access: { byName: access.byName, teamWork: access.teamWork } };
 }
