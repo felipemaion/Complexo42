@@ -2,7 +2,7 @@
 // banco vira código curto; nada do texto do banco sobe além do papel conhecido.
 import { describe, expect, it } from "vitest";
 import type { RegionsClient } from "./regions";
-import { readMyRelocation, readRelocatable, readRelocationOptions, relocatePerson } from "./relocation";
+import { readMyRelocation, readRelocatable, readRelocationOptions, readRelocationPreview, relocatePerson } from "./relocation";
 
 const P = "00000000-0000-4000-8000-000000000001";
 const T = "00000000-0000-4000-8000-000000000002";
@@ -37,6 +37,24 @@ describe("readRelocationOptions", () => {
   it("papel fora da lista não chega à tela", async () => {
     const result = await readRelocationOptions(client({ data: { name_enc: null, current: "A", blocking_role: "x", targets: [] } }).client, P, decrypt as never);
     expect(result.ok && result.options.blockingRole).toBeNull();
+  });
+});
+
+describe("readRelocationPreview", () => {
+  it("a equipe que a pessoa deixa e as tarefas abertas", async () => {
+    const { client: c, calls } = client({ data: { team: "Equipe A", leaves_team: true, open_tasks: 2 } });
+    expect(await readRelocationPreview(c, P, T)).toEqual({ team: "Equipe A", leavesTeam: true, openTasks: 2 });
+    expect(calls).toEqual([{ fn: "relocation_preview", args: { p_person: P, p_to: T } }]);
+  });
+  it("nulo, erro ou forma estranha: sem prévia", async () => {
+    expect(await readRelocationPreview(client({ data: null }).client, P, T)).toBeNull();
+    expect(await readRelocationPreview(client({ error: { code: "XX000" } }).client, P, T)).toBeNull();
+    expect(await readRelocationPreview(client({ data: { team: 1 } }).client, P, T)).toBeNull();
+  });
+  it("id inválido nem vai ao banco", async () => {
+    const { client: c, calls } = client({});
+    expect(await readRelocationPreview(c, P, "x")).toBeNull();
+    expect(calls).toEqual([]);
   });
 });
 

@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const P = "00000000-0000-4000-8000-000000000001";
 const B = "00000000-0000-4000-8000-000000000002";
-const reads = vi.hoisted(() => ({ options: vi.fn() }));
+const reads = vi.hoisted(() => ({ options: vi.fn(), preview: vi.fn() }));
 
 vi.mock("server-only", () => ({}));
 vi.mock("next/navigation", () => ({ notFound: () => { throw new Error("NOT_FOUND"); } }));
@@ -15,7 +15,7 @@ vi.mock("@/modules/houses", () => ({ sessionHouseClient: async () => ({}) }));
 vi.mock("./actions", () => ({ relocateAction: async () => {} }));
 vi.mock("@/modules/regions", async () => {
   const domain = await import("@/modules/regions/domain/relocation");
-  return { ...domain, readRelocationOptions: reads.options };
+  return { ...domain, readRelocationOptions: reads.options, readRelocationPreview: reads.preview };
 });
 
 const { default: RelocatePage } = await import("./page");
@@ -35,7 +35,10 @@ const options = (extra: object = {}) => ({
   },
 });
 
-beforeEach(() => reads.options.mockReset());
+beforeEach(() => {
+  reads.options.mockReset();
+  reads.preview.mockReset().mockResolvedValue({ team: null, leavesTeam: false, openTasks: 0 });
+});
 
 describe("tela Remanejar", () => {
   it("quem não pode remanejar recebe 404", async () => {
@@ -51,6 +54,7 @@ describe("tela Remanejar", () => {
     expect(html).toContain('<optgroup label="São Paulo">');
     expect(html).toContain('<optgroup label="MG">');
     expect(html).toContain("São Paulo (o estado, sem regional)");
+    expect(html).toContain('<option value="" disabled="" selected="">Escolha a regional</option>');
     expect(html).not.toContain('data-testid="relocation-confirm"');
   });
 
@@ -60,6 +64,28 @@ describe("tela Remanejar", () => {
     expect(html).toContain('data-testid="relocation-confirm"');
     expect(html).toContain("Ana Teste sai de Região A e passa a atuar em Região B.");
     expect(html).toContain(`name="para" value="${B}"`);
+    expect(html).not.toContain('data-testid="relocation-team"');
+  });
+
+  it("a confirmação diz se a pessoa sai da equipe e quantas tarefas ficam sem responsável", async () => {
+    reads.options.mockResolvedValue(options());
+    reads.preview.mockResolvedValue({ team: "Equipe Leste", leavesTeam: true, openTasks: 2 });
+    const html = await render({ para: B });
+    expect(reads.preview).toHaveBeenCalledWith(expect.anything(), P, B);
+    expect(html).toContain("Sai da equipe Equipe Leste.");
+    expect(html).toContain("2 tarefas abertas da pessoa nessa equipe ficam sem responsável.");
+    reads.preview.mockResolvedValue({ team: "Equipe Leste", leavesTeam: true, openTasks: 1 });
+    expect(await render({ para: B })).toContain("1 tarefa aberta da pessoa nessa equipe fica sem responsável.");
+    reads.preview.mockResolvedValue({ team: "Equipe Leste", leavesTeam: true, openTasks: 0 });
+    expect(await render({ para: B })).not.toContain("sem responsável");
+  });
+
+  it("a equipe que continua aceitando a pessoa: ela fica", async () => {
+    reads.options.mockResolvedValue(options());
+    reads.preview.mockResolvedValue({ team: "Equipe Estadual", leavesTeam: false, openTasks: 3 });
+    const html = await render({ para: B });
+    expect(html).toContain("Continua na equipe Equipe Estadual, que aceita a unidade nova.");
+    expect(html).not.toContain("sem responsável");
   });
 
   it("destino fora da lista volta para a escolha", async () => {
