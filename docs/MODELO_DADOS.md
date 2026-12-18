@@ -643,6 +643,11 @@ política e sem acesso direto: só `public.relocate_person` grava e só as funç
   cobertura não apaga a exceção.
 - **Aviso:** `public.my_relocation()` devolve à própria pessoa o último remanejamento dos últimos 14 dias (nome da
   unidade de destino e data), sem quem remanejou.
+- **Tela** (`/coordenacao/pessoas/[id]/remanejar`, `20261218600000`): `public.relocation_options(pessoa)` devolve, só a
+  quem pode remanejá-la (senão nulo, e a página dá 404), o nome cifrado, a unidade atual, o papel que impede e os
+  destinos (as regiões e os estados onde quem chama tem escopo de `manager` no mesmo estado, ou todos para a Nacional).
+  `public.relocatable_people(ids)` diz em quais pessoas do resultado da busca aparece o link "Remanejar" (até 100).
+  As duas só leem; `relocate_person` confere tudo de novo.
 
 ### `houses` e `house_members` (ADR 0008 §2, ADR 0011)
 `houses`: `key` (PK; o `id` da casa em `config/instance.ts`: minúsculas, números e hífens, até
