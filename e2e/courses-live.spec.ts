@@ -3,7 +3,7 @@ import { mkdirSync } from "node:fs";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Browser, type Page } from "@playwright/test";
 import { giveHouse } from "./give-house";
-import { uniqueEmail } from "./unique-email";
+import { uniqueDigits, uniqueEmail } from "./unique-email";
 
 // Cursos da casa (#740, ADR 0026), contra um Supabase local: o líder de Atenas cria um curso em vídeo aberto às demais
 // casas da região e uma aula online só para a casa. A pessoa de Atenas vê os dois como obrigatórios; a de Esparta vê só o
@@ -14,7 +14,6 @@ const SERVICE = process.env.E2E_LIVE_SERVICE_ROLE_KEY;
 test.skip(!API || !SERVICE, "precisa do Supabase local e da chave service_role");
 
 const SAO_PAULO = 3550308;
-const UNIT_PATH = "br.sp.abc";
 const WCAG_TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
 
 /** O formato do ADR 0003 §3, com a mesma chave de teste do app (playwright.config.ts). */
@@ -37,7 +36,24 @@ async function unitId(path: string): Promise<string> {
   return unit.id;
 }
 
-async function createPerson(tag: string, house: string, name: string): Promise<{ id: string; email: string }> {
+/**
+ * Região própria do teste, como em activities-live: o curso aberto às demais casas aparece em "Minhas tarefas" de todos
+ * da unidade, e em br.sp.abc (usada por outros specs, em paralelo) esconderia a frase de vazio deles.
+ */
+async function ownRegion(): Promise<string> {
+  const stamp = uniqueDigits(8);
+  const [regionType] = (await (await admin("/rest/v1/unit_types?key=eq.region&select=id")).json()) as { id: string }[];
+  const created = await admin("/rest/v1/units", {
+    method: "POST",
+    headers: { Prefer: "return=representation" },
+    body: JSON.stringify({ type_id: regionType!.id, parent_id: await unitId("br.sp"), slug: `curso_${stamp}`, name: `Região do curso ${stamp}`, path: "x" }),
+  });
+  expect(created.status).toBe(201);
+  const [region] = (await created.json()) as { path: string }[];
+  return region!.path;
+}
+
+async function createPerson(tag: string, house: string, name: string, unitPath: string): Promise<{ id: string; email: string }> {
   const email = uniqueEmail(`cursos.${tag}`);
   const password = `Cursos-${tag}-${Date.now()}-teste-longa`;
   const user = await (await admin("/auth/v1/admin/users", { method: "POST", body: JSON.stringify({ email, password, email_confirm: true }) })).json();
@@ -53,7 +69,7 @@ async function createPerson(tag: string, house: string, name: string): Promise<{
   await giveHouse(admin, user.id, house);
   await admin("/rest/v1/consent_acceptances", { method: "POST", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ user_id: user.id, version: "v1" }) });
   await admin(`/rest/v1/unit_members?profile_id=eq.${user.id}&left_at=is.null`, { method: "PATCH", body: JSON.stringify({ left_at: new Date().toISOString() }) });
-  const placed = await admin("/rest/v1/unit_members", { method: "POST", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ unit_id: await unitId(UNIT_PATH), profile_id: user.id }) });
+  const placed = await admin("/rest/v1/unit_members", { method: "POST", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ unit_id: await unitId(unitPath), profile_id: user.id }) });
   expect(placed.status).toBe(201);
   return { id: user.id, email };
 }
@@ -113,13 +129,14 @@ const isoDay = (offset: number): string => new Date(Date.now() + offset * 86_400
 
 test("o líder cria cursos; a casa vê como obrigatório, a outra casa como optativo, marca feito e o líder confirma", async ({ browser }) => {
   test.setTimeout(180_000);
-  const leader = await createPerson("lider", "atenas", "Líder Atenas");
-  const own = await createPerson("atenas", "atenas", "Pessoa Atenas");
-  const other = await createPerson("esparta", "esparta", "Pessoa Esparta");
+  const region = await ownRegion();
+  const leader = await createPerson("lider", "atenas", "Líder Atenas", region);
+  const own = await createPerson("atenas", "atenas", "Pessoa Atenas", region);
+  const other = await createPerson("esparta", "esparta", "Pessoa Esparta", region);
   const role = await admin("/rest/v1/role_assignments", {
     method: "POST",
     headers: { Prefer: "return=minimal" },
-    body: JSON.stringify({ profile_id: leader.id, role: "house_coordinator", unit_id: await unitId(UNIT_PATH), house_key: "atenas" }),
+    body: JSON.stringify({ profile_id: leader.id, role: "house_coordinator", unit_id: await unitId(region), house_key: "atenas" }),
   });
   expect(role.status).toBe(201);
   const videoTitle = `Gestão de crise ${Date.now()}`;
