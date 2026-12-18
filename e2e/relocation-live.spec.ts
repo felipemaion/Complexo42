@@ -146,6 +146,33 @@ test("o coordenador do estado remaneja uma pessoa para outra região e ela vê o
     body: JSON.stringify({ profile_id: manager.id, role: "manager", unit_id: await unitId("br.sp") }),
   });
   expect(role.status).toBe(201);
+  // A pessoa está numa equipe da região de origem, com uma tarefa aberta: a confirmação diz que ela sai e a tarefa fica
+  // sem responsável.
+  const [teamType] = (await (await admin("/rest/v1/unit_types?key=eq.team&select=id")).json()) as { id: string }[];
+  const teamName = `Equipe Origem ${stamp}`;
+  const teamRes = await admin("/rest/v1/units", {
+    method: "POST",
+    headers: { Prefer: "return=representation" },
+    body: JSON.stringify({ type_id: teamType!.id, parent_id: from.id, slug: `reman_equipe_${uniqueDigits(8)}`, name: teamName, path: "x" }),
+  });
+  expect(teamRes.status).toBe(201);
+  const [team] = (await teamRes.json()) as { id: string }[];
+  await admin(`/rest/v1/unit_members?profile_id=eq.${person.id}&left_at=is.null`, { method: "PATCH", body: JSON.stringify({ left_at: new Date().toISOString() }) });
+  expect((await admin("/rest/v1/unit_members", { method: "POST", body: JSON.stringify({ unit_id: team!.id, profile_id: person.id }) })).status).toBe(201);
+  const missionRes = await admin("/rest/v1/team_missions", {
+    method: "POST",
+    headers: { Prefer: "return=representation" },
+    body: JSON.stringify({ unit_id: team!.id, title: `Missão ${stamp}`, due_on: new Date(Date.now() + 30 * 86_400_000).toISOString().slice(0, 10) }),
+  });
+  expect(missionRes.status).toBe(201);
+  const [mission] = (await missionRes.json()) as { id: string }[];
+  const taskRes = await admin("/rest/v1/team_tasks", {
+    method: "POST",
+    headers: { Prefer: "return=representation" },
+    body: JSON.stringify({ mission_id: mission!.id, unit_id: team!.id, title: `Tarefa ${stamp}`, assignee_id: person.id, due_on: new Date(Date.now() + 10 * 86_400_000).toISOString().slice(0, 10), status: "doing" }),
+  });
+  expect(taskRes.status).toBe(201);
+  const [task] = (await taskRes.json()) as { id: string }[];
 
   // A busca: o link "Remanejar" na pessoa.
   const page = await newPage(browser, manager.email);
@@ -162,6 +189,7 @@ test("o coordenador do estado remaneja uma pessoa para outra região e ela vê o
   await expect(page.getByTestId("relocation-person")).toHaveText(personName);
   await expectAccessible(page, "escolha do destino");
   await expectTouchTargets(page, "main");
+  await expect(page.getByLabel("Para onde").locator("option").first()).toHaveText("Escolha a regional");
   await shot(page, "743-destino");
   await page.getByLabel("Para onde").selectOption({ label: to.name });
   await page.getByRole("button", { name: "Continuar" }).click();
@@ -170,6 +198,8 @@ test("o coordenador do estado remaneja uma pessoa para outra região e ela vê o
   const confirm = page.getByTestId("relocation-confirm");
   await expect(confirm).toContainText(`${personName} sai de`);
   await expect(confirm).toContainText(`passa a atuar em ${to.name}.`);
+  await expect(page.getByTestId("relocation-team")).toContainText(`Sai da equipe ${teamName}.`);
+  await expect(page.getByTestId("relocation-team")).toContainText("1 tarefa aberta da pessoa nessa equipe fica sem responsável.");
   await expectAccessible(page, "confirmação");
   await expectTouchTargets(page, "main");
   await shot(page, "743-confirmacao");
@@ -182,6 +212,8 @@ test("o coordenador do estado remaneja uma pessoa para outra região e ela vê o
   // O vínculo mudou para a região de destino.
   const [link] = (await (await admin(`/rest/v1/unit_members?profile_id=eq.${person.id}&left_at=is.null&select=unit_id`)).json()) as { unit_id: string }[];
   expect(link?.unit_id).toBe(to.id);
+  const [released] = (await (await admin(`/rest/v1/team_tasks?id=eq.${task!.id}&select=assignee_id`)).json()) as { assignee_id: string | null }[];
+  expect(released?.assignee_id).toBeNull();
 
   // A pessoa vê o aviso, sem o nome de quem remanejou.
   const personPage = await newPage(browser, person.email);
