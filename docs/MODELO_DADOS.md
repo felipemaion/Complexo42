@@ -627,14 +627,16 @@ política e sem acesso direto: só `public.relocate_person` grava e só as funç
   pelo endereço (`app.address_unit`: a região que cobre, ou o estado). Ela vale no gatilho do município, em
   `app.team_accepts` (com exceção, a equipe regional só da região escolhida e a estadual só do estado dela), na área
   (`app.coverage_region_of`), na realocação e na prévia (`app.state_member_moves`, `app.reallocate_state`,
-  `region_members` pela UF da exceção), na equipe mista (`app.regional_team_targets`) e no mapa (quem tem exceção não
-  entra nas contagens por município ou distrito). Mudar de cidade não a desfaz.
+  `region_members` pela UF da exceção), na equipe mista (`app.regional_team_targets`), no mapa (quem tem exceção não
+  entra nas contagens por município ou distrito) e na saída de equipe (`remove_team_member` devolve à unidade da
+  exceção). Mudar de cidade não a desfaz.
 - **Quem remaneja** (`relocate_person(pessoa, destino)`): dentro do estado, o `manager` com escopo na origem e no
   destino; entre estados, só a Nacional (`42501` para os demais e para si mesmo). O destino é uma região ou um estado
   ativo, nunca equipe nem a unidade atual; a pessoa está ativa e tem vínculo aberto (`22023`). Papel ativo na origem ou
   abaixo dela recusa com `22023` e a mensagem `role_at_origin:<papel>` (a autoridade revoga antes).
-- **Efeitos:** de volta à unidade da cobertura, a exceção é apagada; senão, gravada. O vínculo aberto fecha
-  (`left_reason` `moved`, `ended_by` = quem remanejou; as tarefas abertas na equipe antiga seguem
+- **Efeitos:** de volta à unidade da cobertura, a exceção é apagada; senão, gravada. A equipe que continua aceitando a
+  pessoa (`team_accepts` com a exceção nova, como a estadual do mesmo estado ou a nacional) fica. Senão, o vínculo
+  aberto fecha (`left_reason` `moved`, `ended_by` = quem remanejou; as tarefas abertas na equipe seguem
   `release_team_work`) e abre um no destino. A casa não muda. Grava `member_relocated`.
 - **Região arquivada:** `tg_units_archive_with_coverage` apaga as exceções que apontam para ela e grava um
   `member_relocated` por pessoa, da região para a unidade da cobertura, com o ator do arquivamento. Esvaziar a
