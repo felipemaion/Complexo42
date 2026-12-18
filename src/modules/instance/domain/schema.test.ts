@@ -402,6 +402,10 @@ const valid = {
       cancel: "Atividade cancelada.",
     },
   },
+  courses: {
+    audiences: ["house", "unit"],
+    linkHosts: { video: ["youtu.be"], online: ["meet.google.com"] },
+  },
   teamWork: {
     title: "Minhas tarefas",
     mineEmpty: "Você não tem tarefas agora.",
@@ -1050,6 +1054,19 @@ describe("parseInstanceConfig", () => {
     expect(fieldsOf({ ...valid, houses: [a, { ...b, id: "a" }] })).toEqual(["houses.1.id"]);
     expect(fieldsOf({ ...valid, houses: [{ ...a, id: "Casa A" }] })).toEqual(["houses.0.id"]);
     expect(fieldsOf({ ...valid, houses: [{ ...a, id: "a".repeat(64) }] })).toEqual(["houses.0.id"]);
+  });
+
+  it("cursos (#740): abertura conhecida, sem repetir e com a casa; hosts sem esquema nem caminho", () => {
+    const courses = valid.courses;
+    expect(fieldsOf({ ...valid, courses: { ...courses, audiences: ["house", "todos"] } })).toEqual(["courses.audiences.1"]);
+    expect(fieldsOf({ ...valid, courses: { ...courses, audiences: ["house", "house"] } })).toEqual(["courses.audiences"]);
+    expect(fieldsOf({ ...valid, courses: { ...courses, audiences: ["unit"] } })).toEqual(["courses.audiences"]);
+    expect(fieldsOf({ ...valid, courses: { ...courses, linkHosts: { ...courses.linkHosts, video: ["https://youtu.be"] } } })).toEqual([
+      "courses.linkHosts.video.0",
+    ]);
+    expect(fieldsOf({ ...valid, courses: { ...courses, linkHosts: { ...courses.linkHosts, online: [] } } })).toEqual([
+      "courses.linkHosts.online",
+    ]);
   });
 
   it("escolha da casa (#76): atividades obrigatórias e únicas; progresso com {current} e {total}", () => {

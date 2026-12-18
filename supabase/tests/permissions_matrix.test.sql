@@ -7,7 +7,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 
-truncate public.badge_images, public.profile_badges, public.badges, public.news_reads, public.news, public.questionnaire_data_grants, public.role_assignments, public.unit_members, public.house_members, public.mission_template_items, public.mission_template_dependencies, public.mission_template_tasks, public.mission_template_spheres, public.mission_templates, public.team_task_items, public.team_task_dependencies, public.team_tasks, public.team_missions, public.unit_coverage, public.contact_requests, public.team_swap_requests, public.activity_responses, public.activities, public.units;
+truncate public.badge_images, public.profile_badges, public.badges, public.news_reads, public.news, public.questionnaire_data_grants, public.role_assignments, public.unit_members, public.house_members, public.mission_template_items, public.mission_template_dependencies, public.mission_template_tasks, public.mission_template_spheres, public.mission_templates, public.team_task_items, public.team_task_dependencies, public.team_tasks, public.team_missions, public.unit_coverage, public.contact_requests, public.team_swap_requests, public.activity_courses, public.activity_responses, public.activities, public.units;
 
 -- ---------------------------------------------------------------------------------------
 -- Árvore
@@ -1059,7 +1059,7 @@ insert into matrix (actor, action, target, expected) values
   ('stu_ah', 'house_list', 'stu_bh', false),
   ('outsider', 'house_list', 'stu_ah', false);
 
-select plan((select count(*)::int from matrix) + 232);
+select plan((select count(*)::int from matrix) + 236);
 
 -- Nenhum id usado nos testes é nulo (#113): toda unidade e toda pessoa citada na matriz
 -- existe nas tabelas lidas como dono, e as 10 unidades da árvore foram capturadas.
@@ -2336,6 +2336,22 @@ select throws_ok(format('select public.delete_own_account(%L)', (select sample f
   'conta ativa sem login recente NÃO exclui, e o HMAC de outra pessoa não tira ninguém da lista');
 reset role;
 select is((select count(*)::int from public.access_allowlist), (select n from allowlist_before), 'a lista de autorizados continua igual');
+
+-- Cursos da casa (#740, ADR 0026): o líder cria só para a própria casa e unidade, o de outra casa não edita, e os
+-- detalhes (com o link da aula online) não se leem direto.
+set local role authenticated;
+select pg_temp.login('house_mon');
+select lives_ok($$ select public.create_course(pg_temp.unit('abc'), 'casa-t1', 'Curso da casa', null, current_date + 7, 'video', 'unit',
+  'https://youtu.be/abc123', null, null, null) $$, 'o líder da casa 1 no ABC cria curso da própria casa');
+select pg_temp.login('house_mg');
+select throws_ok($$ select public.create_course(pg_temp.unit('abc'), 'casa-t1', 'Curso da casa', null, current_date + 7, 'video', 'unit',
+  'https://youtu.be/abc123', null, null, null) $$, '42501', null, 'líder da mesma casa em outra unidade NÃO cria no ABC (fora do escopo)');
+select pg_temp.login('house2_mon');
+select throws_ok(format('select public.update_course(%L, %L, null, current_date + 7, %L, %L, %L, null, null, null)',
+  (select a.id from public.activities as a where a.title = 'Curso da casa'), 'Outro', 'video', 'unit', 'https://youtu.be/x'),
+  '42501', null, 'líder de outra casa NÃO edita o curso (fora do escopo)');
+select throws_ok($$ select count(*) from public.activity_courses $$, '42501', null, 'ninguém lê os detalhes do curso direto pela API');
+reset role;
 
 select * from finish();
 rollback;

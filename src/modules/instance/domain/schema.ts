@@ -11,6 +11,7 @@ const text = z.string().trim().min(1);
 const plural = z.strictObject({ one: text, many: text });
 const hexColor = z.string().regex(/^#[0-9a-fA-F]{6}$/, "cor no formato #RRGGBB");
 const httpsUrl = z.url({ protocol: /^https$/ });
+const linkHost = z.string().regex(/^[a-z0-9]+(?:[.-][a-z0-9]+)*$/, "só o host, sem https:// nem caminho");
 const slug = z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, "id em minúsculas, números e hífens");
 
 const roleLabelsShape = Object.fromEntries(roleKeys.map((key) => [key, text])) as Record<
@@ -985,6 +986,18 @@ export const instanceConfigSchema = z.strictObject({
     unnamed: text,
     errors: z.strictObject({ invalid: text, forbidden: text, failed: text, load: text }),
     done: z.strictObject({ publish: text, start: text, deliver: text, refuse: text, approve: text, return: text, due: text, close: text, cancel: text }),
+  }),
+  // Cursos da casa (#740, ADR 0026): a abertura que o líder pode escolher e os hosts aceitos por tipo. Espelham
+  // `app.course_audiences()` e `app.course_link_hosts()` (teste compara); ampliar a abertura pede revisão de privacidade.
+  courses: z.strictObject({
+    audiences: z
+      .array(z.enum(["house", "unit", "state", "national"]))
+      .refine((list) => new Set(list).size === list.length, "sem repetir")
+      .refine((list) => list.includes("house"), "a casa sempre pode escolher \"só para esta casa\""),
+    linkHosts: z.strictObject({
+      video: z.array(linkHost).min(1),
+      online: z.array(linkHost).min(1),
+    }),
   }),
   teamWork: z.strictObject({
     title: text,
