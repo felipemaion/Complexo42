@@ -7,7 +7,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 
-truncate public.badge_images, public.profile_badges, public.badges, public.news_reads, public.news, public.questionnaire_data_grants, public.role_assignments, public.unit_members, public.house_members, public.mission_template_items, public.mission_template_dependencies, public.mission_template_tasks, public.mission_template_spheres, public.mission_templates, public.team_task_items, public.team_task_dependencies, public.team_tasks, public.team_missions, public.unit_coverage, public.contact_requests, public.team_swap_requests, public.activity_courses, public.activity_responses, public.activities, public.units;
+truncate public.badge_images, public.profile_badges, public.badges, public.news_reads, public.news, public.questionnaire_data_grants, public.role_assignments, public.unit_members, public.house_members, public.mission_template_items, public.mission_template_dependencies, public.mission_template_tasks, public.mission_template_spheres, public.mission_templates, public.team_task_items, public.team_task_dependencies, public.team_tasks, public.team_missions, public.unit_coverage, public.contact_requests, public.team_swap_requests, public.activity_link_checks, public.activity_response_links, public.activity_courses, public.activity_responses, public.activities, public.units;
 
 -- ---------------------------------------------------------------------------------------
 -- Árvore
@@ -1059,7 +1059,7 @@ insert into matrix (actor, action, target, expected) values
   ('stu_ah', 'house_list', 'stu_bh', false),
   ('outsider', 'house_list', 'stu_ah', false);
 
-select plan((select count(*)::int from matrix) + 236);
+select plan((select count(*)::int from matrix) + 238);
 
 -- Nenhum id usado nos testes é nulo (#113): toda unidade e toda pessoa citada na matriz
 -- existe nas tabelas lidas como dono, e as 10 unidades da árvore foram capturadas.
@@ -2351,6 +2351,19 @@ select throws_ok(format('select public.update_course(%L, %L, null, current_date 
   (select a.id from public.activities as a where a.title = 'Curso da casa'), 'Outro', 'video', 'unit', 'https://youtu.be/x'),
   '42501', null, 'líder de outra casa NÃO edita o curso (fora do escopo)');
 select throws_ok($$ select count(*) from public.activity_courses $$, '42501', null, 'ninguém lê os detalhes do curso direto pela API');
+reset role;
+
+-- Links das redes (#742, ADR 0027): a fila da atividade é lida por quem não confirma (monitor, gestor de região); os
+-- links não saem nela nem pela função de leitura para esses papéis.
+set local role authenticated;
+select pg_temp.login('team_a_mon');
+select throws_ok(format('select * from public.activity_response_links_for(%L, %L)',
+  (select a.id from public.activities as a where a.title = 'Curso da casa'), pg_temp.person('stu_ah')),
+  '42501', null, 'monitor NÃO lê os links das redes de ninguém');
+select pg_temp.login('abc_mgr');
+select throws_ok(format('select * from public.activity_response_links_for(%L, %L)',
+  (select a.id from public.activities as a where a.title = 'Curso da casa'), pg_temp.person('stu_ah')),
+  '42501', null, 'gestor de região NÃO lê os links das redes de ninguém');
 reset role;
 
 select * from finish();

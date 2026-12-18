@@ -29,7 +29,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 
 truncate public.badge_images, public.profile_badges, public.badges, public.news_reads, public.news, public.questionnaire_data_grants, public.role_assignments, public.unit_members, public.contact_requests, public.team_swap_requests, public.house_members,
-  public.mission_template_items, public.mission_template_dependencies, public.mission_template_tasks, public.mission_template_spheres, public.mission_templates, public.team_task_items, public.team_task_dependencies, public.team_tasks, public.team_missions, public.unit_coverage, public.activity_courses, public.activity_responses, public.activities, public.units;
+  public.mission_template_items, public.mission_template_dependencies, public.mission_template_tasks, public.mission_template_spheres, public.mission_templates, public.team_task_items, public.team_task_dependencies, public.team_tasks, public.team_missions, public.unit_coverage, public.activity_link_checks, public.activity_response_links, public.activity_courses, public.activity_responses, public.activities, public.units;
 
 create function pg_temp.add_unit(p_type text, p_parent text, p_slug text, p_state char(2) default null) returns void language sql as $$
   insert into public.units (type_id, parent_id, slug, name, state_code, path)
@@ -183,6 +183,15 @@ insert into public.activity_events (activity_id, unit_id, event, subject_id)
 select a.id, a.unit_id, 'activity_created', a.assignee_id from public.activities as a;
 -- Cursos (#740): uma linha de detalhes por atividade, só para a matriz conferir que ninguém a lê nem grava direto.
 insert into public.activity_courses (activity_id, format, audience, url) select row_id, 'video', 'house', 'https://youtu.be/abc' from side;
+-- Links das redes (#742): uma segunda atividade por pessoa (o curso e o pedido não convivem na mesma), com o pedido, a
+-- resposta e um link cifrado, só para a matriz conferir que ninguém os lê nem grava direto.
+insert into public.activities (unit_id, house_key, assignee_id, title, due_on)
+select a.unit_id, a.house_key, a.assignee_id, 'Atividade com links', current_date from public.activities as a join side as s on s.row_id = a.id;
+insert into public.activity_responses (activity_id, profile_id, status)
+select a.id, a.assignee_id, 'doing' from public.activities as a where a.title = 'Atividade com links';
+insert into public.activity_link_checks (activity_id, networks) select id, array['youtube'] from public.activities where title = 'Atividade com links';
+insert into public.activity_response_links (activity_id, profile_id, network, url_enc)
+select id, assignee_id, 'youtube', 'v1.AAAAAAAAAAAAAAAA.' || rpad('link', 22, 'x') from public.activities where title = 'Atividade com links';
 insert into public.member_map_counts (counted_on, unit_id, area_kind, area_code, people) select current_date, unit, 'municipality', 3550308, 5 from side;
 insert into public.unit_coverage (unit_id, municipality_code)
 select id, case slug when 'reg_a' then 3550308 else 3106200 end from public.units where slug in ('reg_a', 'reg_m');
@@ -207,6 +216,10 @@ insert into declared (tbl, dentro, fora, aluno, porta_voz, lider, coordenacao, d
   -- Cursos (#740, ADR 0026): os detalhes, com o link da aula online, só saem pelas funções; ninguém lê nem grava direto.
   ('activity_courses', $$activity_id in (select a.id from public.activities as a where a.assignee_id = {aluno})$$,
     $$activity_id in (select a.id from public.activities as a where a.assignee_id = {fora})$$, '/', '/', '/', '/', '/', '/', '/', '/', '/', '/', '/'),
+  -- Links das redes (#742, ADR 0027): o pedido e os links só saem pelas funções; ninguém lê nem grava direto.
+  ('activity_link_checks', $$activity_id in (select a.id from public.activities as a where a.assignee_id = {aluno})$$,
+    $$activity_id in (select a.id from public.activities as a where a.assignee_id = {fora})$$, '/', '/', '/', '/', '/', '/', '/', '/', '/', '/', '/'),
+  ('activity_response_links', 'profile_id = {aluno}', 'profile_id = {fora}', '/', '/', '/', '/', '/', '/', '/', '/', '/', '/', '/'),
   -- Mapa dos membros (#24): contagem só pela RPC `member_map`, que devolve faixas; ninguém lê a tabela.
   ('member_map_counts', 'unit_id = {team_a}', 'unit_id = {team_m}', '/', '/', '/', '/', '/', '/', '/', '/', '/', '/', '/'),
   ('access_waitlist_hmac', 'profile_id = {aluno}', 'profile_id = {fora}', '/', '/', '/', '/', '/', '/', '/', '/', '/', '/', '/'),

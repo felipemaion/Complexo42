@@ -22,6 +22,7 @@ const rows: OwnDataRows = {
   activities: [{ title: "Ler o capítulo", origin: "house", due_on: "2026-12-20", status: "approved", refusal_reason: null, delivered_at: "2026-11-19T17:00:00+00:00", approved_at: "2026-11-19T18:00:00+00:00" }],
   activities_created: [{ title: "Levantar demandas", due_on: "2026-12-21", status: "open", created_at: "2026-11-19T16:00:00+00:00" }],
   activity_events: [{ event: "response_approved", actor: false, subject: true, old_due_on: null, new_due_on: null, created_at: "2026-11-19T18:00:00+00:00" }],
+  activity_links: [{ activity_id: "act-1", network: "youtube", url_enc: "enc:https://youtube.com/@perfil", updated_at: "2026-11-19T18:30:00+00:00" }],
   problem_reports: [{ route: "/inicio", message: "o botão não responde", status: "handled", created_at: "2026-11-19T17:00:00+00:00" }],
   profile: {
     display_name_enc: "enc:nome",
@@ -290,6 +291,7 @@ describe("buildOwnDataExport", () => {
       atividades: [{ titulo: "Ler o capítulo", origem: "casa", prazo: "2026-12-20", situacao: "aprovada", motivoDaRecusa: null, entregueEm: "2026-11-19T17:00:00+00:00", aprovadaEm: "2026-11-19T18:00:00+00:00" }],
       atividadesCriadas: [{ titulo: "Levantar demandas", prazo: "2026-12-21", situacao: "aberta", criadaEm: "2026-11-19T16:00:00+00:00" }],
       registrosDeAtividades: [{ evento: "response_approved", feitoPorVoce: false, sobreVoce: true, prazoAnterior: null, prazoNovo: null, em: "2026-11-19T18:00:00+00:00" }],
+      linksDasRedes: [{ rede: "youtube", link: "https://youtube.com/@perfil", em: "2026-11-19T18:30:00+00:00" }],
       portfolio: [{ titulo: "Arte", tipo: "arte", link: "https://exemplo.org/a", em: "2026-11-19T17:00:00+00:00" }],
       medalhasDoPerfil: [{ tipo: "totem", posicao: 1, aparece: true }],
       habilidades: [{ nome: "Teatro", grupo: "Artes" }],
@@ -351,9 +353,11 @@ describe("buildOwnDataExport", () => {
         { table: "portfolio_items", column: "url_enc", rowId: "item-1" },
         // A mensagem (ADR 0023): o AAD usa o id da própria linha.
         { table: "messages", column: "body_enc", rowId: "msg-1" },
+        // O link de uma rede (#742): o AAD é a linha, atividade:pessoa:rede.
+        { table: "activity_response_links", column: "url_enc", rowId: `act-1:${USER}:youtube` },
       ]),
     );
-    expect(seen).toHaveLength(20);
+    expect(seen).toHaveLength(21);
   });
 
   it("não leva HMAC, valor cifrado nem o id interno, mesmo se o banco mandar a mais", async () => {
@@ -466,6 +470,11 @@ describe("buildOwnDataExport", () => {
     expect((await build({ rows: ownDataRowsSchema.parse(old) })).novidadesLidas).toEqual([]);
   });
 
+  it("export antigo, sem os links das redes, ainda é aceito (#742)", async () => {
+    const old = Object.fromEntries(Object.entries(rows).filter(([key]) => key !== "activity_links"));
+    expect((await build({ rows: ownDataRowsSchema.parse(old) })).linksDasRedes).toEqual([]);
+  });
+
   it("export antigo, sem os pedidos de troca de equipe, ainda é aceito (#607)", async () => {
     const old = Object.fromEntries(Object.entries(rows).filter(([key]) => key !== "team_swap_requests"));
     expect((await build({ rows: ownDataRowsSchema.parse(old) })).pedidosDeTrocaDeEquipe).toEqual([]);
@@ -504,6 +513,7 @@ describe("buildOwnDataExport", () => {
         activities: [],
         activities_created: [],
         activity_events: [],
+        activity_links: [],
         profile: null,
         contact: null,
         profile_photo: null,
