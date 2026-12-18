@@ -131,6 +131,7 @@ const rows: OwnDataRows = {
     { event: "house_accepted", reason: "questionnaire", term_version: "termo-1", house_key: "casa-um", created_at: "2026-11-19T11:30:00+00:00" },
     { event: "data_exported", reason: null, term_version: null, house_key: null, created_at: "2026-11-20T01:30:00+00:00" },
   ],
+  relocations: [{ from_unit: "Região 1", to_unit: "Região 2", relocated_at: "2026-11-21T10:00:00+00:00" }],
   contact_views: [
     { viewer_id: VIEWER, viewer_name_enc: "enc:quemviu", kind: "whatsapp", viewed_at: "2026-11-19T15:00:00+00:00" },
     { viewer_id: null, viewer_name_enc: null, kind: "email", viewed_at: "2026-11-19T16:00:00+00:00" },
@@ -307,6 +308,8 @@ describe("buildOwnDataExport", () => {
         { evento: "house_accepted", motivo: "questionnaire", versaoDoTermo: "termo-1", casa: "Casa Um", em: "2026-11-19T11:30:00+00:00" },
         { evento: "data_exported", motivo: null, versaoDoTermo: null, casa: null, em: "2026-11-20T01:30:00+00:00" },
       ],
+      // Remanejamento (ADR 0028): origem, destino e data, sem quem autorizou.
+      remanejamentos: [{ de: "Região 1", para: "Região 2", em: "2026-11-21T10:00:00+00:00" }],
       quemViuSeuContato: [
         { quem: "Joana Coordena", contato: "whatsapp", em: "2026-11-19T15:00:00+00:00" },
         { quem: null, contato: "email", em: "2026-11-19T16:00:00+00:00" },
@@ -541,6 +544,7 @@ describe("buildOwnDataExport", () => {
         consent_acceptances: [],
         roles: [],
         audit_events: [],
+        relocations: [],
         contact_views: [],
         contact_requests: [],
       },
@@ -565,6 +569,7 @@ describe("buildOwnDataExport", () => {
       pedidosDeAnalise: [],
       papeis: [],
       registrosSobreVoce: [],
+      remanejamentos: [],
       quemViuSeuContato: [],
     });
   });

@@ -30,10 +30,15 @@ insert into people values
   ('eli', '00000000-0000-0000-0000-000000743012', 3547809);  -- inativa
 grant select on people to authenticated;
 
+-- As unidades por código, lidas fora da RLS: quem está logado no teste pode não enxergar o destino.
+create temp table unit_ids (code text primary key, id uuid not null);
+grant select on unit_ids to authenticated;
+insert into unit_ids
+select slug, id from public.units where slug in ('ra743', 'rb743', 'rc743')
+union all select state_code, id from public.units where state_code in ('SP', 'MG')
+union all select 'br', id from public.units where parent_id is null;
 create function pg_temp.person(p_name text) returns uuid language sql stable as $$ select id from people where name = p_name $$;
-create function pg_temp.unit(p_code text) returns uuid language sql stable as $$
-  select id from public.units where state_code = p_code or slug = p_code or (p_code = 'br' and parent_id is null) order by path limit 1
-$$;
+create function pg_temp.unit(p_code text) returns uuid language sql stable as $$ select id from unit_ids where code = p_code $$;
 create function pg_temp.login(p_name text) returns void language sql as $$
   select set_config('request.jwt.claims', json_build_object('sub', pg_temp.person(p_name), 'role', 'authenticated')::text, true)
 $$;
@@ -71,6 +76,7 @@ insert into public.role_assignments (profile_id, role, unit_id, house_key) value
 insert into public.units (type_id, parent_id, slug, name, path)
 select (select id from public.unit_types where key = 'team'), pg_temp.unit(v.parent), v.slug, v.slug, v.slug::extensions.ltree
 from (values ('ra743', 'ta743'), ('rb743', 'tb743'), ('SP', 'ts743'), ('br', 'tn743')) as v (parent, slug);
+insert into unit_ids select slug, id from public.units where slug in ('ta743', 'tb743', 'ts743', 'tn743');
 select pg_temp.put_in('ana', pg_temp.unit('ta743'));
 -- Uma tarefa aberta da Ana na equipe da região A.
 insert into public.team_missions (id, unit_id, title, due_on)
