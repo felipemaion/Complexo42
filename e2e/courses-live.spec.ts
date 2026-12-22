@@ -368,4 +368,32 @@ test("o curso vale pontos: publicar, trocar o valor, cumprir, ver o extrato e co
   await expect(visitor.getByText("Correção: lançado por engano", { exact: false })).toBeVisible();
   await expect(visitor.getByText("Depois da correção: 20 pontos")).toBeVisible();
   await shot(visitor, "pontos-corrigido");
+
+  // 6. A gestão publica uma atividade com pontos e troca o valor no detalhe; na medalha, o limite de pontos.
+  const task = `Leitura ${Date.now()}`;
+  await boss.goto("/coordenacao/atividades");
+  await boss.getByText("+ Criar atividade").click();
+  await expect(boss.getByLabel("Pontos ao cumprir")).toHaveValue("0");
+  await boss.getByLabel("Título (3 a 120 letras)").fill(task);
+  await boss.getByLabel("Prazo").fill(isoDay(7));
+  await boss.getByLabel("Pontos ao cumprir").selectOption("5");
+  await expectAccessible(boss, "nova atividade", "main");
+  await shot(boss, "pontos-atividade-nova");
+  await boss.getByRole("button", { name: "Publicar atividade" }).click();
+  await expect(boss.getByRole("status")).toContainText("Atividade publicada.");
+  await boss.getByRole("link", { name: `Abrir: ${task}` }).click();
+  await expect(boss.getByTestId("worth")).toHaveText("Vale 5 pontos");
+  await boss.getByLabel("Pontos ao cumprir").selectOption("20");
+  await boss.getByRole("button", { name: "Mudar pontos" }).click();
+  await expect(boss.getByRole("status")).toContainText("Pontos alterados.");
+  await expect(boss.getByTestId("worth")).toHaveText("Vale 20 pontos");
+  await shot(boss, "pontos-atividade-detalhe");
+  await visitor.goto("/tarefas");
+  await expect(visitor.getByTestId("my-activity").filter({ hasText: task }).getByTestId("worth")).toHaveText("Vale 20 pontos");
+  await shot(visitor, "pontos-minhas-tarefas");
+  await boss.goto("/coordenacao/medalhas");
+  await boss.getByText("+ Criar medalha").click();
+  await boss.getByLabel("Conceder sozinha ao chegar a quantos pontos (opcional)").fill("100");
+  await expectAccessible(boss, "medalha com limite", "main");
+  await shot(boss, "pontos-medalha-limite");
 });

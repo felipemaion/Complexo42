@@ -12,6 +12,9 @@ const text = instance.points;
 const date = new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeZone: "America/Sao_Paulo" });
 const houseName = (key: string | null): string => (key === null ? text.statement.noHouse : (instance.houses.find((house) => house.id === key)?.name ?? key));
 
+/** O motivo vem em minúscula, para o meio da frase ("Correção: lançado por engano"); na lista, começa com maiúscula. */
+const capitalized = (value: string): string => value.charAt(0).toUpperCase() + value.slice(1);
+
 function Entry({ entry, person }: Readonly<{ entry: PointEntry; person: string }>) {
   const title = entry.title ?? text.statement.goneTitle;
   const kind =
@@ -54,7 +57,7 @@ function Entry({ entry, person }: Readonly<{ entry: PointEntry; person: string }
                 </option>
                 {adjustReasons.map((reason) => (
                   <option key={reason} value={reason}>
-                    {text.reasons[reason]}
+                    {capitalized(text.reasons[reason])}
                   </option>
                 ))}
               </select>
