@@ -34,6 +34,9 @@ export const exportFormatVersion = 22;
 const timestamp = z.string().min(1);
 
 /** A situação do pedido de troca de equipe (#607) em português, para quem lê o arquivo; o que não for conhecido sai como veio. */
+const pointOrigins = { activity: "atividade", course: "curso", adjustment: "correcao" } as const;
+const adjustmentReasons = { error: "erro", fraud: "fraude", duplicate: "duplicado" } as const;
+
 const swapSituations: Readonly<Record<string, string>> = {
   pending: "pendente",
   approved: "aprovado",
@@ -311,6 +314,20 @@ export const ownDataRowsSchema = z.object({
   relocations: z
     .array(z.object({ from_unit: z.string().nullable(), to_unit: z.string().nullable(), relocated_at: timestamp }))
     .default([]),
+  /** Pontos da pessoa (#32): a casa é a que recebe o crédito. Sem quem aprovou nem quem corrigiu. */
+  points: z
+    .array(
+      z.object({
+        points: z.number().int(),
+        reason: z.enum(["activity", "course", "adjustment"]),
+        elective: z.boolean(),
+        house_key: z.string().nullable(),
+        title: z.string().nullable(),
+        adjustment_reason: z.enum(["error", "fraud", "duplicate"]).nullable(),
+        created_at: timestamp,
+      }),
+    )
+    .default([]),
   /** Quem acessou o contato (#119, ADR 0010). O id serve só para decifrar o nome. */
   contact_views: z.array(
     z.object({
@@ -499,6 +516,15 @@ export type OwnDataExport = {
   registrosSobreVoce: { evento: string; motivo: string | null; versaoDoTermo: string | null; casa: string | null; em: string }[];
   /** Remanejamentos (ADR 0028): origem, destino e data, sem quem autorizou. */
   remanejamentos: { de: string | null; para: string | null; em: string }[];
+  pontos: {
+    pontos: number;
+    origem: (typeof pointOrigins)[keyof typeof pointOrigins];
+    optativo: boolean;
+    casa: string | null;
+    titulo: string | null;
+    motivoDaCorrecao: (typeof adjustmentReasons)[keyof typeof adjustmentReasons] | null;
+    em: string;
+  }[];
   /**
    * Quem acessou o contato (#119, ADR 0010): o nome de quem viu (nulo se a conta foi excluída
    * ou o nome não decifra), qual contato e quando. Nunca o id de quem viu.
@@ -844,6 +870,15 @@ export async function buildOwnDataExport(input: BuildExportInput): Promise<OwnDa
       em: e.created_at,
     })),
     remanejamentos: rows.relocations.map((r) => ({ de: r.from_unit, para: r.to_unit, em: r.relocated_at })),
+    pontos: rows.points.map((p) => ({
+      pontos: p.points,
+      origem: pointOrigins[p.reason],
+      optativo: p.elective,
+      casa: houseName(p.house_key),
+      titulo: p.title,
+      motivoDaCorrecao: p.adjustment_reason === null ? null : adjustmentReasons[p.adjustment_reason],
+      em: p.created_at,
+    })),
     quemViuSeuContato: await Promise.all(
       rows.contact_views.map(async (v) => ({
         quem: v.viewer_id && v.viewer_name_enc ? await openAs(v.viewer_name_enc, v.viewer_id) : null,
