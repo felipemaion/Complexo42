@@ -73,7 +73,7 @@ Concluída: #6 (`main` protegida, CODEOWNERS e MFA ligado).
 ## M6 · Piloto e lançamento
 
 - #39 Revisão de segurança pré-lançamento
-- #40 Teste com grupo pequeno e coleta de feedback
+- #40 Teste com grupo pequeno e coleta de feedback ([plano](PLANO_PILOTO.md))
 - #41 Lançamento do piloto e acompanhamento das métricas
 - #50 Chaves de criptografia: geração, backup e rotação
 - #75 Testes de carga e plano de capacidade
