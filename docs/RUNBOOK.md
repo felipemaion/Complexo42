@@ -87,7 +87,8 @@ O `APP_CONTAINER` muda quando o app é recriado se for o id; use o nome.
 4. `/opt/complexo42/recifrar-banco.sh --recifrar`. Recifra em lotes e confere. Parou no meio? Rode de novo.
 5. Conferir que a chave **antiga** também está no cofre e rodar `/opt/complexo42/chave-campo.sh --concluir --guardada`. Só aceita se
    a conferência zerar; retira a chave antiga do servidor e recria o app.
-6. Apagar cópias do `secrets/env` feitas à mão. No cofre, a chave antiga fica enquanto existir backup feito com ela.
+6. Apagar cópias do `secrets/env` feitas à mão e o `<secrets/env>.chave-nova`, se sobrou de uma sessão que caiu (o `--conferir`
+   diz se ele existe; antes, confira que a chave está no cofre). No cofre, a chave antiga fica enquanto existir backup feito com ela.
 
 **Voltar atrás** (entre o 3 e o 5): `chave-campo.sh --voltar`, depois os passos 4 e 5. A chave antiga volta a valer como mais uma
 versão; a que sai também fica no cofre enquanto existir backup feito durante a rotação. **Não desfaça o `secrets/env` à mão:** o que o app já gravou com a chave nova ficaria ilegível. Depois do 5, trocar de
