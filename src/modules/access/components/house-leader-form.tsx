@@ -1,6 +1,6 @@
 "use client";
 // Nomear o líder de uma casa (#526, #540). Só apresentação. Funciona sem JavaScript: o formulário vai para a
-// server action, que devolve o próximo estado. O resultado é neutro, como na concessão de papel.
+// server action, que devolve o próximo estado: nomeou, já era líder, ou por que não nomeou.
 import { useActionState } from "react";
 import { HOUSE_LEADER_FIELDS, type HouseLeaderError, type HouseLeaderState } from "../domain/house-leaders";
 import { buttonClass, fieldClass, noticeClass } from "@/modules/ui";
@@ -14,7 +14,7 @@ export type HouseLeaderText = {
   houseLabel: string;
   chooseHouse: string;
   button: string;
-  done: string;
+  done: Record<"named" | "already", string>;
   errors: Record<HouseLeaderError, string>;
 };
 
@@ -52,8 +52,8 @@ export function HouseLeaderForm({ action, text, units, houses }: Props) {
   return (
     <form action={formAction} className="flex flex-col gap-6" data-testid="house-leader-form">
       {state.status === "done" && (
-        <p role="status" className={noticeClass("success")} data-testid="house-leader-done">
-          {text.done}
+        <p role="status" className={noticeClass(state.outcome === "named" ? "success" : "info")} data-testid="house-leader-done">
+          {text.done[state.outcome]}
         </p>
       )}
       {state.status === "error" && (

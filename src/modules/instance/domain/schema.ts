@@ -1487,6 +1487,9 @@ export const instanceConfigSchema = z.strictObject({
         chooseHouse: text,
         button: text,
         done: text,
+        already: text,
+        /** Por que ninguém foi nomeado. `not_confirmed` não diz o motivo: vale também para e-mail sem conta. */
+        refused: z.strictObject({ outside_territory: text, other_house: text, not_confirmed: text }),
         activeTitle: text,
         empty: text,
         columnHouse: text,
