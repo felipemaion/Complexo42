@@ -4,6 +4,7 @@
   stakeholder no mesmo dia). Itens marcados com [?] ainda dependem dele.
 - **Data:** 2026-11-09
 - **Substitui:** o modelo de "tarefas/ações" (Kanban) do `MODELO_DADOS.md`.
+- **Revisto em 2026-12-22** (no fim): o livro de pontos começa pelas atividades e pelos cursos.
 - **Estendido pelo [ADR 0019](0019-missoes-e-tarefas-de-equipe.md):** o trabalho interno
   da equipe tem missões próprias, com tarefas e quadro. Este ADR vale para as missões do catálogo.
 
@@ -176,3 +177,41 @@ Continuam sem upload as fotos de missão, de documento e de comprovante.
   membro ativo. O envio tem limite de tamanho, de pixels e de 10 por hora por pessoa. Ela fica **desligada
   por padrão** (`profile.photoEnabled` em `config/instance.ts`) até o termo v2 (#311) cobrir a foto e o
   jurídico confirmar a questão de dado biométrico; o Felipe liga junto com o termo.
+
+## Revisão de 2026-12-22: livro de pontos ligado às atividades e aos cursos
+
+As missões do catálogo (§3, #30) ainda não existem, mas os cursos precisam de pontos para o piloto. O livro (§4) nasce
+agora, com a **resposta aprovada de atividade ou curso** (ADR 0021 e 0026) como primeira fonte. Quando a #30 chegar,
+`app.approve_submission` lança no mesmo livro.
+
+**O que dá pontos.** Curso obrigatório, curso optativo e atividade. A tarefa de equipe continua sem pontos (ADR 0019).
+O lançamento sai na mesma transação da aprovação, uma vez por resposta. Quem publica não ganha os
+próprios pontos, mesmo aprovado por outra pessoa, como na medalha (ADR 0021 §9). O que foi aprovado antes não gera pontos.
+
+**Quanto vale (provisório).** Quem publica escolhe **0, 5, 10, 20 ou 30**; o padrão é **10 no curso e 0 na atividade**
+(o do curso fica em 0 até a tela que mostra e escolhe o valor existir). O
+valor fica fixo depois da primeira resposta.
+
+**Medalha do curso optativo (provisório).** O líder escolhe uma medalha no curso. Se não escolher, sai uma medalha
+nacional automática, **"Curso em outra casa"**, uma vez por pessoa.
+
+> Os valores, os padrões e a medalha "Curso em outra casa" são **provisórios até o Felipe e o Cortez confirmarem**. No
+> banco, os números moram só em `app.activity_point_options()` e `app.default_activity_points()`. Mudar vale dali em
+> diante: a atividade publicada e o lançamento guardam o próprio valor.
+
+**Para quem vai o crédito.** Os pontos são da pessoa e ficam creditados à **casa da atividade ou do curso**, não à da
+pessoa. O lançamento grava na aprovação se o curso era optativo (`elective`), então trocar de casa depois não muda nada, e
+o optativo não entra no desempenho da casa de origem (ADR 0026 §10).
+
+**Quem vê.** A própria pessoa e o monitor ou gestor nomeado acima dela veem o extrato inteiro. O **líder de casa** vê só os
+lançamentos creditados à casa dele, no território dele, de pessoa de qualquer casa; não vê o resto. Colega e porta-voz, não. Sem ranking individual (§6) e sem
+total em destaque no perfil (ADR 0007 §3).
+
+**Correção.** O gestor da unidade do lançamento, ou acima dela, tira parte ou tudo com um lançamento negativo e um motivo de
+lista (`error`, `fraud`, `duplicate`); nunca nos próprios pontos. O líder de casa não corrige. Fica no `audit_log`
+(`points_adjusted`).
+
+**Medalha por limite de pontos (§8).** Quem já cria medalhas define o limite, que conta o total da pessoa em todas as casas.
+Uma correção posterior não tira a medalha: revogar é manual.
+
+**Exclusão da conta.** Os lançamentos ficam, sem dono.

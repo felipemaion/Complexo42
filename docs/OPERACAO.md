@@ -1,5 +1,7 @@
 # Operação do Supabase auto-hospedado
 
+Incidente, volta de versão ou troca de segredo agora? Comece pelo [RUNBOOK.md](RUNBOOK.md).
+
 Vale para cada ambiente (staging e produção). Os comandos rodam no diretório
 de deploy do ambiente, onde ficam a cópia do compose e o arquivo de segredos.
 Endereços, usuários e caminhos do servidor **não** entram neste repositório:
@@ -267,7 +269,7 @@ troca antes** e, antes de publicar, conte quem ficaria sem aceite:
 AES-256-GCM, ADR 0003 e ADR 0014 §5): o Postgres nunca recebe nem devolve esses valores em claro,
 então o log do Postgres e o `pg_stat_statements` não os expõem. Verificações:
 - `FIELD_ENCRYPTION_KEY` é a mesma do app que grava e lê (perdê-la perde totem, notas e respostas, como
-  o nome e o contato). A **rotação** de chaves (ADR 0003 §5) recifra também `totem_enc`,
+  o nome e o contato). A **rotação** de chaves (ADR 0003 §3) recifra também `totem_enc`,
   `scores_enc` e `answers_enc`.
 - O backup (#84) é cifrado e contém essas tabelas (já cifradas): vale a mesma retenção dos demais dados.
 - **Delegação:** quem concede, revoga e o que cada gestor vê: `questionnaire_data_grants` e os
@@ -277,9 +279,9 @@ então o log do Postgres e o `pg_stat_statements` não os expõem. Verificaçõe
 
 ```bash
 docker compose -f docker-compose.supabase.yml --env-file <segredos> up -d
-docker compose -f docker-compose.supabase.yml ps
-docker compose -f docker-compose.supabase.yml logs -f --tail 50 auth
-docker compose -f docker-compose.supabase.yml down          # mantém o volume
+docker compose -f docker-compose.supabase.yml --env-file <segredos> ps
+docker compose -f docker-compose.supabase.yml --env-file <segredos> logs -f --tail 50 auth
+docker compose -f docker-compose.supabase.yml --env-file <segredos> down   # mantém o volume
 docker stats --no-stream                                     # consumo de RAM
 ```
 
@@ -636,7 +638,7 @@ processo com o **nome** da variável no log, nunca o valor.
 | `FIELD_ENCRYPTION_KEY` | **obrigatória em produção**; cifra de campo (ADR 0003). Sem ela **ninguém entra**: o app recusa subir. Exigência reposta em 2026-11-28, depois de o compose do servidor repassar a chave |
 | `BLIND_INDEX_KEY` | **obrigatória em produção**; índice cego do e-mail. Sem ela **ninguém entra**: o app recusa subir. Exigência reposta junto com a anterior |
 | `QUESTIONNAIRE_PATH` | **obrigatória em produção** (#313); caminho, dentro do container, do JSON real do questionário (ex.: `/app/questionario/questionnaire.json`, da pasta `./questionario` montada só leitura). Sem ela o app **recusa subir**: antes servia em silêncio o exemplo fictício, com a chave de exemplo |
-| `FIELD_ENCRYPTION_KEY_VERSION`, `FIELD_ENCRYPTION_PREVIOUS_KEYS` | rotação de chave (ADR 0003 §5); vazio é o normal |
+| `FIELD_ENCRYPTION_KEY_VERSION`, `FIELD_ENCRYPTION_PREVIOUS_KEYS` | rotação de chave (ADR 0003 §3); vazio é o normal |
 | `QUESTIONNAIRE_SIGNING_KEY` | **obrigatória em produção** (#290); assina o resultado do questionário (ADR 0014). Sem ela o resultado não grava, e o app **recusa subir**. No staging desde 2026-11-28 (`secrets/env` e `app.server_secrets`, as duas pontas); o `gen-secrets.sh` a gera para todo ambiente novo |
 
 > **As duas primeiras ficaram 9 dias no `secrets/env` sem chegar ao container.**
