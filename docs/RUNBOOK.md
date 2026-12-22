@@ -12,14 +12,16 @@ caminho. **[Oracle]** marca o que depende do servidor e ainda falta escrever ou 
 
 1. `curl -s https://<domínio>/api/healthz`: `status`, `version`, `db`, `schema` e `terms`.
 2. Logs: `data/logs/app.log` no diretório do deploy; dos serviços,
-   `docker compose -f docker-compose.supabase.yml logs --tail 50 <serviço>`
+   `docker compose -f docker-compose.supabase.yml --env-file secrets/env logs --tail 50 <serviço>`
    ([Subir, parar, ver](OPERACAO.md#subir-parar-ver)). Falha no login: olhe o Kong antes de reverter.
 3. Começou logo depois de um deploy? Volte a versão (§3).
 4. Quem avisar: os mantenedores. **[Oracle]** canal, contatos e quem pode entrar no servidor.
 
+Painel do banco (Studio): só [por túnel SSH](OPERACAO.md#studio-painel-por-túnel-ssh).
+
 ## 2. Suspeita de vazamento
 
-Primeiro **conter**, depois remover, por fim registrar. Os passos estão em
+**Avise os mantenedores já.** Primeiro **conter**, depois remover, por fim registrar. Os passos estão em
 [SECURITY.md](../SECURITY.md#incidente-suspeita-de-vazamento).
 
 - Para cortar o acesso de fora, pare o `kong` (API) e o app. O volume do banco fica: nunca `down -v`.
@@ -52,12 +54,12 @@ Guardados no `secrets/env` de cada ambiente, com cópia offline; nunca no reposi
 |---|---|---|
 | Senhas dos papéis do Postgres | [`senhas-papeis.sh --rotacionar`](OPERACAO.md#senhas-por-papel-do-postgres); depois recriar o `db` numa janela | escrito |
 | Chave de assinatura do questionário | [instalar no banco e no app juntos](OPERACAO.md#questionário-das-casas-adr-0014) | escrito |
-| `FIELD_ENCRYPTION_KEY` (cifra dos dados) | o app lê a versão nova e as anteriores (ADR 0003 §5) | **falta** o passo que recifra o banco (#50) |
-| `BLIND_INDEX_KEY` | trocar invalida as buscas por e-mail e WhatsApp | **falta** (#50) |
+| `FIELD_ENCRYPTION_KEY` (cifra dos dados) | o app lê a versão nova e as anteriores (ADR 0003 §3) | **falta** o passo que recifra o banco (#50) |
+| `BLIND_INDEX_KEY` | trocar invalida as buscas por e-mail e WhatsApp e a lista de autorizados, que precisa ser **reimportada** (ADR 0003 §3) | **falta** (#50) |
 | `JWT_SECRET`, `ANON_KEY`, `SERVICE_ROLE_KEY` | `gen-secrets.sh` gera para ambiente novo | **[Oracle]** troca em ambiente no ar |
 | Senha do relay de e-mail | `secrets/env` e o arquivo `.smtp` do vigia | **[Oracle]** depende de #73 |
 | Segredo do cliente Google | novo no Google Cloud, `secrets/env`, apagar o antigo | **[Oracle]** reinício necessário |
-| Chave do Turnstile, `DEPLOY_SSH_KEY`, chave `age` do backup | | **[Oracle]** |
+| Chave do Turnstile, `DEPLOY_SSH_KEY`, chave `age` do backup, token do `rclone`, secret `VIGIA_URLS` | | **[Oracle]** |
 
 Chave trocada depois de um backup: restaurar o backup antigo traz a chave antiga. Confira antes.
 
@@ -87,19 +89,27 @@ externo" a cada 15 min ([Vigia e alertas](OPERACAO.md#vigia-e-alertas-85)).
    [a sincronia da infra](OPERACAO.md#a-sincronia-da-infra-adr-0015).
 4. Conferir healthz, login e uma escrita. Só então ir para produção, por release.
 
+**A imagem do `db` é exceção, mesmo em versão menor.** O deploy percebe que o banco seria recriado,
+**para** e devolve os arquivos, e os deploys seguintes param no mesmo ponto. Combine uma janela e um passo
+manual antes do merge, com backup antes na produção. **[Oracle]** comandos.
+
 Para voltar, reverta o PR. **[Oracle]** tempo de parada observado no staging.
 
 ## 8. Mudar de máquina
 
 Roteiro a ensaiar (#88). **Nunca foi executado.**
 
-1. Máquina com Docker e a borda ([Cloudflare e proxy](OPERACAO.md#borda-cloudflare-e-proxy-86)).
-2. Copiar o `secrets/env` **do cofre** (não gerar chaves novas: os dados não abririam) e o
-   `questionnaire.json`.
-3. Instalar os scripts em `/opt/complexo42/` e subir o Supabase
-   ([Antes da primeira subida](OPERACAO.md#antes-da-primeira-subida)).
-4. Restaurar o último backup, implantar a versão que estava no ar e reaplicar as exclusões.
-5. Healthz verde pela máquina nova; só então trocar o DNS.
+1. Preparar a máquina nova: Docker, a borda ([Cloudflare e proxy](OPERACAO.md#borda-cloudflare-e-proxy-86)),
+   os scripts em `/opt/complexo42/` e os `/etc/complexo42/*.conf`.
+2. Copiar o `secrets/env` **do cofre** e o `questionnaire.json`. **Não rode o `gen-secrets.sh`**: com chaves
+   novas os dados não abrem.
+3. [Subir o Supabase](OPERACAO.md#subir-parar-ver), sem o app.
+4. Na máquina antiga, **parar o app** e fazer o backup final. Se ela se perdeu, vale o último backup.
+5. Na nova, [restaurar e reaplicar as exclusões de conta](OPERACAO.md#restaurar-em-produção-reaplicar-as-exclusões-de-conta-18),
+   **com o app parado**. A lista de ids sai do banco antigo antes, se ele ainda abrir.
+6. Atualizar os secrets do GitHub (`DEPLOY_HOST`, `DEPLOY_USER`, `DEPLOY_SSH_KEY`, `DEPLOY_KNOWN_HOSTS`),
+   para o deploy não ir à máquina antiga.
+7. Implantar a versão que estava no ar. Healthz verde pela máquina nova; só então trocar o DNS.
 
 - [ ] **[Oracle]** ensaio em máquina descartável, com tempo por etapa: ______
 - [ ] **[Oracle]** plano de contingência: restaurar num Supabase Cloud gratuito e apontar o app
