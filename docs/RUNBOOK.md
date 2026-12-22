@@ -81,14 +81,15 @@ O `APP_CONTAINER` muda quando o app é recriado se for o id; use o nome.
 1. **Backup** recente, com a restauração conferida ([§5](#5-backup-e-restauração-84)). O staging não tem backup: lá, decidir antes
    se aceita o risco.
 2. `/opt/complexo42/chave-campo.sh --preparar`. Confere que tudo no banco se lê hoje e gera a chave nova em
-   `<secrets/env>.chave-nova`. **Guarde-a no cofre offline, ao lado da antiga.** Sem essa cópia, perder o servidor perde os dados.
+   `<secrets/env>.chave-nova`. **Guarde-a no cofre offline, ao lado da antiga.** Sem essa cópia, perder o servidor perde os dados. O passo 3
+   apaga esse arquivo: `--guardada` sem ter guardado deixa a chave nova só no `secrets/env`.
 3. `/opt/complexo42/chave-campo.sh --iniciar --guardada`. A chave nova vira a versão seguinte; a antiga só lê. Recria o app.
 4. `/opt/complexo42/recifrar-banco.sh --recifrar`. Recifra em lotes e confere. Parou no meio? Rode de novo.
 5. `/opt/complexo42/chave-campo.sh --concluir`. Só aceita se a conferência zerar; retira a chave antiga do servidor e recria o app.
 6. Apagar cópias do `secrets/env` feitas à mão. No cofre, a chave antiga fica enquanto existir backup feito com ela.
 
 **Voltar atrás** (entre o 3 e o 5): `chave-campo.sh --voltar`, depois os passos 4 e 5. A chave antiga volta a valer como mais uma
-versão. **Não desfaça o `secrets/env` à mão:** o que o app já gravou com a chave nova ficaria ilegível. Depois do 5, trocar de
+versão; a que sai também fica no cofre enquanto existir backup feito durante a rotação. **Não desfaça o `secrets/env` à mão:** o que o app já gravou com a chave nova ficaria ilegível. Depois do 5, trocar de
 novo é outra rotação.
 
 | Sinal | O que fazer |

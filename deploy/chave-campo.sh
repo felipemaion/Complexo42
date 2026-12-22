@@ -27,7 +27,7 @@ case "$*" in
   "--iniciar") erro "guarde antes a chave nova no cofre offline e rode com --guardada" 2 ;;
   *) uso ;;
 esac
-for var in ENV_FILE COMPOSE_APP APP_PROJETO SUPABASE_PROJETO; do [ -n "${!var:-}" ] || erro "falta $var (configuração do deploy)" 2; done
+for var in PROJECT_DIR ENV_FILE COMPOSE_APP APP_PROJETO SUPABASE_PROJETO; do [ -n "${!var:-}" ] || erro "falta $var (configuração do deploy)" 2; done
 [ -f "$ENV_FILE" ] || erro "$ENV_FILE não existe" 2
 [ -f "$COMPOSE_APP" ] || erro "$COMPOSE_APP não existe" 2
 TRAVA=${TRAVA:-/run/complexo42-$APP_PROJETO.lock}
@@ -83,13 +83,13 @@ grava() { # grava <chave> <versão> <anteriores>
   trap - EXIT
 }
 
-# Recria só o app, na imagem em que ele já está, e espera o healthz responder de dentro do container.
+# Recria só o app, na imagem em que ele já está e com a pasta do projeto do deploy.sh (os volumes são relativos a ela), e espera o healthz responder de dentro do container.
 recria() {
   local cid imagem fim
   cid=$(container "$APP_PROJETO" app)
   [ -n "$cid" ] || erro "o app não está rodando"
   imagem=$(docker inspect -f '{{.Config.Image}}' "$cid")
-  APP_IMAGEM=$imagem docker compose -p "$APP_PROJETO" --env-file "$ENV_FILE" -f "$COMPOSE_APP" up -d --no-deps --force-recreate app > /dev/null || return 1
+  APP_IMAGEM=$imagem docker compose -p "$APP_PROJETO" --env-file "$ENV_FILE" -f "$COMPOSE_APP" --project-directory "$PROJECT_DIR" up -d --no-deps --force-recreate app > /dev/null || return 1
   fim=$(( $(date +%s) + ESPERA_SAUDE ))
   while :; do
     cid=$(container "$APP_PROJETO" app)
