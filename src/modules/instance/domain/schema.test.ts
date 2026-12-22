@@ -408,10 +408,23 @@ const valid = {
       approve: "Entrega aprovada.",
       return: "Entrega devolvida para ajustes.",
       due: "Prazo alterado.",
+      points: "Pontos alterados.",
       close: "Atividade encerrada.",
       cancel: "Atividade cancelada.",
       links_saved: "t",
     },
+  },
+  points: {
+    options: [0, 5, 10],
+    courseDefault: 10,
+    activityDefault: 0,
+    unit: { one: "{points}", many: "{points}" },
+    worth: { points: "{points}", badge: "{badge}", both: "{points} {badge}" },
+    field: { label: "t", none: "t", hint: "t", fixed: "t", change: "t" },
+    homeLink: "t", title: "t", intro: "t", empty: "t", backHome: "t", personTitle: "t", personLink: "t", personEmpty: "t", partialHint: "t", backProfile: "t",
+    reasons: { error: "t", fraud: "t", duplicate: "t" },
+    statement: { housesTitle: "t", housesHint: "t", noHouse: "t", electivePart: "{points}", entriesTitle: "t", activity: "t", course: "t", elective: "t", adjustment: "{reason}", goneTitle: "t", remaining: "{points}", older: "t", newest: "t", failed: "t" },
+    adjust: { open: "t", pointsLabel: "{max}", reasonLabel: "t", hint: "t", submit: "t", done: "t", errors: { invalid: "t", forbidden: "t", failed: "t" } },
   },
   courses: {
     title: "Cursos",
@@ -792,9 +805,9 @@ const valid = {
   },
   badgesAdmin: {
     menuLink: "t", title: "t", intro: "t", publicWarning: "t", listTitle: "t", empty: "t", openLink: "t", ofUnit: "t",
-    create: { title: "t", unitLabel: "t", nameLabel: "t", descriptionLabel: "t", button: "t" },
+    create: { title: "t", unitLabel: "t", nameLabel: "t", descriptionLabel: "t", thresholdLabel: "t", thresholdHint: "t", button: "t" },
     image: { chooseLabel: "t", warning: "t", previewLabel: "t", previewHint: "t", zoomLabel: "t", xLabel: "t", yLabel: "t", rotateLabel: "t", rotations: { "0": "t", "90": "t", "180": "t", "270": "t" }, shapeLabel: "t", shapes: { quadrada: "t", redonda: "t" }, replaceTitle: "t", replaceHint: "t", replaceButton: "t" },
-    detail: { grantHint: "t", findPeople: "t", automaticHint: "t", awardsTitle: "t", awardsEmpty: "t", awarded: "t", unnamed: "t", revokeSummary: "t", revokeLabel: "t", revokeButton: "t", revokedOn: "t", truncated: "t", backLink: "t" },
+    detail: { grantHint: "t", findPeople: "t", automaticHints: { team_mission_completed: "t", points_threshold: "{points}", elective_course: "t", other: "t" }, awardsTitle: "t", awardsEmpty: "t", awarded: "t", unnamed: "t", revokeSummary: "t", revokeLabel: "t", revokeButton: "t", revokedOn: "t", truncated: "t", backLink: "t" },
     grant: { title: "t", badgeLabel: "t", choose: "t", reasonLabel: "t", button: "t", listLink: "t", outcomes: { ok: "t", reason: "t", invalid: "t", forbidden: "t", duplicate: "t", failed: "t" } },
     done: { created: "t", revoked: "t", image: "t" },
     errors: { invalid: "t", reason: "t", forbidden: "t", duplicate: "t", failed: "t", type: "t", large: "t", unreadable: "t", limit: "t" },
@@ -1122,6 +1135,13 @@ describe("parseInstanceConfig", () => {
     expect(fieldsOf(raw)).toEqual(["name", "colors.primary", "colors.secondary", "roleLabels.manager"]);
     expect(message).toContain("colors.primary");
     expect(message).not.toContain("VALOR-SECRETO");
+  });
+
+  it("pontos (#32): os padrões precisam estar na lista de valores", () => {
+    const { points } = valid;
+    expect(fieldsOf({ ...valid, points: { ...points, courseDefault: 7 } })).toEqual(["points.courseDefault"]);
+    expect(fieldsOf({ ...valid, points: { ...points, options: [0, 10, 10] } })).toEqual(["points.options"]);
+    expect(fieldsOf({ ...valid, points: { ...points, unit: { ...points.unit, many: "pontos" } } })).toEqual(["points.unit.many"]);
   });
 
   it("recusa campo desconhecido, papel fora da lista e lista de casas vazia", () => {

@@ -5,7 +5,7 @@ const ID = "00000000-0000-4000-8000-000000000001";
 const PERSON = "00000000-0000-4000-8000-000000000002";
 
 const activity = (over: Partial<Activity> = {}): Activity => ({
-  id: ID, title: "Ler", description: null, dueOn: "2026-12-20", status: "open", origin: "house", individual: false, response: null, course: false, required: true, linkNetworks: [], ...over,
+  id: ID, title: "Ler", description: null, dueOn: "2026-12-20", status: "open", origin: "house", individual: false, response: null, course: false, required: true, linkNetworks: [], points: 0, badgeName: null, ...over,
 });
 
 describe("activitySteps", () => {
@@ -63,6 +63,21 @@ describe("parseActivityForm", () => {
     expect(parseActivityForm(form({ ...publish, medalha: PERSON }))).toMatchObject({ args: { p_badge: PERSON } });
     expect(parseActivityForm(form({ ...publish, medalha: "" }))?.args).not.toHaveProperty("p_badge");
     expect(parseActivityForm(form({ ...publish, medalha: "x" }))).toBeNull();
+  });
+
+  it("publicar com pontos (#32): só o valor da lista; sem o campo, vale o padrão do banco", () => {
+    const points = [0, 5, 10];
+    expect(parseActivityForm(form({ ...publish, pontos: "5" }), undefined, points)?.args).toMatchObject({ p_points: 5 });
+    expect(parseActivityForm(form({ ...publish, pontos: "0" }), undefined, points)?.args).toMatchObject({ p_points: 0 });
+    expect(parseActivityForm(form(publish), undefined, points)?.args).not.toHaveProperty("p_points");
+    for (const pontos of ["7", "-5", "5.0", "05", "x"]) expect(parseActivityForm(form({ ...publish, pontos }), undefined, points), pontos).toBeNull();
+  });
+
+  it("trocar os pontos leva a atividade e um valor da lista", () => {
+    const change = { acao: "points", atividade: ID, pontos: "10" };
+    expect(parseActivityForm(form(change), undefined, [0, 10])).toEqual({ action: "points", rpc: "set_activity_points", args: { p_activity: ID, p_points: 10 } });
+    expect(parseActivityForm(form({ ...change, pontos: "" }), undefined, [0, 10])).toBeNull();
+    expect(parseActivityForm(form({ ...change, pontos: "20" }), undefined, [0, 10])).toBeNull();
   });
 
   describe("links das redes (#742)", () => {

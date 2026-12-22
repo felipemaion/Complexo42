@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseAwardPrefsForm, parseBadgeForm, parseReason } from "./badge-form";
+import { parseAwardPrefsForm, parseBadgeForm, parseReason, parseThreshold } from "./badge-form";
 
 describe("parseBadgeForm", () => {
   it("apara, junta as quebras de linha e aceita descrição vazia", () => {
@@ -24,6 +24,19 @@ describe("parseBadgeForm", () => {
 
   it("conta letras como o banco: emoji vale um", () => {
     expect(parseBadgeForm({ name: "🔥".repeat(60), description: "" })).toMatchObject({ ok: true });
+  });
+});
+
+describe("parseThreshold (medalha por limite de pontos, #36)", () => {
+  it("vazio: medalha de conceder na mão; número inteiro de 1 a 100000", () => {
+    expect(parseThreshold("")).toEqual({ ok: true, threshold: null });
+    expect(parseThreshold(undefined)).toEqual({ ok: true, threshold: null });
+    expect(parseThreshold(" 100 ")).toEqual({ ok: true, threshold: 100 });
+    expect(parseThreshold("100000")).toEqual({ ok: true, threshold: 100_000 });
+  });
+
+  it.each(["0", "-1", "1.5", "100001", "1e3", "abc", 5])("recusa %j", (raw) => {
+    expect(parseThreshold(raw)).toEqual({ ok: false });
   });
 });
 
