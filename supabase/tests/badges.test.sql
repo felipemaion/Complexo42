@@ -100,7 +100,7 @@ select ok((select bool_and(relrowsecurity) from pg_class where oid in ('public.b
 select ok(not exists (select 1 from unnest(array['public.badges', 'public.profile_badges']) as t(n), unnest(array['insert', 'update', 'delete', 'truncate']) as p(v) where has_table_privilege('authenticated', t.n, p.v)), 'ninguém escreve direto');
 select ok(not has_column_privilege('authenticated', 'public.badges', 'created_by', 'select') and not has_column_privilege('authenticated', 'public.badges', 'last_seq', 'select'), 'autor e contador fora da leitura');
 select ok(not has_column_privilege('authenticated', 'public.profile_badges', 'awarded_by', 'select') and not has_column_privilege('authenticated', 'public.profile_badges', 'revoked_by', 'select'), 'quem concedeu e quem revogou fora da leitura');
-select ok(not has_function_privilege('anon', 'public.create_badge(uuid,uuid,text,text,text)', 'execute')
+select ok(not has_function_privilege('anon', 'public.create_badge(uuid,uuid,text,text,text,integer)', 'execute')
   and not has_function_privilege('anon', 'public.grant_badge(uuid,uuid,text)', 'execute')
   and not has_function_privilege('anon', 'public.revoke_badge(uuid,text)', 'execute'), 'anon não cria, não concede, não revoga');
 
