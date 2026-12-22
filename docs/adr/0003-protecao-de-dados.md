@@ -56,8 +56,10 @@ v1.<iv base64url, 12 bytes aleatórios>.<ciphertext+tag base64url>
 - AES-256-GCM via **Web Crypto API** (`crypto.subtle`), nativa do Node 20+.
 - **AAD** (dado associado) = `"<tabela>.<coluna>.<id da linha>"`. Isso impede copiar o valor
   cifrado de uma linha para outra.
-- O prefixo de versão (`v1`) permite **rotacionar a chave**. A nova chave vira `v2`, e um
-  script recifra as linhas aos poucos.
+- O prefixo de versão (`v1`) permite **rotacionar a chave**. A nova chave vira `v2`, e o
+  `deploy/recifrar-banco.sh` recifra as linhas em lotes ([passo a passo](../RUNBOOK.md#girar-a-chave-de-cifra-50)).
+  - A recifragem não dispara gatilhos: não é edição da pessoa, e o gatilho do questionário apagaria as respostas.
+  - A volta também anda para a frente: a chave antiga entra como versão nova, e nenhum valor fica ilegível.
   - As chaves antigas saem do ambiente assim que a recifragem termina, porque uma chave
     antiga vazada permitiria forjar valores.
   - A chave e a versão (`FIELD_ENCRYPTION_KEY_VERSION`) sempre mudam juntas.
