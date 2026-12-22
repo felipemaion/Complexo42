@@ -537,6 +537,7 @@ select lives_ok(
             case when e = 'house_accepted' then pg_temp.person('p_q') end,
             case when e = 'allowlist_imported' then 1 end,
             case when e in ('access_granted', 'access_blocked') then 'manual'
+                 when e = 'points_adjusted' then 'error'
                  when e = 'house_accepted' then 'self'
                  when e = 'contact_viewed' then 'whatsapp' end,  -- o tipo do contato (#119)
             case when e = 'questionnaire_consented' then 'termo-1' end,
