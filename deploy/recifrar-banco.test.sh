@@ -40,8 +40,8 @@ cat > "$BASE/bin/docker" << DUBLE
 printf '%s\n' "\$*" >> "$BASE/chamadas"
 if [ "\$1 \$2 \$3" = "exec -i app-teste" ]; then shift 3; exec "\$@"; fi
 if [ -n "\${QUEBRA_NO_LOTE:-}" ] && [[ "\$*" == *recifrar-aplica* ]]; then
-  # Conexão caindo no segundo lote: o banco recebe o primeiro inteiro e o segundo pela metade.
-  awk '/^begin;/{n++} n<2 || c++<4' | "$DOCKER" "\$@"; exit 1
+  # Conexão caindo no quinto lote (três do questionário, um de mensagens e o segundo de mensagens pela metade).
+  awk '/^begin;/{n++} n<5 || c++<8' | "$DOCKER" "\$@"; exit 1
 fi
 exec "$DOCKER" "\$@"
 DUBLE
@@ -58,7 +58,7 @@ CATALOGO=$(node "$AQUI/recifrar.mjs" catalogo)
 {
   node -e '
     const t = {}; for (const c of JSON.parse(process.argv[1])) (t[c.tabela] ??= new Set([c.id])).add(c.coluna);
-    const extra = { house_analysis_requests: "profile_id uuid", activity_response_links: "activity_id uuid, network text", questionnaire_results: "house_key text, source text, totem_state text" };
+    const extra = { house_analysis_requests: "profile_id uuid", activity_response_links: "profile_id uuid, network text", questionnaire_results: "house_key text, source text, totem_state text" };
     for (const [n, cs] of Object.entries(t)) console.log(`create table public.${n} (${[...cs].map((c) => `${c} ${c.endsWith("_enc") ? "text" : "uuid"}`).join(", ")}${extra[n] ? `, ${extra[n]}` : ""});`);
   ' "$CATALOGO"
   echo "create schema app;"
