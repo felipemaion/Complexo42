@@ -725,8 +725,8 @@ guarda-se só a forma de entrada; a casa sugerida e o totem ficam em `questionna
   a troca vigente abriu) e `swap_event_at` (o último evento, de modo ou de datas, que a deixou aberta); gatilhos em
   `cycle_windows` e `cycles` os mantêm. Ninguém lê nem escreve a
   tabela direto. No automático, o cadastro está aberto com um ciclo em andamento, mesmo sem datas, ou de 1 mês antes
-  até o início previsto do próximo; a troca segue o início previsto de um ciclo não fechado: troca (de casa e, pelo pedido em `team_swap_requests`, de equipe) de 7 dias antes a 7 dias depois; sem data, fica
-  fechada. O membro lê se estão abertas por `cycle_windows_state()` (a tela mostra ou esconde "Trocar de casa"); a
+  até o início previsto do próximo; a troca (de casa e, pelo pedido em `team_swap_requests`, de equipe) segue o início
+  previsto de um ciclo não fechado, de 7 dias antes a 7 dias depois; sem data, fica fechada. O membro lê se estão abertas por `cycle_windows_state()` (a tela mostra ou esconde "Trocar de casa"); a
   nacional lê os modos por `cycle_admin_state()` e os muda por `set_cycle_window(janela, modo)`, que grava
   `cycle_window_set` (motivo `janela:modo`, sem alvo) e não repete o evento se nada muda. O cadastro fechado manda
   o primeiro acesso para a espera (#701, ADR 0016 item 11); `cycle_admin_state()` também diz quantas pessoas esperam. Os eventos antigos `house_window_opened`/`house_window_closed` continuam válidos no histórico.
