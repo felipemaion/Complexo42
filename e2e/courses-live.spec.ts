@@ -150,6 +150,12 @@ test("o líder cria cursos; a casa vê como obrigatório, a outra casa como opta
   await courses.getByText("Novo curso").click();
   const form = courses.getByTestId("new-course").getByTestId("course-form");
   await expect(form.getByText("Não inclua dados pessoais nem cite pessoas.")).toBeVisible();
+  // Presencial pede o local, e não o link: o seletor do CSS já o escondeu por causa do "_" do valor.
+  await form.getByRole("radio", { name: "Presencial" }).check();
+  await expect(form.locator("input[name=local]")).toBeVisible();
+  await expect(form.locator("input[name=link]")).toBeHidden();
+  await form.getByRole("radio", { name: "Vídeo" }).check();
+  await expect(form.locator("input[name=local]")).toBeHidden();
   await expectAccessible(lead, "novo curso");
   await expectTouchTargets(lead);
   await shot(lead, "cursos-novo");
