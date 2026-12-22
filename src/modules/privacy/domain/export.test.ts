@@ -132,6 +132,10 @@ const rows: OwnDataRows = {
     { event: "data_exported", reason: null, term_version: null, house_key: null, created_at: "2026-11-20T01:30:00+00:00" },
   ],
   relocations: [{ from_unit: "Região 1", to_unit: "Região 2", relocated_at: "2026-11-21T10:00:00+00:00" }],
+  points: [
+    { points: 10, reason: "course", elective: true, house_key: "casa-um", title: "Curso aberto", adjustment_reason: null, created_at: "2026-11-22T10:00:00+00:00" },
+    { points: -4, reason: "adjustment", elective: true, house_key: "casa-um", title: null, adjustment_reason: "error", created_at: "2026-11-23T10:00:00+00:00" },
+  ],
   contact_views: [
     { viewer_id: VIEWER, viewer_name_enc: "enc:quemviu", kind: "whatsapp", viewed_at: "2026-11-19T15:00:00+00:00" },
     { viewer_id: null, viewer_name_enc: null, kind: "email", viewed_at: "2026-11-19T16:00:00+00:00" },
@@ -310,6 +314,11 @@ describe("buildOwnDataExport", () => {
       ],
       // Remanejamento (ADR 0028): origem, destino e data, sem quem autorizou.
       remanejamentos: [{ de: "Região 1", para: "Região 2", em: "2026-11-21T10:00:00+00:00" }],
+      // Pontos (#32): a casa é a que recebe o crédito; sem quem aprovou nem quem corrigiu.
+      pontos: [
+        { pontos: 10, origem: "curso", optativo: true, casa: "Casa Um", titulo: "Curso aberto", motivoDaCorrecao: null, em: "2026-11-22T10:00:00+00:00" },
+        { pontos: -4, origem: "correcao", optativo: true, casa: "Casa Um", titulo: null, motivoDaCorrecao: "erro", em: "2026-11-23T10:00:00+00:00" },
+      ],
       quemViuSeuContato: [
         { quem: "Joana Coordena", contato: "whatsapp", em: "2026-11-19T15:00:00+00:00" },
         { quem: null, contato: "email", em: "2026-11-19T16:00:00+00:00" },
@@ -545,6 +554,7 @@ describe("buildOwnDataExport", () => {
         roles: [],
         audit_events: [],
         relocations: [],
+        points: [],
         contact_views: [],
         contact_requests: [],
       },
@@ -570,6 +580,7 @@ describe("buildOwnDataExport", () => {
       papeis: [],
       registrosSobreVoce: [],
       remanejamentos: [],
+      pontos: [],
       quemViuSeuContato: [],
     });
   });
