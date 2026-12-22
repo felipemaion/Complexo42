@@ -197,7 +197,7 @@ test.describe("papéis com o Supabase local", () => {
   test("coordenador regional nomeia o líder de uma casa na incubadora e retira (#526)", async ({ browser }) => {
     const manager = await activeMember("regional", "br.sp.abc");
     // Líder de casa só de quem já é da casa e da região (#526): `person` é de Atenas e está na região; `outside` é de
-    // Atenas, mas de fora dela, e não é nomeada (resposta neutra, a mesma).
+    // Atenas, mas de fora dela e do alcance de quem nomeia: não é nomeada, e a tela diz o que conferir, sem dizer o motivo.
     const person = await activeMember("lider-casa", undefined, { house: "atenas", inUnit: "br.sp.abc", name: "Líder Fictícia" });
     const outside = await activeMember("lider-fora", undefined, { house: "atenas" });
     const abc = await unitId("br.sp.abc");
@@ -209,7 +209,8 @@ test.describe("papéis com o Supabase local", () => {
     await section.getByLabel("E-mail de login da pessoa").fill(outside.email);
     await section.locator(`select[name="casa"]`).selectOption("atenas");
     await section.getByRole("button", { name: "Nomear líder de casa" }).click();
-    await expect(page.getByTestId("house-leader-done")).toBeVisible();
+    await expect(section.getByRole("alert")).toHaveText(/^Ninguém foi nomeado\. Confira/);
+    await expect(page.getByTestId("house-leader-done")).toHaveCount(0);
     const outsideRoles = (await (await admin(`/rest/v1/role_assignments?profile_id=eq.${outside.id}&role=eq.house_coordinator&select=id`)).json()) as unknown[];
     expect(outsideRoles).toEqual([]);
 

@@ -177,10 +177,19 @@ describe("readRoleGrantsScreen", () => {
 describe("líder de casa (#526, #540)", () => {
   it("grantHouseLeaderByEmail chama a função do banco; recusa vira forbidden", async () => {
     const rpcCalls: { fn: string; args: Record<string, unknown> }[] = [];
-    let reply: Answer = { data: null, error: null };
+    let reply: Answer = { data: "named", error: null };
     const client = { rpc: async (fn: string, args: Record<string, unknown>) => (rpcCalls.push({ fn, args }), reply) } as unknown as AccessClient;
-    await grantHouseLeaderByEmail(client, { email: "a@exemplo.org", unitId: UNIT, house: "casa-b" });
+    expect(await grantHouseLeaderByEmail(client, { email: "a@exemplo.org", unitId: UNIT, house: "casa-b" })).toBe("named");
     expect(rpcCalls).toEqual([{ fn: "grant_house_leader_by_email", args: { p_email: "a@exemplo.org", p_unit: UNIT, p_house: "casa-b" } }]);
+    for (const outcome of ["already", "outside_territory", "other_house", "not_confirmed"]) {
+      reply = { data: outcome, error: null };
+      expect(await grantHouseLeaderByEmail(client, { email: "a@exemplo.org", unitId: UNIT, house: "casa-b" })).toBe(outcome);
+    }
+    // Resposta que o app não conhece nunca vira sucesso.
+    for (const data of [null, "outro"]) {
+      reply = { data, error: null };
+      await expect(grantHouseLeaderByEmail(client, { email: "a@exemplo.org", unitId: UNIT, house: "casa-b" })).rejects.toEqual(new AccessError("db_error"));
+    }
     reply = { data: null, error: { code: "42501" } };
     await expect(grantHouseLeaderByEmail(client, { email: "a@exemplo.org", unitId: UNIT, house: "casa-b" })).rejects.toEqual(new AccessError("forbidden"));
   });

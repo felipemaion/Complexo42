@@ -183,21 +183,21 @@ select results_eq(
 -- Líder de casa: o coordenador regional, só na própria incubadora
 -- ---------------------------------------------------------------------------------------
 select pg_temp.login('rmgr');
--- Resposta neutra (sem erro e sem dizer o motivo) quando não nomeia.
-select lives_ok($$ select public.grant_house_leader_by_email('ninguem526@exemplo.org', pg_temp.unit('abc26'), 'alexandria') $$,
-  'e-mail sem conta: resposta neutra');
+-- O motivo só sai para quem já gere a pessoa; conta que não existe e pessoa de fora dão a mesma resposta.
+select is((select public.grant_house_leader_by_email('ninguem526@exemplo.org', pg_temp.unit('abc26'), 'alexandria')), 'not_confirmed',
+  'e-mail sem conta: não confirmado');
 select is(pg_temp.leaders('abc26'), '{}'::text[], '... e ninguém é nomeado');
-select lives_ok($$ select public.grant_house_leader_by_email('zcand526@exemplo.org', pg_temp.unit('abc26'), 'alexandria') $$,
-  'da casa, mas de outra região: resposta neutra');
+select is((select public.grant_house_leader_by_email('zcand526@exemplo.org', pg_temp.unit('abc26'), 'alexandria')), 'not_confirmed',
+  'da casa, mas de outra região, fora do alcance: a mesma resposta');
 select is(pg_temp.leaders('abc26'), '{}'::text[], '... e não é nomeada');
-select lives_ok($$ select public.grant_house_leader_by_email('sira526@exemplo.org', pg_temp.unit('abc26'), 'alexandria') $$,
-  'da região, mas de outra casa: resposta neutra');
+select is((select public.grant_house_leader_by_email('sira526@exemplo.org', pg_temp.unit('abc26'), 'alexandria')), 'other_house',
+  'da região, mas de outra casa: diz que é a casa');
 select is(pg_temp.leaders('abc26'), '{}'::text[], '... e não é nomeada');
 select throws_ok(
   $$ insert into public.role_assignments (profile_id, role, unit_id, house_key, granted_by)
      values (pg_temp.person('zcand'), 'house_coordinator', pg_temp.unit('abc26'), 'alexandria', pg_temp.person('rmgr')) $$,
   '42501', null, 'pela API direta (RLS), fora da região também não');
-select lives_ok($$ select public.grant_house_leader_by_email('cand526@exemplo.org', pg_temp.unit('abc26'), 'alexandria') $$,
+select is((select public.grant_house_leader_by_email('cand526@exemplo.org', pg_temp.unit('abc26'), 'alexandria')), 'named',
   'o coordenador regional nomeia o líder de casa da incubadora');
 select is(pg_temp.leaders('abc26'), array['cand:alexandria'], '... e o papel foi concedido');
 select ok(not app.can_grant_role('monitor', pg_temp.unit('abc26'), pg_temp.person('cand')),
@@ -208,8 +208,8 @@ select ok(not app.can_grant_role('house_coordinator', pg_temp.unit('SP'), pg_tem
 select pg_temp.login('rmon');
 select ok(not app.can_grant_role('house_coordinator', pg_temp.unit('abc26'), pg_temp.person('cand')),
   'o monitor da região não nomeia líder de casa');
-select lives_ok($$ select public.grant_house_leader_by_email('alex526@exemplo.org', pg_temp.unit('abc26'), 'alexandria') $$,
-  'chamador sem permissão: resposta neutra');
+select is((select public.grant_house_leader_by_email('alex526@exemplo.org', pg_temp.unit('abc26'), 'alexandria')), 'not_confirmed',
+  'chamador sem permissão: não confirmado');
 select is(pg_temp.leaders('abc26'), array['cand:alexandria'], '... e nada muda');
 
 -- Revogar: o coordenador regional revoga o líder de casa da incubadora, mesmo nomeado pelo estado; o de outra região não.
