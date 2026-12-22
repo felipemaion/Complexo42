@@ -1097,9 +1097,9 @@ só quem conduz a equipe e o autor leem; `team_task_events` ganha `task_proposed
 ### `badges`, `badge_images` e `profile_badges` (#34, #503, ADR 0006 §8 e ADR 0007 §3)
 `badges` (catálogo): `id`, `scope_unit_id`, `created_by` (nulo se a conta saiu), `name` (2 a 60,
 único na unidade sem diferença de caixa), `description` (até 300), `rule_type` (`manual`, `event`, `worked_with`, `milestone`, `attendance`, `mission_completed`,
-`team_mission_completed`, `points_threshold`; só `manual` e `team_mission_completed` são criadas), `last_seq`,
-`created_at`. Outras regras automáticas, medalha de marco com nome de pessoa e história (#36, #71) e a
-ligação com entregas (#30) ainda não têm coluna.
+`team_mission_completed`, `points_threshold`, `elective_course`; `event`, `worked_with`, `milestone`, `attendance` e
+`mission_completed` ainda não são criadas), `rule_params` null (jsonb; só em `points_threshold`: `{"points": 1 a 100000}`),
+`last_seq`, `created_at`. A medalha de marco com nome de pessoa e história (#71) e a ligação com entregas (#30) ainda não têm coluna.
 
 `badge_images` (1:1, #503): `badge_id`, `image_enc`, `updated_at`. Quem cria a medalha envia JPEG, PNG ou WebP
 de até 2 MB e escolhe zoom, posição, giro e formato; o navegador só sugere o recorte. O servidor confere o tipo
@@ -1137,6 +1137,16 @@ conclusão. `complete_team_mission` a concede a quem teve tarefa aprovada na mis
 pessoa (a revogada não é refeita); quem conclui também recebe, porque a aprovação da própria tarefa é sempre de outra
 pessoa. Sem quem concedeu (`awarded_by`, `created_by` e ator do audit nulos), nome e justificativa fixos, nada da
 missão. `grant_badge` a recusa; revogar e trocar a imagem, só quem gerencia as medalhas nacionais. Sem retroativo.
+
+**Automáticas por pontos e de curso optativo (#36, #71; `20261223100000`).** As duas saem na transação da aprovação, uma vez
+por pessoa (a revogada não é refeita), só a membro de verdade no alcance da medalha, sem quem concedeu e com justificativa
+fixa.
+- `points_threshold`: criada por `create_badge` com `p_threshold`. Um gatilho do `points_ledger` compara o total da pessoa, de
+  todas as casas e já corrigido. A correção não tira a medalha. Quem já passou do limite quando ela é criada a recebe no
+  próximo lançamento. Quem a criou não a recebe.
+- `elective_course`: uma só, nacional, criada no primeiro uso. Sai quando o curso optativo aprovado não tem medalha escolhida,
+  mesmo valendo 0 ponto, e nunca para quem publicou. Nome e textos, provisórios, moram em `app.elective_badge_text()`.
+- `create_course` aceita `p_badge`, com a mesma regra da atividade (ADR 0021 §9).
 
 **Quem pode** (a regra mora só em `app.my_badge_units`): monitor ou gestor com escopo sobre a unidade
 da medalha cria, concede, revoga e vê as concedidas. Líder de equipe e coordenação de casa ficam

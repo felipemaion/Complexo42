@@ -856,7 +856,7 @@ erDiagram
 
 ### 5.7 Medalhas (#34)
 
-Escrita só por `create_badge`, `set_badge_image`, `grant_badge`, `revoke_badge` e, na automática, `complete_team_mission`.
+Escrita só por `create_badge`, `set_badge_image`, `grant_badge`, `revoke_badge` e, nas automáticas, `complete_team_mission` e os gatilhos da aprovação e do livro de pontos.
 
 ```mermaid
 erDiagram
@@ -866,7 +866,8 @@ erDiagram
         uuid created_by FK "nulo se a conta saiu"
         text name "2 a 60, único na unidade"
         text description "até 300, pública"
-        text rule_type "manual ou team_mission_completed"
+        text rule_type "manual, team_mission_completed, points_threshold ou elective_course"
+        jsonb rule_params "só em points_threshold: o limite"
         integer last_seq "último número de ordem"
         timestamptz created_at
     }
