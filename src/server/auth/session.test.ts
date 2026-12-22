@@ -30,6 +30,8 @@ vi.mock("next/headers", () => ({
 vi.mock("./config", () => ({
   getAuthConfig: () => ({ internalUrl: "http://127.0.0.1:9", publicUrl: "http://127.0.0.1:9", anonKey: "k", siteUrl: "http://127.0.0.1:3000", trustCfConnectingIp: false }),
 }));
+// O gancho do primeiro login também roda para quem espera (#701); aqui ele não muda nada.
+vi.mock("./first-login", () => ({ onFirstLogin: async () => null }));
 vi.mock("./client", async (original) => ({
   ...(await original<typeof import("./client")>()),
   createAuthClient: () => ({ auth: { signOut, getUser }, from: () => profileQuery }),

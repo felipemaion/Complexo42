@@ -98,6 +98,9 @@ select is(
   'quem está na espera tem vínculo com a unidade do seu estado (base do escopo da fila)'
 );
 
+-- Cadastro aberto: a espera fora do período (#701) tem o seu próprio teste (cadastro_fora_do_periodo).
+update public.cycle_windows set registration_mode = 'open' where singleton;
+
 -- Lista inicial: o e-mail de pend_in está nela.
 insert into public.access_allowlist (email_hmac, source) values (pg_temp.h('pend_in@exemplo.org'), 'academy');
 

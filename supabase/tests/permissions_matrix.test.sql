@@ -2490,5 +2490,21 @@ select pg_temp.login('sp_mgr');
 select lives_ok((select txt from decide_sql), 'sp_mgr decide dentro do estado');
 reset role;
 
+-- Cadastro fora do período (#701, ADR 0016 item 11): só a nacional abre o cadastro e lê quantas pessoas esperam; a
+-- liberação e a lista de quem espera não se chamam direto.
+set local role authenticated;
+select pg_temp.login('sp_mgr');
+select throws_ok($$ select public.set_cycle_window('registration', 'open') $$, '42501', null, 'gestor de estado NÃO abre o cadastro (fora do escopo)');
+select throws_ok($$ select * from public.cycle_admin_state() $$, '42501', null, 'gestor de estado NÃO lê quantas pessoas esperam o cadastro');
+select throws_ok($$ select * from app.registration_waiters() $$, '42501', null, 'gestor de estado NÃO lê quem espera o cadastro');
+select pg_temp.login('stu_wait');
+select throws_ok($$ select app.release_registration_waiters(null) $$, '42501', null, 'quem está na espera NÃO se libera');
+select is(public.waiting_for_registration(), false, 'quem espera a coordenação só lê o próprio motivo');
+select pg_temp.login('nat_mgr');
+select lives_ok($$ select public.set_cycle_window('registration', 'open') $$, 'a nacional abre o cadastro');
+reset role;
+select is((select access_status from public.profiles where id = pg_temp.person('stu_wait')), 'waitlisted',
+  'abrir o cadastro NÃO libera quem está fora da lista');
+
 select * from finish();
 rollback;

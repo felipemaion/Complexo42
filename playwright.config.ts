@@ -30,8 +30,15 @@ const testOnlySecrets = Object.fromEntries(
 
 // Os specs dos seeds (#8, #74) escrevem muitas contas no banco: rodam depois do resto.
 const VOLUME_SPEC = "**/seed-{volume,profiles}-live.spec.ts";
-/** Os specs que abrem ou fecham a janela de troca de casa (tests/e2e-config.test.ts confere a lista). */
-const WINDOW_SPECS = ["**/house-live.spec.ts", "**/questionnaire-coordination-live.spec.ts", "**/team-swap-live.spec.ts"];
+/** Os specs que abrem ou fecham a janela de troca ou a de cadastro (tests/e2e-config.test.ts confere a lista). */
+const WINDOW_SPECS = [
+  "**/coordination-live.spec.ts",
+  "**/fluxo-completo.spec.ts",
+  "**/house-live.spec.ts",
+  "**/questionnaire-coordination-live.spec.ts",
+  "**/registration-live.spec.ts",
+  "**/team-swap-live.spec.ts",
+];
 
 export default defineConfig({
   testDir: "./e2e",
@@ -53,7 +60,7 @@ export default defineConfig({
   // staging-real.spec.ts só roda contra o staging de verdade, pelo playwright.staging-real.config.ts (deploy.yml, #82).
   projects: [
     { name: "chromium", testIgnore: ["**/staging.spec.ts", "**/staging-real.spec.ts", VOLUME_SPEC, ...WINDOW_SPECS], use: { ...devices["Desktop Chrome"] } },
-    // A janela de troca é um estado único do banco (ADR 0016): um worker só para quem a abre ou fecha (#475).
+    // As janelas de troca e de cadastro são um estado único do banco (ADR 0016): um worker só para quem a abre ou fecha (#475).
     { name: "janela", testMatch: WINDOW_SPECS, workers: 1, use: { ...devices["Desktop Chrome"] } },
     { name: "volume", testMatch: VOLUME_SPEC, dependencies: ["chromium", "janela"], use: { ...devices["Desktop Chrome"] } },
   ],
