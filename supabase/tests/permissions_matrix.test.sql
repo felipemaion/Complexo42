@@ -2388,13 +2388,14 @@ reset role;
 -- Pontos (#32, ADR 0006): o extrato inteiro é da pessoa e de quem é monitor ou gestor NOMEADO acima dela (`see`); corrigir é
 -- só do gestor sobre a unidade do lançamento, nunca o próprio (`adjust`); o líder vê só o creditado à casa dele, no
 -- território dele (`leads`). As funções não têm EXECUTE pela API: rodam aqui como dono, com o JWT de cada ator.
+-- Na raiz, `root_mgr2`: o papel de `nat_mgr` foi revogado nas seções acima.
 create temp table points_matrix (kind text, actor text, person text, house text, unit text, expected boolean);
 insert into points_matrix values
   ('see', 'stu_a', 'stu_a', null, null, true),
   ('see', 'team_a_mon', 'stu_a', null, null, true),
   ('see', 'abc_mgr', 'stu_a', null, null, true),
   ('see', 'sp_mgr', 'stu_a', null, null, true),
-  ('see', 'nat_mgr', 'stu_m', null, null, true),
+  ('see', 'root_mgr2', 'stu_m', null, null, true),
   ('see', 'mg_mgr', 'stu_a', null, null, false),
   ('see', 'team_a_mon', 'stu_b', null, null, false),
   ('see', 'stu_b', 'stu_a', null, null, false),
@@ -2404,7 +2405,7 @@ insert into points_matrix values
   ('see', 'outsider', 'stu_a', null, null, false),
   ('adjust', 'abc_mgr', 'stu_a', null, 'abc', true),
   ('adjust', 'sp_mgr', 'stu_a', null, 'team_a', true),
-  ('adjust', 'nat_mgr', 'stu_a', null, 'abc', true),
+  ('adjust', 'root_mgr2', 'stu_a', null, 'abc', true),
   ('adjust', 'mg_mgr', 'stu_a', null, 'abc', false),
   ('adjust', 'abc_mgr', 'stu_a', null, 'sp', false),
   ('adjust', 'team_a_mon', 'stu_a', null, 'team_a', false),
