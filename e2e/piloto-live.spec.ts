@@ -323,6 +323,9 @@ test("semana 2: pedido de contato entre colegas, novidades e busca por habilidad
   // Novidades ficam na página inicial: a líder publica para a casa, e só quem é da casa vê.
   const news = `Aviso do piloto ${stamp}`;
   await lia.page.goto("/coordenacao/novidades");
+  if (!(await lia.page.getByLabel(/^Título/).isVisible())) await lia.page.getByTestId("create").locator("summary").click();
+  const to = lia.page.getByLabel("Para quem");
+  await to.selectOption((await to.locator('option[value$="|atenas"]').first().getAttribute("value"))!);
   await lia.page.getByLabel(/^Título/).fill(news);
   await lia.page.getByLabel(/^Texto/).fill("Encontro na quinta, às 19h.");
   await lia.page.getByRole("button", { name: "Publicar" }).click();
