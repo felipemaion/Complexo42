@@ -65,7 +65,7 @@ antes dos alunos.
 | Dia 0 | Gestor estadual ou regional | Nomear os líderes de casa, criar as equipes e nomear quem coordena |
 | Dia 1 | Alunos | Entrar, aceitar o termo, preencher o perfil e as habilidades |
 | Dias 1–2 | Alunos | Escolher a casa (com o questionário, se liberado); ver o brasão e o totem |
-| Dia 3 | Coordenador de equipe | Incluir os alunos na equipe |
+| Dia 3 | Gestor estadual ou regional | Incluir os alunos na equipe e nomear o porta-voz (alguém de Atenas) |
 | Dias 3–4 | Coordenador de equipe | Criar uma missão a partir do modelo de doação de sangue, **encurtando os prazos** (vão até o dia +28), com uma dependência |
 | Dias 4–10 | Alunos | Pegar tarefas, marcar subitens, entregar; propor uma tarefa; olhar o cronograma no celular |
 | Dias 4–10 | Coordenador de equipe | Aprovar entregas, aceitar ou recusar propostas |
