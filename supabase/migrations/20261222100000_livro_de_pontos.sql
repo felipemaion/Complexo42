@@ -6,7 +6,8 @@
 -- 1. Os valores ------------------------------------------------------------------------------------------------------
 
 -- PROVISÓRIOS até o Felipe e o Cortez confirmarem. Para mudar, basta recriar estas duas funções: nada mais no banco
--- repete os números, e o que já foi publicado ou lançado guarda o próprio valor.
+-- repete os números, e o que já foi publicado ou lançado guarda o próprio valor. O padrão do curso é 0 até a tela que mostra
+-- e escolhe o valor existir (fatia C), que o passa para 10.
 create function app.activity_point_options()
 returns integer[]
 language sql
@@ -19,7 +20,7 @@ returns integer
 language sql
 immutable
 set search_path = ''
-as $$ select case when p_course then 10 else 0 end $$;
+as $$ select case when p_course then 0 else 0 end $$;
 
 -- O que já estava publicado fica com 0: sem retroativo.
 alter table public.activities add column points integer not null default 0 check (points between 0 and 1000);
@@ -253,7 +254,8 @@ grant execute on function public.set_activity_points(uuid, integer) to authentic
 
 -- 5. Quem vê e quem corrige ---------------------------------------------------------------------------------------------------
 
--- A própria pessoa e o monitor ou gestor acima dela. Colega, porta-voz e outro território, não.
+-- O extrato inteiro: a própria pessoa e o monitor ou gestor NOMEADO acima dela. Lê os papéis direto, e não `app.my_scopes()`,
+-- porque lá o líder de casa vira monitor da região (#582), e ele só vê o que é da casa dele (`app.leads_points`).
 create function app.can_see_points(p_person uuid)
 returns boolean
 language sql
@@ -262,7 +264,26 @@ security definer
 set search_path = ''
 as $$
   select app.is_active_member() and (p_person = (select auth.uid())
-    or exists (select 1 from app.my_scopes() as s where s.role in ('monitor', 'manager') and app.person_under(p_person, s.unit_id)));
+    or exists (select 1 from public.role_assignments as r
+      where r.profile_id = (select auth.uid()) and r.revoked_at is null and r.role in ('monitor', 'manager')
+        and app.person_under(p_person, r.unit_id)));
+$$;
+
+-- O líder vê o lançamento creditado à casa dele, no território dele, de pessoa de qualquer casa.
+create function app.leads_points(p_house text, p_unit uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select app.is_active_member() and exists (
+    select 1
+    from public.role_assignments as r
+    join public.units as ru on ru.id = r.unit_id
+    join public.units as u on u.path operator(extensions.<@) ru.path
+    where r.profile_id = (select auth.uid()) and r.revoked_at is null and r.role = 'house_coordinator'
+      and r.house_key = p_house and u.id = p_unit);
 $$;
 
 -- Corrige o gestor da unidade do lançamento ou acima dela; nunca os próprios pontos.
@@ -276,9 +297,10 @@ as $$
   select p_person is not null and p_person <> (select auth.uid())
     and exists (select 1 from public.units as u where u.id = p_unit and app.has_scope_over(u.path, array['manager']));
 $$;
-revoke execute on function app.can_see_points(uuid), app.can_adjust_points(uuid, uuid) from public, anon, authenticated;
+revoke execute on function app.can_see_points(uuid), app.leads_points(text, uuid), app.can_adjust_points(uuid, uuid) from public, anon, authenticated;
 
--- O extrato, do mais novo ao mais antigo, em páginas (`p_before` = o último id visto). Quem não pode ver recebe vazio. O
+-- O extrato, do mais novo ao mais antigo, em páginas (`p_before` = o último id visto). Quem não pode ver recebe vazio; o
+-- líder de casa, só o da casa dele. O
 -- gestor que pode corrigir um lançamento continua vendo esse lançamento, mesmo que a pessoa tenha mudado de região.
 create function public.person_points(p_person uuid, p_before bigint default null, p_limit integer default 50)
 returns table (id bigint, points integer, reason text, elective boolean, house_key text, title text, adjusts_id bigint,
@@ -295,12 +317,13 @@ as $$
   left join public.activities as a on a.id = l.activity_id
   where l.profile_id = p_person
     and (p_before is null or l.id < p_before)
-    and ((select app.can_see_points(p_person)) or x.adjustable)
+    and ((select app.can_see_points(p_person)) or x.adjustable or app.leads_points(l.house_key, l.unit_id))
   order by l.id desc
   limit least(greatest(coalesce(p_limit, 50), 1), 200);
 $$;
 
--- A soma por casa creditada (nulo: Nacional, estado e região), com a parte dos optativos, já com as correções.
+-- A soma por casa creditada (nulo: Nacional, estado e região), com a parte dos optativos, já com as correções. Soma
+-- exatamente os lançamentos que quem chama vê no extrato.
 create function public.person_points_by_house(p_person uuid)
 returns table (house_key text, points bigint, elective_points bigint)
 language sql
@@ -310,7 +333,8 @@ set search_path = ''
 as $$
   select l.house_key, sum(l.points), coalesce(sum(l.points) filter (where l.elective), 0)
   from public.points_ledger as l
-  where l.profile_id = p_person and (select app.can_see_points(p_person))
+  where l.profile_id = p_person
+    and ((select app.can_see_points(p_person)) or app.can_adjust_points(l.profile_id, l.unit_id) or app.leads_points(l.house_key, l.unit_id))
   group by l.house_key
   order by l.house_key nulls last;
 $$;

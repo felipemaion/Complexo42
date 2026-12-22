@@ -1024,7 +1024,8 @@ Um lançamento por resposta (índice único). Nenhum texto livre.
 - **Escrita:** o gatilho da aprovação de `activity_responses` (menos a de quem publicou) e `adjust_points` (gestor da unidade do lançamento ou acima;
   nunca nos próprios pontos; no máximo o que resta do lançamento; `points_adjusted` no `audit_log`).
 - **Leitura:** nada direto pela API. `person_points` (extrato em páginas) e `person_points_by_house` (soma por casa) servem a
-  própria pessoa e o monitor ou gestor acima dela; o gestor também vê os lançamentos que pode corrigir.
+  própria pessoa e o monitor ou gestor **nomeado** acima dela. O líder de casa vê só o creditado à casa dele, no território dele
+  (`app.leads_points`); o gestor também vê os lançamentos que pode corrigir.
 - **Valor:** `activities.points`, escolhido em `create_activity` ou `create_course` e fixo depois da primeira resposta
   (`set_activity_points`). A lista e os padrões, provisórios, moram em `app.activity_point_options()` e
   `app.default_activity_points()`.
