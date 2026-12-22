@@ -11,7 +11,7 @@ A **sugestão padrão**, quando há, vale até a resposta.
 |---|---|---|
 | 100 | **Formação de equipes** (aguarda a Nacional): a proposta será autorizada? Qual coordenação faz a primeira, e como o líder de casa aloca no app quem sobrar? | #608 |
 | 70 | **Draft** (aguarda a Nacional): ordem, prazo, tamanho, restrição por série e se o coordenador pode recusar um porta-voz Elite. A ordem de escolha cria um ranking interno? Quem o vê? | #609 |
-| 101 | **Séries D, C, B e Elite** (aguarda a Nacional): o que muda entre elas, critérios de passagem, série inicial e se a pessoa pode descer. | #605 |
+| 101 | **Séries D, C, B e A** (ADR 0029; todos começam na D e o líder de casa pode rebaixar): quem avalia o ingresso direto na B, se as metas de seguidores são obrigatórias, o tempo mínimo na C e o papel da Elite. | #605 |
 | 102 | **Onboarding** (aguarda a Nacional): quais as tarefas de cada casa, e quem marca o cumprimento? | #606 |
 | 64 | **Nota oculta do próprio avaliado:** o jurídico aceita? (LGPD art. 18, II) | #72 |
 | 104 | A nota segue bronze/prata/ouro? A regra de leitura vale igual para o coordenador da equipe e o porta-voz? Pontos e nota são coisas diferentes? | #72, #58 |
