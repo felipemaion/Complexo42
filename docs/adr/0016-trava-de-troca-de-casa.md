@@ -38,8 +38,8 @@
 11. Fora do período de cadastro, quem entra pela primeira vez vai para a espera, mesmo estando na lista
     de autorizados (#612). **Fora do período é sem ciclo aberto:** um ciclo aberto pela nacional conta como
     período aberto, mesmo sem datas, além do mês anterior ao início previsto (item 8). O fechamento forçado
-    da janela pela nacional continua valendo (decisões de 2026-12-16). **Ainda não no código:** hoje o
-    período só informa e, no automático, exige datas.
+    da janela pela nacional continua valendo (decisões de 2026-12-16). Quando o cadastro abre, quem está na
+    lista e esperava só por isso entra sem análise (#701).
 
 ## Estado do código (a partir da #607)
 
@@ -65,6 +65,15 @@ de uma abertura anterior) e fecha
 sozinho se a pessoa for movida por outro caminho. Tudo vai para o `audit_log` (`team_swap_*`). O membro
 pede e acompanha em `/tarefas/troca-de-equipe` (o Início avisa com a janela aberta); a gestão decide na
 tela de equipes.
+
+O cadastro (#701, `20261222100000`) está aberto com um ciclo em andamento, mesmo sem datas, ou de 1 mês antes até o
+início previsto do próximo (passou o início e o ciclo não foi iniciado: fecha). A abertura pela nacional libera quem
+espera na hora; a abertura pelo calendário, na próxima visita de alguém que espera, que libera todos (não há agendador
+no banco). Decisões técnicas da implementação:
+- importar a lista com o cadastro fechado não libera ninguém: senão, reenviar a mesma lista furaria o período;
+- a coordenação ainda pode liberar à mão, na fila, quem está **fora** da lista, com o cadastro aberto ou fechado;
+- enquanto a raiz não tem gestor, a trava não vale, porque ninguém poderia abrir o cadastro.
+A tela de ciclos mostra quantas pessoas da lista esperam o cadastro abrir; elas não entram na fila de liberação.
 
 ## Consequências
 

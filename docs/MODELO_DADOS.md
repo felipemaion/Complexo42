@@ -128,21 +128,28 @@ A lista importada leva todos que fizeram a Academia, com ou sem aprovação (ADR
 - **Ninguém lê nem grava a tabela pela API** (sem grant). Tudo passa por funções do banco
   (`security definer`), chamadas pelo servidor com o JWT de quem está logado (#26):
   - `resolve_access(email_hmac)`: no primeiro login, decide só o perfil de quem chama e só a
-    partir de `pending` (`active` se o HMAC está na lista, senão `waitlisted`). Depois disso
+    partir de `pending` (`active` se o HMAC está na lista e o cadastro está aberto, senão `waitlisted`; sem perfil e
+    na lista, a linha nasce num dos dois estados, #701). Depois disso
     devolve o estado atual sem consultar a lista, e a função não serve para testar HMACs em
     série. Devolve só o estado, nunca dados da lista. Ao mandar para a espera, guarda o HMAC
-    em `access_waitlist_hmac`.
+    em `access_waitlist_hmac`. O app a chama também a cada visita de quem espera: se o cadastro abriu, libera.
+  - **Espera só pelo cadastro** (#701): quem está em `waitlisted`, não `suspended`, com o HMAC guardado e na lista. Quando
+    o cadastro abre (`app.registration_open()`, ver "Janelas de cadastro e de troca"), todos viram `active`, a linha de
+    `access_waitlist_hmac` é apagada e o `audit_log` ganha um `registration_released` só com `item_count` (`actor_id` é a
+    nacional que abriu, ou nulo se foi o calendário). A pessoa lê se é o caso dela por `waiting_for_registration()`
+    (só um sim ou não). Sem gestor ativo na raiz, o primeiro acesso não espera o período (`app.first_access_open()`).
   - `import_allowlist(email_hmacs[], source)`: só o gestor (`manager`) da raiz. Recebe só HMACs
     (o servidor lê o CSV e descarta os e-mails) e grava `allowlist_imported` com a quantidade
     de HMACs distintos recebidos (não a de novos, para não revelar quem já estava). Em
     seguida **libera quem está na espera** (`waitlisted`, conta não `suspended`; nunca
     `blocked`) cujo HMAC guardado está entre os importados: `access_status` e `status` viram
     `active`, a linha sai de `access_waitlist_hmac` e cada pessoa gera um `access_granted`
-    com `reason = import`. Devolve `{received, promoted}`.
+    com `reason = import`. Com o cadastro fechado ninguém é liberado: a pessoa entra quando ele abrir (#701).
+    Devolve `{received, promoted}`.
     A inclusão de um e-mail à mão (motivo `manual`) tem teto de 30 a cada 10 minutos por
     gestor, contado no `audit_log`; passou, `program_limit_exceeded` (#86).
   - `list_waitlist(limit, cursor, p_unit)` (paginada, mais antigos primeiro, até 200 por página; `p_unit` estreita a uma
-    unidade em que quem chama é gestor, #661) e
+    unidade em que quem chama é gestor, #661; sem quem espera só o cadastro abrir, #701) e
     `decide_access(profile, 'active' | 'blocked')`: o gestor com escopo
     sobre o vínculo aberto de quem espera (sem vínculo, o gestor da raiz) aprova ou bloqueia;
     cada decisão gera `access_granted` ou `access_blocked` (`reason = manual`) e apaga a linha
@@ -178,7 +185,7 @@ A lista importada leva todos que fizeram a Academia, com ou sem aprovação (ADR
 `profile_id` (PK, FK `profiles` com `on delete cascade`), `email_hmac`, `created_at`. O HMAC
 que a pessoa apresentou no primeiro login quando foi para a espera. RLS ligada, sem grant para
 nenhum papel da API e política `using (false)`: só as funções `resolve_access`,
-`import_allowlist` e `decide_access` leem e escrevem, e nenhuma função devolve o HMAC. Não
+`import_allowlist`, `decide_access` e a liberação do cadastro (#701) leem e escrevem, e nenhuma função devolve o HMAC. Não
 expõe nada novo: o e-mail da conta já está em `auth.users`, e o HMAC só serve para comparar
 com a lista importada.
 
@@ -717,13 +724,12 @@ guarda-se só a forma de entrada; a casa sugerida e o totem ficam em `questionna
   `registration_mode` e `swap_mode` (`auto`, `open`, `closed`), `changed_at`, `changed_by`, `swap_opened_at` (quando
   a troca vigente abriu) e `swap_event_at` (o último evento, de modo ou de datas, que a deixou aberta); gatilhos em
   `cycle_windows` e `cycles` os mantêm. Ninguém lê nem escreve a
-  tabela direto. No automático, as janelas seguem o início previsto de um ciclo não fechado: cadastro de 1 mês antes
-  até o início; troca (de casa e, pelo pedido em `team_swap_requests`, de equipe) de 7 dias antes a 7 dias depois. Sem data, ficam
-  fechadas. O membro lê se estão abertas por `cycle_windows_state()` (a tela mostra ou esconde "Trocar de casa"); a
+  tabela direto. No automático, o cadastro está aberto com um ciclo em andamento, mesmo sem datas, ou de 1 mês antes
+  até o início previsto do próximo; a troca segue o início previsto de um ciclo não fechado: troca (de casa e, pelo pedido em `team_swap_requests`, de equipe) de 7 dias antes a 7 dias depois; sem data, fica
+  fechada. O membro lê se estão abertas por `cycle_windows_state()` (a tela mostra ou esconde "Trocar de casa"); a
   nacional lê os modos por `cycle_admin_state()` e os muda por `set_cycle_window(janela, modo)`, que grava
-  `cycle_window_set` (motivo `janela:modo`, sem alvo) e não repete o evento se nada muda. O cadastro, por ora, só
-  informa; decidido que passa a bloquear, e que um ciclo aberto conta como período mesmo sem datas (#612,
-  ADR 0016 item 11). Os eventos antigos `house_window_opened`/`house_window_closed` continuam válidos no histórico.
+  `cycle_window_set` (motivo `janela:modo`, sem alvo) e não repete o evento se nada muda. O cadastro fechado manda
+  o primeiro acesso para a espera (#701, ADR 0016 item 11); `cycle_admin_state()` também diz quantas pessoas esperam. Os eventos antigos `house_window_opened`/`house_window_closed` continuam válidos no histórico.
 - **Troca pela coordenação** só por `coordination_set_house(profile, house_key)`: a **coordenação
   nacional**, a qualquer momento (com a janela aberta ou fechada); gestor de estado, coordenador de casa e a
   delegação de leitura não trocam; gera `house_changed` (`coordination`). Ver ADR 0016.
@@ -1231,7 +1237,7 @@ por município do perfil; na capital, também por distrito.
 `house_changed`, `house_ended`, `house_window_opened`, `house_window_closed`, `contact_requested`, `contact_granted`,
 `contact_refused`, `contact_revoked`, `activity_links_viewed`, `member_relocated`, `relocation_requested`,
 `relocation_request_approved`, `relocation_request_refused`, `relocation_request_cancelled`, `relocation_request_expired`,
-`relocation_request_closed`),
+`relocation_request_closed`, `registration_released`),
 `target_id`, `item_count`, `reason`, `term_version`, `house_key`, `activity_id`, `created_at`.
 `member_relocated` (#743, ADR 0028): `actor_id` é quem remanejou (ou arquivou a região), `target_id` a pessoa,
 `from_unit_id`/`to_unit_id` a origem e o destino. Os `relocation_request*` (#753) têm a mesma forma, com quem agiu em
@@ -1241,7 +1247,7 @@ por município do perfil; na capital, também por distrito.
 Os dois eventos somam no mesmo limite de 60 pessoas distintas por hora, em `view_contact` e em
 `activity_response_links_for`, e a pessoa vê os dois em "quem acessou o meu contato" (`list_contact_views`, tipo
 `activity_links`) e em "Baixar meus dados" (ADR 0010).
-`item_count` só existe em evento de lote (`allowlist_imported`): a quantidade, nunca os itens.
+`item_count` só existe em evento de lote (`allowlist_imported`, `registration_released` e outros): a quantidade, nunca os itens.
 `reason` existe nas decisões de acesso (`manual`, fila do gestor; `import`, liberação
 automática na importação), em `house_accepted` (a forma de entrada: `self` ou
 `questionnaire`) e em `contact_viewed` (o tipo do contato: `whatsapp`, `social` ou `email`); nesses
