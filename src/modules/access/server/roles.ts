@@ -18,7 +18,8 @@ import {
 } from "../domain/role-grants";
 import { houseLeaderOutcomeSchema, houseLeaderUnits, type HouseLeaderOutcome, type HouseLeaderRequest } from "../domain/house-leaders";
 import type { AccessClient, CoordinationClient } from "../types";
-import { AccessError, callRpc, normalizedEmailSchema } from "./access";
+import { AccessError } from "../types";
+import { callRpc, normalizedEmailSchema } from "./access";
 import { withDbDigest } from "@/server/db-error";
 
 type Decrypt = typeof decryptField;
