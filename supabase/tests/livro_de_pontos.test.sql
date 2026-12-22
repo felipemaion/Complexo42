@@ -3,7 +3,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(56);
+select plan(58);
 
 truncate public.badge_images, public.profile_badges, public.badges, public.news_reads, public.news, public.questionnaire_data_grants,
   public.role_assignments, public.unit_members, public.contact_requests, public.team_swap_requests, public.house_members, public.mission_template_items, public.mission_template_dependencies, public.mission_template_tasks, public.mission_template_spheres, public.mission_templates, public.team_task_items, public.team_task_dependencies, public.team_tasks,
@@ -152,6 +152,11 @@ select is(pg_temp.ledger('ana'), '30:course:atenas:false,5:activity:atenas:false
 select pg_temp.done('vale5', 'lider');
 select throws_ok($$ select public.approve_activity_response(pg_temp.ref('vale5'), pg_temp.person('lider')) $$, '42501', null, 'ninguém aprova a própria');
 select is(pg_temp.ledger('lider'), '', 'e nada foi lançado');
+reset role;
+-- Quem publicou escolheu o valor: não ganha os pontos, mesmo aprovado por outra pessoa (como na medalha, ADR 0021 §9).
+select pg_temp.act_as('nat');
+select lives_ok($$ select public.approve_activity_response(pg_temp.ref('vale5'), pg_temp.person('lider')) $$, 'outra pessoa aprova quem publicou');
+select is(pg_temp.ledger('lider'), '', 'quem publicou não ganha os próprios pontos');
 reset role;
 
 -- 3. Só INSERT ------------------------------------------------------------------------------------------------------
