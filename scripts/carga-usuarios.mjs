@@ -7,6 +7,7 @@
 import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createServerClient } from "@supabase/ssr";
 import { alvoPermitido } from "../tests/load/alvo.ts";
+import { apagaContas } from "../tests/load/contas.ts";
 import { readConsentVersion } from "./seed-fake-profiles.mjs";
 
 const ARQUIVO = new URL("../tests/load/sessoes.json", import.meta.url);
@@ -110,7 +111,11 @@ async function preparar() {
 async function limpar() {
   if (!existsSync(ARQUIVO)) return console.log("carga-usuarios: nada a limpar.");
   const sessoes = JSON.parse(readFileSync(ARQUIVO, "utf8"));
-  for (const { id } of sessoes) await chama(`/auth/v1/admin/users/${id}`, { method: "DELETE" });
+  await apagaContas(
+    sessoes,
+    (id) => chama(`/auth/v1/admin/users/${id}`, { method: "DELETE" }),
+    (restam) => writeFileSync(ARQUIVO, JSON.stringify(restam), { mode: 0o600 }),
+  );
   rmSync(ARQUIVO);
   console.log(`carga-usuarios: ${sessoes.length} contas apagadas.`);
 }

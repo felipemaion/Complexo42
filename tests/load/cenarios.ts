@@ -22,6 +22,18 @@ const chegada = (exec: string, rate: number, duration: string, preAllocatedVUs: 
 
 const umaVez = (exec: string, iterations: number): Fluxo => ({ executor: "shared-iterations", exec, vus: 1, iterations });
 
+const segundos = (duracao: string) => Number.parseInt(duracao, 10) * ({ s: 1, m: 60, h: 3600 }[duracao.slice(-1)] ?? Number.NaN);
+
+/** Quantas contas novas o cenário gasta: uma por iteração do fluxo de cadastro. */
+export function novosNecessarios({ scenarios }: Cenario): number {
+  return Object.values(scenarios)
+    .filter((f) => f.exec === "cadastra")
+    .reduce((soma, f) => soma + Number(f.iterations ?? Number(f.rate) * segundos(String(f.duration))), 0);
+}
+
+/** WhatsApp do cadastro: a faixa fictícia do projeto (docs/TESTES.md), acima da que o seed de volume usa. */
+export const telefone = (i: number) => `+5511900${700_000 + i}`;
+
 // Taxas: 2 mil cadastrados, 5% ao mesmo tempo, uma página a cada 20 s = 5 páginas/s. Pico: 40% da base
 // (800 pessoas) se cadastrando em 15 min = ~1 cadastro/s, por cima da navegação.
 export const CENARIOS: Record<Nome, Cenario> = {

@@ -2,7 +2,8 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { alvoPermitido } from "./load/alvo";
-import { CENARIOS, type Nome } from "./load/cenarios";
+import { CENARIOS, type Nome, novosNecessarios, telefone } from "./load/cenarios";
+import { apagaContas } from "./load/contas";
 
 describe("alvo da carga", () => {
   it.each(["http://127.0.0.1:3000", "http://localhost:3000/", "http://host.docker.internal:3000"])("aceita o local %s", (url) => {
@@ -50,5 +51,47 @@ describe("cenários", () => {
   it.each(Object.keys(CENARIOS) as Nome[])("os fluxos de %s existem no script do k6", (nome) => {
     const script = readFileSync("tests/load/k6/carga.ts", "utf8");
     for (const { exec } of Object.values(CENARIOS[nome].scenarios)) expect(script).toContain(`export function ${exec}(`);
+  });
+});
+
+describe("contas do cadastro", () => {
+  it("diz quantas contas novas cada cenário gasta", () => {
+    expect(novosNecessarios(CENARIOS.fumaca)).toBe(1);
+    expect(novosNecessarios(CENARIOS.pico)).toBe(900);
+    expect(novosNecessarios(CENARIOS.esperado)).toBe(0);
+  });
+
+  it("o WhatsApp fica na faixa fictícia do projeto", () => {
+    for (const i of [0, 1, 899]) expect(telefone(i)).toMatch(/^\+5511900\d{6}$/);
+  });
+});
+
+describe("limpar", () => {
+  const contas = [{ id: "a" }, { id: "b" }, { id: "c" }];
+  const erro = (texto: string) => new Error(`DELETE /auth/v1/admin/users/x: ${texto}`);
+
+  it("regrava o que falta e para no erro, para retomar depois", async () => {
+    const gravado: string[][] = [];
+    const apaga = async (id: string) => {
+      if (id === "b") throw erro("500 falhou");
+    };
+    await expect(apagaContas(contas, apaga, (r) => gravado.push(r.map((c) => c.id)))).rejects.toThrow("500");
+    expect(gravado).toEqual([["b", "c"]]);
+  });
+
+  it("segue adiante da conta que já não existe", async () => {
+    let restam = contas;
+    const apaga = async (id: string) => {
+      if (id === "a") throw erro('404 {"error_code":"user_not_found"}');
+    };
+    await apagaContas(contas, apaga, (r) => (restam = r));
+    expect(restam).toEqual([]);
+  });
+
+  it("não toma por apagada a resposta 404 de um endereço errado", async () => {
+    const apaga = async () => {
+      throw erro('404 {"message":"Not Found"}');
+    };
+    await expect(apagaContas(contas, apaga, () => {})).rejects.toThrow("404");
   });
 });

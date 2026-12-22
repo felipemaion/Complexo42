@@ -21,18 +21,20 @@ propósito: as sessões são criadas antes (Turnstile e limite do Auth), e o lim
 ```bash
 npm run setup && npm run db:seed-volume -- --count 2000 --sim-local
 npm run build && npm start   # outro terminal, em produção: exige as chaves de teste de playwright.config.ts
-CARGA_API_URL=http://127.0.0.1:54321 CARGA_ANON_KEY=… CARGA_SERVICE_ROLE_KEY=… npm run carga:usuarios -- preparar
+CARGA_API_URL=http://127.0.0.1:54321 CARGA_ANON_KEY=… CARGA_SERVICE_ROLE_KEY=… npm run carga:usuarios -- preparar --novos 1   # a fumaca cadastra uma pessoa; o pico pede 900
 k6 run -e CENARIO=fumaca -e ALVO=http://127.0.0.1:3000 tests/load/k6/carga.ts
 npm run carga:usuarios -- limpar && npm run db:seed-volume -- --clean --sim-local
 ```
 
-- `preparar` cria 15 gestores e 100 membros; o `pico` pede `--novos 900`. O banco deixa cada pessoa fazer 60 buscas por
+- `preparar` cria 15 gestores e 100 membros, e as contas novas de `--novos`; sem as que o cenário pede, o k6 para antes
+  de começar. O banco deixa cada pessoa fazer 60 buscas por
   hora, por isso as buscas giram entre os gestores.
 - O Auth local aceita 30 verificações de link a cada 5 min: para criar as contas, suba `token_verifications`,
   `sign_in_sign_ups` e `token_refresh` em `supabase/config.toml`, reinicie o Supabase e **não** faça commit disso.
 - Use o k6 instalado no host. Pelo contêiner (Docker Desktop, `ALVO=http://host.docker.internal:3000`), 1% das conexões
   falhou com `dial: i/o timeout`, sem erro no app; o mesmo cenário no host teve zero falhas.
-- As sessões valem 1 h: rode `preparar` antes de cada cenário (no `soak`, o app renova o cookie de cada VU). O script
+- As sessões valem 1 h: rode `limpar` e `preparar` antes de cada cenário. No `soak`, cada VU guarda o cookie que o app
+  renova (são 40 VUs para 100 membros, um por pessoa). O script
   recusa qualquer alvo que não seja local; o staging exige `STAGING_HOST=<host>` e `CONFIRMO_STAGING=sim`. Produção nunca.
 
 ## Resultados (local, 22/12/2026)
@@ -58,7 +60,8 @@ O staging é a **demo**: o banco nunca é recriado, e o `db:seed-volume` **não*
 
 - **Antes:** backup do banco conferido (#84); aviso de janela; vigia de CPU e memória ligado; horário sem demonstração.
 - **Volume:** nenhum. Só as contas `carga-*` (115 no `esperado`; 900 a mais no `pico`), com o volume atual do banco.
-- **Contas:** o Auth do servidor também limita as verificações: criar as 115 leva perto de 20 min.
+- **Contas:** `preparar` e `limpar` usam `/auth/v1/admin`, que de fora responde 404 (`deploy/kong.yml`): **como criar
+  as contas no staging ainda está em aberto** e se decide antes da janela.
 - **O quê:** `esperado` por 10 min (6 páginas/s). Se passar e o dono concordar, `pico` em outra janela. `alem` e `soak`
   não rodam no staging: o primeiro derruba a demo por construção; o segundo ocupa o servidor por 2 h.
 - **Parar:** abortar com 5% de erro, p95 > 5 s ou qualquer outro container do servidor afetado.
