@@ -312,6 +312,12 @@ erDiagram
         boolean shown
         timestamptz updated_at
     }
+    profile_item_visibility {
+        uuid profile_id PK, FK
+        text item PK "habilidades ou portfólio"
+        text scope "quem vê, além do escopo"
+        timestamptz updated_at
+    }
     problem_reports {
         uuid id PK
         uuid reporter_id FK
@@ -344,6 +350,7 @@ erDiagram
     profiles ||--o{ profile_skills : "tem"
     profiles ||--o{ skill_suggestions : "sugere"
     profiles ||--o{ profile_badge_prefs : "escolhe medalhas"
+    profiles ||--o{ profile_item_visibility : "escolhe quem vê"
     profiles ||--o{ problem_reports : "relata problema"
     profiles ||--o{ portfolio_items : "mostra trabalhos"
     skills ||--o{ profile_skills : "usada em"

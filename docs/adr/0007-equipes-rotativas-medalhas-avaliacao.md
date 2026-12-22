@@ -109,10 +109,27 @@ Ao fim de um ciclo, o porta-voz e o coordenador podem **avaliar** quem trabalhou
 - Link colado sem `https://` ganha o prefixo antes da validação; outro esquema é recusado.
 - **Quem vê:** quem já vê o perfil pelo escopo (`app.can_view_profile`: a própria pessoa,
   monitor e gestor do escopo, porta-voz da equipe e líder de casa), a mesma regra das
-  habilidades. Aparece em `/pessoas/[id]`; **não** é público para todo membro (o que o perfil
-  público mostra continua sendo assunto da #305).
+  habilidades. Aparece em `/pessoas/[id]`. **A pessoa pode abrir a mais gente** (#305, §5.1).
 - `portfolio_items`: `id`, `profile_id`, `url_enc` (cifrado: o link pode identificar a
   pessoa), `kind` (`video`, `image`, `text`, `other`), `title` (≤ 80), `position` (1 a 3).
+
+### 5.1. Quem vê as habilidades e o portfólio (#305)
+
+O nome e as medalhas aparecem a todo membro ativo. Para as **habilidades** e o **portfólio**, a pessoa escolhe, em
+"Quem vê meu perfil", um público para cada um:
+
+| Escolha | Quem vê |
+|---|---|
+| `none` (padrão) | Quem já vê pelo escopo (`app.can_view_profile`) |
+| `team_house` | Mais quem é da mesma equipe ou da mesma casa, com a **mesma regra do contato** (ADR 0010) |
+| `members` | Mais todo membro ativo |
+
+- **A escolha só amplia.** Quem vê pelo escopo continua vendo, e sem escolha nada muda.
+- **A RLS das tabelas não muda.** Abri-la deixaria qualquer membro listar pela API as habilidades de todos que escolheram
+  `members`. A leitura ampliada passa por `profile_skills_of` e `profile_portfolio_of`, que respondem sobre **uma pessoa por
+  vez**, com zero linhas iguais para "não tem", "não existe" e "sem permissão".
+- **Formação e atividade profissional ficam de fora.** A finalidade registrada delas é o uso pela coordenação; abrir pede
+  revisão do termo.
 
 ### 6. Fora do POC
 
