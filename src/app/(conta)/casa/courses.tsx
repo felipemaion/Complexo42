@@ -87,7 +87,7 @@ function CourseCard({ course, now }: Readonly<{ course: Course; now: Date }>) {
   const link = courseLinkState(course, now);
   const canMark = courseCanMark(course, now);
   return (
-    <li className="flex min-w-0 flex-col gap-2 rounded-control border-2 border-line p-4" data-testid="course-card">
+    <li id={`curso-${course.id}`} className="flex min-w-0 scroll-mt-6 flex-col gap-2 rounded-control border-2 border-line p-4" data-testid="course-card">
       <p className="flex flex-wrap gap-2 text-base font-semibold">
         <span className="rounded-control border-2 border-line bg-soft px-2">{text.formats[course.format]}</span>
         <span className={`rounded-control border-2 px-2 ${course.required ? "border-primary-ink" : "border-line"}`}>

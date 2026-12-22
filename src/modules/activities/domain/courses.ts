@@ -114,6 +114,21 @@ export function splitCourses(courses: readonly Course[]): { required: Course[]; 
   return { required: courses.filter((c) => c.required), optional: courses.filter((c) => !c.required) };
 }
 
+/** O curso aberto de outra casa como convite em Novidades (#746): sem o link, que só sai em Minha casa (ADR 0026 §5). */
+export type CourseInvite = Pick<Course, "id" | "title" | "house" | "format" | "dueOn" | "place" | "startsAt" | "endsAt">;
+
+/** Os optativos que a pessoa ainda pode fazer e não respondeu, do que acontece antes ao que acontece depois. */
+export function openCourseInvites(courses: readonly Course[], now: Date): CourseInvite[] {
+  const today = courseDayIso(now.toISOString());
+  // O dia e, nele, o horário; o vídeo não tem horário e vai para o fim do dia do prazo.
+  const order = (c: CourseInvite): string => (c.startsAt ? `${courseDayIso(c.startsAt)} ${courseWhen(c.startsAt, c.startsAt).start}` : `${c.dueOn} 24:00`);
+  return courses
+    .filter((c) => !c.required && !c.canEdit && c.status === "open" && c.response === null)
+    .filter((c) => (c.endsAt ? now.getTime() < Date.parse(c.endsAt) : c.dueOn >= today))
+    .map(({ id, title, house, format, dueOn, place, startsAt, endsAt }) => ({ id, title, house, format, dueOn, place, startsAt, endsAt }))
+    .toSorted((a, b) => order(a).localeCompare(order(b)));
+}
+
 /** Para o atalho de Minha casa: os obrigatórios abertos que a pessoa ainda não entregou. */
 export function coursesToDo(courses: readonly Course[]): number {
   return courses.filter((c) => c.required && c.status === "open" && (c.response === null || c.response === "doing")).length;

@@ -20,6 +20,7 @@ export {
   courseLinkState,
   coursesToDo,
   courseWhen,
+  openCourseInvites,
   parseCourseForm,
   splitCourses,
   type Course,
