@@ -12,7 +12,9 @@ vi.mock("@/server/auth/config", () => ({ getAuthConfig: () => ({ siteUrl: "http:
 vi.mock("@/server/auth/session", () => ({
   requireHolderClient: async () => ({
     user: { id: "u1" },
-    client: { auth: { getUser: async () => ({ data: { user: { email: "pessoa@exemplo.org" } } }) } },
+    client: { auth: { getUser: async () => ({
+      data: { user: { email: "pessoa@exemplo.org", identities: [{ provider: "google", identity_data: { full_name: "Pessoa Ficticia" } }] } },
+    }) } },
   }),
 }));
 
@@ -25,6 +27,12 @@ describe("POST /meus-dados", () => {
     expect(response.status).toBe(200);
     expect(response.headers.get("Content-Disposition")).toContain("meus-dados.json");
     expect(exportOwnData).toHaveBeenCalledOnce();
+    // O perfil do Google (#378) vai junto, lido do usuário do Auth.
+    expect((exportOwnData.mock.calls[0] as unknown[])[1]).toEqual({
+      id: "u1",
+      email: "pessoa@exemplo.org",
+      googleProfile: { nome: null, nomeCompleto: "Pessoa Ficticia", foto: null },
+    });
   });
 
   // #130: quem está em espera baixa pela tela /espera. Se der limite ou erro, volta para lá: o início mandaria a
