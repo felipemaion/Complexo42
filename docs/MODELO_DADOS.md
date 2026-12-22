@@ -1021,7 +1021,7 @@ Um lançamento por resposta (índice único). Nenhum texto livre.
 
 - **Só INSERT:** um gatilho recusa UPDATE, DELETE e TRUNCATE. A exceção é a exclusão da conta, que só solta `profile_id` e
   `created_by`.
-- **Escrita:** o gatilho da aprovação de `activity_responses` e `adjust_points` (gestor da unidade do lançamento ou acima;
+- **Escrita:** o gatilho da aprovação de `activity_responses` (menos a de quem publicou) e `adjust_points` (gestor da unidade do lançamento ou acima;
   nunca nos próprios pontos; no máximo o que resta do lançamento; `points_adjusted` no `audit_log`).
 - **Leitura:** nada direto pela API. `person_points` (extrato em páginas) e `person_points_by_house` (soma por casa) servem a
   própria pessoa e o monitor ou gestor acima dela; o gestor também vê os lançamentos que pode corrigir.

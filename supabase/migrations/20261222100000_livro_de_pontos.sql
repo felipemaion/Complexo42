@@ -118,7 +118,8 @@ declare
   is_course boolean;
 begin
   select * into activity from public.activities as a where a.id = new.activity_id;
-  if activity.points = 0 then
+  -- Quem publicou escolheu o valor: não ganha os próprios pontos, como na medalha (ADR 0021 §9).
+  if activity.points = 0 or new.profile_id is not distinct from activity.created_by then
     return new;
   end if;
   is_course := exists (select 1 from public.activity_courses as c where c.activity_id = activity.id);
