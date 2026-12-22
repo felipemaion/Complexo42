@@ -35,7 +35,7 @@
 
 Bloqueadas, aguardando a Nacional:
 
-- #605 Séries D, C, B e Elite
+- #605 Séries D, C, B e A
 - #606 Onboarding por casa e elegibilidade para equipe
 - #608 Formação de equipes: primeira formação e quem sobrar
 - #609 Draft do coordenador da equipe e porta-voz Elite
