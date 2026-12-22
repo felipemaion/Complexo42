@@ -667,7 +667,7 @@ export const instance = parseInstanceConfig({
       stateOpen: "Aberto agora.",
       stateClosed: "Fechado agora.",
       modes: {
-        auto: "Automático, pelas datas",
+        auto: "Automático, pelo ciclo",
         open: "Aberto",
         closed: "Fechado",
       },

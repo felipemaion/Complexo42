@@ -77,6 +77,8 @@ test("cadastro fechado: quem está na lista espera; a nacional abre e a pessoa e
 
   // A nacional vê que há gente esperando e abre o cadastro.
   await manager.goto("/coordenacao/ciclos");
+  // A contagem aparece já no resumo do topo: a janela fica no fim de uma página longa.
+  await expect(manager.getByTestId("cycles-summary")).toContainText("esperando o cadastro abrir");
   const card = manager.getByTestId("window-registration");
   await expect(card).toHaveAttribute("data-open", "false");
   await expect(card.getByTestId("registration-waiting")).toContainText("esperando o cadastro abrir");

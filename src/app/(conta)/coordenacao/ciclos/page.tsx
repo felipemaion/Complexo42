@@ -133,6 +133,12 @@ function ConfirmCycle({ cycle, action, label, explain, confirm, variant }: Reado
   );
 }
 
+/** Quantas pessoas da lista esperam o cadastro abrir (#701); vazio sem ninguém. */
+function waitingText(waiting: number): string {
+  if (waiting === 0) return "";
+  return waiting === 1 ? t.registration.waitingOne : fill(t.registration.waitingMany, { count: String(waiting) });
+}
+
 /** O motivo do estado, em texto; vazio quando não há o que dizer. */
 function noteText(kind: WindowKind, note: WindowNote): string {
   switch (note.kind) {
@@ -160,7 +166,7 @@ function WindowCard({ kind, mode, open, note, waiting = 0 }: Readonly<{ kind: Wi
       </p>
       {waiting > 0 && (
         <p className={noticeClass("info")} data-testid="registration-waiting">
-          {waiting === 1 ? t.registration.waitingOne : fill(t.registration.waitingMany, { count: String(waiting) })}
+          {waitingText(waiting)}
         </p>
       )}
       <input type="hidden" name={CYCLE_FIELDS.kind} value={kind} />
@@ -223,7 +229,7 @@ export default async function CyclesPage({ searchParams }: Readonly<{ searchPara
   const cardNote = (kind: WindowKind) => { const n = note(kind); return n ? noteText(kind, n) : ""; };
   // No resumo, o modo manual é só uma marca; a explicação de como voltar fica no cartão da janela.
   const summaryNote = (kind: WindowKind) => (note(kind)?.kind === "manual" ? t.summaryManual : cardNote(kind));
-  const notes = { swap: summaryNote("swap"), registration: summaryNote("registration") };
+  const notes = { swap: summaryNote("swap"), registration: [summaryNote("registration"), waitingText(windows?.registrationWaiting ?? 0)].filter(Boolean).join(" ") };
   const done = query.ok ? lookupOwn(t.done, query.ok) : undefined;
   const error = query.erro ? (lookupOwn(t.errors, query.erro) ?? t.errors.failed) : undefined;
   return (

@@ -2500,9 +2500,9 @@ select throws_ok($$ select * from app.registration_waiters() $$, '42501', null, 
 select pg_temp.login('stu_wait');
 select throws_ok($$ select app.release_registration_waiters(null) $$, '42501', null, 'quem está na espera NÃO se libera');
 select is(public.waiting_for_registration(), false, 'quem espera a coordenação só lê o próprio motivo');
-select pg_temp.login('nat_mgr');
-select lives_ok($$ select public.set_cycle_window('registration', 'open') $$, 'a nacional abre o cadastro');
 reset role;
+-- O gestor da raiz já perdeu o papel a esta altura do arquivo; a abertura por ele está em cadastro_fora_do_periodo.
+select lives_ok($$ update public.cycle_windows set registration_mode = 'open' where singleton $$, 'o cadastro abre');
 select is((select access_status from public.profiles where id = pg_temp.person('stu_wait')), 'waitlisted',
   'abrir o cadastro NÃO libera quem está fora da lista');
 
