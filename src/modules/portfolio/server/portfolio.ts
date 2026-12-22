@@ -1,4 +1,4 @@
-// Portfólio no servidor (#70). JWT da pessoa (R14): a RLS decide quem lê e quem escreve. O link é cifrado aqui
+// Portfólio no servidor (#70). JWT da pessoa (R14): o banco decide quem lê e quem escreve. O link é cifrado aqui
 // (ADR 0003) e nunca vai para log (R11).
 import "server-only";
 import { randomUUID } from "node:crypto";
@@ -9,8 +9,8 @@ import { linkView, maxPortfolioItems, portfolioKinds, type LinkView, type Portfo
 
 type Result = PromiseLike<{ data: unknown; error: { code?: string } | null }>;
 export type PortfolioClient = {
+  rpc(fn: "profile_portfolio_of", args: { p_target: string }): Result;
   from(table: "portfolio_items"): {
-    select(columns: string): { eq(column: "profile_id", value: string): { order(column: "position"): Result } };
     insert(row: { id: string; profile_id: string; url_enc: string; kind: PortfolioKind; title: string; position: number }): Result;
     delete(): { eq(column: "id", value: string): { eq(column: "profile_id", value: string): { select(columns: "id"): Result } } };
   };
@@ -26,9 +26,9 @@ const rowsSchema = z.array(
 const context = (rowId: string) => ({ table: "portfolio_items", column: "url_enc", rowId });
 const reason = (error: { code?: string }) => error.code?.slice(0, 16) ?? "unknown";
 
-/** Os itens de uma pessoa, na ordem. Vazio para quem a RLS não deixa ver. `null`: a leitura falhou. */
+/** Os itens de uma pessoa, na ordem. Vazio para quem não pode ver (escopo ou escolha da pessoa, #305). `null`: a leitura falhou. */
 export async function listPortfolio(client: PortfolioClient, profileId: string, deps: Deps = defaultDeps): Promise<PortfolioItem[] | null> {
-  const { data, error } = await client.from("portfolio_items").select("id, url_enc, kind, title, position").eq("profile_id", profileId).order("position");
+  const { data, error } = await client.rpc("profile_portfolio_of", { p_target: profileId });
   const rows = error ? null : rowsSchema.safeParse(data);
   if (!rows?.success) {
     deps.log.error("portfolio_read_failed", { reason: error ? reason(error) : "unexpected_shape" });

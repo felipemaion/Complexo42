@@ -5,6 +5,7 @@ import { canReadProblemReports, PROBLEM_REPORTS_PATH, type FeedbackClient } from
 import { PORTFOLIO_PATH } from "@/modules/portfolio";
 import { DELETE_ACCOUNT_PATH, MY_DATA_PATH, MY_DATA_STATUS_PARAM, parseMyDataStatus } from "@/modules/privacy";
 import { CONTACT_VISIBILITY_PATH } from "@/modules/profiles";
+import { ITEM_VISIBILITY_PATH } from "@/modules/public-profile";
 import { ACCOUNT_PATH, PASSWORD_PATH, PROFILE_PATH } from "@/server/auth/routes";
 import { requireUserClient } from "@/server/auth/session";
 import { buttonClass, cardClass, noticeClass, PageShell, textLinkClass } from "@/modules/ui";
@@ -31,7 +32,7 @@ export default async function AccountPage({ searchParams }: Props) {
         { href: PORTFOLIO_PATH, label: instance.portfolio.link },
       ],
     },
-    { title: text.groups.privacy, items: [{ href: CONTACT_VISIBILITY_PATH, label: instance.contactVisibility.homeLink }, ...(instance.messages.enabled ? [{ href: `${ACCOUNT_PATH}/bloqueados`, label: instance.messages.blockedTitle }] : [])] },
+    { title: text.groups.privacy, items: [{ href: CONTACT_VISIBILITY_PATH, label: instance.contactVisibility.homeLink }, { href: ITEM_VISIBILITY_PATH, label: instance.publicProfile.visibility.title }, ...(instance.messages.enabled ? [{ href: `${ACCOUNT_PATH}/bloqueados`, label: instance.messages.blockedTitle }] : [])] },
     { title: text.groups.security, items: [{ href: PASSWORD_PATH, label: instance.password.homeLink }] },
   ];
   const action = buttonClass("secondary", "lg");

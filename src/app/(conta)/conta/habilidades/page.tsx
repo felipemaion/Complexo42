@@ -3,6 +3,7 @@ import Link from "next/link";
 import { instance } from "@config/instance";
 import { sessionHouseClient } from "@/modules/houses";
 import { SkillPicker, listCatalog, listMySuggestions, maxSkillsPerPerson, readMySkillIds, skillErrorText, skillNameLimits } from "@/modules/skills";
+import { ITEM_VISIBILITY_PATH } from "@/modules/public-profile";
 import { HOME_PATH } from "@/server/auth/routes";
 import { requireUser } from "@/server/auth/session";
 import { saveSkillsAction, suggestSkillAction } from "./actions";
@@ -31,6 +32,9 @@ export default async function SkillsPage({
     <PageShell width="form">
       <h1 className="text-3xl font-bold sm:text-4xl">{text.title}</h1>
       <p className="max-w-prose text-lg text-ink-muted">{text.intro.replace("{max}", String(maxSkillsPerPerson))}</p>
+      <Link href={ITEM_VISIBILITY_PATH} className={`${textLinkClass()} self-start`}>
+        {instance.publicProfile.visibility.link}
+      </Link>
       {query.salvo === "1" && (
         <p role="status" className={noticeClass("success")}>
           {text.saved}

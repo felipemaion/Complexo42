@@ -1,10 +1,12 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { instance } from "@config/instance";
 import { listPortfolio, maxPortfolioItems, PORTFOLIO_FIELDS, type PortfolioClient } from "@/modules/portfolio";
 import { PortfolioForm } from "@/modules/portfolio/components/portfolio-form";
 import { PortfolioList } from "@/modules/portfolio/components/portfolio-list";
+import { ITEM_VISIBILITY_PATH } from "@/modules/public-profile";
 import { requireUserClient } from "@/server/auth/session";
-import { buttonClass, noticeClass, PageShell } from "@/modules/ui";
+import { buttonClass, noticeClass, PageShell, textLinkClass } from "@/modules/ui";
 import { addPortfolioItemAction, removePortfolioItemAction } from "./actions";
 
 export const metadata: Metadata = { title: instance.portfolio.title };
@@ -19,6 +21,9 @@ export default async function PortfolioPage({ searchParams }: { searchParams: Pr
     <PageShell width="form">
       <h1 className="text-3xl font-bold sm:text-4xl">{text.title}</h1>
       <p className="text-lg text-ink-muted">{text.intro}</p>
+      <Link href={ITEM_VISIBILITY_PATH} className={`${textLinkClass()} self-start`}>
+        {instance.publicProfile.visibility.link}
+      </Link>
       {feito === "removido" && (
         <p role="status" className={noticeClass("success")}>
           {text.removed}
