@@ -196,7 +196,8 @@ valor fica fixo depois da primeira resposta.
 nacional automática, **"Curso em outra casa"**, uma vez por pessoa.
 
 > Os valores, os padrões e a medalha "Curso em outra casa" são **provisórios até o Felipe e o Cortez confirmarem**. No
-> banco, os números moram só em `app.activity_point_options()` e `app.default_activity_points()`. Mudar vale dali em
+> banco, os números moram só em `app.activity_point_options()` e `app.default_activity_points()`, e os textos da medalha, em
+> `app.elective_badge_text()`. Mudar vale dali em
 > diante: a atividade publicada e o lançamento guardam o próprio valor.
 
 **Para quem vai o crédito.** Os pontos são da pessoa e ficam creditados à **casa da atividade ou do curso**, não à da
@@ -212,6 +213,11 @@ lista (`error`, `fraud`, `duplicate`); nunca nos próprios pontos. O líder de c
 (`points_adjusted`).
 
 **Medalha por limite de pontos (§8).** Quem já cria medalhas define o limite, que conta o total da pessoa em todas as casas.
-Uma correção posterior não tira a medalha: revogar é manual.
+Uma correção posterior não tira a medalha: revogar é manual. Quem criou a medalha não a recebe, e quem já tinha passado do
+limite quando ela nasceu a recebe no próximo lançamento.
+
+**Quem vê a medalha e o limite (provisório, até o Felipe e o Cortez confirmarem).** A medalha por pontos aparece no perfil
+como as demais, e a pessoa pode escondê-la. O limite pode ser lido por qualquer membro. Assim, quem vê a medalha sabe que a
+pessoa chegou àquele total em algum momento; o total atual e o extrato continuam restritos a "Quem vê", acima.
 
 **Exclusão da conta.** Os lançamentos ficam, sem dono.
