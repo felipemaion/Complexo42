@@ -623,8 +623,7 @@ export const instance = parseInstanceConfig({
     visibility: {
       title: "Quem vê meu perfil",
       link: "Escolher quem vê",
-      intro:
-        "Todo membro vê seu nome e suas medalhas. A coordenação, o líder da sua casa e o porta-voz da sua equipe sempre veem também as habilidades e o portfólio. Aqui você escolhe se mais alguém vê. Toque numa opção: a mudança vale na hora.",
+      intro: "Todo membro vê seu nome e suas medalhas. Escolha quem mais vê o resto. A mudança vale na hora.",
       items: { skills: "Suas habilidades", portfolio: "Seu portfólio" },
       scopes: { none: "Só a coordenação", team_house: "Minha equipe e minha casa", members: "Todos os membros" },
       explain: {
