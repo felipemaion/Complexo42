@@ -53,6 +53,12 @@ const situacao = (saida: string) =>
       .map((l) => [l.split(/\s+/)[0], l.trim().split(/\s{2,}/).at(-1)]),
   );
 
+it("script do operador fica fora da imagem do app (.dockerignore)", () => {
+  // O .dockerignore é lista de exclusão: arquivo novo em deploy/ entra na imagem por omissão, e o CI só vê no build.
+  const ignorados = readFileSync(".dockerignore", "utf8").split("\n");
+  expect([...scripts, ...NAO_INSTALADOS].filter((f) => !ignorados.includes(`deploy/${f}`))).toEqual([]);
+});
+
 describe("scripts de operador no servidor (OPERACAO.md)", () => {
   it.each(scripts)("%s está na tabela com o caminho instalado", (nome) => {
     const linhas = secao.split("\n").filter((l) => l.startsWith("| `/opt/complexo42/"));
