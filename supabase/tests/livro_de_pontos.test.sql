@@ -3,7 +3,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(58);
+select plan(63);
 
 truncate public.badge_images, public.profile_badges, public.badges, public.news_reads, public.news, public.questionnaire_data_grants,
   public.role_assignments, public.unit_members, public.contact_requests, public.team_swap_requests, public.house_members, public.mission_template_items, public.mission_template_dependencies, public.mission_template_tasks, public.mission_template_spheres, public.mission_templates, public.team_task_items, public.team_task_dependencies, public.team_tasks,
@@ -97,7 +97,7 @@ $$;
 
 -- 1. O valor, na publicação -----------------------------------------------------------------------------------------
 select is(app.activity_point_options(), array[0, 5, 10, 20, 30], 'os valores provisórios moram numa função só');
-select is(array[app.default_activity_points(true), app.default_activity_points(false)], array[10, 0], 'padrão: 10 no curso, 0 na atividade');
+select is(array[app.default_activity_points(true), app.default_activity_points(false)], array[0, 0], 'padrão: 0 até a tela da fatia C');
 
 select pg_temp.act_as('lider');
 select lives_ok($$ select pg_temp.course('casa', 'house') $$, 'curso sem valor informado');
@@ -109,7 +109,7 @@ select throws_ok($$ select public.create_activity(pg_temp.ref('reg_a'), 'atenas'
 select lives_ok($$ insert into refs values ('vale5', public.create_activity(pg_temp.ref('reg_a'), 'atenas', null, 'Vale cinco', '', current_date + 7, null, 5)) $$,
   'atividade com 5 pontos');
 select is(array[pg_temp.activity_points('casa'), pg_temp.activity_points('aberto'), pg_temp.activity_points('comum'), pg_temp.activity_points('vale5')],
-  array[10, 20, 0, 5], 'valores gravados');
+  array[0, 20, 0, 5], 'valores gravados');
 select lives_ok($$ select public.set_activity_points(pg_temp.ref('casa'), 30) $$, 'antes da primeira resposta o valor muda');
 select throws_ok($$ select public.set_activity_points(pg_temp.ref('casa'), 11) $$, '22023', null, 'mudar para valor fora da lista → recusado');
 select throws_ok($$ select public.set_activity_points(pg_temp.ref('casa'), null) $$, '22023', null, 'mudar para nulo → recusado');
@@ -189,8 +189,23 @@ select is((select string_agg(house_key || ':' || points || ':' || elective_point
   'atenas:20:20', 'a soma separa os optativos');
 select is((select count(*)::int from public.person_points(pg_temp.person('ana'))), 0, 'monitora de equipe não vê quem está fora dela');
 reset role;
+-- O líder de casa é monitor da região no banco (#582), mas aqui só vê o que foi creditado à casa dele.
+insert into public.points_ledger (profile_id, unit_id, house_key, activity_id, points, reason)
+values (pg_temp.person('bia'), pg_temp.ref('reg_a'), 'esparta', gen_random_uuid(), 10, 'activity');
+select pg_temp.act_as('lider');
+select is((select string_agg(points || ':' || house_key, ',') from public.person_points(pg_temp.person('bia'))), '20:atenas',
+  'o líder vê o lançamento da casa dele, de pessoa de qualquer casa, e não o de outra casa');
+select is((select string_agg(house_key || ':' || points, ',') from public.person_points_by_house(pg_temp.person('bia'))), 'atenas:20',
+  'e a soma dele só tem a própria casa');
+select is((select bool_or(can_adjust) from public.person_points(pg_temp.person('bia'))), false, 'sem poder corrigir');
+reset role;
+select pg_temp.act_as('caio');
+select is((select count(*)::int from public.person_points(pg_temp.person('bia'))), 2, 'o gestor da região vê o extrato inteiro');
+reset role;
 select pg_temp.act_as('sp');
 select is((select count(*)::int from public.person_points(pg_temp.person('ana'))), 2, 'a gestão do estado vê');
+select is((select string_agg(house_key || ':' || points, ',') from public.person_points_by_house(pg_temp.person('bia'))), 'atenas:20,esparta:10',
+  'com a soma de todas as casas');
 reset role;
 select pg_temp.act_as('mg');
 select is((select count(*)::int from public.person_points(pg_temp.person('ana'))), 0, 'a de outro estado não');

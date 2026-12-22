@@ -1059,7 +1059,7 @@ insert into matrix (actor, action, target, expected) values
   ('stu_ah', 'house_list', 'stu_bh', false),
   ('outsider', 'house_list', 'stu_ah', false);
 
-select plan((select count(*)::int from matrix) + 242);
+select plan((select count(*)::int from matrix) + 271);
 
 -- Nenhum id usado nos testes é nulo (#113): toda unidade e toda pessoa citada na matriz
 -- existe nas tabelas lidas como dono, e as 10 unidades da árvore foram capturadas.
@@ -2384,6 +2384,52 @@ select pg_temp.login('mg_mgr');
 select throws_ok((select format('select public.relocate_person(%L, %L)', r.person, r.unit) from relocation_ids as r),
   '42501', null, 'mg_mgr NÃO remaneja');
 reset role;
+
+-- Pontos (#32, ADR 0006): o extrato inteiro é da pessoa e de quem é monitor ou gestor NOMEADO acima dela (`see`); corrigir é
+-- só do gestor sobre a unidade do lançamento, nunca o próprio (`adjust`); o líder vê só o creditado à casa dele, no
+-- território dele (`leads`). As funções não têm EXECUTE pela API: rodam aqui como dono, com o JWT de cada ator.
+create temp table points_matrix (kind text, actor text, person text, house text, unit text, expected boolean);
+insert into points_matrix values
+  ('see', 'stu_a', 'stu_a', null, null, true),
+  ('see', 'team_a_mon', 'stu_a', null, null, true),
+  ('see', 'abc_mgr', 'stu_a', null, null, true),
+  ('see', 'sp_mgr', 'stu_a', null, null, true),
+  ('see', 'nat_mgr', 'stu_m', null, null, true),
+  ('see', 'mg_mgr', 'stu_a', null, null, false),
+  ('see', 'team_a_mon', 'stu_b', null, null, false),
+  ('see', 'stu_b', 'stu_a', null, null, false),
+  ('see', 'house_mon', 'stu_a', null, null, false),
+  ('see', 'house_mon', 'stu_ah', null, null, false),
+  ('see', 'revoked_mgr', 'stu_m', null, null, false),
+  ('see', 'outsider', 'stu_a', null, null, false),
+  ('adjust', 'abc_mgr', 'stu_a', null, 'abc', true),
+  ('adjust', 'sp_mgr', 'stu_a', null, 'team_a', true),
+  ('adjust', 'nat_mgr', 'stu_a', null, 'abc', true),
+  ('adjust', 'mg_mgr', 'stu_a', null, 'abc', false),
+  ('adjust', 'abc_mgr', 'stu_a', null, 'sp', false),
+  ('adjust', 'team_a_mon', 'stu_a', null, 'team_a', false),
+  ('adjust', 'house_mon', 'stu_ah', null, 'abc', false),
+  ('adjust', 'abc_mgr', 'abc_mgr', null, 'abc', false),
+  ('adjust', 'revoked_mgr', 'stu_m', null, 'mg', false),
+  ('leads', 'house_mon', null, 'casa-t1', 'abc', true),
+  ('leads', 'house_mon', null, 'casa-t1', 'team_a', true),
+  ('leads', 'house_mon', null, 'casa-t2', 'abc', false),
+  ('leads', 'house2_mon', null, 'casa-t1', 'abc', false),
+  ('leads', 'house_mg', null, 'casa-t1', 'abc', false),
+  ('leads', 'house_rev', null, 'casa-t1', 'abc', false),
+  ('leads', 'abc_mgr', null, 'casa-t1', 'abc', false),
+  ('leads', 'stu_ah', null, 'casa-t1', 'abc', false);
+create function pg_temp.points_case(p_kind text, p_actor text, p_person text, p_house text, p_unit text) returns boolean language plpgsql as $$
+begin
+  perform pg_temp.login(p_actor);
+  return case p_kind
+    when 'see' then app.can_see_points(pg_temp.person(p_person))
+    when 'adjust' then app.can_adjust_points(pg_temp.person(p_person), pg_temp.unit(p_unit))
+    else app.leads_points(p_house, pg_temp.unit(p_unit)) end;
+end $$;
+select is(pg_temp.points_case(m.kind, m.actor, m.person, m.house, m.unit), m.expected,
+  concat_ws(' ', 'pontos:', m.actor, case when m.expected then '' else 'NÃO' end, m.kind, m.person, m.house, m.unit))
+from points_matrix as m;
 
 select * from finish();
 rollback;
