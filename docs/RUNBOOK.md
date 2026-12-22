@@ -104,12 +104,15 @@ Roteiro a ensaiar (#88). **Nunca foi executado.**
 2. Copiar o `secrets/env` **do cofre** e o `questionnaire.json`. **Não rode o `gen-secrets.sh`**: com chaves
    novas os dados não abrem.
 3. [Subir o Supabase](OPERACAO.md#subir-parar-ver), sem o app.
-4. Na máquina antiga, **parar o app** e fazer o backup final. Se ela se perdeu, vale o último backup.
+4. Na máquina antiga, **parar o app e o `kong`** (só com o app parado, a API ainda grava) e fazer o backup final. Se ela se perdeu, vale o último backup.
 5. Na nova, [restaurar e reaplicar as exclusões de conta](OPERACAO.md#restaurar-em-produção-reaplicar-as-exclusões-de-conta-18),
    **com o app parado**. A lista de ids sai do banco antigo antes, se ele ainda abrir.
 6. Atualizar os secrets do GitHub (`DEPLOY_HOST`, `DEPLOY_USER`, `DEPLOY_SSH_KEY`, `DEPLOY_KNOWN_HOSTS`),
    para o deploy não ir à máquina antiga.
-7. Implantar a versão que estava no ar. Healthz verde pela máquina nova; só então trocar o DNS.
+7. Implantar a versão que estava no ar. O deploy pelo Actions termina conferindo os cabeçalhos no endereço
+   público, que ainda leva à máquina antiga: o job pode ficar vermelho com a nova certa. Confira a nova direto
+   (`curl --resolve <domínio>:443:<IP novo> https://<domínio>/api/healthz`,
+   [detalhes](OPERACAO.md#borda-cloudflare-e-proxy-86)); só então trocar o DNS.
 
 - [ ] **[Oracle]** ensaio em máquina descartável, com tempo por etapa: ______
 - [ ] **[Oracle]** plano de contingência: restaurar num Supabase Cloud gratuito e apontar o app
