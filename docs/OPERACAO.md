@@ -1,5 +1,7 @@
 # Operação do Supabase auto-hospedado
 
+Incidente, volta de versão ou troca de segredo agora? Comece pelo [RUNBOOK.md](RUNBOOK.md).
+
 Vale para cada ambiente (staging e produção). Os comandos rodam no diretório
 de deploy do ambiente, onde ficam a cópia do compose e o arquivo de segredos.
 Endereços, usuários e caminhos do servidor **não** entram neste repositório:
