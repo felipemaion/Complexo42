@@ -48,9 +48,10 @@ export function relocateErrorOf(error: unknown): { error: RelocateError; role?: 
 
 export const relocationPath = (person: string) => `/coordenacao/pessoas/${person}/remanejar`;
 
-/** O endereço da tela: com o destino escolhido (a confirmação) ou com o resultado da gravação. */
-export function relocationHref(person: string, state: { to?: string; result?: "ok" | RelocateError; role?: RelocationRole }): string {
+/** O endereço da tela: com o destino escolhido (a confirmação), com o pedido a aprovar (#753) ou com o resultado da gravação. */
+export function relocationHref(person: string, state: { to?: string; request?: string; result?: "ok" | RelocateError; role?: RelocationRole }): string {
   const params = new URLSearchParams();
+  if (state.request) params.set("pedido", state.request);
   if (state.to) params.set(RELOCATION_FIELDS.to, state.to);
   if (state.result === "ok") params.set("ok", "1");
   else if (state.result) params.set("erro", state.result);
