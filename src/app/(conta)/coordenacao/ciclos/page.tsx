@@ -11,8 +11,10 @@ import {
   formatDay,
   readCycles,
   readWindowsAdmin,
+  windowNoteOf,
   type Cycle,
   type WindowKind,
+  type WindowNote,
   type WindowsAdmin,
 } from "@/modules/cycles";
 import { lookupOwn } from "@/lib/lookup-own";
@@ -43,7 +45,10 @@ function WindowDates({ cycle }: Readonly<{ cycle: Cycle }>) {
   return (
     <ul className="list-disc pl-6 text-lg text-ink-muted">
       <li>
-        {t.registration.title}: {fill(t.registration.datesRange, { from: formatDay(dates.registrationFrom), to: formatDay(cycle.plannedStart) })}
+        {t.registration.title}:{" "}
+        {cycle.status === "running"
+          ? t.registration.runningRange
+          : fill(t.registration.datesRange, { from: formatDay(dates.registrationFrom), to: formatDay(cycle.plannedStart) })}
       </li>
       <li>
         {t.swap.title}: {fill(t.swap.datesRange, { from: formatDay(dates.swapFrom), to: formatDay(dates.swapTo) })}
@@ -128,19 +133,21 @@ function ConfirmCycle({ cycle, action, label, explain, confirm, variant }: Reado
   );
 }
 
-type Range = { from: string; to: string };
-
-/** O estado da janela num relance: aberta ou fechada e até quando (no automático), ou que o modo é manual. */
-function windowNote(mode: "auto" | "open" | "closed", open: boolean, range: Range | null, today: string): string {
-  if (mode !== "auto") return t.forcedNote;
-  if (!range) return t.noDatesNote;
-  if (open) return fill(t.untilDate, { date: formatDay(range.to) });
-  return today < range.from ? fill(t.opensOn, { date: formatDay(range.from) }) : "";
+/** O motivo do estado, em texto; vazio quando não há o que dizer. */
+function noteText(kind: WindowKind, note: WindowNote): string {
+  switch (note.kind) {
+    case "manual": return t.forcedNote;
+    case "running": return t.registration.runningNote;
+    case "late": return t.registration.lateNote;
+    case "no_date": return t[kind].noDatesNote;
+    case "until": return fill(t.untilDate, { date: formatDay(note.date) });
+    case "opens": return fill(t.opensOn, { date: formatDay(note.date) });
+    case "past": return "";
+  }
 }
 
-function WindowCard({ kind, mode, open, range, today }: Readonly<{ kind: WindowKind; mode: "auto" | "open" | "closed"; open: boolean; range: Range | null; today: string }>) {
+function WindowCard({ kind, mode, open, note, waiting = 0 }: Readonly<{ kind: WindowKind; mode: "auto" | "open" | "closed"; open: boolean; note: string; waiting?: number }>) {
   const text = t[kind];
-  const note = windowNote(mode, open, range, today);
   return (
     <form action={setWindowAction} className={`${cardClass()} flex flex-col gap-4`} data-testid={`window-${kind}`} data-open={open ? "true" : "false"} data-mode={mode}>
       <h3 id={`window-${kind}-title`} className="text-2xl font-bold">
@@ -151,6 +158,11 @@ function WindowCard({ kind, mode, open, range, today }: Readonly<{ kind: WindowK
         <span className="block text-xl font-semibold">{open ? text.stateOpen : text.stateClosed}</span>
         {note && <span className="block text-lg">{note}</span>}
       </p>
+      {waiting > 0 && (
+        <p className={noticeClass("info")} data-testid="registration-waiting">
+          {waiting === 1 ? t.registration.waitingOne : fill(t.registration.waitingMany, { count: String(waiting) })}
+        </p>
+      )}
       <input type="hidden" name={CYCLE_FIELDS.kind} value={kind} />
       <fieldset className="flex flex-col gap-2">
         <legend className="mb-2 text-lg font-semibold">{t.modeLegend}</legend>
@@ -206,17 +218,11 @@ export default async function CyclesPage({ searchParams }: Readonly<{ searchPara
   const query = await searchParams;
   const [cycles, windows] = await Promise.all([readCycles(client), readWindowsAdmin(client)]);
   const view = cyclesView(cycles);
-  // A referência do automático: o próximo ciclo com início previsto, senão o em andamento (como no banco).
-  const reference = [view.planned, view.running].find((c) => c?.plannedStart)?.plannedStart ?? null;
-  const auto = reference ? autoWindowDates(reference) : null;
   const today = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date());
-  const ranges: Record<WindowKind, Range | null> = {
-    swap: auto && { from: auto.swapFrom, to: auto.swapTo },
-    registration: auto && reference !== null ? { from: auto.registrationFrom, to: reference } : null,
-  };
+  const note = (kind: WindowKind): WindowNote | null => (windows ? windowNoteOf(kind, windows[kind], view, today) : null);
+  const cardNote = (kind: WindowKind) => { const n = note(kind); return n ? noteText(kind, n) : ""; };
   // No resumo, o modo manual é só uma marca; a explicação de como voltar fica no cartão da janela.
-  const summaryNote = (kind: WindowKind) =>
-    !windows ? "" : windows[kind].mode === "auto" ? windowNote("auto", windows[kind].open, ranges[kind], today) : t.summaryManual;
+  const summaryNote = (kind: WindowKind) => (note(kind)?.kind === "manual" ? t.summaryManual : cardNote(kind));
   const notes = { swap: summaryNote("swap"), registration: summaryNote("registration") };
   const done = query.ok ? lookupOwn(t.done, query.ok) : undefined;
   const error = query.erro ? (lookupOwn(t.errors, query.erro) ?? t.errors.failed) : undefined;
@@ -300,8 +306,8 @@ export default async function CyclesPage({ searchParams }: Readonly<{ searchPara
             {t.windowsTitle}
           </h2>
           <p className="max-w-prose text-lg text-ink-muted">{t.windowsIntro}</p>
-          <WindowCard kind="swap" mode={windows.swap.mode} open={windows.swap.open} range={ranges.swap} today={today} />
-          <WindowCard kind="registration" mode={windows.registration.mode} open={windows.registration.open} range={ranges.registration} today={today} />
+          <WindowCard kind="swap" mode={windows.swap.mode} open={windows.swap.open} note={cardNote("swap")} />
+          <WindowCard kind="registration" mode={windows.registration.mode} open={windows.registration.open} note={cardNote("registration")} waiting={windows.registrationWaiting} />
         </section>
       )}
 

@@ -36,6 +36,12 @@ export const instance = parseInstanceConfig({
     title: "Seu cadastro está em análise",
     message:
       "Recebemos o seu cadastro, mas o seu e-mail ainda não está na lista de pessoas autorizadas. A coordenação vai analisar e liberar o seu acesso. Você não precisa fazer nada agora: quando o acesso for liberado, é só entrar de novo.",
+    // Na lista de autorizados, com o cadastro fechado (#701): não depende de análise nenhuma.
+    registrationClosed: {
+      title: "O cadastro está fechado agora",
+      message:
+        "O seu e-mail já está na lista de pessoas autorizadas, mas o período de cadastro não está aberto. Você não precisa fazer nada agora: quando o cadastro abrir, é só entrar de novo, com este mesmo e-mail.",
+    },
   },
   // Quem foi bloqueado (#703, decisão da #130): só baixar os próprios dados, excluir a conta e sair.
   blocked: {
@@ -617,7 +623,7 @@ export const instance = parseInstanceConfig({
     datesLegend: "Datas previstas (opcionais)",
     startLabel: "Início previsto",
     endLabel: "Fim previsto",
-    noDates: "Sem datas: as janelas só abrem quando você abrir.",
+    noDates: "Sem datas previstas.",
     datesBoth: "Previsto de {start} a {end}.",
     datesStart: "Início previsto em {start}.",
     datesEnd: "Fim previsto em {end}.",
@@ -638,20 +644,25 @@ export const instance = parseInstanceConfig({
     summaryNoPlanned: "Nenhum próximo ciclo",
     summaryLastClosed: "Último fechado: ciclo {number}",
     summaryManual: "(manual)",
-    startExplain: "Iniciar marca o começo do ciclo. As datas previstas continuam podendo mudar.",
-    closeExplain: "Fechar encerra o ciclo {number}. As equipes e as casas continuam como estão, e o próximo ciclo pode ser iniciado. Se for um engano, dá para reabrir enquanto nenhum outro começar.",
+    startExplain: "Iniciar marca o começo do ciclo e abre o cadastro, se ele estiver no automático. As datas previstas continuam podendo mudar.",
+    closeExplain: "Fechar encerra o ciclo {number} e, no automático, fecha o cadastro. As equipes e as casas continuam como estão, e o próximo ciclo pode ser iniciado. Se for um engano, dá para reabrir enquanto nenhum outro começar.",
     closeConfirm: "Sim, fechar o ciclo {number}",
     reopenConfirm: "Sim, reabrir o ciclo {number}",
     cancel: "Cancelar",
     untilDate: "Até {date}.",
     opensOn: "Abre em {date}.",
     forcedNote: "Modo manual: fica assim até você mudar. Para voltar às datas, escolha o automático abaixo e salve.",
-    noDatesNote: "Sem data prevista, o automático fica fechado.",
     windowsTitle: "Janelas",
-    windowsIntro: "No automático, as janelas seguem o início previsto do próximo ciclo ou do ciclo em andamento. Sem data, ficam fechadas.",
+    windowsIntro: "No automático, o cadastro segue o ciclo em andamento e o início previsto do próximo; a troca segue as datas previstas.",
     registration: {
       title: "Cadastro",
-      rule: "Abre 1 mês antes do início e fecha no início. Por enquanto só informa: não bloqueia o primeiro acesso.",
+      rule: "No automático, abre 1 mês antes do início previsto e fica aberto enquanto houver ciclo em andamento. Fechado, quem entra pela primeira vez espera, mesmo estando na lista de autorizados, e entra quando o cadastro abrir. Quem já participa não é afetado.",
+      noDatesNote: "Sem ciclo em andamento nem início previsto, o automático fica fechado.",
+      runningNote: "Fica aberto enquanto o ciclo estiver em andamento.",
+      runningRange: "aberto enquanto o ciclo estiver em andamento.",
+      lateNote: "O início previsto passou. Inicie o ciclo ou mude a data para abrir.",
+      waitingOne: "1 pessoa da lista de autorizados está esperando o cadastro abrir.",
+      waitingMany: "{count} pessoas da lista de autorizados estão esperando o cadastro abrir.",
       datesRange: "de {from} a {to}.",
       stateOpen: "Aberto agora.",
       stateClosed: "Fechado agora.",
@@ -664,6 +675,7 @@ export const instance = parseInstanceConfig({
     swap: {
       title: "Troca de casa e de equipe",
       rule: "Abre 1 semana antes do início e fecha 1 semana depois. Fora dela, ninguém troca sozinho.",
+      noDatesNote: "Sem data prevista, o automático fica fechado.",
       datesRange: "de {from} a {to}.",
       stateOpen: "Aberta agora.",
       stateClosed: "Fechada agora.",
@@ -2182,7 +2194,7 @@ export const instance = parseInstanceConfig({
       menuLink: "Lista de pessoas autorizadas",
       title: "Lista de pessoas autorizadas",
       intro:
-        "Envie o arquivo com os e-mails de quem pode entrar: todo mundo que fez a formação, com ou sem aprovação. Pode ser uma planilha salva como CSV ou um arquivo de texto com um e-mail por linha. Quem estava esperando com um desses e-mails é liberado na hora.",
+        "Envie o arquivo com os e-mails de quem pode entrar: todo mundo que fez a formação, com ou sem aprovação. Pode ser uma planilha salva como CSV ou um arquivo de texto com um e-mail por linha. Quem estava esperando com um desses e-mails é liberado na hora ou, se o cadastro estiver fechado, quando ele abrir.",
       privacyNote:
         "Os e-mails não ficam guardados: o sistema guarda só um código que não dá para transformar de volta em e-mail. Enviar a mesma pessoa duas vezes não tem problema.",
       fileLabel: "Arquivo com os e-mails (.csv ou .txt)",

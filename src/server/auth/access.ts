@@ -12,14 +12,15 @@ export type AccessDeps = {
 };
 
 /**
- * `pending` ou sem perfil → chama o gancho e usa o status que ele devolver. Depois:
- * `waitlisted` → tela de espera; `blocked` → sessão encerrada; o resto segue (sem perfil ainda,
+ * `pending`, sem perfil ou `waitlisted` → chama o gancho e usa o status que ele devolver: quem espera só o cadastro
+ * abrir entra na primeira visita depois da abertura por data (#701). Depois:
+ * `waitlisted` → tela de espera; `blocked` → tela do bloqueio; o resto segue (sem perfil ainda,
  * a pessoa precisa chegar ao cadastro). Erro em qualquer passo propaga: quem chama encerra a
  * sessão (falha fechada).
  */
 export async function checkAccess(deps: AccessDeps): Promise<AccessDecision> {
   let status = await deps.readStatus();
-  if (status === null || status === "pending") status = (await deps.resolve()) ?? status;
+  if (status === null || status === "pending" || status === "waitlisted") status = (await deps.resolve()) ?? status;
   if (status === "waitlisted") return "waitlist";
   if (status === "blocked") return "blocked";
   return "allow";
