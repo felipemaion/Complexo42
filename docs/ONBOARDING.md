@@ -53,6 +53,9 @@ npm run dev       # abre http://localhost:3000
 npm run check     # lint + tipos + testes + build: tem que passar ANTES de todo PR
 ```
 
+No Linux, este caminho é testado a cada mudança do ambiente (workflow `Ambiente de dev`). No Windows, use o
+WSL2 (ainda não validado: se algo falhar, comente na issue #52).
+
 ### Caminho B — Devcontainer ou GitHub Codespaces (máquina fraca ou sem Docker)
 
 - **Codespaces:** no GitHub, *Code → Codespaces → Create*. Tudo vem pronto no navegador.

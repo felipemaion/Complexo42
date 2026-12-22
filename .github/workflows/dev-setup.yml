@@ -1,0 +1,74 @@
+name: Ambiente de dev
+
+# #52: o caminho do ONBOARDING num Linux limpo (`npm run setup` sem nada instalado, rodar de novo, recriar o banco e
+# subir o app). Só quando o ambiente muda; o `npm run check` em Ubuntu já é o job `app` do ci.yml.
+on:
+  pull_request:
+    paths:
+      - .github/workflows/dev-setup.yml
+      - scripts/setup.mjs
+      - scripts/gen-test-keys.mjs
+      - scripts/ci-portas-supabase.sh
+      - .env.example
+      - .nvmrc
+      - package.json
+      - package-lock.json
+      - supabase/config.toml
+      - supabase/seed.sql
+      - src/server/env.ts
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/dev-setup.yml
+      - scripts/setup.mjs
+      - scripts/gen-test-keys.mjs
+      - scripts/ci-portas-supabase.sh
+      - .env.example
+      - .nvmrc
+      - package.json
+      - package-lock.json
+      - supabase/config.toml
+      - supabase/seed.sql
+      - src/server/env.ts
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: dev-setup-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  linux:
+    name: npm run setup num Linux limpo
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with: { node-version-file: .nvmrc }
+      # Só no CI (#435): as portas 5432x caem na faixa efêmera do runner. O resto é o caminho de quem chega.
+      - name: Portas do Supabase fora da faixa efêmera
+        run: |
+          bash scripts/ci-portas-supabase.sh
+          sed -i 's/:5432\([0-9]\)/:2432\1/g' .env.example
+      - name: Setup do zero
+        run: npm run setup
+      - name: Setup de novo (não troca chave nem valor já preenchido)
+        run: |
+          cp .env.local "$RUNNER_TEMP/env.antes"
+          npm run setup
+          cmp .env.local "$RUNNER_TEMP/env.antes"
+      - name: Banco do zero
+        run: npm run db:reset
+      - name: App de pé com o .env.local gerado
+        run: |
+          npm run dev > "$RUNNER_TEMP/dev.log" 2>&1 &
+          curl -sSf --retry 60 --retry-delay 2 --retry-all-errors -o /dev/null http://127.0.0.1:3000/api/healthz \
+            || { cat "$RUNNER_TEMP/dev.log"; exit 1; }
+          curl -sSf -o /dev/null http://127.0.0.1:3000/entrar || { cat "$RUNNER_TEMP/dev.log"; exit 1; }
+      - name: Para o banco
+        if: always()
+        run: npm run db:stop
