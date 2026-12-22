@@ -356,7 +356,13 @@ export type CipherContext = { table: string; column: string; rowId: string };
 export type DecryptFn = (value: string, context: CipherContext) => Promise<string>;
 
 /** O que o GoTrue guarda, em texto puro, de quem entrou com o Google (ADR 0003, #378). */
-export type GoogleProfile = { nome: string | null; nomeCompleto: string | null; foto: string | null };
+export type GoogleProfile = {
+  nome: string | null;
+  nomeCompleto: string | null;
+  foto: string | null;
+  /** O e-mail da conta Google, que pode não ser o de login. */
+  email: string | null;
+};
 
 /**
  * Lê o perfil do Google do usuário do Auth: a identidade `google` e, na falta dela, o `user_metadata` (para onde o
@@ -369,13 +375,16 @@ export function googleProfileFrom(
     const valor = typeof dados === "object" && dados !== null ? (dados as Record<string, unknown>)[chave] : undefined;
     return typeof valor === "string" && valor !== "" ? valor : null;
   };
-  for (const dados of [user?.identities?.find((i) => i.provider === "google")?.identity_data, user?.user_metadata]) {
+  const google = user?.identities?.find((i) => i.provider === "google")?.identity_data;
+  for (const dados of [google, user?.user_metadata]) {
     const perfil = {
       nome: texto(dados, "name"),
       nomeCompleto: texto(dados, "full_name"),
       foto: texto(dados, "picture") ?? texto(dados, "avatar_url"),
+      email: texto(dados, "email"),
     };
-    if (perfil.nome || perfil.nomeCompleto || perfil.foto) return perfil;
+    // Só o e-mail não marca um perfil do Google: a conta por link também o tem no `user_metadata`.
+    if (perfil.nome || perfil.nomeCompleto || perfil.foto || (perfil.email && dados === google)) return perfil;
   }
   return null;
 }

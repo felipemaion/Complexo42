@@ -31,7 +31,7 @@ describe("POST /meus-dados", () => {
     expect((exportOwnData.mock.calls[0] as unknown[])[1]).toEqual({
       id: "u1",
       email: "pessoa@exemplo.org",
-      googleProfile: { nome: null, nomeCompleto: "Pessoa Ficticia", foto: null },
+      googleProfile: { nome: null, nomeCompleto: "Pessoa Ficticia", foto: null, email: null },
     });
   });
 

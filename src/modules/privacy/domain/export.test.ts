@@ -734,9 +734,15 @@ describe("parseMyDataStatus", () => {
 describe("googleProfileFrom (#378)", () => {
   const dados = { name: "Maria F", full_name: "Maria Ficticia", picture: "https://exemplo.invalid/f.png", sub: "123", email: "m@exemplo.invalid" };
 
-  it("lê só nome, nome completo e foto da identidade do Google", () => {
+  it("lê só nome, nome completo, foto e e-mail da identidade do Google", () => {
     const user = { identities: [{ provider: "email", identity_data: { name: "outro" } }, { provider: "google", identity_data: dados }] };
-    expect(googleProfileFrom(user)).toEqual({ nome: "Maria F", nomeCompleto: "Maria Ficticia", foto: "https://exemplo.invalid/f.png" });
+    expect(googleProfileFrom(user)).toEqual({ nome: "Maria F", nomeCompleto: "Maria Ficticia", foto: "https://exemplo.invalid/f.png", email: "m@exemplo.invalid" });
+  });
+
+  it("identidade do Google só com o e-mail ainda é um perfil; e-mail solto no user_metadata, não", () => {
+    const identities = [{ provider: "google", identity_data: { email: "g@exemplo.invalid" } }];
+    expect(googleProfileFrom({ identities })).toEqual({ nome: null, nomeCompleto: null, foto: null, email: "g@exemplo.invalid" });
+    expect(googleProfileFrom({ identities: [], user_metadata: { email: "l@exemplo.invalid" } })).toBeNull();
   });
 
   it("sem identidade, usa o user_metadata (e avatar_url como foto)", () => {
@@ -744,6 +750,7 @@ describe("googleProfileFrom (#378)", () => {
       nome: null,
       nomeCompleto: "Maria Ficticia",
       foto: "https://exemplo.invalid/a.png",
+      email: null,
     });
   });
 
