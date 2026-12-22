@@ -110,9 +110,10 @@ Roteiro a ensaiar (#88). **Nunca foi executado.**
 6. Atualizar os secrets do GitHub (`DEPLOY_HOST`, `DEPLOY_USER`, `DEPLOY_SSH_KEY`, `DEPLOY_KNOWN_HOSTS`),
    para o deploy não ir à máquina antiga.
 7. Implantar a versão que estava no ar. O deploy pelo Actions termina conferindo os cabeçalhos no endereço
-   público, que ainda leva à máquina antiga: o job pode ficar vermelho com a nova certa. Confira a nova direto
-   (`curl --resolve <domínio>:443:<IP novo> https://<domínio>/api/healthz`,
-   [detalhes](OPERACAO.md#borda-cloudflare-e-proxy-86)); só então trocar o DNS.
+   público, que ainda leva à máquina antiga: o job pode ficar vermelho com a nova certa. Confira **dentro da máquina nova**
+   (`curl --resolve <domínio>:443:127.0.0.1 https://<domínio>/api/healthz`; de fora, a borda só aceita a
+   [Cloudflare](OPERACAO.md#borda-cloudflare-e-proxy-86)); só então trocar o DNS. **[Oracle]** confirmar no
+   ensaio o certificado antes da troca.
 
 - [ ] **[Oracle]** ensaio em máquina descartável, com tempo por etapa: ______
 - [ ] **[Oracle]** plano de contingência: restaurar num Supabase Cloud gratuito e apontar o app
