@@ -31,7 +31,7 @@ const teamName = `Equipe do piloto ${stamp}`;
 const courseTitle = `Curso do piloto ${stamp}`;
 const activityTitle = `Atividade do piloto ${stamp}`;
 const missionTitle = `Doação do piloto ${stamp}`;
-const TEMPLATE = "Campanha de doação de sangue";
+const templateTitle = `Campanha de doação ${stamp}`;
 
 let city = "";
 let teamId = "";
@@ -140,6 +140,45 @@ test("antes do dia 0: a lista de autorizados, a gestão estadual e a região com
   [lia, cora, ana, beto] = people.slice(1).map((p) => ({ ...p, page: null as unknown as Page })) as [Person, Person, Person, Person];
 });
 
+test("dia 0: a gestão nacional monta o modelo da campanha pela tela e o libera para quem coordena equipe", async () => {
+  test.setTimeout(120_000);
+  // O modelo do seed só existe no ambiente local: no servidor, é a gestão nacional que o monta.
+  const page = nacional.page;
+  const status = page.getByRole("status");
+  await page.goto("/tarefas/modelos");
+  await page.getByTestId("new-template").locator("summary").click();
+  await page.getByTestId("new-template").getByLabel("Título (3 a 120 letras)").fill(templateTitle);
+  await page.getByRole("button", { name: "Criar modelo" }).click();
+  await expect(status).toContainText("Modelo criado.");
+  const form = page.getByTestId("new-template-task");
+  const tasks = [["Escolher o local", "", "7"], ["Levantar pré-requisitos", "", "5"], ["Preparar material", "8", "14"], ["Divulgar nas redes", "15", "28"]] as const;
+  for (const [title, start, due] of tasks) {
+    if ((await form.getAttribute("open")) === null) await form.locator("summary").click();
+    await form.getByLabel("Título (3 a 120 letras)").fill(title);
+    if (start) await form.getByLabel("Começa no dia (opcional)").fill(start);
+    await form.getByLabel("Prazo no dia (opcional)").fill(due);
+    await form.getByRole("button", { name: "Acrescentar tarefa" }).click();
+    await expect(heading(page, "template-task", title)).toBeVisible();
+  }
+  const adjust = async (title: string) => {
+    const panel = heading(page, "template-task", title).getByTestId("adjust-template-task");
+    if ((await panel.getAttribute("open")) === null) await panel.locator("summary").click();
+    return panel;
+  };
+  const item = await adjust("Escolher o local");
+  await item.getByLabel("Novo subitem (1 a 120 letras)").fill("Combinar a data");
+  await item.getByRole("button", { name: "Acrescentar subitem" }).click();
+  await expect(status).toHaveText("Subitem acrescentado.");
+  const waits = await adjust("Preparar material");
+  await waits.getByLabel("Passar a esperar").selectOption({ label: "Escolher o local" });
+  await waits.getByRole("button", { name: "Ligar" }).click();
+  await expect(status).toHaveText("Ligação feita: a tarefa passa a esperar a outra.");
+  await page.getByTestId("template-data").locator("summary").click();
+  await page.getByLabel("Coordenações de equipe").check();
+  await page.getByRole("button", { name: "Salvar modelo" }).click();
+  await expect(status).toHaveText("Modelo salvo.");
+});
+
 test("dia 0: quem lidera aceita a casa; a gestão nomeia a líder de casa, cria a equipe e nomeia quem coordena", async ({ browser }) => {
   test.setTimeout(180_000);
   const here = { city, state: "Santa Catarina" };
@@ -191,7 +230,7 @@ test("dias 3 a 10: missão pelo modelo com prazos curtos, entrega, aprovação, 
   test.setTimeout(180_000);
   const lead = cora.page;
   await lead.goto("/tarefas/modelos");
-  await lead.getByRole("link", { name: `Usar este modelo: ${TEMPLATE}` }).click();
+  await lead.getByRole("link", { name: `Usar este modelo: ${templateTitle}` }).click();
   await lead.getByRole("combobox", { name: "Equipe" }).selectOption({ label: teamName });
   await lead.getByLabel("Começo da missão").fill(isoDay(0));
   await lead.getByLabel("Prazo da missão").fill(isoDay(9));
@@ -209,7 +248,7 @@ test("dias 3 a 10: missão pelo modelo com prazos curtos, entrega, aprovação, 
   await expect(lead.getByRole("status")).toContainText("Missão criada a partir do modelo.");
   const board = lead.url().split("?")[0]!;
 
-  // A tarefa que espera outra avisa na equipe.
+  // No celular, o cronograma vira agenda por semana.
   await ana.page.goto(new URL(board).pathname + "/cronograma");
   await expect(ana.page.getByTestId("agenda")).toBeVisible();
   await expect(ana.page.getByTestId("agenda")).toContainText("Escolher o local");
@@ -219,17 +258,10 @@ test("dias 3 a 10: missão pelo modelo com prazos curtos, entrega, aprovação, 
   await myTask(ana.page, "Escolher o local").getByRole("button", { name: /^Iniciar/ }).click();
   await expect(ana.page.getByText("Tarefa iniciada.")).toBeVisible();
   await ana.page.goto(teamUrl());
-  const item = heading(ana.page, "team-task", "Escolher o local").getByTestId("checklist").getByRole("button").first();
-  if (await item.count()) {
-    await item.click();
-    await expect(ana.page.getByRole("status")).toHaveText("Subitem atualizado.");
-  }
   const task = heading(ana.page, "team-task", "Escolher o local");
-  const confirm = task.getByTestId("deliver-confirm");
-  if (await confirm.count()) {
-    await confirm.locator("summary").click();
-    await confirm.getByRole("button", { name: /^Entregar mesmo assim/ }).click();
-  } else await task.getByRole("button", { name: /^Entregar/ }).click();
+  await task.getByTestId("checklist").getByRole("button", { name: "Combinar a data" }).click();
+  await expect(ana.page.getByRole("status")).toHaveText("Subitem atualizado.");
+  await task.getByRole("button", { name: /^Entregar/ }).click();
   await expect(ana.page.getByText(/^Tarefa entregue/)).toBeVisible();
 
   await beto.page.goto(teamUrl());
