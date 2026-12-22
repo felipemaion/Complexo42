@@ -82,7 +82,7 @@ missions ─< mission_runs (uma equipe assume a missão) ─< step_submissions (
 team_missions ─< team_tasks ─< team_task_dependencies (ADR 0024), team_task_items (ADR 0025); team_task_events (só INSERT), ADR 0019
 mission_templates ─< mission_template_spheres, mission_template_tasks ─< mission_template_dependencies, mission_template_items (ADR 0025)
 member_map_counts (contagem do dia por unidade e área, sem pessoa; #24)
-step_submissions (approved = "feito") ──> points_ledger (só INSERT)
+activity_responses (approved) ──> points_ledger (só INSERT); step_submissions (#30, ainda não existe) lançará no mesmo livro
 audit_log
 ```
 
@@ -1007,11 +1007,28 @@ reservada **`+5511900` + 6 dígitos a partir de 100000** (`+5511900100001` a `+5
 `step_submissions`: `id`, `run_id`, `step_id`, `submitted_by`, `evidence_url` null (https),
 `evidence_text` null (≤ 500), `status` (`submitted`, `approved`, `rejected`),
 `reviewed_by`, `reviewed_at`, `review_note`. Único por (`run_id`, `step_id`) aprovado.
-`points_ledger`: `id`, `unit_id`, `profile_id` null, `submission_id`, `points`, `reason`,
-`created_by`, `created_at`. **Só INSERT**: correção é lançamento negativo.
+Estas tabelas ainda não existem (#30). O livro de pontos já existe, com outra fonte: a seção seguinte.
 
 > Missões de saúde (doação de sangue): o monitor decide como comprovar, mas **não há upload
 > de comprovante**; dado de saúde é sensível (ADR 0006 §7).
+
+### `points_ledger`: livro de pontos (#32, ADR 0006, revisão de 2026-12-22; `20261222100000`)
+`id`, `profile_id` null (nulo quando a conta é excluída), `unit_id` e `activity_id` (uuid soltos, como em `activity_events`),
+`house_key` null (a casa **creditada**, a da atividade ou do curso), `points` (positivo; negativo só na correção), `reason`
+(`activity`, `course`, `adjustment`), `elective` (curso de outra casa na hora da aprovação), `adjusts_id` e
+`adjustment_reason` (`error`, `fraud`, `duplicate`; só na correção), `created_by` null (quem aprovou ou corrigiu), `created_at`.
+Um lançamento por resposta (índice único). Nenhum texto livre.
+
+- **Só INSERT:** um gatilho recusa UPDATE, DELETE e TRUNCATE. A exceção é a exclusão da conta, que só solta `profile_id` e
+  `created_by`.
+- **Escrita:** o gatilho da aprovação de `activity_responses` e `adjust_points` (gestor da unidade do lançamento ou acima;
+  nunca nos próprios pontos; no máximo o que resta do lançamento; `points_adjusted` no `audit_log`).
+- **Leitura:** nada direto pela API. `person_points` (extrato em páginas) e `person_points_by_house` (soma por casa) servem a
+  própria pessoa e o monitor ou gestor acima dela; o gestor também vê os lançamentos que pode corrigir.
+- **Valor:** `activities.points`, escolhido em `create_activity` ou `create_course` e fixo depois da primeira resposta
+  (`set_activity_points`). A lista e os padrões, provisórios, moram em `app.activity_point_options()` e
+  `app.default_activity_points()`.
+- **LGPD:** entra em "Baixar meus dados" (`points`), sem quem aprovou nem quem corrigiu.
 
 ### Missões e tarefas de equipe (ADR 0019)
 Trabalho interno de **uma** equipe; não usa o catálogo nem dá pontos.
@@ -1046,7 +1063,7 @@ Escrita só por funções; quem vê, cria, atribui, recusa, entrega e aprova est
 Atividade é a tarefa da Nacional, do estado, da região ou da casa; não é a tarefa de equipe nem a missão do catálogo.
 `activities`: `id`, `unit_id` (alvo: raiz, estado, região ou a unidade do líder de casa), `house_key` null (só na da casa),
 `assignee_id` null (atividade para uma pessoa só), `title` (3 a 120), `description` null (≤ 500), `due_on`, `status`
-(`open`, `closed`, `cancelled`), `created_by`, `created_at`, `closed_at`, `badge_id` null (medalha que a aprovação concede,
+(`open`, `closed`, `cancelled`), `created_by`, `created_at`, `closed_at`, `points` (de quem for aprovado; `20261222100000`), `badge_id` null (medalha que a aprovação concede,
 `20261216730000`). Quem concede é quem publicou; se na aprovação ele já não puder, a resposta é aprovada sem medalha e o
 `audit_log` grava `badge_not_granted` (motivo `publisher_cannot_grant`; `actor_id` = quem aprovou).
 `activity_responses`: (`activity_id`, `profile_id`), `status` (`doing`, `delivered`, `approved`, `refused`),

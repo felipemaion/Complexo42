@@ -166,9 +166,8 @@ Decisão do gestor (#740): quem cumpre um curso **optativo** de outra casa ganha
 - O momento é a **confirmação** do feito (`response_approved`), como no resto da atividade.
 - Os pontos são **creditados à casa do curso** (`activities.house_key`), e não à casa da pessoa. Por isso o optativo
   continua fora do desempenho da casa da pessoa (§3).
-- **Ainda não há livro de pontos no banco.** O `points_ledger` do ADR 0006 não foi criado. O gancho fica nos dados que
-  já existem: a resposta confirmada, a casa do curso e o `required` falso. O lançamento entra junto com o livro de
-  pontos, sem refazer o curso.
+- O lançamento sai no livro de pontos (`points_ledger`, ADR 0006, revisão de 2026-12-22), com a marca `elective` gravada na
+  confirmação. O curso obrigatório também dá pontos. Valores e medalha automática são provisórios (mesma revisão).
 - A medalha usa o gancho que a atividade já tem: `activities.badge_id` e o gatilho que a concede na confirmação
   (ADR 0021 §9). A escolha da medalha no formulário do curso, e a regra de "mínimo cumprido e nota", são da #741.
 
