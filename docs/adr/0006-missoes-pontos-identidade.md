@@ -216,4 +216,8 @@ lista (`error`, `fraud`, `duplicate`); nunca nos próprios pontos. O líder de c
 Uma correção posterior não tira a medalha: revogar é manual. Quem criou a medalha não a recebe, e quem já tinha passado do
 limite quando ela nasceu a recebe no próximo lançamento.
 
+**Quem vê a medalha e o limite (provisório, até o Felipe e o Cortez confirmarem).** A medalha por pontos aparece no perfil
+como as demais, e a pessoa pode escondê-la. O limite pode ser lido por qualquer membro. Assim, quem vê a medalha sabe que a
+pessoa chegou àquele total em algum momento; o total atual e o extrato continuam restritos a "Quem vê", acima.
+
 **Exclusão da conta.** Os lançamentos ficam, sem dono.
