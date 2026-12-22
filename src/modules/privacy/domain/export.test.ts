@@ -135,6 +135,10 @@ const rows: OwnDataRows = {
     { points: 10, reason: "course", elective: true, house_key: "casa-um", title: "Curso aberto", adjustment_reason: null, created_at: "2026-11-22T10:00:00+00:00" },
     { points: -4, reason: "adjustment", elective: true, house_key: "casa-um", title: null, adjustment_reason: "error", created_at: "2026-11-23T10:00:00+00:00" },
   ],
+  relocation_requests: [
+    { from_unit: "Região 1", to_unit: "Região 2", reason: "house_balance", reason_note: null, status: "refused", created_at: "2026-11-20T10:00:00+00:00", closed_at: "2026-11-21T09:00:00+00:00" },
+    { from_unit: "Região 1", to_unit: "Região 2", reason: "other", reason_note: "Mudança de turno", status: "expired", created_at: "2026-11-01T10:00:00+00:00", closed_at: "2026-11-15T10:00:00+00:00" },
+  ],
   contact_views: [
     { viewer_id: VIEWER, viewer_name_enc: "enc:quemviu", kind: "whatsapp", viewed_at: "2026-11-19T15:00:00+00:00" },
     { viewer_id: null, viewer_name_enc: null, kind: "email", viewed_at: "2026-11-19T16:00:00+00:00" },
@@ -203,7 +207,7 @@ describe("buildOwnDataExport", () => {
 
   it("traz todos os campos, decifrados, com as chaves em português", async () => {
     expect(await build()).toEqual({
-      sobre: { formato: 24, geradoEm: "2026-11-20T01:30:00.000Z", descricao: "Cópia dos seus dados." },
+      sobre: { formato: 25, geradoEm: "2026-11-20T01:30:00.000Z", descricao: "Cópia dos seus dados." },
       conta: { emailDeLogin: "maria@exemplo.org", perfilDoGoogle: null },
       perfil: {
         nome: "Maria Aparecida",
@@ -317,6 +321,10 @@ describe("buildOwnDataExport", () => {
       pontos: [
         { pontos: 10, origem: "curso", optativo: true, casa: "Casa Um", titulo: "Curso aberto", motivoDaCorrecao: null, em: "2026-11-22T10:00:00+00:00" },
         { pontos: -4, origem: "correcao", optativo: true, casa: "Casa Um", titulo: null, motivoDaCorrecao: "erro", em: "2026-11-23T10:00:00+00:00" },
+      ],
+      pedidosDeRemanejamento: [
+        { de: "Região 1", para: "Região 2", motivo: "equilibrar as casas", situacao: "recusado", pedidoEm: "2026-11-20T10:00:00+00:00", encerradoEm: "2026-11-21T09:00:00+00:00" },
+        { de: "Região 1", para: "Região 2", motivo: "Mudança de turno", situacao: "expirado", pedidoEm: "2026-11-01T10:00:00+00:00", encerradoEm: "2026-11-15T10:00:00+00:00" },
       ],
       quemViuSeuContato: [
         { quem: "Joana Coordena", contato: "whatsapp", em: "2026-11-19T15:00:00+00:00" },
@@ -554,6 +562,7 @@ describe("buildOwnDataExport", () => {
         audit_events: [],
         relocations: [],
         points: [],
+        relocation_requests: [],
         contact_views: [],
         contact_requests: [],
       },
@@ -580,6 +589,7 @@ describe("buildOwnDataExport", () => {
       registrosSobreVoce: [],
       remanejamentos: [],
       pontos: [],
+      pedidosDeRemanejamento: [],
       quemViuSeuContato: [],
     });
   });
