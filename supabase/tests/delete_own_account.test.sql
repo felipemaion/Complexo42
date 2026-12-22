@@ -4,7 +4,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(56);
+select plan(58);
 
 create function pg_temp.enc(p_tag text) returns text language sql as $$
   select 'v1.AAAAAAAAAAAAAAAA.' || rpad(p_tag, 22, 'x')
@@ -176,6 +176,13 @@ insert into public.activities (id, unit_id, house_key, assignee_id, title, due_o
 insert into public.activity_responses (activity_id, profile_id, status, approved_by, approved_at) values
   ('00000000-0000-0000-0000-0000000527a1', '00000000-0000-0000-0000-0000000000a1', 'approved', '00000000-0000-0000-0000-0000000000a2', now()),
   ('00000000-0000-0000-0000-0000000527a2', '00000000-0000-0000-0000-0000000000a2', 'approved', '00000000-0000-0000-0000-0000000000a1', now());
+-- Pontos (#32): o de A, aprovado por B; o de B, aprovado por A; e a correção do de B, feita por A.
+insert into public.points_ledger (profile_id, unit_id, activity_id, points, reason, created_by) values
+  ('00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-0000000000e1', '00000000-0000-0000-0000-0000000527a1', 10, 'activity', '00000000-0000-0000-0000-0000000000a2'),
+  ('00000000-0000-0000-0000-0000000000a2', '00000000-0000-0000-0000-0000000000e1', '00000000-0000-0000-0000-0000000527a2', 20, 'activity', '00000000-0000-0000-0000-0000000000a1');
+insert into public.points_ledger (profile_id, unit_id, activity_id, points, reason, adjusts_id, adjustment_reason, created_by)
+select l.profile_id, l.unit_id, l.activity_id, -5, 'adjustment', l.id, 'error', '00000000-0000-0000-0000-0000000000a1'
+from public.points_ledger as l where l.activity_id = '00000000-0000-0000-0000-0000000527a2';
 insert into public.team_tasks (mission_id, unit_id, title, assignee_id, assigned_by, created_by, due_on, status, approved_by, approved_at)
 select '00000000-0000-0000-0000-0000000000e2', '00000000-0000-0000-0000-0000000000e1', v.title, v.assignee::uuid, v.assigned::uuid,
        v.created::uuid, current_date, v.status, v.approver::uuid, case when v.status = 'approved' then now() end
@@ -304,6 +311,14 @@ select results_eq(
             ('De B, aprovada por A', 'approved', '00000000-0000-0000-0000-0000000000a2'::uuid),
             ('Fazendo de A', 'todo', null::uuid) $$,
   'as tarefas ficam sem A: a aprovada continua aprovada, a em andamento volta para redistribuir, a de B fica com B');
+select results_eq(
+  $$ select points, profile_id, created_by from public.points_ledger where unit_id = '00000000-0000-0000-0000-0000000000e1' order by points $$,
+  $$ values (-5, '00000000-0000-0000-0000-0000000000a2'::uuid, null::uuid),
+            (10, null::uuid, '00000000-0000-0000-0000-0000000000a2'::uuid),
+            (20, '00000000-0000-0000-0000-0000000000a2'::uuid, null::uuid) $$,
+  'os pontos ficam: o de A sem dono, os de B sem a referência a A, que aprovou e corrigiu');
+select throws_ok($$ update public.points_ledger set created_by = null where points = 10 $$, '42501', null,
+  'o livro continua fechado para soltar quem ainda tem conta');
 select is((select array_agg(profile_id) from public.profile_skills
            where profile_id in ('00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-0000000000a2')),
   array['00000000-0000-0000-0000-0000000000a2'::uuid],

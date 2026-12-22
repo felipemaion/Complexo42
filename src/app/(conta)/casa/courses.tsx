@@ -188,9 +188,10 @@ function CourseForm({ targets, course }: Readonly<{ targets?: ActivityTarget[]; 
           </label>
         ))}
       </fieldset>
-      {/* Só os campos do tipo escolhido, por CSS (sem JavaScript): o link some no presencial, o local fora dele e o
+      {/* Só os campos do tipo escolhido, por CSS (sem JavaScript; o "_" do valor vai escapado, senão o Tailwind o troca por
+          espaço e descarta o seletor): o link some no presencial, o local fora dele e o
           horário no vídeo. O servidor ignora o que não é do tipo. */}
-      <div className="flex min-w-0 flex-col gap-2 group-has-[[value=in_person]:checked]/curso:hidden">
+      <div className="flex min-w-0 flex-col gap-2 group-has-[[value=in\_person]:checked]/curso:hidden">
       <Field label={form.linkLabel}>
         <input name="link" type="url" inputMode="url" maxLength={300} placeholder="https://" defaultValue={course?.url ?? ""} aria-describedby={`${prefix}-link`} className={inputClass} />
       </Field>
@@ -199,7 +200,7 @@ function CourseForm({ targets, course }: Readonly<{ targets?: ActivityTarget[]; 
         <li>{form.linkHints.online}</li>
       </ul>
       </div>
-      <div className="hidden min-w-0 flex-col gap-2 group-has-[[value=in_person]:checked]/curso:flex">
+      <div className="hidden min-w-0 flex-col gap-2 group-has-[[value=in\_person]:checked]/curso:flex">
       <Field label={form.placeLabel}>
         <input name="local" maxLength={120} defaultValue={course?.place ?? ""} aria-describedby={`${prefix}-local`} className={inputClass} />
       </Field>
