@@ -774,6 +774,7 @@ erDiagram
         text status "open, closed ou cancelled"
         uuid created_by FK
         timestamptz created_at
+        integer points "de quem for aprovado; fixo depois da 1a resposta"
         timestamptz closed_at
     }
     activity_responses {
@@ -812,6 +813,20 @@ erDiagram
         text_array networks "chaves da config, fixas depois da 1a resposta"
         timestamptz updated_at
     }
+    points_ledger {
+        bigint id PK "só INSERT; sem leitura direta (#32)"
+        uuid profile_id FK "nulo se a conta saiu"
+        uuid unit_id "solto"
+        text house_key FK "casa creditada"
+        uuid activity_id "solto"
+        integer points "negativo só na correção"
+        text reason "activity, course ou adjustment"
+        boolean elective "curso de outra casa"
+        bigint adjusts_id "o lançamento corrigido"
+        text adjustment_reason "error, fraud ou duplicate"
+        uuid created_by FK
+        timestamptz created_at
+    }
     activity_response_links {
         uuid activity_id PK "FK composta para a resposta, com cascata"
         uuid profile_id PK
@@ -833,6 +848,8 @@ erDiagram
     activities ||--o| activity_courses : "curso"
     activities ||--o| activity_link_checks : "pede links"
     activity_responses ||--o{ activity_response_links : "links"
+    profiles |o--o{ points_ledger : "recebe pontos"
+    houses |o--o{ points_ledger : "creditada"
     activities ||--o{ activity_responses : "respostas"
     profiles ||--o{ activity_responses : "responde"
 ```

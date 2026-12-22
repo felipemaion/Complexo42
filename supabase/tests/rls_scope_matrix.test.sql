@@ -192,6 +192,8 @@ select a.id, a.assignee_id, 'doing' from public.activities as a where a.title = 
 insert into public.activity_link_checks (activity_id, networks) select id, array['youtube'] from public.activities where title = 'Atividade com links';
 insert into public.activity_response_links (activity_id, profile_id, network, url_enc)
 select id, assignee_id, 'youtube', 'v1.AAAAAAAAAAAAAAAA.' || rpad('link', 22, 'x') from public.activities where title = 'Atividade com links';
+-- Pontos (#32): um lançamento por pessoa, só para a matriz conferir que ninguém lê nem grava o livro direto.
+insert into public.points_ledger (profile_id, unit_id, points, reason) select person, unit, 5, 'activity' from side;
 -- Remanejamento (#743, ADR 0028): uma exceção por pessoa, só para a matriz conferir que ninguém a lê nem grava direto.
 insert into public.profile_region_overrides (profile_id, unit_id) select person, unit from side;
 insert into public.member_map_counts (counted_on, unit_id, area_kind, area_code, people) select current_date, unit, 'municipality', 3550308, 5 from side;
@@ -222,6 +224,8 @@ insert into declared (tbl, dentro, fora, aluno, porta_voz, lider, coordenacao, d
   ('activity_link_checks', $$activity_id in (select a.id from public.activities as a where a.assignee_id = {aluno})$$,
     $$activity_id in (select a.id from public.activities as a where a.assignee_id = {fora})$$, '/', '/', '/', '/', '/', '/', '/', '/', '/', '/', '/'),
   ('activity_response_links', 'profile_id = {aluno}', 'profile_id = {fora}', '/', '/', '/', '/', '/', '/', '/', '/', '/', '/', '/'),
+  -- Pontos (#32, ADR 0006 §4): o livro só sai e entra pelas funções; ninguém lê nem grava direto.
+  ('points_ledger', 'profile_id = {aluno}', 'profile_id = {fora}', '/', '/', '/', '/', '/', '/', '/', '/', '/', '/', '/'),
   -- Remanejamento (#743, ADR 0028): a exceção só sai e entra pelas funções; ninguém lê nem grava direto.
   ('profile_region_overrides', 'profile_id = {aluno}', 'profile_id = {fora}', '/', '/', '/', '/', '/', '/', '/', '/', '/', '/', '/'),
   -- Mapa dos membros (#24): contagem só pela RPC `member_map`, que devolve faixas; ninguém lê a tabela.
