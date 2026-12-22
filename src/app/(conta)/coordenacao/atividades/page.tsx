@@ -11,6 +11,7 @@ import { requireUserClient } from "@/server/auth/session";
 import { buttonClass, cardClass, CreateDetails, noticeClass, PageShell, SubmitButton, textLinkClass } from "@/modules/ui";
 import { activityAction } from "../../tarefas/activity-actions";
 import { ActivityOutcome, OriginBadge } from "../../tarefas/activity-parts";
+import { PointsField, Worth } from "../../pontos/parts";
 import { dateBr, Field, inputClass } from "../../tarefas/forms";
 
 export const metadata: Metadata = { title: instance.activities.title };
@@ -66,6 +67,7 @@ export default async function ActivitiesPage({ searchParams }: Readonly<{ search
                     {activity.house ? `${houseName(activity.house)} · ` : ""}
                     {activity.unitName} · {text.statuses[activity.status]} · {instance.teamWork.dueOn.replace("{date}", dateBr(activity.dueOn))}
                   </p>
+                  <Worth points={activity.points} />
                   <p className="text-lg">
                     <strong>{text.waiting.replace("{count}", String(activity.delivered))}</strong> · {text.approvedCount.replace("{count}", String(activity.approved))}
                   </p>
@@ -125,6 +127,7 @@ export default async function ActivitiesPage({ searchParams }: Readonly<{ search
             <Field label={text.dueLabel}>
               <input type="date" name="prazo" required className={inputClass} />
             </Field>
+            <PointsField id="points-hint" value={instance.points.activityDefault} />
             {badges.length > 0 && (
               <div className="flex flex-col gap-1">
                 <Field label={text.badgeLabel}>

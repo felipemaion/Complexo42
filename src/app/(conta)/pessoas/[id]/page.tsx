@@ -5,6 +5,7 @@ import { readProfileBadges } from "@/modules/badges";
 import { MedalCard } from "@/modules/badges/components/medal-card";
 import { sessionHouseClient } from "@/modules/houses";
 import { ContactButtons, ContactRequestCard, parseRequestSentOutcome, photoUrl, readContactAccess, readContactRequestState, requestCardView } from "@/modules/profiles";
+import { readPointsAccess } from "@/modules/points";
 import { listPortfolio, type PortfolioClient } from "@/modules/portfolio";
 import { PortfolioList } from "@/modules/portfolio/components/portfolio-list";
 import { readPublicProfile } from "@/modules/public-profile";
@@ -34,7 +35,8 @@ export default async function PublicProfilePage({ params, searchParams }: Readon
   const text = instance.publicProfile;
   // Habilidades (#406): só o que a RLS de `profile_skills` libera (a própria pessoa e a coordenação do escopo).
   // Para os demais volta vazio, e a seção nem aparece: não dá para distinguir "sem habilidade" de "sem permissão".
-  const [shown, skills, medals] = await Promise.all([resolveBadges(client, person.id, person.badges), readPersonSkills(client, person.id), readProfileBadges(client, person.id)]);
+  // Pontos (#32): o link só para quem alcança algum lançamento da pessoa; os números ficam na página própria.
+  const [shown, skills, medals, points] = await Promise.all([resolveBadges(client, person.id, person.badges), readPersonSkills(client, person.id), readProfileBadges(client, person.id), person.id === user.id ? "none" : readPointsAccess(client, person.id)]);
   // Portfólio (#70): a mesma regra das habilidades. Quem a RLS não deixa ver recebe vazio, e a seção nem aparece.
   const portfolio = await listPortfolio(authClient as unknown as PortfolioClient, person.id);
   // Só mostra "ver contato" de OUTRA pessoa e só dos contatos que a regra libera (sem auditar nem ler o valor).
@@ -56,6 +58,11 @@ export default async function PublicProfilePage({ params, searchParams }: Readon
         {instance.messages.enabled && person.id !== user.id && (
           <Link href={`/mensagens/nova?para=${person.id}`} className={`${buttonClass("secondary")} self-start`}>
             {instance.messages.sendFromProfile}
+          </Link>
+        )}
+        {(points === "full" || points === "partial") && (
+          <Link href={`/pessoas/${person.id}/pontos`} className={`${buttonClass("secondary")} self-start`}>
+            {instance.points.personLink}
           </Link>
         )}
       </section>

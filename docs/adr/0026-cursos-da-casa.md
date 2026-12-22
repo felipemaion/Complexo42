@@ -117,7 +117,7 @@ do ADR 0021 §3. A recusa não se aplica, porque o curso é coletivo.
 
 A trilha é `activity_events`, como no ADR 0021 §5, sem duplicar no `audit_log`. A criação grava
 `activity_created`; a edição grava o evento novo `course_updated`, sem texto livre (a mudança de prazo continua sendo
-`activity_due_changed`). O CHECK de evento de `activity_events` é recriado a partir da última versão.
+`activity_due_changed`, e a de pontos, `activity_points_changed`). O CHECK de evento de `activity_events` é recriado a partir da última versão.
 
 ### 8. Dados
 

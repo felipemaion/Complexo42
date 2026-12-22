@@ -30,11 +30,12 @@ async function nameOf(value: string | null, personId: string, decrypt: Decrypt):
 const mine = z.object({
   id: z.string(), title: z.string(), description: z.string().nullable(), due_on: z.string(), status, origin, individual: z.boolean(), response_status: response.nullable(),
   course: z.boolean(), required: z.boolean(), link_networks: z.array(z.string()).nullable().default(null),
+  points: z.number(), badge_name: z.string().nullable(),
 });
 
 export async function readMyActivities(client: HouseClient): Promise<Activity[] | null> {
   const rows = await read(client, "my_activities", {}, mine);
-  return rows?.map((r) => ({ id: r.id, title: r.title, description: r.description, dueOn: r.due_on, status: r.status, origin: r.origin, individual: r.individual, response: r.response_status, course: r.course, required: r.required, linkNetworks: r.link_networks ?? [] })) ?? null;
+  return rows?.map((r) => ({ id: r.id, title: r.title, description: r.description, dueOn: r.due_on, status: r.status, origin: r.origin, individual: r.individual, response: r.response_status, course: r.course, required: r.required, linkNetworks: r.link_networks ?? [], points: r.points, badgeName: r.badge_name })) ?? null;
 }
 
 export type MemberActivity = {
@@ -79,11 +80,15 @@ export async function readHousePeople(client: HouseClient, unitId: string, house
 const managed = z.object({
   id: z.string(), title: z.string(), description: z.string().nullable(), due_on: z.string(), status, origin,
   house_key: z.string().nullable(), unit_name: z.string(), delivered: z.number(), approved: z.number(), can_manage: z.boolean(),
+  points: z.number(), points_editable: z.boolean(),
 });
 
 export type ManagedActivity = {
   id: string; title: string; description: string | null; dueOn: string; status: Activity["status"]; origin: ActivityOrigin;
   house: string | null; unitName: string; delivered: number; approved: number; canManage: boolean;
+  points: number;
+  /** Só antes da primeira resposta. */
+  pointsEditable: boolean;
 };
 
 export async function readManagedActivities(client: HouseClient, activityId: string | null = null): Promise<ManagedActivity[] | null> {
@@ -92,6 +97,7 @@ export async function readManagedActivities(client: HouseClient, activityId: str
     rows?.map((r) => ({
       id: r.id, title: r.title, description: r.description, dueOn: r.due_on, status: r.status, origin: r.origin,
       house: r.house_key, unitName: r.unit_name, delivered: r.delivered, approved: r.approved, canManage: r.can_manage,
+      points: r.points, pointsEditable: r.points_editable,
     })) ?? null
   );
 }
@@ -140,6 +146,7 @@ const courseRow = z.object({
   due_on: z.string(), status, format: z.enum(["video", "online", "in_person"]), audience: z.enum(["house", "unit", "state", "national"]),
   url: z.string().nullable(), place: z.string().nullable(), starts_at: z.string().nullable(), ends_at: z.string().nullable(),
   required: z.boolean(), response_status: response.nullable(), can_edit: z.boolean(),
+  points: z.number(), badge_name: z.string().nullable(), points_editable: z.boolean(),
 });
 
 /** Os cursos de "Minha casa" (#740): os que alcançam a pessoa, os que já respondeu e os que edita. O link já vem na janela. */
@@ -150,6 +157,7 @@ export async function readHouseCourses(client: HouseClient): Promise<Course[] | 
       id: r.id, unitId: r.unit_id, unitName: r.unit_name, house: r.house_key, title: r.title, description: r.description, dueOn: r.due_on,
       status: r.status, format: r.format, audience: r.audience, url: r.url, place: r.place, startsAt: r.starts_at, endsAt: r.ends_at,
       required: r.required, response: r.response_status, canEdit: r.can_edit,
+      points: r.points, badgeName: r.badge_name, pointsEditable: r.points_editable,
     })) ?? null
   );
 }
