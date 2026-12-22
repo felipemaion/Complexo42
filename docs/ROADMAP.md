@@ -91,11 +91,10 @@ Concluída: #6 (`main` protegida, CODEOWNERS e MFA ligado).
 
 ## M4 · Missões, tarefas e pontos
 
-- #30 Missões do catálogo: tabelas e RLS
-- #31 Telas de missões da equipe
+- #30 Pontos nas missões: livro-razão, evidência e repetição
+- #31 Telas de evidência e pontos
 - #32 Validação de entregas e pontos
-- #33 Publicar missão para um escopo
-- #57 Propostas de missão pela equipe
+- #57 Equipe propõe um modelo de missão à esfera acima
 - #527 Tarefas da equipe, da casa, do estado e da nacional
 
 ## M5 · Badges, placar e acompanhamento
