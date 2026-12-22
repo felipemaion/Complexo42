@@ -85,7 +85,8 @@ O `APP_CONTAINER` muda quando o app é recriado se for o id; use o nome.
    apaga esse arquivo: `--guardada` sem ter guardado deixa a chave nova só no `secrets/env`.
 3. `/opt/complexo42/chave-campo.sh --iniciar --guardada`. A chave nova vira a versão seguinte; a antiga só lê. Recria o app.
 4. `/opt/complexo42/recifrar-banco.sh --recifrar`. Recifra em lotes e confere. Parou no meio? Rode de novo.
-5. `/opt/complexo42/chave-campo.sh --concluir`. Só aceita se a conferência zerar; retira a chave antiga do servidor e recria o app.
+5. Conferir que a chave **antiga** também está no cofre e rodar `/opt/complexo42/chave-campo.sh --concluir --guardada`. Só aceita se
+   a conferência zerar; retira a chave antiga do servidor e recria o app.
 6. Apagar cópias do `secrets/env` feitas à mão. No cofre, a chave antiga fica enquanto existir backup feito com ela.
 
 **Voltar atrás** (entre o 3 e o 5): `chave-campo.sh --voltar`, depois os passos 4 e 5. A chave antiga volta a valer como mais uma
@@ -94,6 +95,8 @@ novo é outra rotação.
 
 | Sinal | O que fazer |
 |---|---|
+| o `chave-campo.sh` falhou ao recriar o app, ou o SSH caiu no meio | `chave-campo.sh --recriar`, e siga do passo em que parou |
+| "o container do app está na v1 e o arquivo, na v2" | o app não foi recriado: `--recriar`. Até lá, o "OK" do `recifrar-banco.sh` vale para a chave velha |
 | `recifrar-banco.sh` sai 1 | os lotes gravados valem; corrija a causa e repita |
 | sai 3, "a recifrar" | repita o `--recifrar` |
 | sai 3, "ilegíveis" | o valor não abre com nenhuma chave do ambiente e foi mantido como estava. **Não conclua**: veja a coluna na saída e abra uma issue |

@@ -7,10 +7,14 @@
 #   chave-campo.sh --conferir              só lê: a versão no arquivo e o estado do banco
 #   chave-campo.sh --preparar              gera a chave nova em <ENV_FILE>.chave-nova (600); nada muda no ambiente
 #   chave-campo.sh --iniciar --guardada    a chave nova passa a valer e a antiga só lê; recria o app
-#   chave-campo.sh --concluir              com o banco todo na chave nova, retira a antiga; recria o app
+#   chave-campo.sh --concluir --guardada   com o banco todo na chave nova, retira a antiga; recria o app
+#   chave-campo.sh --recriar               só recria o app com o arquivo atual, se um passo parou antes disso
 #   chave-campo.sh --voltar                no meio da rotação, a chave antiga volta a valer, como versão nova
 #
-# - `--guardada` é a palavra de quem já pôs a chave nova no cofre offline: a partir do --iniciar há dado que só ela abre.
+# - `--guardada` é a palavra de quem conferiu as DUAS chaves no cofre offline: a partir do --iniciar há dado que só a nova
+#   abre, e depois do --concluir só o cofre abre o backup antigo.
+# - A conferência usa as chaves do container em execução. Se a versão dele não for a do arquivo, recusa: a recriação falhou,
+#   e concluir ali retiraria a única chave que lê o banco.
 # - Desfazer o arquivo à mão no meio deixaria ilegível o que o app já gravou com a chave nova. Por isso a volta também anda
 #   para a frente: a chave antiga vira a versão seguinte, as duas continuam lendo, e o recifrar-banco.sh faz o resto.
 # - Nenhuma chave vai para argumento de processo, tela ou log. As três variáveis mudam numa escrita só, atômica.
@@ -20,11 +24,12 @@ set -euo pipefail
 umask 077
 { set +x; } 2> /dev/null
 
-uso() { echo "uso: chave-campo.sh --conferir | --preparar | --iniciar --guardada | --concluir | --voltar" >&2; exit 2; }
+uso() { echo "uso: chave-campo.sh --conferir | --preparar | --iniciar --guardada | --concluir --guardada | --recriar | --voltar" >&2; exit 2; }
 erro() { echo "ERRO: $1" >&2; exit "${2:-1}"; }
 case "$*" in
-  "--conferir"|"--preparar"|"--iniciar --guardada"|"--concluir"|"--voltar") ;;
+  "--conferir"|"--preparar"|"--iniciar --guardada"|"--concluir --guardada"|"--recriar"|"--voltar") ;;
   "--iniciar") erro "guarde antes a chave nova no cofre offline e rode com --guardada" 2 ;;
+  "--concluir") erro "confira que a chave antiga também está no cofre offline (o backup anterior depende dela) e rode com --guardada" 2 ;;
   *) uso ;;
 esac
 for var in PROJECT_DIR ENV_FILE COMPOSE_APP APP_PROJETO SUPABASE_PROJETO; do [ -n "${!var:-}" ] || erro "falta $var (configuração do deploy)" 2; done
@@ -54,11 +59,13 @@ CEGA=$(valor BLIND_INDEX_KEY)
 chave_ok "$ATUAL" || erro "FIELD_ENCRYPTION_KEY ausente ou fora do formato"
 [[ $VERSAO =~ ^[1-9][0-9]{0,2}$ ]] || erro "FIELD_ENCRYPTION_KEY_VERSION fora do formato"
 
-container() { docker ps -q --filter "label=com.docker.compose.project=$1" --filter "label=com.docker.compose.service=$2" --filter "label=com.docker.compose.oneoff=False" | head -n1; }
+container() { docker ps -q ${3:+"$3"} --filter "label=com.docker.compose.project=$1" --filter "label=com.docker.compose.service=$2" --filter "label=com.docker.compose.oneoff=False" | head -n1; }
 banco() { # banco: a conferência do recifrar-banco.sh, no app e no banco deste ambiente
-  local app db
+  local app db no_app
   app=$(container "$APP_PROJETO" app); db=$(container "$SUPABASE_PROJETO" db)
   [ -n "$app" ] && [ -n "$db" ] || erro "não achei o container do app ou o do banco"
+  no_app=$(docker exec "$app" node -p 'process.env.FIELD_ENCRYPTION_KEY_VERSION || "1"') || erro "não consegui ler a versão da chave no container do app"
+  [ "$no_app" = "$VERSAO" ] || erro "o container do app está na v$no_app e o arquivo, na v$VERSAO: ele não foi recriado. Nada mudou; rode --recriar"
   APP_CONTAINER=$app DB_CONTAINER=$db "$AQUI/recifrar-banco.sh" --conferir
 }
 
@@ -86,8 +93,8 @@ grava() { # grava <chave> <versão> <anteriores>
 # Recria só o app, na imagem em que ele já está e com a pasta do projeto do deploy.sh (os volumes são relativos a ela), e espera o healthz responder de dentro do container.
 recria() {
   local cid imagem fim
-  cid=$(container "$APP_PROJETO" app)
-  [ -n "$cid" ] || erro "o app não está rodando"
+  cid=$(container "$APP_PROJETO" app -a)   # -a: uma recriação que falhou pode ter deixado o container parado
+  [ -n "$cid" ] || erro "não achei o container do app para saber a imagem; suba-o pelo deploy, que lê o mesmo arquivo"
   imagem=$(docker inspect -f '{{.Config.Image}}' "$cid")
   APP_IMAGEM=$imagem docker compose -p "$APP_PROJETO" --env-file "$ENV_FILE" -f "$COMPOSE_APP" --project-directory "$PROJECT_DIR" up -d --no-deps --force-recreate app > /dev/null || return 1
   fim=$(( $(date +%s) + ESPERA_SAUDE ))
@@ -98,7 +105,8 @@ recria() {
     sleep "${ESPERA_PASSO:-3}"
   done
 }
-sem_saude() { erro "o app não ficou saudável em ${ESPERA_SAUDE}s. NÃO desfaça o secrets/env à mão: ele lê as duas chaves. Veja o log do app; para voltar à chave antiga, --voltar"; }
+sem_saude() { erro "o app não foi recriado ou não ficou saudável em ${ESPERA_SAUDE}s. NÃO desfaça o secrets/env à mão: ele lê as duas chaves. Veja o log do app e rode --recriar; para voltar à chave antiga, --voltar"; }
+sem_saude_no_fim() { erro "o app não foi recriado ou não ficou saudável em ${ESPERA_SAUDE}s. O arquivo está certo: o banco já está todo na v$VERSAO, e a chave antiga não é mais necessária. Veja o log do app e rode --recriar"; }
 
 case "$1" in
   --conferir)
@@ -130,10 +138,14 @@ case "$1" in
     [ -n "$ANTERIORES" ] || erro "não há rotação aberta"
     banco || erro "a conferência não passou; a chave antiga fica. Rode recifrar-banco.sh --recifrar"
     grava "$ATUAL" "$VERSAO" ""
-    recria || sem_saude
+    recria || sem_saude_no_fim
     banco || erro "sem a chave antiga, há valor que não se lê: recoloque-a do cofre em FIELD_ENCRYPTION_PREVIOUS_KEYS e recrie o app"
     echo "ok: só a v$VERSAO está no servidor. No cofre, a chave antiga fica enquanto existir backup feito com ela."
     echo "Apague qualquer cópia do secrets/env feita à mão durante a rotação: ela contém as chaves." ;;
+
+  --recriar)
+    recria || erro "o app não foi recriado ou não ficou saudável em ${ESPERA_SAUDE}s. O arquivo não mudou; veja o log do app e rode --recriar de novo"
+    echo "ok: o app está na v$VERSAO, a do arquivo. Confira com --conferir e siga do passo em que parou." ;;
 
   --voltar)
     [ -n "$ANTERIORES" ] || erro "não há rotação aberta"
