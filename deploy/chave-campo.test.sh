@@ -35,7 +35,7 @@ done
 chmod +x "$BASE/bin/"* "$BASE/opt/"*
 
 K1=$(openssl rand -base64 32); CEGA=$(openssl rand -base64 32)
-export STUB="$BASE" ENV_FILE="$BASE/env" COMPOSE_APP="$BASE/app.yml" APP_PROJETO=teste-app SUPABASE_PROJETO=teste TRAVA="$BASE/trava" ESPERA_SAUDE=0 ESPERA_PASSO=0
+export STUB="$BASE" ENV_FILE="$BASE/env" COMPOSE_APP="$BASE/app.yml" PROJECT_DIR="$BASE" APP_PROJETO=teste-app SUPABASE_PROJETO=teste TRAVA="$BASE/trava" ESPERA_SAUDE=0 ESPERA_PASSO=0
 : > "$COMPOSE_APP"
 novo_env() {
   rm -f "$BASE"/{argv,recriados,recifrar,recifrar-rc,sem-saude,travado,env-visto,env.chave-nova}
@@ -66,6 +66,7 @@ igual "$O" "$(outras)"; verifica "as outras linhas intactas" $?
 igual "$(modo "$ENV_FILE")" 640; verifica "modo do arquivo preservado" $?
 igual "$(cat "$BASE/env-visto")" "$(cat "$ENV_FILE")"; verifica "o app foi recriado já com o arquivo novo" $?
 grep -q 'imagem=ghcr.io/exemplo/app@sha256:abc .*-p teste-app .*up -d --no-deps --force-recreate app$' "$BASE/recriados"; verifica "recria só o app, na mesma imagem" $?
+grep -qF -- "--project-directory $BASE " "$BASE/recriados"; verifica "na pasta do projeto, como o deploy.sh (./questionario e ./data/logs)" $?
 [ ! -e "$ENV_FILE.chave-nova" ]; verifica "o arquivo da chave nova sai" $?
 corre --iniciar --guardada; igual "$RC" 1; verifica "de novo, com rotação aberta: recusa" $?
 corre --preparar; igual "$RC" 1; verifica "preparar com rotação aberta: recusa" $?
@@ -94,6 +95,7 @@ novo_env; printf 'FIELD_ENCRYPTION_KEY=%s\n' "$K1" >> "$ENV_FILE"; corre --prepa
 novo_env; printf 'X=1' >> "$ENV_FILE"; corre --preparar; igual "$RC" 1; verifica "arquivo sem quebra de linha no fim: recusa" $?
 novo_env; corre --preparar; corre --conferir; igual "$RC" 0; verifica "conferir só lê, sai com o estado do banco" $?
 corre; igual "$RC" 2; verifica "sem argumento: uso" $?
+PROJECT_DIR='' corre --conferir; igual "$RC" 2; verifica "sem PROJECT_DIR: sai 2" $?
 
 SEGREDOS=0
 for k in "$K1" "$K2" "$CEGA"; do [[ $TUDO == *"$k"* || $(cat "$BASE/argv") == *"$k"* ]] && SEGREDOS=1; done
