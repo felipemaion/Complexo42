@@ -16,7 +16,7 @@ describe("parentPath", () => {
   });
 
   it("as páginas da conta voltam à conta", () => {
-    for (const path of ["/conta/dados", "/conta/contato", "/conta/habilidades", "/conta/senha", "/conta/termo"]) {
+    for (const path of ["/conta/dados", "/conta/contato", "/conta/visibilidade", "/conta/habilidades", "/conta/senha", "/conta/termo"]) {
       expect(parentPath(path)).toBe("/conta");
     }
   });

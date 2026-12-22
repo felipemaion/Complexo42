@@ -124,7 +124,7 @@ test.describe("páginas logadas com o Supabase local", () => {
   test("conta, dados, contato, habilidades, senha, termo e excluir conta passam no axe, sem rolagem horizontal", async ({ browser }) => {
     test.setTimeout(240_000);
     const page = await signedInManager(browser, { hasAcceptedTerm: true });
-    for (const path of ["/conta", "/conta/dados", "/conta/contato", "/conta/habilidades", "/conta/senha", "/conta/termo", "/conta/excluir"]) {
+    for (const path of ["/conta", "/conta/dados", "/conta/contato", "/conta/visibilidade", "/conta/habilidades", "/conta/senha", "/conta/termo", "/conta/excluir"]) {
       await page.goto(path);
       await expectAccessible(page, path);
     }

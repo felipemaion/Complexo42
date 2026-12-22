@@ -127,6 +127,7 @@ insert into public.profile_background (profile_id, education_level_enc) select p
 insert into public.profile_photos (profile_id, photo_enc) select person, enc from side;
 insert into public.profile_academy_years (profile_id, year_hmac, year_enc, state) select person, repeat(hex, 64), enc, 'pending' from side;
 insert into public.profile_badge_prefs (profile_id, badge_kind, position) select person, 'house', 1 from side;
+insert into public.profile_item_visibility (profile_id, item, scope) select person, 'skills', 'none' from side;
 insert into public.problem_reports (reporter_id, route, message) select person, '/inicio', 'matriz' from side;
 -- Mensagens diretas (ADR 0023): uma conversa de cada lado, com uma mensagem visível e outra apagada da própria caixa.
 insert into public.conversations (id, started_by) select row_id, person from side;
@@ -276,6 +277,7 @@ insert into declared (tbl, dentro, fora, aluno, porta_voz, lider, coordenacao, d
   -- MODELO_DADOS: a concessão é lida pela coordenação nacional e por quem a recebeu.
   ('questionnaire_data_grants', 'grantee_id = {delegada}', null, '/', '/', '/', '/', 'S/', 'S/', '/', '/', '/', '/', '/'),
   ('profile_academy_years', 'profile_id = {aluno}', 'profile_id = {fora}', 'S/', '/', '/', 'S/', 'S/', 'S/S', '/', '/', '/', 'S/', 'S/'),
+  ('profile_item_visibility', 'profile_id = {aluno}', 'profile_id = {fora}', 'S/', '/', '/', '/', '/', '/', '/', '/', '/', '/', '/'),
   ('profile_badge_prefs', 'profile_id = {aluno}', 'profile_id = {fora}', 'S/', '/', '/', '/', '/', '/', '/', '/', '/', '/', '/'),
   -- MODELO_DADOS: contato de outra pessoa só pela função auditada, nunca direto na tabela.
   ('profile_contacts', 'profile_id = {aluno}', 'profile_id = {fora}', 'S/', '/', '/', '/', '/', '/', '/', '/', '/', '/', '/'),

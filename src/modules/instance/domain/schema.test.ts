@@ -270,6 +270,10 @@ const valid = {
       medals: { title: "t", empty: "t", saveButton: "t", orderLabel: "t" },
     },
     medals: { details: "t", failed: "t" },
+    visibility: {
+      title: "t", intro: "t", items: { skills: "t", portfolio: "t" }, scopes: { none: "t", team_house: "t", members: "t" },
+      explain: { none: "t", team_house: "t", members: "t" }, note: "t", saved: "t", failed: "t", loadFailed: "t", link: "t",
+    },
   },
   academy: {
     cohorts: [{ year: 2020, name: "t" }],

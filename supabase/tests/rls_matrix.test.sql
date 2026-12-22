@@ -61,6 +61,7 @@ insert into declared values
   ('profile_background', '', 'Siu'),
   ('profile_badges', '', 's'),
   ('profile_badge_prefs', '', 'S'),
+  ('profile_item_visibility', '', 'S'),
   -- `problem_reports`: leitura por coluna, sem `about_id` (contra quem é a denúncia, ADR 0023). Coluna nova na tabela
   -- não é legível pela API até entrar no `grant select (...)`.
   ('problem_reports', '', 'siu'),

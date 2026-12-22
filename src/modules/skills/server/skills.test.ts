@@ -123,18 +123,17 @@ describe("leituras", () => {
   });
 
   it("as habilidades de uma pessoa: o que a RLS libera, por grupo e nome, inclusive as desativadas que ela mantém", async () => {
-    const { client, filters } = fake({
+    const { client, calls } = fake({
       data: [
-        { skill: { id: ID2, name: "Violão", category: "Música" } },
-        { skill: { id: ID, name: "Teatro", category: "Artes" } },
+        { id: ID2, name: "Violão", category: "Música" },
+        { id: ID, name: "Teatro", category: "Artes" },
       ],
     });
     expect(await readPersonSkills(client, ID)).toEqual([
       { id: ID, name: "Teatro", category: "Artes" },
       { id: ID2, name: "Violão", category: "Música" },
     ]);
-    expect(filters).toContainEqual(["from", "profile_skills", "skill:skills!inner(id,name,category)"]);
-    expect(filters).toContainEqual(["eq", "profile_id", ID]);
+    expect(calls).toEqual([{ fn: "profile_skills_of", args: { p_target: ID } }]);
   });
 
   it("habilidades de uma pessoa: id malformado não consulta; nada liberado é lista vazia", async () => {
@@ -142,7 +141,7 @@ describe("leituras", () => {
     expect(await readPersonSkills(none.client, ID)).toEqual([]);
     const bad = fake({ data: [] });
     await expect(readPersonSkills(bad.client, "x")).rejects.toThrow();
-    expect(bad.filters).toEqual([]);
+    expect(bad.calls).toEqual([]);
   });
 
   it("as habilidades da pessoa: só os ids, do perfil dela", async () => {
