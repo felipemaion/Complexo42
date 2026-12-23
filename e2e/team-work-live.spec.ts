@@ -438,11 +438,11 @@ test("o quadro: cada um move só o que pode, pelo teclado; resumo, filtros e con
   await expect(lead.getByRole("status")).toHaveText("Nenhuma tarefa com esses filtros.");
   await lead.getByRole("link", { name: "Limpar filtros" }).click();
   await expect(lead).toHaveURL(new RegExp(`${boardUrl}$`));
-  const emptyMission = (await (await rpcAs(ana, "create_team_mission", { p_team: teamId, p_title: "Missão vazia", p_description: null, p_owner: ana.id, p_due: "2027-03-10" })).json()) as string;
+  const emptyMission = (await (await rpcAs(ana, "create_team_mission", { p_team: teamId, p_title: "Missão vazia", p_description: null, p_owner: ana.id, p_due: day(78) })).json()) as string;
   await lead.goto(`/tarefas/equipes/${teamId}/missoes/${emptyMission}`);
   await expect(lead.getByTestId("mission-empty")).toContainText("Esta missão ainda não tem tarefas.");
   // Com 3 missões, as tarefas de cada uma vêm recolhidas na tela da equipe (revisão do #730).
-  await rpcAs(ana, "create_team_mission", { p_team: teamId, p_title: "Missão extra", p_description: null, p_owner: ana.id, p_due: "2027-03-20" });
+  await rpcAs(ana, "create_team_mission", { p_team: teamId, p_title: "Missão extra", p_description: null, p_owner: ana.id, p_due: day(88) });
   await lead.getByRole("link", { name: "Criar a primeira tarefa" }).click();
   await expect(mission(lead, "Missão vazia").getByTestId("new-task")).toHaveAttribute("open", "");
   const feira = mission(lead, "Feira do bairro");
@@ -471,7 +471,7 @@ test("dependências (ADR 0024): a líder liga e marca \"Requer aprovação\"; a 
   const teamId = (await (await rpcAs(root, "create_team", { p_parent: await unitId(PARENT_PATH), p_name: `Equipe das dependências ${Date.now()}` })).json()) as string;
   expect((await rpcAs(root, "add_team_members", { p_team: teamId, p_profiles: [ana.id, beto.id] })).ok).toBe(true);
   expect((await rpcAs(root, "set_team_lead", { p_team: teamId, p_profile: ana.id })).ok).toBe(true);
-  const missionUuid = (await (await rpcAs(ana, "create_team_mission", { p_team: teamId, p_title: "Mutirão de limpeza", p_description: null, p_owner: ana.id, p_due: "2027-03-30" })).json()) as string;
+  const missionUuid = (await (await rpcAs(ana, "create_team_mission", { p_team: teamId, p_title: "Mutirão de limpeza", p_description: null, p_owner: ana.id, p_due: day(98) })).json()) as string;
   const teamUrl = `/tarefas/equipes/${teamId}`;
   const boardUrl = `${teamUrl}/missoes/${missionUuid}`;
 
@@ -481,12 +481,12 @@ test("dependências (ADR 0024): a líder liga e marca \"Requer aprovação\"; a 
   const form = mission(lead, "Mutirão de limpeza").getByTestId("new-task");
   await form.locator("summary").click();
   await form.getByLabel("Título (3 a 120 letras)").fill("Escolher o local");
-  await form.getByLabel("Prazo").fill("2027-02-05");
+  await form.getByLabel("Prazo").fill(day(45));
   await form.getByLabel("Quem fica responsável").selectOption({ label: "Beto Exemplo" });
   await form.getByRole("checkbox", { name: "Requer aprovação da entrega" }).check();
   await form.getByRole("button", { name: "Criar tarefa" }).click();
   await expect(byTitle(lead, "team-task", "Escolher o local").getByTestId("requires-approval")).toHaveText("Requer aprovação da entrega");
-  for (const [title, due] of [["Divulgar o mutirão", "2027-02-20"], ["Comprar material", "2027-02-15"], ["Montar as mesas", "2027-03-10"]] as const) {
+  for (const [title, due] of [["Divulgar o mutirão", day(60)], ["Comprar material", day(55)], ["Montar as mesas", day(78)]] as const) {
     expect((await rpcAs(ana, "create_team_task", { p_mission: missionUuid, p_title: title, p_description: null, p_assignee: beto.id, p_due: due })).ok).toBe(true);
   }
 
@@ -501,7 +501,7 @@ test("dependências (ADR 0024): a líder liga e marca \"Requer aprovação\"; a 
   // Risco: "Montar as mesas" começa antes do prazo de "Comprar material".
   const tables = await taskId(missionUuid, "Montar as mesas");
   expect((await rpcAs(ana, "add_team_task_dependency", { p_task: tables, p_depends_on: await taskId(missionUuid, "Comprar material") })).ok).toBe(true);
-  expect((await rpcAs(ana, "set_team_task_start", { p_task: tables, p_start: "2027-02-10" })).ok).toBe(true);
+  expect((await rpcAs(ana, "set_team_task_start", { p_task: tables, p_start: day(50) })).ok).toBe(true);
   await lead.reload();
   await expect(byTitle(lead, "team-task", "Montar as mesas").getByTestId("at-risk")).toContainText("Em risco");
   await expect(byTitle(lead, "team-task", "Montar as mesas").getByTestId("at-risk")).toContainText("Comprar material ainda não terminou");
@@ -1238,7 +1238,7 @@ test("proposta de tarefa: o membro propõe, a líder aceita com responsável e p
   const teamId = (await created.json()) as string;
   expect((await rpcAs(root, "add_team_members", { p_team: teamId, p_profiles: [ana.id, beto.id, caio.id] })).ok).toBe(true);
   expect((await rpcAs(root, "set_team_lead", { p_team: teamId, p_profile: ana.id })).ok).toBe(true);
-  expect((await rpcAs(ana, "create_team_mission", { p_team: teamId, p_title: "Mapa do bairro", p_description: null, p_owner: ana.id, p_due: "2027-01-10" })).ok).toBe(true);
+  expect((await rpcAs(ana, "create_team_mission", { p_team: teamId, p_title: "Mapa do bairro", p_description: null, p_owner: ana.id, p_due: day(19) })).ok).toBe(true);
   const teamUrl = `/tarefas/equipes/${teamId}`;
 
   const shot = async (page: Page, name: string) => {
@@ -1282,7 +1282,7 @@ test("proposta de tarefa: o membro propõe, a líder aceita com responsável e p
   await shot(lead, "22-lider-decide");
   const schools = lead.getByTestId("proposal").filter({ hasText: "Mapear escolas" });
   await schools.getByLabel("Quem fica responsável").selectOption(beto.id);
-  await schools.getByLabel("Prazo", { exact: true }).fill("2027-01-05");
+  await schools.getByLabel("Prazo", { exact: true }).fill(day(14));
   await schools.getByRole("button", { name: "Aceitar" }).click();
   await expect(lead.getByText("Proposta aceita.")).toBeVisible();
   await expect(task(lead, "Mapear escolas")).toContainText("A fazer");
@@ -1312,8 +1312,8 @@ test("subitens (ADR 0025): a líder monta a lista, o responsável marca, o quadr
   const teamId = (await (await rpcAs(root, "create_team", { p_parent: await unitId(PARENT_PATH), p_name: `Equipe dos subitens ${Date.now()}` })).json()) as string;
   expect((await rpcAs(root, "add_team_members", { p_team: teamId, p_profiles: [ana.id, beto.id] })).ok).toBe(true);
   expect((await rpcAs(root, "set_team_lead", { p_team: teamId, p_profile: ana.id })).ok).toBe(true);
-  const missionUuid = (await (await rpcAs(ana, "create_team_mission", { p_team: teamId, p_title: "Campanha de doação", p_description: null, p_owner: ana.id, p_due: "2027-03-30" })).json()) as string;
-  expect((await rpcAs(ana, "create_team_task", { p_mission: missionUuid, p_title: "Divulgar nas redes", p_description: null, p_assignee: beto.id, p_due: "2027-03-01" })).ok).toBe(true);
+  const missionUuid = (await (await rpcAs(ana, "create_team_mission", { p_team: teamId, p_title: "Campanha de doação", p_description: null, p_owner: ana.id, p_due: day(98) })).json()) as string;
+  expect((await rpcAs(ana, "create_team_task", { p_mission: missionUuid, p_title: "Divulgar nas redes", p_description: null, p_assignee: beto.id, p_due: day(69) })).ok).toBe(true);
   const teamUrl = `/tarefas/equipes/${teamId}`;
 
   // A líder acrescenta três subitens em "Ajustar tarefa".
