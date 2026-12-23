@@ -13,7 +13,8 @@ também estão lá ("Capacidade do servidor").
 | `alem` | sobe de 10 a 120 páginas/s, 2 min por degrau | até 12 min | aborta com 5% de erro ou p95 > 5 s |
 | `soak` | 3 páginas/s | 2 h | p95 < 500 ms, erros < 1% |
 
-Fora por falta da funcionalidade: placar (#58) e validação de entrega com pontos (#32). O login fica de fora de
+Fora por falta da funcionalidade: placar (#58) e validação de entrega de missão (#30, #32). Os pontos de atividades e cursos
+já existem, mas ainda não têm cenário. O login fica de fora de
 propósito: as sessões são criadas antes (Turnstile e limite do Auth), e o limite de e-mails é a #73.
 
 ## Rodar no local
