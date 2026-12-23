@@ -796,6 +796,8 @@ erDiagram
         uuid subject_id
         date old_due_on
         date new_due_on
+        integer old_points "só na troca do valor"
+        integer new_points
         timestamptz created_at
     }
     activity_courses {

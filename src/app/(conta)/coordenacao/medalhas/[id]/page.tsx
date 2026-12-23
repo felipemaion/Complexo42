@@ -93,8 +93,10 @@ export default async function BadgePage({ params, searchParams }: Readonly<{ par
           </button>
         </form>
       </details>
-      {badge.automatic ? (
-        <p className="max-w-prose text-base text-ink-muted">{text.detail.automaticHint}</p>
+      {badge.rule !== "manual" ? (
+        <p className="max-w-prose text-base text-ink-muted">
+          {(lookupOwn(text.detail.automaticHints, badge.rule) ?? text.detail.automaticHints.other).replace("{points}", String(badge.threshold ?? ""))}
+        </p>
       ) : (
         <>
           <p className="max-w-prose text-base text-ink-muted">{text.detail.grantHint}</p>

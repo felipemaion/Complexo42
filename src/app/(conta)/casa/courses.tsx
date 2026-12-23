@@ -9,6 +9,7 @@ import {
   courseLinkState,
   courseWhen,
   coursesToDo,
+  readActivityBadges,
   readActivityTargets,
   splitCourses,
   type ActivityTarget,
@@ -17,6 +18,7 @@ import {
 import type { HouseClient } from "@/modules/houses";
 import { buttonClass, cardClass, noticeClass, SubmitButton, textLinkClass } from "@/modules/ui";
 import { activityPath } from "@/server/auth/routes";
+import { PointsField, Worth } from "../pontos/parts";
 import { dateBr, Field, inputClass } from "../tarefas/forms";
 import { courseAction } from "./course-actions";
 
@@ -37,6 +39,7 @@ export async function HouseCourses({ client, courses, ok, error }: Readonly<{ cl
   const targets = await readActivityTargets(client);
   // O líder cria só para a própria casa, na unidade do papel (a mesma lista que o banco confere).
   const houseTargets = (targets ?? []).filter((t) => t.house !== null);
+  const badges = houseTargets.length > 0 ? await readActivityBadges(client) : [];
   const { required, optional } = splitCourses(courses ?? []);
   const now = new Date();
 
@@ -75,7 +78,7 @@ export async function HouseCourses({ client, courses, ok, error }: Readonly<{ cl
       {houseTargets.length > 0 && (
         <details className="min-w-0 border-t border-line pt-4" data-testid="new-course">
           <summary className={`${buttonClass("primary", "md")} cursor-pointer list-none sm:w-auto`}>{text.newCourse}</summary>
-          <CourseForm targets={houseTargets} />
+          <CourseForm targets={houseTargets} badges={badges} />
         </details>
       )}
     </section>
@@ -96,6 +99,7 @@ function CourseCard({ course, now }: Readonly<{ course: Course; now: Date }>) {
         {!course.required && <span className="px-1">{text.fromHouse.replace("{house}", houseName(course.house))}</span>}
       </p>
       <h4 className="text-lg font-bold break-words">{course.title}</h4>
+      <Worth points={course.points} badge={course.badgeName} />
       {when && <p className="text-base">{text.when.replace("{date}", when.date).replace("{start}", when.start).replace("{end}", when.end)}</p>}
       {course.place && <p className="text-base break-words">{text.place.replace("{place}", course.place)}</p>}
       {course.description && <p className="text-base break-words whitespace-pre-line">{course.description}</p>}
@@ -151,7 +155,7 @@ function CourseCard({ course, now }: Readonly<{ course: Course; now: Date }>) {
 }
 
 /** Criar (com o alvo do papel) ou editar. Sem JavaScript: os campos do tipo que não foi escolhido são ignorados. */
-function CourseForm({ targets, course }: Readonly<{ targets?: ActivityTarget[]; course?: Course }>) {
+function CourseForm({ targets, course, badges = [] }: Readonly<{ targets?: ActivityTarget[]; course?: Course; badges?: readonly { id: string; name: string }[] }>) {
   const form = text.form;
   const when = course?.startsAt && course.endsAt ? courseWhen(course.startsAt, course.endsAt) : null;
   const prefix = course ? `curso-${course.id}` : "curso-novo";
@@ -238,6 +242,28 @@ function CourseForm({ targets, course }: Readonly<{ targets?: ActivityTarget[]; 
         ))}
         <p className="text-base text-ink-muted">{form.audienceHint}</p>
       </fieldset>
+      {!course || course.pointsEditable ? (
+        <PointsField id={`${prefix}-pontos`} value={course?.points ?? instance.points.courseDefault} />
+      ) : (
+        <p className="text-base text-ink-muted">{instance.points.field.fixed}</p>
+      )}
+      {badges.length > 0 && (
+        <div className="flex flex-col gap-1">
+          <Field label={instance.activities.badgeLabel}>
+            <select name="medalha" defaultValue="" aria-describedby={`${prefix}-medalha`} className={inputClass}>
+              <option value="">{instance.activities.badgeNone}</option>
+              {badges.map((badge) => (
+                <option key={badge.id} value={badge.id}>
+                  {badge.name}
+                </option>
+              ))}
+            </select>
+          </Field>
+          <p id={`${prefix}-medalha`} className="text-base text-ink-muted">
+            {instance.activities.badgeHint}
+          </p>
+        </div>
+      )}
       <SubmitButton className={`${buttonClass("primary", "lg")} sm:w-auto`} pendingLabel={instance.activities.saving}>
         {course ? form.update : form.create}
       </SubmitButton>

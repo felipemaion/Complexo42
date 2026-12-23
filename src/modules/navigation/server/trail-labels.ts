@@ -9,6 +9,7 @@ export const trailLabels: Readonly<Record<string, string>> = {
   "/mensagens": instance.messages.title,
   "/mensagens/nova": instance.messages.newTitle,
   "/medalhas": instance.publicProfile.prefs.title,
+  "/pontos": instance.points.title,
   "/participacao": instance.academy.title,
   "/conta": instance.account.title,
   "/conta/dados": instance.profile.title,

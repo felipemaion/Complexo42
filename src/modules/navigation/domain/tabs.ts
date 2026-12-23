@@ -24,6 +24,7 @@ const TAB_HREF: Readonly<Record<TabKey, string>> = {
 const SECTIONS: ReadonlyArray<readonly [string, TabKey]> = [
   ["/inicio", "home"],
   ["/medalhas", "home"],
+  ["/pontos", "home"],
   ["/participacao", "home"],
   ["/tarefas", "tasks"],
   ["/mensagens", "messages"],

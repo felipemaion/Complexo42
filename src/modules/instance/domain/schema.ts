@@ -8,6 +8,8 @@ import { z } from "zod";
 export const roleKeys = ["member", "monitor", "manager", "spokesperson", "tech_admin"] as const;
 
 const text = z.string().trim().min(1);
+const withPoints = text.refine((v) => v.includes("{points}"), "precisa de {points}");
+const withBadge = text.refine((v) => v.includes("{badge}"), "precisa de {badge}");
 const plural = z.strictObject({ one: text, many: text });
 const hexColor = z.string().regex(/^#[0-9a-fA-F]{6}$/, "cor no formato #RRGGBB");
 const httpsUrl = z.url({ protocol: /^https$/ });
@@ -995,8 +997,39 @@ export const instanceConfigSchema = z.strictObject({
     saving: text,
     unnamed: text,
     errors: z.strictObject({ invalid: text, forbidden: text, failed: text, load: text, links: text }),
-    done: z.strictObject({ publish: text, start: text, deliver: text, refuse: text, approve: text, return: text, due: text, close: text, cancel: text, links_saved: text }),
+    done: z.strictObject({ publish: text, start: text, deliver: text, refuse: text, approve: text, return: text, due: text, points: text, close: text, cancel: text, links_saved: text }),
   }),
+  // Pontos (#32, ADR 0006): valores e padrões espelham o banco (teste compara).
+  points: z
+    .strictObject({
+      options: z.array(z.int().min(0).max(1000)).min(1).refine((list) => new Set(list).size === list.length, "sem repetir"),
+      courseDefault: z.int(),
+      activityDefault: z.int(),
+      unit: z.strictObject({ one: withPoints, many: withPoints }),
+      worth: z.strictObject({ points: withPoints, badge: withBadge, both: withPoints.refine((v) => v.includes("{badge}"), "precisa de {badge}") }),
+      field: z.strictObject({ label: text, none: text, hint: text, fixed: text, change: text }),
+      homeLink: text,
+      title: text,
+      intro: text,
+      empty: text,
+      backHome: text,
+      personTitle: text,
+      personLink: text,
+      personEmpty: text,
+      partialHint: text,
+      backProfile: text,
+      reasons: z.strictObject({ error: text, fraud: text, duplicate: text }),
+      statement: z.strictObject({
+        housesTitle: text, housesHint: text, noHouse: text, electivePart: withPoints, entriesTitle: text, activity: text, course: text, elective: text,
+        adjustment: text.refine((v) => v.includes("{reason}"), "precisa de {reason}"), goneTitle: text, remaining: withPoints, older: text, newest: text, failed: text,
+      }),
+      adjust: z.strictObject({
+        open: text, pointsLabel: text.refine((v) => v.includes("{max}"), "precisa de {max}"), reasonLabel: text, hint: text, submit: text, done: text,
+        errors: z.strictObject({ invalid: text, forbidden: text, failed: text }),
+      }),
+    })
+    .refine((v) => v.options.includes(v.courseDefault), { path: ["courseDefault"], error: "o padrão precisa estar na lista" })
+    .refine((v) => v.options.includes(v.activityDefault), { path: ["activityDefault"], error: "o padrão precisa estar na lista" }),
   // Cursos da casa (#740, ADR 0026): a abertura que o líder pode escolher e os hosts aceitos por tipo. Espelham
   // `app.course_audiences()` e `app.course_link_hosts()` (teste compara); ampliar a abertura pede revisão de privacidade.
   courses: z.strictObject({
@@ -1205,7 +1238,7 @@ export const instanceConfigSchema = z.strictObject({
     empty: text,
     openLink: text,
     ofUnit: text,
-    create: z.strictObject({ title: text, unitLabel: text, nameLabel: text, descriptionLabel: text, button: text }),
+    create: z.strictObject({ title: text, unitLabel: text, nameLabel: text, descriptionLabel: text, thresholdLabel: text, thresholdHint: text, button: text }),
     image: z.strictObject({
       chooseLabel: text,
       warning: text,
@@ -1225,7 +1258,7 @@ export const instanceConfigSchema = z.strictObject({
     detail: z.strictObject({
       grantHint: text,
       findPeople: text,
-      automaticHint: text,
+      automaticHints: z.strictObject({ team_mission_completed: text, points_threshold: withPoints, elective_course: text, other: text }),
       awardsTitle: text,
       awardsEmpty: text,
       awarded: text,

@@ -11,7 +11,7 @@ import { detectPhotoType } from "@/modules/profiles";
 import { decryptField, encryptField } from "@/server/crypto";
 import { withDbDigest } from "@/server/db-error";
 import { log as appLog, type Logger } from "@/server/log";
-import { parseBadgeForm, parseReason, type AwardPref } from "../domain/badge-form";
+import { parseBadgeForm, parseReason, parseThreshold, type AwardPref } from "../domain/badge-form";
 import { badgeImageLimits, type BadgeCrop } from "../domain/badge-image";
 import { makeBadgeImage } from "./badge-image";
 
@@ -54,18 +54,22 @@ async function sealImage(client: HouseClient, badgeId: string, image: ImageUploa
 
 export async function createBadge(
   client: HouseClient,
-  input: { unitId: string; name: string; description: string },
+  input: { unitId: string; name: string; description: string; threshold?: string },
   image: ImageUpload,
   deps: ImageDeps = imageDeps,
 ): Promise<Result<{ id: string }>> {
   const form = parseBadgeForm(input);
-  if (!form.ok || !z.guid().safeParse(input.unitId).success) return invalid;
+  const limit = parseThreshold(input.threshold);
+  if (!form.ok || !limit.ok || !z.guid().safeParse(input.unitId).success) return invalid;
   // O id nasce aqui porque a cifra da imagem é presa a ele.
   const id = crypto.randomUUID();
   const sealed = await sealImage(client, id, image, deps);
   if (!sealed.ok) return sealed;
   const { name, description } = form.badge;
-  const { error } = await client.rpc("create_badge", { p_id: id, p_unit: input.unitId, p_name: name, p_description: description, p_image_enc: sealed.sealed });
+  const { error } = await client.rpc("create_badge", {
+    p_id: id, p_unit: input.unitId, p_name: name, p_description: description, p_image_enc: sealed.sealed,
+    ...(limit.threshold !== null && { p_threshold: limit.threshold }),
+  });
   return error ? { ok: false, error: errorOf(error) } : { ok: true, id };
 }
 
@@ -120,11 +124,11 @@ export async function revokeBadge(client: HouseClient, input: { awardId: string;
 
 const roleRows = z.array(z.object({ role: z.string(), unit: z.object({ id: z.string(), path: z.string(), type: z.object({ key: z.string() }) }) }));
 const unitRows = z.array(z.object({ id: z.string(), name: z.string(), path: z.string() }));
-const badgeRows = z.array(z.object({ id: z.string(), scope_unit_id: z.string(), name: z.string(), description: z.string(), rule_type: z.string() }));
+const badgeRows = z.array(z.object({ id: z.string(), scope_unit_id: z.string(), name: z.string(), description: z.string(), rule_type: z.string(), rule_params: z.object({ points: z.number() }).nullable() }));
 
 export type BadgeUnit = { id: string; name: string };
-/** `automatic`: concedida pelo sistema (#434); não se concede na mão. */
-export type ManagedBadge = { id: string; name: string; description: string; unitName: string; automatic: boolean };
+/** `rule` diferente de `manual`: concedida pelo sistema (#434, #36); não se concede na mão. `threshold`: o limite de pontos. */
+export type ManagedBadge = { id: string; name: string; description: string; unitName: string; rule: string; threshold: number | null };
 
 /**
  * Só conforto (R15): as unidades em que a pessoa é monitor ou gestor (com as de baixo, equipes incluídas) e as
@@ -153,7 +157,7 @@ export async function readManagedBadges(client: HouseClient, userId: string): Pr
   const nameById = new Map(inScope.map((unit) => [unit.id, unit.name]));
   // A RLS mostra o catálogo inteiro a todo membro: o recorte do escopo é feito aqui, sem mandar a lista de unidades na URL.
   const catalog = await readAllPages((from, to) =>
-    range(client.from("badges").select("id,scope_unit_id,name,description,rule_type").order("name", { ascending: true }).order("id", { ascending: true }), from, to),
+    range(client.from("badges").select("id,scope_unit_id,name,description,rule_type,rule_params").order("name", { ascending: true }).order("id", { ascending: true }), from, to),
   );
   const badges = catalog.error ? null : badgeRows.safeParse(catalog.data);
   if (!badges?.success) return none;
@@ -161,7 +165,7 @@ export async function readManagedBadges(client: HouseClient, userId: string): Pr
     units: inScope.map(({ id, name }) => ({ id, name })),
     badges: badges.data.flatMap((b) => {
       const unitName = nameById.get(b.scope_unit_id);
-      return unitName === undefined ? [] : [{ id: b.id, name: b.name, description: b.description, unitName, automatic: b.rule_type !== "manual" }];
+      return unitName === undefined ? [] : [{ id: b.id, name: b.name, description: b.description, unitName, rule: b.rule_type, threshold: b.rule_params?.points ?? null }];
     }),
   };
 }
@@ -254,7 +258,7 @@ export async function readGrantableBadges(client: HouseClient, userId: string, p
   const rows = held.error ? null : heldRows.safeParse(held.data);
   if (!rows?.success) return [];
   const has = new Set(rows.data.map((row) => row.badge_id));
-  return badges.filter((badge) => !badge.automatic && !has.has(badge.id));
+  return badges.filter((badge) => badge.rule === "manual" && !has.has(badge.id));
 }
 
 const medalShape = {

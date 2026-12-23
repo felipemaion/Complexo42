@@ -23,6 +23,17 @@ export function parseBadgeForm(input: { name: unknown; description: unknown }): 
   return { ok: true, badge: { name, description } };
 }
 
+export const badgeThresholdMax = 100_000;
+
+/** O limite da medalha por pontos (#36): vazio é medalha de conceder na mão; senão, inteiro de 1 a 100000, como no banco. */
+export function parseThreshold(raw: unknown): { ok: true; threshold: number | null } | { ok: false } {
+  const text = typeof raw === "string" ? raw.trim() : raw;
+  if (text === "" || text === undefined || text === null) return { ok: true, threshold: null };
+  if (typeof text !== "string" || !/^\d{1,6}$/.test(text)) return { ok: false };
+  const threshold = Number(text);
+  return threshold >= 1 && threshold <= badgeThresholdMax ? { ok: true, threshold } : { ok: false };
+}
+
 /** A justificativa de conceder ou o motivo de revogar: obrigatória, de 3 a 300 letras. */
 export function parseReason(raw: unknown): string | null {
   return line(raw, badgeLimits.reason);

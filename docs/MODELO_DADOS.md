@@ -1025,9 +1025,10 @@ Um lançamento por resposta (índice único). Nenhum texto livre.
   nunca nos próprios pontos; no máximo o que resta do lançamento; `points_adjusted` no `audit_log`).
 - **Leitura:** nada direto pela API. `person_points` (extrato em páginas) e `person_points_by_house` (soma por casa) servem a
   própria pessoa e o monitor ou gestor **nomeado** acima dela. O líder de casa vê só o creditado à casa dele, no território dele
-  (`app.leads_points`); o gestor também vê os lançamentos que pode corrigir.
+  (`app.leads_points`); o gestor também vê os lançamentos que pode corrigir. `points_access` diz à tela o que quem olha alcança
+  (`own`, `full`, `partial` ou nada).
 - **Valor:** `activities.points`, escolhido em `create_activity` ou `create_course` e fixo depois da primeira resposta
-  (`set_activity_points`). A lista e os padrões, provisórios, moram em `app.activity_point_options()` e
+  (`set_activity_points`, também pela edição do curso). A lista e os padrões, provisórios, moram em `app.activity_point_options()` e
   `app.default_activity_points()`.
 - **LGPD:** entra em "Baixar meus dados" (`points`), sem quem aprovou nem quem corrigiu.
 
@@ -1072,8 +1073,9 @@ Atividade é a tarefa da Nacional, do estado, da região ou da casa; não é a t
 `app.link_return_reasons()`; só em `doing`, limpo na nova entrega; `20261218300000`), `delivered_at`, `approved_by`,
 `approved_at`, `updated_at`. Sem linha = a fazer.
 `activity_events`: `id`, `activity_id`, `unit_id`, `event`, `actor_id` e `subject_id` (uuid soltos), `old_due_on`,
-`new_due_on`, `reason` null (só em `response_returned`, a mesma lista fechada; `20261218300000`), `created_at`. **Só
-INSERT**, sem texto livre. Eventos de curso: `course_updated` (`20261218100000`).
+`new_due_on`, `reason` null (só em `response_returned`, a mesma lista fechada; `20261218300000`), `old_points` e `new_points`
+null (só em `activity_points_changed`, a troca do valor; `20261223200000`), `created_at`. **Só INSERT**, sem texto livre.
+Eventos de curso: `course_updated` (`20261218100000`).
 `activity_courses` (cursos da casa, ADR 0026, `20261218100000`): 1:1 com a atividade de casa coletiva, `activity_id` (PK,
 apagada com a atividade), `format` (`video`, `online`, `in_person`), `audience` (`house`, `unit`, `state`, `national`;
 hoje só `house` e `unit` se escolhem), `url` null (só `https://`, até 300, host da lista do tipo), `place` null (3 a 120,

@@ -11,6 +11,7 @@ describe("parentPath", () => {
     expect(parentPath("/conta")).toBe("/inicio");
     expect(parentPath("/coordenacao")).toBe("/inicio");
     expect(parentPath("/medalhas")).toBe("/inicio");
+    expect(parentPath("/pontos")).toBe("/inicio");
     expect(parentPath("/participacao")).toBe("/inicio");
   });
 
