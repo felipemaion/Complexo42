@@ -30,6 +30,7 @@ describe("tetos dos cartões", () => {
 
   it("fila sem limite na lista não tem teto", () => {
     expect(sqlLimit("team_swaps_to_decide")).toBeNaN();
-    for (const queue of ["waitlist", "deliveries", "swaps"] as const) expect(capOf(queue), queue).toBeNull();
+    expect(sqlLimit("relocation_requests_to_decide")).toBeNaN();
+    for (const queue of ["waitlist", "deliveries", "swaps", "relocations"] as const) expect(capOf(queue), queue).toBeNull();
   });
 });

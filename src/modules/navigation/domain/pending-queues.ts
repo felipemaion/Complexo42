@@ -3,7 +3,7 @@
 import { openSuggestionsLimit } from "@/modules/skills/domain/limits";
 import type { CoordinationCommand } from "./coordination-screens";
 
-export const pendingQueueKeys = ["waitlist", "reports", "deliveries", "academy", "swaps", "skills"] as const;
+export const pendingQueueKeys = ["waitlist", "reports", "deliveries", "academy", "swaps", "relocations", "skills"] as const;
 export type PendingQueue = (typeof pendingQueueKeys)[number];
 /** `cap`: a fila lista no máximo isso, e há mais do que isso esperando; null quando mostra tudo. */
 export type PendingCard = { queue: PendingQueue; total: number; cap: number | null; href: string };
@@ -15,6 +15,8 @@ const QUEUES: Readonly<Record<PendingQueue, { command: CoordinationCommand; href
   deliveries: { command: "missions", href: "/coordenacao/missoes?aprovar=1" },
   academy: { command: "academy", href: "/coordenacao/participacao", cap: 300 },
   swaps: { command: "teams", href: "/coordenacao/equipes" },
+  // Sem comando próprio no menu: aparece onde o gestor cuida das equipes.
+  relocations: { command: "teams", href: "/coordenacao/remanejamentos" },
   skills: { command: "skillsQueue", href: "/coordenacao/habilidades", cap: openSuggestionsLimit },
 };
 

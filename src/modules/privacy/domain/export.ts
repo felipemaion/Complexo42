@@ -29,7 +29,7 @@ const activityWords: Readonly<Record<string, string>> = {
 const activityWord = (code: string): string => lookupOwn(activityWords, code) ?? code;
 
 /** Versão do formato do arquivo. Mudou um campo? Suba a versão. */
-export const exportFormatVersion = 24;
+export const exportFormatVersion = 25;
 
 const timestamp = z.string().min(1);
 
@@ -45,6 +45,15 @@ const swapSituations: Readonly<Record<string, string>> = {
   cancelled: "cancelado",
   expired: "expirado",
   closed: "encerrado",
+};
+
+/** O motivo do pedido de remanejamento (#753), em português no arquivo. */
+const relocationReasons: Readonly<Record<string, string>> = {
+  house_balance: "equilibrar as casas",
+  team_size: "completar equipe",
+  proximity: "proximidade",
+  person_asked: "a pessoa pediu",
+  other: "outro",
 };
 
 /** O que `public.export_own_data()` devolve. */
@@ -328,6 +337,10 @@ export const ownDataRowsSchema = z.object({
       }),
     )
     .default([]),
+  /** Pedidos de remanejamento já encerrados (#753): sem quem pediu nem quem decidiu; o pendente não vem. */
+  relocation_requests: z
+    .array(z.object({ from_unit: z.string(), to_unit: z.string(), reason: z.string(), reason_note: z.string().nullable(), status: z.string(), created_at: timestamp, closed_at: timestamp.nullable() }))
+    .default([]),
   /** Quem acessou o contato (#119, ADR 0010). O id serve só para decifrar o nome. */
   contact_views: z.array(
     z.object({
@@ -559,6 +572,7 @@ export type OwnDataExport = {
     motivoDaCorrecao: (typeof adjustmentReasons)[keyof typeof adjustmentReasons] | null;
     em: string;
   }[];
+  pedidosDeRemanejamento: { de: string; para: string; motivo: string; situacao: string; pedidoEm: string; encerradoEm: string | null }[];
   /**
    * Quem acessou o contato (#119, ADR 0010): o nome de quem viu (nulo se a conta foi excluída
    * ou o nome não decifra), qual contato e quando. Nunca o id de quem viu.
@@ -914,6 +928,14 @@ export async function buildOwnDataExport(input: BuildExportInput): Promise<OwnDa
       titulo: p.title,
       motivoDaCorrecao: p.adjustment_reason === null ? null : adjustmentReasons[p.adjustment_reason],
       em: p.created_at,
+    })),
+    pedidosDeRemanejamento: rows.relocation_requests.map((r) => ({
+      de: r.from_unit,
+      para: r.to_unit,
+      motivo: r.reason_note ?? lookupOwn(relocationReasons, r.reason) ?? r.reason,
+      situacao: lookupOwn(swapSituations, r.status) ?? r.status,
+      pedidoEm: r.created_at,
+      encerradoEm: r.closed_at,
     })),
     quemViuSeuContato: await Promise.all(
       rows.contact_views.map(async (v) => ({

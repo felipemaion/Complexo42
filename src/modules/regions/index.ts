@@ -67,3 +67,31 @@ export {
   type RelocationRole,
 } from "./domain/relocation";
 export { readMyRelocation, readRelocatable, readRelocationOptions, readRelocationPreview, relocatePerson, type RelocationOptions, type RelocationPreview } from "./server/relocation";
+export {
+  RELOCATION_REQUESTS_PATH,
+  RELOCATION_REQUEST_FIELDS,
+  parseRelocationRequestForm,
+  parseRequestId,
+  relocationNoteLength,
+  relocationReasons,
+  relocationRequestDone,
+  relocationRequestErrorHref,
+  relocationRequestErrors,
+  relocationRequestPath,
+  relocationRequestsHref,
+  type RelocationReason,
+  type RelocationRequestDone,
+  type RelocationRequestError,
+  type RelocationRequestStatus,
+} from "./domain/relocation-request";
+export {
+  cancelRelocationRequest,
+  decideRelocationRequest,
+  readMyRelocationRequests,
+  readRelocationRequestOptions,
+  readRelocationsToDecide,
+  readRequestable,
+  requestRelocation,
+  type MyRelocationRequest,
+  type RelocationToDecide,
+} from "./server/relocation-request";
