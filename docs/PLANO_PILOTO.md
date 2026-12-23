@@ -62,13 +62,13 @@ antes dos alunos.
 
 | Quando | Quem | O que fazer |
 |---|---|---|
-| Dia 0 | Gestor nacional | Montar o modelo de missão da doação de sangue (`/tarefas/modelos`) e liberá-lo para "Coordenações de equipe": o do ambiente local não vai ao servidor |
+| Dia 0 | Gestor nacional | Montar o modelo de missão da doação de sangue (`/tarefas/modelos`), já com prazos que cabem no piloto (até o dia +9), e liberá-lo para "Coordenações de equipe". O do ambiente local não vai ao servidor |
 | Dia 0 | Líderes e coordenadores de equipe | Entrar, **aceitar a casa** (Esparta ou Atenas) e preencher o perfil, nessa ordem |
 | Dia 0 | Gestor estadual ou regional | Nomear os líderes de casa e conferir se aparecem na lista de nomeados; criar as equipes e nomear quem coordena |
 | Dias 1–2 | Alunos | Entrar, aceitar o termo e escolher a casa (com o questionário, se liberado); ver o brasão e o totem |
 | Dias 1–2 | Alunos | Depois da casa, preencher o perfil e as habilidades |
 | Dia 3 | Gestor estadual ou regional | Incluir os alunos na equipe e nomear o porta-voz (alguém de Atenas) |
-| Dias 3–4 | Coordenador de equipe | Criar uma missão a partir do modelo do dia 0, **encurtando os prazos** (vão até o dia +28), com uma dependência |
+| Dias 3–4 | Coordenador de equipe | Criar uma missão a partir do modelo do dia 0, com uma dependência, e **conferir os prazos**: o que passaria do fim da missão cai todo no último dia |
 | Dias 4–10 | Alunos | Pegar tarefas, marcar subitens, entregar; propor uma tarefa; olhar o cronograma no celular |
 | Dias 4–10 | Coordenador de equipe | Aprovar entregas, aceitar ou recusar propostas |
 | Semana 1 | Líder de casa | Publicar uma atividade e um curso obrigatório da casa |

@@ -113,7 +113,7 @@ test("antes do dia 0: a lista de autorizados, a gestão estadual e a região com
 
   await nacional.page.goto("/coordenacao/autorizados");
   await nacional.page.locator("#allowlist-file").setInputFiles({ name: "piloto.csv", mimeType: "text/csv", buffer: Buffer.from(["email", ...people.map((p) => p.email)].join("\n")) });
-  await nacional.page.getByRole("main").locator("form").filter({ has: nacional.page.locator("#allowlist-file") }).getByRole("button").click();
+  await nacional.page.getByRole("main").locator("form").filter({ has: nacional.page.locator("#allowlist-file") }).locator("button[type=submit]").click();
   await expect(nacional.page.getByTestId("allowlist-received")).toContainText(String(people.length));
 
   // A gestão estadual entra, aceita a casa e só então recebe o papel.
@@ -194,9 +194,9 @@ test("dia 0: quem lidera aceita a casa; a gestão nomeia a líder de casa, cria 
   await leaders.locator('select[name="casa"]').selectOption("atenas");
   await leaders.getByRole("button", { name: "Nomear líder de casa" }).click();
   await expect(page.getByTestId("house-leader-done")).toBeVisible();
-  // A resposta da tela é a mesma quando a nomeação não vale: confere na lista.
+  // Confere também na lista de nomeados, como pede o plano.
   await page.goto("/coordenacao/papeis");
-  await expect(page.getByTestId("house-leader-row").filter({ hasText: lia.name })).toContainText("Atenas");
+  await expect(page.getByTestId("house-leader-row").filter({ hasText: lia.name }).filter({ hasText: regionName })).toContainText("Atenas");
 
   await page.goto("/coordenacao/equipes");
   await page.getByTestId("new-team").locator("summary").click();
@@ -245,7 +245,7 @@ test("dias 3 a 10: missão pelo modelo com prazos curtos, entrega, aprovação, 
     expect((await field.inputValue()) <= isoDay(9)).toBe(true);
   }
   await lead.getByRole("button", { name: "Criar missão" }).click();
-  await expect(lead.getByRole("status")).toContainText("Missão criada a partir do modelo.");
+  await expect(lead.getByText("Missão criada a partir do modelo.", { exact: false })).toBeVisible();
   const board = lead.url().split("?")[0]!;
 
   // No celular, o cronograma vira agenda por semana.
