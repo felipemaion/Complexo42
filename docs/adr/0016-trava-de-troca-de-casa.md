@@ -66,7 +66,7 @@ sozinho se a pessoa for movida por outro caminho. Tudo vai para o `audit_log` (`
 pede e acompanha em `/tarefas/troca-de-equipe` (o Início avisa com a janela aberta); a gestão decide na
 tela de equipes.
 
-O cadastro (#701, `20261222500000`) está aberto com um ciclo em andamento, mesmo sem datas, ou de 1 mês antes até o
+O cadastro (#701, `20261223260000`) está aberto com um ciclo em andamento, mesmo sem datas, ou de 1 mês antes até o
 início previsto do próximo (passou o início e o ciclo não foi iniciado: fecha). A abertura pela nacional libera quem
 espera na hora; a abertura pelo calendário, na próxima visita de alguém que espera, que libera todos (não há agendador
 no banco). Decisões técnicas da implementação:
