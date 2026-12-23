@@ -29,7 +29,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 
 truncate public.badge_images, public.profile_badges, public.badges, public.news_reads, public.news, public.questionnaire_data_grants, public.role_assignments, public.unit_members, public.contact_requests, public.team_swap_requests, public.house_members,
-  public.mission_template_items, public.mission_template_dependencies, public.mission_template_tasks, public.mission_template_spheres, public.mission_templates, public.team_task_items, public.team_task_dependencies, public.team_tasks, public.team_missions, public.unit_coverage, public.profile_region_overrides, public.activity_link_checks, public.activity_response_links, public.activity_courses, public.activity_responses, public.activities, public.units;
+  public.mission_template_items, public.mission_template_dependencies, public.mission_template_tasks, public.mission_template_spheres, public.mission_templates, public.team_task_items, public.team_task_dependencies, public.team_tasks, public.team_missions, public.unit_coverage, public.profile_region_overrides, public.relocation_requests, public.activity_link_checks, public.activity_response_links, public.activity_courses, public.activity_responses, public.activities, public.units;
 
 create function pg_temp.add_unit(p_type text, p_parent text, p_slug text, p_state char(2) default null) returns void language sql as $$
   insert into public.units (type_id, parent_id, slug, name, state_code, path)
@@ -196,6 +196,9 @@ select id, assignee_id, 'youtube', 'v1.AAAAAAAAAAAAAAAA.' || rpad('link', 22, 'x
 insert into public.points_ledger (profile_id, unit_id, points, reason) select person, unit, 5, 'activity' from side;
 -- Remanejamento (#743, ADR 0028): uma exceção por pessoa, só para a matriz conferir que ninguém a lê nem grava direto.
 insert into public.profile_region_overrides (profile_id, unit_id) select person, unit from side;
+-- Pedido de remanejamento (#753): um por pessoa, só para a matriz conferir que ninguém o lê nem grava direto.
+insert into public.relocation_requests (profile_id, from_unit_id, to_unit_id, reason)
+select s.person, s.unit, u.id, 'house_balance' from side as s join public.units as u on u.slug = 'reg_a';
 insert into public.member_map_counts (counted_on, unit_id, area_kind, area_code, people) select current_date, unit, 'municipality', 3550308, 5 from side;
 insert into public.unit_coverage (unit_id, municipality_code)
 select id, case slug when 'reg_a' then 3550308 else 3106200 end from public.units where slug in ('reg_a', 'reg_m');
@@ -228,6 +231,8 @@ insert into declared (tbl, dentro, fora, aluno, porta_voz, lider, coordenacao, d
   ('points_ledger', 'profile_id = {aluno}', 'profile_id = {fora}', '/', '/', '/', '/', '/', '/', '/', '/', '/', '/', '/'),
   -- Remanejamento (#743, ADR 0028): a exceção só sai e entra pelas funções; ninguém lê nem grava direto.
   ('profile_region_overrides', 'profile_id = {aluno}', 'profile_id = {fora}', '/', '/', '/', '/', '/', '/', '/', '/', '/', '/', '/'),
+  -- Pedido de remanejamento (#753, ADR 0028 §7): só pelas funções; nem a própria pessoa lê.
+  ('relocation_requests', 'profile_id = {aluno}', 'profile_id = {fora}', '/', '/', '/', '/', '/', '/', '/', '/', '/', '/', '/'),
   -- Mapa dos membros (#24): contagem só pela RPC `member_map`, que devolve faixas; ninguém lê a tabela.
   ('member_map_counts', 'unit_id = {team_a}', 'unit_id = {team_m}', '/', '/', '/', '/', '/', '/', '/', '/', '/', '/', '/'),
   ('access_waitlist_hmac', 'profile_id = {aluno}', 'profile_id = {fora}', '/', '/', '/', '/', '/', '/', '/', '/', '/', '/', '/'),

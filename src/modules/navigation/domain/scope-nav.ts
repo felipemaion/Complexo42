@@ -43,6 +43,7 @@ export const COMMAND_SECTIONS = [
   "participacao",
   "pessoas",
   "regioes",
+  "remanejamentos",
 ] as const;
 const COMMANDS: ReadonlySet<string> = new Set(COMMAND_SECTIONS);
 

@@ -23,6 +23,7 @@ insert into declared values
   ('activity_link_checks', '', ''),
   ('activity_response_links', '', ''),
   ('profile_region_overrides', '', ''),
+  ('relocation_requests', '', ''),
   ('activity_events', '', 'S'),
   ('activity_responses', '', 'S'),
   ('access_allowlist', '', ''),

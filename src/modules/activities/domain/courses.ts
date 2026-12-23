@@ -126,7 +126,7 @@ export function splitCourses(courses: readonly Course[]): { required: Course[]; 
 }
 
 /** O curso aberto de outra casa como convite em Novidades (#746): sem o link, que só sai em Minha casa (ADR 0026 §5). */
-export type CourseInvite = Pick<Course, "id" | "title" | "house" | "format" | "dueOn" | "place" | "startsAt" | "endsAt">;
+export type CourseInvite = Pick<Course, "id" | "title" | "house" | "format" | "dueOn" | "place" | "startsAt" | "endsAt" | "points" | "badgeName">;
 
 /** Os optativos que a pessoa ainda pode fazer e não respondeu, do que acontece antes ao que acontece depois. */
 export function openCourseInvites(courses: readonly Course[], now: Date): CourseInvite[] {
@@ -136,7 +136,7 @@ export function openCourseInvites(courses: readonly Course[], now: Date): Course
   return courses
     .filter((c) => !c.required && !c.canEdit && c.status === "open" && c.response === null)
     .filter((c) => (c.endsAt ? now.getTime() < Date.parse(c.endsAt) : c.dueOn >= today))
-    .map(({ id, title, house, format, dueOn, place, startsAt, endsAt }) => ({ id, title, house, format, dueOn, place, startsAt, endsAt }))
+    .map(({ id, title, house, format, dueOn, place, startsAt, endsAt, points, badgeName }) => ({ id, title, house, format, dueOn, place, startsAt, endsAt, points, badgeName }))
     .toSorted((a, b) => order(a).localeCompare(order(b)));
 }
 

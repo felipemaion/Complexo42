@@ -220,6 +220,7 @@ test("o líder cria cursos; a casa vê como obrigatório, a outra casa como opta
   await expect(invite).toContainText(videoTitle);
   await expect(invite).toContainText("Da casa Atenas");
   await expect(invite).not.toContainText(onlineTitle);
+  await expect(invite.getByTestId("worth")).toHaveText("Vale 10 pontos");
   await shot(visitor, "746-novidades");
   const newTitle = `${videoTitle} (nova turma)`;
   const edited = courses.getByTestId("course-card").filter({ hasText: videoTitle });

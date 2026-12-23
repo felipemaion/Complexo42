@@ -5,6 +5,7 @@ import { instance } from "@config/instance";
 import { academyYears, cohortLabel } from "@/modules/academy";
 import { COORDINATION_PATH, readCoordinationMenu } from "@/modules/access";
 import { sessionHouseClient } from "@/modules/houses";
+import { RELOCATION_REQUESTS_PATH } from "@/modules/regions";
 import { parseSearchParams, searchQueryString } from "@/modules/skills";
 import { SCOPE_PARAM, ScopeAllLink, scopeForPath, scopeParam } from "@/modules/navigation";
 import { readCoordinationScopes } from "@/modules/navigation/server";
@@ -37,7 +38,12 @@ export default async function PeopleSearchPage({ searchParams }: Readonly<{ sear
       <h1 className="text-3xl font-bold sm:text-4xl">{text.title}</h1>
       {scope && <ScopeAllLink href="/coordenacao/pessoas" />}
       <p className="max-w-prose text-lg text-ink-muted">{access.byName ? text.intro : text.introHouse}</p>
-      <PeopleSearch key={`${scope?.param ?? ""}|${current}`} initial={await loadSearch({ client, scope, userId: user.id, access, filters, ...(after && { after }), current })} text={text} teamsText={instance.teams} historyLabel={instance.personHistory.linkLabel} relocateLabel={instance.relocation.linkLabel} cohorts={academyYears().map((year) => ({ year, label: cohortLabel(year) }))} />
+      <PeopleSearch key={`${scope?.param ?? ""}|${current}`} initial={await loadSearch({ client, scope, userId: user.id, access, filters, ...(after && { after }), current })} text={text} teamsText={instance.teams} historyLabel={instance.personHistory.linkLabel} relocateLabel={instance.relocation.linkLabel} requestLabel={instance.relocationRequest.linkLabel} cohorts={academyYears().map((year) => ({ year, label: cohortLabel(year) }))} />
+      {access.byName && (
+        <Link href={RELOCATION_REQUESTS_PATH} className={`${textLinkClass()} self-center`}>
+          {instance.relocationRequest.listLink}
+        </Link>
+      )}
       <Link href={COORDINATION_PATH} className={`${textLinkClass()} self-center`}>
         {text.backLink}
       </Link>
