@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { courseCanMark, courseLinkOk, coursesToDo, courseLinkState, courseWhen, parseCourseForm, splitCourses, type Course } from "./courses";
+import { courseCanMark, courseLinkOk, coursesToDo, courseLinkState, courseWhen, openCourseInvites, parseCourseForm, splitCourses, type Course } from "./courses";
 
 const hosts = { video: ["youtube.com", "www.youtube.com", "m.youtube.com", "youtu.be"], online: ["meet.google.com"] } as const;
 const options = { audiences: ["house", "unit"] as const, hosts };
@@ -90,6 +90,46 @@ describe("splitCourses", () => {
     const own = course({ id: "a" });
     const other = course({ id: "b", required: false, house: "casa-b" });
     expect(splitCourses([other, own])).toEqual({ required: [own], optional: [other] });
+  });
+});
+
+describe("openCourseInvites: o que vai para Novidades (#746)", () => {
+  const now = new Date("2027-01-10T20:00:00-03:00");
+  const open = (over: Partial<Course> = {}) => course({ required: false, house: "casa-b", audience: "unit", ...over });
+
+  it("leva o curso aberto de outra casa, sem o link", () => {
+    const place = "Auditório da sede";
+    const times = { startsAt: "2027-01-20T22:00:00+00:00", endsAt: "2027-01-21T00:00:00+00:00" };
+    expect(openCourseInvites([open({ format: "in_person", url: null, place, ...times })], now)).toEqual([
+      { id: COURSE, title: "Gestão de crise", house: "casa-b", format: "in_person", dueOn: "2027-01-20", place, ...times },
+    ]);
+    expect(openCourseInvites([open({ format: "online", url: "https://meet.google.com/abc", ...times })], now)[0]).not.toHaveProperty("url");
+  });
+
+  it.each<[string, Partial<Course>]>([
+    ["da própria casa", { required: true }],
+    ["de quem edita", { canEdit: true }],
+    ["já começado ou feito", { response: "delivered" }],
+    ["encerrado", { status: "closed" }],
+    ["cancelado", { status: "cancelled" }],
+    ["em vídeo com o prazo vencido", { dueOn: "2027-01-09" }],
+    ["que já terminou", { format: "online", startsAt: "2027-01-10T20:00:00+00:00", endsAt: "2027-01-10T22:00:00+00:00" }],
+  ])("não leva o curso %s", (_, over) => expect(openCourseInvites([open(over)], now)).toEqual([]));
+
+  it("o prazo vale até o fim do dia em Brasília", () =>
+    expect(openCourseInvites([open({ dueOn: "2027-01-10" })], new Date("2027-01-10T23:30:00-03:00"))).toHaveLength(1));
+
+  it("o que acontece antes vem primeiro; no vídeo vale o prazo", () => {
+    const later = open({ id: "b", dueOn: "2027-01-15" });
+    const soon = open({ id: "a", dueOn: "2027-01-30", format: "online", startsAt: "2027-01-12T22:00:00+00:00", endsAt: "2027-01-12T23:00:00+00:00" });
+    expect(openCourseInvites([later, soon], now).map((c) => c.id)).toEqual(["a", "b"]);
+  });
+
+  it("no mesmo dia, desempata pelo horário; o vídeo, sem horário, fica por último", () => {
+    const at = (id: string, startsAt: string) => open({ id, format: "online", startsAt, endsAt: "2027-01-13T01:00:00+00:00" });
+    const video = open({ id: "video", dueOn: "2027-01-12" });
+    const list = [video, at("noite", "2027-01-12T22:00:00+00:00"), at("manha", "2027-01-12T12:00:00+00:00")];
+    expect(openCourseInvites(list, now).map((c) => c.id)).toEqual(["manha", "noite", "video"]);
   });
 });
 

@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { instance } from "@config/instance";
-import { isNationalPending, readMyActivities } from "@/modules/activities";
+import { isNationalPending, openCourseInvites, readHouseCourses, readMyActivities } from "@/modules/activities";
 import { readMyRelocation } from "@/modules/regions";
 import { buildNewsFeed, coordinationViewDeps, OwnHouse, readNewsParts, readOwnHouseCard, sessionHouseClient } from "@/modules/houses";
 import { readMyTasks, readMyTeams, teamDigest } from "@/modules/team-work";
@@ -36,8 +36,8 @@ export default async function SignedInHome({ searchParams }: Props) {
   const deps = coordinationViewDeps();
   const houseClient = await sessionHouseClient();
   // A área única de novidades (#307, ADR 0022): a atividade da Nacional por entregar (#527), a troca de equipe (#607:
-  // a janela aberta ou o pedido aguardando), a troca de casa e as publicadas não lidas. Tudo lido em paralelo.
-  const [newsParts, myTasks, myTeams, myActivities, mySwap, relocation] = houseClient
+  // a janela aberta ou o pedido aguardando), a troca de casa, os cursos abertos de outras casas (#746) e as publicadas não lidas. Tudo lido em paralelo.
+  const [newsParts, myTasks, myTeams, myActivities, mySwap, relocation, courses] = houseClient
     ? await Promise.all([
         readNewsParts(houseClient),
         readMyTasks(houseClient, user.id, { openOnly: true }),
@@ -45,13 +45,14 @@ export default async function SignedInHome({ searchParams }: Props) {
         readMyActivities(houseClient),
         readMyTeamSwap(houseClient),
         readMyRelocation(houseClient),
+        readHouseCourses(houseClient),
       ])
-    : [{ items: [], windowOpen: false }, null, null, null, null, null];
+    : [{ items: [], windowOpen: false }, null, null, null, null, null, null];
   const swap = mySwap?.ok ? mySwap.swap : null;
   const swapNote = swap?.request?.status === "pending" ? "pending" : swap?.windowOpen && swap.team ? "open" : null;
   const unreadMessages = instance.messages.enabled ? await readUnreadCount() : 0;
   const toApprove = await readApprovalCount();
-  const newsFeed = buildNewsFeed({ ...newsParts, unreadMessages, relocation, national: myActivities && myActivities.filter(isNationalPending), teamSwap: swapNote });
+  const newsFeed = buildNewsFeed({ ...newsParts, unreadMessages, relocation, courses: openCourseInvites(courses ?? [], new Date()), national: myActivities && myActivities.filter(isNationalPending), teamSwap: swapNote });
   // Sem a leitura das tarefas ou das equipes, o bloco avisa a falha em vez de dizer que não há equipe.
   const teams = myTasks && myTeams ? teamDigest(myTeams, myTasks) : null;
   const houseCard = houseClient && await readOwnHouseCard(houseClient, user.id, { crypto: deps.crypto, questionnaire: deps.questionnaire, houseIds: instance.houses.map((house) => house.id) });
