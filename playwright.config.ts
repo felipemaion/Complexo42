@@ -35,6 +35,7 @@ const WINDOW_SPECS = [
   "**/coordination-live.spec.ts",
   "**/fluxo-completo.spec.ts",
   "**/house-live.spec.ts",
+  "**/piloto-live.spec.ts",
   "**/questionnaire-coordination-live.spec.ts",
   "**/registration-live.spec.ts",
   "**/team-swap-live.spec.ts",
