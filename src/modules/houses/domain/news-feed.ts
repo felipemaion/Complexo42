@@ -9,7 +9,7 @@ export type NationalPending = { id: string; title: string; dueOn: string };
 /** O curso aberto de outra casa (#746), só o que o aviso mostra: nunca o link da aula. */
 export type CourseNews = {
   id: string; title: string; house: string | null; format: "video" | "online" | "in_person"; dueOn: string;
-  place: string | null; startsAt: string | null; endsAt: string | null;
+  place: string | null; startsAt: string | null; endsAt: string | null; points: number; badgeName: string | null;
 };
 export type TeamSwapNotice = "open" | "pending";
 export type NewsEntry =

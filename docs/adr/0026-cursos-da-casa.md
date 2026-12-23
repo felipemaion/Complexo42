@@ -175,7 +175,8 @@ Decisão do gestor (#740): quem cumpre um curso **optativo** de outra casa ganha
 
 - O curso aberto aparece na área de novidades da tela inicial (ADR 0022) de quem ele alcança e não é da casa de origem.
   É um item **derivado** de `house_courses`, sem linha em `news`: editar o curso muda o aviso, e cancelar ou encerrar o tira.
-- Mostra título, casa, tipo, data (ou o prazo, no vídeo) e local, e leva ao curso em "Minha casa". **Nunca mostra o link**.
+- Mostra título, casa, tipo, data (ou o prazo, no vídeo), local e quanto vale (pontos e medalha), e leva ao curso em
+  "Minha casa". **Nunca mostra o link**.
 - Some quando a pessoa responde, quando o encontro ou a aula termina ou, no vídeo, quando o prazo passa. Não tem "Marcar
   como lida", como os outros derivados.
 - Até 3 cursos, os que acontecem antes primeiro; o resto fica em "Ver mais cursos".
