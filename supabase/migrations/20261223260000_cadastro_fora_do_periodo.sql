@@ -14,7 +14,7 @@
 --    `cycle_admin_state()`.
 --
 -- Para desfazer: recriar `registration_open` e `cycle_admin_state` de 20261212150000, `resolve_access` de 20261127210000,
--- `import_allowlist` de 20261128320000, `list_waitlist` de 20261216100000, `coordination_pending` de 20261215100000 e
+-- `import_allowlist` de 20261128320000, `list_waitlist` de 20261216100000, `coordination_pending` de 20261223250000 e
 -- `can_read_audit` de 20261216600000; dropar os dois gatilhos e as funções novas. O evento de auditoria pode ficar.
 
 -- ---------------------------------------------------------------------------------------
@@ -107,6 +107,9 @@ alter table public.audit_log add constraint audit_log_event_check check (event i
   'house_ended', 'badge_not_granted',
   -- #742: leitura dos links das redes de uma resposta (ADR 0027 §4).
   'activity_links_viewed', 'member_relocated',
+  -- #753: o pedido de remanejamento.
+  'relocation_requested', 'relocation_request_approved', 'relocation_request_refused', 'relocation_request_cancelled',
+  'relocation_request_expired', 'relocation_request_closed',
   -- #701: quem esperava só o cadastro abrir entrou (só a quantidade).
   'registration_released'
 ));
@@ -481,7 +484,7 @@ begin
 end;
 $$;
 
--- Como em 20261215100000_pendencias_da_coordenacao.sql, com o mesmo recorte da fila.
+-- Como em 20261223250000_pedido_de_remanejamento.sql, com o mesmo recorte da fila.
 create or replace function public.coordination_pending()
 returns table (queue text, total integer)
 language plpgsql
@@ -546,6 +549,11 @@ begin
     select 'skills', count(*)
     from public.skill_suggestions as g
     where is_root and g.status = 'open'
+    union all
+    select 'relocations', count(*)
+    from public.relocation_requests as r
+    where cardinality(manager_paths) > 0 and r.status = 'pending' and r.profile_id <> caller
+      and app.can_decide_relocation(r.from_unit_id, r.to_unit_id) and app.relocation_request_is_live(r)
   ) as q
   where q.total > 0;
 end;
