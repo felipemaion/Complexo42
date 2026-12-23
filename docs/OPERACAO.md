@@ -534,9 +534,10 @@ O resto é configuração fora do repositório. Os passos 1 e 2 foram aplicados 
    `/verify` ou o `/authorize` e o `/callback`). 10 em 10 s deixa folga para
    quem divide IP (rede de faculdade, operadora com CGNAT) e barra a rajada
    que esgota a cota de e-mail (o Turnstile e o limite do GoTrue seguem atrás).
-3. **Bot Fight Mode.** *Security → Bots* → ligar. O vigia externo (a cada 15 min, #85)
-   faz `GET /api/healthz`: se começar a receber desafio, o alerta chega em até 15 min;
-   aí desligar e anotar aqui.
+3. **Bot Fight Mode.** *Security → Bots* → ligar. O vigia externo (#85)
+   faz `GET /api/healthz` e pode começar a receber desafio. O agendamento dele atrasa horas, então
+   conferir na hora: `gh workflow run vigia-externo.yml` e ver se a execução passa. Se falhar,
+   desligar e anotar aqui.
 4. **Cache do navegador.** *Caching → Cache Rules*, para os dois hostnames:
    *Browser Cache TTL* = **Respect origin**. Sem isso, a zona sobrepõe 4 h ao
    `Cache-Control` do app e um deploy parece não ter mudado nada.
@@ -1170,15 +1171,20 @@ Postgres descartável e apaga o que baixou no fim.
 
 Dois olhos, porque o servidor não consegue avisar que caiu:
 
-- **De fora**, o workflow `.github/workflows/vigia-externo.yml` (#367) roda **a cada 15 min** e confere o
+- **De fora**, o workflow `.github/workflows/vigia-externo.yml` (#367) confere o
   `/api/healthz` e o certificado de cada ambiente, sem conta nem serviço externo. Pega também o vigia do servidor ter
   parado. Se algo estiver errado, o job falha. Como o e-mail de workflow agendado só vai a quem mexeu por último no `cron`,
-  o alerta é uma **issue** (`scripts/vigia-alerta.sh`, #85): na **2ª falha seguida** (~30 min) abre a issue com a label
+  o alerta é uma **issue** (`scripts/vigia-alerta.sh`, #85): na **2ª falha seguida** abre a issue com a label
   `alerta-vigia`, ou reabre a última, atribuída a quem o `.github/CODEOWNERS` põe na linha `*`, e o GitHub notifica.
   Enquanto a queda dura, fica quieta; quando o vigia volta a passar, comenta e fecha sozinha. O corpo leva só
   "ambiente N" e o código HTTP, nunca o host (o repositório é público). A contagem lê a última execução concluída
   da `main` (uma por vez, sem cancelar a em andamento): **uma execução cancelada ou pulada zera a contagem**, então
-  a falha seguinte volta a ser a 1ª. Sem conseguir ler a execução anterior, alerta já. O horário é de melhor esforço (sob carga o Actions atrasa ou pula execuções).
+  a falha seguinte volta a ser a 1ª. Sem conseguir ler a execução anterior, alerta já.
+  **É de melhor esforço, com atraso de horas.** O `cron` pede uma execução a cada 15 min, mas o GitHub pula a maioria:
+  de 16 a 23/12/2026 foram 32, de cerca de 680 esperadas, com intervalo mediano de 5 h e máximo de 11,4 h. Como o alerta
+  precisa de duas falhas, a queda do servidor inteiro pode levar de 5 a 10 h para virar issue, ou mais. Não conte com
+  ele para saber logo de uma queda: para conferir na hora, `gh workflow run vigia-externo.yml`. A consulta regular de
+  fora, por um serviço externo, está em aberto na #85.
 - **De dentro**, o `deploy/vigia.sh` roda a cada 5 min e mede: disco ≥ 80% (`/`, onde também ficam os
   `data/logs`, e a raiz de dados do Docker), memória de cada container ≥ 90% do `mem_limit`, container `unhealthy` ou
   reiniciando, backup mais novo com mais de 26 h e certificado a menos de 15 dias. Não conseguir medir

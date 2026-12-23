@@ -241,7 +241,9 @@ test("dias 3 a 10: missão pelo modelo com prazos curtos, entrega, aprovação, 
   await place.getByLabel("Quem fica responsável").selectOption({ label: ana.name });
   await lead.getByRole("group", { name: "Levantar pré-requisitos" }).getByLabel("Quem fica responsável").selectOption({ label: beto.name });
   // Os prazos do modelo vão ao dia +28: nenhum pode passar o da missão curta do piloto.
-  for (const field of await lead.getByRole("group").getByLabel("Prazo", { exact: true }).all()) {
+  const dues = lead.getByRole("group").getByLabel("Prazo", { exact: true });
+  await expect(dues).toHaveCount(4);
+  for (const field of await dues.all()) {
     expect((await field.inputValue()) <= isoDay(9)).toBe(true);
   }
   await lead.getByRole("button", { name: "Criar missão" }).click();
