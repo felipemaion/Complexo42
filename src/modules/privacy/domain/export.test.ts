@@ -9,8 +9,7 @@ import {
   parseMyDataStatus,
   serializeExport,
   type CipherContext,
-  type OwnDataRows,
-} from "./export";
+  type OwnDataRows, googleProfileFrom } from "./export";
 
 const USER = "0b6f2d4e-3c1a-4f8e-9d2b-7a5c6e1f0a93";
 const AT = new Date("2026-11-20T01:30:00Z"); // 22h30 de 19/11 em Brasília
@@ -132,6 +131,10 @@ const rows: OwnDataRows = {
     { event: "data_exported", reason: null, term_version: null, house_key: null, created_at: "2026-11-20T01:30:00+00:00" },
   ],
   relocations: [{ from_unit: "Região 1", to_unit: "Região 2", relocated_at: "2026-11-21T10:00:00+00:00" }],
+  points: [
+    { points: 10, reason: "course", elective: true, house_key: "casa-um", title: "Curso aberto", adjustment_reason: null, created_at: "2026-11-22T10:00:00+00:00" },
+    { points: -4, reason: "adjustment", elective: true, house_key: "casa-um", title: null, adjustment_reason: "error", created_at: "2026-11-23T10:00:00+00:00" },
+  ],
   contact_views: [
     { viewer_id: VIEWER, viewer_name_enc: "enc:quemviu", kind: "whatsapp", viewed_at: "2026-11-19T15:00:00+00:00" },
     { viewer_id: null, viewer_name_enc: null, kind: "email", viewed_at: "2026-11-19T16:00:00+00:00" },
@@ -200,8 +203,8 @@ describe("buildOwnDataExport", () => {
 
   it("traz todos os campos, decifrados, com as chaves em português", async () => {
     expect(await build()).toEqual({
-      sobre: { formato: 22, geradoEm: "2026-11-20T01:30:00.000Z", descricao: "Cópia dos seus dados." },
-      conta: { emailDeLogin: "maria@exemplo.org" },
+      sobre: { formato: 24, geradoEm: "2026-11-20T01:30:00.000Z", descricao: "Cópia dos seus dados." },
+      conta: { emailDeLogin: "maria@exemplo.org", perfilDoGoogle: null },
       perfil: {
         nome: "Maria Aparecida",
         municipio: { codigoIbge: 3550308, nome: "São Paulo", uf: "SP" },
@@ -310,6 +313,11 @@ describe("buildOwnDataExport", () => {
       ],
       // Remanejamento (ADR 0028): origem, destino e data, sem quem autorizou.
       remanejamentos: [{ de: "Região 1", para: "Região 2", em: "2026-11-21T10:00:00+00:00" }],
+      // Pontos (#32): a casa é a que recebe o crédito; sem quem aprovou nem quem corrigiu.
+      pontos: [
+        { pontos: 10, origem: "curso", optativo: true, casa: "Casa Um", titulo: "Curso aberto", motivoDaCorrecao: null, em: "2026-11-22T10:00:00+00:00" },
+        { pontos: -4, origem: "correcao", optativo: true, casa: "Casa Um", titulo: null, motivoDaCorrecao: "erro", em: "2026-11-23T10:00:00+00:00" },
+      ],
       quemViuSeuContato: [
         { quem: "Joana Coordena", contato: "whatsapp", em: "2026-11-19T15:00:00+00:00" },
         { quem: null, contato: "email", em: "2026-11-19T16:00:00+00:00" },
@@ -545,6 +553,7 @@ describe("buildOwnDataExport", () => {
         roles: [],
         audit_events: [],
         relocations: [],
+        points: [],
         contact_views: [],
         contact_requests: [],
       },
@@ -570,6 +579,7 @@ describe("buildOwnDataExport", () => {
       papeis: [],
       registrosSobreVoce: [],
       remanejamentos: [],
+      pontos: [],
       quemViuSeuContato: [],
     });
   });
@@ -719,4 +729,35 @@ describe("parseMyDataStatus", () => {
     expect(parseMyDataStatus("<script>")).toBeNull();
     expect(parseMyDataStatus(["erro"])).toBeNull();
   });
+});
+
+describe("googleProfileFrom (#378)", () => {
+  const dados = { name: "Maria F", full_name: "Maria Ficticia", picture: "https://exemplo.invalid/f.png", sub: "123", email: "m@exemplo.invalid" };
+
+  it("lê só nome, nome completo, foto e e-mail da identidade do Google", () => {
+    const user = { identities: [{ provider: "email", identity_data: { name: "outro" } }, { provider: "google", identity_data: dados }] };
+    expect(googleProfileFrom(user)).toEqual({ nome: "Maria F", nomeCompleto: "Maria Ficticia", foto: "https://exemplo.invalid/f.png", email: "m@exemplo.invalid" });
+  });
+
+  it("identidade do Google só com o e-mail ainda é um perfil; e-mail solto no user_metadata, não", () => {
+    const identities = [{ provider: "google", identity_data: { email: "g@exemplo.invalid" } }];
+    expect(googleProfileFrom({ identities })).toEqual({ nome: null, nomeCompleto: null, foto: null, email: "g@exemplo.invalid" });
+    expect(googleProfileFrom({ identities: [], user_metadata: { email: "l@exemplo.invalid" } })).toBeNull();
+  });
+
+  it("sem identidade, usa o user_metadata (e avatar_url como foto)", () => {
+    expect(googleProfileFrom({ identities: [], user_metadata: { full_name: "Maria Ficticia", avatar_url: "https://exemplo.invalid/a.png" } })).toEqual({
+      nome: null,
+      nomeCompleto: "Maria Ficticia",
+      foto: "https://exemplo.invalid/a.png",
+      email: null,
+    });
+  });
+
+  it.each([null, undefined, {}, { identities: null, user_metadata: null }, { user_metadata: { email_verified: true, name: 42, full_name: "" } }])(
+    "quem não entrou com o Google (%j) não tem perfil",
+    (user) => {
+      expect(googleProfileFrom(user)).toBeNull();
+    },
+  );
 });

@@ -29,11 +29,14 @@ const activityWords: Readonly<Record<string, string>> = {
 const activityWord = (code: string): string => lookupOwn(activityWords, code) ?? code;
 
 /** Versão do formato do arquivo. Mudou um campo? Suba a versão. */
-export const exportFormatVersion = 22;
+export const exportFormatVersion = 24;
 
 const timestamp = z.string().min(1);
 
 /** A situação do pedido de troca de equipe (#607) em português, para quem lê o arquivo; o que não for conhecido sai como veio. */
+const pointOrigins = { activity: "atividade", course: "curso", adjustment: "correcao" } as const;
+const adjustmentReasons = { error: "erro", fraud: "fraude", duplicate: "duplicado" } as const;
+
 const swapSituations: Readonly<Record<string, string>> = {
   pending: "pendente",
   approved: "aprovado",
@@ -311,6 +314,20 @@ export const ownDataRowsSchema = z.object({
   relocations: z
     .array(z.object({ from_unit: z.string().nullable(), to_unit: z.string().nullable(), relocated_at: timestamp }))
     .default([]),
+  /** Pontos da pessoa (#32): a casa é a que recebe o crédito. Sem quem aprovou nem quem corrigiu. */
+  points: z
+    .array(
+      z.object({
+        points: z.number().int(),
+        reason: z.enum(["activity", "course", "adjustment"]),
+        elective: z.boolean(),
+        house_key: z.string().nullable(),
+        title: z.string().nullable(),
+        adjustment_reason: z.enum(["error", "fraud", "duplicate"]).nullable(),
+        created_at: timestamp,
+      }),
+    )
+    .default([]),
   /** Quem acessou o contato (#119, ADR 0010). O id serve só para decifrar o nome. */
   contact_views: z.array(
     z.object({
@@ -338,10 +355,44 @@ export type OwnDataRows = z.output<typeof ownDataRowsSchema>;
 export type CipherContext = { table: string; column: string; rowId: string };
 export type DecryptFn = (value: string, context: CipherContext) => Promise<string>;
 
+/** O que o GoTrue guarda, em texto puro, de quem entrou com o Google (ADR 0003, #378). */
+export type GoogleProfile = {
+  nome: string | null;
+  nomeCompleto: string | null;
+  foto: string | null;
+  /** O e-mail da conta Google, que pode não ser o de login. */
+  email: string | null;
+};
+
+/**
+ * Lê o perfil do Google do usuário do Auth: a identidade `google` e, na falta dela, o `user_metadata` (para onde o
+ * GoTrue copia os mesmos campos). Só texto; nulo para quem nunca entrou com o Google.
+ */
+export function googleProfileFrom(
+  user: { identities?: readonly { provider: string; identity_data?: unknown }[] | null; user_metadata?: unknown } | null | undefined,
+): GoogleProfile | null {
+  const texto = (dados: unknown, chave: string): string | null => {
+    const valor = typeof dados === "object" && dados !== null ? (dados as Record<string, unknown>)[chave] : undefined;
+    return typeof valor === "string" && valor !== "" ? valor : null;
+  };
+  const google = user?.identities?.find((i) => i.provider === "google")?.identity_data;
+  for (const dados of [google, user?.user_metadata]) {
+    const perfil = {
+      nome: texto(dados, "name"),
+      nomeCompleto: texto(dados, "full_name"),
+      foto: texto(dados, "picture") ?? texto(dados, "avatar_url"),
+      email: texto(dados, "email"),
+    };
+    // Só o e-mail não marca um perfil do Google: a conta por link também o tem no `user_metadata`.
+    if (perfil.nome || perfil.nomeCompleto || perfil.foto || (perfil.email && dados === google)) return perfil;
+  }
+  return null;
+}
+
 /** O arquivo entregue à pessoa. */
 export type OwnDataExport = {
   sobre: { formato: number; geradoEm: string; descricao: string };
-  conta: { emailDeLogin: string | null };
+  conta: { emailDeLogin: string | null; perfilDoGoogle: GoogleProfile | null };
   perfil: {
     /** Nulo se o perfil ainda está incompleto (ADR 0017). */
     nome: string | null;
@@ -499,6 +550,15 @@ export type OwnDataExport = {
   registrosSobreVoce: { evento: string; motivo: string | null; versaoDoTermo: string | null; casa: string | null; em: string }[];
   /** Remanejamentos (ADR 0028): origem, destino e data, sem quem autorizou. */
   remanejamentos: { de: string | null; para: string | null; em: string }[];
+  pontos: {
+    pontos: number;
+    origem: (typeof pointOrigins)[keyof typeof pointOrigins];
+    optativo: boolean;
+    casa: string | null;
+    titulo: string | null;
+    motivoDaCorrecao: (typeof adjustmentReasons)[keyof typeof adjustmentReasons] | null;
+    em: string;
+  }[];
   /**
    * Quem acessou o contato (#119, ADR 0010): o nome de quem viu (nulo se a conta foi excluída
    * ou o nome não decifra), qual contato e quando. Nunca o id de quem viu.
@@ -528,6 +588,8 @@ export type BuildExportInput = {
   userId: string;
   /** E-mail de login, da sessão (não fica em tabela nossa). */
   loginEmail: string | null;
+  /** Perfil do Google, do usuário do Auth; ausente para quem não entrou com o Google. */
+  googleProfile?: GoogleProfile | null;
   generatedAt: Date;
   /** Texto do campo `sobre.descricao` (vem de config/, R17). */
   description: string;
@@ -646,7 +708,7 @@ export async function buildOwnDataExport(input: BuildExportInput): Promise<OwnDa
 
   return {
     sobre: { formato: exportFormatVersion, geradoEm: input.generatedAt.toISOString(), descricao: input.description },
-    conta: { emailDeLogin: input.loginEmail },
+    conta: { emailDeLogin: input.loginEmail, perfilDoGoogle: input.googleProfile ?? null },
     perfil: p && {
       nome: p.display_name_enc === null ? null : await open(p.display_name_enc, "profiles", "display_name_enc"),
       municipio: p.municipality_code === null || p.state_code === null ? null : { codigoIbge: p.municipality_code, nome: p.municipality_name, uf: p.state_code },
@@ -844,6 +906,15 @@ export async function buildOwnDataExport(input: BuildExportInput): Promise<OwnDa
       em: e.created_at,
     })),
     remanejamentos: rows.relocations.map((r) => ({ de: r.from_unit, para: r.to_unit, em: r.relocated_at })),
+    pontos: rows.points.map((p) => ({
+      pontos: p.points,
+      origem: pointOrigins[p.reason],
+      optativo: p.elective,
+      casa: houseName(p.house_key),
+      titulo: p.title,
+      motivoDaCorrecao: p.adjustment_reason === null ? null : adjustmentReasons[p.adjustment_reason],
+      em: p.created_at,
+    })),
     quemViuSeuContato: await Promise.all(
       rows.contact_views.map(async (v) => ({
         quem: v.viewer_id && v.viewer_name_enc ? await openAs(v.viewer_name_enc, v.viewer_id) : null,

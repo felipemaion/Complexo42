@@ -150,6 +150,12 @@ test("o líder cria cursos; a casa vê como obrigatório, a outra casa como opta
   await courses.getByText("Novo curso").click();
   const form = courses.getByTestId("new-course").getByTestId("course-form");
   await expect(form.getByText("Não inclua dados pessoais nem cite pessoas.")).toBeVisible();
+  // Presencial pede o local, e não o link: o seletor do CSS já o escondeu por causa do "_" do valor.
+  await form.getByRole("radio", { name: "Presencial" }).check();
+  await expect(form.locator("input[name=local]")).toBeVisible();
+  await expect(form.locator("input[name=link]")).toBeHidden();
+  await form.getByRole("radio", { name: "Vídeo" }).check();
+  await expect(form.locator("input[name=local]")).toBeHidden();
   await expectAccessible(lead, "novo curso");
   await expectTouchTargets(lead);
   await shot(lead, "cursos-novo");
@@ -202,9 +208,31 @@ test("o líder cria cursos; a casa vê como obrigatório, a outra casa como opta
   await expectTouchTargets(mine);
   await shot(mine, "cursos-casa");
 
-  // 3. A pessoa de Esparta: só o aberto, como optativo, com o link do vídeo em outra aba.
+  // Em Novidades, a casa de origem não recebe o convite (#746).
+  await mine.goto("/inicio");
+  await expect(mine.getByTestId("home-greeting")).toBeVisible();
+  await expect(mine.getByTestId("news-courses")).toHaveCount(0);
+
+  // 3. A pessoa de Esparta: o convite em Novidades acompanha a edição e leva ao curso.
   const visitor = await newPage(browser, other.email);
-  await visitor.goto("/casa");
+  await visitor.goto("/inicio");
+  const invite = visitor.getByTestId("news-courses");
+  await expect(invite).toContainText(videoTitle);
+  await expect(invite).toContainText("Da casa Atenas");
+  await expect(invite).not.toContainText(onlineTitle);
+  await shot(visitor, "746-novidades");
+  const newTitle = `${videoTitle} (nova turma)`;
+  const edited = courses.getByTestId("course-card").filter({ hasText: videoTitle });
+  await edited.locator("summary").click();
+  await edited.getByLabel("Título (3 a 120 letras)").fill(newTitle);
+  await edited.getByRole("button", { name: "Salvar alterações" }).click();
+  await expect(courses.getByRole("status")).toContainText("Curso atualizado.");
+  await visitor.reload();
+  await invite.getByRole("link", { name: newTitle }).click();
+  await expect(visitor).toHaveURL(/\/casa#curso-[0-9a-f-]{36}$/);
+  await expect(visitor.getByTestId("course-card").filter({ hasText: newTitle })).toBeInViewport();
+
+  // Em Minha casa, só o aberto, como optativo, com o link do vídeo em outra aba.
   const otherCourses = visitor.locator("#cursos");
   await expect(otherCourses.getByRole("heading", { name: "Abertos de outras casas" })).toBeVisible();
   await expect(otherCourses.getByText(onlineTitle)).toHaveCount(0);
@@ -215,11 +243,15 @@ test("o líder cria cursos; a casa vê como obrigatório, a outra casa como opta
   await expect(video).toHaveAttribute("href", "https://youtu.be/abc123");
   await expect(video).toHaveAttribute("target", "_blank");
   await expect(video).toHaveAttribute("rel", "noopener noreferrer");
-  await open.getByRole("button", { name: `Marcar como feito: ${videoTitle}` }).click();
+  await open.getByRole("button", { name: `Marcar como feito: ${newTitle}` }).click();
   await expect(otherCourses.getByRole("status")).toContainText("Marcado como feito.");
   await expect(otherCourses.getByTestId("course-card").filter({ hasText: videoTitle })).toContainText("Feito, falta a confirmação do líder");
   await expectAccessible(visitor, "cursos de outra casa");
   await shot(visitor, "cursos-outra-casa");
+  // Depois de marcar, o convite sai de Novidades.
+  await visitor.goto("/inicio");
+  await expect(visitor.getByTestId("home-greeting")).toBeVisible();
+  await expect(visitor.getByTestId("news-courses")).toHaveCount(0);
   // Em "Minhas tarefas", o curso aberto aparece como optativo.
   await visitor.goto("/tarefas");
   // O selo leva aos cursos em Minha casa.

@@ -1059,7 +1059,7 @@ insert into matrix (actor, action, target, expected) values
   ('stu_ah', 'house_list', 'stu_bh', false),
   ('outsider', 'house_list', 'stu_ah', false);
 
-select plan((select count(*)::int from matrix) + 242);
+select plan((select count(*)::int from matrix) + 274);
 
 -- Nenhum id usado nos testes é nulo (#113): toda unidade e toda pessoa citada na matriz
 -- existe nas tabelas lidas como dono, e as 10 unidades da árvore foram capturadas.
@@ -2352,6 +2352,32 @@ select throws_ok(format('select public.update_course(%L, %L, null, current_date 
   '42501', null, 'líder de outra casa NÃO edita o curso (fora do escopo)');
 select throws_ok($$ select count(*) from public.activity_courses $$, '42501', null, 'ninguém lê os detalhes do curso direto pela API');
 reset role;
+-- O curso aberto vai a Novidades (#746) de quem ele alcança e não é da casa de origem; a tela o deriva desta leitura.
+-- Pessoas próprias: as de cima já tiveram a casa encerrada nos blocos anteriores.
+insert into people values
+  ('curso_h1', '00000000-0000-0000-0000-000000074601'),  -- casa de origem, no ABC
+  ('curso_h2', '00000000-0000-0000-0000-000000074602'),  -- outra casa, no ABC
+  ('curso_mg', '00000000-0000-0000-0000-000000074603');  -- outra casa, em MG
+insert into auth.users (id) select id from people where name like 'curso\__%';
+insert into public.profiles (id, display_name_enc, municipality_code, consent_version)
+select id, 'v1.AAAAAAAAAAAAAAAA.BBBBBBBBBBBBBBBBBBBBBB', 3550308, 'v1' from people where name like 'curso\__%';
+update public.profiles set access_status = 'active', status = 'active' where id in (select id from people where name like 'curso\__%');
+insert into public.consent_acceptances (user_id, version) select id, app.current_consent_version() from people where name like 'curso\__%';
+insert into public.house_members (profile_id, house_key, join_method, accepted_at)
+select id, case name when 'curso_h1' then 'casa-t1' else 'casa-t2' end, 'self', now() from people where name like 'curso\__%';
+update public.unit_members set left_at = now(), left_reason = 'moved'
+where profile_id in (select id from people where name like 'curso\__%') and left_at is null;
+insert into public.unit_members (unit_id, profile_id)
+select pg_temp.unit(case name when 'curso_mg' then 'central' else 'abc' end), id from people where name like 'curso\__%';
+set local role authenticated;
+select pg_temp.login('curso_h2');
+select is((select required from public.house_courses() where title = 'Curso da casa'), false, 'outra casa do ABC recebe o curso aberto, como optativo');
+select pg_temp.login('curso_h1');
+select is((select required from public.house_courses() where title = 'Curso da casa'), true, 'a casa de origem o recebe como obrigatório (sem aviso)');
+select pg_temp.login('curso_mg');
+select ok(app.is_active_member() and not exists (select 1 from public.house_courses() where title = 'Curso da casa'),
+  'membro ativo de MG NÃO recebe o curso do ABC (fora do escopo)');
+reset role;
 
 -- Links das redes (#742, ADR 0027): a fila da atividade é lida por quem não confirma (monitor, gestor de região); os
 -- links não saem nela nem pela função de leitura para esses papéis.
@@ -2384,6 +2410,53 @@ select pg_temp.login('mg_mgr');
 select throws_ok((select format('select public.relocate_person(%L, %L)', r.person, r.unit) from relocation_ids as r),
   '42501', null, 'mg_mgr NÃO remaneja');
 reset role;
+
+-- Pontos (#32, ADR 0006): o extrato inteiro é da pessoa e de quem é monitor ou gestor NOMEADO acima dela (`see`); corrigir é
+-- só do gestor sobre a unidade do lançamento, nunca o próprio (`adjust`); o líder vê só o creditado à casa dele, no
+-- território dele (`leads`). As funções não têm EXECUTE pela API: rodam aqui como dono, com o JWT de cada ator.
+-- Na raiz, `root_mgr2`: o papel de `nat_mgr` foi revogado nas seções acima.
+create temp table points_matrix (kind text, actor text, person text, house text, unit text, expected boolean);
+insert into points_matrix values
+  ('see', 'stu_a', 'stu_a', null, null, true),
+  ('see', 'team_a_mon', 'stu_a', null, null, true),
+  ('see', 'abc_mgr', 'stu_a', null, null, true),
+  ('see', 'sp_mgr', 'stu_a', null, null, true),
+  ('see', 'root_mgr2', 'stu_m', null, null, true),
+  ('see', 'mg_mgr', 'stu_a', null, null, false),
+  ('see', 'team_a_mon', 'stu_b', null, null, false),
+  ('see', 'stu_b', 'stu_a', null, null, false),
+  ('see', 'house_mon', 'stu_a', null, null, false),
+  ('see', 'house_mon', 'stu_ah', null, null, false),
+  ('see', 'revoked_mgr', 'stu_m', null, null, false),
+  ('see', 'outsider', 'stu_a', null, null, false),
+  ('adjust', 'abc_mgr', 'stu_a', null, 'abc', true),
+  ('adjust', 'sp_mgr', 'stu_a', null, 'team_a', true),
+  ('adjust', 'root_mgr2', 'stu_a', null, 'abc', true),
+  ('adjust', 'mg_mgr', 'stu_a', null, 'abc', false),
+  ('adjust', 'abc_mgr', 'stu_a', null, 'sp', false),
+  ('adjust', 'team_a_mon', 'stu_a', null, 'team_a', false),
+  ('adjust', 'house_mon', 'stu_ah', null, 'abc', false),
+  ('adjust', 'abc_mgr', 'abc_mgr', null, 'abc', false),
+  ('adjust', 'revoked_mgr', 'stu_m', null, 'mg', false),
+  ('leads', 'house_mon', null, 'casa-t1', 'abc', true),
+  ('leads', 'house_mon', null, 'casa-t1', 'team_a', true),
+  ('leads', 'house_mon', null, 'casa-t2', 'abc', false),
+  ('leads', 'house2_mon', null, 'casa-t1', 'abc', false),
+  ('leads', 'house_mg', null, 'casa-t1', 'abc', false),
+  ('leads', 'house_rev', null, 'casa-t1', 'abc', false),
+  ('leads', 'abc_mgr', null, 'casa-t1', 'abc', false),
+  ('leads', 'stu_ah', null, 'casa-t1', 'abc', false);
+create function pg_temp.points_case(p_kind text, p_actor text, p_person text, p_house text, p_unit text) returns boolean language plpgsql as $$
+begin
+  perform pg_temp.login(p_actor);
+  return case p_kind
+    when 'see' then app.can_see_points(pg_temp.person(p_person))
+    when 'adjust' then app.can_adjust_points(pg_temp.person(p_person), pg_temp.unit(p_unit))
+    else app.leads_points(p_house, pg_temp.unit(p_unit)) end;
+end $$;
+select is(pg_temp.points_case(m.kind, m.actor, m.person, m.house, m.unit), m.expected,
+  concat_ws(' ', 'pontos:', m.actor, case when m.expected then '' else 'NÃO' end, m.kind, m.person, m.house, m.unit))
+from points_matrix as m;
 
 select * from finish();
 rollback;

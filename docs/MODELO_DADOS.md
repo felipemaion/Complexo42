@@ -82,7 +82,7 @@ missions ─< mission_runs (uma equipe assume a missão) ─< step_submissions (
 team_missions ─< team_tasks ─< team_task_dependencies (ADR 0024), team_task_items (ADR 0025); team_task_events (só INSERT), ADR 0019
 mission_templates ─< mission_template_spheres, mission_template_tasks ─< mission_template_dependencies, mission_template_items (ADR 0025)
 member_map_counts (contagem do dia por unidade e área, sem pessoa; #24)
-step_submissions (approved = "feito") ──> points_ledger (só INSERT)
+activity_responses (approved) ──> points_ledger (só INSERT); step_submissions (#30, ainda não existe) lançará no mesmo livro
 audit_log
 ```
 
@@ -1007,11 +1007,29 @@ reservada **`+5511900` + 6 dígitos a partir de 100000** (`+5511900100001` a `+5
 `step_submissions`: `id`, `run_id`, `step_id`, `submitted_by`, `evidence_url` null (https),
 `evidence_text` null (≤ 500), `status` (`submitted`, `approved`, `rejected`),
 `reviewed_by`, `reviewed_at`, `review_note`. Único por (`run_id`, `step_id`) aprovado.
-`points_ledger`: `id`, `unit_id`, `profile_id` null, `submission_id`, `points`, `reason`,
-`created_by`, `created_at`. **Só INSERT**: correção é lançamento negativo.
+Estas tabelas ainda não existem (#30). O livro de pontos já existe, com outra fonte: a seção seguinte.
 
 > Missões de saúde (doação de sangue): o monitor decide como comprovar, mas **não há upload
 > de comprovante**; dado de saúde é sensível (ADR 0006 §7).
+
+### `points_ledger`: livro de pontos (#32, ADR 0006, revisão de 2026-12-22; `20261222100000`)
+`id`, `profile_id` null (nulo quando a conta é excluída), `unit_id` e `activity_id` (uuid soltos, como em `activity_events`),
+`house_key` null (a casa **creditada**, a da atividade ou do curso), `points` (positivo; negativo só na correção), `reason`
+(`activity`, `course`, `adjustment`), `elective` (curso de outra casa na hora da aprovação), `adjusts_id` e
+`adjustment_reason` (`error`, `fraud`, `duplicate`; só na correção), `created_by` null (quem aprovou ou corrigiu), `created_at`.
+Um lançamento por resposta (índice único). Nenhum texto livre.
+
+- **Só INSERT:** um gatilho recusa UPDATE, DELETE e TRUNCATE. A exceção é a exclusão da conta, que só solta `profile_id` e
+  `created_by`.
+- **Escrita:** o gatilho da aprovação de `activity_responses` (menos a de quem publicou) e `adjust_points` (gestor da unidade do lançamento ou acima;
+  nunca nos próprios pontos; no máximo o que resta do lançamento; `points_adjusted` no `audit_log`).
+- **Leitura:** nada direto pela API. `person_points` (extrato em páginas) e `person_points_by_house` (soma por casa) servem a
+  própria pessoa e o monitor ou gestor **nomeado** acima dela. O líder de casa vê só o creditado à casa dele, no território dele
+  (`app.leads_points`); o gestor também vê os lançamentos que pode corrigir.
+- **Valor:** `activities.points`, escolhido em `create_activity` ou `create_course` e fixo depois da primeira resposta
+  (`set_activity_points`). A lista e os padrões, provisórios, moram em `app.activity_point_options()` e
+  `app.default_activity_points()`.
+- **LGPD:** entra em "Baixar meus dados" (`points`), sem quem aprovou nem quem corrigiu.
 
 ### Missões e tarefas de equipe (ADR 0019)
 Trabalho interno de **uma** equipe; não usa o catálogo nem dá pontos.
@@ -1046,7 +1064,7 @@ Escrita só por funções; quem vê, cria, atribui, recusa, entrega e aprova est
 Atividade é a tarefa da Nacional, do estado, da região ou da casa; não é a tarefa de equipe nem a missão do catálogo.
 `activities`: `id`, `unit_id` (alvo: raiz, estado, região ou a unidade do líder de casa), `house_key` null (só na da casa),
 `assignee_id` null (atividade para uma pessoa só), `title` (3 a 120), `description` null (≤ 500), `due_on`, `status`
-(`open`, `closed`, `cancelled`), `created_by`, `created_at`, `closed_at`, `badge_id` null (medalha que a aprovação concede,
+(`open`, `closed`, `cancelled`), `created_by`, `created_at`, `closed_at`, `points` (de quem for aprovado; `20261222100000`), `badge_id` null (medalha que a aprovação concede,
 `20261216730000`). Quem concede é quem publicou; se na aprovação ele já não puder, a resposta é aprovada sem medalha e o
 `audit_log` grava `badge_not_granted` (motivo `publisher_cannot_grant`; `actor_id` = quem aprovou).
 `activity_responses`: (`activity_id`, `profile_id`), `status` (`doing`, `delivered`, `approved`, `refused`),
@@ -1079,9 +1097,9 @@ só quem conduz a equipe e o autor leem; `team_task_events` ganha `task_proposed
 ### `badges`, `badge_images` e `profile_badges` (#34, #503, ADR 0006 §8 e ADR 0007 §3)
 `badges` (catálogo): `id`, `scope_unit_id`, `created_by` (nulo se a conta saiu), `name` (2 a 60,
 único na unidade sem diferença de caixa), `description` (até 300), `rule_type` (`manual`, `event`, `worked_with`, `milestone`, `attendance`, `mission_completed`,
-`team_mission_completed`, `points_threshold`; só `manual` e `team_mission_completed` são criadas), `last_seq`,
-`created_at`. Outras regras automáticas, medalha de marco com nome de pessoa e história (#36, #71) e a
-ligação com entregas (#30) ainda não têm coluna.
+`team_mission_completed`, `points_threshold`, `elective_course`; `event`, `worked_with`, `milestone`, `attendance` e
+`mission_completed` ainda não são criadas), `rule_params` null (jsonb; só em `points_threshold`: `{"points": 1 a 100000}`),
+`last_seq`, `created_at`. A medalha de marco com nome de pessoa e história (#71) e a ligação com entregas (#30) ainda não têm coluna.
 
 `badge_images` (1:1, #503): `badge_id`, `image_enc`, `updated_at`. Quem cria a medalha envia JPEG, PNG ou WebP
 de até 2 MB e escolhe zoom, posição, giro e formato; o navegador só sugere o recorte. O servidor confere o tipo
@@ -1119,6 +1137,16 @@ conclusão. `complete_team_mission` a concede a quem teve tarefa aprovada na mis
 pessoa (a revogada não é refeita); quem conclui também recebe, porque a aprovação da própria tarefa é sempre de outra
 pessoa. Sem quem concedeu (`awarded_by`, `created_by` e ator do audit nulos), nome e justificativa fixos, nada da
 missão. `grant_badge` a recusa; revogar e trocar a imagem, só quem gerencia as medalhas nacionais. Sem retroativo.
+
+**Automáticas por pontos e de curso optativo (#36, #71; `20261223100000`).** As duas saem na transação da aprovação, uma vez
+por pessoa (a revogada não é refeita), só a membro de verdade no alcance da medalha, sem quem concedeu e com justificativa
+fixa.
+- `points_threshold`: criada por `create_badge` com `p_threshold`. Um gatilho do `points_ledger` compara o total da pessoa, de
+  todas as casas e já corrigido. A correção não tira a medalha. Quem já passou do limite quando ela é criada a recebe no
+  próximo lançamento. Quem a criou não a recebe.
+- `elective_course`: uma só, nacional, criada no primeiro uso. Sai quando o curso optativo aprovado não tem medalha escolhida,
+  mesmo valendo 0 ponto, e nunca para quem publicou. Nome e textos, provisórios, moram em `app.elective_badge_text()`.
+- `create_course` aceita `p_badge`, com a mesma regra da atividade (ADR 0021 §9).
 
 **Quem pode** (a regra mora só em `app.my_badge_units`): monitor ou gestor com escopo sobre a unidade
 da medalha cria, concede, revoga e vê as concedidas. Líder de equipe e coordenação de casa ficam
@@ -1234,7 +1262,7 @@ encerrados, aceites do termo do questionário, o resultado do questionário (cas
 análise (com as respostas, se abertos, idem), as concessões de acesso que recebeu, papéis (com a casa do coordenador de casa),
 eventos do `audit_log` cujo alvo é a pessoa (as trocas de casa, `house_changed`, da pessoa ou da coordenação; **sem** `locked_until`, que não existe mais), os `house_accepted` e `questionnaire_consented` que
 ela fez (#132), quem acessou o contato dela, os pedidos de contato que fez ou recebeu (#534) e os remanejamentos (`relocations`: origem, destino e data, sem quem autorizou; ADR 0028)) e devolve os valores ainda cifrados. O servidor
-decifra (ADR 0003) e acrescenta o e-mail de login, lido da sessão.
+decifra (ADR 0003) e acrescenta o e-mail de login, lido da sessão, e, de quem entrou com o Google, nome, nome completo, foto e e-mail do perfil que o Auth guarda (`conta.perfilDoGoogle`, formato 24; #378, ADR 0003).
 
 - **Fica de fora:** `whatsapp_hmac`, os HMACs de e-mail (lista e espera), ids de terceiros
   (`granted_by`, `actor_id`), colegas de unidade e o próprio id interno. Dos vínculos e papéis

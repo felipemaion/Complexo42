@@ -5,7 +5,7 @@ import "server-only";
 import { instance } from "@config/instance";
 import { decryptField } from "@/server/crypto";
 import { log as appLog, type Logger } from "@/server/log";
-import { buildOwnDataExport, exportFilename, ownDataRowsSchema, serializeExport, type DecryptFn } from "../domain/export";
+import { buildOwnDataExport, exportFilename, ownDataRowsSchema, serializeExport, type DecryptFn, type GoogleProfile } from "../domain/export";
 import type { ExportOwnDataResult, PrivacyDbClient } from "../types";
 
 export type ExportDeps = { decrypt: DecryptFn; log: Logger; now: () => Date };
@@ -24,7 +24,7 @@ function errorCode(error: unknown): string {
  */
 export async function exportOwnData(
   client: PrivacyDbClient,
-  user: { id: string; email: string | null },
+  user: { id: string; email: string | null; googleProfile?: GoogleProfile | null },
   deps: ExportDeps = defaultDeps,
 ): Promise<ExportOwnDataResult> {
   const { data, error } = await client.rpc("export_own_data", {});
@@ -48,6 +48,7 @@ export async function exportOwnData(
     rows: rows.data,
     userId: user.id,
     loginEmail: user.email,
+    googleProfile: user.googleProfile ?? null,
     generatedAt: at,
     description: instance.myData.fileDescription,
     houseNames: Object.fromEntries(instance.houses.map((h) => [h.id, h.name])),

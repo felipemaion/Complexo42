@@ -298,7 +298,7 @@ docker compose -f docker-compose.supabase.yml --env-file <segredos> \
   --profile admin up -d studio meta
 # na sua máquina, com o túnel aberto pelo operador:
 #   http://localhost:3000
-docker compose -f docker-compose.supabase.yml --profile admin down
+docker compose -f docker-compose.supabase.yml --env-file <segredos> --profile admin rm -sf studio meta   # nunca `down`: derruba o banco e a API junto
 ```
 
 Desligue o Studio ao terminar: ele é o serviço mais pesado do conjunto.
