@@ -13,7 +13,6 @@ const SERVICE = process.env.E2E_LIVE_SERVICE_ROLE_KEY;
 test.skip(!API || !SERVICE, "precisa do Supabase local e da chave service_role");
 
 const SAO_PAULO = 3550308;
-const UNIT_PATH = "br.sp.abc";
 const WCAG_TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
 
 /** O formato do ADR 0003 §3, com a mesma chave de teste do app (playwright.config.ts). */
@@ -163,14 +162,15 @@ test("a Nacional publica, o membro entrega e o coordenador da casa aprova", asyn
   const memberName = `Ana Fictícia ${stamp}`;
   const national = await createPerson("nacional", undefined, `Nina Fictícia ${stamp}`);
   await makeManager(national.id, "br");
-  const leader = await createPerson("casa", UNIT_PATH, `Lia Fictícia ${stamp}`);
+  const regionPath = await ownRegion(stamp);
+  const leader = await createPerson("casa", regionPath, `Lia Fictícia ${stamp}`);
   const role = await admin("/rest/v1/role_assignments", {
     method: "POST",
     headers: { Prefer: "return=minimal" },
-    body: JSON.stringify({ profile_id: leader.id, role: "house_coordinator", unit_id: await unitId(UNIT_PATH), house_key: "esparta" }),
+    body: JSON.stringify({ profile_id: leader.id, role: "house_coordinator", unit_id: await unitId(regionPath), house_key: "esparta" }),
   });
   expect(role.status).toBe(201);
-  const member = await createPerson("membro", UNIT_PATH, memberName);
+  const member = await createPerson("membro", regionPath, memberName);
 
   const nationalTitle = `Ler o manifesto ${stamp}`;
   const houseTitle = `Organizar o encontro ${stamp}`;
@@ -273,7 +273,8 @@ async function closeActivity(title: string): Promise<void> {
 
 /**
  * Região própria do teste: atividade aberta à região ou à casa também aparece em "Minhas tarefas" de quem está em br.sp.abc
- * (usada por outros specs, em paralelo), e esconderia a frase de vazio deles.
+ * (usada por outros specs, em paralelo), e esconderia a frase de vazio deles. E quem coordena uma casa conta toda entrega
+ * da casa naquela região: com a região dividida, a entrega de um teste muda o contador do outro.
  */
 async function ownRegion(stamp: string): Promise<string> {
   const [regionType] = (await (await admin("/rest/v1/unit_types?key=eq.region&select=id")).json()) as { id: string }[];
@@ -379,7 +380,7 @@ test("a atividade com medalha concede a medalha na aprovação (#704)", async ({
   const national = await createPerson("medalha.nacional", undefined, `Ivo Fictício ${stamp}`);
   await makeManager(national.id, "br");
   const memberName = `Eva Fictícia ${stamp}`;
-  const member = await createPerson("medalha.membro", UNIT_PATH, memberName);
+  const member = await createPerson("medalha.membro", await ownRegion(stamp), memberName);
   // O banco só concede a quem completou o perfil.
   await admin(`/rest/v1/profiles?id=eq.${member.id}`, { method: "PATCH", body: JSON.stringify({ profile_completed_at: new Date().toISOString() }) });
   const badgeName = `Presença ${stamp}`;

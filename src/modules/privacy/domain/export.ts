@@ -29,7 +29,7 @@ const activityWords: Readonly<Record<string, string>> = {
 const activityWord = (code: string): string => lookupOwn(activityWords, code) ?? code;
 
 /** Versão do formato do arquivo. Mudou um campo? Suba a versão. */
-export const exportFormatVersion = 23;
+export const exportFormatVersion = 24;
 
 const timestamp = z.string().min(1);
 
@@ -355,10 +355,44 @@ export type OwnDataRows = z.output<typeof ownDataRowsSchema>;
 export type CipherContext = { table: string; column: string; rowId: string };
 export type DecryptFn = (value: string, context: CipherContext) => Promise<string>;
 
+/** O que o GoTrue guarda, em texto puro, de quem entrou com o Google (ADR 0003, #378). */
+export type GoogleProfile = {
+  nome: string | null;
+  nomeCompleto: string | null;
+  foto: string | null;
+  /** O e-mail da conta Google, que pode não ser o de login. */
+  email: string | null;
+};
+
+/**
+ * Lê o perfil do Google do usuário do Auth: a identidade `google` e, na falta dela, o `user_metadata` (para onde o
+ * GoTrue copia os mesmos campos). Só texto; nulo para quem nunca entrou com o Google.
+ */
+export function googleProfileFrom(
+  user: { identities?: readonly { provider: string; identity_data?: unknown }[] | null; user_metadata?: unknown } | null | undefined,
+): GoogleProfile | null {
+  const texto = (dados: unknown, chave: string): string | null => {
+    const valor = typeof dados === "object" && dados !== null ? (dados as Record<string, unknown>)[chave] : undefined;
+    return typeof valor === "string" && valor !== "" ? valor : null;
+  };
+  const google = user?.identities?.find((i) => i.provider === "google")?.identity_data;
+  for (const dados of [google, user?.user_metadata]) {
+    const perfil = {
+      nome: texto(dados, "name"),
+      nomeCompleto: texto(dados, "full_name"),
+      foto: texto(dados, "picture") ?? texto(dados, "avatar_url"),
+      email: texto(dados, "email"),
+    };
+    // Só o e-mail não marca um perfil do Google: a conta por link também o tem no `user_metadata`.
+    if (perfil.nome || perfil.nomeCompleto || perfil.foto || (perfil.email && dados === google)) return perfil;
+  }
+  return null;
+}
+
 /** O arquivo entregue à pessoa. */
 export type OwnDataExport = {
   sobre: { formato: number; geradoEm: string; descricao: string };
-  conta: { emailDeLogin: string | null };
+  conta: { emailDeLogin: string | null; perfilDoGoogle: GoogleProfile | null };
   perfil: {
     /** Nulo se o perfil ainda está incompleto (ADR 0017). */
     nome: string | null;
@@ -554,6 +588,8 @@ export type BuildExportInput = {
   userId: string;
   /** E-mail de login, da sessão (não fica em tabela nossa). */
   loginEmail: string | null;
+  /** Perfil do Google, do usuário do Auth; ausente para quem não entrou com o Google. */
+  googleProfile?: GoogleProfile | null;
   generatedAt: Date;
   /** Texto do campo `sobre.descricao` (vem de config/, R17). */
   description: string;
@@ -672,7 +708,7 @@ export async function buildOwnDataExport(input: BuildExportInput): Promise<OwnDa
 
   return {
     sobre: { formato: exportFormatVersion, geradoEm: input.generatedAt.toISOString(), descricao: input.description },
-    conta: { emailDeLogin: input.loginEmail },
+    conta: { emailDeLogin: input.loginEmail, perfilDoGoogle: input.googleProfile ?? null },
     perfil: p && {
       nome: p.display_name_enc === null ? null : await open(p.display_name_enc, "profiles", "display_name_enc"),
       municipio: p.municipality_code === null || p.state_code === null ? null : { codigoIbge: p.municipality_code, nome: p.municipality_name, uf: p.state_code },
