@@ -232,6 +232,15 @@ const valid = {
     roles: { monitor: "x", manager: "x", spokesperson: "x", tech_admin: "x", house_coordinator: "x" },
     homeCard: "x", homeCardHint: "x",
   },
+  relocationRequest: {
+    linkLabel: "x", title: "x", intro: "x", reasonLabel: "x", reasons: { house_balance: "x", team_size: "x", proximity: "x", person_asked: "x", other: "x" },
+    noteLabel: "x", noteHint: "x", submit: "x", hasPending: "x", blocked: "x", listLink: "x", listTitle: "x", toDecideTitle: "x", toDecideEmpty: "x", mineTitle: "x", mineHint: "x",
+    route: "x", reasonLine: "x", requestedBy: "x", requestedOn: "x", review: "x", refuse: "x", cancel: "x", saving: "x", unnamed: "x", movedPerson: "x",
+    approveButton: "x", backToList: "x", loadFailed: "x",
+    statuses: { pending: "x", approved: "x", refused: "x", cancelled: "x", expired: "x", closed: "x" },
+    done: { requested: "x", cancelled: "x", approved: "x", refused: "x" },
+    errors: { forbidden: "x", invalid: "x", role: "x", failed: "x", exists: "x", closed: "x" },
+  },
   personHistory: { title: "x", intro: "x", linkLabel: "x", otherTeam: "x", current: "x", period: "x", reasonLabel: "x", spokespersonsLabel: "x", noSpokesperson: "x", unnamed: "x", empty: "x", failed: "x", reasons: { moved: "m", removed: "r", unknown: "u" } },
   contactRequest: {
     title: "t", intro: "t", requestButton: "t", requestAgainButton: "t", pending: "t", granted: "t", notGranted: "t", notGrantedRetry: "t", sent: "t",
@@ -821,7 +830,7 @@ const valid = {
     errors: { invalid: "t", forbidden: "t", not_member: "t", wrong_house: "t", failed: "t" },
   },
   coordination: {
-    pending: { title: "t", none: "t", error: "t", queues: { waitlist: { one: "t", many: "t" }, reports: { one: "t", many: "t" }, deliveries: { one: "t", many: "t" }, academy: { one: "t", many: "t" }, swaps: { one: "t", many: "t" }, skills: { one: "t", many: "t" } } },
+    pending: { title: "t", none: "t", error: "t", queues: { waitlist: { one: "t", many: "t" }, reports: { one: "t", many: "t" }, deliveries: { one: "t", many: "t" }, academy: { one: "t", many: "t" }, swaps: { one: "t", many: "t" }, relocations: { one: "t", many: "t" }, skills: { one: "t", many: "t" } } },
     missions: { menuLink: "t", title: "t", intro: "t", all: "t", onlyToApprove: "t", empty: "t", emptyFiltered: "t", due: "t", tasks: "t", toApprove: "t", showing: "t", fromTasks: "t" },
     title: "t",
     intro: "t",

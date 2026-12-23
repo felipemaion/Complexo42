@@ -343,7 +343,7 @@ nulo = "qualquer outra"), `status` (`pending`, `approved`, `moved`, `refused`, `
 ## Para fazer agora (#678)
 
 `public.coordination_pending()` devolve, por fila, só **quantos** itens esperam por quem chama (espera de liberação,
-denúncias, entregas para aprovar, turmas, trocas de equipe, habilidades sugeridas), com o mesmo recorte de cada fila.
+denúncias, entregas para aprovar, turmas, trocas de equipe, pedidos de remanejamento, habilidades sugeridas), com o mesmo recorte de cada fila.
 Nenhum dado pessoal sai dela, e nada novo é guardado.
 
 ### `problem_reports`: "Reportar problema" (#604)
@@ -651,6 +651,27 @@ política e sem acesso direto: só `public.relocate_person` grava e só as funç
   equipe atual, se a pessoa sai dela (`app.team_accepts_as`, a regra de `team_accepts` com a exceção que seria
   gravada) e quantas tarefas abertas (`todo`, `doing`) ficam sem responsável.
   As duas só leem; `relocate_person` confere tudo de novo.
+
+### `relocation_requests`: pedido de remanejamento (ADR 0028 §7, #753; `20261223250000`)
+`id`, `profile_id` (a pessoa), `from_unit_id`, `to_unit_id`, `reason` (`house_balance`, `team_size`, `proximity`,
+`person_asked`, `other`), `reason_note` (só em `other`: 3 a 120 letras, numa linha; a tela avisa para não incluir dado pessoal),
+`requested_by`, `status` (`pending`, `approved`, `refused`, `cancelled`, `expired`, `closed`), `decided_by`,
+`created_at`, `closed_at`. RLS sem política e sem acesso direto: só as funções leem e gravam.
+
+- **Pedir** (`request_relocation(pessoa, destino, motivo, texto)`): o `manager` da regional onde a pessoa atua, sem alcance sobre o
+  estado; senão `42501`. Destino que não é outra regional ativa, motivo fora da lista ou papel na origem, `22023`. Um
+  pendente por pessoa (`PT409` `relocation_request_exists`). A tela lê `relocation_request_options(pessoa)`, e a busca,
+  `relocation_requestable_people(ids)`.
+- **Decidir** (`decide_relocation_request(id, aprova)`): o `manager` com escopo na origem e no destino, dentro do estado; entre
+  estados, a Nacional; nunca sobre si mesmo (`42501`). Aprovar chama `relocate_person`. Encerrado, `PT409`
+  `relocation_request_closed`. A fila é `relocation_requests_to_decide()`.
+- **Quem pediu:** `my_relocation_requests()` (os pendentes e os encerrados há até 14 dias; o nome, só se ainda vê a pessoa) e
+  `cancel_relocation_request(id)`.
+- **Encerra sozinho:** em 14 dias (`expired`) ou quando deixou de valer (`closed`), por `app.settle_relocation_requests()`,
+  que as funções chamam antes de agir.
+- **A pessoa não vê o pendente.** Exportação (`relocation_requests`, formato 25): só os encerrados, com o texto de `other`, sem quem pediu nem quem
+  decidiu; os eventos `relocation_request*` ficam fora de `audit_events`.
+- **Excluir a conta** apaga os pedidos sobre a pessoa (`cascade`); os que ela fez ou decidiu ficam sem autor.
 
 ### `houses` e `house_members` (ADR 0008 §2, ADR 0011)
 `houses`: `key` (PK; o `id` da casa em `config/instance.ts`: minúsculas, números e hífens, até
@@ -1208,10 +1229,13 @@ por município do perfil; na capital, também por distrito.
 `access_granted`, `access_blocked`, `data_exported`, `house_accepted`, `questionnaire_consented`, `consent_accepted`,
 `member_blocked`, `member_unblocked`, `house_analysis_requested`, `house_analysis_resolved`,
 `house_changed`, `house_ended`, `house_window_opened`, `house_window_closed`, `contact_requested`, `contact_granted`,
-`contact_refused`, `contact_revoked`, `activity_links_viewed`, `member_relocated`),
+`contact_refused`, `contact_revoked`, `activity_links_viewed`, `member_relocated`, `relocation_requested`,
+`relocation_request_approved`, `relocation_request_refused`, `relocation_request_cancelled`, `relocation_request_expired`,
+`relocation_request_closed`),
 `target_id`, `item_count`, `reason`, `term_version`, `house_key`, `activity_id`, `created_at`.
 `member_relocated` (#743, ADR 0028): `actor_id` é quem remanejou (ou arquivou a região), `target_id` a pessoa,
-`from_unit_id`/`to_unit_id` a origem e o destino.
+`from_unit_id`/`to_unit_id` a origem e o destino. Os `relocation_request*` (#753) têm a mesma forma, com quem agiu em
+`actor_id` (nulo quando expirou ou fechou sozinho) e, em `relocation_requested`, o motivo em `reason`.
 `activity_links_viewed` (#742, ADR 0027): `actor_id` é quem leu os links das redes, `target_id` a pessoa e
 `activity_id` a atividade (só neste evento); sem o link nem motivo. Uma vez a cada 10 minutos por pessoa e atividade.
 Os dois eventos somam no mesmo limite de 60 pessoas distintas por hora, em `view_contact` e em
@@ -1263,7 +1287,7 @@ lê só as linhas de `auth.uid()` (perfil, contato, vínculos de território e d
 encerrados, aceites do termo do questionário, o resultado do questionário (casa, **totem** e **notas por eixo**, cifrados e decifrados pelo servidor; formato 9 do arquivo), as medalhas recebidas e o nome e a data das que concedeu (#34; formato 14), os pedidos de
 análise (com as respostas, se abertos, idem), as concessões de acesso que recebeu, papéis (com a casa do coordenador de casa),
 eventos do `audit_log` cujo alvo é a pessoa (as trocas de casa, `house_changed`, da pessoa ou da coordenação; **sem** `locked_until`, que não existe mais), os `house_accepted` e `questionnaire_consented` que
-ela fez (#132), quem acessou o contato dela, os pedidos de contato que fez ou recebeu (#534) e os remanejamentos (`relocations`: origem, destino e data, sem quem autorizou; ADR 0028)) e devolve os valores ainda cifrados. O servidor
+ela fez (#132), quem acessou o contato dela, os pedidos de contato que fez ou recebeu (#534) e os remanejamentos (`relocations`: origem, destino e data, sem quem autorizou; ADR 0028), e os pedidos de remanejamento já encerrados (`relocation_requests`, formato 25; #753)) e devolve os valores ainda cifrados. O servidor
 decifra (ADR 0003) e acrescenta o e-mail de login, lido da sessão, e, de quem entrou com o Google, nome, nome completo, foto e e-mail do perfil que o Auth guarda (`conta.perfilDoGoogle`, formato 24; #378, ADR 0003).
 
 - **Fica de fora:** `whatsapp_hmac`, os HMACs de e-mail (lista e espera), ids de terceiros
