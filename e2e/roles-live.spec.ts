@@ -261,7 +261,9 @@ test.describe("papéis com o Supabase local", () => {
     await expect(page.getByTestId("house-leader-done")).toHaveCount(0);
     await expectUsable(page, "líderes de casa, fora do território");
 
-    await section.getByLabel("E-mail de login da pessoa").fill(person.email);
+    // O que foi preenchido fica: basta trocar o território.
+    await expect(section.getByLabel("E-mail de login da pessoa")).toHaveValue(person.email);
+    await expect(section.locator('select[name="casa"]')).toHaveValue("esparta");
     // Agrupado por estado (revisão do #597): São Paulo é um optgroup, com o próprio estado como "Todo o estado".
     await expect(section.locator('optgroup[label="São Paulo"] option').first()).toHaveText("Todo o estado");
     await section.getByLabel("Território").selectOption(sp);
