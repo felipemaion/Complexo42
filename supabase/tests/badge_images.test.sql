@@ -39,7 +39,7 @@ select ok(not has_function_privilege('anon', 'public.set_badge_image(uuid,text)'
 -- Contract (#507): o legado do app anterior ao #506 saiu.
 select hasnt_column('public', 'badges', 'icon', 'badges.icon saiu');
 select hasnt_function('public', 'create_badge', array['uuid', 'text', 'text', 'text'], 'o create_badge de 4 argumentos saiu');
-select has_function('public', 'create_badge', array['uuid', 'uuid', 'text', 'text', 'text'], 'o create_badge com imagem fica');
+select has_function('public', 'create_badge', array['uuid', 'uuid', 'text', 'text', 'text', 'integer'], 'o create_badge com imagem fica');
 select ok(
   (select not ('icon' = any(proargnames)) and 'badge_id' = any(proargnames) from pg_proc where oid = 'public.my_badges()'::regprocedure),
   'my_badges devolve badge_id e não devolve icon');
