@@ -114,7 +114,7 @@ describe("openCourseInvites: o que vai para Novidades (#746)", () => {
     const place = "Auditório da sede";
     const times = { startsAt: "2027-01-20T22:00:00+00:00", endsAt: "2027-01-21T00:00:00+00:00" };
     expect(openCourseInvites([open({ format: "in_person", url: null, place, ...times })], now)).toEqual([
-      { id: COURSE, title: "Gestão de crise", house: "casa-b", format: "in_person", dueOn: "2027-01-20", place, ...times },
+      { id: COURSE, title: "Gestão de crise", house: "casa-b", format: "in_person", dueOn: "2027-01-20", place, points: 10, badgeName: null, ...times },
     ]);
     expect(openCourseInvites([open({ format: "online", url: "https://meet.google.com/abc", ...times })], now)[0]).not.toHaveProperty("url");
   });
