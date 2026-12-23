@@ -269,8 +269,8 @@ troca antes** e, antes de publicar, conte quem ficaria sem aceite:
 AES-256-GCM, ADR 0003 e ADR 0014 §5): o Postgres nunca recebe nem devolve esses valores em claro,
 então o log do Postgres e o `pg_stat_statements` não os expõem. Verificações:
 - `FIELD_ENCRYPTION_KEY` é a mesma do app que grava e lê (perdê-la perde totem, notas e respostas, como
-  o nome e o contato). A **rotação** de chaves (ADR 0003 §3) recifra também `totem_enc`,
-  `scores_enc` e `answers_enc`.
+  o nome e o contato). A [rotação da chave](RUNBOOK.md#girar-a-chave-de-cifra-50)
+  recifra também `totem_enc`, `scores_enc` e `answers_enc`.
 - O backup (#84) é cifrado e contém essas tabelas (já cifradas): vale a mesma retenção dos demais dados.
 - **Delegação:** quem concede, revoga e o que cada gestor vê: `questionnaire_data_grants` e os
   eventos `questionnaire_access_granted/revoked` no `audit_log` (leitura só da coordenação nacional).
@@ -638,7 +638,7 @@ processo com o **nome** da variável no log, nunca o valor.
 | `FIELD_ENCRYPTION_KEY` | **obrigatória em produção**; cifra de campo (ADR 0003). Sem ela **ninguém entra**: o app recusa subir. Exigência reposta em 2026-11-28, depois de o compose do servidor repassar a chave |
 | `BLIND_INDEX_KEY` | **obrigatória em produção**; índice cego do e-mail. Sem ela **ninguém entra**: o app recusa subir. Exigência reposta junto com a anterior |
 | `QUESTIONNAIRE_PATH` | **obrigatória em produção** (#313); caminho, dentro do container, do JSON real do questionário (ex.: `/app/questionario/questionnaire.json`, da pasta `./questionario` montada só leitura). Sem ela o app **recusa subir**: antes servia em silêncio o exemplo fictício, com a chave de exemplo |
-| `FIELD_ENCRYPTION_KEY_VERSION`, `FIELD_ENCRYPTION_PREVIOUS_KEYS` | rotação de chave (ADR 0003 §3); vazio é o normal |
+| `FIELD_ENCRYPTION_KEY_VERSION`, `FIELD_ENCRYPTION_PREVIOUS_KEYS` | [rotação da chave](RUNBOOK.md#girar-a-chave-de-cifra-50), escritas pelo `chave-campo.sh`; sem rotação aberta, a segunda fica vazia |
 | `QUESTIONNAIRE_SIGNING_KEY` | **obrigatória em produção** (#290); assina o resultado do questionário (ADR 0014). Sem ela o resultado não grava, e o app **recusa subir**. No staging desde 2026-11-28 (`secrets/env` e `app.server_secrets`, as duas pontas); o `gen-secrets.sh` a gera para todo ambiente novo |
 
 > **As duas primeiras ficaram 9 dias no `secrets/env` sem chegar ao container.**
@@ -1456,6 +1456,7 @@ deploy de reescrever o que ele mesmo executa.
 | `/opt/complexo42/criar-conta.sh` | `deploy/criar-conta.sh` | **cópia à mão, como root** (#332) |
 | `/opt/complexo42/vigia.sh` | `deploy/vigia.sh` | **cópia à mão, como root** (#85) |
 | `/opt/complexo42/senhas-papeis.sh` | `deploy/senhas-papeis.sh` | **cópia à mão, como root** (#95) |
+| `/opt/complexo42/chave-campo.sh`, `recifrar-banco.sh` e `recifrar.mjs` | `deploy/` (mesmos nomes) | **cópia à mão, como root**, os três juntos (só na rotação da chave de cifra, #50) |
 | `/opt/complexo42/backup.sh`, `enviar-backup.sh` e `restore-test.sh` | `deploy/` (mesmos nomes) | **só na produção**: **a instalar** (a produção ainda não existe no servidor); cópia à mão, como root (#84) |
 
 E estes **só existem no servidor** — não têm origem no repositório, então para
@@ -1478,7 +1479,7 @@ de dentro do bloco, sem as cercas ```.
 
 ```sh
 AMBIENTE=${AMBIENTE:-producao}
-ESPERADOS="deploy.sh migra.sh bootstrap-coordenacao.sh email-hmac.mjs questionario-banco.sh criar-conta.sh vigia.sh senhas-papeis.sh"
+ESPERADOS="deploy.sh migra.sh bootstrap-coordenacao.sh email-hmac.mjs questionario-banco.sh criar-conta.sh vigia.sh senhas-papeis.sh chave-campo.sh recifrar-banco.sh recifrar.mjs"
 if [ "$AMBIENTE" != staging ]; then ESPERADOS="$ESPERADOS backup.sh enviar-backup.sh restore-test.sh"; fi
 sha=$(curl -fsSL -H 'Accept: application/vnd.github.sha' https://api.github.com/repos/felipemaion/Complexo42/commits/main) || sha=
 echo "ambiente: $AMBIENTE  main: ${sha:0:7}"
@@ -1505,14 +1506,15 @@ usa o SHA do commit, e não `main`, porque o raw do GitHub guarda a URL do ramo 
 cache por alguns minutos.
 
 Só `ok` é aprovação. `AUSENTE` é legítimo apenas para `bootstrap-coordenacao.sh`
-e `email-hmac.mjs`, num servidor que nunca precisou do bootstrap. `SEM MAIN` e
+e `email-hmac.mjs`, num servidor que nunca precisou do bootstrap, e para `chave-campo.sh`, `recifrar-banco.sh` e
+`recifrar.mjs`, onde a chave de cifra nunca girou. `SEM MAIN` e
 `SEM MD5` querem dizer que nada foi comparado.
 
 > O compose do app (`COMPOSE_APP`) fica fora deste `md5`, porque pode ter ajuste
 > do ambiente: quem o confere é o próprio deploy (terceiro preflight, #286).
 
-O modo é `0755` para todos, menos o `email-hmac.mjs`, que é `0644` (lido pelo
-`node -e` dentro do container do app, nunca executado no host).
+O modo é `0755` para todos, menos o `email-hmac.mjs` e o `recifrar.mjs`, que são `0644` (lidos pelo
+`node -e` dentro do container do app, nunca executados no host).
 
 **Isto já custou caro.** O PR que fez o `migra.sh` avisar o PostgREST para
 reler o esquema foi mesclado, o deploy rodou, o CI ficou verde — e o aviso não

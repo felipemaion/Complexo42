@@ -30,6 +30,7 @@ supabase/tests
 deploy/*.test.sh
 deploy/backup.sh
 deploy/bootstrap-coordenacao.sh
+deploy/chave-campo.sh
 deploy/criar-conta.sh
 deploy/email-hmac.mjs
 deploy/deploy.sh
@@ -38,6 +39,8 @@ deploy/env.example
 deploy/gen-secrets.sh
 deploy/migra.sh
 deploy/questionario-banco.sh
+deploy/recifrar-banco.sh
+deploy/recifrar.mjs
 deploy/restore-test.sh
 deploy/senhas-papeis.sh
 deploy/vigia.sh

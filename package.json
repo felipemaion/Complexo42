@@ -24,7 +24,8 @@
     "db:gen-localities": "node scripts/generate-localities-sql.mjs",
     "db:seed-profiles": "node --conditions=react-server --experimental-strip-types --import ./scripts/ts-resolve.mjs --env-file=.env.local scripts/seed-fake-profiles.mjs",
     "db:seed-volume": "node --conditions=react-server --experimental-strip-types --import ./scripts/ts-resolve.mjs --env-file=.env.local scripts/seed-volume.mjs",
-    "map:generate": "node scripts/generate-member-map.mjs"
+    "map:generate": "node scripts/generate-member-map.mjs",
+    "carga:usuarios": "node --conditions=react-server --experimental-strip-types --import ./scripts/ts-resolve.mjs --env-file=.env.local scripts/carga-usuarios.mjs"
   },
   "dependencies": {
     "@supabase/ssr": "0.12.7",
@@ -41,6 +42,7 @@
     "@tailwindcss/postcss": "4.3.5",
     "@testing-library/dom": "10.4.2",
     "@testing-library/react": "16.3.3",
+    "@types/k6": "2.4.1",
     "@types/node": "22.20.8",
     "@types/react": "19.3.3",
     "@types/react-dom": "19.3.0",
