@@ -104,7 +104,7 @@ guiado por esta tabela.
 
 ## 5. Desempenho e capacidade
 
-Só o plano. A execução fica em #74 (seeds em volume) e #75 (carga); o limite de e-mails do
+Cenários, execução e plano de capacidade em [CAPACIDADE.md](CAPACIDADE.md) (#75); o limite de e-mails do
 login, em #73. **Teste de carga nunca roda em produção**: usa o staging, o Supabase auto-hospedado no servidor
 próprio (ADR 0009), que divide CPU, memória e disco com outros projetos.
 
