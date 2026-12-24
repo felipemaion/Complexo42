@@ -124,7 +124,7 @@ select lives_ok(format($$ select public.review_series_item(%L, 'networks', null)
 
 reset role;
 select is((select count(*)::int from public.series_trail_links), 5, 'confirmadas, os links ficam');
-select is((select count(*)::int from public.audit_log where event = 'series_trail_viewed'), 1, 'a leitura fica registrada');
+select is((select count(*)::int from public.audit_log where event = 'series_trail_viewed' and target_id = pg_temp.person('ana')), 1, 'a leitura fica registrada');
 set local role authenticated;
 select pg_temp.login('ana');
 select is((select count(*)::int from public.list_contact_views()), 1, 'a pessoa vê quem leu');
@@ -156,9 +156,10 @@ select is((select count(*)::int from public.series_trail_links), 0, 'e os links 
 set local role authenticated;
 select pg_temp.login('ana');
 select public.save_series_item('networks', pg_temp.links(), true);
-select pg_temp.login('lider');
-select public.set_series(pg_temp.person('ana'), 'b', 'direct_entry');
 reset role;
+-- Direto na tabela: quem já foi rebaixado não tem ingresso direto em set_series.
+insert into public.series_events (house_member_id, from_level, to_level, reason)
+select h.id, 'd', 'b', 'direct_entry' from public.house_members as h where h.profile_id = pg_temp.person('ana') and h.left_at is null;
 select is((select count(*)::int from public.series_trail_links), 0, 'links que ninguém confirmou somem ao sair da D');
 insert into public.series_trail_links (house_member_id, network, url_enc)
 select h.id, 'youtube', pg_temp.enc() from public.house_members as h where h.profile_id = pg_temp.person('ana') and h.left_at is null;
