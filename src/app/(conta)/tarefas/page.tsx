@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { instance } from "@config/instance";
 import { readMyActivities, singleList } from "@/modules/activities";
 import { sessionHouseClient } from "@/modules/houses";
-import { coordinationOverview, countTasks, matchesCounter, mineCounters, parseCounter, runCounters, missionCards, missionsSchedule, readMissionTasks, readMyTasks, readMyTeams, readOpenWork, readRunTasks, readScheduleTasks, readTaskDetail, readTeamNames, readTeamWork, runAgenda, todayBr } from "@/modules/team-work";
+import { coordinationOverview, countTasks, matchesCounter, mineCounters, parseCounter, runCounters, missionCards, missionsSchedule, missionsWindow, parseShown, readMissionTasks, readMyTasks, readMyTeams, readOpenWork, readRunTasks, readScheduleTasks, readTaskDetail, readTeamNames, readTeamWork, runAgenda, todayBr } from "@/modules/team-work";
 import { isUuid, readManagedTeams } from "@/modules/teams";
 import { HOME_PATH, teamWorkPath, TEMPLATES_PATH } from "@/server/auth/routes";
 import { requireUserClient } from "@/server/auth/session";
@@ -27,8 +27,6 @@ import { MissionsSchedule } from "./missions-schedule-parts";
 const RUN_SHOWN = 20;
 /** As equipes ao lado da agenda; a lista inteira, com busca e páginas, é a da coordenação. */
 const TEAMS_SHOWN = 10;
-/** O cronograma de todas as missões mostra as de prazo mais próximo (`readOpenWork` já ordena por prazo). */
-const MISSIONS_SHOWN = 20;
 
 /** Missões, agenda e painel. As três colunas só cabem a partir de 1400 px; antes disso, com uma tarefa aberta, as missões saem. */
 function mineGrid(hasMissions: boolean, hasPanel: boolean): string {
@@ -42,7 +40,7 @@ export const metadata: Metadata = { title: instance.teamWork.title };
 // "Minhas tarefas" (#431, ADR 0019; #527, ADR 0021): uma lista só com as tarefas de equipe e as atividades da Nacional,
 // do estado e da casa, em faixas de prazo, e o caminho para as equipes.
 // Quem coordena equipes (líder, monitor ou coordenação da árvore) ganha a aba "Coordeno" (#673).
-export default async function MyTasksPage({ searchParams }: Readonly<{ searchParams: Promise<{ erro?: string; ok?: string; de?: string; aba?: string; missao?: string; so?: string; tarefa?: string; nova?: string; abrir?: string }> }>) {
+export default async function MyTasksPage({ searchParams }: Readonly<{ searchParams: Promise<{ erro?: string; ok?: string; de?: string; aba?: string; missao?: string; so?: string; tarefa?: string; nova?: string; ver?: string; antigas?: string; abrir?: string }> }>) {
   const { user, client: profileClient } = await requireUserClient();
   const client = await sessionHouseClient();
   if (!client) notFound();
@@ -70,7 +68,9 @@ export default async function MyTasksPage({ searchParams }: Readonly<{ searchPar
   const coordinated = coordinationOverview([...led, ...managed.teams], work?.missions ?? [], work?.tasks ?? [], user.id);
   const missions = work?.missions ?? [];
   const run = coordinated.length > 0 && query.aba === "coordeno";
-  const planned = !run && query.aba === "cronograma" ? missions.slice(0, MISSIONS_SHOWN) : [];
+  // O cronograma lê só as missões que mostra: a partir desta semana, em páginas (#836).
+  const view = missionsWindow(missions, todayBr(), { upcoming: parseShown(query.ver), late: parseShown(query.antigas) });
+  const planned = !run && query.aba === "cronograma" ? view.missions : [];
   const tab: TaskTab = run ? "run" : planned.length > 0 ? "schedule" : "mine";
   const teamName = new Map((teams ?? []).map((team) => [team.id, team.name]));
   const forMe = (work?.missions ?? []).flatMap((mission) => {
@@ -134,7 +134,7 @@ export default async function MyTasksPage({ searchParams }: Readonly<{ searchPar
             planTasks ? (
               <MissionsSchedule
                 schedule={missionsSchedule(planned, planTasks, todayBr())}
-                total={missions.length}
+                view={view}
                 teamNames={new Map([...teamName, ...coordinated.map((team) => [team.id, team.name] as const)])}
                 people={people}
                 today={todayBr()}

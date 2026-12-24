@@ -231,8 +231,26 @@ describe("aba Tarefas (#673)", () => {
 
     it("com mais missões do que cabem, lê só as mostradas e diz quantas são", async () => {
       readOpenWork.mockResolvedValue({ missions: Array.from({ length: 21 }, (_, i) => ({ id: `m${i}`, title: `Missão ${i}`, teamId: "minha", dueOn: "2027-01-10" })), tasks: [] });
-      expect(await render({ aba: "cronograma" })).toContain("Mostrando as 20 missões de prazo mais próximo, de 21.");
+      const html = await render({ aba: "cronograma" });
+      expect(html).toContain("Mostrando 20 de 21 missões com prazo desta semana em diante.");
+      expect(html).toContain('href="/tarefas?aba=cronograma&amp;ver=40#missao-');
+      expect(html).not.toContain("late-missions");
       expect(readScheduleTasks.mock.calls[0]![1]).toHaveLength(20);
+      expect(await render({ aba: "cronograma", ver: "40" })).not.toContain("more-missions");
+      expect(readScheduleTasks.mock.calls[1]![1]).toHaveLength(21);
+    });
+
+    it("as de antes desta semana não tomam o lugar das atuais: avisa quantas são e mostra com um toque (#836)", async () => {
+      const old = Array.from({ length: 22 }, (_, i) => ({ id: `v${i}`, title: `Antiga ${i}`, teamId: "minha", dueOn: "2026-12-01" }));
+      readOpenWork.mockResolvedValue({ missions: [...old, ...missions], tasks: [] });
+      const html = await render({ aba: "cronograma" });
+      expect(readScheduleTasks.mock.calls[0]![1]).toEqual([FEIRA, RIFA]);
+      expect(html).toContain("22 missões com prazo antes desta semana ainda estão abertas.");
+      expect(html).toContain("antigas=20#missao-");
+      const opened = await render({ aba: "cronograma", antigas: "20" });
+      expect(opened).toContain("Mostrando 20 de 22 missões com prazo antes desta semana.");
+      expect(opened).toContain(instance.teamWork.missionsSchedule.hideLate);
+      expect(opened).toContain("antigas=40#missao-");
     });
 
     it("falha na leitura avisa em vez de mostrar missões vazias", async () => {

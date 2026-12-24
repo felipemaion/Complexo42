@@ -29,13 +29,14 @@ const create = { acao: "create_task", alvo: MISSION, pessoa: PERSON, titulo: "Co
 describe("criar tarefa em Coordeno (#719)", () => {
   beforeEach(() => rpc.mockReset().mockResolvedValue({ data: TASK, error: null }));
 
-  it("a criada abre no painel, com o contador guardado", async () => {
-    expect(await send({ ...create, filtro_so: "atrasadas" })).toBe(`/tarefas?ok=create_task&aba=coordeno&so=atrasadas&tarefa=${TASK}`);
+  it("a criada abre no painel e volta sem o contador, para aparecer na lista", async () => {
+    expect(await send({ ...create, filtro_so: "atrasadas" })).toBe(`/tarefas?ok=create_task&aba=coordeno&tarefa=${TASK}`);
   });
 
   it("a recusada volta ao formulário da mesma missão, sem o que foi digitado na URL", async () => {
     rpc.mockResolvedValue({ data: null, error: { code: "42501" } });
     expect(await send(create)).toBe(`/tarefas?erro=forbidden&aba=coordeno&nova=${MISSION}`);
+    expect(await send({ ...create, filtro_so: "atrasadas" })).toBe(`/tarefas?erro=forbidden&aba=coordeno&so=atrasadas&nova=${MISSION}`);
     expect(await send({ ...create, titulo: "" })).toBe(`/tarefas?erro=text&aba=coordeno&nova=${MISSION}`);
   });
 

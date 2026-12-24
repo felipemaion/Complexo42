@@ -1155,7 +1155,7 @@ export const instanceConfigSchema = z.strictObject({
     newTaskPanel: z.strictObject({ next: text, change: text, missionLine: text, noMission: text }),
     taskPanel: z.strictObject({ back: text, close: text, status: text, due: text, assignee: text, mission: text, team: text, more: text, openTeam: text, missing: text }),
     counters: z.strictObject({ title: text, overdue: text, overdueOne: text, today: text, toApprove: text, unassigned: text, all: text, empty: text }),
-    missionsSchedule: z.strictObject({ hint: text, axis: text, cut: text, open: text, dueShort: text.refine((v) => v.includes("{date}"), "use {date}"), legend: text }),
+    missionsSchedule: z.strictObject({ hint: text, axis: text, upcoming: text, more: text, lateHiddenOne: text, lateHidden: text, lateShown: text, showLate: text, moreLate: text, hideLate: text, open: text, dueShort: text.refine((v) => v.includes("{date}"), "use {date}"), legend: text }),
     runAgenda: z.strictObject({ toApprove: text, empty: text, cut: text, teams: text, allTeams: text }),
     forMe: text,
     forMeMission: text,

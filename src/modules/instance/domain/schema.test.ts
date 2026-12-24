@@ -530,7 +530,7 @@ const valid = {
     newTaskPanel: { next: "a", change: "a", missionLine: "a", noMission: "a" },
     taskPanel: { back: "a", close: "a", status: "a", due: "a", assignee: "a", mission: "a", team: "a", more: "a", openTeam: "a", missing: "a" },
     counters: { title: "a", overdue: "a", overdueOne: "a", today: "a", toApprove: "a", unassigned: "a", all: "a", empty: "a" },
-    missionsSchedule: { hint: "a", axis: "a", cut: "a {shown} {total}", open: "a", dueShort: "a {date}", legend: "a" },
+    missionsSchedule: { hint: "a", axis: "a", upcoming: "a {shown} {total}", more: "a", lateHiddenOne: "a", lateHidden: "a {total}", lateShown: "a {shown} {total}", showLate: "a", moreLate: "a", hideLate: "a", open: "a", dueShort: "a {date}", legend: "a" },
     runAgenda: { toApprove: "a {count}", empty: "a", cut: "a {shown} {total}", teams: "a", allTeams: "a {count}" },
     forMe: "Tarefa para mim",
     forMeMission: "Missão",
