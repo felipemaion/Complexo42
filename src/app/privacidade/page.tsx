@@ -6,7 +6,8 @@ import { ConsentTermView } from "@/modules/privacy";
 import { LOGIN_PATH } from "@/server/auth/routes";
 import { cardClass, PageShell, textLinkClass } from "@/modules/ui";
 
-export const metadata: Metadata = { title: consentTerm.title };
+// Fora dos buscadores até o jurídico validar o termo (#7); decisão do gestor em 24/12/2026.
+export const metadata: Metadata = { title: consentTerm.title, robots: { index: false, follow: false } };
 
 // O termo vigente, só para ler, sem login (B2, UX 16/12). O texto é o mesmo de /termo, sem a introdução do aceite; o
 // aceite continua só em /termo.
