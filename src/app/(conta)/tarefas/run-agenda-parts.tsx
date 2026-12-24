@@ -1,4 +1,4 @@
-// "Que eu coordeno" em agenda (#719): as tarefas de todas as equipes, com Aprovar e Devolver no cartão. Funciona sem
+// "Coordeno" em agenda (#719): as tarefas de todas as equipes, com Aprovar e Devolver no cartão. Funciona sem
 // JavaScript; quem pode decidir é o banco (R15).
 import Link from "next/link";
 import { instance } from "@config/instance";

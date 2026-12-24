@@ -107,12 +107,19 @@ team_task_events + related_task_id uuid null; eventos task_dependency_added, tas
     logo (atrasada, vence em até 2 dias ou espera aprovação) tem o botão em destaque.
   - É também a alternativa do Gantt para leitor de tela.
 - **Missões em "Minhas tarefas":** as missões abertas das equipes da pessoa ficam ao lado da agenda (em cima, no celular),
-  com o andamento, o filtro por missão (`?missao=`) e o botão "Cronograma". Contam as tarefas da equipe, sem número por
+  com o andamento, o filtro por missão (`?missao=`) e o botão "Ver no cronograma". Contam as tarefas da equipe, sem número por
   pessoa.
-- **"Que eu coordeno":** a mesma agenda por prazo, com as tarefas em aberto de todas as equipes. As entregas que a pessoa
+- **"Coordeno":** a mesma agenda por prazo, com as tarefas em aberto de todas as equipes. As entregas que a pessoa
   pode aprovar vêm primeiro, com Aprovar e Devolver no cartão. A tela mostra 20 tarefas e diz quantas são; a contagem de
   cada faixa é a inteira. Até 10 equipes ficam ao lado (embaixo, no celular), com o caminho para a lista inteira.
-- **Cálculos em funções puras do módulo** (`schedule.ts`, `gantt-layout.ts`): início, espera, risco, ordem das linhas
+- **"Cronograma" na aba Tarefas:** todas as missões abertas da pessoa (das equipes dela e das que coordena) no mesmo eixo,
+  por prazo. A primeira vem aberta; as outras abrem com um toque.
+  - No computador, as barras cabem na largura, sem rolar para o lado: o eixo vai de 4 semanas atrás a 12 semanas à
+    frente, e a barra que passa disso termina reta. A data está sempre no texto.
+  - No celular, cada missão abre a sua linha do tempo, sem barras. O texto é o mesmo nos dois e serve ao leitor de tela.
+  - As setas ficam só no cronograma da missão; aqui, "Só começa depois de: …" diz a espera. A tela mostra 20 missões e
+    diz quantas são.
+- **Cálculos em funções puras do módulo** (`schedule.ts`, `gantt-layout.ts`, `missions-schedule.ts`): início, espera, risco, ordem das linhas
   (a anterior antes da seguinte) e posições.
 
 ## Alternativas consideradas
