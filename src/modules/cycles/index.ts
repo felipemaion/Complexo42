@@ -7,11 +7,13 @@ export {
   parseCycleId,
   parseDatesForm,
   parseWindowForm,
+  windowNoteOf,
   type Cycle,
   type CycleError,
   type CyclesView,
   type WindowKind,
   type WindowMode,
+  type WindowNote,
   type WindowsAdmin,
 } from "./domain/cycles";
 export {

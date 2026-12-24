@@ -10,6 +10,7 @@ export {
   addAllowlistEmail,
   decideAccess,
   importAllowlist,
+  isWaitingForRegistration,
   setMemberBlock,
   listWaitlist,
   resolveAccessAfterSignIn,

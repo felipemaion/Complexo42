@@ -2,7 +2,8 @@
  * Líder de casa (#526, ADR 0011 item 7; #540): o coordenador regional nomeia na própria região; o estadual, no próprio
  * estado e nas regiões abaixo dele; o nacional, na raiz, num estado ou numa região. Funções puras: a leitura do pedido e as unidades da
  * tela. **Quem decide é o banco (R15):** `grant_house_leader_by_email` confere a unidade, a casa e o território e
- * responde de forma neutra, exista ou não a conta.
+ * diz se nomeou. O motivo da recusa só vem quando quem nomeia já gere a pessoa; senão, `not_confirmed`, exista ou não a
+ * conta.
  */
 import { z } from "zod";
 import { normalizeAllowlistEmail } from "./allowlist-csv";
@@ -43,12 +44,25 @@ export type HouseLeaderRequest = {
   unitId: string;
   house: string;
 };
+/** O que o banco responde: nomeou, já era líder, ou por que não nomeou. */
+export const houseLeaderOutcomeSchema = z.enum([
+  "named",
+  "already",
+  "outside_territory",
+  "other_house",
+  "not_confirmed",
+]);
+export type HouseLeaderOutcome = z.infer<typeof houseLeaderOutcomeSchema>;
+type HouseLeaderDone = "named" | "already";
 export type HouseLeaderError =
-  "invalid" | "forbidden" | "rate_limited" | "failed";
-/** `done` é neutro: não diz se o e-mail tem conta nem se a pessoa foi nomeada. */
+  | "invalid"
+  | "forbidden"
+  | "rate_limited"
+  | "failed"
+  | Exclude<HouseLeaderOutcome, HouseLeaderDone>;
 export type HouseLeaderState =
   | { status: "idle" }
-  | { status: "done" }
+  | { status: "done"; outcome: HouseLeaderDone }
   | { status: "error"; error: HouseLeaderError };
 
 type FormFields = { get(name: string): unknown };

@@ -27,7 +27,8 @@ export type Cycle = {
 };
 
 export type WindowState = { mode: WindowMode; open: boolean };
-export type WindowsAdmin = Record<WindowKind, WindowState>;
+/** `registrationWaiting`: quantas pessoas da lista de autorizados esperam só o cadastro abrir (#701). */
+export type WindowsAdmin = Record<WindowKind, WindowState> & { registrationWaiting: number };
 
 export type CycleError = "invalid" | "forbidden" | "planned_exists" | "running_exists" | "wrong_state" | "failed";
 
@@ -73,6 +74,7 @@ const adminRows = z.array(
     swap_mode: z.enum(WINDOW_MODES),
     registration_open: z.boolean(),
     swap_open: z.boolean(),
+    registration_waiting: z.number().int().nonnegative(),
   }),
 );
 
@@ -82,6 +84,7 @@ export function parseWindowsAdmin(raw: unknown): WindowsAdmin | null {
   return {
     registration: { mode: row.registration_mode, open: row.registration_open },
     swap: { mode: row.swap_mode, open: row.swap_open },
+    registrationWaiting: row.registration_waiting,
   };
 }
 
@@ -150,6 +153,27 @@ function monthBefore(value: string): string {
 /** As datas das janelas automáticas a partir do início previsto: o mesmo cálculo do banco (`app.registration_open`, `app.swap_window_open`). */
 export function autoWindowDates(plannedStart: string): { registrationFrom: string; swapFrom: string; swapTo: string } {
   return { registrationFrom: monthBefore(plannedStart), swapFrom: addDays(plannedStart, -7), swapTo: addDays(plannedStart, 7) };
+}
+
+export type WindowNote =
+  | { kind: "manual" | "running" | "late" | "no_date" | "past" }
+  | { kind: "until" | "opens"; date: string };
+
+/**
+ * Por que a janela está aberta ou fechada, para a nacional ler num relance. No automático, o cadastro fica aberto com um
+ * ciclo em andamento e, sem ele, segue o início previsto do próximo (`late`: a data passou e o ciclo não foi iniciado,
+ * #701); a troca segue as datas do próximo ciclo ou, sem elas, do em andamento. O estado (`open`) é o do banco.
+ */
+export function windowNoteOf(kind: WindowKind, state: WindowState, view: Pick<CyclesView, "running" | "planned">, today: string): WindowNote {
+  if (state.mode !== "auto") return { kind: "manual" };
+  if (kind === "registration" && view.running) return { kind: "running" };
+  const start = view.planned?.plannedStart ?? (kind === "swap" ? view.running?.plannedStart : null) ?? null;
+  if (start === null) return { kind: "no_date" };
+  const dates = autoWindowDates(start);
+  const [from, to] = kind === "swap" ? [dates.swapFrom, dates.swapTo] : [dates.registrationFrom, start];
+  if (state.open) return { kind: "until", date: to };
+  if (today < from) return { kind: "opens", date: from };
+  return { kind: kind === "registration" ? "late" : "past" };
 }
 
 /** AAAA-MM-DD → DD/MM/AAAA, sem fuso (é um dia, não um instante). */

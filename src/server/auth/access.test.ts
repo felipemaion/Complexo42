@@ -25,11 +25,20 @@ describe("checkAccess (#9, M2)", () => {
     expect(await checkAccess(deps("pending", "active"))).toBe("allow");
   });
 
-  it("waitlisted vai para a espera e blocked é encerrado, sem chamar o gancho", async () => {
-    const waiting = deps("waitlisted");
+  it("waitlisted chama o gancho: o cadastro pode ter aberto por data desde a última visita (#701)", async () => {
+    const waiting = deps("waitlisted", "waitlisted");
     expect(await checkAccess(waiting)).toBe("waitlist");
-    expect(waiting.resolve).not.toHaveBeenCalled();
-    expect(await checkAccess(deps("blocked"))).toBe("blocked");
+    expect(waiting.resolve).toHaveBeenCalledOnce();
+    expect(await checkAccess(deps("waitlisted", "active"))).toBe("allow");
+    // Bloqueada enquanto esperava, ou gancho sem resposta: nunca entra.
+    expect(await checkAccess(deps("waitlisted", "blocked"))).toBe("blocked");
+    expect(await checkAccess(deps("waitlisted", null))).toBe("waitlist");
+  });
+
+  it("blocked vai para a tela do bloqueio sem chamar o gancho", async () => {
+    const blocked = deps("blocked");
+    expect(await checkAccess(blocked)).toBe("blocked");
+    expect(blocked.resolve).not.toHaveBeenCalled();
   });
 
   it("falha na leitura ou no gancho propaga (quem chama encerra a sessão)", async () => {
