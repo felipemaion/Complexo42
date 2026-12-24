@@ -18,14 +18,19 @@ describe("ExpectationList", () => {
   it("diz que a intensidade é a resposta da pessoa", () => {
     const html = render(1);
     expect(html).toContain(text.compare.expectIntro);
-    expect(html).toContain(`${text.compare.answerPrefix} ${text.scaleIntensities[0]}`);
+    expect(html).toContain(text.compare.answerLine.replaceAll("{intensity}", text.scaleIntensities[0]!));
+  });
+
+  it("a linha diz que a pessoa ficou do outro lado: não se lê como concordância com a frase da casa", () => {
+    expect(text.compare.answerLine).toContain("outro lado");
+    expect(text.compare.profileLine).toContain("outro lado");
   });
 
   it("sem respostas guardadas, fala do perfil e nunca de uma resposta", () => {
     const html = render(1, "profile");
     expect(html).toContain(text.compare.expectIntroProfile);
-    expect(html).toContain(`${text.compare.profilePrefix} ${text.scaleIntensities[0]}`);
-    expect(html).not.toContain(text.compare.answerPrefix);
+    expect(html).toContain(text.compare.profileLine.replaceAll("{intensity}", text.scaleIntensities[0]!));
+    expect(html).not.toContain("Sua resposta");
     expect(html).not.toContain(text.compare.expectIntro);
   });
 
