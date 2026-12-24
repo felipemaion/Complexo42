@@ -41,6 +41,17 @@ export function isNationalPending(activity: Activity): boolean {
   return activity.origin === "national" && activity.status === "open" && (activity.response === null || activity.response === "doing");
 }
 
+/**
+ * O lugar da atividade na agenda de "Minhas tarefas". A entregue espera a aprovação mesmo depois de encerrada: o banco
+ * ainda aceita aprovar ou devolver. A optativa (curso aberto de outra casa) não atrasa.
+ */
+export function activityDueState(activity: Activity): "pinned" | "open" | "optional" | "delivered" | "finished" {
+  if (isNationalPending(activity)) return "pinned";
+  if (activity.response === "delivered" && activity.status !== "cancelled") return "delivered";
+  if (activity.status !== "open" || activity.response === "approved" || activity.response === "refused") return "finished";
+  return activity.required ? "open" : "optional";
+}
+
 export type ListEntry<T> = { kind: "task"; item: T } | { kind: "activity"; item: Activity };
 
 /** Uma lista só (tarefas de equipe e atividades): a Nacional pendente no topo, depois por prazo, aprovadas no fim. */

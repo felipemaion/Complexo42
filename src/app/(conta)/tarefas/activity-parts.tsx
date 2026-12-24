@@ -4,10 +4,10 @@ import { instance } from "@config/instance";
 import { HOUSE_PATH } from "@/server/auth/house-gate";
 import { activityRefusalReasons, activitySteps, isNationalPending, profileLinksFor, readMyActivityLinks, type Activity, type LinksClient } from "@/modules/activities";
 import { loadOwnProfile, type ProfileDbClient } from "@/modules/profiles";
-import { buttonClass, cardClass, noticeClass, SubmitButton, type ButtonVariant } from "@/modules/ui";
+import { buttonClass, noticeClass, SubmitButton, type ButtonVariant } from "@/modules/ui";
 import { activityAction, activityLinksAction } from "./activity-actions";
 import { Worth } from "../pontos/parts";
-import { dateBr, Field, inputClass, OverdueMark } from "./forms";
+import { agendaActionsClass, agendaCardClass, dateBr, Field, inputClass, OverdueMark } from "./forms";
 import { UseProfileLinks } from "./use-profile-links";
 
 const text = instance.activities;
@@ -60,9 +60,9 @@ function LinksForm({ activity, mine }: Readonly<{ activity: Activity; mine: MyLi
   const fromProfile = mine?.profile ?? {};
   return (
     <section aria-labelledby={`${formId}-title`} className="flex min-w-0 basis-full flex-col gap-3">
-      <h3 id={`${formId}-title`} className="text-lg font-bold">
+      <h4 id={`${formId}-title`} className="text-lg font-bold">
         {linkText.sentTitle}
-      </h3>
+      </h4>
       {reason && <p className={noticeClass("info")}>{linkText.returned.replace("{reason}", reason)}</p>}
       <p id={`${formId}-hint`} className="text-base text-ink-muted">
         {linkText.fieldHint}
@@ -142,53 +142,62 @@ export function OriginBadge({ origin, course = null }: Readonly<{ origin: Activi
 export function ActivityCard({ activity, links }: Readonly<{ activity: Activity; links?: MyLinks }>) {
   const steps = activitySteps(activity);
   const asksLinks = activity.linkNetworks.length > 0;
+  const isSent = activity.response === "delivered" || activity.response === "approved";
   const work = instance.teamWork;
   const highlight = isNationalPending(activity) ? " border-l-8 border-l-primary-ink" : "";
   return (
-    <li className={`${cardClass()} min-w-0${highlight}`} data-testid="my-activity">
-      <OriginBadge origin={activity.origin} course={activity.course ? (activity.required ? "required" : "optional") : null} />
-      <h2 className="text-lg font-bold break-words">{activity.title}</h2>
-      {/* O optativo (curso aberto de outra casa) não atrasa. */}
-      {activity.status === "open" && activity.required && <OverdueMark dueOn={activity.dueOn} status={activity.response} />}
-      <p className="text-base break-words text-ink-muted">
-        {text.responses[activity.response ?? "todo"]} · {work.dueOn.replace("{date}", dateBr(activity.dueOn))}
-        {activity.individual ? ` · ${text.onlyYou}` : ""}
-      </p>
-      <Worth points={activity.points} badge={activity.badgeName} />
-      {activity.description && <p className="text-lg break-words whitespace-pre-line">{activity.description}</p>}
-      {activity.status === "closed" && <p className={noticeClass("info")}>{text.closedHint}</p>}
-      {asksLinks && steps.includes("start") && (
-        <p className="text-base break-words">{linkText.asked.replace("{networks}", activity.linkNetworks.map(networkLabel).join(", "))}</p>
-      )}
-      {asksLinks && steps.includes("deliver") && <LinksForm activity={activity} mine={links} />}
-      <div className="flex min-w-0 flex-wrap gap-3">
-        {steps.includes("start") && <ActivityButton action="start" activityId={activity.id} label={work.start} about={activity.title} />}
-        {steps.includes("deliver") && !asksLinks && <ActivityButton action="deliver" activityId={activity.id} label={work.deliver} about={activity.title} />}
-        {steps.includes("refuse") && (
-          <details className="min-w-0 basis-full">
-            <summary className="cursor-pointer py-2 text-base font-semibold">{work.refuseTitle}</summary>
-            <form action={activityAction} className="flex flex-col gap-3 pt-2">
-              <input type="hidden" name="acao" value="refuse" />
-              <input type="hidden" name="atividade" value={activity.id} />
-              <Field label={work.reasonLabel}>
-                <select name="motivo" required defaultValue="" className={inputClass}>
-                  <option value="" disabled>
-                    {work.choose}
-                  </option>
-                  {activityRefusalReasons.map((reason) => (
-                    <option key={reason} value={reason}>
-                      {work.reasons[reason]}
-                    </option>
-                  ))}
-                </select>
-              </Field>
-              <SubmitButton className={buttonClass("secondary", "md")} pendingLabel={text.saving} name={`${text.refuse}: ${activity.title}`}>
-                {text.refuse}
-              </SubmitButton>
-            </form>
-          </details>
+    <li className={`${agendaCardClass}${highlight}`} data-testid="my-activity">
+      <div className="flex min-w-0 flex-col gap-2">
+        <OriginBadge origin={activity.origin} course={activity.course ? (activity.required ? "required" : "optional") : null} />
+        <h3 className="text-lg font-bold break-words">{activity.title}</h3>
+        {/* O optativo (curso aberto de outra casa) não atrasa. */}
+        {activity.status === "open" && activity.required && <OverdueMark dueOn={activity.dueOn} status={activity.response} />}
+        <p className="text-base break-words text-ink-muted">
+          {text.responses[activity.response ?? "todo"]} · <span className="whitespace-nowrap">{work.dueOn.replace("{date}", dateBr(activity.dueOn))}</span>
+          {activity.individual ? ` · ${text.onlyYou}` : ""}
+        </p>
+        <Worth points={activity.points} badge={activity.badgeName} />
+        {activity.description && <p className="text-lg break-words whitespace-pre-line">{activity.description}</p>}
+        {activity.status === "closed" && <p className={noticeClass("info")}>{isSent ? text.closedHint : text.closedUnsent}</p>}
+        {asksLinks && steps.includes("start") && (
+          <p className="text-base break-words">{linkText.asked.replace("{networks}", activity.linkNetworks.map(networkLabel).join(", "))}</p>
         )}
       </div>
+      {steps.length > 0 && (
+        <div className={agendaActionsClass}>
+          {steps.includes("start") && <ActivityButton action="start" activityId={activity.id} label={work.start} about={activity.title} variant="primary" />}
+          {steps.includes("deliver") && !asksLinks && <ActivityButton action="deliver" activityId={activity.id} label={work.deliver} about={activity.title} variant="primary" />}
+          {steps.includes("refuse") && (
+            <details className="min-w-0 basis-full">
+              <summary className="cursor-pointer py-2 text-base font-semibold">{work.refuseTitle}</summary>
+              <form action={activityAction} className="flex flex-col gap-3 pt-2">
+                <input type="hidden" name="acao" value="refuse" />
+                <input type="hidden" name="atividade" value={activity.id} />
+                <Field label={work.reasonLabel}>
+                  <select name="motivo" required defaultValue="" className={inputClass}>
+                    <option value="" disabled>
+                      {work.choose}
+                    </option>
+                    {activityRefusalReasons.map((reason) => (
+                      <option key={reason} value={reason}>
+                        {work.reasons[reason]}
+                      </option>
+                    ))}
+                  </select>
+                </Field>
+                <SubmitButton className={buttonClass("secondary", "md")} pendingLabel={text.saving} name={`${text.refuse}: ${activity.title}`}>
+                  {text.refuse}
+                </SubmitButton>
+              </form>
+            </details>
+          )}
+        </div>
+      )}
+      {asksLinks && steps.includes("deliver") && (
+        <div className="min-w-0 sm:col-span-full">
+          <LinksForm activity={activity} mine={links} />
+        </div>
+      )}
     </li>
   );
 }

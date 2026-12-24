@@ -1,5 +1,6 @@
 // API pública do módulo de atividades (#527, ADR 0021).
 export {
+  activityDueState,
   activityDescriptionMaxLength,
   activityRefusalReasons,
   activitySteps,
@@ -11,6 +12,7 @@ export {
   type ActivityAction,
   type ActivityOrigin,
   type ActivityStep,
+  type ListEntry,
   type ResponseStatus,
 } from "./domain/activities";
 export {

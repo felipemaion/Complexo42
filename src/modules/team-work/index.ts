@@ -13,6 +13,7 @@ export { missionsAcrossTeams, type MissionRow, type OpenMission } from "./domain
 export { readMyTasks, type MyTask } from "./server/my-tasks";
 export { readMyTeams, readTeamWork, runWorkCall, type Mission, type Person, type TaskItem, type TeamTask, type TeamWork } from "./server/team-work";
 export { addDays, agendaGroups, scheduleTasks, type AgendaGroup, type PlannedTask, type ProposedTask, type ScheduledTask } from "./domain/schedule";
+export { dueBands, type DueBand, type DueBandKey, type DueState } from "./domain/due-bands";
 export { ganttLayout, type GanttArrow, type GanttBar, type GanttLayout, type GanttRow, type GanttScale } from "./domain/gantt-layout";
 export { dependencyControls, MAX_PREDECESSORS, type DependencyControls, type LinkableTask } from "./domain/dependencies";
 export { filterEntries, filterQuery, filterValues, missionSummary, parseMissionFilter, situationFilters, type MissionFilter, type MissionSummary, type PersonFilter, type SituationFilter } from "./domain/mission-view";
