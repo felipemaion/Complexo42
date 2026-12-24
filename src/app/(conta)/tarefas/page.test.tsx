@@ -310,6 +310,13 @@ describe("aba Tarefas (#673)", () => {
       expect(html).not.toContain("run-teams");
     });
 
+    it("em Coordeno, se as missões não carregam, o título, as abas e a volta continuam no celular", async () => {
+      readOpenWork.mockResolvedValue(null);
+      const html = await render({ aba: "coordeno", tarefa: TASK });
+      expect(html).toContain(instance.teamWork.errors.failed);
+      expect(html).not.toContain("max-lg:hidden");
+    });
+
     it("tarefa que a pessoa não vê avisa, e valor inválido na URL é ignorado", async () => {
       readTaskDetail.mockResolvedValue(null);
       expect(await render({ tarefa: TASK })).toContain(instance.teamWork.taskPanel.missing);

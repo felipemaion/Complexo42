@@ -16,6 +16,7 @@ import { TaskCounters } from "./counter-parts";
 import { RunTeams, TaskForMe, TaskTabs, type TaskTab } from "./coordination-parts";
 import { Outcome } from "./forms";
 import { RunTaskAgenda } from "./run-agenda-parts";
+import { LIST_TITLE_ID } from "./panel-focus";
 import type { TaskPlace } from "./place";
 import { TaskPanel } from "./task-panel";
 import { MissionFilterNote, MissionPanel } from "./mission-panel";
@@ -96,12 +97,15 @@ export default async function MyTasksPage({ searchParams }: Readonly<{ searchPar
   const openTask = tab !== "schedule" && isUuid(query.tarefa) ? query.tarefa.toLowerCase() : undefined;
   const here: TaskPlace = { ...place, task: openTask };
   const detail = openTask ? await readTaskDetail(client, openTask, user.id, (id) => managed.teams.some((team) => team.id === id), decryptField) : null;
-  const panel = openTask && <TaskPanel detail={detail} taskId={openTask} me={user.id} place={place} />;
+  // A chave recria o painel a cada tarefa: o que foi digitado em uma não passa para a outra.
+  const panel = openTask && <TaskPanel key={openTask} detail={detail} taskId={openTask} me={user.id} place={place} />;
   // No celular, com uma tarefa aberta, ela é a tela: o resto some até a pessoa voltar para a lista.
-  const listOnly = panel ? "max-lg:hidden" : "";
+  // Se uma leitura falhou e o painel não vai aparecer, o título, as abas e a volta ficam.
+  const isPanelShown = Boolean(panel) && list !== null && teams !== null && !(run && work === null);
+  const listOnly = isPanelShown ? "max-lg:hidden" : "";
   return (
     <PageShell width={tab !== "mine" || cards.length > 0 || panel ? "wide" : "content"}>
-      <h1 className={`text-3xl font-bold sm:text-4xl ${listOnly}`}>{text.title}</h1>
+      <h1 id={LIST_TITLE_ID} tabIndex={-1} className={`text-3xl font-bold focus:outline-none sm:text-4xl ${listOnly}`}>{text.title}</h1>
       {query.de === "atividade" ? <ActivityOutcome ok={query.ok} error={query.erro} /> : <Outcome ok={query.ok} error={query.erro} />}
       {list === null || teams === null ? (
         <p role="alert" className={noticeClass("error")}>

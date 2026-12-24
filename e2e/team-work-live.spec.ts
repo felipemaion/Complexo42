@@ -867,6 +867,17 @@ test("a aba Tarefas: quem coordena vê \"Coordeno\" sem ser membro; o membro cri
   await expect(panel.getByRole("heading", { name: "Avisar os vizinhos" })).toBeFocused();
   await expect(panel).toContainText("Mutirão da praça");
   await expect(runTasks).toHaveCount(2);
+  // O que foi digitado em uma tarefa, sem salvar, não passa para a outra.
+  await panel.getByLabel("Prazo", { exact: true }).fill(day(9));
+  await runTasks.getByRole("link", { name: "Pintar os bancos" }).click();
+  await expect(panel.getByRole("heading", { name: "Pintar os bancos" })).toBeFocused();
+  await expect(panel.getByLabel("Prazo", { exact: true })).toHaveValue(day(3));
+  // Fechar devolve o foco ao cartão de onde a pessoa saiu.
+  await panel.getByRole("link", { name: "Fechar" }).click();
+  await expect(panel).toHaveCount(0);
+  await expect(runTasks.getByRole("link", { name: "Pintar os bancos" })).toBeFocused();
+  await runTasks.getByRole("link", { name: "Avisar os vizinhos" }).click();
+  await expect(panel.getByRole("heading", { name: "Avisar os vizinhos" })).toBeFocused();
   await panel.getByLabel("Prazo", { exact: true }).fill(day(5));
   await panel.getByRole("button", { name: "Mudar prazo" }).click();
   await expect(lead).toHaveURL(/\/tarefas\?ok=due&aba=coordeno&tarefa=[0-9a-f-]{36}$/);
@@ -884,6 +895,14 @@ test("a aba Tarefas: quem coordena vê \"Coordeno\" sem ser membro; o membro cri
   await panel.getByRole("link", { name: "Voltar para a lista" }).click();
   await expect(panel).toHaveCount(0);
   await expect(runTasks.first()).toBeVisible();
+  await expect(runTasks.getByRole("link", { name: "Avisar os vizinhos" })).toBeFocused();
+  // Sem o cartão na lista (o filtro o esconde), o foco vai para o título da tela.
+  const cardHref = await runTasks.getByRole("link", { name: "Avisar os vizinhos" }).getAttribute("href");
+  await lead.goto(`${cardHref}&so=atrasadas`);
+  await expect(panel.getByRole("heading", { name: "Avisar os vizinhos" })).toBeFocused();
+  await expect(runTasks).toHaveCount(0);
+  await panel.getByRole("link", { name: "Voltar para a lista" }).click();
+  await expect(lead.getByRole("heading", { level: 1 })).toBeFocused();
   // O responsável marca o subitem e inicia pelo painel, em Minhas.
   await member.setViewportSize({ width: 1440, height: 900 });
   await member.goto("/tarefas");
@@ -912,6 +931,8 @@ test("a aba Tarefas: quem coordena vê \"Coordeno\" sem ser membro; o membro cri
   await expect(own.getByTestId("checklist")).toContainText("1 de 1");
   await own.getByRole("button", { name: "Iniciar: Avisar os vizinhos" }).click();
   await expect(own).toContainText("Fazendo");
+  // O botão usado saiu da tela: o foco volta ao título do painel.
+  await expect(own.getByRole("heading", { name: "Avisar os vizinhos" })).toBeFocused();
   await expect(own.getByRole("button", { name: "Mudar prazo" })).toHaveCount(0);
   await expectAccessible(member, "painel da tarefa em minhas");
 

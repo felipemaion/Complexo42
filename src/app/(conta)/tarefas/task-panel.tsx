@@ -92,7 +92,7 @@ export function TaskPanel({ detail, taskId, me, place }: Readonly<{ detail: Task
       className="flex min-w-0 flex-col gap-4 rounded-card border border-line bg-surface p-5 shadow-card lg:sticky lg:top-4 lg:max-h-[calc(100dvh-2rem)] lg:self-start lg:overflow-y-auto"
       data-testid="task-panel"
     >
-      <PanelFocus titleId={TITLE_ID} task={taskId} />
+      <PanelFocus titleId={TITLE_ID} returnTo={taskAnchor(taskId)} />
       {/* Volta ao cartão de onde a pessoa saiu. */}
       <Link href={`${placePath(place)}#${taskAnchor(taskId)}`} className={`${buttonClass("secondary", "md")} w-fit lg:self-end`}>
         <span className="lg:hidden">
