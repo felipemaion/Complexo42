@@ -36,7 +36,7 @@
 - #742 Links das redes: a pessoa informa, o líder de casa confere
 - #744 Como comprovar que a pessoa fez a Academia
 - #762 Série D de Atenas: redes, colunas e análise de vídeo
-- #763 Entregas semanais por série
+- #763 Entregas semanais por série (ADR 0031, proposto)
 - #764 Módulo teatral obrigatório
 - #789 Botão para ajustar os prazos do modelo à missão
 
