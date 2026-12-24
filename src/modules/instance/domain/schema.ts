@@ -74,6 +74,8 @@ export const instanceConfigSchema = z.strictObject({
   waitlist: z.strictObject({
     title: text,
     message: text,
+    /** Na lista de autorizados, com o cadastro fechado (#701). */
+    registrationClosed: z.strictObject({ title: text, message: text }),
     /** Botão "Sair" da espera (#195): encerra a sessão para trocar de conta. */
     signOutButton: text,
   }),
@@ -540,7 +542,7 @@ export const instanceConfigSchema = z.strictObject({
   }),
   /** Novidades da página inicial (#307): o cartão da janela de troca de casa e o rótulo do link das publicadas. */
   teamSwap: z.strictObject({ menuLink: text, title: text, intro: text, currentTeam: text, noTeam: text, windowOpenUntil: text, windowOpen: text, windowClosed: text, formLegend: text, anyTeam: text, noOptions: text, formHint: text, submit: text, sending: text, pendingTitle: text, pendingLine: text, anyTeamShort: text, nextSteps: text, cancelButton: text, canceling: text, loading: text, loadFailed: text, homeOpen: text, homePending: text, last: z.strictObject({ approved: text, moved: text, refused: text, cancelled: text, expired: text, closed: text }), done: z.strictObject({ sent: text, cancelled: text }), errors: z.strictObject({ window_closed: text, unavailable: text, exists: text, closed: text, invalid: text, failed: text }), coordination: z.strictObject({ title: text, intro: text, empty: text, loadFailed: text, unnamed: text, line: text, anyTeam: text, approve: text, approveTo: text, refuse: text, moveLabel: text, moveChoose: text, move: text, saving: text, done: z.strictObject({ approved: text, moved: text, refused: text }), errors: z.strictObject({ window_closed: text, unavailable: text, exists: text, closed: text, invalid: text, failed: text }) }) }),
-  cycles: z.strictObject({ menuLink: text, title: text, intro: text, cycleName: text, runningTitle: text, runningNone: text, startedOn: text, plannedTitle: text, plannedNone: text, lastClosedTitle: text, closedOn: text, datesLegend: text, startLabel: text, endLabel: text, noDates: text, datesBoth: text, datesStart: text, datesEnd: text, saveDates: text, createButton: text, startButton: text, startBlocked: text, closeButton: text, reopenButton: text, reopenHint: text, reopenBlocked: text, saving: text, loading: text, summaryTitle: text, summaryRunning: text, summaryNoRunning: text, summaryPlanned: text, summaryNoPlanned: text, summaryLastClosed: text, summaryManual: text, startExplain: text, closeExplain: text, closeConfirm: text, reopenConfirm: text, cancel: text, untilDate: text, opensOn: text, forcedNote: text, noDatesNote: text, windowsTitle: text, windowsIntro: text, registration: z.strictObject({ title: text, rule: text, datesRange: text, stateOpen: text, stateClosed: text, modes: z.strictObject({ auto: text, open: text, closed: text }) }), swap: z.strictObject({ title: text, rule: text, datesRange: text, stateOpen: text, stateClosed: text, modes: z.strictObject({ auto: text, open: text, closed: text }) }), modeLegend: text, saveMode: text, done: z.strictObject({ created: text, started: text, closed: text, reopened: text, dates: text, window: text }), errors: z.strictObject({ invalid: text, forbidden: text, planned_exists: text, running_exists: text, wrong_state: text, failed: text }) }),
+  cycles: z.strictObject({ menuLink: text, title: text, intro: text, cycleName: text, runningTitle: text, runningNone: text, startedOn: text, plannedTitle: text, plannedNone: text, lastClosedTitle: text, closedOn: text, datesLegend: text, startLabel: text, endLabel: text, noDates: text, datesBoth: text, datesStart: text, datesEnd: text, saveDates: text, createButton: text, startButton: text, startBlocked: text, closeButton: text, reopenButton: text, reopenHint: text, reopenBlocked: text, saving: text, loading: text, summaryTitle: text, summaryRunning: text, summaryNoRunning: text, summaryPlanned: text, summaryNoPlanned: text, summaryLastClosed: text, summaryManual: text, startExplain: text, closeExplain: text, closeConfirm: text, reopenConfirm: text, cancel: text, untilDate: text, opensOn: text, forcedNote: text, windowsTitle: text, windowsIntro: text, registration: z.strictObject({ title: text, rule: text, noDatesNote: text, runningNote: text, runningRange: text, lateNote: text, waitingOne: text, waitingMany: text, datesRange: text, stateOpen: text, stateClosed: text, modes: z.strictObject({ auto: text, open: text, closed: text }) }), swap: z.strictObject({ title: text, rule: text, noDatesNote: text, datesRange: text, stateOpen: text, stateClosed: text, modes: z.strictObject({ auto: text, open: text, closed: text }) }), modeLegend: text, saveMode: text, done: z.strictObject({ created: text, started: text, closed: text, reopened: text, dates: text, window: text }), errors: z.strictObject({ invalid: text, forbidden: text, planned_exists: text, running_exists: text, wrong_state: text, failed: text }) }),
   /** Mensagens diretas (ADR 0023). */
   messages: z.strictObject({
     enabled: z.boolean(),
@@ -1538,6 +1540,9 @@ export const instanceConfigSchema = z.strictObject({
         chooseHouse: text,
         button: text,
         done: text,
+        already: text,
+        /** Por que ninguém foi nomeado. `not_confirmed` não diz o motivo: vale também para e-mail sem conta. */
+        refused: z.strictObject({ outside_territory: text, other_house: text, not_confirmed: text }),
         activeTitle: text,
         empty: text,
         columnHouse: text,

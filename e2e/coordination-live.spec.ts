@@ -2,6 +2,7 @@ import { expect, test, type Browser, type Page } from "@playwright/test";
 import { acceptTermIfAsked } from "./accept-term";
 import { chooseCity } from "./choose-city";
 import { giveHouse } from "./give-house";
+import { setRegistrationMode } from "./registration-window";
 import { testEmailDomain, uniqueDigits, uniqueEmail, uniquePhone } from "./unique-email";
 
 // Telas da coordenação (#26, ADR 0008 §1): lista de autorizados e fila de espera. Sem Supabase
@@ -37,6 +38,10 @@ test.describe("coordenação com o Supabase local", () => {
       ...init,
       headers: { apikey: SERVICE_KEY!, Authorization: `Bearer ${SERVICE_KEY}`, "Content-Type": "application/json", ...init.headers },
     });
+
+  // A lista só libera com o cadastro aberto (#701); a espera por estar fechado tem o seu spec, registration-live.
+  test.beforeAll(() => setRegistrationMode(admin, "open"));
+  test.afterAll(() => setRegistrationMode(admin, "auto"));
 
   /** Entra pelo link mágico (gerado pela chave de serviço) num navegador novo. */
   async function openSession(browser: Browser, email: string): Promise<{ page: Page; id: string }> {

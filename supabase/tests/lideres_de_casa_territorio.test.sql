@@ -5,7 +5,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(36);
+select plan(42);
 
 -- Uma região em SP com uma equipe e uma região em MG (os estados e a raiz vêm das migrations).
 insert into public.units (type_id, parent_id, slug, name, path)
@@ -81,34 +81,46 @@ select is(pg_temp.leaders(pg_temp.unit('SP')), array['csp:esparta'], '... e o pa
 select lives_ok($$ select public.grant_house_leader_by_email('rsp540@exemplo.org', pg_temp.unit('SP'), 'esparta') $$,
   'um coordenador regional do estado pode ser nomeado líder de casa do estado');
 select is(pg_temp.leaders(pg_temp.unit('SP')), array['csp:esparta', 'rsp:esparta'], '... e o estado fica com dois líderes da casa');
-select lives_ok($$ select public.grant_house_leader_by_email('cmg540@exemplo.org', pg_temp.unit('MG'), 'esparta') $$,
-  'em outro estado: resposta neutra');
+select is((select public.grant_house_leader_by_email('cmg540@exemplo.org', pg_temp.unit('MG'), 'esparta')), 'not_confirmed',
+  'em outro estado: não confirmado');
 select is(pg_temp.leaders(pg_temp.unit('MG')), '{}'::text[], '... e ninguém é nomeado');
-select lives_ok($$ select public.grant_house_leader_by_email('cmg540@exemplo.org', pg_temp.unit('bh540'), 'esparta') $$,
-  'região de outro estado: resposta neutra');
+select is((select public.grant_house_leader_by_email('cmg540@exemplo.org', pg_temp.unit('bh540'), 'esparta')), 'not_confirmed',
+  'região de outro estado: não confirmado');
 select is(pg_temp.leaders(pg_temp.unit('bh540')), '{}'::text[], '... e ninguém é nomeado');
-select lives_ok($$ select public.grant_house_leader_by_email('csp540@exemplo.org', pg_temp.unit('eq540'), 'esparta') $$,
-  'numa equipe: resposta neutra');
+select is((select public.grant_house_leader_by_email('csp540@exemplo.org', pg_temp.unit('eq540'), 'esparta')), 'not_confirmed',
+  'numa equipe: não confirmado');
 select is(pg_temp.leaders(pg_temp.unit('eq540')), '{}'::text[], '... e ninguém é nomeado');
 select throws_ok(
   $$ insert into public.role_assignments (profile_id, role, unit_id, house_key, granted_by)
      values (pg_temp.person('csp'), 'house_coordinator', pg_temp.unit('eq540'), 'esparta', pg_temp.person('spm')) $$,
   '42501', null, 'pela API direta, numa equipe também não');
-select lives_ok($$ select public.grant_house_leader_by_email('outra540@exemplo.org', pg_temp.unit('SP'), 'esparta') $$,
-  'de outra casa: resposta neutra');
+select is((select public.grant_house_leader_by_email('outra540@exemplo.org', pg_temp.unit('SP'), 'esparta')), 'other_house',
+  'de outra casa: diz que é a casa');
 select is(pg_temp.leaders(pg_temp.unit('SP')), array['csp:esparta', 'rsp:esparta'], '... e não é nomeada');
 select throws_ok(
   $$ insert into public.role_assignments (profile_id, role, unit_id, house_key, granted_by)
      values (pg_temp.person('outra'), 'house_coordinator', pg_temp.unit('SP'), 'esparta', pg_temp.person('spm')) $$,
   '42501', null, 'no próprio estado, pela API direta, quem não é da casa também não');
 -- Abaixo da própria unidade, a regra da casa vale igual (decisão de 12/12/2026).
-select lives_ok($$ select public.grant_house_leader_by_email('outra540@exemplo.org', pg_temp.unit('abc540'), 'esparta') $$,
-  'na região abaixo, de outra casa: resposta neutra');
+select is((select public.grant_house_leader_by_email('outra540@exemplo.org', pg_temp.unit('abc540'), 'esparta')), 'other_house',
+  'na região abaixo, de outra casa: idem');
 select is(pg_temp.leaders(pg_temp.unit('abc540')), array['csp:esparta'], '... e não é nomeada');
 select throws_ok(
   $$ insert into public.role_assignments (profile_id, role, unit_id, house_key, granted_by)
      values (pg_temp.person('outra'), 'house_coordinator', pg_temp.unit('abc540'), 'esparta', pg_temp.person('spm')) $$,
   '42501', null, 'na região abaixo, pela API direta, quem não é da casa também não');
+
+-- O motivo não revela nada de quem está fora do alcance: a pessoa de outro estado e o e-mail sem conta dão o mesmo.
+select is((select public.grant_house_leader_by_email('cmg540@exemplo.org', pg_temp.unit('abc540'), 'esparta')), 'not_confirmed',
+  'pessoa de outro estado, fora do alcance: não confirmado');
+select is((select public.grant_house_leader_by_email('ninguem540@exemplo.org', pg_temp.unit('abc540'), 'esparta')), 'not_confirmed',
+  'e-mail sem conta: a mesma resposta');
+select is((select public.grant_house_leader_by_email('spm540@exemplo.org', pg_temp.unit('SP'), 'esparta')), 'not_confirmed',
+  'a si mesmo: não confirmado');
+select is((select public.grant_house_leader_by_email('csp540@exemplo.org', pg_temp.unit('abc540'), 'esparta')), 'already',
+  'quem já é líder dessa casa ali: diz que já era');
+select is(pg_temp.leaders(pg_temp.unit('abc540')), array['csp:esparta'], '... e o papel não se repete');
+select ok(not has_function_privilege('anon', 'public.grant_house_leader_by_email(text, uuid, text)', 'execute'), 'anon não nomeia');
 
 -- ---------------------------------------------------------------------------------------
 -- O nacional: raiz, estado e região
@@ -124,10 +136,10 @@ select lives_ok($$ select public.grant_house_leader_by_email('cmg540@exemplo.org
   'o nacional nomeia na raiz');
 select is(pg_temp.leaders(pg_temp.root()), array['cmg:esparta'], '... e o papel foi concedido');
 -- O nacional, abaixo da raiz, também só nomeia quem é da casa e do território.
-select lives_ok($$ select public.grant_house_leader_by_email('outra540@exemplo.org', pg_temp.unit('SP'), 'esparta') $$,
-  'o nacional, num estado, a quem é de outra casa: resposta neutra');
-select lives_ok($$ select public.grant_house_leader_by_email('cmg540@exemplo.org', pg_temp.unit('abc540'), 'esparta') $$,
-  'o nacional, numa região, a quem é da casa mas de outro território: resposta neutra');
+select is((select public.grant_house_leader_by_email('outra540@exemplo.org', pg_temp.unit('SP'), 'esparta')), 'other_house',
+  'o nacional, num estado, a quem é de outra casa: diz que é a casa');
+select is((select public.grant_house_leader_by_email('cmg540@exemplo.org', pg_temp.unit('abc540'), 'esparta')), 'outside_territory',
+  'o nacional, numa região, a quem é da casa mas de outro território: diz que é o território');
 select is(pg_temp.leaders(pg_temp.unit('SP')) || pg_temp.leaders(pg_temp.unit('abc540')), array['csp:esparta', 'rsp:esparta', 'csp:esparta'],
   '... e ninguém é nomeado');
 select throws_ok(

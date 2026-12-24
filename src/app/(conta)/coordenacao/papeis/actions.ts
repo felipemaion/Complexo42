@@ -37,13 +37,16 @@ export async function grantRoleAction(_state: RoleGrantState, formData: FormData
   return { status: "done" };
 }
 
-/** Líder de casa da região (#526). A resposta é neutra, como a do papel; quem decide é o banco. */
+/** Líder de casa (#526, #540). Quem decide é o banco, que diz se nomeou; "não nomeou" é erro, com o motivo. */
 export async function grantHouseLeaderAction(_state: HouseLeaderState, formData: FormData): Promise<HouseLeaderState> {
   const { client } = await requireUserClient();
   const parsed = parseHouseLeaderRequest(formData, instance.houses.map((house) => house.id));
   if (!parsed.ok) return { status: "error", error: parsed.error };
   try {
-    await grantHouseLeaderByEmail(client, parsed.request);
+    const outcome = await grantHouseLeaderByEmail(client, parsed.request);
+    if (outcome !== "named" && outcome !== "already") return { status: "error", error: outcome };
+    revalidatePath(ROLE_GRANTS_PATH);
+    return { status: "done", outcome };
   } catch (err) {
     if (err instanceof AccessError && (err.code === "forbidden" || err.code === "rate_limited")) {
       return { status: "error", error: err.code };
@@ -51,8 +54,6 @@ export async function grantHouseLeaderAction(_state: HouseLeaderState, formData:
     log.error("house_leader_grant_failed", { reason: err instanceof AccessError ? err.code : "unknown" });
     return { status: "error", error: "failed" };
   }
-  revalidatePath(ROLE_GRANTS_PATH);
-  return { status: "done" };
 }
 
 export async function revokeRoleAction(formData: FormData): Promise<void> {

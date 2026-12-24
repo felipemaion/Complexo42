@@ -48,7 +48,7 @@ profiles.access_status: 'pending' | 'active' | 'waitlisted' | 'blocked'
   chave HMAC e o domínio `em` do ADR 0003). Não guarda o nome nem o e-mail em claro: a planilha de origem fica
   com a coordenação, fora da plataforma.
 - **No primeiro login, o servidor compara o HMAC do e-mail de login com a lista.**
-  - Se o e-mail está na lista, o perfil fica `active`.
+  - Se o e-mail está na lista e o cadastro está aberto, o perfil fica `active`.
   - Se não está, o perfil fica `waitlisted`: a pessoa vê só a mensagem de espera e o próprio
     perfil, e não aparece em busca nem em painel.
 - **Quem já está na espera é liberado pela importação** (aprovado pelo gestor em
@@ -73,8 +73,10 @@ profiles.access_status: 'pending' | 'active' | 'waitlisted' | 'blocked'
   servidor e aplicado pelo banco só se a conta está bloqueada, na mesma transação da exclusão. Se ela
   voltar com o mesmo e-mail, cai na espera, e nada dela fica guardado. A exclusão de conta não
   bloqueada não mexe na lista.
-- **Fora do período de cadastro** (2026-12-16, #612, ADR 0016 item 11; falta no código): sem ciclo
-  aberto, quem entra pela primeira vez vai para a espera, mesmo estando na lista; a abertura libera.
+- **Fora do período de cadastro** (2026-12-16, #612 e #701, ADR 0016 item 11): com o cadastro fechado, quem
+  entra pela primeira vez vai para a espera, mesmo estando na lista, e a tela diz o motivo. A abertura libera
+  quem está na lista, com um `registration_released` no `audit_log` só com a quantidade. Importar a lista com o
+  cadastro fechado não libera na hora. Quem já é membro não é afetado, e o primeiro gestor da raiz também não.
 - **Testes obrigatórios:**
   - quem está `waitlisted` não lê nenhuma tabela além do próprio perfil;
   - um e-mail fora da lista nunca vira `active` sem aprovação;

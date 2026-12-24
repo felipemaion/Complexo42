@@ -193,6 +193,9 @@ sudo APP_CONTAINER=<container-do-app> DB_CONTAINER=<container-do-banco> \
   ativo. Para acrescentar outro: `--adicionar-outro` (acrescenta, nunca substitui).
 - O papel nasce com `granted_by` nulo e só **vale** depois de termo, perfil completo e casa aceita
   (`app.is_active_member`): a pessoa segue pelo termo, questionário e casa no próximo acesso.
+- **Antes de chamar as pessoas, abra o cadastro** (#701): com a primeira coordenação no lugar, o primeiro acesso segue o
+  período. Sem ciclo em andamento, sem início previsto em até 1 mês e sem a janela aberta à mão em
+  `/coordenacao/ciclos`, todo mundo que entra pela primeira vez vai para a espera, mesmo na lista de autorizados.
 - **Papel dado ou tirado à mão por SQL** (sem sessão): o gatilho de `role_assignments` só grava `role_granted` e
   `role_revoked` quando há sessão (#22). Quem concede ou revoga por SQL direto grava o evento à mão, como o bootstrap:
   `insert into public.audit_log (actor_id, event, target_id) values (null, 'role_granted', '<id da pessoa>')`

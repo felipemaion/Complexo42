@@ -87,6 +87,7 @@ test.describe("mensagens diretas com o Supabase local", () => {
     await a.getByLabel("Para quem?").fill("bea");
     await a.getByRole("button", { name: "Buscar" }).click();
     await expect(a.getByRole("main").getByRole("alert")).toHaveText("Digite pelo menos 4 letras.");
+    await expect(a.getByRole("main")).toContainText("nome e sobrenome ajudam");
     // Sem resultado: diz quem aparece na busca, e o "Reportar problema" fica na coluna da tela.
     await a.getByLabel("Para quem?").fill(`ninguem ${tag}`);
     await a.getByRole("button", { name: "Buscar" }).click();

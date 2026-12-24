@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { instance } from "@config/instance";
 import { ALLOWLIST_UPLOAD_PATH, MEMBER_BLOCK_PATH, ROLE_GRANTS_PATH, WAITLIST_QUEUE_PATH } from "@/modules/access";
-import { readCoordinationLinks, sessionHouseClient } from "@/modules/houses";
+import { hasOpenCases, readCoordinationLinks, sessionHouseClient } from "@/modules/houses";
 import { groupCommands, pendingCards, scopedHref, scopeParam, screenAt, screenScopes, screenCommands, type CommandGroup, type CoordinationCommand } from "@/modules/navigation";
 import { readCoordinationScopes, readPending } from "@/modules/navigation/server";
 import { REGIONS_PATH, STATES_PATH } from "@/modules/regions";
@@ -61,7 +61,11 @@ export async function CoordinationScopeScreen({ href, user, client }: Readonly<{
   const scope = screenAt(scopes, href);
   if (!scope) notFound();
   const questionnaireNational = scope.kind === "national" && (await readCoordinationLinks()).national;
-  const commands = screenCommands(scope, { questionnaireNational }).filter((command) => command !== "messageReports" || instance.messages.enabled);
+  const allowed = screenCommands(scope, { questionnaireNational }).filter((command) => command !== "messageReports" || instance.messages.enabled);
+  // A fila de casos do questionário só entra no menu quando há caso (a tela continua abrindo pelo endereço).
+  const casesClient = allowed.includes("queue") ? await sessionHouseClient() : null;
+  const cases = casesClient !== null && (await hasOpenCases(casesClient));
+  const commands = allowed.filter((command) => command !== "queue" || cases);
   const groups = groupCommands(commands);
   // A contagem é da pessoa (soma os papéis dela); a tela mostra só as filas dos comandos que tem (#678).
   // Tela sem fila (a da casa) nem consulta o banco.

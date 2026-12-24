@@ -11,6 +11,7 @@ import {
   parseDatesForm,
   parseWindowForm,
   parseWindowsAdmin,
+  windowNoteOf,
   type Cycle,
 } from "./cycles";
 
@@ -75,9 +76,10 @@ describe("cyclesView", () => {
 
 describe("parseWindowsAdmin", () => {
   it("lê os modos e o estado calculado", () => {
-    expect(parseWindowsAdmin([{ registration_mode: "auto", swap_mode: "open", registration_open: false, swap_open: true }])).toEqual({
+    expect(parseWindowsAdmin([{ registration_mode: "auto", swap_mode: "open", registration_open: false, swap_open: true, registration_waiting: 3 }])).toEqual({
       registration: { mode: "auto", open: false },
       swap: { mode: "open", open: true },
+      registrationWaiting: 3,
     });
   });
 
@@ -151,5 +153,38 @@ describe("autoWindowDates", () => {
 describe("formatDay", () => {
   it("dia/mês/ano", () => {
     expect(formatDay("2027-03-10")).toBe("10/03/2027");
+  });
+});
+
+describe("windowNoteOf (#701): por que a janela está aberta ou fechada", () => {
+  const auto = (open: boolean) => ({ mode: "auto", open }) as const;
+  const today = "2027-02-01";
+
+  it("manual: vale até a nacional mudar", () => {
+    expect(windowNoteOf("registration", { mode: "closed", open: false }, cyclesView([cycle({ status: "running" })]), today)).toEqual({ kind: "manual" });
+  });
+
+  it("cadastro com ciclo em andamento: aberto até o ciclo fechar, com ou sem datas", () => {
+    for (const plannedStart of [null, "2026-11-01"]) {
+      const view = cyclesView([cycle({ status: "running", plannedStart }), cycle({ id: "p", number: 9, status: "planned", plannedStart: "2027-08-01" })]);
+      expect(windowNoteOf("registration", auto(true), view, today)).toEqual({ kind: "running" });
+    }
+  });
+
+  it("cadastro sem ciclo em andamento: segue o início previsto do próximo", () => {
+    const planned = (plannedStart: string | null) => cyclesView([cycle({ status: "planned", plannedStart })]);
+    expect(windowNoteOf("registration", auto(true), planned("2027-02-20"), today)).toEqual({ kind: "until", date: "2027-02-20" });
+    expect(windowNoteOf("registration", auto(false), planned("2027-04-10"), today)).toEqual({ kind: "opens", date: "2027-03-10" });
+    expect(windowNoteOf("registration", auto(false), planned("2027-01-31"), today)).toEqual({ kind: "late" });
+    expect(windowNoteOf("registration", auto(false), planned(null), today)).toEqual({ kind: "no_date" });
+    expect(windowNoteOf("registration", auto(false), cyclesView([]), today)).toEqual({ kind: "no_date" });
+  });
+
+  it("troca: segue as datas do próximo ciclo ou, sem elas, do em andamento", () => {
+    const running = cyclesView([cycle({ status: "running", plannedStart: "2027-01-28" })]);
+    expect(windowNoteOf("swap", auto(true), running, today)).toEqual({ kind: "until", date: "2027-02-04" });
+    expect(windowNoteOf("swap", auto(false), cyclesView([cycle({ status: "planned", plannedStart: "2027-03-10" })]), today)).toEqual({ kind: "opens", date: "2027-03-03" });
+    expect(windowNoteOf("swap", auto(false), cyclesView([cycle({ status: "running", plannedStart: "2027-01-01" })]), today)).toEqual({ kind: "past" });
+    expect(windowNoteOf("swap", auto(false), cyclesView([cycle({ status: "running", plannedStart: null })]), today)).toEqual({ kind: "no_date" });
   });
 });
