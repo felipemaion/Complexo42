@@ -825,6 +825,8 @@ test("para fazer agora: o cartão conta a entrega, leva às missões entre equip
   await expectAccessible(manager, "agora: nacional");
   await card.click();
   await expect(manager).toHaveURL(/\/coordenacao\/missoes\?aprovar=1$/);
+  // Com a busca: são 20 por página (#812), e a gestão nacional vê também as missões dos outros testes.
+  await manager.goto(`/coordenacao/missoes?aprovar=1&q=${stamp}`);
   const row = manager.getByTestId("open-mission").filter({ hasText: `Coleta ${stamp}` });
   await expect(row).toContainText("Para aprovar: 1");
   await expect(row).toContainText(`Equipe do agora ${stamp}`);
@@ -832,9 +834,9 @@ test("para fazer agora: o cartão conta a entrega, leva às missões entre equip
   await row.getByRole("link", { name: `Coleta ${stamp}` }).click();
   await task(manager, "Separar o lixo").getByRole("button", { name: /^Aprovar/ }).click();
   await expect(manager.getByText("Tarefa aprovada.")).toBeVisible();
-  await manager.goto("/coordenacao/missoes?aprovar=1");
+  await manager.goto(`/coordenacao/missoes?aprovar=1&q=${stamp}`);
   await expect(manager.getByTestId("open-mission").filter({ hasText: `Coleta ${stamp}` })).toHaveCount(0);
-  await manager.goto("/coordenacao/missoes");
+  await manager.goto(`/coordenacao/missoes?q=${stamp}`);
   await expect(manager.getByTestId("open-mission").filter({ hasText: `Coleta ${stamp}` })).toContainText("Tarefas ainda não aprovadas: 0");
 
   // A líder, sem papel de coordenação, chega lá pela aba Tarefas.
@@ -1205,7 +1207,7 @@ test("missões abertas paginadas: 20 por página, busca por missão e por equipe
 
   const page = await session(browser, root);
   await page.goto("/coordenacao/missoes");
-  await page.getByLabel("Buscar missão (título, equipe ou unidade)").fill(`paginas ${stamp}`);
+  await page.getByLabel("Buscar missão, equipe ou unidade").fill(`paginas ${stamp}`);
   await page.getByRole("button", { name: "Buscar" }).click();
   const items = page.getByTestId("open-mission");
   await expect(items).toHaveCount(20);
@@ -1225,7 +1227,7 @@ test("missões abertas paginadas: 20 por página, busca por missão e por equipe
   await expect(page).toHaveURL(`${baseURL}/coordenacao/missoes?aprovar=1&q=paginas+${stamp}`);
   await expect(items).toHaveCount(1);
   await expectAccessible(page, "missoes busca e filtro");
-  await page.getByLabel("Buscar missão (título, equipe ou unidade)").fill(`mutirao 05 ${stamp}`);
+  await page.getByLabel("Buscar missão, equipe ou unidade").fill(`mutirao 05 ${stamp}`);
   await page.getByRole("button", { name: "Buscar" }).click();
   await expect(page.getByText("Nenhuma missão com entrega para aprovar nesta busca.")).toBeVisible();
   await expectAccessible(page, "missoes sem resultado");

@@ -2161,7 +2161,7 @@ export const instance = parseInstanceConfig({
       due: "Prazo: {date}",
       tasks: "Tarefas ainda não aprovadas: {tasks}",
       toApprove: "Para aprovar: {count}",
-      searchLabel: "Buscar missão (título, equipe ou unidade)",
+      searchLabel: "Buscar missão, equipe ou unidade",
       searchCount: "Missões encontradas: {count}",
       searchEmpty: "Nenhuma missão encontrada.",
       searchEmptyFiltered: "Nenhuma missão com entrega para aprovar nesta busca.",
