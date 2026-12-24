@@ -53,8 +53,8 @@ export default async function SeriesLeadersPage({ searchParams }: Readonly<{ sea
                 <p className="text-base text-ink-muted">
                   {text.leads.replace("{house}", instance.houses.find((h) => h.id === leader.house)?.name ?? leader.house).replace("{unit}", leader.unit)}
                 </p>
-                {leader.pending && <TrailSummary href={`${SERIES_PATH}/${leader.id}`} name={name} data={leader.pending} />}
                 <SeriesForm action={setLeaderSeriesAction} hidden={{ pessoa: leader.id }} name={name} current={leader.level} editable />
+                {leader.pending && <TrailSummary href={`${SERIES_PATH}/${leader.id}`} name={name} data={leader.pending} />}
               </li>
             );
           })}
