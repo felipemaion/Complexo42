@@ -2172,7 +2172,7 @@ export const instance = parseInstanceConfig({
       empty: "Nenhuma missão aberta.",
       emptyFiltered: "Nenhuma entrega esperando sua aprovação.",
       due: "Prazo: {date}",
-      tasks: "Tarefas ainda não aprovadas: {tasks}",
+      tasks: "Tarefas não aprovadas: {tasks}",
       toApprove: "Para aprovar: {count}",
       searchLabel: "Buscar missão, equipe ou unidade",
       searchCount: "Missões encontradas: {count}",
