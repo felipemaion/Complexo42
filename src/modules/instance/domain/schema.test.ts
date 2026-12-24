@@ -508,6 +508,15 @@ const valid = {
     audiences: ["house", "unit"],
     linkHosts: { video: ["youtu.be"], online: ["meet.google.com"] },
   },
+  series: {
+    houses: [],
+    levels: [{ key: "d", name: "D" }],
+    reasons: { trail_done: "t", direct_entry: "t", criteria_met: "t", missed_deliveries: "t", missed_module: "t", other: "t" },
+    text: {
+      mine: "t", member: "t", change: "t", field: "t", choose: "t", promote: "t", demote: "t", option: "t", save: "t",
+      saving: "t", cancel: "t", changed: "t", errors: { forbidden: "t", cycle: "t", invalid: "t", failed: "t" },
+    },
+  },
   linkChecks: {
     networks: [{ key: "youtube", label: "YouTube", hosts: ["youtube.com"] }],
     returnReasons: ["photo_differs", "other"],

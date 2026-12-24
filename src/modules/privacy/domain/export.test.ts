@@ -139,6 +139,7 @@ const rows: OwnDataRows = {
     { from_unit: "Região 1", to_unit: "Região 2", reason: "house_balance", reason_note: null, status: "refused", created_at: "2026-11-20T10:00:00+00:00", closed_at: "2026-11-21T09:00:00+00:00" },
     { from_unit: "Região 1", to_unit: "Região 2", reason: "other", reason_note: "Mudança de turno", status: "expired", created_at: "2026-11-01T10:00:00+00:00", closed_at: "2026-11-15T10:00:00+00:00" },
   ],
+  series: [{ house_key: "casa-um", from_level: "d", to_level: "c", reason: "trail_done", created_at: "2026-11-22T10:00:00+00:00" }],
   contact_views: [
     { viewer_id: VIEWER, viewer_name_enc: "enc:quemviu", kind: "whatsapp", viewed_at: "2026-11-19T15:00:00+00:00" },
     { viewer_id: null, viewer_name_enc: null, kind: "email", viewed_at: "2026-11-19T16:00:00+00:00" },
@@ -207,7 +208,7 @@ describe("buildOwnDataExport", () => {
 
   it("traz todos os campos, decifrados, com as chaves em português", async () => {
     expect(await build()).toEqual({
-      sobre: { formato: 26, geradoEm: "2026-11-20T01:30:00.000Z", descricao: "Cópia dos seus dados." },
+      sobre: { formato: 27, geradoEm: "2026-11-20T01:30:00.000Z", descricao: "Cópia dos seus dados." },
       conta: { emailDeLogin: "maria@exemplo.org", perfilDoGoogle: null },
       perfil: {
         nome: "Maria Aparecida",
@@ -326,6 +327,8 @@ describe("buildOwnDataExport", () => {
         { de: "Região 1", para: "Região 2", motivo: "equilibrar as casas", situacao: "recusado", pedidoEm: "2026-11-20T10:00:00+00:00", encerradoEm: "2026-11-21T09:00:00+00:00" },
         { de: "Região 1", para: "Região 2", motivo: "Mudança de turno", situacao: "expirado", pedidoEm: "2026-11-01T10:00:00+00:00", encerradoEm: "2026-11-15T10:00:00+00:00" },
       ],
+      // Séries (ADR 0029): de, para, motivo e data, sem quem decidiu.
+      series: [{ casa: "Casa Um", de: "d", para: "c", motivo: "trail_done", em: "2026-11-22T10:00:00+00:00" }],
       quemViuSeuContato: [
         { quem: "Joana Coordena", contato: "whatsapp", em: "2026-11-19T15:00:00+00:00" },
         { quem: null, contato: "email", em: "2026-11-19T16:00:00+00:00" },
@@ -571,6 +574,7 @@ describe("buildOwnDataExport", () => {
         relocations: [],
         points: [],
         relocation_requests: [],
+        series: [],
         contact_views: [],
         contact_requests: [],
       },
@@ -598,6 +602,7 @@ describe("buildOwnDataExport", () => {
       remanejamentos: [],
       pontos: [],
       pedidosDeRemanejamento: [],
+      series: [],
       quemViuSeuContato: [],
     });
   });
