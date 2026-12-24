@@ -5,14 +5,14 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
 import { instance } from "@config/instance";
-import { coordinationViewDeps, eraseNotice, readHouseMembers, readHouseSeries, readSeriesTrail, sessionHouseClient } from "@/modules/houses";
+import { coordinationViewDeps, eraseNotice, readHouseMembers, readHouseSeries, readSeriesTrail, sessionHouseClient, trailComplete } from "@/modules/houses";
 import { screenAt } from "@/modules/navigation";
 import { readCoordinationScopes } from "@/modules/navigation/server";
 import { lookupOwn } from "@/lib/lookup-own";
 import { buttonClass, cardClass, fieldClass, noticeClass, PageShell, SubmitButton, textLinkClass } from "@/modules/ui";
 import { requireUserClient } from "@/server/auth/session";
 import { shortDate } from "../../../../../casas/format";
-import { reviewSeriesItemAction, setSeriesVideoAction } from "../actions";
+import { reviewSeriesItemAction, setSeriesAction, setSeriesVideoAction } from "../actions";
 
 const trail = instance.series.trail;
 const text = trail.text;
@@ -36,7 +36,8 @@ export default async function MemberTrailPage({
   const series = (await readHouseSeries(client, scope.houseKey, scope.unitId)).get(member.id);
   if (!series?.canChange) notFound();
   const data = await readSeriesTrail(client, member.id);
-  const inTrail = series.level === instance.series.levels[0]?.key;
+  const [first, next] = instance.series.levels;
+  const inTrail = series.level === first?.key;
   const failure = query.erro ? (lookupOwn(text.errors, query.erro) ?? text.errors.failed) : undefined;
   const hidden = { casa: scope.houseKey, unidade: scope.unitId, pessoa: member.id };
   return (
@@ -51,6 +52,24 @@ export default async function MemberTrailPage({
         <p role="alert" className={noticeClass("error")}>
           {failure}
         </p>
+      )}
+      {/* O próximo passo, sem voltar à lista. Quem decide se pode é o banco. */}
+      {data && inTrail && next && trailComplete(data.items) && (
+        <section className={cardClass()} aria-labelledby="trail-complete" data-testid="trail-complete">
+          <h2 id="trail-complete" className="text-2xl font-bold">
+            {text.complete}
+          </h2>
+          <p className="text-lg">{text.completeHint.replace("{name}", member.name ?? instance.coordination.houseMembers.unreadableName)}</p>
+          <form action={setSeriesAction}>
+            <input type="hidden" name="casa" value={hidden.casa} />
+            <input type="hidden" name="unidade" value={hidden.unidade} />
+            <input type="hidden" name="pessoa" value={hidden.pessoa} />
+            <input type="hidden" name="mudanca" value={`${next.key}|trail_done`} />
+            <SubmitButton className={buttonClass("primary", "lg")} pendingLabel={text.sending}>
+              {text.promote.replace("{series}", next.name)}
+            </SubmitButton>
+          </form>
+        </section>
       )}
       {data && inTrail && (
         <form action={setSeriesVideoAction} className={cardClass()}>

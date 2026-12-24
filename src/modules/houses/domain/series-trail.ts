@@ -19,3 +19,9 @@ export function trailDeadline(dueAt: string, finalAt: string, now: number = Date
 export function confirmedSteps(items: readonly { item: string; status: string }[]): number {
   return items.filter((i) => i.item !== "old_profile" && i.status === "approved").length;
 }
+
+/** Se nada mais segura a passagem: as três obrigatórias confirmadas e o perfil antigo, se enviado, também. */
+export function trailComplete(items: readonly { item: string; status: string }[]): boolean {
+  const optional = items.find((i) => i.item === "old_profile")?.status;
+  return confirmedSteps(items) === 3 && (optional === undefined || optional === "doing" || optional === "approved");
+}
