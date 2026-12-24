@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { confirmedSteps, eraseNotice, trailDeadline } from "./series-trail";
+import { confirmedSteps, eraseNotice, trailComplete, trailDeadline } from "./series-trail";
 
 const now = Date.parse("2027-05-01T00:00:00Z");
 
@@ -26,5 +26,18 @@ describe("avisos da trilha da série (#762)", () => {
     const all = ["networks", "old_profile", "columns", "analysis"].map((item) => ({ item, status: "approved" }));
     expect(confirmedSteps(all)).toBe(3);
     expect(confirmedSteps([{ item: "old_profile", status: "approved" }, { item: "columns", status: "delivered" }])).toBe(0);
+  });
+
+  it.each([
+    [undefined, true],
+    ["doing", true],
+    ["approved", true],
+    ["delivered", false],
+    ["returned", false],
+  ])("com as três confirmadas e o perfil antigo %s, pode passar: %s", (optional, expected) => {
+    const required = ["networks", "columns", "analysis"].map((item) => ({ item, status: "approved" }));
+    const items = optional ? [...required, { item: "old_profile", status: optional }] : required;
+    expect(trailComplete(items)).toBe(expected);
+    expect(trailComplete(items.slice(1))).toBe(false);
   });
 });

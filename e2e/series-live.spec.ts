@@ -220,19 +220,21 @@ test("a pessoa cumpre a trilha da D, o líder confere e a passa para a C", async
   await expect(person.getByTestId("trail-item-columns")).toContainText("Enviado, esperando o líder");
 
   await lead.reload();
+  await expect(lead.getByTestId("trail-complete")).toHaveCount(0);
   for (const key of ["networks", "columns", "analysis"]) {
     await lead.getByTestId(`review-${key}`).getByRole("button", { name: "Confirmar" }).click();
     await expect(lead.getByTestId(`review-${key}`)).toContainText("Confirmado");
   }
   await shot(lead, "07-lider-confirmado");
 
-  await lead.goto(members);
-  await lead.getByRole("listitem").filter({ hasText: "Pessoa Atenas" }).locator("summary").first().click();
-  const change = lead.locator("form:visible").filter({ has: lead.locator("select[name=mudanca]") });
-  await change.locator("select[name=mudanca]").selectOption("c|trail_done");
-  await shot(lead, "08-lider-mudando-serie");
-  await change.getByRole("button").first().click();
+  // O próximo passo está na própria página, sem voltar à lista.
+  await expectAccessible(lead, "trilha confirmada, para o líder");
+  await lead.getByTestId("trail-complete").getByRole("button", { name: "Passar para a série C" }).click();
   await expect(lead.getByTestId("series-changed")).toBeVisible();
+  const row = lead.getByRole("listitem").filter({ hasText: "Pessoa Atenas" });
+  await expect(row.getByTestId("member-series")).toHaveText("Série C");
+  await row.locator("summary").first().click();
+  await shot(lead, "08-lider-mudando-serie");
 
   await person.goto("/casa");
   await expect(person.getByTestId("my-series")).toContainText("C");
