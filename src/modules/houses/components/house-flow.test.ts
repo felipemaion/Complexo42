@@ -28,7 +28,7 @@ const outdated = () => Promise.reject(new Error('Failed to find Server Action "a
 
 // Casas com atividades já entregues: o caminho "já sei o que quero fazer" só existe assim (#292).
 const delivered = instance.houses.map((house) => ({ ...house, activities: [`Atividade de ${house.name}`] }));
-const mount = (houses = delivered) => render(createElement(HouseFlow, { houses, questionnaire, text }));
+const mount = (houses = delivered) => render(createElement(HouseFlow, { owner: "u1", houses, questionnaire, text }));
 const choose = (house: { name: string }) => text.chooseButton.replace("{house}", house.name);
 const click = (name: string) => fireEvent.click(screen.getByRole("button", { name }));
 

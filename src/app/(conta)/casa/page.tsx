@@ -93,6 +93,7 @@ export default async function HousePage({ searchParams }: Readonly<{ searchParam
         </div>
       ) : (
         <HouseFlow
+          owner={user.id}
           houses={instance.houses}
           questionnaire={toPublicQuestionnaire(getQuestionnaire())}
           text={text}

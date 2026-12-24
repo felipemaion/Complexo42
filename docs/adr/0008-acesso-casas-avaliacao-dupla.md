@@ -103,8 +103,10 @@ consentimento próprio.
 
 **Decisões que continuam valendo:**
 - **A pontuação roda no servidor** (ADR 0014 §1), é uma função pura, configurável e coberta por
-  testes. O navegador manda só as respostas, que ficam só em memória (nunca no log nem no
-  `localStorage`); o que o servidor guarda está no ADR 0014 §5.
+  testes. O navegador manda só as respostas, que nunca vão para o log nem para o `localStorage`.
+  Para sobreviver ao recarregar (#797), o andamento fica no `sessionStorage` da aba, preso à conta
+  e à versão do termo, e é apagado ao aceitar a casa, ao recusar o termo e na tela de entrar; some
+  ao fechar a aba. O que o servidor guarda está no ADR 0014 §5.
 - **Interface:**
   - uma pergunta por tela, com o progresso visível ("3 de 26"), os seis círculos de intensidade
     (nenhum marcado de início) e o botão "próxima";
