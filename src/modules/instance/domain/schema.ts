@@ -1384,7 +1384,7 @@ export const instanceConfigSchema = z.strictObject({
       error: text,
       queues: z.strictObject({ waitlist: plural, reports: plural, deliveries: plural, academy: plural, swaps: plural, relocations: plural, skills: plural }),
     }),
-    missions: z.strictObject({ menuLink: text, title: text, intro: text, all: text, onlyToApprove: text, empty: text, emptyFiltered: text, due: text, tasks: text, toApprove: text, showing: text, fromTasks: text }),
+    missions: z.strictObject({ menuLink: text, title: text, intro: text, all: text, onlyToApprove: text, empty: text, emptyFiltered: text, due: text, tasks: text, toApprove: text, searchLabel: text, searchCount: text, searchEmpty: text, searchEmptyFiltered: text, pagerLabel: text, pagerTopLabel: text, fromTasks: text }),
     title: text,
     intro: text,
     backLink: text,

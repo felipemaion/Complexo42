@@ -853,6 +853,8 @@ test("para fazer agora: o cartão conta a entrega, leva às missões entre equip
   await expectAccessible(manager, "agora: nacional");
   await card.click();
   await expect(manager).toHaveURL(/\/coordenacao\/missoes\?aprovar=1$/);
+  // Com a busca: são 20 por página (#812), e a gestão nacional vê também as missões dos outros testes.
+  await manager.goto(`/coordenacao/missoes?aprovar=1&q=${stamp}`);
   const row = manager.getByTestId("open-mission").filter({ hasText: `Coleta ${stamp}` });
   await expect(row).toContainText("Para aprovar: 1");
   await expect(row).toContainText(`Equipe do agora ${stamp}`);
@@ -860,9 +862,9 @@ test("para fazer agora: o cartão conta a entrega, leva às missões entre equip
   await row.getByRole("link", { name: `Coleta ${stamp}` }).click();
   await task(manager, "Separar o lixo").getByRole("button", { name: /^Aprovar/ }).click();
   await expect(manager.getByText("Tarefa aprovada.")).toBeVisible();
-  await manager.goto("/coordenacao/missoes?aprovar=1");
+  await manager.goto(`/coordenacao/missoes?aprovar=1&q=${stamp}`);
   await expect(manager.getByTestId("open-mission").filter({ hasText: `Coleta ${stamp}` })).toHaveCount(0);
-  await manager.goto("/coordenacao/missoes");
+  await manager.goto(`/coordenacao/missoes?q=${stamp}`);
   await expect(manager.getByTestId("open-mission").filter({ hasText: `Coleta ${stamp}` })).toContainText("Tarefas ainda não aprovadas: 0");
 
   // A líder, sem papel de coordenação, chega lá pela aba Tarefas.
@@ -1210,6 +1212,56 @@ test("lista de equipes paginada: 20 por página, a que tem entrega para aprovar 
   await expect(items.filter({ hasText: `Pag ${stamp} 32` })).toBeVisible();
   await pager.getByRole("link", { name: "Anterior" }).click();
   await expect(items).toHaveCount(20);
+});
+
+test("missões abertas paginadas: 20 por página, busca por missão e por equipe, e o filtro das entregas guarda a busca (#812)", async ({ browser, baseURL }) => {
+  test.setTimeout(240_000);
+  const stamp = Date.now();
+  const root = await createPerson("missoes.raiz");
+  await makeManager(root.id, "br");
+  const ana = await createPerson("missoes.ana", PARENT_PATH);
+  const teamName = `Equipe das páginas ${stamp}`;
+  const teamId = (await (await rpcAs(root, "create_team", { p_parent: await unitId(PARENT_PATH), p_name: teamName })).json()) as string;
+  expect((await rpcAs(root, "add_team_members", { p_team: teamId, p_profiles: [ana.id] })).ok).toBe(true);
+  let last = "";
+  for (let n = 1; n <= 23; n += 1) {
+    const made = await rpcAs(root, "create_team_mission", { p_team: teamId, p_title: `Mutirão ${String(n).padStart(2, "0")}`, p_description: null, p_owner: ana.id, p_due: day(100 + n) });
+    expect(made.ok).toBe(true);
+    last = (await made.json()) as string;
+  }
+  // A de prazo mais distante tem uma entrega: sobe para o começo da lista.
+  const taskUuid = (await (await rpcAs(root, "create_team_task", { p_mission: last, p_title: "Levar as luvas", p_description: null, p_assignee: ana.id, p_due: day(90) })).json()) as string;
+  for (const step of ["start_team_task", "deliver_team_task"]) expect((await rpcAs(ana, step, { p_task: taskUuid })).ok).toBe(true);
+
+  const page = await session(browser, root);
+  await page.goto("/coordenacao/missoes");
+  await page.getByLabel("Buscar missão, equipe ou unidade").fill(`paginas ${stamp}`);
+  await page.getByRole("button", { name: "Buscar" }).click();
+  const items = page.getByTestId("open-mission");
+  await expect(items).toHaveCount(20);
+  await expect(page.getByText("Missões encontradas: 23")).toBeVisible();
+  await expect(items.first()).toContainText("Mutirão 23");
+  await expect(items.first()).toContainText("Para aprovar: 1");
+  const pager = page.getByRole("navigation", { name: "Páginas de missões", exact: true });
+  await expect(pager).toContainText("Página 1 de 2");
+  await expectAccessible(page, "missoes paginadas");
+  await pager.getByRole("link", { name: "Próxima" }).click();
+  await expect(page).toHaveURL(`${baseURL}/coordenacao/missoes?q=paginas+${stamp}&pagina=2`);
+  await expect(items).toHaveCount(3);
+  await expectAccessible(page, "missoes segunda pagina");
+
+  // O filtro guarda a busca e volta ao começo; limpar a busca guarda o filtro.
+  await page.getByRole("link", { name: "Só com entrega para aprovar" }).click();
+  await expect(page).toHaveURL(`${baseURL}/coordenacao/missoes?aprovar=1&q=paginas+${stamp}`);
+  await expect(items).toHaveCount(1);
+  await expectAccessible(page, "missoes busca e filtro");
+  await page.getByLabel("Buscar missão, equipe ou unidade").fill(`mutirao 05 ${stamp}`);
+  await page.getByRole("button", { name: "Buscar" }).click();
+  await expect(page.getByText("Nenhuma missão com entrega para aprovar nesta busca.")).toBeVisible();
+  await expectAccessible(page, "missoes sem resultado");
+  await page.getByRole("link", { name: "Todas", exact: true }).click();
+  await expect(items).toHaveCount(1);
+  await expect(items).toContainText("Mutirão 05");
 });
 
 async function missionId(teamId: string): Promise<string> {

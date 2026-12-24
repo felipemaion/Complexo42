@@ -834,7 +834,7 @@ const valid = {
   },
   coordination: {
     pending: { title: "t", none: "t", error: "t", queues: { waitlist: { one: "t", many: "t" }, reports: { one: "t", many: "t" }, deliveries: { one: "t", many: "t" }, academy: { one: "t", many: "t" }, swaps: { one: "t", many: "t" }, relocations: { one: "t", many: "t" }, skills: { one: "t", many: "t" } } },
-    missions: { menuLink: "t", title: "t", intro: "t", all: "t", onlyToApprove: "t", empty: "t", emptyFiltered: "t", due: "t", tasks: "t", toApprove: "t", showing: "t", fromTasks: "t" },
+    missions: { menuLink: "t", title: "t", intro: "t", all: "t", onlyToApprove: "t", empty: "t", emptyFiltered: "t", due: "t", tasks: "t", toApprove: "t", searchLabel: "t", searchCount: "t", searchEmpty: "t", searchEmptyFiltered: "t", pagerLabel: "t", pagerTopLabel: "t", fromTasks: "t" },
     title: "t",
     intro: "t",
     backLink: "t",
