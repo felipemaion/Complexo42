@@ -90,7 +90,7 @@ as $$
             from public.role_assignments as c
             join public.units as cu on cu.id = c.unit_id
             where c.profile_id = (select auth.uid()) and c.revoked_at is null and c.role = 'house_coordinator'
-              and c.house_key = t.house_key and tu.path operator(extensions.<@) cu.path and tu.path <> cu.path))));
+              and c.house_key = t.house_key and tu.path operator(extensions.<@) cu.path and tu.path operator(extensions.<>) cu.path))));
 $$;
 
 revoke execute on function app.series_levels(), app.series_houses(), app.series_reasons() from public, anon, authenticated;
