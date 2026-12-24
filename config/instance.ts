@@ -1861,7 +1861,9 @@ export const instance = parseInstanceConfig({
     boardTitle: "Quadro da missão",
     onlyMine: "Só as minhas",
     // Resumo e filtros da missão (ADR 0024 §5). "Só as minhas" virou uma opção do filtro de pessoa.
-    summaryApproved: "{approved} de {total} aprovadas",
+    summaryApproved: "{approved} de {total} tarefas aprovadas",
+    summaryApprovedOne: "{approved} de 1 tarefa aprovada",
+    summaryEmpty: "Ainda sem tarefas",
     summaryOverdue: "Atrasadas: {count}",
     summaryWaiting: "Esperando outra: {count}",
     summaryUnassigned: "Sem responsável: {count}",

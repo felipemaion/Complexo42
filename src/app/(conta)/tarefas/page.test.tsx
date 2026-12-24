@@ -103,7 +103,7 @@ describe("aba Tarefas (#673)", () => {
 
     it("mostra o andamento e leva ao cronograma; a missão de equipe que só coordeno não entra", async () => {
       const html = await render();
-      expect(html).toContain("1 de 2 aprovadas");
+      expect(html).toContain("1 de 2 tarefas aprovadas");
       expect(html).toContain(`href="/tarefas/equipes/minha/missoes/${FEIRA}/cronograma"`);
       expect(html).toContain(`href="/tarefas?missao=${FEIRA}"`);
       expect(html).not.toContain("Só coordeno");
@@ -116,6 +116,16 @@ describe("aba Tarefas (#673)", () => {
       const other = await render({ missao: RIFA });
       expect(other).not.toContain("Levar os sacos");
       expect(other).toContain(instance.teamWork.missionPanel.empty);
+    });
+
+    it("a missão escolhida vem primeiro, e a que não tem tarefa diz isso", async () => {
+      const position = (html: string, id: string) => html.indexOf(`/missoes/${id}/cronograma`);
+      const all = await render();
+      expect(position(all, FEIRA)).toBeLessThan(position(all, RIFA));
+      expect(all).toContain(instance.teamWork.summaryEmpty);
+      expect(all).not.toContain("0 de 0");
+      const on = await render({ missao: RIFA });
+      expect(position(on, RIFA)).toBeLessThan(position(on, FEIRA));
     });
 
     it("missão desconhecida na URL não filtra nada", async () => {

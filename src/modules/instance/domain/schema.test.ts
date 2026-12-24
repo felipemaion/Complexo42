@@ -597,6 +597,8 @@ const valid = {
     onlyMine: "Só as minhas",
     // Resumo e filtros da missão (ADR 0024 §5). "Só as minhas" virou uma opção do filtro de pessoa.
     summaryApproved: "{approved} de {total} aprovadas",
+    summaryApprovedOne: "a",
+    summaryEmpty: "a",
     summaryOverdue: "Atrasadas: {count}",
     summaryWaiting: "Esperando outra: {count}",
     summaryUnassigned: "Sem responsável: {count}",

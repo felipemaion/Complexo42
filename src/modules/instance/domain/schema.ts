@@ -1213,7 +1213,7 @@ export const instanceConfigSchema = z.strictObject({
     boardLink: text,
     boardTitle: text,
     onlyMine: text,
-    summaryApproved: text, summaryOverdue: text, summaryWaiting: text, summaryUnassigned: text, filterLegend: text, filterPerson: text, personAll: text,
+    summaryApproved: text, summaryApprovedOne: text, summaryEmpty: text, summaryOverdue: text, summaryWaiting: text, summaryUnassigned: text, filterLegend: text, filterPerson: text, personAll: text,
     personNone: text, filterSituation: text, situations: z.strictObject({ all: text, open: text, overdue: text, waiting: text }), applyFilters: text,
     clearFilters: text, filterEmpty: text, columnCount: text, missionEmpty: text, missionEmptyAction: text,
     missionViews: text, viewBoard: text, viewSchedule: text, scheduleTitle: text, scheduleIntro: text, scheduleEmpty: text, ganttRegion: text, ganttToday: text,

@@ -12,8 +12,6 @@ function fake(tables: Record<string, Result>) {
       const query = {
         select: () => query,
         eq: () => query,
-        neq: () => query,
-        not: () => query,
         in: (column: string, values: string[]) => (filters.push([table, column, values]), query),
         order: () => query,
         // Como o PostgREST: no máximo 1000 por resposta, sem aviso.
@@ -77,7 +75,8 @@ describe("readMissionTasks", () => {
     const read = await readMissionTasks(client, ["m1", "m1"]);
     expect(read).toHaveLength(1500);
     expect(read?.[0]).toEqual({ missionId: "m1", status: "approved", dueOn: "2027-01-10" });
-    expect(filters[0]).toEqual(["team_tasks", "mission_id", ["m1"]]);
+    // A proposta (#704) não tem prazo nem conta: se viesse, a leitura inteira seria recusada.
+    expect(filters.slice(0, 2)).toEqual([["team_tasks", "mission_id", ["m1"]], ["team_tasks", "status", ["todo", "doing", "delivered", "approved"]]]);
   });
 
   it("sem missão, não consulta; falha ou formato inesperado: nulo", async () => {

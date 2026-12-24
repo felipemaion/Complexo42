@@ -90,7 +90,7 @@ team_task_events + related_task_id uuid null; eventos task_dependency_added, tas
 
 ### 5. Telas
 
-- **Missão:** abas **Quadro | Lista | Cronograma** (links, funcionam sem JavaScript). Resumo com "N de M aprovadas",
+- **Missão:** abas **Quadro | Lista | Cronograma** (links, funcionam sem JavaScript). Resumo com "N de M tarefas aprovadas",
   atrasadas, esperando e sem responsável. Filtros por pessoa e por situação.
 - **Cronograma a partir de 768 px:** Gantt em HTML e SVG, sem biblioteca.
   - A coluna de nomes fica fixa e só a área do gráfico rola para o lado.

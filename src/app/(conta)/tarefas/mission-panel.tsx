@@ -15,11 +15,13 @@ const panel = text.missionPanel;
 export function MissionPanel({ missions, selected }: Readonly<{ missions: readonly MissionCard[]; selected?: string }>) {
   // Com uma equipe só, o nome dela em cada cartão não diz nada de novo.
   const hasManyTeams = new Set(missions.map((mission) => mission.teamId)).size > 1;
+  // A escolhida vem primeiro: no celular, a fila recomeça do início a cada página e a esconderia.
+  const ordered = missions.toSorted((a, b) => Number(b.id === selected) - Number(a.id === selected));
   return (
     <nav aria-label={panel.title} className="flex min-w-0 flex-col gap-3" data-testid="mission-panel">
       <h2 className="text-xl font-bold">{panel.title}</h2>
       <ul className="flex min-w-0 snap-x gap-3 overflow-x-auto pb-2 lg:flex-col lg:overflow-visible lg:pb-0">
-        {missions.map((mission) => {
+        {ordered.map((mission) => {
           const isSelected = mission.id === selected;
           return (
             <li

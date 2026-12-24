@@ -397,7 +397,7 @@ test("o quadro: cada um move só o que pode, pelo teclado; resumo, filtros e con
   await expect(member.getByText("Tarefa cancelada")).toHaveCount(0);
   await expect(card(member, "todo", "Falar com a prefeitura").getByRole("button")).toHaveCount(0);
   // Resumo e contagem por coluna (ADR 0024 §5); a cancelada não conta.
-  await expect(member.getByTestId("mission-summary")).toContainText("0 de 2 aprovadas");
+  await expect(member.getByTestId("mission-summary")).toContainText("0 de 2 tarefas aprovadas");
   await expect(member.getByRole("heading", { name: "A fazer (2)" })).toBeVisible();
   // Sem filtro ligado, os filtros vêm recolhidos; com filtro, abertos.
   await expect(member.getByTestId("filters")).not.toHaveAttribute("open", "");
@@ -630,7 +630,7 @@ test("cronograma (ADR 0024): Gantt com barras que são links no desktop e linha 
   await lead.setViewportSize({ width: 1440, height: 900 });
   await lead.goto(`/tarefas/equipes/${teamId}`);
   // Fatia 7: cada missão mostra o resumo na tela da equipe.
-  await expect(mission(lead, "Reunião de moradores").getByTestId("mission-summary")).toContainText("2 de 5 aprovadas");
+  await expect(mission(lead, "Reunião de moradores").getByTestId("mission-summary")).toContainText("2 de 5 tarefas aprovadas");
   await expect(mission(lead, "Reunião de moradores").getByTestId("mission-summary")).toContainText("Atrasadas: 1 · Esperando outra: 1");
   const adjust = byTitle(lead, "team-task", "Fazer a ata").getByTestId("adjust-task");
   await adjust.locator("summary").click();
@@ -752,7 +752,7 @@ test("a aba Tarefas: quem coordena vê \"Que eu coordeno\" sem ser membro; o mem
   await member.goto("/tarefas");
   const card = (title: string) => member.getByTestId("mission-card").filter({ has: member.getByRole("heading", { name: title }) });
   await expect(member.getByTestId("mission-card")).toHaveCount(2);
-  await expect(card("Horta comunitária")).toContainText("0 de 1 aprovadas");
+  await expect(card("Horta comunitária")).toContainText("0 de 1 tarefa aprovada");
   await expectAccessible(member, "aba minhas");
   await card("Horta comunitária").getByRole("link", { name: "Cronograma: Horta comunitária" }).click();
   await expect(member).toHaveURL(new RegExp(`/missoes/${missionUuid}/cronograma$`));
@@ -1374,6 +1374,13 @@ test("proposta de tarefa: o membro propõe, a líder aceita com responsável e p
   await expect(member.getByTestId("proposal").first()).toContainText("Aguardando a coordenação.");
   await expect(member.getByRole("button", { name: /^Recusar/ })).toHaveCount(0);
   await shot(member, "21-autor-esperando");
+  // Com proposta pendente, o andamento continua aparecendo (#719), para quem propôs e para quem conduz.
+  for (const person of [beto, ana]) {
+    const tasksPage = await session(browser, person);
+    await tasksPage.goto("/tarefas");
+    await expect(tasksPage.getByTestId("mission-card").filter({ hasText: "Mapa do bairro" })).toContainText("Ainda sem tarefas");
+    await expect(tasksPage.getByText("Não foi possível carregar o andamento.")).toHaveCount(0);
+  }
 
   const colleague = await session(browser, caio);
   await colleague.goto(teamUrl);

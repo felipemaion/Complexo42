@@ -58,17 +58,18 @@ export async function readOpenWork(client: HouseClient, teamIds: readonly string
   };
 }
 
-// Quem conduz a equipe lê também a proposta ainda sem prazo (#704): ela não é tarefa da missão até ser aceita.
-const progressRows = z.array(z.object({ mission_id: z.string(), status: taskRows.element.shape.status, due_on: z.string().nullable() }));
+// Só as situações que contam no andamento: a proposta (#704) e a cancelada nem são lidas.
+const COUNTED = [...PENDING, "approved"];
+const progressRows = z.array(taskRows.element.pick({ mission_id: true, status: true }).extend({ due_on: z.string() }));
 
-/** A situação de todas as tarefas não canceladas das missões, para o andamento (#719). Nulo quando a leitura falha. */
+/** A situação das tarefas das missões, para o andamento (#719). Nulo quando a leitura falha. */
 export async function readMissionTasks(client: HouseClient, missionIds: readonly string[]): Promise<MissionTask[] | null> {
   const read = await Promise.all(
     chunks([...new Set(missionIds)]).map((ids) =>
-      readAllPages((from, to) => range(client.from("team_tasks").select("mission_id,status,due_on").in("mission_id", ids).neq("status", "cancelled").order("id", { ascending: true }), from, to)),
+      readAllPages((from, to) => range(client.from("team_tasks").select("mission_id,status,due_on").in("mission_id", ids).in("status", COUNTED).order("id", { ascending: true }), from, to)),
     ),
   );
   if (read.some((batch) => batch.error)) return null;
   const rows = progressRows.safeParse(read.flatMap((batch) => batch.data ?? []));
-  return rows.success ? rows.data.flatMap((t) => (t.due_on === null ? [] : [{ missionId: t.mission_id, status: t.status, dueOn: t.due_on }])) : null;
+  return rows.success ? rows.data.map((t) => ({ missionId: t.mission_id, status: t.status, dueOn: t.due_on })) : null;
 }
