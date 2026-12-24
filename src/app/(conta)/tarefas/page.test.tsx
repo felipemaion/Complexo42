@@ -3,16 +3,19 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { instance } from "@config/instance";
 
 const readOpenWork = vi.fn();
+const readMyActivities = vi.fn();
+const readMyTasks = vi.fn();
+const myTasks = [
+  { id: "t1", title: "Levar os sacos", status: "todo", assigneeId: "eu", assignedBy: null, dueOn: "2027-01-10", teamId: "minha", missionTitle: "Feira", missionDueOn: "2027-01-10", openItems: 0 },
+  { id: "t2", title: "Reservar a sala", status: "approved", assigneeId: "eu", assignedBy: null, dueOn: "2027-01-02", teamId: "minha", missionTitle: "Feira", missionDueOn: "2027-01-10", openItems: 0 },
+];
 vi.mock("@/server/auth/session", () => ({ requireUserClient: async () => ({ user: { id: "eu" } }) }));
 vi.mock("@/modules/houses", () => ({ sessionHouseClient: async () => ({}) }));
-vi.mock("@/modules/activities", () => ({ readMyActivities: async () => [], activityDueState: () => "open", singleList: (tasks: object[]) => tasks.map((item) => ({ kind: "task", item })) }));
+vi.mock("@/modules/activities", () => ({ readMyActivities: () => readMyActivities(), activityDueState: () => "open", singleList: (tasks: object[]) => tasks.map((item) => ({ kind: "task", item })) }));
 vi.mock("@/modules/teams", () => ({ readManagedTeams: async () => ({ parents: [], teams: [{ id: "coordenada", name: "Equipe Coordenada", parentName: null }] }) }));
 vi.mock("@/modules/team-work", async (original) => ({
   ...(await original<typeof import("@/modules/team-work")>()),
-  readMyTasks: async () => [
-    { id: "t1", title: "Levar os sacos", status: "todo", assigneeId: "eu", assignedBy: null, dueOn: "2027-01-10", teamId: "minha", missionTitle: "Feira", missionDueOn: "2027-01-10", openItems: 0 },
-    { id: "t2", title: "Reservar a sala", status: "approved", assigneeId: "eu", assignedBy: null, dueOn: "2027-01-02", teamId: "minha", missionTitle: "Feira", missionDueOn: "2027-01-10", openItems: 0 },
-  ],
+  readMyTasks: () => readMyTasks(),
   readMyTeams: async () => [{ id: "minha", name: "Equipe Minha", isLead: false }],
   readOpenWork: (...args: unknown[]) => readOpenWork(...args),
 }));
@@ -25,6 +28,8 @@ const render = async (query: Record<string, string> = {}) => renderToStaticMarku
 describe("aba Tarefas (#673)", () => {
   beforeEach(() => {
     readOpenWork.mockReset().mockResolvedValue({ missions: [], tasks: [] });
+    readMyActivities.mockReset().mockResolvedValue([]);
+    readMyTasks.mockReset().mockResolvedValue(myTasks);
   });
 
   it("consulta só as equipes que a pessoa coordena ou de que é membro", async () => {
@@ -68,5 +73,18 @@ describe("aba Tarefas (#673)", () => {
     expect(html).toMatch(/<details[^>]*data-testid="band-finished"/);
     expect(html).not.toMatch(/<details[^>]*open=""[^>]*data-testid="band-finished"/);
     expect(html).toMatch(/<button[^>]*bg-primary[^>]*>/);
+  });
+
+  it("só com concluídas, diz que não há tarefas agora; com falha nas atividades, avisa e não diz", async () => {
+    const empty = instance.teamWork.mineEmpty;
+    readMyTasks.mockResolvedValue([myTasks[1]]);
+    expect(await render()).toContain(empty);
+    readMyActivities.mockResolvedValue(null);
+    for (const tasks of [[myTasks[1]], []]) {
+      readMyTasks.mockResolvedValue(tasks);
+      const html = await render();
+      expect(html).toContain(instance.activities.errors.load);
+      expect(html).not.toContain(empty);
+    }
   });
 });

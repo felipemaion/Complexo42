@@ -38,7 +38,8 @@ function TaskCard({ task, userId }: Readonly<{ task: MyTask; userId: string }>) 
   );
 }
 
-export function TaskAgenda({ list, userId, links }: Readonly<{ list: readonly Entry[]; userId: string; links: ReadonlyMap<string, MyLinks> }>) {
+/** `isComplete`: a leitura das atividades deu certo. Sem ela, não dá para dizer que não há tarefas. */
+export function TaskAgenda({ list, userId, links, isComplete }: Readonly<{ list: readonly Entry[]; userId: string; links: ReadonlyMap<string, MyLinks>; isComplete: boolean }>) {
   const bands = dueBands(list, placeOf, todayBr());
   const sections = bands.map((band) => {
     const title = text.bands[band.key].replace("{count}", String(band.items.length));
@@ -69,7 +70,7 @@ export function TaskAgenda({ list, userId, links }: Readonly<{ list: readonly En
   });
   return (
     <>
-      {bands.every((band) => band.key === "finished") && <p className="text-lg text-ink-muted">{text.mineEmpty}</p>}
+      {isComplete && bands.every((band) => band.key === "finished") && <p className="text-lg text-ink-muted">{text.mineEmpty}</p>}
       {sections}
     </>
   );

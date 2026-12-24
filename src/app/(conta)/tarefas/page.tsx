@@ -83,7 +83,7 @@ export default async function MyTasksPage({ searchParams }: Readonly<{ searchPar
               {list.length === 0 && activities !== null ? (
                 <p className="text-lg text-ink-muted">{text.mineEmpty}</p>
               ) : (
-                <TaskAgenda list={list} userId={user.id} links={myLinks} />
+                <TaskAgenda list={list} userId={user.id} links={myLinks} isComplete={activities !== null} />
               )}
               <section aria-labelledby="my-teams" className="flex flex-col gap-3">
                 <h2 id="my-teams" className="text-xl font-bold">
