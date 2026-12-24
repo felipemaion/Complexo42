@@ -326,7 +326,7 @@ export const instance = parseInstanceConfig({
     viewsTitle: "Quem viu seu contato",
     viewsEmpty: "Ninguém viu seu contato até agora.",
     viewsLine: "{name} viu {kind} em {date}",
-    viewsKinds: { whatsapp: "seu WhatsApp", social: "suas redes sociais", email: "seu e-mail", activity_links: "os links das suas redes numa atividade" },
+    viewsKinds: { whatsapp: "seu WhatsApp", social: "suas redes sociais", email: "seu e-mail", activity_links: "os links das suas redes numa atividade", series_trail: "a sua trilha da série" },
     viewsUnknownPerson: "Uma pessoa que saiu da plataforma",
     viewsNote: "Aqui aparecem os 200 acessos mais recentes. A lista completa vem no arquivo de \"Baixar meus dados\".",
   },
@@ -1739,6 +1739,27 @@ export const instance = parseInstanceConfig({
       missed_deliveries: "não cumpriu as entregas",
       missed_module: "faltou ao módulo",
       other: "outro motivo",
+    },
+    // Trilha da série inicial (#762, ADR 0029 §4). As chaves espelham `app.series_columns()`,
+    // `app.series_profile_reasons()` e `app.series_item_return_reasons()` (teste compara).
+    trail: {
+      analysisMax: 4000,
+      columns: {
+        politics_law: "Política e jurídico",
+        society_culture: "Sociedade e cultura",
+        technology: "Tecnologia",
+        education_research: "Ensino e pesquisa",
+        nature: "Natureza",
+        health: "Saúde",
+      },
+      profileReasons: { has_audience: "o perfil antigo já tem público", handle_taken: "o nome já estava em uso", other: "outro motivo" },
+      returnReasons: {
+        photo_differs: "foto diferente",
+        handle_differs: "@ diferente",
+        link_broken: "link não abre",
+        incomplete: "incompleto",
+        other: "outro motivo",
+      },
     },
     text: {
       mine: "Sua série: {series}",
