@@ -18,4 +18,15 @@ describe("ConsentTermView", () => {
     expect(html).toContain("Este é o termo que você aceitou.");
     expect(html).not.toContain(consentTerm.intro);
   });
+
+  it("o resumo do que mudou só aparece para quem já aceitou outra versão, antes do texto completo", () => {
+    const first = renderToStaticMarkup(createElement(ConsentTermView, { term: consentTerm }));
+    expect(first).not.toContain(consentTerm.changes.title);
+    const again = renderToStaticMarkup(createElement(ConsentTermView, { term: consentTerm, showChanges: true }));
+    expect(again).toContain(consentTerm.changes.intro);
+    expect(again).not.toContain(consentTerm.intro);
+    for (const item of consentTerm.changes.items) expect(again).toContain(item);
+    expect(again.indexOf(consentTerm.changes.title)).toBeLessThan(again.indexOf(consentTerm.sections[0]!.heading));
+    for (const section of consentTerm.sections) expect(again).toContain(section.heading);
+  });
 });

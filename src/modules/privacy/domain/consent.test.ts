@@ -5,6 +5,7 @@ const valid = {
   version: "v1",
   title: "Seus dados",
   intro: "Leia com calma.",
+  changes: { intro: "O termo mudou.", title: "O que mudou", items: ["Um.", "Dois.", "Três."] },
   sections: [{ heading: "Para que usamos", paragraphs: ["Para organizar as equipes."] }],
   checkboxLabel: "Li e concordo",
   continueButton: "Continuar",
@@ -32,6 +33,11 @@ describe("parseConsentTerm", () => {
     expect(() => parseConsentTerm(withLegal)).toThrow("sections.0.paragraphs.0");
     const withDecide = { ...valid, intro: "[decidir] listas" };
     expect(() => parseConsentTerm(withDecide)).toThrow("intro");
+  });
+
+  it("recusa resumo do que mudou ausente ou com menos de 3 itens", () => {
+    expect(() => parseConsentTerm({ ...valid, changes: undefined })).toThrow("changes");
+    expect(() => parseConsentTerm({ ...valid, changes: { ...valid.changes, items: ["Um."] } })).toThrow("changes.items");
   });
 
   it("recusa texto vazio", () => {

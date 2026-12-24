@@ -55,6 +55,7 @@ test.describe("termo com o Supabase local", () => {
     // Letra grande, caixa desmarcada, botão desabilitado até marcar.
     const term = page.getByTestId("consent-term");
     await expect(term.getByRole("heading", { level: 1 })).toBeVisible();
+    await expect(page.getByTestId("consent-changes")).toHaveCount(0);
     expect(await term.locator("p").first().evaluate((el) => parseFloat(getComputedStyle(el).fontSize))).toBeGreaterThanOrEqual(20);
     const checkbox = page.getByRole("checkbox");
     const next = page.getByRole("button", { name: "Continuar" });
@@ -93,6 +94,14 @@ test.describe("termo com o Supabase local", () => {
     await admin(`/rest/v1/consent_acceptances?user_id=eq.${link.id}`, { method: "DELETE" });
     await page.goto("/inicio");
     await expect(page).toHaveURL(`${baseURL}/termo`);
+
+    // Quem aceitou uma versão anterior vê antes o resumo do que mudou, com o texto completo abaixo.
+    const old = await admin("/rest/v1/consent_acceptances", { method: "POST", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ user_id: link.id, version: "v1" }) });
+    expect(old.status).toBe(201);
+    await page.reload();
+    await expect(page.getByTestId("consent-changes").getByRole("heading", { name: "O que mudou nesta versão" })).toBeVisible();
+    await expect(page.getByTestId("consent-changes").getByRole("listitem")).toHaveCount(5);
+    await expect(page.getByTestId("consent-term").getByRole("heading", { name: "O que guardamos" })).toBeVisible();
     await page.context().close();
   });
 });
