@@ -52,8 +52,8 @@ describe("readCycles", () => {
 
 describe("readWindowsAdmin", () => {
   it("lê os modos e o estado pela função da nacional", async () => {
-    const { client, calls } = fakeClient({ data: [{ registration_mode: "auto", swap_mode: "closed", registration_open: true, swap_open: false }] });
-    expect(await readWindowsAdmin(client)).toEqual({ registration: { mode: "auto", open: true }, swap: { mode: "closed", open: false } });
+    const { client, calls } = fakeClient({ data: [{ registration_mode: "auto", swap_mode: "closed", registration_open: true, swap_open: false, registration_waiting: 0 }] });
+    expect(await readWindowsAdmin(client)).toEqual({ registration: { mode: "auto", open: true }, swap: { mode: "closed", open: false }, registrationWaiting: 0 });
     expect(calls).toEqual([{ fn: "cycle_admin_state", args: {} }]);
   });
 
