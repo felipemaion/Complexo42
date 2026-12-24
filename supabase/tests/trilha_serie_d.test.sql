@@ -112,8 +112,10 @@ select pg_temp.login('lider');
 select is(jsonb_array_length(public.my_series_trail() -> 'items'), 0, 'o líder também tem trilha');
 
 select pg_temp.login('mon');
+select is((select count(*)::int from public.series_trail_pending_in('atenas', pg_temp.unit('abc'))), 0, 'monitor não vê o que falta confirmar');
 select throws_ok(format($$ select public.series_trail_for(%L) $$, pg_temp.person('ana')), '42501', null, 'monitor não lê');
 select pg_temp.login('lider');
+select is((select delivered from public.series_trail_pending_in('atenas', pg_temp.unit('abc')) where profile_id = pg_temp.person('ana')), 3, 'o líder vê três itens a confirmar');
 select throws_ok(format($$ select public.set_series(%L, 'c', 'trail_done') $$, pg_temp.person('ana')), '22023', null, 'sem tudo confirmado não passa');
 select is(jsonb_array_length(public.series_trail_for(pg_temp.person('ana')) -> 'links'), 5, 'o líder lê os links');
 select throws_ok(format($$ select public.review_series_item(%L, 'columns', 'porque sim') $$, pg_temp.person('ana')), '22023', null, 'motivo fora da lista');
@@ -144,6 +146,9 @@ select is((select (i ->> 'keep_until')::timestamptz from jsonb_array_elements(pu
 select pg_temp.login('lider');
 select is((select (i ->> 'keep_until')::timestamptz from jsonb_array_elements(public.series_trail_for(pg_temp.person('bia')) -> 'items') as i where i ->> 'item' = 'networks'),
   now() + interval '30 days', 'e o líder vê até quando');
+select results_eq($$ select delivered, overdue, has_video, erase_at from public.series_trail_pending_in('atenas', pg_temp.unit('abc')) where profile_id = pg_temp.person('bia') $$,
+  $$ values (2, true, false, now() + interval '30 days') $$, 'a lista avisa atraso, falta do vídeo e quando o envio é apagado');
+select is_empty($$ select 1 from public.series_trail_pending_in('atenas', pg_temp.unit('abc')) where profile_id = pg_temp.person('lider') $$, 'e não traz o próprio líder');
 
 -- Entregue antes do prazo final: 30 dias depois dele. Rascunho parado: só até o prazo final.
 reset role;
