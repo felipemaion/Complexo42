@@ -847,7 +847,7 @@ test("a aba Tarefas: quem coordena vê \"Coordeno\" sem ser membro; o membro cri
   await expectAccessible(lead, "aba que eu coordeno, líder");
   // Os contadores (#719): um toque mostra só as que pedem aquilo, e a ação volta com o filtro.
   const counters = lead.getByRole("navigation", { name: "Mostrar só" });
-  await expect(counters).toHaveText(/1 atrasada\s*0 para hoje\s*1 para aprovar\s*0 sem responsável/);
+  await expect(counters).toHaveText(/^1 atrasada\s*1 para aprovar$/);
   await counters.getByRole("link", { name: "1 atrasada" }).click();
   await expect(runTasks.getByRole("heading")).toHaveText(["Avisar os vizinhos"]);
   await counters.getByRole("link", { name: "1 para aprovar" }).click();

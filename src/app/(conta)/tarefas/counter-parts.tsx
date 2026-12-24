@@ -7,30 +7,19 @@ import { textLinkClass } from "@/modules/ui";
 import { tasksPath } from "@/server/auth/routes";
 
 const words = instance.teamWork.counters;
-const boxClass = "flex min-h-target items-center gap-2 rounded-control border-2 px-4 text-base font-semibold";
+const boxClass = "flex min-h-target items-center gap-2 rounded-control border-2 px-2.5 text-base font-semibold sm:px-4";
 
 const labelOf = (counter: TaskCounter, count: number) => (counter === "overdue" && count === 1 ? words.overdueOne : words[counter]);
 
-/** `place`: a aba e a missão em que a pessoa está. O contador zerado não é link, salvo se for o que está filtrando. */
+/** `place`: a aba e a missão em que a pessoa está. O contador zerado não aparece, salvo se for o que está filtrando. */
 export function TaskCounters({ counts, offered, current, place }: Readonly<{ counts: CounterCounts; offered: readonly TaskCounter[]; current?: TaskCounter; place: Readonly<{ aba?: string; missao?: string }> }>) {
-  if (!current && offered.every((counter) => counts[counter] === 0)) return null;
+  const shown = offered.filter((counter) => counts[counter] > 0 || counter === current);
+  if (shown.length === 0) return null;
   return (
     <nav aria-label={words.title} className="flex min-w-0 flex-wrap items-center gap-2" data-testid="task-counters">
-      {offered.map((counter) => {
+      {shown.map((counter) => {
         const count = counts[counter];
         const isCurrent = counter === current;
-        const content = (
-          <>
-            <span className={`text-xl font-bold ${count > 0 && counter === "overdue" ? "text-danger" : ""}`}>{count}</span> {labelOf(counter, count)}
-          </>
-        );
-        if (count === 0 && !isCurrent) {
-          return (
-            <span key={counter} className={`${boxClass} border-transparent text-ink-muted`}>
-              {content}
-            </span>
-          );
-        }
         return (
           <Link
             key={counter}
@@ -38,7 +27,7 @@ export function TaskCounters({ counts, offered, current, place }: Readonly<{ cou
             aria-current={isCurrent ? "true" : undefined}
             className={`${boxClass} no-underline ${isCurrent ? "border-primary bg-soft" : "border-line bg-surface hover:border-ink-muted"}`}
           >
-            {content}
+            <span className={`text-xl font-bold ${count > 0 && counter === "overdue" ? "text-danger" : ""}`}>{count}</span> {labelOf(counter, count)}
           </Link>
         );
       })}

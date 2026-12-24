@@ -246,9 +246,9 @@ describe("aba Tarefas (#673)", () => {
     it("em Minhas, conta por prazo e mostra só as do contador; a ação volta com ele", async () => {
       readMyTasks.mockResolvedValue([...myTasks, { ...myTasks[0], id: "t3", title: "Comprar tinta", dueOn: "2027-01-05" }]);
       const all = await render();
+      expect(all).not.toContain("so=aprovar");
       expect(all).toContain('href="/tarefas?so=atrasadas"');
       expect(all).toContain('href="/tarefas?so=hoje"');
-      expect(all).not.toContain("so=aprovar");
       const late = await render({ so: "atrasadas" });
       expect(late).toContain("Comprar tinta");
       expect(late).not.toContain("Levar os sacos");
@@ -257,6 +257,7 @@ describe("aba Tarefas (#673)", () => {
     });
 
     it("com o filtro vazio, diz isso e oferece mostrar todas; valor desconhecido não filtra", async () => {
+      expect(await render()).not.toContain("so=atrasadas");
       const empty = await render({ so: "atrasadas" });
       expect(empty).toContain(instance.teamWork.counters.empty);
       expect(empty).toContain('href="/tarefas"');
