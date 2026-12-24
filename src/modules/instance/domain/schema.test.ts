@@ -511,6 +511,7 @@ const valid = {
   series: {
     houses: [],
     levels: [{ key: "d", name: "D" }],
+    leaders: { title: "t", menuLink: "t", intro: "t", leads: "t", empty: "t", failed: "t" },
     trail: {
       analysisMax: 1,
       text: {

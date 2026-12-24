@@ -288,3 +288,82 @@ test("fora do prazo a pessoa ainda envia, e os dois lados veem quando o envio é
     await activeSince(house!.active_since);
   }
 });
+
+test("a Nacional muda a série e confere a trilha de um líder sem líder acima (#823)", async ({ browser }) => {
+  test.setTimeout(180_000);
+  const region = await ownRegion();
+  const stamp = uniqueDigits(6);
+  const top = await createPerson("lider-topo", `Líder Topo ${stamp}`, region);
+  const below = await createPerson("lider-abaixo", `Líder Abaixo ${stamp}`, region);
+  const national = await createPerson("nacional", `Gestora Nacional ${stamp}`, region);
+  const state = await createPerson("estadual", `Gestor Estadual ${stamp}`, region);
+  const [spId, regionId, brId] = [await unitId("br.sp"), await unitId(region), await unitId("br")];
+  // Um pedido por formato: o papel de casa leva a casa.
+  for (const body of [
+    { profile_id: top.id, role: "house_coordinator", unit_id: spId, house_key: "atenas" },
+    { profile_id: below.id, role: "house_coordinator", unit_id: regionId, house_key: "atenas" },
+    { profile_id: national.id, role: "manager", unit_id: brId },
+    { profile_id: state.id, role: "manager", unit_id: spId },
+  ]) {
+    const role = await admin("/rest/v1/role_assignments", { method: "POST", headers: { Prefer: "return=minimal" }, body: JSON.stringify(body) });
+    expect(role.status).toBe(201);
+  }
+
+  const leader = await newPage(browser, top.email);
+  await leader.goto("/casa");
+  let item = await openItem(leader, "columns");
+  for (const label of ["Tecnologia", "Natureza", "Saúde"]) await item.getByLabel(label).check();
+  await item.getByRole("button", { name: "Enviar para o líder" }).click();
+  await expect(leader.getByTestId("trail-item-columns")).toContainText("Enviado, esperando o líder");
+  item = await openItem(leader, "networks");
+  await item.getByLabel("YouTube").fill("https://youtube.com/@lider");
+  await item.getByLabel("Instagram").fill("https://instagram.com/lider");
+  await item.getByLabel("TikTok").fill("https://tiktok.com/@lider");
+  await item.getByLabel("Kwai").fill("https://kwai.com/@lider");
+  await item.getByLabel("X", { exact: true }).fill("https://x.com/lider");
+  await item.getByRole("button", { name: "Enviar para o líder" }).click();
+  await expect(leader.getByTestId("trail-item-networks")).toContainText("Enviado, esperando o líder");
+
+  const page = await newPage(browser, national.email);
+  await page.goto("/coordenacao/nacional");
+  await shot(page, "20-nacional-menu");
+  await page.getByRole("link", { name: "Séries dos líderes de casa" }).click();
+  await expect(page).toHaveURL(/\/coordenacao\/series$/);
+  const row = page.getByTestId("series-leader").filter({ hasText: `Líder Topo ${stamp}` });
+  await expect(row).toContainText("Falta informar o vídeo da análise.");
+  await expect(row.getByTestId("member-series")).toHaveText("Série D");
+  await expect(page.getByText(`Líder Abaixo ${stamp}`)).toHaveCount(0);
+  await shot(page, "21-nacional-lista");
+  await expectAccessible(page, "séries dos líderes");
+
+  await row.getByRole("link", { name: /Conferir trilha \(2 para confirmar\)/ }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(`Trilha de Líder Topo ${stamp}`);
+  await shot(page, "22-nacional-conferir");
+  await expectAccessible(page, "trilha de um líder, para a Nacional");
+  await page.getByLabel("Vídeo que esta pessoa vai analisar (link https)").fill("https://youtu.be/video-do-lider");
+  await page.getByRole("button", { name: "Salvar o vídeo" }).click();
+  await expect(page.getByRole("status")).toHaveText("Vídeo salvo.");
+  await page.getByTestId("review-networks").getByRole("button", { name: "Confirmar" }).click();
+  await expect(page.getByTestId("review-networks")).toContainText("Confirmado");
+  const columns = page.getByTestId("review-columns");
+  await columns.getByLabel("Motivo da devolução").selectOption("incomplete");
+  await columns.getByRole("button", { name: "Devolver" }).click();
+  await expect(columns).toContainText("Devolvido: incompleto");
+
+  await page.getByRole("link", { name: "Séries dos líderes de casa" }).last().click();
+  await row.locator("summary").click();
+  await shot(page, "23-nacional-mudando-serie");
+  await row.getByLabel("Mudar para").selectOption("b|direct_entry");
+  await row.getByRole("button", { name: "Salvar série" }).click();
+  await expect(page.getByTestId("series-changed")).toBeVisible();
+  await expect(row.getByTestId("member-series")).toHaveText("Série B");
+  await expect(row.getByRole("link", { name: /trilha/ })).toHaveCount(0);
+  await shot(page, "24-nacional-serie-mudada");
+  // Fora da primeira série não há trilha a conferir.
+  expect((await page.goto(`/coordenacao/series/${top.id}`))?.status()).toBe(404);
+
+  const manager = await newPage(browser, state.email);
+  for (const path of ["/coordenacao/series", `/coordenacao/series/${top.id}`]) expect((await manager.goto(path))?.status(), path).toBe(404);
+  await manager.goto("/coordenacao/estadual/sp");
+  await expect(manager.getByRole("link", { name: "Séries dos líderes de casa" })).toHaveCount(0);
+});
