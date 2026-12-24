@@ -38,6 +38,14 @@ describe("trilha da série inicial no servidor (#762)", () => {
     expect((await save("old_profile", "has_audience")).result).toEqual({ ok: true });
   });
 
+  it("a quebra de linha do formulário conta um caractere, como no campo", async () => {
+    const text = `${"a".repeat(3979)}${"\r\n".repeat(20)}b`;
+    const { result, rpc } = await save("analysis", text);
+    expect(result).toEqual({ ok: true });
+    expect(rpc.mock.calls[0]?.[1].p_value).toBe(`enc:analysis_enc:${me}:${text.replaceAll("\r\n", "\n")}`);
+    expect((await save("analysis", `${text}c`)).result).toEqual({ ok: false, error: "invalid" });
+  });
+
   it.each([
     ["networks", { link_youtube: "https://youtube.com.golpe.example/x" }],
     ["columns", ["nature", "nature"]],

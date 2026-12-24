@@ -4,10 +4,10 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(41);
+select plan(45);
 
 truncate public.badge_images, public.profile_badges, public.badges, public.questionnaire_data_grants, public.role_assignments, public.unit_members, public.series_trail_items, public.series_trail_links, public.series_trail_videos, public.series_events, public.house_members, public.news_reads, public.news,
-  public.mission_template_items, public.mission_template_dependencies, public.mission_template_tasks, public.mission_template_spheres, public.mission_templates, public.team_task_items, public.team_task_dependencies, public.team_tasks, public.team_missions, public.unit_coverage, public.contact_requests, public.team_swap_requests, public.profile_region_overrides, public.activity_link_checks, public.activity_response_links, public.activity_courses, public.activity_responses, public.activities, public.units;
+  public.mission_template_items, public.mission_template_dependencies, public.mission_template_tasks, public.mission_template_spheres, public.mission_templates, public.team_task_items, public.team_task_dependencies, public.team_tasks, public.team_missions, public.unit_coverage, public.contact_requests, public.team_swap_requests, public.profile_region_overrides, public.relocation_requests, public.activity_link_checks, public.activity_response_links, public.activity_courses, public.activity_responses, public.activities, public.units;
 delete from public.cycles;
 
 create function pg_temp.add_unit(p_type text, p_parent text, p_slug text, p_state char(2) default null)
@@ -158,9 +158,32 @@ reset role;
 update public.series_trail_houses set active_since = now() - interval '5 months' - interval '5 days';
 set local role authenticated;
 select pg_temp.login('bia');
+select is(jsonb_array_length(public.export_own_data() -> 'series_trail_links'), 0, 'o que venceu não sai na exportação, mesmo sem ninguém abrir a trilha');
 select is((select array_agg(i ->> 'item') from jsonb_array_elements(public.my_series_trail() -> 'items') as i), array['columns'], '30 dias depois do prazo final, a entrega não conferida some');
 select is(jsonb_array_length(public.my_series_trail() -> 'links'), 0, 'com os links');
 select lives_ok(pg_temp.save('networks', pg_temp.links()), 'e a pessoa pode enviar de novo');
+
+-- A chamada diária do operador apaga sem ninguém abrir a trilha.
+reset role;
+update public.series_trail_items set delivered_at = now() - interval '3 months' where item = 'networks';
+select app.purge_series_trail();
+select is((select count(*)::int from public.series_trail_links), 0, 'a purga diária apaga os links vencidos');
+
+-- Apagar um link do rascunho; o rascunho da etapa opcional não segura a passagem.
+set local role authenticated;
+select pg_temp.login('bia');
+select public.save_series_item('networks', jsonb_build_object('youtube', pg_temp.enc(), 'instagram', pg_temp.enc()));
+select public.save_series_item('networks', jsonb_build_object('youtube', pg_temp.enc()));
+select is(jsonb_array_length(public.my_series_trail() -> 'links'), 1, 'o link que a pessoa apagou sai do rascunho');
+select public.save_series_item('old_profile', '"other"');
+reset role;
+insert into public.series_trail_items (house_member_id, item, status)
+select h.id, x, 'approved' from public.house_members as h, unnest(array['networks', 'columns', 'analysis']) as x
+where h.profile_id = pg_temp.person('bia') and h.left_at is null
+on conflict (house_member_id, item) do update set status = 'approved';
+set local role authenticated;
+select pg_temp.login('lider');
+select lives_ok(format($$ select public.set_series(%L, 'c', 'trail_done') $$, pg_temp.person('bia')), 'com as três confirmadas, o rascunho do perfil antigo não segura a passagem');
 
 select * from finish();
 rollback;
