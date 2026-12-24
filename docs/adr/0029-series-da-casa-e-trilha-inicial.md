@@ -113,6 +113,8 @@ enviar**; o que for enviado depois do prazo é guardado por 30 dias sem conferê
     acompanhar. Voltar à D os apaga, porque a trilha recomeça vazia (§2).
   - **Entregue e não conferido** (inclusive os links): apagado 30 dias depois do prazo final ou do envio, o que vier por
     último, com aviso ao líder; ou antes, se a pessoa sair da D ou da casa.
+    Se ninguém puder conferir nesse período, os 30 dias contam a partir de quando alguém puder, com limite de 90 dias
+    depois do prazo final ou do envio, o que vier por último (a implementar na #828).
   - **Não entregue:** o rascunho é apagado no fim do prazo.
   - Ficam sempre o estado, as colunas e os eventos. A tela avisa a pessoa para guardar o texto.
 - Ler links ou análise de outra pessoa vai ao `audit_log`, soma no **mesmo** limite de 60 pessoas por hora das outras
