@@ -37,13 +37,13 @@ async function unitId(path: string): Promise<string> {
 }
 
 /** Região própria do teste: a lista do líder só tem as pessoas deste spec. */
-async function ownRegion(): Promise<string> {
+async function ownRegion(parent = "br.sp"): Promise<string> {
   const stamp = uniqueDigits(8);
   const [regionType] = (await (await admin("/rest/v1/unit_types?key=eq.region&select=id")).json()) as { id: string }[];
   const created = await admin("/rest/v1/units", {
     method: "POST",
     headers: { Prefer: "return=representation" },
-    body: JSON.stringify({ type_id: regionType!.id, parent_id: await unitId("br.sp"), slug: `serie_${stamp}`, name: `Região das séries ${stamp}`, path: "x" }),
+    body: JSON.stringify({ type_id: regionType!.id, parent_id: await unitId(parent), slug: `serie_${stamp}`, name: `Região das séries ${stamp}`, path: "x" }),
   });
   expect(created.status).toBe(201);
   const [region] = (await created.json()) as { path: string }[];
@@ -337,15 +337,15 @@ test("a Nacional muda a série e confere a trilha de um líder sem líder acima 
   const page = await newPage(browser, national.email);
   await page.goto("/coordenacao/nacional");
   await shot(page, "20-nacional-menu");
-  await expect(page.getByRole("link", { name: "Séries dos líderes de casa" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Séries que a Nacional confere" })).toBeVisible();
   await page.getByTestId("pending").getByRole("link", { name: /para conferir$/ }).click();
   await expect(page).toHaveURL(/\/coordenacao\/series$/);
-  const row = page.getByTestId("series-leader").filter({ hasText: `Líder Topo ${stamp}` });
+  const row = page.getByTestId("series-person").filter({ hasText: `Líder Topo ${stamp}` });
   await expect(row).toContainText("Falta informar o vídeo da análise.");
   await expect(row.getByTestId("member-series")).toHaveText("Série D");
   await expect(page.getByText(`Líder Abaixo ${stamp}`)).toHaveCount(0);
   await shot(page, "21-nacional-lista");
-  await expectAccessible(page, "séries dos líderes");
+  await expectAccessible(page, "séries que a Nacional confere");
 
   await row.getByRole("link", { name: /Conferir trilha \(2 para confirmar\)/ }).click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(`Trilha de Líder Topo ${stamp}`);
@@ -361,7 +361,7 @@ test("a Nacional muda a série e confere a trilha de um líder sem líder acima 
   await columns.getByRole("button", { name: "Devolver" }).click();
   await expect(columns).toContainText("Devolvido: incompleto");
 
-  await page.getByRole("link", { name: "Séries dos líderes de casa" }).last().click();
+  await page.getByRole("link", { name: "Séries que a Nacional confere" }).last().click();
   await row.locator("summary").click();
   await shot(page, "23-nacional-mudando-serie");
   await row.getByLabel("Mudar para").selectOption("b|direct_entry");
@@ -379,5 +379,43 @@ test("a Nacional muda a série e confere a trilha de um líder sem líder acima 
   const manager = await newPage(browser, state.email);
   for (const path of ["/coordenacao/series", `/coordenacao/series/${top.id}`]) expect((await manager.goto(path))?.status(), path).toBe(404);
   await manager.goto("/coordenacao/estadual/sp");
-  await expect(manager.getByRole("link", { name: "Séries dos líderes de casa" })).toHaveCount(0);
+  await expect(manager.getByRole("link", { name: "Séries que a Nacional confere" })).toHaveCount(0);
+});
+
+test("a Nacional confere o membro de uma região sem líder da casa (#828)", async ({ browser }) => {
+  test.setTimeout(120_000);
+  const stamp = uniqueDigits(6);
+  // Outro estado: o líder de São Paulo do teste anterior alcançaria a região.
+  const region = await ownRegion("br.mg");
+  const member = await createPerson("sem-lider", `Membro Sozinho ${stamp}`, region);
+  const national = await createPerson("nacional-2", `Gestor Nacional ${stamp}`, region);
+  const role = await admin("/rest/v1/role_assignments", {
+    method: "POST",
+    headers: { Prefer: "return=minimal" },
+    body: JSON.stringify({ profile_id: national.id, role: "manager", unit_id: await unitId("br") }),
+  });
+  expect(role.status).toBe(201);
+
+  const person = await newPage(browser, member.email);
+  await person.goto("/casa");
+  const item = await openItem(person, "columns");
+  for (const label of ["Tecnologia", "Natureza", "Saúde"]) await item.getByLabel(label).check();
+  await item.getByRole("button", { name: "Enviar para o líder" }).click();
+  await expect(person.getByTestId("trail-item-columns")).toContainText("Enviado, esperando o líder");
+
+  const page = await newPage(browser, national.email);
+  await page.goto("/coordenacao/series");
+  await page.getByLabel("Buscar pessoa, casa ou unidade").fill(`sozinho ${stamp}`);
+  await page.getByRole("button", { name: "Buscar" }).click();
+  await expect(page.getByTestId("series-person")).toHaveCount(1);
+  const row = page.getByTestId("series-person");
+  await expect(row).toContainText("Região das séries");
+  await expect(row).not.toContainText("Líder de");
+  await shot(page, "30-nacional-busca");
+  await expectAccessible(page, "séries que a Nacional confere, com busca");
+  await row.getByRole("link", { name: /Conferir trilha \(1 para confirmar\)/ }).click();
+  await page.getByTestId("review-columns").getByRole("button", { name: "Confirmar" }).click();
+  await expect(page.getByTestId("review-columns")).toContainText("Confirmado");
+  await page.goto("/coordenacao/series");
+  await shot(page, "31-nacional-lista");
 });
