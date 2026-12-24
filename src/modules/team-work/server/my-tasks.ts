@@ -3,6 +3,7 @@ import "server-only";
 import { z } from "zod";
 import type { HouseClient } from "@/modules/houses";
 import { OPEN_STATUSES, type TaskView } from "../domain/my-tasks";
+import { isFinished } from "../domain/schedule";
 
 const rows = z.array(
   z.object({
@@ -20,10 +21,6 @@ const rows = z.array(
     deps: z.array(z.object({ blocker: z.object({ title: z.string(), status: z.string(), requires_approval: z.boolean() }).nullable() })),
   }),
 );
-
-/** A regra de `start_team_task`: a anterior segura o início até ser aprovada, ou entregue quando não requer aprovação. */
-const isHolding = (before: { status: string; requires_approval: boolean }) =>
-  before.status !== "cancelled" && before.status !== "approved" && !(before.status === "delivered" && !before.requires_approval);
 
 /** `openItems`: subitens ainda abertos (ADR 0025 §1), para "Entregar" pedir confirmação (T4). */
 export type MyTask = TaskView & { teamId: string; title: string; missionId: string; missionTitle: string; missionDueOn: string; openItems: number; waitingOn: string[]; createdBy: string | null; points: number };
@@ -45,6 +42,6 @@ export async function readMyTasks(client: HouseClient, userId: string, { openOnl
     id: r.id, title: r.title, status: r.status, assigneeId: r.assignee_id, assignedBy: r.assigned_by,
     dueOn: r.due_on, teamId: r.unit_id, createdBy: r.created_by, points: r.points, missionId: r.mission.id, missionTitle: r.mission.title, missionDueOn: r.mission.due_on,
     openItems: r.items.filter((item) => item.done_at === null).length,
-    waitingOn: r.status === "todo" ? r.deps.flatMap(({ blocker }) => (blocker && isHolding(blocker) ? [blocker.title] : [])).toSorted((a, b) => a.localeCompare(b, "pt-BR")) : [],
+    waitingOn: r.status === "todo" ? r.deps.flatMap(({ blocker }) => (blocker && blocker.status !== "cancelled" && !isFinished({ status: blocker.status, requiresApproval: blocker.requires_approval }) ? [blocker.title] : [])).toSorted((a, b) => a.localeCompare(b, "pt-BR")) : [],
   }));
 }
