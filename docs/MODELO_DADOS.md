@@ -946,7 +946,7 @@ Quem, além do escopo, vê as habilidades e o portfólio: `profile_id` (cascade 
 preferência, não um dado pessoal novo. Só o dono lê (RLS) e grava, por `set_profile_item_visibility(item, escopo)` (`22023`
 para valor fora da lista). A regra é `app.can_view_profile_item(pessoa, item)`; a leitura, `profile_skills_of(pessoa)` e
 `profile_portfolio_of(pessoa)` (o link sai cifrado; o servidor decifra). A RLS de `profile_skills` e `portfolio_items` não muda.
-Vai em "Baixar meus dados" (formato 26) e some com a conta.
+Vai em "Baixar meus dados" (formato 28) e some com a conta.
 
 ### `skills`, `profile_skills` e `skill_suggestions` (#8, #15)
 `skills`: `id`, `name` (único), `category`, `aliases` (text[], sinônimos para a busca), `active`.

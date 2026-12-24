@@ -141,6 +141,8 @@ begin
   insert into public.audit_log (actor_id, event, target_id)
   values (caller, 'data_exported', caller);
 
+  -- O que venceu na trilha da série sai antes da cópia.
+  perform app.purge_series_trail();
   -- O pedido de remanejamento vencido entra como expirado.
   perform app.settle_relocation_requests();
 
@@ -331,12 +333,42 @@ begin
       join public.units as tu on tu.id = r.to_unit_id
       where r.profile_id = caller and r.status <> 'pending'
     ), '[]'::jsonb),
+    -- Séries (ADR 0029 §5): de, para, motivo e data, sem quem decidiu.
+    'series', coalesce((
+      select jsonb_agg(jsonb_build_object('house_key', h.house_key, 'from_level', e.from_level, 'to_level', e.to_level,
+                                          'reason', e.reason, 'created_at', e.created_at) order by e.id)
+      from public.series_events as e
+      join public.house_members as h on h.id = e.house_member_id
+      where h.profile_id = caller
+    ), '[]'::jsonb),
+    -- Trilha da série inicial (ADR 0029 §5): o que ainda não foi apagado; o servidor decifra.
+    'series_trail', coalesce((
+      select jsonb_agg(jsonb_build_object('item', i.item, 'status', i.status, 'columns', i.columns, 'analysis_enc', i.analysis_enc,
+          'profile_reason', i.profile_reason, 'return_reason', i.return_reason, 'delivered_at', i.delivered_at,
+          'confirmed_at', i.confirmed_at) order by h.joined_at, i.item)
+      from public.series_trail_items as i
+      join public.house_members as h on h.id = i.house_member_id
+      where h.profile_id = caller
+    ), '[]'::jsonb),
+    'series_trail_links', coalesce((
+      select jsonb_agg(jsonb_build_object('network', l.network, 'url_enc', l.url_enc, 'updated_at', l.updated_at) order by l.network)
+      from public.series_trail_links as l
+      join public.house_members as h on h.id = l.house_member_id
+      where h.profile_id = caller
+    ), '[]'::jsonb),
+    'series_trail_videos', coalesce((
+      select jsonb_agg(jsonb_build_object('url', v.url, 'updated_at', v.updated_at) order by h.joined_at)
+      from public.series_trail_videos as v
+      join public.house_members as h on h.id = v.house_member_id
+      where h.profile_id = caller
+    ), '[]'::jsonb),
     -- Pontos (#32): os próprios lançamentos, sem quem aprovou nem quem corrigiu.
     'points', coalesce((
       select jsonb_agg(jsonb_build_object('points', l.points, 'reason', l.reason, 'elective', l.elective, 'house_key', l.house_key,
-        'title', a.title, 'adjustment_reason', l.adjustment_reason, 'created_at', l.created_at) order by l.id)
+        'title', coalesce(a.title, t.title), 'adjustment_reason', l.adjustment_reason, 'created_at', l.created_at) order by l.id)
       from public.points_ledger as l
       left join public.activities as a on a.id = l.activity_id
+      left join public.team_tasks as t on t.id = l.team_task_id
       where l.profile_id = caller
     ), '[]'::jsonb),
     'audit_events', coalesce((
@@ -360,13 +392,13 @@ begin
       select jsonb_agg(jsonb_build_object(
         'viewer_id', a.actor_id,
         'viewer_name_enc', p.display_name_enc,
-        'kind', case when a.event = 'activity_links_viewed' then 'activity_links' else a.reason end,
+        'kind', case a.event when 'activity_links_viewed' then 'activity_links' when 'series_trail_viewed' then 'series_trail' else a.reason end,
         'viewed_at', a.created_at
       ) order by a.created_at, a.id)
       from public.audit_log as a
       left join public.profiles as p on p.id = a.actor_id
       where a.target_id = caller
-        and a.event in ('contact_viewed', 'activity_links_viewed')
+        and a.event in ('contact_viewed', 'activity_links_viewed', 'series_trail_viewed')
     ), '[]'::jsonb),
     -- Pedidos de contato (#534): do lado de quem baixa. A outra ponta não vai (nem id nem nome). Quem pediu vê o
     -- mesmo da tela (recusa silenciosa): pendente (no prazo, pendente ou recusado), liberado (com os tipos) ou não
@@ -427,7 +459,7 @@ begin
     'team_tasks', coalesce((
       select jsonb_agg(jsonb_build_object(
         'team', u.name, 'mission', t.title, 'title', k.title, 'description', k.description, 'due_on', k.due_on,
-        'status', k.status, 'created_at', k.created_at, 'delivered_at', k.delivered_at, 'approved_at', k.approved_at
+        'status', k.status, 'points', k.points, 'created_at', k.created_at, 'delivered_at', k.delivered_at, 'approved_at', k.approved_at
       ) order by k.created_at, k.id)
       from public.team_tasks as k
       join public.team_missions as t on t.id = k.mission_id
