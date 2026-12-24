@@ -46,6 +46,8 @@ describe("OwnHouse em Minha casa: medalha do totem (#303), sem repetir o brasão
     const out = render({ totem: { code: "PR", name: "Nome do Totem" } });
     expect(images(out)).toHaveLength(1);
     expect(out).toContain('alt="Nome do Totem"');
+    // Diz o que é o totem e quem o vê (#806).
+    expect(out).toContain(instance.houseSelection.totemHint);
     expect(out).not.toContain(`/casas/${house.id}`);
     expect(out).not.toContain(house.description);
   });
@@ -55,6 +57,7 @@ describe("OwnHouse em Minha casa: medalha do totem (#303), sem repetir o brasão
   });
 
   it("código sem medalha na lista de assets: nada de imagem quebrada", () => {
+    expect(render({ totem: { code: "ZZ", name: "x" }, card: { ...card, chart: [{ key: "house1", label: "D1", poleA: "a", poleB: "b", score: 40 }] } })).not.toContain(instance.houseSelection.totemHint);
     expect(render({ totem: { code: "ZZ", name: "x" } })).not.toContain("/totens/");
   });
 

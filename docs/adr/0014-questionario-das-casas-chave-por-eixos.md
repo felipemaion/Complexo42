@@ -90,7 +90,7 @@ definem a casa. As **notas** dos eixos 3 e 4 são internas e não aparecem na te
 **totem** (a medalha) passou a ser público entre membros (revisão de 2026-11-28). Por serem dados pessoais, aparecem em "Baixar meus dados" (LGPD art. 18).
 
 **Na página inicial da pessoa** (#203): só o escudo, o nome e o link para "Minha casa"; sem casa nem resultado, um convite para
-o questionário. **Em "Minha casa"**, abaixo da apresentação: a medalha do totem e o gráfico dos eixos 1 e 2 com as zonas. O
+o questionário. **Em "Minha casa"**, abaixo da apresentação: a medalha do totem, com uma linha que diz o que é e quem a vê (#806), e o gráfico dos eixos 1 e 2 com as zonas. O
 servidor nunca pede o totem à leitura da casa (`readOwnHouseCard`; regra em `domain/home-card.ts`).
 
 **Medalha do totem** (#266, só coordenação): no **detalhe** do resultado de cada pessoa, o brasão da casa **escolhida** e a medalha do totem aparecem em destaque, lado a lado e do mesmo tamanho, com o nome de cada um embaixo (`public/totens/`, WebP e PNG em 512 e 128, gerada por `scripts/otimizar-totens.mjs`; sem casa escolhida, só a medalha; sem medalha para o código, só o brasão). A **lista** de resultados continua sem totem e sem pedi-lo ao banco: o totem só aparece ao abrir a pessoa, o que registra o acesso (`log_questionnaire_view`). Até a #303 a pessoa não vê a própria medalha (guarda em `tests/totem-medal-privacy.test.ts` e E2E); `/totens/` exige login (o proxy não o exclui, ao contrário de `/casas/`).
@@ -274,7 +274,8 @@ perfil dela com o **perfil médio dos membros da casa** e **o que se espera nest
 
 - **O que se espera:** só os itens dos eixos da casa em que a resposta da pessoa foi para o outro polo que o da casa, da
   contradição mais forte (Totalmente) para a mais fraca, com a frase de `expectation: {a, b}` do item na config privada. Sem
-  frase, o item não aparece; a carga **falha fechada** se algum item dos eixos da casa não tem as duas (`items.<id>.expectation`).
+  frase, o item não aparece. As três mais fortes ficam à vista e o resto, recolhido; cada linha diz que a resposta foi para o
+  outro lado ("Sua resposta", ou "Seu perfil" quando só há a nota do eixo; #802). A carga **falha fechada** se algum item dos eixos da casa não tem as duas (`items.<id>.expectation`).
   Calculado no servidor pela chave; as frases e a chave nunca vão ao navegador (`toPublicQuestionnaire` tira o campo).
 - **Perfil médio, calculado no servidor, sem nota em claro no banco** (decisão da coordenação): as notas só existem cifradas
   (ADR 0003) e o banco não decifra. `house_member_scores_enc(casa, emitido_em, assinatura)` devolve `(profile_id, scores_enc)` dos

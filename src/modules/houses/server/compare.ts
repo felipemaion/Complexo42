@@ -48,7 +48,8 @@ export type CompareContext = {
 export type AverageView = { status: "ok"; scores: { house1: number; house2: number } } | { status: "few" } | { status: "unavailable" };
 
 export type HouseComparison =
-  | { ok: true; expectations: { text: string; answer: Answer }[]; average: AverageView }
+  /** `basis`: a intensidade de cada frase é a resposta da pessoa ou, sem respostas guardadas, a nota do eixo (#802). */
+  | { ok: true; basis: "answers" | "profile"; expectations: { text: string; answer: Answer }[]; average: AverageView }
   | { ok: false; error: "failed" | "rate_limited" | "expired" };
 
 // ---------------------------------------------------------------------------------------
@@ -130,5 +131,5 @@ export async function compareHouse(client: HouseClient, input: unknown, ctx: Com
       ? houseExpectations(ctx.questionnaire, basis.answers, parsed.data.houseId)
       : axisExpectations(ctx.questionnaire, basis.scores, parsed.data.houseId);
   const expectations = found.map(({ text, answer }) => ({ text, answer }));
-  return { ok: true, expectations, average: await averageOf(client, parsed.data.houseId, ctx) };
+  return { ok: true, basis: basis.kind === "answers" ? "answers" : "profile", expectations, average: await averageOf(client, parsed.data.houseId, ctx) };
 }

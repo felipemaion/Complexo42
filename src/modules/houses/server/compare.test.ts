@@ -74,6 +74,7 @@ describe("compareHouse", () => {
     const out = await compareHouse(client, { houseId: "casa-d", token: await tokenFor() }, ctx); // casa-d = polo b nos dois eixos
     expect(out).toEqual({
       ok: true,
+      basis: "answers",
       expectations: [
         { text: "Espera h1a b", answer: -5 },
         { text: "Espera h1b b", answer: -5 },
@@ -236,7 +237,7 @@ describe("compareHouse com o token de notas (sem respostas guardadas, #268)", ()
   it("usa as frases gerais por eixo, dos eixos do lado oposto ao da casa, da nota mais forte para a mais leve", async () => {
     const { client, ctx } = setup(members(3));
     const out = await compareHouse(client, { houseId: "casa-d", token: await scoresToken() }, ctx); // casa-d = b/b: eixo 1 (-80) e eixo 2 (+20)
-    expect(out).toMatchObject({ ok: true, expectations: [{ text: "Eixo 1 b", answer: -5 }] });
+    expect(out).toMatchObject({ ok: true, basis: "profile", expectations: [{ text: "Eixo 1 b", answer: -5 }] });
   });
 
   it("a média e os limites são os mesmos do token de respostas (média real, rate limit, token de outra pessoa recusado)", async () => {

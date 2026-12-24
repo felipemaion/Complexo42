@@ -5,10 +5,11 @@
 // Nada do totem aparece.
 import { useEffect, useState } from "react";
 import type { InstanceConfig } from "@/modules/instance";
-import { answerValues, type ChartAxis, type HouseByPoles } from "@/modules/questionnaire";
+import { type ChartAxis, type HouseByPoles } from "@/modules/questionnaire";
 import { SpiderChart } from "@/modules/questionnaire/components/spider-chart";
 import { compareHouseAction } from "../server/actions";
 import { CompareHouseGrid } from "./compare-grid";
+import { ExpectationList, type Expectation, type ExpectationBasis } from "./expectation-list";
 import type { HouseView } from "./house-presentation";
 import { buttonClass, cardClass, noticeClass } from "@/modules/ui";
 
@@ -19,7 +20,8 @@ type Comparison =
   | { status: "failed"; expired?: boolean }
   | {
       status: "ready";
-      expectations: { text: string; answer: number }[];
+      basis: ExpectationBasis;
+      expectations: Expectation[];
       average: { status: "ok"; scores: { house1: number; house2: number } } | { status: "few" } | { status: "unavailable" };
     };
 
@@ -53,7 +55,7 @@ export function CompareHouses({ houses, suggestedId, currentId, selectedId, char
     void (async () => {
       const response = compareToken ? await compareHouseAction({ houseId: selectedId, token: compareToken }) : ({ ok: false, error: "failed" } as const);
       if (cancelled) return;
-      setLoaded({ houseId: selectedId, comparison: response.ok ? { status: "ready", expectations: [...response.expectations], average: response.average } : { status: "failed", ...(response.error === "expired" && { expired: true }) } });
+      setLoaded({ houseId: selectedId, comparison: response.ok ? { status: "ready", basis: response.basis, expectations: [...response.expectations], average: response.average } : { status: "failed", ...(response.error === "expired" && { expired: true }) } });
     })();
     return () => {
       cancelled = true;
@@ -106,25 +108,7 @@ export function CompareHouses({ houses, suggestedId, currentId, selectedId, char
               )}
             </div>
           )}
-          {comparison.status === "ready" && (
-            <div className="flex flex-col gap-2" data-testid="expectations">
-              <h4 className="text-xl font-semibold">{t.expectTitle}</h4>
-              {comparison.expectations.length === 0 ? (
-                <p className="text-lg">{t.expectNone}</p>
-              ) : (
-                <>
-                  <p className="text-lg">{t.expectIntro}</p>
-                  <ul className="flex flex-col gap-3">
-                    {comparison.expectations.map((item) => (
-                      <li key={item.text} className="text-lg" data-testid="expectation">
-                        <strong>{text.scaleIntensities[answerValues.indexOf(item.answer as (typeof answerValues)[number])]}:</strong> {item.text}
-                      </li>
-                    ))}
-                  </ul>
-                </>
-              )}
-            </div>
-          )}
+          {comparison.status === "ready" && <ExpectationList items={comparison.expectations} basis={comparison.basis} text={text} />}
           {comparison.status === "failed" && <p role="alert" className={noticeClass("error")} data-testid={comparison.expired ? "compare-expired" : undefined}>{comparison.expired ? t.expiredReload : t.expectUnavailable}</p>}
           <p id="choose-notice" className="text-base text-ink-muted">{text.chooseNotice}</p>
           <button type="button" className={primary} onClick={onConfirm} disabled={disabled || selected.id === currentId} aria-describedby="choose-notice" data-testid="compare-confirm">
