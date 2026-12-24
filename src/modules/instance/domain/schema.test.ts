@@ -629,10 +629,7 @@ const valid = {
     legendLines: "Linha contínua: hoje. Linha tracejada: prazo da missão.",
     unlocks: "Libera: {titles}",
     startsOn: "Começa em {date}",
-    agendaOverdue: "Atrasadas",
-    agendaWeek: "Semana de {from} a {to}",
-    agendaThisWeek: "Esta semana, de {from} a {to}",
-    agendaDone: "Aprovadas ({count})",
+    line: { hint: "a", today: "a", overdue: "a", delivered: "a", doing: "a", doingToday: "a", starts: "a", ready: "a", waitingOn: "a", dayOne: "a", dayMany: "a" },
     // Dependências (ADR 0024): o que uma tarefa espera, o risco e a marca de aprovação.
     requiresApprovalLabel: "Requer aprovação da entrega",
     requiresApprovalHint: "Marque se as tarefas que esperam esta só podem começar depois que a entrega for aprovada. Sem marcar, a entrega basta.",

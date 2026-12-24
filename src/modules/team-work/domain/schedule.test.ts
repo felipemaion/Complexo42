@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addDays, agendaGroups, scheduleTasks, type PlannedTask, type ProposedTask } from "./schedule";
+import { addDays, scheduleTasks, type PlannedTask, type ProposedTask } from "./schedule";
 
 const today = "2026-12-16"; // uma quarta-feira
 
@@ -143,30 +143,4 @@ describe("scheduleTasks: ordem", () => {
     const entries = scheduleTasks([task("a", { dependsOn: ["b"] }), task("b", { dependsOn: ["a"] })], today);
     expect(entries.map((e) => e.task.id).toSorted()).toEqual(["a", "b"]);
   });
-});
-
-describe("agendaGroups (celular)", () => {
-  const entries = scheduleTasks(
-    [
-      task("atrasada", { dueOn: "2026-12-15", status: "doing" }),
-      task("hoje", { dueOn: "2026-12-16" }),
-      task("domingo", { dueOn: "2026-12-20", status: "delivered" }),
-      task("proxima", { dueOn: "2026-12-21" }),
-      task("janeiro", { dueOn: "2027-01-08" }),
-      task("feita", { dueOn: "2026-12-08", status: "approved" }),
-    ],
-    today,
-  );
-  const groups = agendaGroups(entries, today);
-
-  it("atrasadas, semanas por prazo (segunda a domingo) e concluídas por último", () =>
-    expect(groups.map((g) => [g.kind, g.kind === "week" ? `${g.from}..${g.to}` : "", g.items.map((e) => e.task.id)])).toEqual([
-      ["overdue", "", ["atrasada"]],
-      ["week", "2026-12-14..2026-12-20", ["hoje", "domingo"]],
-      ["week", "2026-12-21..2026-12-27", ["proxima"]],
-      ["week", "2027-01-04..2027-01-10", ["janeiro"]],
-      ["done", "", ["feita"]],
-    ]));
-  it("marca a semana de hoje", () => expect(groups.filter((g) => g.kind === "week" && g.isCurrent).length).toBe(1));
-  it("sem tarefas, sem grupos", () => expect(agendaGroups([], today)).toEqual([]));
 });
