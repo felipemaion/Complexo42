@@ -58,7 +58,7 @@ export const coordinationCommands = [
   "academy",
   "skillsQueue",
   "skillsCatalog",
-  "leaderSeries",
+  "nationalSeries",
 ] as const;
 export type CoordinationCommand = (typeof coordinationCommands)[number];
 
@@ -72,8 +72,8 @@ const MONITOR: ReadonlySet<CoordinationCommand> = new Set(["memberMap", "teams",
  * própria casa (ADR 0022, `publish_news` com `p_house`). O resto o banco recusa.
  */
 const HOUSE: ReadonlySet<CoordinationCommand> = new Set(["news", "peopleSearch", "houseMembers", "activities"]);
-/** Só a nacional: coordenação estadual (#541), lista de autorizados, participação no programa, habilidades e a série dos líderes (#823). */
-const NATIONAL_ONLY: ReadonlySet<CoordinationCommand> = new Set(["states", "allowlist", "academy", "skillsQueue", "skillsCatalog", "leaderSeries"]);
+/** Só a nacional: coordenação estadual (#541), lista de autorizados, participação no programa, habilidades e as séries que ela confere (#823). */
+const NATIONAL_ONLY: ReadonlySet<CoordinationCommand> = new Set(["states", "allowlist", "academy", "skillsQueue", "skillsCatalog", "nationalSeries"]);
 /** Questionário (ADR 0014): resultados e fila para a nacional ou um delegado; delegar e a janela, só a nacional. */
 const QUESTIONNAIRE_READ: ReadonlySet<CoordinationCommand> = new Set(["results", "queue"]);
 const QUESTIONNAIRE_NATIONAL: ReadonlySet<CoordinationCommand> = new Set(["delegations", "window"]);

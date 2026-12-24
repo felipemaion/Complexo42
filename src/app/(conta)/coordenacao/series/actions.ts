@@ -1,5 +1,5 @@
 "use server";
-// Série e trilha dos líderes sem líder acima, pela Nacional (#823). Só composição: sessão com o JWT de quem está logado
+// Série e trilha de quem não tem líder da casa acima, pela Nacional (#823, #828). Só composição: sessão com o JWT de quem está logado
 // (R14), e as funções do banco decidem e auditam (R15). A volta é para as telas da Nacional.
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
