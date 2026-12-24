@@ -1,10 +1,11 @@
 -- Trilha da série inicial (#762, ADR 0029 §4 e §5): a pessoa na D salva e entrega; quem muda a série confirma ou devolve; o que
--- é pessoal some ao confirmar, ao sair da D e 30 dias depois do prazo final ou do envio; ler de outra pessoa é registrado.
+-- é pessoal some ao confirmar, ao sair da D e 30 dias depois do prazo final ou do envio, menos os links confirmados, que ficam
+-- enquanto a pessoa estiver na casa; ler de outra pessoa é registrado.
 -- Dados fictícios.
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(49);
+select plan(59);
 
 truncate public.badge_images, public.profile_badges, public.badges, public.questionnaire_data_grants, public.role_assignments, public.unit_members, public.series_trail_items, public.series_trail_links, public.series_trail_videos, public.series_events, public.house_members, public.news_reads, public.news,
   public.mission_template_items, public.mission_template_dependencies, public.mission_template_tasks, public.mission_template_spheres, public.mission_templates, public.team_task_items, public.team_task_dependencies, public.team_tasks, public.team_missions, public.unit_coverage, public.contact_requests, public.team_swap_requests, public.profile_region_overrides, public.relocation_requests, public.activity_link_checks, public.activity_response_links, public.activity_courses, public.activity_responses, public.activities, public.units;
@@ -122,8 +123,8 @@ select throws_ok(format($$ select public.review_series_item(%L, 'columns', 'porq
 select lives_ok(format($$ select public.review_series_item(%L, 'networks', null) $$, pg_temp.person('ana')), 'confirma as redes');
 
 reset role;
-select is((select count(*)::int from public.series_trail_links), 0, 'confirmadas, os links somem');
-select is((select count(*)::int from public.audit_log where event = 'series_trail_viewed'), 1, 'a leitura fica registrada');
+select is((select count(*)::int from public.series_trail_links), 5, 'confirmadas, os links ficam');
+select is((select count(*)::int from public.audit_log where event = 'series_trail_viewed' and target_id = pg_temp.person('ana')), 1, 'a leitura fica registrada');
 set local role authenticated;
 select pg_temp.login('ana');
 select is((select count(*)::int from public.list_contact_views()), 1, 'a pessoa vê quem leu');
@@ -132,6 +133,39 @@ select lives_ok(format($$ select public.review_series_item(%L, 'columns', null) 
 select lives_ok(format($$ select public.set_series(%L, 'b', 'direct_entry') $$, pg_temp.person('ana')), 'ingresso direto sai da D');
 reset role;
 select is((select count(*)::int from public.series_trail_items where analysis_enc is not null), 0, 'ao sair da D, a análise some');
+select is((select count(*)::int from public.series_trail_links), 5, 'e os links confirmados ficam');
+
+-- Fora da D, só quem pode mudar a série lê os links, e cada leitura é registrada.
+set local role authenticated;
+select pg_temp.login('nat');
+select is(jsonb_array_length(public.series_trail_for(pg_temp.person('ana')) -> 'links'), 5, 'quem muda a série ainda lê os links');
+select pg_temp.login('mon');
+select throws_ok(format($$ select public.series_trail_for(%L) $$, pg_temp.person('ana')), '42501', null, 'o monitor continua sem ler');
+select pg_temp.login('ana');
+select is(jsonb_array_length(public.export_own_data() -> 'series_trail_links'), 5, 'a pessoa os leva em Baixar meus dados');
+reset role;
+select is((select count(*)::int from public.audit_log where event = 'series_trail_viewed' and actor_id = pg_temp.person('nat') and target_id = pg_temp.person('ana')), 1,
+  'a leitura dos links guardados fica registrada');
+
+-- Voltar à D recomeça a trilha; links sem confirmação não sobrevivem à saída da D; encerrar o vínculo apaga tudo.
+set local role authenticated;
+select pg_temp.login('lider');
+select lives_ok(format($$ select public.set_series(%L, 'd', 'other') $$, pg_temp.person('ana')), 'volta à D');
+reset role;
+select is((select count(*)::int from public.series_trail_links), 0, 'e os links guardados são apagados');
+set local role authenticated;
+select pg_temp.login('ana');
+select public.save_series_item('networks', pg_temp.links(), true);
+reset role;
+-- Direto na tabela: quem já foi rebaixado não tem ingresso direto em set_series.
+insert into public.series_events (house_member_id, from_level, to_level, reason)
+select h.id, 'd', 'b', 'direct_entry' from public.house_members as h where h.profile_id = pg_temp.person('ana') and h.left_at is null;
+select is((select count(*)::int from public.series_trail_links), 0, 'links que ninguém confirmou somem ao sair da D');
+insert into public.series_trail_links (house_member_id, network, url_enc)
+select h.id, 'youtube', pg_temp.enc() from public.house_members as h where h.profile_id = pg_temp.person('ana') and h.left_at is null;
+select is((select count(*)::int from public.series_trail_links), 1, 'um link guardado, para o teste da saída da casa');
+update public.house_members set left_at = now() where profile_id = pg_temp.person('ana') and left_at is null;
+select is((select count(*)::int from public.series_trail_links), 0, 'ao sair da casa, os links guardados são apagados');
 
 -- Depois dos quatro meses: a pessoa continua na D e ainda envia; o que não for conferido fica 30 dias.
 update public.series_trail_houses set active_since = now() - interval '5 months';

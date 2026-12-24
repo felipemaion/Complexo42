@@ -95,7 +95,7 @@ export default async function HouseMembersPage({
                     editable={series.get(member.id)!.canChange}
                   />
                 )}
-                {pending.has(member.id) && <TrailSummary href={`${screenHref}/membros/${member.id}`} name={member.name ?? text.unreadableName} data={pending.get(member.id)!} />}
+                {series.get(member.id)?.canChange && <TrailSummary href={`${screenHref}/membros/${member.id}`} name={member.name ?? text.unreadableName} data={pending.get(member.id)} />}
                 {/* Ninguém encerra o próprio vínculo (o banco também recusa). */}
                 {member.id !== user.id && (
                   <EndMembership house={houseKey} unit={scope.unitId} member={member.id} name={member.name ?? text.unreadableName} hasRole={member.hasRole} />

@@ -515,7 +515,7 @@ const valid = {
     trail: {
       analysisMax: 1,
       text: {
-        title: "t", due: "t", late: "t", overdue: "t", eraseSoon: "t", draftEraseSoon: "t", progress: "t", open: "t", fix: "t", fixHint: "t", send: "t", save: "t", sending: "t", sent: "t", saved: "t", networksHint: "t", columnsHint: "t", video: "t", noVideo: "t", analysisLabel: "t", keepCopy: "t", profileReasonLabel: "t", leaderTitle: "t", nothing: "t", unavailable: "t", complete: "t", completeHint: "t", promote: "t", reviewBy: "t", memberOverdue: "t", memberNoVideo: "t", reviewed: "t", toConfirm: "t", confirm: "t", returnLabel: "t", returnButton: "t", unreadable: "t", reviewPending: "t", reviewNone: "t", videoField: "t", videoSave: "t", videoSaved: "t",
+        title: "t", due: "t", late: "t", overdue: "t", eraseSoon: "t", draftEraseSoon: "t", progress: "t", open: "t", fix: "t", fixHint: "t", send: "t", save: "t", sending: "t", sent: "t", saved: "t", networksHint: "t", columnsHint: "t", video: "t", noVideo: "t", analysisLabel: "t", keepCopy: "t", profileReasonLabel: "t", leaderTitle: "t", nothing: "t", unavailable: "t", complete: "t", completeHint: "t", promote: "t", reviewBy: "t", memberOverdue: "t", memberNoVideo: "t", reviewed: "t", toConfirm: "t", confirm: "t", returnLabel: "t", returnButton: "t", unreadable: "t", reviewPending: "t", reviewNone: "t", linksKept: "t", videoField: "t", videoSave: "t", videoSaved: "t",
         items: { networks: "t", old_profile: "t", columns: "t", analysis: "t" },
         status: { todo: "t", doing: "t", delivered: "t", approved: "t", returned: "t" },
         errors: { invalid: "t", forbidden: "t", state: "t", failed: "t" },

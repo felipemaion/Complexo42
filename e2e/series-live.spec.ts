@@ -113,6 +113,8 @@ async function shot(page: Page, name: string): Promise<void> {
   await page.emulateMedia({ colorScheme: "light", reducedMotion: "reduce" });
   for (const width of [390, 1440]) {
     await page.setViewportSize({ width, height: 900 });
+    // Dois quadros: sem isso, a captura sai com a altura e o cabeçalho da largura anterior.
+    await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
     await page.screenshot({ path: `${SHOTS}/${name}-${width}.png`, fullPage: true });
   }
   await page.setViewportSize({ width: 390, height: 900 });
@@ -241,6 +243,14 @@ test("a pessoa cumpre a trilha da D, o líder confere e a passa para a C", async
   await row.locator("summary").first().click();
   await shot(lead, "08-lider-mudando-serie");
 
+  // Depois da D, quem muda a série ainda lê os links confirmados, sem nada para conferir (6.2 A).
+  await row.getByRole("link", { name: /Ver trilha\s*: Pessoa Atenas/ }).click();
+  await expect(lead.getByTestId("review-networks").getByRole("link")).toHaveCount(5);
+  await expect(lead.getByTestId("review-networks")).toContainText("enquanto a pessoa estiver na casa");
+  await expect(lead.getByRole("button", { name: "Confirmar" })).toHaveCount(0);
+  await expectAccessible(lead, "links confirmados, depois da D");
+  await shot(lead, "13-lider-links-guardados");
+
   await person.goto("/casa");
   await expect(person.getByTestId("my-series")).toContainText("C");
   await expect(person.getByTestId("series-trail")).toHaveCount(0);
@@ -358,10 +368,13 @@ test("a Nacional muda a série e confere a trilha de um líder sem líder acima 
   await row.getByRole("button", { name: "Salvar série" }).click();
   await expect(page.getByTestId("series-changed")).toBeVisible();
   await expect(row.getByTestId("member-series")).toHaveText("Série B");
-  await expect(row.getByRole("link", { name: /trilha/ })).toHaveCount(0);
   await shot(page, "24-nacional-serie-mudada");
-  // Fora da primeira série não há trilha a conferir.
-  expect((await page.goto(`/coordenacao/series/${top.id}`))?.status()).toBe(404);
+  // Fora da primeira série ficam só as etapas confirmadas, com os links guardados e nada para conferir (6.2 A).
+  await row.getByRole("link", { name: /Ver trilha/ }).click();
+  await expect(page.getByTestId("review-networks").getByRole("link")).toHaveCount(5);
+  await expect(page.getByTestId("review-columns")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Confirmar" })).toHaveCount(0);
+  await shot(page, "25-nacional-links-guardados");
 
   const manager = await newPage(browser, state.email);
   for (const path of ["/coordenacao/series", `/coordenacao/series/${top.id}`]) expect((await manager.goto(path))?.status(), path).toBe(404);
