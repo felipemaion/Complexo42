@@ -39,6 +39,10 @@ describe("respostas do questionário só no aparelho", () => {
   it("os componentes da escolha da casa, a escala e o gráfico não usam rede, armazenamento, URL nem log", () => {
     expect(files.length).toBeGreaterThan(2);
     expect(files).toContain(DRAFT_FILE);
+    // Saídas do fluxo em que a aba não pode ficar com as respostas (#797): entrar, conta excluída e casa já definida.
+    for (const page of ["entrar/page.tsx", "conta-excluida/page.tsx", "(conta)/casa/page.tsx"])
+      expect(readFileSync(join(process.cwd(), "src/app", page), "utf8")).toContain("<ClearAnswersDraft />");
+    expect(readFileSync(join(process.cwd(), "src/app/(conta)/casa/page.tsx"), "utf8")).toContain("key={`${user.id}:${questionnaire.consentTermVersion}`}");
     for (const file of files) {
       const found = findForbidden(readFileSync(file, "utf8"));
       expect([file, file === DRAFT_FILE ? found.filter((re) => !re.includes("sessionStorage")) : found]).toEqual([file, []]);

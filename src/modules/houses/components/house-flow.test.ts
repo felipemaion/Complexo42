@@ -18,6 +18,7 @@ vi.mock("next/navigation", async (importOriginal) => ({
   useRouter: () => ({ replace: vi.fn(), refresh: vi.fn() }),
 }));
 
+import { saveDraft } from "./answers-draft";
 import { HouseFlow } from "./house-flow";
 
 // #315: um deploy troca o app no meio do questionário e o Next recusa a Server Action antiga
@@ -28,6 +29,27 @@ const outdated = () => Promise.reject(new Error('Failed to find Server Action "a
 
 // Casas com atividades já entregues: o caminho "já sei o que quero fazer" só existe assim (#292).
 const delivered = instance.houses.map((house) => ({ ...house, activities: [`Atividade de ${house.name}`] }));
+// Cada teste começa sem andamento guardado pelo anterior.
+beforeEach(() => window.sessionStorage.clear());
+
+describe("andamento na aba (#797)", () => {
+  const ids = questionnaire.items.map((item) => item.id);
+  afterEach(cleanup);
+  const seed = () =>
+    saveDraft(window.sessionStorage, { owner: "u1", version: questionnaire.consentTermVersion }, Object.fromEntries(ids.map((id) => [id, 5 as const])), ids.length - 1);
+
+  it("retoma na última pergunta; termo vencido no envio apaga e não regrava", async () => {
+    seed();
+    actions.submitAnswersAction.mockResolvedValue({ ok: false, error: "stale_consent" });
+    mount();
+    await waitFor(() => expect(screen.getByTestId("question-progress").textContent).toBe(`${ids.length} de ${ids.length}`));
+    fireEvent.click(screen.getByRole("button", { name: text.finishButton }));
+    await waitFor(() => expect(window.sessionStorage.length).toBe(0));
+    fireEvent.click(screen.getByRole("button", { name: /Voltar/ }));
+    expect(window.sessionStorage.length).toBe(0);
+  });
+});
+
 const mount = (houses = delivered) => render(createElement(HouseFlow, { owner: "u1", houses, questionnaire, text }));
 const choose = (house: { name: string }) => text.chooseButton.replace("{house}", house.name);
 const click = (name: string) => fireEvent.click(screen.getByRole("button", { name }));
