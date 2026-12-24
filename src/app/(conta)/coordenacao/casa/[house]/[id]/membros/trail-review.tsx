@@ -23,6 +23,8 @@ export function TrailReview({
 }: Readonly<{ name: string; level: string; data: SeriesTrail | null; query: { ok?: string; erro?: string }; hidden: Readonly<Record<string, string>>; actions: TrailActions }>) {
   const [first, next] = instance.series.levels;
   const inTrail = level === first?.key;
+  // Depois da primeira série não há o que conferir: ficam as etapas confirmadas, com os links guardados.
+  const items = data?.items.filter((item) => inTrail || item.status === "approved") ?? [];
   const failure = query.erro ? (lookupOwn(text.errors, query.erro) ?? text.errors.failed) : undefined;
   return (
     <>
@@ -65,16 +67,17 @@ export function TrailReview({
           </SubmitButton>
         </form>
       )}
-      {data === null || data.items.length === 0 ? (
+      {data === null || items.length === 0 ? (
         <p className={noticeClass("info")}>{data === null ? text.unavailable : text.nothing}</p>
       ) : (
-        data.items.map((item) => (
+        items.map((item) => (
           <section key={item.item} className={cardClass()} data-testid={`review-${item.item}`}>
             <h2 className="text-2xl font-bold">{lookupOwn(text.items, item.item)}</h2>
             <p className="text-base text-ink-muted">
               {item.status === "delivered" ? text.toConfirm : text.status[item.status].replace("{reason}", item.returnReason ? (lookupOwn(trail.returnReasons, item.returnReason) ?? "") : "")}
             </p>
             {item.status === "delivered" && eraseNotice(item.keepUntil) && <p className="text-base font-semibold">{text.reviewBy.replace("{date}", shortDate(item.keepUntil!))}</p>}
+            {item.item === "networks" && item.status === "approved" && data.links.length > 0 && <p className="text-base text-ink-muted">{text.linksKept}</p>}
             {item.item === "networks" && (
               <ul className="flex flex-col gap-1">
                 {data.links.map((link) => (

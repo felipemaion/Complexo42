@@ -1795,6 +1795,7 @@ export const instance = parseInstanceConfig({
         returnLabel: "Motivo da devolução",
         returnButton: "Devolver",
         unreadable: "não foi possível ler",
+        linksKept: "Os links ficam guardados enquanto a pessoa estiver na casa. Cada leitura fica registrada.",
         reviewPending: "Conferir trilha ({count} para confirmar)",
         reviewNone: "Ver trilha",
         videoField: "Vídeo que esta pessoa vai analisar (link https)",

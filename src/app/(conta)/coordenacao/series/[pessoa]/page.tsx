@@ -20,7 +20,7 @@ export default async function LeaderTrailPage({
   const { client, leaders } = await seriesLeadersSession(await requireUserClient());
   const { pessoa } = await params;
   const leader = leaders?.find((l) => l.id === pessoa);
-  if (!leader?.pending) notFound();
+  if (!leader) notFound();
   return (
     <PageShell width="content">
       <TrailReview
