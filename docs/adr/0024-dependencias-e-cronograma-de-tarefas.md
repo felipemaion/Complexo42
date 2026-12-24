@@ -112,8 +112,9 @@ team_task_events + related_task_id uuid null; eventos task_dependency_added, tas
   com o andamento, o filtro por missão (`?missao=`) e o botão "Ver no cronograma". Contam as tarefas da equipe, sem número por
   pessoa.
 - **"Coordeno":** a mesma agenda por prazo, com as tarefas em aberto de todas as equipes. As entregas que a pessoa
-  pode aprovar vêm primeiro, com Aprovar e Devolver no cartão. A tela mostra 20 tarefas e diz quantas são; a contagem de
-  cada faixa é a inteira. Até 10 equipes ficam ao lado (embaixo, no celular), com o caminho para a lista inteira.
+  pode aprovar vêm primeiro, com Aprovar e Devolver no cartão. A tela mostra 20 tarefas; no fim da lista, diz
+  quantas são e "Ver mais tarefas" traz outras 20 (`?ver=`), que continuam na tela depois de uma ação. A contagem de cada
+  faixa é a inteira. Até 10 equipes ficam ao lado (embaixo, no celular), com o caminho para a lista inteira.
 - **Contadores que filtram (`?so=`):** no topo de "Minhas", atrasadas e para hoje; em "Coordeno", também para aprovar e sem
   responsável. São links: um toque mostra só aquelas, e a ação volta com o filtro. A contagem é da lista inteira, ou da
   missão escolhida, e não só do que cabe na tela. O contador zerado não aparece.

@@ -19,6 +19,7 @@ export function Hidden({ action, target, back }: Readonly<{ action: string; targ
       {place.run && <input type="hidden" name="vista" value="coordeno" />}
       {place.mission && <input type="hidden" name="filtro_missao" value={place.mission} />}
       {place.only && <input type="hidden" name="filtro_so" value={counterValue(place.only)} />}
+      {place.shown && <input type="hidden" name="filtro_ver" value={place.shown} />}
       {place.task && <input type="hidden" name="filtro_tarefa" value={place.task} />}
     </>
   );

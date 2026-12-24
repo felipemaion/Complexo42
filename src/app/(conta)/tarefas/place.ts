@@ -3,8 +3,8 @@
 import { counterValue, type TaskCounter } from "@/modules/team-work";
 import { tasksPath } from "@/server/auth/routes";
 
-export type TaskPlace = Readonly<{ run?: boolean; mission?: string; only?: TaskCounter; task?: string; /** "Nova tarefa" aberta: "1" para escolher a missão, ou o id dela. */ create?: string }>;
+export type TaskPlace = Readonly<{ run?: boolean; mission?: string; only?: TaskCounter; /** Quantas tarefas de "Coordeno" a pessoa já pediu (#847). */ shown?: number; task?: string; /** "Nova tarefa" aberta: "1" para escolher a missão, ou o id dela. */ create?: string }>;
 /** Para onde a ação volta: a tela de uma equipe (o id dela) ou um lugar da aba Tarefas. */
 export type Back = string | TaskPlace;
 
-export const placePath = ({ run, mission, only, task, create }: TaskPlace): string => tasksPath({ aba: run ? "coordeno" : undefined, missao: mission, so: only && counterValue(only), tarefa: task, nova: create });
+export const placePath = ({ run, mission, only, shown, task, create }: TaskPlace): string => tasksPath({ aba: run ? "coordeno" : undefined, missao: mission, so: only && counterValue(only), ver: shown?.toString(), tarefa: task, nova: create });

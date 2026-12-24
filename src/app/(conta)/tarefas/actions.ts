@@ -4,7 +4,7 @@
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { sessionHouseClient } from "@/modules/houses";
-import { counterValue, filterQuery, formToReopen, mineCounters, parseCounter, parseMissionFilter, parseWorkForm, runCounters, runWorkCall, type WorkError } from "@/modules/team-work";
+import { counterValue, filterQuery, formToReopen, mineCounters, parseCounter, parseMissionFilter, parseShown, parseWorkForm, runCounters, runWorkCall, type WorkError } from "@/modules/team-work";
 import { isUuid } from "@/modules/teams";
 import { HOME_PATH, missionBoardPath, missionSchedulePath, TASKS_PATH, teamWorkPath } from "@/server/auth/routes";
 import { requireUserClient } from "@/server/auth/session";
@@ -28,7 +28,10 @@ async function perform(formData: FormData): Promise<{ url: string; error?: WorkE
   const onlyMission = formData.get("filtro_missao");
   const isRun = path === TASKS_PATH && formData.get("vista") === "coordeno";
   const only = path === TASKS_PATH ? parseCounter(formData.get("filtro_so"), isRun ? runCounters : mineCounters) : undefined;
-  const place = isRun ? "&aba=coordeno" : path === TASKS_PATH && isUuid(onlyMission) ? `&missao=${onlyMission.toLowerCase()}` : kept ? `&${kept}` : "";
+  // Quantas a pessoa já tinha pedido com "Ver mais" (#847).
+  const seen = formData.get("filtro_ver");
+  const shown = isRun && typeof seen === "string" ? parseShown(seen) : undefined;
+  const place = isRun ? `&aba=coordeno${shown ? `&ver=${shown}` : ""}` : path === TASKS_PATH && isUuid(onlyMission) ? `&missao=${onlyMission.toLowerCase()}` : kept ? `&${kept}` : "";
   // A tarefa aberta no painel continua aberta; a cancelada sai das telas.
   const openTask = formData.get("filtro_tarefa");
   const panel = path === TASKS_PATH && isUuid(openTask) && formData.get("acao") !== "cancel" ? `&tarefa=${openTask.toLowerCase()}` : "";

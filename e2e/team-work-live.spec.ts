@@ -1926,3 +1926,43 @@ test("o cronograma de todas as missões começa nesta semana e traz mais com um 
   await expect(plan).toHaveCount(22);
   await expect(page.getByRole("link", { name: "Mostrar as missões de antes" })).toBeFocused();
 });
+
+test("Coordeno traz mais vinte tarefas com um toque, e a ação não as perde (#847)", async ({ browser }) => {
+  test.setTimeout(240_000);
+  const root = await createPerson("mais.raiz");
+  await makeManager(root.id, "br");
+  const [ana, beto] = [await createPerson("mais.ana", PARENT_PATH), await createPerson("mais.beto", PARENT_PATH)];
+  const teamId = (await (await rpcAs(root, "create_team", { p_parent: await unitId(PARENT_PATH), p_name: `Equipe com muitas ${Date.now()}` })).json()) as string;
+  expect((await rpcAs(root, "add_team_members", { p_team: teamId, p_profiles: [ana.id, beto.id] })).ok).toBe(true);
+  expect((await rpcAs(root, "set_team_lead", { p_team: teamId, p_profile: ana.id })).ok).toBe(true);
+  const mission = (await (await rpcAs(ana, "create_team_mission", { p_team: teamId, p_title: "Feira do bairro", p_description: null, p_owner: ana.id, p_due: day(60) })).json()) as string;
+  const add = async (title: string, due: number) => {
+    const response = await rpcAs(ana, "create_team_task", { p_mission: mission, p_title: title, p_description: null, p_assignee: beto.id, p_due: day(due) });
+    expect(response.ok).toBe(true);
+    return (await response.json()) as string;
+  };
+  for (let i = 1; i <= 22; i += 1) await add(`Tarefa ${String(i).padStart(2, "0")}`, 10 + i);
+  const delivered = await add("Entregar o mapa", 50);
+  expect((await rpcAs(beto, "start_team_task", { p_task: delivered })).ok).toBe(true);
+  expect((await rpcAs(beto, "deliver_team_task", { p_task: delivered })).ok).toBe(true);
+
+  const page = await session(browser, ana);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/tarefas?aba=coordeno");
+  const tasks = page.getByTestId("run-task");
+  await expect(tasks).toHaveCount(20);
+  await expect(page.getByTestId("more-tasks")).toContainText("Mostrando 20 de 23 tarefas.");
+  await expectAccessible(page, "coordeno com mais tarefas");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.getByRole("link", { name: "Ver mais tarefas" }).click();
+  await expect(tasks).toHaveCount(23);
+  await expect(page).toHaveURL(/ver=40/);
+  // As vinte primeiras: a entregue e as de 01 a 19. O foco vai para a que chegou.
+  await expect(page.getByRole("link", { name: "Tarefa 20", exact: true })).toBeFocused();
+  await expect(page.getByTestId("more-tasks")).toHaveCount(0);
+
+  await page.getByRole("button", { name: "Aprovar: Entregar o mapa" }).click();
+  await expect(page.getByRole("status")).toBeVisible();
+  await expect(page).toHaveURL(/ver=40/);
+  await expect(tasks).toHaveCount(22);
+});
