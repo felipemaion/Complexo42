@@ -141,6 +141,9 @@ begin
   insert into public.audit_log (actor_id, event, target_id)
   values (caller, 'data_exported', caller);
 
+  -- O pedido de remanejamento vencido entra como expirado.
+  perform app.settle_relocation_requests();
+
   return jsonb_build_object(
     'profile', (
       select jsonb_build_object(
@@ -319,6 +322,23 @@ begin
       left join public.units as tu on tu.id = a.to_unit_id
       where a.target_id = caller and a.event = 'member_relocated'
     ), '[]'::jsonb),
+    -- Pedidos de remanejamento (#753) já encerrados: origem, destino, motivo, situação e datas.
+    'relocation_requests', coalesce((
+      select jsonb_agg(jsonb_build_object('from_unit', fu.name, 'to_unit', tu.name, 'reason', r.reason, 'reason_note', r.reason_note, 'status', r.status,
+                                          'created_at', r.created_at, 'closed_at', r.closed_at) order by r.created_at, r.id)
+      from public.relocation_requests as r
+      join public.units as fu on fu.id = r.from_unit_id
+      join public.units as tu on tu.id = r.to_unit_id
+      where r.profile_id = caller and r.status <> 'pending'
+    ), '[]'::jsonb),
+    -- Pontos (#32): os próprios lançamentos, sem quem aprovou nem quem corrigiu.
+    'points', coalesce((
+      select jsonb_agg(jsonb_build_object('points', l.points, 'reason', l.reason, 'elective', l.elective, 'house_key', l.house_key,
+        'title', a.title, 'adjustment_reason', l.adjustment_reason, 'created_at', l.created_at) order by l.id)
+      from public.points_ledger as l
+      left join public.activities as a on a.id = l.activity_id
+      where l.profile_id = caller
+    ), '[]'::jsonb),
     'audit_events', coalesce((
       select jsonb_agg(jsonb_build_object(
         'event', a.event,
@@ -333,6 +353,8 @@ begin
         -- Os pedidos de contato vão em `contact_requests`, do lado de cada um: aqui a recusa e a data dela
         -- chegariam a quem pediu (#534).
         and a.event not in ('contact_requested', 'contact_granted', 'contact_refused', 'contact_revoked')
+        -- Os do pedido de remanejamento vão em `relocation_requests`, só depois de encerrado (#753).
+        and a.event not like 'relocation\_request%'
     ), '[]'::jsonb),
     'contact_views', coalesce((
       select jsonb_agg(jsonb_build_object(
