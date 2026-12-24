@@ -241,7 +241,7 @@ select pg_temp.login('00000000-0000-0000-0000-0000000000b1');
 reset role;
 select is(
   (select consent_version from public.profiles where id = '00000000-0000-0000-0000-0000000000b1'),
-  'v1',
+  'v2',
   'o perfil nasce com a versão vigente do termo aceita'
 );
 select results_eq(
@@ -264,7 +264,7 @@ select is_empty(
 );
 select results_eq(
   $$ select status, access_status, state_code::text, consent_version from public.profiles $$,
-  $$ values ('pending', 'pending', 'SP', 'v1') $$,
+  $$ values ('pending', 'pending', 'SP', 'v2') $$,
   'o perfil nasce pendente, com a UF do município, com a versão vigente do termo aceita antes, e é o único que ela lê'
 );
 -- Revisão do PR #125: a versão do termo não vem do cliente. Chamar a RPC direto pedindo
@@ -297,7 +297,7 @@ select results_eq(
   $$ select p.display_name_enc, p.state_code::text, p.district_code, p.consent_version,
             c.whatsapp_enc, c.whatsapp_hmac, c.social_links_enc
      from public.profiles as p join public.profile_contacts as c on c.profile_id = p.id $$,
-  $$ values (pg_temp.enc('b1novo'), 'MG', null::integer, 'v1',
+  $$ values (pg_temp.enc('b1novo'), 'MG', null::integer, 'v2',
              pg_temp.enc('w1novo'), repeat('9', 64), pg_temp.enc('links')) $$,
   'a edição foi gravada, a UF foi recalculada e a versão do termo NÃO mudou (é do aceite do termo)'
 );

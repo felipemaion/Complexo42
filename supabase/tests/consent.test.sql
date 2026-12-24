@@ -40,9 +40,9 @@ select set_config('request.jwt.claims', json_build_object('role', 'authenticated
 select throws_ok($$ select public.accept_consent('v2') $$, '42501', null, 'sem sessão → negado');
 
 select pg_temp.login('00000000-0000-0000-0000-0000000000c1');
-select throws_ok($$ select public.accept_consent('v2') $$, '22023', null, 'versão futura → recusada (ninguém pré-aceita)');
+select throws_ok($$ select public.accept_consent('v3') $$, '22023', null, 'versão futura → recusada (ninguém pré-aceita)');
 select throws_ok($$ select public.accept_consent('none') $$, '22023', null, 'none não é versão de termo');
-select throws_ok($$ select public.accept_consent('v0') $$, '22023', null, 'versão antiga → recusada');
+select throws_ok($$ select public.accept_consent('v1') $$, '22023', null, 'versão antiga → recusada');
 select throws_ok($$ select public.accept_consent(null) $$, '22023', null, 'versão nula → recusada');
 select is(
   (select count(*)::int from public.consent_acceptances),
@@ -103,7 +103,7 @@ select is(
 select is(
   (select array_agg(event || ':' || term_version) from public.audit_log
    where actor_id = '00000000-0000-0000-0000-0000000000c1'),
-  array['consent_accepted:v1'],
+  array['consent_accepted:v2'],
   'o aceite gera um evento de auditoria, e repetir não gera outro'
 );
 

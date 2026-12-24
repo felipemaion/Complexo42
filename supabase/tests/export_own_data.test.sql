@@ -179,7 +179,7 @@ select ok(
 );
 select is(
   (select jsonb_agg(c->>'version') from out_a, jsonb_array_elements(d->'consent_acceptances') as c),
-  '["v1"]'::jsonb,
+  '["v2"]'::jsonb,
   'o aceite do termo de consentimento de A vai no arquivo (versão)'
 );
 select ok(

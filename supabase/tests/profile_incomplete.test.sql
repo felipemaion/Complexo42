@@ -54,7 +54,7 @@ select is(
 select results_eq(
   $$ select display_name_enc = pg_temp.enc('c1'), municipality_code, state_code::text, profile_completed_at is not null, consent_version
      from public.profiles where id = '00000000-0000-0000-0000-0000000000c1' $$,
-  $$ values (true, 3550308, 'SP'::text, true, 'v1'::text) $$,
+  $$ values (true, 3550308, 'SP'::text, true, 'v2'::text) $$,
   '... nome, município, UF e versão do termo gravados e o perfil marcado como completo');
 select pg_temp.login('00000000-0000-0000-0000-0000000000c3');
 select is(public.save_own_profile(pg_temp.enc('c3'), 3550308, null, pg_temp.enc('wa'), repeat('b', 64), null, null), 'saved',
@@ -149,7 +149,7 @@ set local role authenticated;
 select pg_temp.login('00000000-0000-0000-0000-0000000000d5');
 select is(public.save_own_profile(pg_temp.enc('d5'), 3550308, null, pg_temp.enc('wa'), repeat('d', 64), null, null), 'saved', 'completa a linha incompleta');
 select results_eq($$ select consent_version, consent_at is not null from public.profiles where id = '00000000-0000-0000-0000-0000000000d5' $$,
-  $$ values ('v1'::text, true) $$,
+  $$ values ('v2'::text, true) $$,
   'ao completar, a versão do termo é a exigida agora (não uma velha que a linha trazia) e consent_at é gravado');
 
 -- ---------------------------------------------------------------------------------------
