@@ -1148,7 +1148,7 @@ export const instanceConfigSchema = z.strictObject({
     tabsLabel: text,
     tabMine: text,
     tabRun: text,
-    runAgenda: z.strictObject({ toApprove: text, empty: text, cut: text, teams: text }),
+    runAgenda: z.strictObject({ toApprove: text, empty: text, cut: text, teams: text, allTeams: text }),
     forMe: text,
     forMeMission: text,
     forMeNoMission: text,

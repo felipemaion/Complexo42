@@ -1793,6 +1793,7 @@ export const instance = parseInstanceConfig({
       empty: "Nenhuma tarefa em aberto nas equipes que você coordena.",
       cut: "Mostrando as {shown} primeiras de {total} tarefas: as que esperam você e as de prazo mais próximo. As outras estão em cada equipe.",
       teams: "Equipes",
+      allTeams: "Ver todas as equipes ({count})",
     },
     forMe: "Tarefa para mim",
     forMeMission: "Missão",

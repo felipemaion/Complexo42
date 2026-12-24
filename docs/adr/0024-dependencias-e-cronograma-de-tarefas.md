@@ -110,8 +110,8 @@ team_task_events + related_task_id uuid null; eventos task_dependency_added, tas
   com o andamento, o filtro por missão (`?missao=`) e o botão "Cronograma". Contam as tarefas da equipe, sem número por
   pessoa.
 - **"Que eu coordeno":** a mesma agenda por prazo, com as tarefas em aberto de todas as equipes. As entregas que a pessoa
-  pode aprovar vêm primeiro, com Aprovar e Devolver no cartão. A tela mostra 40 tarefas e diz quantas são; a contagem de
-  cada faixa é a inteira. As equipes ficam ao lado (embaixo, no celular).
+  pode aprovar vêm primeiro, com Aprovar e Devolver no cartão. A tela mostra 20 tarefas e diz quantas são; a contagem de
+  cada faixa é a inteira. Até 10 equipes ficam ao lado (embaixo, no celular), com o caminho para a lista inteira.
 - **Cálculos em funções puras do módulo** (`schedule.ts`, `gantt-layout.ts`): início, espera, risco, ordem das linhas
   (a anterior antes da seguinte) e posições.
 

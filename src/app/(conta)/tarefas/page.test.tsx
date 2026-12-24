@@ -7,6 +7,7 @@ const readMyActivities = vi.fn();
 const readMyTasks = vi.fn();
 const readMissionTasks = vi.fn();
 const readRunTasks = vi.fn();
+let managedTeams = [{ id: "coordenada", name: "Equipe Coordenada", parentName: null }];
 const FEIRA = "00000000-0000-4000-8000-000000000001";
 const RIFA = "00000000-0000-4000-8000-000000000002";
 const myTasks = [
@@ -16,7 +17,7 @@ const myTasks = [
 vi.mock("@/server/auth/session", () => ({ requireUserClient: async () => ({ user: { id: "eu" } }) }));
 vi.mock("@/modules/houses", () => ({ sessionHouseClient: async () => ({}) }));
 vi.mock("@/modules/activities", () => ({ readMyActivities: () => readMyActivities(), activityDueState: () => "open", singleList: (tasks: object[]) => tasks.map((item) => ({ kind: "task", item })) }));
-vi.mock("@/modules/teams", () => ({ readManagedTeams: async () => ({ parents: [], teams: [{ id: "coordenada", name: "Equipe Coordenada", parentName: null }] }) }));
+vi.mock("@/modules/teams", () => ({ readManagedTeams: async () => ({ parents: [], teams: managedTeams }) }));
 vi.mock("@/modules/team-work", async (original) => ({
   ...(await original<typeof import("@/modules/team-work")>()),
   readMyTasks: () => readMyTasks(),
@@ -164,8 +165,18 @@ describe("aba Tarefas (#673)", () => {
     });
 
     it("com mais tarefas do que cabem, diz quantas mostra", async () => {
-      readRunTasks.mockResolvedValue(Array.from({ length: 41 }, (_, i) => task(String(i))));
-      expect(await render({ aba: "coordeno" })).toContain("Mostrando as 40 primeiras de 41 tarefas");
+      readRunTasks.mockResolvedValue(Array.from({ length: 21 }, (_, i) => task(String(i))));
+      expect(await render({ aba: "coordeno" })).toContain("Mostrando as 20 primeiras de 21 tarefas");
+    });
+
+    it("com muitas equipes, mostra dez e o caminho para a lista inteira", async () => {
+      const before = managedTeams;
+      expect(await render({ aba: "coordeno" })).not.toContain("all-teams");
+      managedTeams = Array.from({ length: 12 }, (_, i) => ({ id: `e${i}`, name: `Equipe ${i}`, parentName: null }));
+      const html = await render({ aba: "coordeno" });
+      managedTeams = before;
+      expect(html.split('data-testid="run-team"')).toHaveLength(11);
+      expect(html).toContain("Ver todas as equipes (12)");
     });
 
     it("falha na leitura avisa, e não diz que está vazio", async () => {

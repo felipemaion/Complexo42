@@ -18,7 +18,9 @@ import { RunTaskAgenda } from "./run-agenda-parts";
 import { MissionFilterNote, MissionPanel } from "./mission-panel";
 
 /** Quem coordena a árvore toda pode ter milhares: a tela mostra as primeiras, e a contagem de cada faixa é a inteira. */
-const RUN_SHOWN = 40;
+const RUN_SHOWN = 20;
+/** As equipes ao lado da agenda; a lista inteira, com busca e páginas, é a da coordenação. */
+const TEAMS_SHOWN = 10;
 
 export const metadata: Metadata = { title: instance.teamWork.title };
 
@@ -102,7 +104,13 @@ export default async function MyTasksPage({ searchParams }: Readonly<{ searchPar
                     <h2 id="run-teams" className="text-xl font-bold">
                       {text.runAgenda.teams}
                     </h2>
-                    <RunTeams teams={coordinated} />
+                    {/* Só quem tem papel de coordenação abre a lista inteira; quem só lidera vê todas as suas aqui. */}
+                    <RunTeams teams={managed.teams.length > TEAMS_SHOWN ? coordinated.slice(0, TEAMS_SHOWN) : coordinated} />
+                    {managed.teams.length > TEAMS_SHOWN && (
+                      <Link href="/coordenacao/equipes" className={`${textLinkClass()} w-fit`} data-testid="all-teams">
+                        {text.runAgenda.allTeams.replace("{count}", String(coordinated.length))}
+                      </Link>
+                    )}
                   </section>
                 </div>
               )}
