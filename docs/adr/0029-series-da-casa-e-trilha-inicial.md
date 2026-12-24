@@ -1,6 +1,7 @@
 # ADR 0029 — Séries da casa e trilha da série inicial
 
-- **Status:** Proposto (2026-12-22). Cria dado pessoal novo (R4): o código só entra depois da aprovação do gestor (§8).
+- **Status:** Aceito (2026-12-24). O gestor aprovou o dado pessoal novo, com nova versão do termo, e mudou pontos
+  do texto original (§8). Os PRs #775, #777 e #778 ainda precisam segui-los.
 - **Estende:** ADR 0011 (casas), ADR 0016 (ciclos) e ADR 0027 (links das redes). Issues #605 e #762; #763 e #764 ficam para
   depois.
 
@@ -17,7 +18,7 @@ Reuniões de 16/12 (líderes de casa) e 21/12 (casa de Atenas):
 - quem não cumpre a D não entra no ciclo e tem mais três meses;
 - **equipe e colaboração só a partir da B**;
 - metas de seguidores: mil por rede para ir à B e 5 mil para ir à A (não se decidiu se são obrigatórias nem como comprovar);
-- **falta no módulo teatral impede a passagem**, inclusive de quem entra direto na B;
+- o módulo teatral é obrigatório, inclusive para quem entra direto na B (o efeito da falta está no §2);
 - a C tem tempo mínimo de um ou dois ciclos (sem decisão).
 
 A estrutura foi apresentada só para Atenas.
@@ -45,21 +46,22 @@ de uma **lista fechada** da config, sem texto livre:
 | Movimento | Motivos | Regra no banco |
 |---|---|---|
 | D para C | cumpriu a trilha | todos os itens confirmados (§4) |
-| Ingresso direto na B | avaliação do líder (provisório, §8) | só a partir da D, e só para quem **nunca saiu dela** neste vínculo |
+| Ingresso direto na B | avaliação do líder | só a partir da D, e só para quem **nunca saiu dela** neste vínculo |
 | Subir (C para B, B para A) | cumpriu os critérios | um degrau |
-| Rebaixar | não cumpriu as entregas; faltou ao módulo; outro | qualquer degrau abaixo, fora de ciclo em andamento |
+| Rebaixar | não cumpriu as entregas; faltou ao módulo; outro | qualquer degrau abaixo, a qualquer momento |
 
 Até a trilha existir (parte 3), a saída da D para a C é decisão do líder, com o mesmo motivo.
 
-Com ciclo em andamento (ADR 0016), o banco **recusa toda mudança de quem está na C, B ou A**, inclusive rebaixar para a
-D. Sair da D continua permitido, porque a D é fora do ciclo. Quem sai dela depois do início de um ciclo participa a partir
-do seguinte: a informação vem da data do evento comparada ao `started_at` do ciclo em andamento. (Provisório, §8.)
+Com ciclo em andamento (ADR 0016), o líder **pode rebaixar a qualquer momento**, mas **subir de C, B ou A só entre
+ciclos**. Sair da D continua permitido, porque a D é fora do ciclo. Quem sai dela depois do início de um ciclo participa a partir
+do seguinte: a informação vem da data do evento comparada ao `started_at` do ciclo em andamento. O líder de casa também
+tem série.
 
-**Volta à D** (rebaixamento fora do ciclo): a trilha recomeça vazia, com prazo novo (§4), e a saída é de novo só para a C,
+**Volta à D** (rebaixamento): a trilha recomeça vazia, com prazo novo (§4), e a saída é de novo só para a C,
 com todos os itens confirmados.
 
-Até haver o módulo (#764) e a regra das metas, o banco não confere presença nem seguidores: o líder julga no motivo
-"cumpriu os critérios" ou "avaliação".
+A presença no módulo teatral (#764) **não trava sozinha**: quem cria a missão define o limite de faltas, registra e
+decide. O banco não confere presença nem seguidores; o líder julga no motivo "cumpriu os critérios" ou "avaliação".
 
 ### 3. Quem vê
 
@@ -86,27 +88,27 @@ Itens (quais, por casa, na config):
 | Colunas | exatamente 3 da lista da config |
 | Análise | texto de até 4.000 caracteres |
 
-**O vídeo da análise** é um link `https://` que o líder informa na tela de membros, um por casa e território, com a regra
+**O vídeo da análise** é um link `https://` que o líder informa na ficha, **um por pessoa**, com a regra
 de host dos vídeos dos cursos (ADR 0026). A pessoa o vê no próprio item, sem precisar falar com ninguém; sem vídeo
-informado, o item diz que ele ainda não chegou e o líder vê o aviso. Fica em `series_trail_videos` (`house_key`,
-`unit_id`, `url`, `updated_by`, `updated_at`); vale o da unidade mais próxima da pessoa. (Provisório, §8.)
+informado, o item diz que ele ainda não chegou e o líder vê o aviso. Fica preso ao vínculo de casa, como os itens.
 
 Os estados são os das atividades: fazendo, entregue, confirmado, devolvido com motivo de lista fechada. Confirma e devolve
 quem pode mudar a série, nunca a própria pessoa. A passagem **não é automática**: com tudo confirmado, o líder libera.
 
-**Prazo (provisório):** um mês, mais três, contado do **mais recente** entre o aceite na casa (`accepted_at`), o dia em que
-a trilha passou a valer para a casa (gravado pela parte 3) e o rebaixamento para a D. Assim, quem já era membro não nasce
-atrasado. Passados os quatro meses, a pessoa continua na D, marcada como fora do prazo para ela e para o líder; o app não
-muda a série sozinho.
+**Prazo:** um mês, mais três, contado do **mais recente** entre o aceite na casa (`accepted_at`), o dia em que a trilha
+passou a valer para a casa (gravado pela parte 3) e o rebaixamento para a D. Assim, quem já era membro não nasce atrasado.
+Passados os quatro meses, a pessoa continua na D, marcada como fora do prazo para ela e para o líder, e **ainda pode
+enviar**; o que for enviado tem prazo próprio de guarda. O app não muda a série sozinho.
 
 ### 5. Dado pessoal
 
 - `analysis_enc` e `url_enc` vão cifrados (R13, ADR 0003), com o contexto da linha.
 - O único texto livre é a análise, que a reunião pede no app. Os motivos são todos de lista fechada.
-- **Guarda (provisória):** links, análise e motivo do perfil antigo só existem enquanto há o que conferir. São apagados
-  na confirmação do item, **quando a pessoa sai da D** (por qualquer caminho, confirmados ou não), quando o vínculo de casa
-  se encerra e **quando acaba o prazo de quatro meses** (a partir desse dia a leitura recusa, e a limpeza periódica da
-  parte 3 apaga). Ficam o estado, as colunas e os eventos. A tela avisa a pessoa para guardar o texto.
+- **Guarda:** a análise e o motivo do perfil antigo só existem enquanto há o que conferir. São apagados na confirmação do
+  item, quando a pessoa sai da D, quando o vínculo de casa se encerra e quando acaba o prazo. No fim do prazo, o que foi
+  entregue e não conferido fica mais 30 dias, com aviso ao líder. Os **links das redes são guardados depois de conferidos**,
+  para o líder acompanhar; por quanto tempo e quem vê está em aberto (§8), e nada é guardado a mais antes disso. Ficam
+  sempre o estado, as colunas e os eventos. A tela avisa a pessoa para guardar o texto.
 - Ler links ou análise de outra pessoa vai ao `audit_log`, soma no **mesmo** limite de 60 pessoas por hora das outras
   leituras (todas as funções que contam passam a incluir este evento) e aparece em "quem acessou o meu contato".
 - Tudo entra em "Baixar meus dados" (decifrado, para a própria pessoa), sai em cascata na exclusão da conta e é descrito
@@ -127,23 +129,19 @@ muda a série sozinho.
 4. #762, telas, com E2E.
 
 **Fora deste ADR:** as entregas semanais (#763) e o módulo teatral (#764, com a presença da #741), que valem no ciclo e
-ganham decisão própria, inclusive o bloqueio da passagem por falta; e a regra de equipe só a partir da B, que entra com a
+ganham decisão própria; e a regra de equipe só a partir da B em Atenas, configurável por casa, que entra com a
 elegibilidade para equipe (#606, #608).
 
-### 8. Pendente
+### 8. Decidido em 24/12 e pendente
 
-| Pendência | Quem decide | O que trava |
-|---|---|---|
-| Aprovar o dado pessoal novo (série, colunas, análise, links, motivos) e a guarda do §5; dizer se o termo precisa de nova versão | gestor | o merge das partes 2 a 4 |
-| Os alunos do piloto são da casa que tem séries? | gestor | o piloto ver a trilha |
-| Prazo: de quando conta e o que acontece depois de quatro meses | gestor | nada (provisório) |
-| Quem avalia o ingresso direto na B (em aberto na #605; aqui, o líder) | gestor | nada (provisório) |
-| Vídeo da análise: um por casa e território, ou um por pessoa | coordenação | nada (provisório) |
-| Metas de seguidores são obrigatórias? Como comprovar? | coordenação | nada: o banco não confere |
-| Tempo mínimo na C (um ou dois ciclos) | coordenação | nada: o banco não confere |
-| Rebaixar no meio do ciclo: a regra de 16/12 (o líder rebaixa) e a de 21/12 (ninguém muda no ciclo) se chocam; aqui vale a mais nova | gestor | nada (provisório) |
-| O líder precisa rever os links depois de confirmados (seguidores, vídeos)? | coordenação | a guarda dos links |
-| O papel da Elite, agora que existe a A | coordenação | só a lista na config |
+Decidido: ingresso direto na B avaliado pelo líder; metas de seguidores só informam; sem tempo mínimo na C; a Elite
+continua acima da A, sem trilha no app.
+
+| Pendência | O que trava |
+|---|---|
+| Links guardados (§5): por quanto tempo, quem vê e o texto do termo | guardar os links depois de conferidos |
+| Quem confere a trilha e muda a série do próprio líder de casa, já que ninguém muda a própria | o líder na trilha |
+| Para subir, a conferência de um líder acima é opcional ou obrigatória | nada: hoje não há |
 
 ## Alternativas consideradas
 

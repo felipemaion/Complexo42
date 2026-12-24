@@ -1,14 +1,8 @@
 # Plano do piloto (#40)
 
 10 a 20 alunos usam a plataforma por 2 semanas, antes das inscrições do fim de janeiro de 2027.
-Itens marcados **[decidir]** são do gestor.
-
-**Data [decidir]:** o go/no-go proposto é 17/01 (#89) e depende do piloto concluído. Começando em 04/01,
-o dia 14 cai em 17/01, sem tempo para ler o formulário nem corrigir nada. Opções:
-
-- **começar em 28/12**, com o go/no-go mantido (a infra do §2 fica ainda mais apertada);
-- **começar em 04/01 e adiar o go/no-go para 24/01**, uma semana antes do anúncio;
-- **encurtar o piloto para 10 dias** (04/01 a 13/01), com o go/no-go mantido.
+Decisões do gestor em 24/12/2026: **começar em 04/01**, com o go/no-go em **24/01** (#89), uma semana
+antes do anúncio.
 
 ## 1. O que está no ar (conferido em 23/12)
 
@@ -21,15 +15,12 @@ Não conferido (precisa de acesso ao servidor): que dados estão no staging, se 
 ligado e se uma conta nova de aluno consegue entrar de ponta a ponta. O cliente Google foi criado em
 modo de teste (#87): nesse modo, só entra quem está cadastrado como testador.
 
-## 2. Onde rodar **[decidir]**
+## 2. Onde roda
 
-O staging só recebe dado fictício e não tem backup (OPERACAO.md e LGPD_E_SEGURANCA.md). Aluno de
-verdade é dado real.
-
-- **A (recomendada): produção**, fechada só para os convidados. A infra que falta é #50, #83, #84 e #87;
-  os demais bloqueios do §7 também valem.
-- **B: staging**, se a produção não ficar pronta. Não basta pedir nomes inventados, porque o login já
-  grava o e-mail real. Exige mudar a regra por escrito, ligar o backup e apagar tudo ao fim.
+Em **produção**, fechada só para os convidados: aluno de verdade é dado real, e o staging não tem backup.
+A infra que falta é #50, #83, #84 e #87; os demais bloqueios do §7 também valem. O cliente Google de
+produção é publicado antes do piloto, e as contas são criadas antes: o cadastro de pessoas novas só abre
+no lançamento (#87).
 
 ## 3. Participantes e papéis
 
@@ -99,7 +90,7 @@ casa (#606) e entregas semanais por série (#763). Só entram se forem mesclados
 7. Alguma informação apareceu para quem não devia?
 8. De 1 a 5, usaria isso no dia a dia da equipe?
 
-## 6. Critérios de sucesso **[decidir]**
+## 6. Critérios de sucesso
 
 - [ ] 80% concluem cadastro e casa na primeira semana sem ajuda individual
 - [ ] 70% dos alunos entregam pelo menos uma tarefa
@@ -123,5 +114,5 @@ casa (#606) e entregas semanais por série (#763). Só entram se forem mesclados
 | Revisão de segurança sem item crítico | #39 | Desenvolvimento |
 | Teste de carga (critério do go/no-go, #89). Para os 20 do piloto não é necessário; para a abertura, sim | #75 | Desenvolvimento |
 
-Sem parecer sobre #643 até o início, **[decidir]**: os alunos escolhem a casa direto, sem o
-questionário, ou o gestor assume o risco por escrito.
+Os alunos usam o questionário das casas, e o gestor assume por escrito o risco enquanto o parecer (#643)
+não vem. O acréscimo ao termo é publicado antes (#395).

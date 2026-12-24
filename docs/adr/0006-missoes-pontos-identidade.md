@@ -184,18 +184,19 @@ As missões do catálogo (§3, #30) ainda não existem, mas os cursos precisam d
 agora, com a **resposta aprovada de atividade ou curso** (ADR 0021 e 0026) como primeira fonte. Quando a #30 chegar,
 `app.approve_submission` lança no mesmo livro.
 
-**O que dá pontos.** Curso obrigatório, curso optativo e atividade. A tarefa de equipe continua sem pontos (ADR 0019).
+**O que dá pontos.** Curso obrigatório, curso optativo, atividade e, por decisão de 24/12, também a **tarefa de equipe**
+(ADR 0019). Esta ainda não está no app: falta decidir quanto vale e quem recebe.
 O lançamento sai na mesma transação da aprovação, uma vez por resposta. Quem publica não ganha os
 próprios pontos, mesmo aprovado por outra pessoa, como na medalha (ADR 0021 §9). O que foi aprovado antes não gera pontos.
 
-**Quanto vale (provisório).** Quem publica escolhe **0, 5, 10, 20 ou 30**; o padrão é **10 no curso e 0 na atividade**.
+**Quanto vale.** Quem publica escolhe **0, 5, 10, 20 ou 30**; o padrão é **10 no curso e 0 na atividade**.
 O valor fica fixo depois da primeira resposta; até lá, a troca grava `activity_points_changed` em `activity_events`, com o
 valor de antes e o de depois. O valor aparece no cartão de quem recebe.
 
-**Medalha do curso optativo (provisório).** O líder escolhe uma medalha no curso. Se não escolher, sai uma medalha
+**Medalha do curso optativo.** O líder escolhe uma medalha no curso. Se não escolher, sai uma medalha
 nacional automática, **"Curso em outra casa"**, uma vez por pessoa.
 
-> Os valores, os padrões e a medalha "Curso em outra casa" são **provisórios até o Felipe e o Cortez confirmarem**. No
+> Valores, padrões e medalha confirmados pelo gestor em 24/12. No
 > banco, os números moram só em `app.activity_point_options()` e `app.default_activity_points()`, e os textos da medalha, em
 > `app.elective_badge_text()`; na tela, em `points` de `config/instance.ts` (um teste compara). Mudar vale dali em diante: a
 > atividade publicada e o lançamento guardam o próprio valor.
@@ -217,7 +218,7 @@ lista (`error`, `fraud`, `duplicate`); nunca nos próprios pontos. O líder de c
 Uma correção posterior não tira a medalha: revogar é manual. Quem criou a medalha não a recebe, e quem já tinha passado do
 limite quando ela nasceu a recebe no próximo lançamento.
 
-**Quem vê a medalha e o limite (provisório, até o Felipe e o Cortez confirmarem).** A medalha por pontos aparece no perfil
+**Quem vê a medalha e o limite.** A medalha por pontos aparece no perfil
 como as demais, e a pessoa pode escondê-la. O limite pode ser lido por qualquer membro. Assim, quem vê a medalha sabe que a
 pessoa chegou àquele total em algum momento; o total atual e o extrato continuam restritos a "Quem vê", acima.
 
