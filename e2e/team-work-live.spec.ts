@@ -541,7 +541,7 @@ test("dependências (ADR 0024): a líder liga e marca \"Requer aprovação\"; a 
   await member.goto("/pontos");
   await expect(member.getByTestId("point-entry")).toContainText("Escolher o local");
   await expect(member.getByTestId("point-entry")).toContainText("20 pontos");
-  await expect(member.getByTestId("point-entry")).toContainText("Tarefa de equipe");
+  await expect(member.getByTestId("point-entry")).toContainText(/Tarefa de equipe · \d{2}\/\d{2}\/\d{4}/);
   await expectAccessible(member, "extrato com tarefa de equipe");
   await member.goto(boardUrl);
   await expect(byTitle(member, "column-todo", "Divulgar o mutirão").getByTestId("waiting-on")).toHaveCount(0);
