@@ -3,19 +3,18 @@
 import Link from "next/link";
 import { instance } from "@config/instance";
 import { dependencyControls, dueAfterMission, myActions, scheduleTasks, taskWorth, teamActions, todayBr, type TaskDetail } from "@/modules/team-work";
-import { buttonClass, noticeClass, textLinkClass } from "@/modules/ui";
+import { noticeClass, textLinkClass } from "@/modules/ui";
 import { missionSchedulePath, taskAnchor, teamTaskPath } from "@/server/auth/routes";
 import { Worth } from "../pontos/parts";
 import { DueForm, ReassignForm, StartForm } from "./adjust-parts";
 import { DependencyMarks, DependencyPanel } from "./dependency-parts";
 import { ActionButton, dateBr, OverdueMark, OwnActions } from "./forms";
 import { Checklist, ItemsEditor } from "./item-parts";
-import { PanelFocus } from "./panel-focus";
-import { placePath, type TaskPlace } from "./place";
+import type { TaskPlace } from "./place";
+import { SidePanel } from "./side-panel";
 
 const text = instance.teamWork;
 const words = text.taskPanel;
-const TITLE_ID = "painel-titulo";
 
 function Fact({ label, isWide = false, children }: Readonly<{ label: string; isWide?: boolean; children: React.ReactNode }>) {
   return (
@@ -87,27 +86,9 @@ function Detail({ detail: { team, mission, task }, me, back }: Readonly<{ detail
 /** `detail` nulo: a tarefa não existe mais ou a pessoa não a vê. `place`: a lista de onde se veio, sem a tarefa. */
 export function TaskPanel({ detail, taskId, me, place }: Readonly<{ detail: TaskDetail | null; taskId: string; me: string; place: TaskPlace }>) {
   return (
-    <section
-      aria-labelledby={TITLE_ID}
-      className="flex min-w-0 flex-col gap-4 rounded-card border border-line bg-surface p-5 shadow-card lg:sticky lg:top-4 lg:max-h-[calc(100dvh-2rem)] lg:self-start lg:overflow-y-auto"
-      data-testid="task-panel"
-    >
-      <PanelFocus titleId={TITLE_ID} returnTo={taskAnchor(taskId)} />
-      {/* Volta ao cartão de onde a pessoa saiu. */}
-      <Link href={`${placePath(place)}#${taskAnchor(taskId)}`} className={`${buttonClass("secondary", "md")} w-fit lg:self-end`}>
-        <span className="lg:hidden">
-          <span aria-hidden="true">← </span>
-          {words.back}
-        </span>
-        <span className="hidden lg:inline">
-          {words.close}
-          <span aria-hidden="true"> ×</span>
-        </span>
-      </Link>
-      <h2 id={TITLE_ID} tabIndex={-1} className="text-2xl font-bold break-words focus:outline-none">
-        {detail ? detail.task.title : words.missing}
-      </h2>
+    // Fechar volta ao cartão de onde a pessoa saiu.
+    <SidePanel title={detail ? detail.task.title : words.missing} place={place} returnTo={taskAnchor(taskId)} testId="task-panel">
       {detail && <Detail detail={detail} me={me} back={{ ...place, task: taskId }} />}
-    </section>
+    </SidePanel>
   );
 }

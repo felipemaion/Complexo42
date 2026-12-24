@@ -33,8 +33,13 @@ async function perform(formData: FormData): Promise<{ url: string; error?: WorkE
   const openTask = formData.get("filtro_tarefa");
   const panel = path === TASKS_PATH && isUuid(openTask) && formData.get("acao") !== "cancel" ? `&tarefa=${openTask.toLowerCase()}` : "";
   const filter = `${place}${only ? `&so=${counterValue(only)}` : ""}${panel}`;
-  // Só a tela da equipe tem os formulários de criar: reabre o que o envio pede (#666) e leva a página até ele.
+  // Reabre o que o envio pede (#666) e leva a página até ele.
   const reopen = (outcome: { ok: boolean; id?: string }) => {
+    // Em "Coordeno", a tarefa criada abre no painel; a recusada volta ao formulário da mesma missão (#719).
+    if (isRun && formData.get("acao") === "create_task") {
+      const target = outcome.ok ? outcome.id : formData.get("alvo");
+      return isUuid(target) ? `&${outcome.ok ? "tarefa" : "nova"}=${target.toLowerCase()}` : "";
+    }
     const form = formToReopen(formData.get("acao"), formData.get("alvo"), outcome);
     return form ? `&abrir=${form}#${form === "missao" ? "nova-missao" : `missao-${form}`}` : "";
   };

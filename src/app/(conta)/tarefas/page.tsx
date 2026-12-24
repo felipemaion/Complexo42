@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { instance } from "@config/instance";
 import { readMyActivities, singleList } from "@/modules/activities";
 import { sessionHouseClient } from "@/modules/houses";
-import { coordinationOverview, countTasks, matchesCounter, mineCounters, parseCounter, runCounters, missionCards, missionsSchedule, readMissionTasks, readMyTasks, readMyTeams, readOpenWork, readRunTasks, readScheduleTasks, readTaskDetail, readTeamNames, runAgenda, todayBr } from "@/modules/team-work";
+import { coordinationOverview, countTasks, matchesCounter, mineCounters, parseCounter, runCounters, missionCards, missionsSchedule, readMissionTasks, readMyTasks, readMyTeams, readOpenWork, readRunTasks, readScheduleTasks, readTaskDetail, readTeamNames, readTeamWork, runAgenda, todayBr } from "@/modules/team-work";
 import { isUuid, readManagedTeams } from "@/modules/teams";
 import { HOME_PATH, teamWorkPath, TEMPLATES_PATH } from "@/server/auth/routes";
 import { requireUserClient } from "@/server/auth/session";
@@ -16,7 +16,8 @@ import { TaskCounters } from "./counter-parts";
 import { RunTeams, TaskForMe, TaskTabs, type TaskTab } from "./coordination-parts";
 import { Outcome } from "./forms";
 import { RunTaskAgenda } from "./run-agenda-parts";
-import { LIST_TITLE_ID } from "./panel-focus";
+import { NewTaskLink, NewTaskPanel, type MissionOption } from "./new-task-panel";
+import { LIST_TITLE_ID } from "./panel-ids";
 import type { TaskPlace } from "./place";
 import { TaskPanel } from "./task-panel";
 import { MissionFilterNote, MissionPanel } from "./mission-panel";
@@ -41,7 +42,7 @@ export const metadata: Metadata = { title: instance.teamWork.title };
 // "Minhas tarefas" (#431, ADR 0019; #527, ADR 0021): uma lista só com as tarefas de equipe e as atividades da Nacional,
 // do estado e da casa, em faixas de prazo, e o caminho para as equipes.
 // Quem coordena equipes (líder, monitor ou coordenação da árvore) ganha a aba "Coordeno" (#673).
-export default async function MyTasksPage({ searchParams }: Readonly<{ searchParams: Promise<{ erro?: string; ok?: string; de?: string; aba?: string; missao?: string; so?: string; tarefa?: string; abrir?: string }> }>) {
+export default async function MyTasksPage({ searchParams }: Readonly<{ searchParams: Promise<{ erro?: string; ok?: string; de?: string; aba?: string; missao?: string; so?: string; tarefa?: string; nova?: string; abrir?: string }> }>) {
   const { user, client: profileClient } = await requireUserClient();
   const client = await sessionHouseClient();
   if (!client) notFound();
@@ -96,10 +97,21 @@ export default async function MyTasksPage({ searchParams }: Readonly<{ searchPar
   const place: TaskPlace = run ? { run, only: runOnly } : { mission: selected?.id, only };
   const openTask = tab !== "schedule" && isUuid(query.tarefa) ? query.tarefa.toLowerCase() : undefined;
   const here: TaskPlace = { ...place, task: openTask };
-  const detail = openTask ? await readTaskDetail(client, openTask, user.id, (id) => managed.teams.some((team) => team.id === id), decryptField) : null;
-  // A chave recria o painel a cada tarefa: o que foi digitado em uma não passa para a outra.
-  const panel = openTask && <TaskPanel key={openTask} detail={detail} taskId={openTask} me={user.id} place={place} />;
-  // No celular, com uma tarefa aberta, ela é a tela: o resto some até a pessoa voltar para a lista.
+  const manages = (id: string) => managed.teams.some((team) => team.id === id);
+  const detail = openTask ? await readTaskDetail(client, openTask, user.id, manages, decryptField) : null;
+  // "Nova tarefa": só nas missões abertas das equipes que a pessoa conduz. Com uma só, não há o que escolher.
+  const creating = run && work !== null && !openTask && Boolean(query.nova);
+  const runTeamName = new Map(coordinated.map((team) => [team.id, team.name]));
+  const options: MissionOption[] = creating ? missions.flatMap((mission) => (runTeamName.has(mission.teamId) ? [{ ...mission, teamName: runTeamName.get(mission.teamId)! }] : [])) : [];
+  const chosen = options.length === 1 ? options[0] : options.find((mission) => mission.id === query.nova);
+  const chosenTeam = chosen ? await readTeamWork(client, chosen.teamId, user.id, manages(chosen.teamId), decryptField) : null;
+  // A chave recria o painel a cada tarefa ou missão: o que foi digitado em uma não passa para a outra.
+  const panel = openTask ? (
+    <TaskPanel key={openTask} detail={detail} taskId={openTask} me={user.id} place={place} />
+  ) : (
+    creating && <NewTaskPanel key={chosen?.id ?? "missao"} missions={options} mission={chosen} team={chosenTeam} me={user.id} place={place} />
+  );
+  // No celular, o painel aberto é a tela: o resto some até a pessoa voltar para a lista.
   // Se uma leitura falhou e o painel não vai aparecer, o título, as abas e a volta ficam.
   const isPanelShown = Boolean(panel) && list !== null && teams !== null && !(run && work === null);
   const listOnly = isPanelShown ? "max-lg:hidden" : "";
@@ -142,12 +154,13 @@ export default async function MyTasksPage({ searchParams }: Readonly<{ searchPar
               {workError || (
                 <div className={`grid min-w-0 gap-8 ${panel ? "lg:grid-cols-[minmax(0,1fr)_24rem]" : "lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start"}`}>
                   <div className={`flex min-w-0 flex-col gap-6 ${listOnly}`}>
+                    <NewTaskLink place={place} />
                     {agenda ? (
                       <RunTaskAgenda
                         agenda={agenda}
                         me={user.id}
                         missionTitles={new Map((work?.missions ?? []).map((mission) => [mission.id, mission.title]))}
-                        teamNames={new Map(coordinated.map((team) => [team.id, team.name]))}
+                        teamNames={runTeamName}
                         people={people}
                         place={here}
                       />
@@ -157,7 +170,7 @@ export default async function MyTasksPage({ searchParams }: Readonly<{ searchPar
                       </p>
                     )}
                   </div>
-                  {/* Com uma tarefa aberta, o painel fica no lugar das equipes. */}
+                  {/* Com uma tarefa aberta ou sendo criada, o painel fica no lugar das equipes. */}
                   {panel || (
                   <section aria-labelledby="run-teams" className="flex min-w-0 flex-col gap-3">
                     <h2 id="run-teams" className="text-xl font-bold">
