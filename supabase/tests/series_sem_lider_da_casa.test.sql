@@ -3,7 +3,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(37);
+select plan(46);
 
 truncate public.badge_images, public.profile_badges, public.badges, public.questionnaire_data_grants, public.role_assignments, public.unit_members, public.series_trail_items, public.series_trail_links, public.series_trail_videos, public.series_events, public.house_members, public.news_reads, public.news,
   public.mission_template_items, public.mission_template_dependencies, public.mission_template_tasks, public.mission_template_spheres, public.mission_templates, public.team_task_items, public.team_task_dependencies, public.team_tasks, public.team_missions, public.unit_coverage, public.contact_requests, public.team_swap_requests, public.profile_region_overrides, public.relocation_requests, public.activity_link_checks, public.activity_response_links, public.activity_courses, public.activity_responses, public.activities, public.units;
@@ -81,6 +81,15 @@ $$;
 create function pg_temp.keep_days() returns numeric language sql as $$
   select extract(epoch from app.series_item_keep_until(i) - now()) / 86400 from public.series_trail_items as i
 $$;
+-- O tempo passa: o envio e a anotação ficam mais velhos, e a limpeza roda.
+create function pg_temp.pass_days(p_days integer) returns integer language plpgsql as $$
+begin
+  update public.series_trail_items set delivered_at = delivered_at - make_interval(days => p_days),
+    unreviewable_at = unreviewable_at - make_interval(days => p_days);
+  perform app.purge_series_trail();
+  return (select count(*) from public.series_trail_items);
+end;
+$$;
 create function pg_temp.national(p_on boolean) returns void language sql as $$
   update public.role_assignments set revoked_at = case when p_on then null else now() end where profile_id = pg_temp.person('nat');
 $$;
@@ -144,14 +153,33 @@ select is(pg_temp.after_purge(90), 0, 'no dia 90 sai, mesmo sem ninguém ter pod
 -- 5. Alguém passa a poder: 30 dias a partir daí, sem passar do limite
 select is(pg_temp.after_purge(45), 1, 'dia 45, ninguém');
 select pg_temp.national(true);
-select is(round(pg_temp.keep_days()), 30::numeric, 'quem passa a poder tem 30 dias');
-update public.series_trail_items set unreviewable_at = now() - interval '30 days', delivered_at = delivered_at - interval '30 days';
-select app.purge_series_trail();
-select is((select count(*)::int from public.series_trail_items), 0, 'passados os 30 dias, sai');
+select ok(pg_temp.keep_days() between 31 and 31.1, 'quem passa a poder tem 30 dias, mais um: a anotação é diária');
+select is(pg_temp.pass_days(30), 1, 'quem entrou logo depois da limpeza ainda tem o envio 30 dias depois dela');
+select is(pg_temp.pass_days(2), 0, 'passado o dia a mais, sai');
 select pg_temp.national(false);
 select is(pg_temp.after_purge(80), 1, 'dia 80, ninguém');
 select pg_temp.national(true);
 select is(round(pg_temp.keep_days()), 10::numeric, 'perto do limite, só o que falta para o dia 90');
+
+-- Teve quem conferisse, ficou sem e voltou a ter: os 30 dias recomeçam.
+select is(pg_temp.after_purge(28), 1, 'dia 28, com quem confira');
+select ok((select unreviewable_at is null from public.series_trail_items), 'sem anotação');
+select pg_temp.national(false);
+select is(pg_temp.pass_days(11), 1, 'dia 39, sem ninguém: passa do dia 30 e fica');
+select pg_temp.national(true);
+select ok(pg_temp.keep_days() between 31 and 31.1, 'dia 39, com alguém de novo: os 30 dias recomeçam');
+select is(pg_temp.pass_days(32), 0, 'e no dia 71 sai');
+
+-- A anotação começa na véspera: alguém pode entrar entre o prazo e a limpeza seguinte.
+select pg_temp.national(false);
+select pg_temp.after_purge(-2);
+select ok((select unreviewable_at is null from public.series_trail_items), 'dois dias antes do prazo, nada a anotar');
+update public.series_trail_items set delivered_at = now() + interval '12 hours';
+select app.purge_series_trail();
+select ok((select unreviewable_at = now() from public.series_trail_items), 'na véspera, anota');
+select pg_temp.national(true);
+update public.series_trail_items set unreviewable_at = now() - interval '23 hours', delivered_at = now() - interval '11 hours';
+select ok(pg_temp.keep_days() > 30, 'quem entra depois do prazo e antes da limpeza seguinte tem os 30 dias inteiros');
 
 -- 6. Sem o aceite vigente ninguém lê a trilha da pessoa: o prazo também espera
 delete from public.consent_acceptances where user_id = pg_temp.person('ana');
