@@ -845,9 +845,20 @@ test("a aba Tarefas: quem coordena vê \"Coordeno\" sem ser membro; o membro cri
   await expect(runTasks.first().getByRole("button", { name: "Devolver: Levar as mudas" })).toBeVisible();
   await expect(runTasks.nth(1).getByRole("button")).toHaveCount(0);
   await expectAccessible(lead, "aba que eu coordeno, líder");
+  // Os contadores (#719): um toque mostra só as que pedem aquilo, e a ação volta com o filtro.
+  const counters = lead.getByRole("navigation", { name: "Mostrar só" });
+  await expect(counters).toHaveText(/^1 atrasada\s*1 para aprovar$/);
+  await counters.getByRole("link", { name: "1 atrasada" }).click();
+  await expect(runTasks.getByRole("heading")).toHaveText(["Avisar os vizinhos"]);
+  await counters.getByRole("link", { name: "1 para aprovar" }).click();
+  await expect(lead).toHaveURL(/\/tarefas\?aba=coordeno&so=aprovar$/);
+  await expect(counters.getByRole("link", { name: "1 para aprovar" })).toHaveAttribute("aria-current", "true");
+  await expectAccessible(lead, "aba coordeno, só para aprovar");
   await runTasks.first().getByRole("button", { name: "Aprovar: Levar as mudas" }).click();
-  await expect(lead).toHaveURL(/\/tarefas\?ok=approve&aba=coordeno$/);
+  await expect(lead).toHaveURL(/\/tarefas\?ok=approve&aba=coordeno&so=aprovar$/);
   await expect(lead.getByText("Tarefa aprovada.")).toBeVisible();
+  await expect(lead.getByText("Nenhuma tarefa com este filtro.")).toBeVisible();
+  await counters.getByRole("link", { name: "Mostrar todas" }).click();
   await expect(runTasks).toHaveCount(2);
   await runTasks.first().getByRole("link", { name: "Avisar os vizinhos" }).click();
   await expect(lead).toHaveURL(new RegExp(`/tarefas/equipes/${teamId}#tarefa-`));

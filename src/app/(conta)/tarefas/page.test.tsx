@@ -238,4 +238,41 @@ describe("aba Tarefas (#673)", () => {
       expect(html).not.toContain("missions-schedule");
     });
   });
+
+  describe("contadores que filtram (#719)", () => {
+    beforeEach(() => void vi.useFakeTimers({ now: new Date("2027-01-10T12:00:00Z") }));
+    afterEach(() => vi.useRealTimers());
+
+    it("em Minhas, conta por prazo e mostra só as do contador; a ação volta com ele", async () => {
+      readMyTasks.mockResolvedValue([...myTasks, { ...myTasks[0], id: "t3", title: "Comprar tinta", dueOn: "2027-01-05" }]);
+      const all = await render();
+      expect(all).not.toContain("so=aprovar");
+      expect(all).toContain('href="/tarefas?so=atrasadas"');
+      expect(all).toContain('href="/tarefas?so=hoje"');
+      const late = await render({ so: "atrasadas" });
+      expect(late).toContain("Comprar tinta");
+      expect(late).not.toContain("Levar os sacos");
+      expect(late).toContain('name="filtro_so" value="atrasadas"');
+      expect(late).toContain(instance.teamWork.counters.all);
+    });
+
+    it("com o filtro vazio, diz isso e oferece mostrar todas; valor desconhecido não filtra", async () => {
+      expect(await render()).not.toContain("so=atrasadas");
+      const empty = await render({ so: "atrasadas" });
+      expect(empty).toContain(instance.teamWork.counters.empty);
+      expect(empty).toContain('href="/tarefas"');
+      expect(await render({ so: "aprovar" })).toContain("Levar os sacos");
+    });
+
+    it("em Coordeno, também para aprovar e sem responsável, e o endereço guarda a aba", async () => {
+      readOpenWork.mockResolvedValue({ missions: [{ id: FEIRA, title: "Feira", teamId: "coordenada", dueOn: "2027-01-10" }], tasks: [] });
+      const task = (id: string, over: object = {}) => ({ id, title: `Tarefa ${id}`, teamId: "coordenada", missionId: FEIRA, status: "todo", assigneeId: "beto", dueOn: "2027-01-12", ...over });
+      readRunTasks.mockResolvedValue([task("a", { status: "delivered" }), task("b", { assigneeId: null }), task("c")]);
+      const html = await render({ aba: "coordeno", so: "sem-responsavel" });
+      expect(html).toContain("Tarefa b");
+      expect(html).not.toContain("Tarefa a");
+      expect(html).not.toContain("Tarefa c");
+      expect(html).toContain('href="/tarefas?aba=coordeno&amp;so=aprovar"');
+    });
+  });
 });

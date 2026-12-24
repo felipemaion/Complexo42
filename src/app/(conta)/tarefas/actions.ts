@@ -4,7 +4,7 @@
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { sessionHouseClient } from "@/modules/houses";
-import { filterQuery, formToReopen, parseMissionFilter, parseWorkForm, runWorkCall, type WorkError } from "@/modules/team-work";
+import { counterValue, filterQuery, formToReopen, mineCounters, parseCounter, parseMissionFilter, parseWorkForm, runCounters, runWorkCall, type WorkError } from "@/modules/team-work";
 import { isUuid } from "@/modules/teams";
 import { HOME_PATH, missionBoardPath, missionSchedulePath, TASKS_PATH, teamWorkPath } from "@/server/auth/routes";
 import { requireUserClient } from "@/server/auth/session";
@@ -24,10 +24,12 @@ async function perform(formData: FormData): Promise<{ url: string; error?: WorkE
   // Os filtros do quadro voltam conferidos (ADR 0024 §5): só valores conhecidos vão para a URL. No formulário têm outro
   // nome, porque `pessoa` já é o responsável em criar e reatribuir.
   const kept = filterQuery(parseMissionFilter({ pessoa: formData.get("filtro_pessoa"), situacao: formData.get("filtro_situacao") }));
-  // "Coordeno" volta para a própria aba. O filtro por missão é só de "Minhas tarefas" (#719).
+  // "Coordeno" volta para a própria aba, e as duas guardam o contador. O filtro por missão é só de "Minhas tarefas" (#719).
   const onlyMission = formData.get("filtro_missao");
   const isRun = path === TASKS_PATH && formData.get("vista") === "coordeno";
-  const filter = isRun ? "&aba=coordeno" : path === TASKS_PATH && isUuid(onlyMission) ? `&missao=${onlyMission.toLowerCase()}` : kept ? `&${kept}` : "";
+  const only = path === TASKS_PATH ? parseCounter(formData.get("filtro_so"), isRun ? runCounters : mineCounters) : undefined;
+  const place = isRun ? "&aba=coordeno" : path === TASKS_PATH && isUuid(onlyMission) ? `&missao=${onlyMission.toLowerCase()}` : kept ? `&${kept}` : "";
+  const filter = only ? `${place}&so=${counterValue(only)}` : place;
   // Só a tela da equipe tem os formulários de criar: reabre o que o envio pede (#666) e leva a página até ele.
   const reopen = (outcome: { ok: boolean; id?: string }) => {
     const form = formToReopen(formData.get("acao"), formData.get("alvo"), outcome);

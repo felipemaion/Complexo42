@@ -1152,6 +1152,7 @@ export const instanceConfigSchema = z.strictObject({
     tabMine: text,
     tabRun: text,
     tabSchedule: text,
+    counters: z.strictObject({ title: text, overdue: text, overdueOne: text, today: text, toApprove: text, unassigned: text, all: text, empty: text }),
     missionsSchedule: z.strictObject({ hint: text, axis: text, cut: text, open: text, dueShort: text.refine((v) => v.includes("{date}"), "use {date}"), legend: text }),
     runAgenda: z.strictObject({ toApprove: text, empty: text, cut: text, teams: text, allTeams: text }),
     forMe: text,

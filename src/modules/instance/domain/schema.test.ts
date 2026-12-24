@@ -527,6 +527,7 @@ const valid = {
     tabMine: "Minhas",
     tabRun: "Coordeno",
     tabSchedule: "a",
+    counters: { title: "a", overdue: "a", overdueOne: "a", today: "a", toApprove: "a", unassigned: "a", all: "a", empty: "a" },
     missionsSchedule: { hint: "a", axis: "a", cut: "a {shown} {total}", open: "a", dueShort: "a {date}", legend: "a" },
     runAgenda: { toApprove: "a {count}", empty: "a", cut: "a {shown} {total}", teams: "a", allTeams: "a {count}" },
     forMe: "Tarefa para mim",

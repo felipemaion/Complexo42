@@ -4,14 +4,15 @@ import { notFound } from "next/navigation";
 import { instance } from "@config/instance";
 import { readMyActivities, singleList } from "@/modules/activities";
 import { sessionHouseClient } from "@/modules/houses";
-import { coordinationOverview, missionCards, missionsSchedule, readMissionTasks, readMyTasks, readMyTeams, readOpenWork, readRunTasks, readScheduleTasks, readTeamNames, runAgenda, todayBr } from "@/modules/team-work";
+import { coordinationOverview, countTasks, matchesCounter, mineCounters, parseCounter, runCounters, missionCards, missionsSchedule, readMissionTasks, readMyTasks, readMyTeams, readOpenWork, readRunTasks, readScheduleTasks, readTeamNames, runAgenda, todayBr } from "@/modules/team-work";
 import { readManagedTeams } from "@/modules/teams";
 import { HOME_PATH, teamWorkPath, TEMPLATES_PATH } from "@/server/auth/routes";
 import { requireUserClient } from "@/server/auth/session";
 import { decryptField } from "@/server/crypto";
 import { noticeClass, PageShell, textLinkClass } from "@/modules/ui";
 import { ActivityOutcome, readMyLinks } from "./activity-parts";
-import { TaskAgenda } from "./agenda-parts";
+import { countableOf, TaskAgenda } from "./agenda-parts";
+import { TaskCounters } from "./counter-parts";
 import { RunTeams, TaskForMe, TaskTabs, type TaskTab } from "./coordination-parts";
 import { Outcome } from "./forms";
 import { RunTaskAgenda } from "./run-agenda-parts";
@@ -30,7 +31,7 @@ export const metadata: Metadata = { title: instance.teamWork.title };
 // "Minhas tarefas" (#431, ADR 0019; #527, ADR 0021): uma lista só com as tarefas de equipe e as atividades da Nacional,
 // do estado e da casa, em faixas de prazo, e o caminho para as equipes.
 // Quem coordena equipes (líder, monitor ou coordenação da árvore) ganha a aba "Coordeno" (#673).
-export default async function MyTasksPage({ searchParams }: Readonly<{ searchParams: Promise<{ erro?: string; ok?: string; de?: string; aba?: string; missao?: string; abrir?: string }> }>) {
+export default async function MyTasksPage({ searchParams }: Readonly<{ searchParams: Promise<{ erro?: string; ok?: string; de?: string; aba?: string; missao?: string; so?: string; abrir?: string }> }>) {
   const { user, client: profileClient } = await requireUserClient();
   const client = await sessionHouseClient();
   if (!client) notFound();
@@ -66,8 +67,9 @@ export default async function MyTasksPage({ searchParams }: Readonly<{ searchPar
     return team ? [{ id: mission.id, label: `${mission.title} · ${team}` }] : [];
   });
   const list = tasks && singleList(tasks, activities ?? []);
+  const runOnly = parseCounter(query.so, runCounters);
   const runTasks = run ? await readRunTasks(client, coordinated.map((team) => team.id)) : [];
-  const agenda = runTasks && runAgenda(runTasks, new Set((work?.missions ?? []).map((mission) => mission.id)), user.id, todayBr(), RUN_SHOWN);
+  const agenda = runTasks && runAgenda(runTasks, new Set((work?.missions ?? []).map((mission) => mission.id)), user.id, todayBr(), RUN_SHOWN, runOnly);
   const planTasks = tab === "schedule" ? await readScheduleTasks(client, planned.map((mission) => mission.id)) : [];
   // Só os nomes das equipes que aparecem na tela.
   const namedTeams = tab === "schedule" ? planned.map((mission) => mission.teamId) : (agenda?.bands.flatMap((band) => band.items.map((task) => task.teamId)) ?? []);
@@ -77,7 +79,9 @@ export default async function MyTasksPage({ searchParams }: Readonly<{ searchPar
   const cards = missionCards(myMissions, progress, teamName, todayBr());
   // Só filtra por missão que está na lista: qualquer outro valor da URL mostra tudo.
   const selected = cards.find((card) => card.id === query.missao);
-  const shown = selected ? (list ?? []).filter((entry) => entry.kind === "task" && entry.item.missionId === selected.id) : (list ?? []);
+  const inMission = selected ? (list ?? []).filter((entry) => entry.kind === "task" && entry.item.missionId === selected.id) : (list ?? []);
+  const only = parseCounter(query.so, mineCounters);
+  const shown = only ? inMission.filter((entry) => matchesCounter(only, countableOf(entry), todayBr())) : inMission;
   return (
     <PageShell width={tab !== "mine" || cards.length > 0 ? "wide" : "content"}>
       <h1 className="text-3xl font-bold sm:text-4xl">{text.title}</h1>
@@ -105,6 +109,7 @@ export default async function MyTasksPage({ searchParams }: Readonly<{ searchPar
             )
           ) : run ? (
             <>
+              {agenda && <TaskCounters counts={agenda.counts} offered={runCounters} current={runOnly} place={{ aba: "coordeno" }} />}
               {workError || (
                 <div className="grid min-w-0 gap-8 lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start">
                   <div className="flex min-w-0 flex-col gap-6">
@@ -115,6 +120,7 @@ export default async function MyTasksPage({ searchParams }: Readonly<{ searchPar
                         missionTitles={new Map((work?.missions ?? []).map((mission) => [mission.id, mission.title]))}
                         teamNames={new Map(coordinated.map((team) => [team.id, team.name]))}
                         people={people}
+                        only={runOnly}
                       />
                     ) : (
                       <p role="alert" className={noticeClass("error")}>
@@ -143,6 +149,7 @@ export default async function MyTasksPage({ searchParams }: Readonly<{ searchPar
             </>
           ) : (
             <>
+              <TaskCounters counts={countTasks(inMission.map(countableOf), todayBr())} offered={mineCounters} current={only} place={{ missao: selected?.id }} />
               <div className={cards.length > 0 ? "grid min-w-0 gap-6 lg:grid-cols-[18rem_minmax(0,1fr)] lg:items-start lg:gap-8" : "contents"}>
                 {cards.length > 0 && <MissionPanel missions={cards} selected={selected?.id} />}
                 <div className="flex min-w-0 flex-col gap-6">
@@ -154,10 +161,10 @@ export default async function MyTasksPage({ searchParams }: Readonly<{ searchPar
                       {instance.activities.errors.load}
                     </p>
                   )}
-                  {shown.length === 0 && (selected || activities !== null) ? (
-                    <p className="text-lg text-ink-muted">{selected ? text.missionPanel.empty : text.mineEmpty}</p>
+                  {shown.length === 0 && (selected || only || activities !== null) ? (
+                    <p className="text-lg text-ink-muted">{only ? text.counters.empty : selected ? text.missionPanel.empty : text.mineEmpty}</p>
                   ) : (
-                    <TaskAgenda list={shown} userId={user.id} links={myLinks} isComplete={Boolean(selected) || activities !== null} mission={selected?.id} />
+                    <TaskAgenda list={shown} userId={user.id} links={myLinks} isComplete={Boolean(selected) || activities !== null} mission={selected?.id} only={only} />
                   )}
                 </div>
               </div>
