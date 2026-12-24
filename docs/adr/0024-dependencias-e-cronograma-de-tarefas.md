@@ -102,7 +102,8 @@ team_task_events + related_task_id uuid null; eventos task_dependency_added, tas
   ficariam ilegíveis e a rolagem seria nos dois sentidos.
   - Uma linha só, por prazo, com a data à esquerda. A marca de hoje e o prazo da missão ficam no lugar deles.
   - Cada tarefa traz uma frase no lugar da barra ("Fazendo, atrasada há 2 dias", "Só começa depois de: …") e os
-    movimentos do quadro; "Em risco" vem com o motivo. "Libera:" fica na Lista.
+    movimentos do quadro; "Em risco" vem com o motivo, dito uma vez só: na espera, ao
+    lado do nome da anterior ("Reservar o espaço (espera aprovação)"). "Libera:" fica na Lista.
   - As aprovadas com prazo antes de hoje ficam recolhidas no começo, para "Hoje" não descer. Só a tarefa que pede ação
     logo (atrasada, vence em até 2 dias ou espera aprovação) tem o botão em destaque.
   - É também a alternativa do Gantt para leitor de tela.
@@ -125,7 +126,7 @@ team_task_events + related_task_id uuid null; eventos task_dependency_added, tas
   por prazo. A primeira desta semana em diante vem aberta; as outras abrem com um toque.
   - No computador, as barras cabem na largura, sem rolar para o lado: o eixo vai de 4 semanas atrás a 12 semanas à
     frente, e a barra que passa disso termina reta. A data está sempre no texto.
-  - No celular, cada missão abre a sua linha do tempo, sem barras. O texto é o mesmo nos dois e serve ao leitor de tela.
+  - No celular, cada missão mostra a barra de andamento e abre a mesma linha do tempo com pontos do cronograma dela. O texto é o mesmo nos dois e serve ao leitor de tela.
   - As setas ficam só no cronograma da missão; aqui, "Só começa depois de: …" diz a espera.
   - Com mais de 20 missões, a lista começa na semana atual, e "Ver mais missões" traz 20 por vez (`?ver=`). As de prazo
     anterior ainda abertas são contadas e aparecem com um toque, da mais recente para trás (`?antigas=`).

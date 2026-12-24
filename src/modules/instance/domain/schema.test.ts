@@ -642,7 +642,7 @@ const valid = {
     legendLines: "Linha contínua: hoje. Linha tracejada: prazo da missão.",
     unlocks: "Libera: {titles}",
     startsOn: "Começa em {date}",
-    line: { hint: "a", today: "a", approvedOne: "a", approvedMany: "a", overdueDoing: "a", overdueTodo: "a", delivered: "a", doing: "a", doingToday: "a", starts: "a", ready: "a", waitingOn: "a", dayOne: "a", dayMany: "a" },
+    line: { hint: "a", today: "a", approvedOne: "a", approvedMany: "a", overdueDoing: "a", overdueTodo: "a", delivered: "a", doing: "a", doingToday: "a", starts: "a", ready: "a", waitingOn: "a", waitingRisk: "a {title} {reason}", riskShort: { approval: "a", late: "a", ends: "a {date}" }, dayOne: "a", dayMany: "a" },
     // Dependências (ADR 0024): o que uma tarefa espera, o risco e a marca de aprovação.
     requiresApprovalLabel: "Requer aprovação da entrega",
     pointsHint: "t",

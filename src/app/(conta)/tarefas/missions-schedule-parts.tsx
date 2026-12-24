@@ -2,14 +2,13 @@
 // leitor de tela; as barras, decorativas, entram a partir de 768 px. Cabe na largura, sem rolar para o lado, sem JavaScript.
 import Link from "next/link";
 import { instance } from "@config/instance";
-import { MISSIONS_PAGE, momentOf, scheduleLine, spanOn, type MissionGroup, type MissionsSchedule as Schedule, type MissionsWindow, type ScheduleAxis, type ScheduledTask, type ScheduleTask, type Span } from "@/modules/team-work";
+import { MISSIONS_PAGE, scheduleLine, spanOn, type MissionGroup, type MissionsSchedule as Schedule, type MissionsWindow, type ScheduleAxis, type ScheduledTask, type ScheduleTask, type Span } from "@/modules/team-work";
 import { buttonClass, textLinkClass } from "@/modules/ui";
 import { missionSchedulePath, tasksSchedulePath, teamTaskPath } from "@/server/auth/routes";
-import { RiskMark } from "./dependency-parts";
 import { FocusNew } from "./focus-new";
 import { dateBr } from "./forms";
-import { DueDate, momentText, shortDate, weekday } from "./schedule-line-parts";
-import { barTone, HATCH, titlesOf } from "./schedule-parts";
+import { DueDate, lineGridClass, LineThread, MissionDueDot, MomentDot, MomentLine, shortDate, weekday } from "./schedule-line-parts";
+import { barTone, HATCH } from "./schedule-parts";
 
 const text = instance.teamWork;
 const words = text.missionsSchedule;
@@ -59,13 +58,15 @@ function AxisHeader({ axis, today }: Readonly<{ axis: ScheduleAxis; today: strin
 function TaskRow({ entry, group, axis, today, people }: Shared & Readonly<{ entry: ScheduledTask<ScheduleTask>; group: MissionGroup }>) {
   const { task } = entry;
   const tasks = group.entries.map((other) => other.task);
-  const waiting = titlesOf(entry.waitingOn, tasks);
   const span = spanOn(axis, entry.start, task.dueOn);
   return (
     <li className={gridClass} data-testid="plan-task">
-      <div className="grid min-w-0 grid-cols-[3rem_minmax(0,1fr)] gap-x-3 px-4 py-2 md:block md:pl-10">
+      <div className={`${lineGridClass} px-4 py-3 md:block md:py-2 md:pl-10`}>
         <div className="md:hidden">
           <DueDate date={task.dueOn} />
+        </div>
+        <div className="md:hidden">
+          <MomentDot entry={entry} today={today} />
         </div>
         <div className="flex min-w-0 flex-col gap-1">
           <h3 className="text-base leading-snug font-bold break-words">
@@ -73,12 +74,9 @@ function TaskRow({ entry, group, axis, today, people }: Shared & Readonly<{ entr
               {task.title}
             </Link>
           </h3>
-          <p className="text-base break-words">
-            <span className={entry.isOverdue ? "font-semibold text-danger" : undefined}>{momentText(momentOf(entry, today), waiting)}</span>
-            <span className="text-ink-muted"> · {task.assigneeId === null ? text.noOne : (people.get(task.assigneeId) ?? text.unnamed)}</span>
+          <MomentLine entry={entry} tasks={tasks} today={today} who={task.assigneeId === null ? text.noOne : (people.get(task.assigneeId) ?? text.unnamed)}>
             <span className="hidden whitespace-nowrap text-ink-muted md:inline"> · {words.dueShort.replace("{date}", shortDate(task.dueOn))}</span>
-          </p>
-          <RiskMark entry={entry} tasks={tasks} />
+          </MomentLine>
         </div>
       </div>
       <Lane axis={axis}>
@@ -98,38 +96,42 @@ function TaskRow({ entry, group, axis, today, people }: Shared & Readonly<{ entr
 function MissionTasks({ group, ...shared }: Shared & Readonly<{ group: MissionGroup }>) {
   if (group.entries.length === 0) return <p className="px-4 pb-2 text-base text-ink-muted md:pl-10">{text.scheduleEmpty}</p>;
   return (
-    <ol className="min-w-0">
-      {scheduleLine(group.entries, { today: shared.today, missionDue: group.mission.dueOn }).map((row) => {
-        if (row.kind === "task") return <TaskRow key={row.entry.task.id} entry={row.entry} group={group} {...shared} />;
-        if (row.kind === "approvedBefore") {
+    <div className="relative min-w-0">
+      <LineThread className="md:hidden" />
+      <ol className="min-w-0">
+        {scheduleLine(group.entries, { today: shared.today, missionDue: group.mission.dueOn }).map((row) => {
+          if (row.kind === "task") return <TaskRow key={row.entry.task.id} entry={row.entry} group={group} {...shared} />;
+          if (row.kind === "approvedBefore") {
+            return (
+              <li key="approvedBefore" className="relative z-10 bg-surface">
+                <details className="min-w-0">
+                  <summary className="min-h-target cursor-pointer px-4 py-2 text-base font-semibold md:pl-10">{(row.entries.length === 1 ? line.approvedOne : line.approvedMany).replace("{count}", String(row.entries.length))}</summary>
+                  <ol className="min-w-0">
+                    {row.entries.map((entry) => (
+                      <TaskRow key={entry.task.id} entry={entry} group={group} {...shared} />
+                    ))}
+                  </ol>
+                </details>
+              </li>
+            );
+          }
+          if (row.kind === "today") {
+            return (
+              <li key="today" className="relative z-10 mx-4 my-2 rounded-control bg-ink px-3 py-1 text-base font-bold text-canvas md:hidden" data-testid="plan-today">
+                {line.today.replace("{date}", `${weekday(shared.today)} ${shortDate(shared.today)}`)}
+              </li>
+            );
+          }
           return (
-            <li key="approvedBefore">
-              <details className="min-w-0">
-                <summary className="min-h-target cursor-pointer px-4 py-2 text-base font-semibold md:pl-10">{(row.entries.length === 1 ? line.approvedOne : line.approvedMany).replace("{count}", String(row.entries.length))}</summary>
-                <ol className="min-w-0">
-                  {row.entries.map((entry) => (
-                    <TaskRow key={entry.task.id} entry={entry} group={group} {...shared} />
-                  ))}
-                </ol>
-              </details>
+            <li key="missionDue" className={`${lineGridClass} items-center px-4 py-3 md:hidden`}>
+              <DueDate date={group.mission.dueOn} />
+              <MissionDueDot />
+              <p className="text-base font-bold">{text.ganttMissionDue}</p>
             </li>
           );
-        }
-        if (row.kind === "today") {
-          return (
-            <li key="today" className="mx-4 my-2 rounded-control bg-ink px-3 py-1 text-base font-bold text-canvas md:hidden" data-testid="plan-today">
-              {line.today.replace("{date}", `${weekday(shared.today)} ${shortDate(shared.today)}`)}
-            </li>
-          );
-        }
-        return (
-          <li key="missionDue" className="grid min-w-0 grid-cols-[3rem_minmax(0,1fr)] items-center gap-x-3 px-4 py-2 md:hidden">
-            <DueDate date={group.mission.dueOn} />
-            <p className="text-base font-bold">{text.ganttMissionDue}</p>
-          </li>
-        );
-      })}
-    </ol>
+        })}
+      </ol>
+    </div>
   );
 }
 
@@ -146,7 +148,7 @@ function MissionRow({ group, teamName, isOpen, ...shared }: Shared & Readonly<{ 
             <svg aria-hidden="true" viewBox="0 0 16 16" className="mt-1.5 size-4 shrink-0 group-open/missao:rotate-90">
               <path d="M5 2l6 6-6 6" fill="none" stroke="currentColor" strokeWidth="2.5" />
             </svg>
-            <div className="flex min-w-0 flex-col gap-1">
+            <div className="flex min-w-0 grow flex-col gap-1">
               <h2 className="text-lg leading-snug font-bold break-words">{mission.title}</h2>
               <p className="text-base break-words text-ink-muted">
                 {teamName} · <span className="whitespace-nowrap">{text.dueOn.replace("{date}", dateBr(mission.dueOn))}</span>
@@ -155,6 +157,12 @@ function MissionRow({ group, teamName, isOpen, ...shared }: Shared & Readonly<{ 
                 {progress}
                 {summary.overdue > 0 && <span className="font-semibold text-danger"> · {text.summaryOverdue.replace("{count}", String(summary.overdue))}</span>}
               </p>
+              {/* No computador, o andamento está na barra da missão; o texto acima diz o mesmo. */}
+              {summary.total > 0 && (
+                <span aria-hidden="true" className="mt-1 block h-2 overflow-hidden rounded-control bg-soft md:hidden" data-testid="plan-progress">
+                  <span className="block h-full bg-success" style={{ width: `${percent}%` }} />
+                </span>
+              )}
             </div>
           </div>
           <Lane axis={shared.axis}>

@@ -8,7 +8,7 @@ import { ActionButton, dateBr, Field, Hidden, inputClass } from "./forms";
 import type { Back } from "./place";
 
 const text = instance.teamWork;
-const markClass = "self-start rounded-control border-2 px-2 text-base font-semibold text-ink";
+export const markClass = "self-start rounded-control border-2 px-2 text-base font-semibold text-ink";
 
 /** O calendário de cada tarefa da missão, pelo id. */
 export type ScheduleById = ReadonlyMap<string, ScheduledTask<TeamTask>>;
