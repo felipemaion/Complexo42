@@ -1,14 +1,16 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { AppLogoHero } from "@/modules/houses/components/house-shield";
 import { instance } from "@config/instance";
 import { submitLoginForm } from "@/server/auth/actions";
 import { getAuthConfig } from "@/server/auth/config";
 import { parseAuthErrorCode } from "@/server/auth/errors";
-import { GOOGLE_PATH } from "@/server/auth/routes";
+import { GOOGLE_PATH, PRIVACY_PATH } from "@/server/auth/routes";
 import { isSignupClosed } from "@/server/auth/signup-status";
 import { getTurnstileConfig } from "@/server/auth/turnstile";
 import { buttonClass, cardClass, fieldClass, noticeClass, PageShell, textLinkClass } from "@/modules/ui";
 import { TurnstileWidget } from "./turnstile-widget";
+import { ClearAnswersDraft } from "@/modules/houses/components/clear-answers-draft";
 
 export const metadata: Metadata = { title: instance.auth.title };
 
@@ -103,6 +105,13 @@ export default async function LoginPage({ searchParams }: Props) {
           </button>
         </form>
       </div>
+
+      <p className="text-center">
+        <Link href={PRIVACY_PATH} className={textLinkClass()}>
+          {text.privacyLink}
+        </Link>
+      </p>
+      <ClearAnswersDraft />
     </PageShell>
   );
 }

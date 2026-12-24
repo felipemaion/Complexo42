@@ -4,7 +4,7 @@ import { expect, test, type Browser, type Page } from "@playwright/test";
 import { closeMissions } from "./close-missions";
 import { giveHouse } from "./give-house";
 import { dateBr, day } from "./relative-date";
-import { uniqueEmail } from "./unique-email";
+import { uniqueEmail, uniqueLetters } from "./unique-email";
 
 // "Minhas tarefas" e delegação (#431, ADR 0019), contra um Supabase local: a líder cria a missão e distribui; o membro
 // inicia, entrega e cria tarefa só para si; a líder aprova; quem recusa devolve a tarefa para redistribuir. Fora da
@@ -1248,7 +1248,8 @@ test("lista de equipes paginada: 20 por página, a que tem entrega para aprovar 
 
 test("missões abertas paginadas: 20 por página, busca por missão e por equipe, e o filtro das entregas guarda a busca (#812)", async ({ browser, baseURL }) => {
   test.setTimeout(240_000);
-  const stamp = Date.now();
+  // Em letras: a busca por "05" casava com a hora em milissegundos, e o teste falhava em certos horários.
+  const stamp = uniqueLetters(10);
   const root = await createPerson("missoes.raiz");
   await makeManager(root.id, "br");
   const ana = await createPerson("missoes.ana", PARENT_PATH);

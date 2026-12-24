@@ -94,6 +94,8 @@ export const instanceConfigSchema = z.strictObject({
     recoverButton: text,
     recoverySent: text,
     emailNeedsScript: text,
+    privacyLink: text,
+    privacyBack: text,
     emailSent: text,
     signupClosed: text,
     signedOut: text,
@@ -349,6 +351,7 @@ export const instanceConfigSchema = z.strictObject({
     consentAccept: text,
     /** Recusar o termo leva à escolha direta (join_method = self). */
     consentDecline: text,
+    consentDraftNotice: text,
     /** Progresso do questionário, com `{current}` e `{total}` (ex.: "{current} de {total}"). */
     progress: text.refine((v) => v.includes("{current}") && v.includes("{total}"), "use {current} e {total}"),
     /** Botão de quem marca as duas alternativas (indecisão). */

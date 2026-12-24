@@ -12,6 +12,7 @@ const APP_DIR = join(process.cwd(), "src/app");
 const PUBLIC_ROUTES = new Set([
   "/", // página inicial pública
   "/entrar", // o próprio login
+  "/privacidade", // o termo vigente, para ler antes de entrar
   "/espera", // texto fixo da lista de espera (#26)
   "/conta-excluida", // despedida depois de excluir a conta (#18)
   "/auth/confirmar", // página do link de login (o login em si é um POST)

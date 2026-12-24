@@ -53,6 +53,9 @@ export const instance = parseInstanceConfig({
   },
   auth: {
     title: "Entrar",
+    // Página pública com o termo vigente (B2): quem entrega o e-mail pode ler antes.
+    privacyLink: "Como usamos os seus dados",
+    privacyBack: "Voltar para Entrar",
     intro: "Escolha um jeito de entrar. Todos são gratuitos. Com o Google ou com o link por e-mail você não precisa de senha.",
     googleButton: "Entrar com Google",
     emailLabel: "Seu e-mail",
@@ -66,7 +69,7 @@ export const instance = parseInstanceConfig({
     // Sem JavaScript, a verificação anti-robô (Turnstile, #116) não roda e o e-mail não sai.
     emailNeedsScript: "Para receber o link por e-mail, ative o JavaScript do navegador. Ou entre com Google.",
     // Mesma resposta para qualquer e-mail (não revela quem tem conta).
-    emailSent: "Se este e-mail puder entrar, você vai receber um link. Abra a mensagem e toque no botão para entrar.",
+    emailSent: "Se este e-mail puder entrar, você vai receber um link. Abra a mensagem e toque no botão para entrar. Não chegou em 5 minutos? Entre com o Google ou peça outro link mais tarde.",
     // Cadastro fechado no Auth (#332): aviso igual para todo mundo, sem dizer se um e-mail tem conta.
     signupClosed: "Por enquanto, só entra quem já recebeu acesso da coordenação. Se o link não chegar, fale com quem convidou você.",
     signedOut: "Você saiu da sua conta.",
@@ -505,6 +508,8 @@ export const instance = parseInstanceConfig({
     consentTitle: "Antes do questionário",
     consentAccept: "Aceito e quero responder",
     consentDecline: "Não aceito, prefiro escolher a casa",
+    consentDraftNotice:
+      "Para você não perder as respostas se a página recarregar, o andamento fica guardado nesta aba do navegador. Ele é apagado quando você aceita a casa ou sai da conta, mas reabrir uma aba fechada pode trazê-lo de volta. Em aparelho que não é seu, toque em Sair ao terminar.",
     progress: "{current} de {total}",
     // Pergunta do grupo para o leitor de tela; a dica aparece embaixo dos círculos até a primeira escolha (#798).
     scaleLegend: "Qual das duas frases combina mais com você, e quanto?",

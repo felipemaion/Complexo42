@@ -8,7 +8,7 @@ import type { Refusal } from "./refusal";
  *      └─ aceita ─▶ question 1..N ─ última ─▶ submit ─ casa ─▶ presentation (questionnaire)
  *                              (marcar um círculo e "próxima": resposta obrigatória, nenhuma de início)
  *
- * As respostas vivem só neste estado, em memória (nunca no armazenamento do navegador). Ao fim
+ * As respostas vivem neste estado; a tela guarda o andamento na aba para sobreviver ao recarregar (#797). Ao fim
  * das perguntas vão ao servidor, que pontua (ADR 0014 §1) e devolve a casa; o navegador não conhece a chave. "Escolher outra casa" leva à
  * lista de atividades, e a entrada vira `self`.
  */
@@ -61,6 +61,8 @@ export type FlowState = { step: Step; answers: Answers; refusal?: Refusal };
 export type FlowEvent =
   | { type: "consent_accepted" }
   | { type: "consent_declined" }
+  /** Retoma, depois de recarregar (#797), o andamento guardado na aba: só vale no começo. */
+  | { type: "restored"; answers: Answers; index: number }
   /** Marca a intensidade da pergunta atual; só `next` avança. */
   | { type: "answer"; value: Answer }
   | { type: "next" }
@@ -109,6 +111,7 @@ export function nextFlow(state: FlowState, event: FlowEvent, ctx: FlowContext): 
 
   switch (step.kind) {
     case "consent":
+      if (event.type === "restored") return at({ kind: "question", index: event.index }, event.answers);
       if (event.type === "consent_declined") return at({ kind: "activities" }, {});
       if (event.type === "consent_accepted") return at({ kind: "question", index: 0 }, answers);
       return state;
