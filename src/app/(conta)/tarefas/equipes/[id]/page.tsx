@@ -10,10 +10,11 @@ import { missionBoardPath, personPath, taskAnchor, TASKS_PATH, teamActivitiesPat
 import { requireUserClient } from "@/server/auth/session";
 import { decryptField } from "@/server/crypto";
 import { buttonClass, cardClass, noticeClass, PageShell, textLinkClass } from "@/modules/ui";
+import { CreateTaskForm, NoMembers, TextFields } from "../../create-parts";
 import { DueForm, PersonSelect, ReassignForm, StartForm } from "../../adjust-parts";
-import { PointsField, Worth } from "../../../pontos/parts";
+import { Worth } from "../../../pontos/parts";
 import { KeptForm, KeptSubmit } from "../../kept-form";
-import { DependencyMarks, DependencyPanel, RequiresApprovalField } from "../../dependency-parts";
+import { DependencyMarks, DependencyPanel } from "../../dependency-parts";
 import { MissionSummaryLine } from "../../schedule-parts";
 import { OpenHashTarget } from "../../open-hash-target";
 import { Checklist, ItemsEditor } from "../../item-parts";
@@ -42,35 +43,6 @@ function FormToggle({ label, context }: Readonly<{ label: string; context?: stri
         <span className="sr-only">{` ${label}${suffix}`}</span>
       </span>
     </summary>
-  );
-}
-
-/** No lugar de um seletor de responsável vazio: o motivo e onde resolver. Só quem coordena chega aqui. */
-function NoMembers({ teamId }: Readonly<{ teamId: string }>) {
-  return (
-    <div className={noticeClass("info")}>
-      <p>{text.noMembers}</p>
-      <Link href={`/coordenacao/equipes/${teamId}`} className={textLinkClass()}>
-        {text.noMembersLink}
-      </Link>
-    </div>
-  );
-}
-
-function TextFields({ title, description, due, max }: Readonly<{ title?: string; description?: string | null; due?: string; max: number }>) {
-  return (
-    <>
-      <Field label={text.titleLabel}>
-        <input name="titulo" required pattern=".*\S.*" minLength={3} maxLength={120} defaultValue={title} className={inputClass} />
-      </Field>
-      <Field label={text.descriptionLabel}>
-        <textarea name="descricao" maxLength={max} rows={3} defaultValue={description ?? ""} className={inputClass} />
-      </Field>
-      <p className="text-base text-ink-muted">{text.noPersonalData}</p>
-      <Field label={text.dueLabel}>
-        <input type="date" name="prazo" required defaultValue={due} className={inputClass} />
-      </Field>
-    </>
   );
 }
 
@@ -202,17 +174,9 @@ function MissionCard({ mission, team, me, openTask, collapse }: Readonly<{ missi
             </div>
           ) : (
             // A chave muda quando nasce uma tarefa: o formulário volta vazio e sem aviso.
-            <KeptForm key={mission.tasks.length} errors={text.errors} className="flex flex-col gap-3 pt-3">
+            <CreateTaskForm key={mission.tasks.length} missionId={mission.id} people={assignees} canRun={team.canRun} me={me} back={team.id}>
               {openTask && mission.tasks.length === 0 && <p className={noticeClass("info")}>{text.firstTaskHint}</p>}
-              <Hidden action="create_task" target={mission.id} back={team.id} />
-              <TextFields max={500} />
-              {team.canRun ? <PersonSelect people={assignees} label={text.assigneeLabel} empty={text.choose} required /> : <input type="hidden" name="pessoa" value={me} />}
-              <RequiresApprovalField id={`aprovacao-${mission.id}`} />
-              {team.canRun && <PointsField id={`pontos-${mission.id}`} value={0} hint={text.pointsHint} />}
-              <KeptSubmit className={buttonClass("primary", "md")} pendingLabel={instance.activities.saving}>
-                {text.createTask}
-              </KeptSubmit>
-            </KeptForm>
+            </CreateTaskForm>
           )}
         </details>
       )}
