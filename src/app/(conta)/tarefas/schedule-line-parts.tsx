@@ -70,7 +70,7 @@ function TaskRow({ entry, mission, team, me, today, nameOf }: Shared & Readonly<
         {moves.length > 0 && (
           <div className="flex min-w-0 flex-wrap gap-3 pt-1">
             {moves.map((move) => (
-              <ActionButton key={move} action={move} target={task.id} back={team.id} label={moveLabel[move]} about={task.title}>
+              <ActionButton key={move} action={move} target={task.id} back={team.id} label={moveLabel[move]} about={task.title} variant={move === "return" ? "secondary" : "primary"}>
                 <input type="hidden" name="quadro" value={mission.id} />
                 <input type="hidden" name="vista" value="cronograma" />
               </ActionButton>
