@@ -93,7 +93,7 @@ describe("HouseFlow: escolher outra casa confirma uma vez só (#803)", () => {
     const [suggested, other] = delivered as [(typeof delivered)[number], (typeof delivered)[number]];
     actions.recordConsentAction.mockResolvedValue({ ok: true });
     actions.submitAnswersAction.mockResolvedValue({ ok: true, houseId: suggested.id, chart: [], compareToken: "tok" });
-    actions.compareHouseAction.mockResolvedValue({ ok: true, expectations: [], average: { status: "few" } });
+    actions.compareHouseAction.mockResolvedValue({ ok: true, basis: "answers", expectations: [], average: { status: "few" } });
     actions.acceptHouseAction.mockResolvedValue({ ok: false, error: "failed" });
     mount();
     await answerEverything();

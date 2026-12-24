@@ -199,11 +199,12 @@ const valid = {
     averageCacheSeconds: 600,
     compare: {
       title: "t", intro: "t", suggestedBadge: "t", currentBadge: "t", currentLabel: "t", suggestedLabel: "t", expiredReload: "t", selectedBadge: "t", yourProfileLabel: "t", chartTitle: "t", averageLabel: "t",
-      averageNote: "t", fewMembers: "t", averageUnavailable: "t", expectTitle: "t", expectIntro: "t", expectNone: "t",
+      averageNote: "t", fewMembers: "t", averageUnavailable: "t", expectTitle: "t", expectIntro: "t", expectNone: "t", expectIntroProfile: "t", answerPrefix: "t", profilePrefix: "t", expectMore: "{count}", expectLess: "t",
       expectUnavailable: "t", loading: "t", backButton: "t",
     },
     submitting: "t",
     inviteMessage: "t",
+    totemHint: "t",
     acceptedTitle: "t",
     rateLimitedWait: "{minutes}",
     consentStoredNotice: "t",

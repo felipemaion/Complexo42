@@ -306,8 +306,11 @@ test("escolher outra casa depois do questionário: compara as casas antes de con
   const oppositeName = (await page.getByTestId(`compare-house-${opposite}`).locator("span.uppercase").textContent())!;
   await page.getByTestId(`compare-house-${opposite}`).click();
   const houseItems = questionnaire.axes.house1.itemIds.length + questionnaire.axes.house2.itemIds.length;
+  await expect(page.getByTestId("expectation").first()).toContainText("Sua resposta: Totalmente");
+  // Só as três mais fortes à vista; o resto abre no toque (#802).
+  await expect(page.getByTestId("expectation")).toHaveCount(3);
+  await page.getByRole("button", { name: `Ver mais ${houseItems - 3} respostas` }).click();
   await expect(page.getByTestId("expectation")).toHaveCount(houseItems);
-  await expect(page.getByTestId("expectation").first()).toContainText("Totalmente");
   await expect(page.getByTestId("expectation").first()).toContainText("espera-se");
   // Poucos membros com resultado: sem o perfil médio, só o aviso; e nada do totem aparece.
   await expect(page.getByTestId("few-members")).toBeVisible();
@@ -451,6 +454,9 @@ test("trocar de casa sem respostas guardadas (respondeu antes): o que se espera 
   const expectations = page.getByTestId("expectation");
   await expect(expectations.first()).toContainText("[EXEMPLO] Nesta casa, espera-se o polo");
   expect(await expectations.count()).toBeLessThanOrEqual(2);
+  // Sem respostas guardadas, a tela não chama a nota do eixo de "resposta" (#802).
+  await expect(expectations.first()).toContainText("Seu perfil:");
+  await expect(page.getByTestId("expectations")).not.toContainText("resposta");
 });
 
 test("sabe → atividade → apresentação → escolher outra → aceitar (self), sem termo", async ({ page }) => {
