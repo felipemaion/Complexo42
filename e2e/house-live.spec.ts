@@ -166,6 +166,11 @@ test("não sabe → termo → questionário → casa sugerida → aceitar: o ser
     // Seis círculos num grupo de rádio, NENHUM marcado de início, e "próxima" só vale com resposta.
     await expect(page.getByRole("radiogroup")).toBeVisible();
     await expect(page.getByRole("radio")).toHaveCount(6);
+    // #797: recarregar no meio não perde nada; volta à mesma pergunta, sem repetir o termo.
+    if (i === 2) {
+      await page.reload();
+      await expect(page.getByTestId("question-progress")).toHaveText(`3 de ${total}`);
+    }
     await expect(page.locator('[role="radio"][aria-checked="true"]')).toHaveCount(0);
     await expect(next).toBeDisabled();
     if (i === 0) {
