@@ -517,6 +517,7 @@ export const instance = parseInstanceConfig({
     acceptButton: "Aceitar",
     // Quem escolheu a casa a confirma pelo nome, uma vez só (#803).
     chooseButton: "Escolher {house}",
+    chooseNotice: "Depois de escolher, você só consegue mudar de casa por conta própria quando a troca estiver aberta.",
     chooseOtherButton: "Escolher outra casa",
     // Escolher outra casa com comparação (#240): o mínimo de membros com resultado para mostrar o perfil médio da casa
     // (menos que isso, só "poucos membros") e quanto tempo o servidor guarda a média em memória.

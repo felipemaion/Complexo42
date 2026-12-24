@@ -126,7 +126,8 @@ export function CompareHouses({ houses, suggestedId, currentId, selectedId, char
             </div>
           )}
           {comparison.status === "failed" && <p role="alert" className={noticeClass("error")} data-testid={comparison.expired ? "compare-expired" : undefined}>{comparison.expired ? t.expiredReload : t.expectUnavailable}</p>}
-          <button type="button" className={primary} onClick={onConfirm} disabled={disabled || selected.id === currentId} data-testid="compare-confirm">
+          <p id="choose-notice" className="text-base text-ink-muted">{text.chooseNotice}</p>
+          <button type="button" className={primary} onClick={onConfirm} disabled={disabled || selected.id === currentId} aria-describedby="choose-notice" data-testid="compare-confirm">
             {text.chooseButton.replaceAll("{house}", selected.name)}
           </button>
         </section>

@@ -372,6 +372,8 @@ export const instanceConfigSchema = z.strictObject({
     videosTitle: text,
     acceptButton: text,
     chooseButton: text,
+    /** Junto dos botões que gravam a casa: a troca depois depende da janela (ADR 0016). */
+    chooseNotice: text,
     chooseOtherButton: text,
     /** Comparação ao escolher outra casa (#240): mínimo de membros para o perfil médio e prazo do cache em memória. */
     // Piso de privacidade: o perfil médio só aparece com 10 membros ou mais, e o servidor guarda o agregado por 10 minutos ou mais.

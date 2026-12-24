@@ -246,12 +246,14 @@ export function HouseFlow({ houses, questionnaire, text, change }: Readonly<Prop
               videosTitle={text.videosTitle}
             />
           )}
+          <p id="choose-notice" className="text-base text-ink-muted">{text.chooseNotice}</p>
           <div className={actions}>
             <button
               type="button"
               className={primary}
               onClick={() => acceptHouse(step.houseId, step.method)}
               disabled={pending || !house}
+              aria-describedby="choose-notice"
             >
               {/* "Aceitar" responde a uma sugestão; quem escolheu a casa pelo nome a confirma pelo nome (#803). */}
               {step.method === "questionnaire" || !house ? text.acceptButton : text.chooseButton.replaceAll("{house}", house.name)}
