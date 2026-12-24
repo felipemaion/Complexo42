@@ -936,6 +936,33 @@ test("a aba Tarefas: quem coordena vê \"Coordeno\" sem ser membro; o membro cri
   await expect(own.getByRole("button", { name: "Mudar prazo" })).toHaveCount(0);
   await expectAccessible(member, "painel da tarefa em minhas");
 
+  // "+ Nova tarefa" (#719): a missão, depois o formulário; a tarefa criada abre no painel.
+  await lead.setViewportSize({ width: 1440, height: 900 });
+  await lead.goto("/tarefas?aba=coordeno");
+  await lead.getByRole("link", { name: "Nova tarefa", exact: true }).click();
+  const creating = lead.getByTestId("new-task-panel");
+  await expect(creating.getByRole("heading", { name: "Nova tarefa" })).toBeFocused();
+  await expectAccessible(lead, "nova tarefa em coordeno missao");
+  await creating.getByRole("link", { name: "Fechar" }).click();
+  await expect(creating).toHaveCount(0);
+  await expect(lead.getByRole("link", { name: "Nova tarefa", exact: true })).toBeFocused();
+  await lead.getByRole("link", { name: "Nova tarefa", exact: true }).click();
+  await creating.getByLabel("Missão").selectOption({ label: "Mutirão da praça" });
+  await creating.getByRole("button", { name: "Continuar" }).click();
+  await expect(creating).toContainText("Mutirão da praça");
+  // Só os dois membros da equipe da missão; a líder deste cenário não tem nome legível.
+  await expect(creating.getByLabel("Quem fica responsável").locator("option")).toHaveCount(3);
+  await expect(creating.getByLabel("Quem fica responsável").locator("option", { hasText: "Beto Exemplo" })).toHaveCount(1);
+  await expectAccessible(lead, "nova tarefa em coordeno formulario");
+  await creating.getByLabel("Título").fill("Comprar luvas");
+  await creating.getByLabel("Prazo", { exact: true }).fill(day(6));
+  await creating.getByLabel("Quem fica responsável").selectOption({ label: "Beto Exemplo" });
+  await creating.getByRole("button", { name: "Criar tarefa" }).click();
+  await expect(lead).toHaveURL(/\/tarefas\?ok=create_task&aba=coordeno&tarefa=[0-9a-f-]{36}$/);
+  await expect(panel.getByRole("heading", { name: "Comprar luvas" })).toBeFocused();
+  await expect(panel).toContainText("Beto Exemplo");
+  await expect(runTasks.getByRole("link", { name: "Comprar luvas" })).toBeVisible();
+
   // Fora de qualquer equipe: nem aba, nem botão, nem nome da equipe.
   const outsider = await session(browser, fora);
   await outsider.goto("/tarefas?aba=coordeno");

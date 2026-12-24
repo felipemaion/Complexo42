@@ -9,6 +9,7 @@ const readMissionTasks = vi.fn();
 const readRunTasks = vi.fn();
 const readScheduleTasks = vi.fn();
 const readTaskDetail = vi.fn();
+const readTeamWork = vi.fn();
 let managedTeams = [{ id: "coordenada", name: "Equipe Coordenada", parentName: null }];
 const FEIRA = "00000000-0000-4000-8000-000000000001";
 const RIFA = "00000000-0000-4000-8000-000000000002";
@@ -28,6 +29,7 @@ vi.mock("@/modules/team-work", async (original) => ({
   readRunTasks: () => readRunTasks(),
   readScheduleTasks: (...args: unknown[]) => readScheduleTasks(...args),
   readTaskDetail: (...args: unknown[]) => readTaskDetail(...args),
+  readTeamWork: (...args: unknown[]) => readTeamWork(...args),
   readTeamNames: async () => new Map([["beto", "Beto Exemplo"]]),
   readOpenWork: (...args: unknown[]) => readOpenWork(...args),
 }));
@@ -321,6 +323,51 @@ describe("aba Tarefas (#673)", () => {
       readTaskDetail.mockResolvedValue(null);
       expect(await render({ tarefa: TASK })).toContain(instance.teamWork.taskPanel.missing);
       expect(await render({ tarefa: "qualquer" })).not.toContain("task-panel");
+    });
+  });
+
+  describe("nova tarefa em Coordeno (#719)", () => {
+    const HORTA = "00000000-0000-4000-8000-0000000000b2";
+    const feira = { id: FEIRA, title: "Feira", teamId: "coordenada", dueOn: "2027-01-10" };
+    const person = (id: string, name: string, isMember = true) => ({ id, name, isLead: false, isMember });
+    beforeEach(() => {
+      readOpenWork.mockResolvedValue({ missions: [feira, { ...feira, id: HORTA, title: "Horta" }], tasks: [] });
+      readTeamWork.mockReset().mockResolvedValue({ id: "coordenada", name: "Equipe", canRun: true, people: [person("beto", "Beto Exemplo"), person("ana", "Ana Exemplo", false)], missions: [] });
+    });
+
+    it("o botão fica em Coordeno, e não em Minhas", async () => {
+      expect(await render({ aba: "coordeno" })).toContain('href="/tarefas?aba=coordeno&amp;nova=1"');
+      expect(await render()).not.toContain("nova=1");
+      // Em Minhas, o endereço digitado não abre o formulário.
+      expect(await render({ nova: "1" })).not.toContain("new-task-panel");
+    });
+
+    it("primeiro a missão, sem ler a equipe; depois o formulário com os membros dela e os pontos", async () => {
+      const first = await render({ aba: "coordeno", nova: "1" });
+      expect(first).toContain('name="nova"');
+      expect(first).toContain("Horta");
+      expect(readTeamWork).not.toHaveBeenCalled();
+      const form = await render({ aba: "coordeno", nova: HORTA });
+      for (const part of [`name="alvo" value="${HORTA}"`, "Beto Exemplo", 'name="pontos"', instance.teamWork.newTaskPanel.change]) expect(form).toContain(part);
+      // Quem não é membro não pode ser responsável.
+      expect(form).not.toContain("Ana Exemplo");
+    });
+
+    it("com uma missão só, vai direto ao formulário; sem nenhuma, explica", async () => {
+      readOpenWork.mockResolvedValue({ missions: [feira], tasks: [] });
+      const html = await render({ aba: "coordeno", nova: "1" });
+      expect(html).toContain(`name="alvo" value="${FEIRA}"`);
+      expect(html).not.toContain(instance.teamWork.newTaskPanel.change);
+      readOpenWork.mockResolvedValue({ missions: [], tasks: [] });
+      expect(await render({ aba: "coordeno", nova: "1" })).toContain(instance.teamWork.newTaskPanel.noMission);
+    });
+
+    it("missão de equipe que a pessoa não conduz não é oferecida nem aceita", async () => {
+      const other = "00000000-0000-4000-8000-0000000000b3";
+      readOpenWork.mockResolvedValue({ missions: [feira, { ...feira, id: HORTA, title: "Horta" }, { ...feira, id: other, title: "Alheia", teamId: "minha" }], tasks: [] });
+      const html = await render({ aba: "coordeno", nova: other });
+      expect(html).not.toContain("Alheia");
+      expect(readTeamWork).not.toHaveBeenCalled();
     });
   });
 });

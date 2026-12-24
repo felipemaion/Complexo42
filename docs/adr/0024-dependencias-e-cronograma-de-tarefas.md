@@ -118,6 +118,9 @@ team_task_events + related_task_id uuid null; eventos task_dependency_added, tas
 - **Painel da tarefa (`?tarefa=`):** em "Minhas" e "Coordeno", o título abre a tarefa ao lado da lista, com situação, prazo,
   responsável, subitens, dependências e, para quem conduz, os ajustes. No celular, a tarefa é a tela e "Voltar para a
   lista" leva ao cartão. A ação volta com ela aberta. A leitura e as regras são as da tela da equipe.
+- **"+ Nova tarefa" em "Coordeno" (`?nova=`):** quem conduz escolhe a missão e cria no mesmo painel, com o formulário da
+  tela da equipe. São dois passos porque os responsáveis possíveis dependem da equipe da missão. A tarefa criada abre no
+  painel.
 - **"Cronograma" na aba Tarefas:** todas as missões abertas da pessoa (das equipes dela e das que coordena) no mesmo eixo,
   por prazo. A primeira vem aberta; as outras abrem com um toque.
   - No computador, as barras cabem na largura, sem rolar para o lado: o eixo vai de 4 semanas atrás a 12 semanas à

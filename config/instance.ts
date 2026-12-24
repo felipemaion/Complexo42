@@ -1795,6 +1795,13 @@ export const instance = parseInstanceConfig({
     tabMine: "Minhas",
     tabRun: "Coordeno",
     tabSchedule: "Cronograma",
+    // "+ Nova tarefa" em "Coordeno": primeiro a missão, depois o formulário (#719).
+    newTaskPanel: {
+      next: "Continuar",
+      change: "Trocar de missão",
+      missionLine: "{team} · Prazo da missão: {date}",
+      noMission: "Não há missão aberta nas equipes que você conduz. Crie a missão na tela da equipe e volte aqui.",
+    },
     // O painel de uma tarefa, ao lado da lista; no celular, a tela inteira (#719).
     taskPanel: {
       back: "Voltar para a lista",
