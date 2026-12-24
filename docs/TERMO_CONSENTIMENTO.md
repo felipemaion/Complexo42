@@ -17,6 +17,20 @@
 
 ---
 
+## O que mudou na `v2`
+
+Só para quem já aceitou uma versão anterior, acima do texto completo.
+
+O termo mudou, e para continuar você precisa aceitar de novo. Veja o resumo e, logo abaixo, o texto completo. Se concordar, marque a caixa no fim da página.
+
+- A casa que você escolher é usada para montar as equipes. Suas respostas e notas do questionário, não.
+- Outros membros só veem suas habilidades e seu portfólio se você deixar.
+- Algumas casas agora têm séries. Nelas, guardamos a sua série e o que você enviar na trilha, como os links das suas redes e a sua análise.
+- Sua série e sua trilha são vistas só por você, pelo líder da sua casa e pela coordenação nacional. Quando um deles abre os links ou a análise, isso fica registrado.
+- Os links que o líder confirmar ficam guardados enquanto você estiver na casa. A análise é apagada quando ele confirma. O que ninguém conferir sai 30 dias depois do prazo final ou do envio, o que vier por último.
+
+---
+
 ## Seus dados no [NOME DA PLATAFORMA]
 
 **Quem cuida dos seus dados:** [NOME DA ORGANIZAÇÃO], que decide como eles são usados

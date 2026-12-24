@@ -31,6 +31,19 @@ export async function hasAcceptedConsent(client: ConsentDbClient, userId: string
   return acceptedRow.parse(data) !== null;
 }
 
+/**
+ * Se a pessoa já aceitou alguma versão do termo. Só escolhe se a tela mostra o resumo do que mudou: na falha de leitura,
+ * ela vê o termo completo, sem o resumo.
+ */
+export async function hasAnyAcceptance(client: ConsentDbClient, userId: string, log: Logger = appLog): Promise<boolean> {
+  const { data, error } = await client.from("consent_acceptances").select("version").eq("user_id", userId).limit(1);
+  if (error) {
+    log.warn("consent_history_read_failed", { reason: errorCode(error) });
+    return false;
+  }
+  return Array.isArray(data) && data.length > 0;
+}
+
 /** Grava o aceite da `version` para quem está logado. Falha fechada: qualquer dúvida é `failed`. */
 export async function acceptConsent(
   client: ConsentDbClient,

@@ -3,7 +3,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { consentTerm } from "@config/consent";
 import { instance } from "@config/instance";
-import { ConsentForm, ConsentTermView, DELETE_ACCOUNT_PATH, MY_DATA_PATH } from "@/modules/privacy";
+import { ConsentForm, ConsentTermView, DELETE_ACCOUNT_PATH, hasAnyAcceptance, MY_DATA_PATH } from "@/modules/privacy";
 import { signOut } from "@/server/auth/actions";
 import { consentRedirect } from "@/server/auth/consent";
 import { HOME_PATH } from "@/server/auth/routes";
@@ -18,10 +18,12 @@ export const metadata: Metadata = { title: consentTerm.title };
 export default async function ConsentPage() {
   const { user, client } = await requireAccessUserClient();
   if ((await consentRedirect(client, user.id)) === null) redirect(HOME_PATH);
+  // Chegou aqui sem o aceite da versão vigente: se já aceitou alguma, foi uma anterior.
+  const acceptedBefore = await hasAnyAcceptance(client, user.id);
   return (
     <PageShell width="form">
       <div className={cardClass()}>
-        <ConsentTermView term={consentTerm} />
+        <ConsentTermView term={consentTerm} showChanges={acceptedBefore} />
       </div>
       <div className={cardClass()}>
         <ConsentForm action={acceptConsentAction} term={consentTerm} />

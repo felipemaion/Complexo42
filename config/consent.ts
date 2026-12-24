@@ -18,6 +18,18 @@ export const consentTerm = parseConsentTerm({
   version: "v2",
   title: `Seus dados em ${platform}`,
   intro: "Antes de preencher o seu perfil, leia com calma como usamos os seus dados. Se concordar, marque a caixa no fim da página.",
+  // Só para quem já aceitou uma versão anterior, acima do texto completo. Versão nova = reescrever o resumo.
+  changes: {
+    intro: "O termo mudou, e para continuar você precisa aceitar de novo. Veja o resumo e, logo abaixo, o texto completo. Se concordar, marque a caixa no fim da página.",
+    title: "O que mudou nesta versão",
+    items: [
+      "A casa que você escolher é usada para montar as equipes. Suas respostas e notas do questionário, não.",
+      "Outros membros só veem suas habilidades e seu portfólio se você deixar.",
+      "Algumas casas agora têm séries. Nelas, guardamos a sua série e o que você enviar na trilha, como os links das suas redes e a sua análise.",
+      "Sua série e sua trilha são vistas só por você, pelo líder da sua casa e pela coordenação nacional. Quando um deles abre os links ou a análise, isso fica registrado.",
+      "Os links que o líder confirmar ficam guardados enquanto você estiver na casa. A análise é apagada quando ele confirma. O que ninguém conferir sai 30 dias depois do prazo final ou do envio, o que vier por último.",
+    ],
+  },
   sections: [
     {
       heading: "Para que usamos",
