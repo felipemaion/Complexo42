@@ -1,6 +1,7 @@
 import { expect, test, type Browser, type Locator, type Page } from "@playwright/test";
 import { acceptTermIfAsked } from "./accept-term";
 import { chooseCity } from "./choose-city";
+import { closeMissions } from "./close-missions";
 import { giveHouse } from "./give-house";
 import { setRegistrationMode } from "./registration-window";
 import { uniqueDigits, uniqueEmail, uniquePhone } from "./unique-email";
@@ -35,6 +36,9 @@ const activityTitle = `Atividade do piloto ${stamp}`;
 const missionTitle = `Doação do piloto ${stamp}`;
 const templateTitle = `Campanha de doação ${stamp}`;
 
+/** Quem o roteiro criou: no fim, as missões abertas dessas pessoas são canceladas, para o banco local não acumular (#678). */
+const createdPeople: string[] = [];
+
 let city = "";
 let teamId = "";
 let nacional: Person, estadual: Person, lia: Person, cora: Person, ana: Person, beto: Person;
@@ -42,6 +46,7 @@ let nacional: Person, estadual: Person, lia: Person, cora: Person, ana: Person, 
 async function account(tag: string, name: string): Promise<Omit<Person, "page">> {
   const email = uniqueEmail(`piloto.${tag}`);
   const user = (await (await admin("/auth/v1/admin/users", { method: "POST", body: JSON.stringify({ email, email_confirm: true }) })).json()) as { id: string };
+  createdPeople.push(user.id);
   return { id: user.id, email, name };
 }
 
@@ -96,6 +101,7 @@ test.beforeAll(async () => {
   city = free[Number(stamp) % free.length]!.name;
 });
 test.afterAll(() => setRegistrationMode(admin, "auto"));
+test.afterAll(() => closeMissions(admin, createdPeople));
 
 test("antes do dia 0: a lista de autorizados, a gestão estadual e a região com área", async ({ browser }) => {
   test.setTimeout(180_000);
@@ -254,10 +260,10 @@ test("dias 3 a 10: missão pelo modelo com prazos curtos, entrega, aprovação, 
   await expect(lead.getByText("Missão criada a partir do modelo.", { exact: false })).toBeVisible();
   const board = lead.url().split("?")[0]!;
 
-  // No celular, o cronograma vira agenda por semana.
+  // No celular, o cronograma vira uma linha do tempo.
   await ana.page.goto(new URL(board).pathname + "/cronograma");
-  await expect(ana.page.getByTestId("agenda")).toBeVisible();
-  await expect(ana.page.getByTestId("agenda")).toContainText("Escolher o local");
+  await expect(ana.page.getByTestId("schedule-line")).toBeVisible();
+  await expect(ana.page.getByTestId("schedule-line")).toContainText("Escolher o local");
   expect(await ana.page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
 
   await ana.page.goto("/tarefas");

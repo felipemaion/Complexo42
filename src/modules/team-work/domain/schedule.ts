@@ -115,26 +115,3 @@ export function scheduleTasks<T extends PlannedTask>(tasks: readonly (T | Propos
   const inRowOrder = (ids: readonly string[]) => ids.toSorted((a, b) => (position.get(a) ?? 0) - (position.get(b) ?? 0));
   return ordered.map((e) => ({ ...e, unlocks: inRowOrder(e.unlocks) }));
 }
-
-export type AgendaGroup<T extends PlannedTask = PlannedTask> =
-  | Readonly<{ kind: "overdue"; items: ScheduledTask<T>[] }>
-  | Readonly<{ kind: "week"; from: string; to: string; isCurrent: boolean; items: ScheduledTask<T>[] }>
-  | Readonly<{ kind: "done"; items: ScheduledTask<T>[] }>;
-
-const byDueThenStart = (a: ScheduledTask, b: ScheduledTask): number => a.task.dueOn.localeCompare(b.task.dueOn) || a.start.localeCompare(b.start);
-
-/**
- * A linha do tempo do celular: atrasadas, depois uma semana (segunda a domingo) por prazo, e as aprovadas por último.
- * Grupo vazio não aparece.
- */
-export function agendaGroups<T extends PlannedTask>(entries: readonly ScheduledTask<T>[], today: string): AgendaGroup<T>[] {
-  const overdue = entries.filter((e) => e.isOverdue).toSorted(byDueThenStart);
-  const done = entries.filter((e) => e.task.status === "approved").toSorted(byDueThenStart);
-  const rest = entries.filter((e) => !e.isOverdue && e.task.status !== "approved").toSorted(byDueThenStart);
-  const currentWeek = mondayOf(today);
-  const weeks = [...new Set(rest.map((e) => mondayOf(e.task.dueOn)))].map(
-    (from): AgendaGroup<T> => ({ kind: "week", from, to: addDays(from, 6), isCurrent: from === currentWeek, items: rest.filter((e) => mondayOf(e.task.dueOn) === from) }),
-  );
-  const groups: AgendaGroup<T>[] = [{ kind: "overdue", items: overdue }, ...weeks, { kind: "done", items: done }];
-  return groups.filter((g) => g.items.length > 0);
-}
