@@ -124,8 +124,8 @@ O código das partes 2 a 5 espera estas respostas:
    guardar o motivo, que pode revelar dado de saúde. Recomendação: também por pessoa, sem motivo.
 5. **O gestor nacional também exporta** as entregas, ou só o líder da casa? Ele já confere quem não tem líder acima.
    Recomendação: só o líder, para o dado circular menos.
-6. **Termo:** as entregas entram no v2 antes de publicar ou numa versão seguinte, antes de março? Recomendação: no v2, se
-   ele ainda não foi publicado, para não pedir um segundo aceite.
+6. **Termo:** as entregas entram no v2 antes de publicar ou numa versão seguinte, antes de março? Recomendação: numa v3,
+   antes de março, para não atrasar o v2.
 
 ## Alternativas consideradas
 
