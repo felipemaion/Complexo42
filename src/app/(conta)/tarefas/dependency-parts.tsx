@@ -1,7 +1,7 @@
 // Dependências na tela (ADR 0024 §4): o que a tarefa espera, o risco e a marca "Requer aprovação da entrega". Tudo em
 // texto, além da cor. Os botões chamam `workAction`; quem pode é decidido pelo banco (R15). Sem JavaScript no navegador.
 import { instance } from "@config/instance";
-import { riskCause, todayBr, type DependencyControls, type ScheduledTask, type TeamTask } from "@/modules/team-work";
+import { riskCause, todayBr, type DependencyControls, type PlannedTask, type ScheduledTask, type TeamTask } from "@/modules/team-work";
 import { buttonClass, SubmitButton } from "@/modules/ui";
 import { workAction } from "./actions";
 import { ActionButton, dateBr, Field, Hidden, inputClass } from "./forms";
@@ -15,7 +15,7 @@ export type ScheduleById = ReadonlyMap<string, ScheduledTask<TeamTask>>;
 const titlesOf = (ids: readonly string[], tasks: readonly TeamTask[]) => ids.map((id) => tasks.find((t) => t.id === id)?.title ?? "").filter(Boolean).join(", ");
 
 /** "Em risco" e a causa de cada anterior que ameaça o prazo. */
-export function RiskMark({ entry, tasks }: Readonly<{ entry: ScheduledTask<TeamTask>; tasks: readonly TeamTask[] }>) {
+export function RiskMark({ entry, tasks }: Readonly<{ entry: ScheduledTask; tasks: readonly PlannedTask[] }>) {
   if (!entry.isAtRisk) return null;
   const today = todayBr();
   const reasons = entry.threatenedBy.flatMap((id) => {

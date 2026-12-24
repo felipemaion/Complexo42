@@ -4,23 +4,26 @@ import { notFound } from "next/navigation";
 import { instance } from "@config/instance";
 import { readMyActivities, singleList } from "@/modules/activities";
 import { sessionHouseClient } from "@/modules/houses";
-import { coordinationOverview, missionCards, readMissionTasks, readMyTasks, readMyTeams, readOpenWork, readRunTasks, readTeamNames, runAgenda, todayBr } from "@/modules/team-work";
+import { coordinationOverview, missionCards, missionsSchedule, readMissionTasks, readMyTasks, readMyTeams, readOpenWork, readRunTasks, readScheduleTasks, readTeamNames, runAgenda, todayBr } from "@/modules/team-work";
 import { readManagedTeams } from "@/modules/teams";
-import { HOME_PATH, TASKS_PATH, teamWorkPath, TEMPLATES_PATH } from "@/server/auth/routes";
+import { HOME_PATH, teamWorkPath, TEMPLATES_PATH } from "@/server/auth/routes";
 import { requireUserClient } from "@/server/auth/session";
 import { decryptField } from "@/server/crypto";
 import { noticeClass, PageShell, textLinkClass } from "@/modules/ui";
 import { ActivityOutcome, readMyLinks } from "./activity-parts";
 import { TaskAgenda } from "./agenda-parts";
-import { RunTeams, TaskForMe, TaskTabs } from "./coordination-parts";
+import { RunTeams, TaskForMe, TaskTabs, type TaskTab } from "./coordination-parts";
 import { Outcome } from "./forms";
 import { RunTaskAgenda } from "./run-agenda-parts";
 import { MissionFilterNote, MissionPanel } from "./mission-panel";
+import { MissionsSchedule } from "./missions-schedule-parts";
 
 /** Quem coordena a árvore toda pode ter milhares: a tela mostra as primeiras, e a contagem de cada faixa é a inteira. */
 const RUN_SHOWN = 20;
 /** As equipes ao lado da agenda; a lista inteira, com busca e páginas, é a da coordenação. */
 const TEAMS_SHOWN = 10;
+/** O cronograma de todas as missões mostra as de prazo mais próximo (`readOpenWork` já ordena por prazo). */
+const MISSIONS_SHOWN = 20;
 
 export const metadata: Metadata = { title: instance.teamWork.title };
 
@@ -53,7 +56,10 @@ export default async function MyTasksPage({ searchParams }: Readonly<{ searchPar
   const led = (teams ?? []).filter((team) => team.isLead).map((team) => ({ id: team.id, name: team.name, parentName: null }));
   // A da coordenação vem depois e vence a repetida: ela traz o nome da unidade de cima.
   const coordinated = coordinationOverview([...led, ...managed.teams], work?.missions ?? [], work?.tasks ?? [], user.id);
+  const missions = work?.missions ?? [];
   const run = coordinated.length > 0 && query.aba === "coordeno";
+  const planned = !run && query.aba === "cronograma" ? missions.slice(0, MISSIONS_SHOWN) : [];
+  const tab: TaskTab = run ? "run" : planned.length > 0 ? "schedule" : "mine";
   const teamName = new Map((teams ?? []).map((team) => [team.id, team.name]));
   const forMe = (work?.missions ?? []).flatMap((mission) => {
     const team = teamName.get(mission.teamId);
@@ -62,16 +68,18 @@ export default async function MyTasksPage({ searchParams }: Readonly<{ searchPar
   const list = tasks && singleList(tasks, activities ?? []);
   const runTasks = run ? await readRunTasks(client, coordinated.map((team) => team.id)) : [];
   const agenda = runTasks && runAgenda(runTasks, new Set((work?.missions ?? []).map((mission) => mission.id)), user.id, todayBr(), RUN_SHOWN);
+  const planTasks = tab === "schedule" ? await readScheduleTasks(client, planned.map((mission) => mission.id)) : [];
   // Só os nomes das equipes que aparecem na tela.
-  const people = await readTeamNames(client, agenda?.bands.flatMap((band) => band.items.map((task) => task.teamId)) ?? [], decryptField);
+  const namedTeams = tab === "schedule" ? planned.map((mission) => mission.teamId) : (agenda?.bands.flatMap((band) => band.items.map((task) => task.teamId)) ?? []);
+  const people = await readTeamNames(client, namedTeams, decryptField);
   const myMissions = (work?.missions ?? []).filter((mission) => teamName.has(mission.teamId));
-  const progress = run ? null : await readMissionTasks(client, myMissions.map((mission) => mission.id));
+  const progress = tab !== "mine" ? null : await readMissionTasks(client, myMissions.map((mission) => mission.id));
   const cards = missionCards(myMissions, progress, teamName, todayBr());
   // Só filtra por missão que está na lista: qualquer outro valor da URL mostra tudo.
   const selected = cards.find((card) => card.id === query.missao);
   const shown = selected ? (list ?? []).filter((entry) => entry.kind === "task" && entry.item.missionId === selected.id) : (list ?? []);
   return (
-    <PageShell width={run || cards.length > 0 ? "wide" : "content"}>
+    <PageShell width={tab !== "mine" || cards.length > 0 ? "wide" : "content"}>
       <h1 className="text-3xl font-bold sm:text-4xl">{text.title}</h1>
       {query.de === "atividade" ? <ActivityOutcome ok={query.ok} error={query.erro} /> : <Outcome ok={query.ok} error={query.erro} />}
       {list === null || teams === null ? (
@@ -80,8 +88,22 @@ export default async function MyTasksPage({ searchParams }: Readonly<{ searchPar
         </p>
       ) : (
         <>
-          {coordinated.length > 0 && <TaskTabs path={TASKS_PATH} run={run} mine={list.length} coordinated={coordinated.length} />}
-          {run ? (
+          {(coordinated.length > 0 || missions.length > 0) && <TaskTabs current={tab} mine={list.length} coordinated={coordinated.length} hasMissions={missions.length > 0} />}
+          {tab === "schedule" ? (
+            planTasks ? (
+              <MissionsSchedule
+                schedule={missionsSchedule(planned, planTasks, todayBr())}
+                total={missions.length}
+                teamNames={new Map([...teamName, ...coordinated.map((team) => [team.id, team.name] as const)])}
+                people={people}
+                today={todayBr()}
+              />
+            ) : (
+              <p role="alert" className={noticeClass("error")}>
+                {text.errors.failed}
+              </p>
+            )
+          ) : run ? (
             <>
               {workError || (
                 <div className="grid min-w-0 gap-8 lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start">

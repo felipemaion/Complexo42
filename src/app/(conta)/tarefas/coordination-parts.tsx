@@ -3,24 +3,28 @@ import Link from "next/link";
 import { instance } from "@config/instance";
 import type { TeamOverview } from "@/modules/team-work";
 import { buttonClass, fieldClass, textLinkClass } from "@/modules/ui";
-import { teamWorkPath } from "@/server/auth/routes";
+import { TASKS_PATH, TASKS_SCHEDULE_PATH, teamWorkPath } from "@/server/auth/routes";
 import { Field, Hidden } from "./forms";
 import { KeptForm, KeptSubmit } from "./kept-form";
 
 const text = instance.teamWork;
 const tabClass = "flex min-h-11 items-center border-b-2 px-3 font-semibold no-underline";
 
-export function TaskTabs({ path, run, mine, coordinated }: Readonly<{ path: string; run: boolean; mine: number; coordinated: number }>) {
+export type TaskTab = "mine" | "run" | "schedule";
+
+/** "Que eu coordeno" só para quem coordena; "Cronograma" só com missão aberta para mostrar. */
+export function TaskTabs({ current, mine, coordinated, hasMissions }: Readonly<{ current: TaskTab; mine: number; coordinated: number; hasMissions: boolean }>) {
   const tabs = [
-    { href: path, label: text.tabMine.replace("{count}", String(mine)), current: !run },
-    { href: `${path}?aba=coordeno`, label: text.tabRun.replace("{count}", String(coordinated)), current: run },
-  ];
+    { key: "mine", href: TASKS_PATH, label: text.tabMine.replace("{count}", String(mine)), isShown: true },
+    { key: "run", href: `${TASKS_PATH}?aba=coordeno`, label: text.tabRun.replace("{count}", String(coordinated)), isShown: coordinated > 0 },
+    { key: "schedule", href: TASKS_SCHEDULE_PATH, label: text.tabSchedule, isShown: hasMissions },
+  ].filter((tab) => tab.isShown);
   return (
     <nav aria-label={text.tabsLabel}>
       <ul className="flex flex-wrap gap-2 border-b border-line">
         {tabs.map((tab) => (
           <li key={tab.href}>
-            <Link href={tab.href} aria-current={tab.current ? "page" : undefined} className={`${tabClass} ${tab.current ? "border-primary text-primary-ink" : "border-transparent text-ink-muted hover:text-ink"}`}>
+            <Link href={tab.href} aria-current={tab.key === current ? "page" : undefined} className={`${tabClass} ${tab.key === current ? "border-primary text-primary-ink" : "border-transparent text-ink-muted hover:text-ink"}`}>
               {tab.label}
             </Link>
           </li>

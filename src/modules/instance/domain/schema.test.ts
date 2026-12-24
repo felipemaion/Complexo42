@@ -526,6 +526,8 @@ const valid = {
     tabsLabel: "Suas tarefas",
     tabMine: "Minhas (itens: {count})",
     tabRun: "Que eu coordeno (equipes: {count})",
+    tabSchedule: "a",
+    missionsSchedule: { hint: "a", axis: "a", cut: "a {shown} {total}", open: "a", dueShort: "a {date}", legend: "a" },
     runAgenda: { toApprove: "a {count}", empty: "a", cut: "a {shown} {total}", teams: "a", allTeams: "a {count}" },
     forMe: "Tarefa para mim",
     forMeMission: "Missão",

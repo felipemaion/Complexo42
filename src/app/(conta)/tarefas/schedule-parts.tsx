@@ -34,7 +34,7 @@ export function MissionTabs({ teamId, missionId, current }: Readonly<{ teamId: s
   );
 }
 
-export const titlesOf = (ids: readonly string[], tasks: readonly TeamTask[]) => ids.map((id) => tasks.find((t) => t.id === id)?.title ?? "").filter(Boolean).join(", ");
+export const titlesOf = (ids: readonly string[], tasks: readonly Readonly<{ id: string; title: string }>[]) => ids.map((id) => tasks.find((t) => t.id === id)?.title ?? "").filter(Boolean).join(", ");
 
 /** As palavras que a cor não diz sozinha: situação, atrasada, esperando e em risco. */
 export function statusWords(entry: Entry): string {
@@ -66,7 +66,7 @@ function barName(entry: Entry, tasks: readonly TeamTask[]): string {
  * Fundo e borda da barra num lugar só (a ordem das classes no CSS gerado decidiria um conflito). A atrasada leva a borda
  * e a listra de perigo; a que espera, o contorno tracejado. A palavra está no nome do link e na coluna de nomes.
  */
-function barTone(status: string, isOverdue: boolean, isWaiting: boolean): string {
+export function barTone(status: string, isOverdue: boolean, isWaiting: boolean): string {
   let fill = "bg-surface";
   let border = "border-ink-muted";
   if (status === "doing") [fill, border] = ["bg-primary", "border-primary"];
@@ -76,7 +76,7 @@ function barTone(status: string, isOverdue: boolean, isWaiting: boolean): string
   return `${fill} border-2 ${border} ${isWaiting ? "border-dashed" : "border-solid"}`;
 }
 /** Atrasada: listras na cor do texto da barra (`text-danger`), que não tem texto. */
-const HATCH = "repeating-linear-gradient(135deg, currentColor 0 4px, transparent 4px 9px)";
+export const HATCH = "repeating-linear-gradient(135deg, currentColor 0 4px, transparent 4px 9px)";
 const SCALE: GanttScale = { dayWidthPx: 28, rowHeightPx: 56, barHeightPx: 24, headerHeightPx: 32, arrowGapPx: 8, minBarWidthPx: 56 };
 /** A faixa abaixo das barras com os nomes das linhas: "Hoje" numa altura, "Prazo da missão" na outra, sem se sobrepor. */
 const FOOTER_PX = 56;

@@ -1793,6 +1793,16 @@ export const instance = parseInstanceConfig({
     tabsLabel: "Suas tarefas",
     tabMine: "Minhas ({count})",
     tabRun: "Que eu coordeno ({count})",
+    tabSchedule: "Cronograma",
+    // Todas as missões juntas, no mesmo eixo (#719). Toque na missão para ver as tarefas.
+    missionsSchedule: {
+      hint: "Toque em uma missão para ver as tarefas dela.",
+      axis: "Missão e tarefas",
+      cut: "Mostrando as {shown} missões de prazo mais próximo, de {total}.",
+      open: "Ver só esta missão",
+      dueShort: "até {date}",
+      legend: "A barra da missão vai da primeira tarefa ao prazo, e a parte cheia mostra quanto já foi aprovado. A linha vertical é hoje. Barra listrada: tarefa atrasada. Contorno tracejado: espera outra tarefa.",
+    },
     // A agenda de "Que eu coordeno" (#719).
     runAgenda: {
       toApprove: "Para aprovar ({count})",

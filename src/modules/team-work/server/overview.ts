@@ -4,7 +4,8 @@ import { z } from "zod";
 import { chunks, range, readAllPages } from "@/lib/read-pages";
 import type { HouseClient } from "@/modules/houses";
 import type { MissionTask } from "../domain/mission-cards";
-import { OPEN_STATUSES } from "../domain/my-tasks";
+import type { ScheduleTask } from "../domain/missions-schedule";
+import { dayBr, OPEN_STATUSES } from "../domain/my-tasks";
 import type { RunTask } from "../domain/run-agenda";
 
 /** Para quem coordena, a entregue ainda está em aberto: falta aprovar. */
@@ -87,4 +88,29 @@ export async function readRunTasks(client: HouseClient, teamIds: readonly string
   if (read.some((batch) => batch.error)) return null;
   const rows = runRows.safeParse(read.flatMap((batch) => batch.data ?? []));
   return rows.success ? rows.data.map((t) => ({ id: t.id, title: t.title, teamId: t.unit_id, missionId: t.mission_id, status: t.status, assigneeId: t.assignee_id, dueOn: t.due_on, createdBy: t.created_by, points: t.points })) : null;
+}
+
+const scheduleRows = z.array(
+  taskRows.element.omit({ unit_id: true }).extend({ id: z.string(), title: z.string(), due_on: z.string(), starts_on: z.string().nullable(), created_at: z.string(), requires_approval: z.boolean() }),
+);
+const linkRows = z.array(z.object({ task_id: z.string(), depends_on: z.string() }));
+
+/** As tarefas destas missões, com as dependências, para o cronograma de todas juntas (#719). Nulo quando a leitura falha. */
+export async function readScheduleTasks(client: HouseClient, missionIds: readonly string[]): Promise<ScheduleTask[] | null> {
+  const read = await Promise.all(
+    chunks([...new Set(missionIds)]).flatMap((ids) => [
+      readAllPages((from, to) => range(client.from("team_tasks").select("id,title,mission_id,status,assignee_id,due_on,starts_on,created_at,requires_approval").in("mission_id", ids).in("status", COUNTED).order("id", { ascending: true }), from, to)).then((batch) => ({ ...batch, isLinks: false })),
+      readAllPages((from, to) => range(client.from("team_task_dependencies").select("task_id,depends_on").in("mission_id", ids).order("task_id", { ascending: true }).order("depends_on", { ascending: true }), from, to)).then((batch) => ({ ...batch, isLinks: true })),
+    ]),
+  );
+  if (read.some((batch) => batch.error)) return null;
+  const rowsOf = (isLinks: boolean) => read.filter((batch) => batch.isLinks === isLinks).flatMap((batch) => batch.data ?? []);
+  const rows = scheduleRows.safeParse(rowsOf(false));
+  const links = linkRows.safeParse(rowsOf(true));
+  if (!rows.success || !links.success) return null;
+  const before = Map.groupBy(links.data, (link) => link.task_id);
+  return rows.data.map((t) => ({
+    id: t.id, title: t.title, missionId: t.mission_id, status: t.status, assigneeId: t.assignee_id, dueOn: t.due_on, startsOn: t.starts_on,
+    createdOn: dayBr(t.created_at), requiresApproval: t.requires_approval, dependsOn: (before.get(t.id) ?? []).map((link) => link.depends_on),
+  }));
 }
