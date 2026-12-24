@@ -17,9 +17,9 @@ const text = instance.teamWork;
 const words = text.taskPanel;
 const TITLE_ID = "painel-titulo";
 
-function Fact({ label, children }: Readonly<{ label: string; children: React.ReactNode }>) {
+function Fact({ label, isWide = false, children }: Readonly<{ label: string; isWide?: boolean; children: React.ReactNode }>) {
   return (
-    <div className="flex min-w-0 flex-col">
+    <div className={`flex min-w-0 flex-col ${isWide ? "col-span-2" : ""}`}>
       <dt className="text-base text-ink-muted">{label}</dt>
       <dd className="text-base font-semibold break-words">{children}</dd>
     </div>
@@ -50,9 +50,9 @@ function Detail({ detail: { team, mission, task }, me, back }: Readonly<{ detail
         <Fact label={words.due}>{dateBr(task.dueOn)}</Fact>
         <Fact label={words.assignee}>{task.assigneeId === null ? text.noOne : (assignee?.name ?? text.unnamed)}</Fact>
         <Fact label={words.team}>{team.name}</Fact>
-        <div className="col-span-2">
-          <Fact label={words.mission}>{mission.title}</Fact>
-        </div>
+        <Fact label={words.mission} isWide>
+          {mission.title}
+        </Fact>
       </dl>
       <Worth points={taskWorth(task)} />
       {dueAfterMission(task.dueOn, mission.dueOn) && <p className={noticeClass("info")}>{text.lateForMission}</p>}

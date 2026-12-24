@@ -30,7 +30,8 @@ const MISSIONS_SHOWN = 20;
 
 /** Missões, agenda e painel. As três colunas só cabem a partir de 1400 px; antes disso, com uma tarefa aberta, as missões saem. */
 function mineGrid(hasMissions: boolean, hasPanel: boolean): string {
-  if (hasPanel) return `grid min-w-0 gap-6 lg:grid-cols-[minmax(0,1fr)_24rem] lg:gap-8 ${hasMissions ? "min-[1400px]:grid-cols-[15rem_minmax(0,1fr)_24rem]" : ""}`;
+  if (hasPanel && hasMissions) return "grid min-w-0 gap-6 lg:max-[1400px]:grid-cols-[minmax(0,1fr)_24rem] min-[1400px]:grid-cols-[15rem_minmax(0,1fr)_24rem]";
+  if (hasPanel) return "grid min-w-0 gap-6 lg:grid-cols-[minmax(0,1fr)_24rem] lg:gap-8";
   return hasMissions ? "grid min-w-0 gap-6 lg:grid-cols-[18rem_minmax(0,1fr)] lg:items-start lg:gap-8" : "contents";
 }
 
@@ -181,7 +182,7 @@ export default async function MyTasksPage({ searchParams }: Readonly<{ searchPar
               </div>
               <div className={mineGrid(cards.length > 0, Boolean(panel))}>
                 {cards.length > 0 && (
-                  <div className={panel ? "min-w-0 max-[1399px]:hidden" : "contents"}>
+                  <div className={panel ? "min-w-0 max-[1400px]:hidden" : "contents"}>
                     <MissionPanel missions={cards} selected={selected?.id} />
                   </div>
                 )}

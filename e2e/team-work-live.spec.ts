@@ -887,8 +887,27 @@ test("a aba Tarefas: quem coordena vê \"Coordeno\" sem ser membro; o membro cri
   // O responsável marca o subitem e inicia pelo painel, em Minhas.
   await member.setViewportSize({ width: 1440, height: 900 });
   await member.goto("/tarefas");
+  // Os contadores em Minhas, no celular mais estreito.
+  await rpcAs(ana, "create_team_task", { p_mission: other, p_title: "Buscar a tinta", p_description: null, p_assignee: beto.id, p_due: day(-1) });
+  await member.setViewportSize({ width: 360, height: 800 });
+  await member.reload();
+  await member.getByRole("navigation", { name: "Mostrar só" }).getByRole("link", { name: "1 atrasada" }).click();
+  await expect(member.getByTestId("my-task").getByRole("heading")).toHaveText(["Buscar a tinta"]);
+  expect(await member.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
+  if (process.env.CAPTURAS_DIR) await member.screenshot({ path: `${process.env.CAPTURAS_DIR}/minhas-filtrada-360.png`, fullPage: true });
+  await member.setViewportSize({ width: 1440, height: 900 });
+  await member.goto("/tarefas");
   await mine(member, "Avisar os vizinhos").getByRole("link", { name: "Avisar os vizinhos" }).click();
   const own = member.getByTestId("task-panel");
+  await expect(own.getByRole("heading", { name: "Avisar os vizinhos" })).toBeFocused();
+  // Ao lado da lista, nunca embaixo dela: com as missões à esquerda (1440) e sem elas (1100).
+  for (const width of [1440, 1100]) {
+    await member.setViewportSize({ width, height: 900 });
+    const [list, side] = [await mine(member, "Avisar os vizinhos").boundingBox(), await own.boundingBox()];
+    expect(side!.x, `painel à direita em ${width}`).toBeGreaterThanOrEqual(list!.x + list!.width);
+    expect(list!.width, `cartão legível em ${width}`).toBeGreaterThan(450);
+  }
+  await member.setViewportSize({ width: 1440, height: 900 });
   await own.getByRole("button", { name: "Imprimir o aviso" }).click();
   await expect(own.getByTestId("checklist")).toContainText("1 de 1");
   await own.getByRole("button", { name: "Iniciar: Avisar os vizinhos" }).click();

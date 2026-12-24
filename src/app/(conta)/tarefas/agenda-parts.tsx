@@ -21,10 +21,10 @@ function taskState(task: MyTask): DueState {
 
 const placeOf = (entry: Entry) => ({ dueOn: entry.item.dueOn, state: entry.kind === "task" ? taskState(entry.item) : activityDueState(entry.item) });
 
-/** Para os contadores: a atividade da Nacional pendente fica no topo, mas também tem prazo; a opcional não atrasa. */
+/** Para os contadores: a atividade da Nacional pendente fica no topo, mas também tem prazo; a optativa vence hoje, mas não atrasa. */
 export function countableOf(entry: Entry): Countable {
   const { dueOn, state } = placeOf(entry);
-  return { dueOn, isOpen: state === "open" || state === "pinned" };
+  return { dueOn, isOpen: state === "open" || state === "pinned" || state === "optional", isOptional: state === "optional" };
 }
 
 function TaskCard({ task, userId, place }: Readonly<{ task: MyTask; userId: string; place: TaskPlace }>) {
