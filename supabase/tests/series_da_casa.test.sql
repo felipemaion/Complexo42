@@ -4,10 +4,10 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(43);
+select plan(47);
 
 truncate public.badge_images, public.profile_badges, public.badges, public.questionnaire_data_grants, public.role_assignments, public.unit_members, public.series_events, public.house_members, public.news_reads, public.news,
-  public.mission_template_items, public.mission_template_dependencies, public.mission_template_tasks, public.mission_template_spheres, public.mission_templates, public.team_task_items, public.team_task_dependencies, public.team_tasks, public.team_missions, public.unit_coverage, public.contact_requests, public.team_swap_requests, public.profile_region_overrides, public.activity_link_checks, public.activity_response_links, public.activity_courses, public.activity_responses, public.activities, public.units;
+  public.mission_template_items, public.mission_template_dependencies, public.mission_template_tasks, public.mission_template_spheres, public.mission_templates, public.team_task_items, public.team_task_dependencies, public.team_tasks, public.team_missions, public.unit_coverage, public.contact_requests, public.team_swap_requests, public.profile_region_overrides, public.relocation_requests, public.activity_link_checks, public.activity_response_links, public.activity_courses, public.activity_responses, public.activities, public.units;
 delete from public.cycles;
 
 create function pg_temp.add_unit(p_type text, p_parent text, p_slug text, p_state char(2) default null)
@@ -122,13 +122,28 @@ select pg_temp.login('lzl');
 select throws_ok(format($$ select public.set_series(%L, 'c', 'trail_done') $$, pg_temp.person('lider')), '42501', null, 'líder de outra região não muda a do líder');
 select pg_temp.login('lid2');
 select throws_ok(format($$ select public.set_series(%L, 'c', 'trail_done') $$, pg_temp.person('lider')), '42501', null, 'líder do mesmo nível não muda a do líder');
-select is((select can_change from public.house_series_in('atenas', pg_temp.unit('abc')) where profile_id = pg_temp.person('lider')), false, 'e a lista já diz que não pode');
+select is_empty($$ select 1 from public.house_series_in('atenas', pg_temp.unit('abc')) where profile_id = pg_temp.person('lider') $$, 'nem a vê na lista');
 select is((select can_change from public.house_series_in('atenas', pg_temp.unit('abc')) where profile_id = pg_temp.person('ana')), true, 'mas pode a dos outros membros');
-select is((select can_change from public.house_series_in('atenas', pg_temp.unit('abc')) where profile_id = pg_temp.person('lid2')), false, 'nem a própria');
+select is((select can_change from public.house_series_in('atenas', pg_temp.unit('abc')) where profile_id = pg_temp.person('lid2')), false, 'e vê a própria, sem poder mudar');
 select pg_temp.login('lsp');
 select lives_ok(format($$ select public.set_series(%L, 'c', 'trail_done') $$, pg_temp.person('lider')), 'o líder acima muda a do líder');
 select pg_temp.login('nat');
 select lives_ok(format($$ select public.set_series(%L, 'd', 'other') $$, pg_temp.person('lider')), 'e a Nacional também');
+
+-- Sem o aceite da versão vigente do termo, ninguém grava nem lê a série da pessoa
+reset role;
+delete from public.consent_acceptances where user_id = pg_temp.person('bia');
+set local role authenticated;
+select pg_temp.login('lider');
+select throws_ok(format($$ select public.set_series(%L, 'c', 'missed_deliveries') $$, pg_temp.person('bia')), '42501', null, 'quem não aceitou o termo vigente não tem a série mudada pelo líder');
+select is_empty($$ select 1 from public.house_series_in('atenas', pg_temp.unit('abc')) where profile_id = pg_temp.person('bia') $$, 'nem aparece com série na lista');
+select pg_temp.login('nat');
+select throws_ok(format($$ select public.set_series(%L, 'c', 'missed_deliveries') $$, pg_temp.person('bia')), '42501', null, 'nem pela Nacional');
+reset role;
+insert into public.consent_acceptances (user_id, version) values (pg_temp.person('bia'), app.current_consent_version());
+set local role authenticated;
+select pg_temp.login('lider');
+select isnt_empty($$ select 1 from public.house_series_in('atenas', pg_temp.unit('abc')) where profile_id = pg_temp.person('bia') $$, 'depois do aceite, volta à lista');
 
 -- Em ciclo
 reset role;
