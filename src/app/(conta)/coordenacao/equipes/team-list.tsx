@@ -3,8 +3,9 @@ import Link from "next/link";
 import { instance } from "@config/instance";
 import { scopedHref } from "@/modules/navigation";
 import type { TeamOverview } from "@/modules/team-work";
-import { buttonClass, fieldClass, textLinkClass } from "@/modules/ui";
+import { textLinkClass } from "@/modules/ui";
 import { teamWorkPath } from "@/server/auth/routes";
+import { ListPager, ListSearch } from "../list-parts";
 
 const TEAMS_PATH = "/coordenacao/equipes";
 const text = instance.teams;
@@ -23,30 +24,8 @@ function Count({ label, value }: Readonly<{ label: string; value: number }>) {
 }
 
 export function TeamSearch({ query, found, escopo }: Readonly<{ query: string; found: number; escopo: string | null }>) {
-  return (
-    <>
-      <form action={TEAMS_PATH} role="search" className="flex max-w-xl flex-col gap-2">
-        {escopo && <input type="hidden" name="escopo" value={escopo} />}
-        <label htmlFor="team-search" className="text-lg font-bold">
-          {text.searchLabel}
-        </label>
-        <div className="flex flex-wrap gap-2">
-          <input id="team-search" name="q" type="search" defaultValue={query} maxLength={80} autoComplete="off" className={`${fieldClass()} min-w-0 flex-1`} />
-          <button type="submit" className={buttonClass("secondary", "md")}>
-            {text.searchButton}
-          </button>
-        </div>
-      </form>
-      {query && (
-        <p className="flex flex-wrap items-center gap-3 text-base">
-          <span role="status">{found === 0 ? text.searchEmpty : text.searchCount.replace("{count}", String(found))}</span>
-          <Link href={scopedHref(TEAMS_PATH, escopo)} className={textLinkClass()}>
-            {text.searchClear}
-          </Link>
-        </p>
-      )}
-    </>
-  );
+  const result = found === 0 ? text.searchEmpty : text.searchCount.replace("{count}", String(found));
+  return <ListSearch id="team-search" path={TEAMS_PATH} label={text.searchLabel} query={query} result={result} clearHref={scopedHref(TEAMS_PATH, escopo)} keep={escopo ? { escopo } : {}} />;
 }
 
 /**
@@ -101,23 +80,7 @@ export function TeamList({ teams, counts }: Readonly<{ teams: readonly TeamOverv
   );
 }
 
-/** Anterior e próxima, guardando a busca e o recorte. Uma página só não mostra nada. */
+/** As páginas da lista, guardando a busca e o recorte. */
 export function TeamPager({ label, page, pages, query, escopo }: Readonly<{ label: string; page: number; pages: number; query: string; escopo: string | null }>) {
-  if (pages < 2) return null;
-  const href = (to: number) => scopedHref(TEAMS_PATH, escopo, { ...(query && { q: query }), ...(to > 1 && { pagina: String(to) }) });
-  return (
-    <nav aria-label={label} className="flex flex-wrap items-center gap-3">
-      {page > 1 && (
-        <Link href={href(page - 1)} className={buttonClass("secondary", "md")}>
-          {text.pagePrevious}
-        </Link>
-      )}
-      <span className="text-base">{text.pageStatus.replace("{page}", String(page)).replace("{pages}", String(pages))}</span>
-      {page < pages && (
-        <Link href={href(page + 1)} className={buttonClass("secondary", "md")}>
-          {text.pageNext}
-        </Link>
-      )}
-    </nav>
-  );
+  return <ListPager label={label} page={page} pages={pages} href={(to) => scopedHref(TEAMS_PATH, escopo, { ...(query && { q: query }), ...(to > 1 && { pagina: String(to) }) })} />;
 }

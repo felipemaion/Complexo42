@@ -29,7 +29,10 @@ gestor definiu:
 
 O ADR 0006 continua valendo para o **catálogo**: missão-modelo com etapas, pontos, entregas com
 evidência, livro-razão e placar de equipes (issues #30 a #33 e #57, sem migration). Este ADR trata
-de outra coisa: o **trabalho combinado dentro de uma equipe**, sem catálogo e sem pontos.
+de outra coisa: o **trabalho combinado dentro de uma equipe**, sem catálogo.
+
+**Pontos (24/12/2026):** a tarefa de equipe aprovada dá pontos a quem estava nela. Quem cria escolhe 0, 5, 10, 20 ou 30,
+com padrão 0 (ADR 0006). Ainda não está no app.
 
 **O conflito é de nome e de regra.** Os dois usam a palavra "missão":
 
@@ -40,7 +43,7 @@ de outra coisa: o **trabalho combinado dentro de uma equipe**, sem catálogo e s
 | Responsável e prazo | Não tem (a equipe assume uma execução) | A missão e cada tarefa têm os seus |
 | Quem cria | Nacional ou monitor; a equipe só propõe (§5) | Coordenação e líder; o membro, só tarefa para si |
 | Aprovação | Monitor ou gestor; ninguém valida entrega da qual participou | Coordenação ou líder; ninguém aprova a própria tarefa |
-| Pontos e placar | Sim | **Não** |
+| Pontos e placar | Sim | Pontos por tarefa (24/12); sem placar |
 | Medalha automática | `mission_completed` | `team_mission_completed` |
 | Código | `missions`, `mission_runs`… | `team_missions`, `team_tasks`… |
 
