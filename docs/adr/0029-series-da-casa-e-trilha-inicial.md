@@ -128,8 +128,9 @@ enviar**; o que for enviado depois do prazo é guardado por 30 dias sem conferê
   que funciona sem JavaScript.
 - **O líder**, nos membros da casa: a série de cada um e o contador de itens a confirmar; na ficha, os itens (links lado a
   lado, como na ADR 0027), "Confirmar", "Devolver" e "Passar para…" com o motivo.
-- **A Nacional**, em "Séries dos líderes de casa" (#823): só os líderes que nenhum líder da mesma casa, com acesso, pode
-  conferir (`series_leaders_without_above`), com as mesmas ações da tela do líder. Quem espera conferência vem primeiro.
+- **A Nacional**, em "Séries que a Nacional confere" (#823, #828): líderes e membros que nenhum líder da mesma casa, com
+  acesso, pode conferir (`series_without_house_leader`), com busca, páginas e as mesmas ações da tela do líder. Quem espera
+  conferência vem primeiro. O gestor nacional único não confere a própria trilha: a tela pede que ele nomeie outro.
 
 ### 7. Entrega em partes
 

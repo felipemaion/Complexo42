@@ -238,7 +238,8 @@ questionário falha (fechado).
   app e, se a chave vazou, rotacione.
 - **Purga do que venceu (30 dias):** as respostas do questionário e, na trilha da série (#762), os links e a
   análise que ninguém conferiu. Além da purga que acontece a cada uso das funções, agende uma chamada
-  **diária** no cron do operador, para apagar o de quem nunca mais voltou:
+  **diária** no cron do operador, para apagar o de quem nunca mais voltou. Na trilha, é essa chamada que anota os dias em que
+  ninguém podia conferir (#828): sem ela, o envio pode sair antes da hora:
 
 ```bash
 docker compose -f docker-compose.supabase.yml --env-file <segredos> \
