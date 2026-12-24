@@ -94,10 +94,13 @@ export function HouseFlow({ owner, houses, questionnaire, text, change }: Readon
     if (change) return;
     if (state.refusal?.error === "stale_consent") staleTerm.current = true;
     if (staleTerm.current) return clearDraft();
-    if (state.step.kind === "question" && Object.keys(state.answers).length > 0) saveDraft(tabStore(), { owner, version }, state.answers, state.step.index);
     // Recusou o termo ou trocou de caminho: as respostas foram descartadas.
-    if (state.step.kind === "activities") clearDraft();
-  }, [change, owner, version, state]);
+    if (state.step.kind === "activities") return clearDraft();
+    // Cada passo com respostas renova a hora (o prazo é sem uso); fora das perguntas, a volta é à última.
+    if (Object.keys(state.answers).length === 0) return;
+    const index = state.step.kind === "question" ? state.step.index : ctx.questionIds.length - 1;
+    saveDraft(tabStore(), { owner, version }, state.answers, index);
+  }, [change, owner, version, state, ctx]);
 
   const acceptConsent = () =>
     startTransition(async () => {
@@ -167,6 +170,9 @@ export function HouseFlow({ owner, houses, questionnaire, text, change }: Readon
           {/* O aviso é texto da tela (config), junto ao botão; o termo vem da config privada e não muda. */}
           <p className={noticeClass("info")} data-testid="consent-stored-notice">
             {text.consentStoredNotice}
+          </p>
+          <p className="max-w-prose text-base text-ink-muted" data-testid="consent-draft-notice">
+            {text.consentDraftNotice}
           </p>
           <div className={actions}>
             <button type="button" className={primary} onClick={acceptConsent} disabled={pending}>

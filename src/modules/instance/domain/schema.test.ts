@@ -180,6 +180,7 @@ const valid = {
     consentTitle: "t",
     consentAccept: "t",
     consentDecline: "t",
+    consentDraftNotice: "t",
     progress: "{current} de {total}",
     scaleLegend: "t",
     scaleHint: "t",

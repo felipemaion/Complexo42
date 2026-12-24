@@ -9,8 +9,8 @@ import { clearDraft, DRAFT_KEY, type DraftStore } from "./clear-draft";
 
 export { clearDraft, tabStore } from "./clear-draft";
 
-/** Provisório, decisão do Felipe: depois disto o andamento é descartado em vez de retomado. */
-export const DRAFT_TTL_MS = 2 * 60 * 60 * 1000;
+/** Sem uso por mais que isto, o andamento é descartado em vez de retomado (decisão 2.20b). */
+export const DRAFT_TTL_MS = 60 * 60 * 1000;
 type Who = { owner: string; version: string };
 
 export function saveDraft(store: DraftStore | null, who: Who, answers: Answers, index: number, now = Date.now()): void {

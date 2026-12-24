@@ -508,6 +508,8 @@ export const instance = parseInstanceConfig({
     consentTitle: "Antes do questionário",
     consentAccept: "Aceito e quero responder",
     consentDecline: "Não aceito, prefiro escolher a casa",
+    consentDraftNotice:
+      "Para você não perder as respostas se a página recarregar, o andamento fica guardado nesta aba do navegador. Ele é apagado quando você aceita a casa ou sai da conta, e vale por 1 hora sem uso. Reabrir uma aba fechada pode trazê-lo de volta.",
     progress: "{current} de {total}",
     // Pergunta do grupo para o leitor de tela; a dica aparece embaixo dos círculos até a primeira escolha (#798).
     scaleLegend: "Qual das duas frases combina mais com você, e quanto?",
