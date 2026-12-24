@@ -6,8 +6,8 @@ import { countTasks, matchesCounter, type Countable, type CounterCounts, type Ta
 export type RunTask = Readonly<{ id: string; title: string; teamId: string; missionId: string; status: TaskStatus; assigneeId: string | null; dueOn: string; createdBy: string | null; points: number }>;
 /** `total`: quantas a faixa tem; `items`: as que cabem na tela. `pinned` são as entregas que a pessoa pode aprovar. */
 export type RunBand = Readonly<{ key: DueBandKey; total: number; items: RunTask[] }>;
-/** `counts` é de todas as tarefas em aberto, com ou sem filtro. */
-export type RunAgenda = Readonly<{ bands: RunBand[]; shown: number; total: number; counts: CounterCounts }>;
+/** `counts` é de todas as tarefas em aberto, com ou sem filtro. `nextId`: a primeira que ficou de fora; nulo quando cabem todas. */
+export type RunAgenda = Readonly<{ bands: RunBand[]; shown: number; total: number; nextId: string | null; counts: CounterCounts }>;
 
 /** Quem entregou não aprova a própria tarefa (ADR 0019 §7). */
 export const canDecide = (task: Pick<RunTask, "status" | "assigneeId">, me: string): boolean => task.status === "delivered" && task.assigneeId !== me;
@@ -18,11 +18,15 @@ export function runAgenda(tasks: readonly RunTask[], openMissions: ReadonlySet<s
   const open = only ? all.filter((task) => matchesCounter(only, countable(task), today)) : all;
   const bands: RunBand[] = [];
   let shown = 0;
+  let nextId: string | null = null;
   for (const band of dueBands(open, (task) => ({ dueOn: task.dueOn, state: canDecide(task, me) ? "pinned" : task.status === "delivered" ? "delivered" : "open" }), today)) {
     const items = band.items.slice(0, limit - shown);
-    if (items.length === 0) break;
-    bands.push({ key: band.key, total: band.items.length, items });
+    if (items.length > 0) bands.push({ key: band.key, total: band.items.length, items });
     shown += items.length;
+    if (items.length < band.items.length) {
+      nextId = band.items[items.length]!.id;
+      break;
+    }
   }
-  return { bands, shown, total: open.length, counts: countTasks(all.map(countable), today) };
+  return { bands, shown, total: open.length, nextId, counts: countTasks(all.map(countable), today) };
 }

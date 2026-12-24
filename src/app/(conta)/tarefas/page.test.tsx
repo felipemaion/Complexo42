@@ -181,9 +181,14 @@ describe("aba Tarefas (#673)", () => {
       expect(html).toContain('name="vista" value="coordeno"');
     });
 
-    it("com mais tarefas do que cabem, diz quantas mostra", async () => {
-      readRunTasks.mockResolvedValue(Array.from({ length: 21 }, (_, i) => task(String(i))));
-      expect(await render({ aba: "coordeno" })).toContain("Mostrando as 20 primeiras de 21 tarefas");
+    it("com mais tarefas do que cabem, diz quantas mostra no fim da lista e traz mais sem perder o filtro (#847)", async () => {
+      readRunTasks.mockResolvedValue(Array.from({ length: 21 }, (_, i) => task(String(i), { assigneeId: null })));
+      const html = await render({ aba: "coordeno", so: "sem-responsavel" });
+      expect(html.indexOf("Mostrando 20 de 21 tarefas.")).toBeGreaterThan(html.lastIndexOf('data-testid="run-task"'));
+      expect(html).toMatch(/href="\/tarefas\?aba=coordeno&amp;so=[a-z-]+&amp;ver=40#tarefa-[^"]+"[^>]*>Ver mais tarefas/);
+      const all = await render({ aba: "coordeno", ver: "40" });
+      expect(all.split('data-testid="run-task"')).toHaveLength(22);
+      expect(all).not.toContain("Ver mais tarefas");
     });
 
     it("com muitas equipes, mostra dez e o caminho para a lista inteira", async () => {

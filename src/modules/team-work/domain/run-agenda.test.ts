@@ -27,6 +27,11 @@ describe("runAgenda", () => {
       total: 4,
     }));
 
+  it("diz qual é a primeira que ficou de fora, na mesma faixa ou na seguinte", () => {
+    const next = (limit: number) => runAgenda([task("a", { dueOn: "2026-12-10" }), task("b", { dueOn: today }), task("c", { dueOn: today })], new Set(["m"]), "eu", today, limit).nextId;
+    expect([next(1), next(2), next(3)]).toEqual(["b", "c", null]);
+  });
+
   it("o contador filtra antes do corte, e as contagens continuam de tudo", () => {
     const tasks = [task("a", { dueOn: "2026-12-10" }), task("b", { dueOn: today, assigneeId: null }), task("c", { status: "delivered" }), task("d", { assigneeId: null })];
     const agenda = runAgenda(tasks, new Set(["m"]), "eu", today, 1, "unassigned");
