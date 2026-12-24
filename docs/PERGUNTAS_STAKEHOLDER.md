@@ -45,7 +45,7 @@ A **sugestão padrão**, quando há, vale até a resposta.
 | — | E-mails no cadastro em massa | Convites em lotes de ~80 por dia | #73 |
 | 2 | Sucesso do piloto | As metas do planejamento | `PLANEJAMENTO.md` §2 |
 | 91–93 | Núcleos | O gestor da raiz cria os de topo; subnúcleo não exige ser membro do pai; núcleos fora do placar | ADR 0013 |
-| — | Questionário no piloto | Usa, com o risco assumido por escrito; o parecer segue pedido | #643 |
+| — | Questionário no piloto | Usa antes do parecer, que segue pedido; falta o registro escrito de que o gestor assume o risco | #643 |
 | — | Academia | Lista das edições anteriores, e a coordenação confirma quem faltar; vale ter participado, sem concluir | #744 |
 | — | Habilidades e portfólio | A pessoa escolhe quem vê; o padrão é só a coordenação | #305 |
 | — | Entregas semanais | Links apagados 30 dias após o ciclo; atraso até o fim do ciclo, e quem avalia decide; o líder define o que cada série entrega ao criar a tarefa e pode dispensar uma semana | #763 |
