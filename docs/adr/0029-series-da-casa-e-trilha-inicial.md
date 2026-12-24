@@ -130,7 +130,9 @@ enviar**; o que for enviado depois do prazo é guardado por 30 dias sem conferê
   lado, como na ADR 0027), "Confirmar", "Devolver" e "Passar para…" com o motivo.
 - **A Nacional**, em "Séries que a Nacional confere" (#823, #828): líderes e membros que nenhum líder da mesma casa, com
   acesso, pode conferir (`series_without_house_leader`), com busca, páginas e as mesmas ações da tela do líder. Quem espera
-  conferência vem primeiro. O gestor nacional único não confere a própria trilha: a tela pede que ele nomeie outro.
+  conferência vem primeiro. O gestor nacional único não confere a própria trilha: a tela pede que
+  ele nomeie um líder da casa acima dele. Se ele já lidera a casa no país, só o operador resolve, com outro gestor na raiz
+  (`bootstrap-coordenacao.sh --adicionar-outro`).
 
 ### 7. Entrega em partes
 

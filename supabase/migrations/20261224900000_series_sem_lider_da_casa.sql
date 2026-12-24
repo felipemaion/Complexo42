@@ -140,8 +140,8 @@ $$;
 comment on function public.series_without_house_leader() is
   'Pessoas de casas com séries que nenhum líder da casa pode conferir, para a Nacional (#823, #828, ADR 0029 §2).';
 
--- Se ninguém pode conferir quem chama: quem lidera sozinho a Nacional e está numa casa com séries. A tela avisa que falta
--- mais um gestor; ninguém confere a própria trilha.
+-- Se ninguém pode conferir quem chama: o gestor nacional único que está numa casa com séries. Ninguém confere a própria
+-- trilha; a tela diz como resolver: um líder da casa acima ou, só pelo operador, outro gestor na raiz.
 create function public.my_series_without_reviewer()
 returns boolean
 language sql

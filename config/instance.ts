@@ -1834,7 +1834,7 @@ export const instance = parseInstanceConfig({
       member: "{house} · {unit}",
       empty: "Ninguém aqui: todos têm um líder da casa acima.",
       failed: "Não foi possível carregar a lista. Tente de novo mais tarde.",
-      alone: "Ninguém pode conferir a sua trilha, porque só você está na gestão nacional. Dê esse papel a mais uma pessoa:",
+      alone: "Hoje ninguém pode conferir a sua trilha. Nomeie um líder da sua casa num território acima do seu. Se você já lidera a casa no país, peça à equipe que cuida do sistema outro gestor nacional. Para nomear:",
       searchLabel: "Buscar pessoa, casa ou unidade",
       searchCount: "Encontradas: {count}",
       searchEmpty: "Ninguém encontrado com essa busca.",
