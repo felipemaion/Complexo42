@@ -368,10 +368,13 @@ test("a Nacional muda a série e confere a trilha de um líder sem líder acima 
   await row.getByRole("button", { name: "Salvar série" }).click();
   await expect(page.getByTestId("series-changed")).toBeVisible();
   await expect(row.getByTestId("member-series")).toHaveText("Série B");
-  await expect(row.getByRole("link", { name: /trilha/ })).toHaveCount(0);
   await shot(page, "24-nacional-serie-mudada");
-  // Fora da primeira série não há trilha a conferir.
-  expect((await page.goto(`/coordenacao/series/${top.id}`))?.status()).toBe(404);
+  // Fora da primeira série ficam só as etapas confirmadas, com os links guardados e nada para conferir (6.2 A).
+  await row.getByRole("link", { name: /Ver trilha/ }).click();
+  await expect(page.getByTestId("review-networks").getByRole("link")).toHaveCount(5);
+  await expect(page.getByTestId("review-columns")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Confirmar" })).toHaveCount(0);
+  await shot(page, "25-nacional-links-guardados");
 
   const manager = await newPage(browser, state.email);
   for (const path of ["/coordenacao/series", `/coordenacao/series/${top.id}`]) expect((await manager.goto(path))?.status(), path).toBe(404);
