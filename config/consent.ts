@@ -34,6 +34,10 @@ export const consentTerm = parseConsentTerm({
         { label: "Município, distrito e bairro (opcional)", text: "Para organizar as equipes por região." },
         { label: "Redes sociais (opcional)", text: "Para mostrar seu trabalho, se você quiser." },
         { label: "Habilidades e formação", text: "Para encontrar quem pode ajudar em cada atividade." },
+        {
+          label: "A casa que você escolher",
+          text: "Para montar as equipes e organizar as atividades. As respostas e as notas do questionário não são usadas para montar equipes.",
+        },
         { label: "Casa sugerida, medalha do totem e notas do questionário", text: "Para indicar sua casa de formação." },
         {
           label: "Suas respostas do questionário",
@@ -75,7 +79,8 @@ export const consentTerm = parseConsentTerm({
         "Enquanto sua conta existir. Quando você excluir a conta, apagamos seus dados na hora, menos as mensagens que você enviou (abaixo). Só fica uma contagem anônima das atividades, sem nada que identifique você.",
       ],
       bullets: [
-        "Os links, a análise e o motivo de manter o perfil antigo, na trilha, são apagados quando o líder confirma a entrega ou quando você muda de série ou sai da casa. Se ninguém conferir, saem 30 dias depois do prazo final ou do envio, o que vier por último.",
+        "Na trilha, os links das suas redes que o líder confirmar ficam guardados enquanto você estiver na casa, para ele acompanhar.",
+        "A análise e o motivo de manter o perfil antigo são apagados quando o líder confirma a entrega, quando você muda de série ou quando sai da casa. O que ninguém conferir, inclusive os links, sai 30 dias depois do prazo final ou do envio, o que vier por último.",
         "As mensagens são apagadas 180 dias depois do envio.",
         "Ao apagar para os dois, o texto sai na hora das duas caixas e é apagado de vez em 7 dias, se não houver denúncia.",
         "Se houver denúncia, a conversa é guardada até ela ser resolvida, no máximo 180 dias depois da denúncia.",

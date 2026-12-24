@@ -37,6 +37,7 @@ missões e o desempenho de cada um. Não vendemos nem cedemos seus dados a ningu
 | Município, distrito e bairro (opcional) | Para organizar as equipes por região |
 | Redes sociais (opcional) | Para mostrar seu trabalho, se você quiser |
 | Habilidades e formação | Para encontrar quem pode ajudar em cada atividade |
+| A casa que você escolher | Para montar as equipes e organizar as atividades. As respostas e as notas do questionário não são usadas para montar equipes |
 | Casa sugerida, medalha do totem e notas do questionário | Para indicar sua casa de formação |
 | Suas respostas do questionário | Guardamos só a última, cifrada, para você comparar as casas e trocar de casa. A coordenação não vê as respostas guardadas |
 | Missões, pontos, medalhas e avaliações | Para acompanhar sua participação |
@@ -78,7 +79,8 @@ Enquanto sua conta existir. Quando você excluir a conta, apagamos seus dados na
 mensagens que você enviou (abaixo). As cópias de segurança são apagadas automaticamente em até
 [35] dias. Só fica uma contagem anônima das atividades, sem nada que identifique você.
 
-- Os links, a análise e o motivo de manter o perfil antigo, na trilha, são apagados quando o líder confirma a entrega ou quando você muda de série ou sai da casa. Se ninguém conferir, saem 30 dias depois do prazo final ou do envio, o que vier por último.
+- Na trilha, os links das suas redes que o líder confirmar ficam guardados enquanto você estiver na casa, para ele acompanhar.
+- A análise e o motivo de manter o perfil antigo são apagados quando o líder confirma a entrega, quando você muda de série ou quando sai da casa. O que ninguém conferir, inclusive os links, sai 30 dias depois do prazo final ou do envio, o que vier por último.
 - As mensagens são apagadas 180 dias depois do envio.
 - Ao apagar para os dois, o texto sai na hora das duas caixas e é apagado de vez em 7 dias, se não houver denúncia.
 - Se houver denúncia, a conversa é guardada até ela ser resolvida, no máximo 180 dias depois da denúncia.
