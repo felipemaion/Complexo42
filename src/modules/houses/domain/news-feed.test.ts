@@ -39,6 +39,14 @@ describe("buildNewsFeed", () => {
     expect(feed.map((entry) => entry.kind)).toEqual(["relocation", "team_swap"]);
   });
 
+  it("os cursos abertos de outras casas vêm depois dos avisos e antes das publicadas, no máximo 3 (#746)", () => {
+    const invite = (id: string) => ({ id, title: `Curso ${id}`, house: "casa-b", format: "video" as const, dueOn: "2027-01-20", place: null, startsAt: null, endsAt: null, points: 0, badgeName: null });
+    const feed = buildNewsFeed({ ...none, windowOpen: true, courses: ["a", "b", "c", "d", "e"].map(invite), items: [item(1)] });
+    expect(feed.map((entry) => entry.kind)).toEqual(["house_window", "courses", "news"]);
+    expect(feed[1]).toEqual({ kind: "courses", courses: ["a", "b", "c"].map(invite), more: 2 });
+    expect(buildNewsFeed({ ...none, courses: [] })).toEqual([]);
+  });
+
   it("no máximo 5 publicadas", () => {
     const feed = buildNewsFeed({ ...none, items: [1, 2, 3, 4, 5, 6, 7].map((n) => item(n)) });
     expect(feed).toHaveLength(5);

@@ -128,21 +128,28 @@ A lista importada leva todos que fizeram a Academia, com ou sem aprovação (ADR
 - **Ninguém lê nem grava a tabela pela API** (sem grant). Tudo passa por funções do banco
   (`security definer`), chamadas pelo servidor com o JWT de quem está logado (#26):
   - `resolve_access(email_hmac)`: no primeiro login, decide só o perfil de quem chama e só a
-    partir de `pending` (`active` se o HMAC está na lista, senão `waitlisted`). Depois disso
+    partir de `pending` (`active` se o HMAC está na lista e o cadastro está aberto, senão `waitlisted`; sem perfil e
+    na lista, a linha nasce num dos dois estados, #701). Depois disso
     devolve o estado atual sem consultar a lista, e a função não serve para testar HMACs em
     série. Devolve só o estado, nunca dados da lista. Ao mandar para a espera, guarda o HMAC
-    em `access_waitlist_hmac`.
+    em `access_waitlist_hmac`. O app a chama também a cada visita de quem espera: se o cadastro abriu, libera.
+  - **Espera só pelo cadastro** (#701): quem está em `waitlisted`, não `suspended`, com o HMAC guardado e na lista. Quando
+    o cadastro abre (`app.registration_open()`, ver "Janelas de cadastro e de troca"), todos viram `active`, a linha de
+    `access_waitlist_hmac` é apagada e o `audit_log` ganha um `registration_released` só com `item_count` (`actor_id` é a
+    nacional que abriu, ou nulo se foi o calendário). A pessoa lê se é o caso dela por `waiting_for_registration()`
+    (só um sim ou não). Sem gestor ativo na raiz, o primeiro acesso não espera o período (`app.first_access_open()`).
   - `import_allowlist(email_hmacs[], source)`: só o gestor (`manager`) da raiz. Recebe só HMACs
     (o servidor lê o CSV e descarta os e-mails) e grava `allowlist_imported` com a quantidade
     de HMACs distintos recebidos (não a de novos, para não revelar quem já estava). Em
     seguida **libera quem está na espera** (`waitlisted`, conta não `suspended`; nunca
     `blocked`) cujo HMAC guardado está entre os importados: `access_status` e `status` viram
     `active`, a linha sai de `access_waitlist_hmac` e cada pessoa gera um `access_granted`
-    com `reason = import`. Devolve `{received, promoted}`.
+    com `reason = import`. Com o cadastro fechado ninguém é liberado: a pessoa entra quando ele abrir (#701).
+    Devolve `{received, promoted}`.
     A inclusão de um e-mail à mão (motivo `manual`) tem teto de 30 a cada 10 minutos por
     gestor, contado no `audit_log`; passou, `program_limit_exceeded` (#86).
   - `list_waitlist(limit, cursor, p_unit)` (paginada, mais antigos primeiro, até 200 por página; `p_unit` estreita a uma
-    unidade em que quem chama é gestor, #661) e
+    unidade em que quem chama é gestor, #661; sem quem espera só o cadastro abrir, #701) e
     `decide_access(profile, 'active' | 'blocked')`: o gestor com escopo
     sobre o vínculo aberto de quem espera (sem vínculo, o gestor da raiz) aprova ou bloqueia;
     cada decisão gera `access_granted` ou `access_blocked` (`reason = manual`) e apaga a linha
@@ -178,7 +185,7 @@ A lista importada leva todos que fizeram a Academia, com ou sem aprovação (ADR
 `profile_id` (PK, FK `profiles` com `on delete cascade`), `email_hmac`, `created_at`. O HMAC
 que a pessoa apresentou no primeiro login quando foi para a espera. RLS ligada, sem grant para
 nenhum papel da API e política `using (false)`: só as funções `resolve_access`,
-`import_allowlist` e `decide_access` leem e escrevem, e nenhuma função devolve o HMAC. Não
+`import_allowlist`, `decide_access` e a liberação do cadastro (#701) leem e escrevem, e nenhuma função devolve o HMAC. Não
 expõe nada novo: o e-mail da conta já está em `auth.users`, e o HMAC só serve para comparar
 com a lista importada.
 
@@ -343,7 +350,7 @@ nulo = "qualquer outra"), `status` (`pending`, `approved`, `moved`, `refused`, `
 ## Para fazer agora (#678)
 
 `public.coordination_pending()` devolve, por fila, só **quantos** itens esperam por quem chama (espera de liberação,
-denúncias, entregas para aprovar, turmas, trocas de equipe, habilidades sugeridas), com o mesmo recorte de cada fila.
+denúncias, entregas para aprovar, turmas, trocas de equipe, pedidos de remanejamento, habilidades sugeridas), com o mesmo recorte de cada fila.
 Nenhum dado pessoal sai dela, e nada novo é guardado.
 
 ### `problem_reports`: "Reportar problema" (#604)
@@ -652,6 +659,27 @@ política e sem acesso direto: só `public.relocate_person` grava e só as funç
   gravada) e quantas tarefas abertas (`todo`, `doing`) ficam sem responsável.
   As duas só leem; `relocate_person` confere tudo de novo.
 
+### `relocation_requests`: pedido de remanejamento (ADR 0028 §7, #753; `20261223250000`)
+`id`, `profile_id` (a pessoa), `from_unit_id`, `to_unit_id`, `reason` (`house_balance`, `team_size`, `proximity`,
+`person_asked`, `other`), `reason_note` (só em `other`: 3 a 120 letras, numa linha; a tela avisa para não incluir dado pessoal),
+`requested_by`, `status` (`pending`, `approved`, `refused`, `cancelled`, `expired`, `closed`), `decided_by`,
+`created_at`, `closed_at`. RLS sem política e sem acesso direto: só as funções leem e gravam.
+
+- **Pedir** (`request_relocation(pessoa, destino, motivo, texto)`): o `manager` da regional onde a pessoa atua, sem alcance sobre o
+  estado; senão `42501`. Destino que não é outra regional ativa, motivo fora da lista ou papel na origem, `22023`. Um
+  pendente por pessoa (`PT409` `relocation_request_exists`). A tela lê `relocation_request_options(pessoa)`, e a busca,
+  `relocation_requestable_people(ids)`.
+- **Decidir** (`decide_relocation_request(id, aprova)`): o `manager` com escopo na origem e no destino, dentro do estado; entre
+  estados, a Nacional; nunca sobre si mesmo (`42501`). Aprovar chama `relocate_person`. Encerrado, `PT409`
+  `relocation_request_closed`. A fila é `relocation_requests_to_decide()`.
+- **Quem pediu:** `my_relocation_requests()` (os pendentes e os encerrados há até 14 dias; o nome, só se ainda vê a pessoa) e
+  `cancel_relocation_request(id)`.
+- **Encerra sozinho:** em 14 dias (`expired`) ou quando deixou de valer (`closed`), por `app.settle_relocation_requests()`,
+  que as funções chamam antes de agir.
+- **A pessoa não vê o pendente.** Exportação (`relocation_requests`, formato 25): só os encerrados, com o texto de `other`, sem quem pediu nem quem
+  decidiu; os eventos `relocation_request*` ficam fora de `audit_events`.
+- **Excluir a conta** apaga os pedidos sobre a pessoa (`cascade`); os que ela fez ou decidiu ficam sem autor.
+
 ### `houses` e `house_members` (ADR 0008 §2, ADR 0011)
 `houses`: `key` (PK; o `id` da casa em `config/instance.ts`: minúsculas, números e hífens, até
 63), `active`, `created_at` e `team_role` (o papel que a casa cumpre na equipe, #526: `lead`,
@@ -696,13 +724,12 @@ guarda-se só a forma de entrada; a casa sugerida e o totem ficam em `questionna
   `registration_mode` e `swap_mode` (`auto`, `open`, `closed`), `changed_at`, `changed_by`, `swap_opened_at` (quando
   a troca vigente abriu) e `swap_event_at` (o último evento, de modo ou de datas, que a deixou aberta); gatilhos em
   `cycle_windows` e `cycles` os mantêm. Ninguém lê nem escreve a
-  tabela direto. No automático, as janelas seguem o início previsto de um ciclo não fechado: cadastro de 1 mês antes
-  até o início; troca (de casa e, pelo pedido em `team_swap_requests`, de equipe) de 7 dias antes a 7 dias depois. Sem data, ficam
-  fechadas. O membro lê se estão abertas por `cycle_windows_state()` (a tela mostra ou esconde "Trocar de casa"); a
+  tabela direto. No automático, o cadastro está aberto com um ciclo em andamento, mesmo sem datas, ou de 1 mês antes
+  até o início previsto do próximo; a troca (de casa e, pelo pedido em `team_swap_requests`, de equipe) segue o início
+  previsto de um ciclo não fechado, de 7 dias antes a 7 dias depois; sem data, fica fechada. O membro lê se estão abertas por `cycle_windows_state()` (a tela mostra ou esconde "Trocar de casa"); a
   nacional lê os modos por `cycle_admin_state()` e os muda por `set_cycle_window(janela, modo)`, que grava
-  `cycle_window_set` (motivo `janela:modo`, sem alvo) e não repete o evento se nada muda. O cadastro, por ora, só
-  informa; decidido que passa a bloquear, e que um ciclo aberto conta como período mesmo sem datas (#612,
-  ADR 0016 item 11). Os eventos antigos `house_window_opened`/`house_window_closed` continuam válidos no histórico.
+  `cycle_window_set` (motivo `janela:modo`, sem alvo) e não repete o evento se nada muda. O cadastro fechado manda
+  o primeiro acesso para a espera (#701, ADR 0016 item 11); `cycle_admin_state()` também diz quantas pessoas esperam. Os eventos antigos `house_window_opened`/`house_window_closed` continuam válidos no histórico.
 - **Troca pela coordenação** só por `coordination_set_house(profile, house_key)`: a **coordenação
   nacional**, a qualquer momento (com a janela aberta ou fechada); gestor de estado, coordenador de casa e a
   delegação de leitura não trocam; gera `house_changed` (`coordination`). Ver ADR 0016.
@@ -1028,9 +1055,10 @@ Um lançamento por resposta (índice único). Nenhum texto livre.
   nunca nos próprios pontos; no máximo o que resta do lançamento; `points_adjusted` no `audit_log`).
 - **Leitura:** nada direto pela API. `person_points` (extrato em páginas) e `person_points_by_house` (soma por casa) servem a
   própria pessoa e o monitor ou gestor **nomeado** acima dela. O líder de casa vê só o creditado à casa dele, no território dele
-  (`app.leads_points`); o gestor também vê os lançamentos que pode corrigir.
+  (`app.leads_points`); o gestor também vê os lançamentos que pode corrigir. `points_access` diz à tela o que quem olha alcança
+  (`own`, `full`, `partial` ou nada).
 - **Valor:** `activities.points`, escolhido em `create_activity` ou `create_course` e fixo depois da primeira resposta
-  (`set_activity_points`). A lista e os padrões, provisórios, moram em `app.activity_point_options()` e
+  (`set_activity_points`, também pela edição do curso). A lista e os padrões, provisórios, moram em `app.activity_point_options()` e
   `app.default_activity_points()`.
 - **LGPD:** entra em "Baixar meus dados" (`points`), sem quem aprovou nem quem corrigiu.
 
@@ -1075,8 +1103,9 @@ Atividade é a tarefa da Nacional, do estado, da região ou da casa; não é a t
 `app.link_return_reasons()`; só em `doing`, limpo na nova entrega; `20261218300000`), `delivered_at`, `approved_by`,
 `approved_at`, `updated_at`. Sem linha = a fazer.
 `activity_events`: `id`, `activity_id`, `unit_id`, `event`, `actor_id` e `subject_id` (uuid soltos), `old_due_on`,
-`new_due_on`, `reason` null (só em `response_returned`, a mesma lista fechada; `20261218300000`), `created_at`. **Só
-INSERT**, sem texto livre. Eventos de curso: `course_updated` (`20261218100000`).
+`new_due_on`, `reason` null (só em `response_returned`, a mesma lista fechada; `20261218300000`), `old_points` e `new_points`
+null (só em `activity_points_changed`, a troca do valor; `20261223200000`), `created_at`. **Só INSERT**, sem texto livre.
+Eventos de curso: `course_updated` (`20261218100000`).
 `activity_courses` (cursos da casa, ADR 0026, `20261218100000`): 1:1 com a atividade de casa coletiva, `activity_id` (PK,
 apagada com a atividade), `format` (`video`, `online`, `in_person`), `audience` (`house`, `unit`, `state`, `national`;
 hoje só `house` e `unit` se escolhem), `url` null (só `https://`, até 300, host da lista do tipo), `place` null (3 a 120,
@@ -1100,9 +1129,9 @@ só quem conduz a equipe e o autor leem; `team_task_events` ganha `task_proposed
 ### `badges`, `badge_images` e `profile_badges` (#34, #503, ADR 0006 §8 e ADR 0007 §3)
 `badges` (catálogo): `id`, `scope_unit_id`, `created_by` (nulo se a conta saiu), `name` (2 a 60,
 único na unidade sem diferença de caixa), `description` (até 300), `rule_type` (`manual`, `event`, `worked_with`, `milestone`, `attendance`, `mission_completed`,
-`team_mission_completed`, `points_threshold`; só `manual` e `team_mission_completed` são criadas), `last_seq`,
-`created_at`. Outras regras automáticas, medalha de marco com nome de pessoa e história (#36, #71) e a
-ligação com entregas (#30) ainda não têm coluna.
+`team_mission_completed`, `points_threshold`, `elective_course`; `event`, `worked_with`, `milestone`, `attendance` e
+`mission_completed` ainda não são criadas), `rule_params` null (jsonb; só em `points_threshold`: `{"points": 1 a 100000}`),
+`last_seq`, `created_at`. A medalha de marco com nome de pessoa e história (#71) e a ligação com entregas (#30) ainda não têm coluna.
 
 `badge_images` (1:1, #503): `badge_id`, `image_enc`, `updated_at`. Quem cria a medalha envia JPEG, PNG ou WebP
 de até 2 MB e escolhe zoom, posição, giro e formato; o navegador só sugere o recorte. O servidor confere o tipo
@@ -1140,6 +1169,16 @@ conclusão. `complete_team_mission` a concede a quem teve tarefa aprovada na mis
 pessoa (a revogada não é refeita); quem conclui também recebe, porque a aprovação da própria tarefa é sempre de outra
 pessoa. Sem quem concedeu (`awarded_by`, `created_by` e ator do audit nulos), nome e justificativa fixos, nada da
 missão. `grant_badge` a recusa; revogar e trocar a imagem, só quem gerencia as medalhas nacionais. Sem retroativo.
+
+**Automáticas por pontos e de curso optativo (#36, #71; `20261223100000`).** As duas saem na transação da aprovação, uma vez
+por pessoa (a revogada não é refeita), só a membro de verdade no alcance da medalha, sem quem concedeu e com justificativa
+fixa.
+- `points_threshold`: criada por `create_badge` com `p_threshold`. Um gatilho do `points_ledger` compara o total da pessoa, de
+  todas as casas e já corrigido. A correção não tira a medalha. Quem já passou do limite quando ela é criada a recebe no
+  próximo lançamento. Quem a criou não a recebe.
+- `elective_course`: uma só, nacional, criada no primeiro uso. Sai quando o curso optativo aprovado não tem medalha escolhida,
+  mesmo valendo 0 ponto, e nunca para quem publicou. Nome e textos, provisórios, moram em `app.elective_badge_text()`.
+- `create_course` aceita `p_badge`, com a mesma regra da atividade (ADR 0021 §9).
 
 **Quem pode** (a regra mora só em `app.my_badge_units`): monitor ou gestor com escopo sobre a unidade
 da medalha cria, concede, revoga e vê as concedidas. Líder de equipe e coordenação de casa ficam
@@ -1199,16 +1238,19 @@ por município do perfil; na capital, também por distrito.
 `access_granted`, `access_blocked`, `data_exported`, `house_accepted`, `questionnaire_consented`, `consent_accepted`,
 `member_blocked`, `member_unblocked`, `house_analysis_requested`, `house_analysis_resolved`,
 `house_changed`, `house_ended`, `house_window_opened`, `house_window_closed`, `contact_requested`, `contact_granted`,
-`contact_refused`, `contact_revoked`, `activity_links_viewed`, `member_relocated`),
+`contact_refused`, `contact_revoked`, `activity_links_viewed`, `member_relocated`, `relocation_requested`,
+`relocation_request_approved`, `relocation_request_refused`, `relocation_request_cancelled`, `relocation_request_expired`,
+`relocation_request_closed`, `registration_released`),
 `target_id`, `item_count`, `reason`, `term_version`, `house_key`, `activity_id`, `created_at`.
 `member_relocated` (#743, ADR 0028): `actor_id` é quem remanejou (ou arquivou a região), `target_id` a pessoa,
-`from_unit_id`/`to_unit_id` a origem e o destino.
+`from_unit_id`/`to_unit_id` a origem e o destino. Os `relocation_request*` (#753) têm a mesma forma, com quem agiu em
+`actor_id` (nulo quando expirou ou fechou sozinho) e, em `relocation_requested`, o motivo em `reason`.
 `activity_links_viewed` (#742, ADR 0027): `actor_id` é quem leu os links das redes, `target_id` a pessoa e
 `activity_id` a atividade (só neste evento); sem o link nem motivo. Uma vez a cada 10 minutos por pessoa e atividade.
 Os dois eventos somam no mesmo limite de 60 pessoas distintas por hora, em `view_contact` e em
 `activity_response_links_for`, e a pessoa vê os dois em "quem acessou o meu contato" (`list_contact_views`, tipo
 `activity_links`) e em "Baixar meus dados" (ADR 0010).
-`item_count` só existe em evento de lote (`allowlist_imported`): a quantidade, nunca os itens.
+`item_count` só existe em evento de lote (`allowlist_imported`, `registration_released` e outros): a quantidade, nunca os itens.
 `reason` existe nas decisões de acesso (`manual`, fila do gestor; `import`, liberação
 automática na importação), em `house_accepted` (a forma de entrada: `self` ou
 `questionnaire`) e em `contact_viewed` (o tipo do contato: `whatsapp`, `social` ou `email`); nesses
@@ -1254,8 +1296,8 @@ lê só as linhas de `auth.uid()` (perfil, contato, vínculos de território e d
 encerrados, aceites do termo do questionário, o resultado do questionário (casa, **totem** e **notas por eixo**, cifrados e decifrados pelo servidor; formato 9 do arquivo), as medalhas recebidas e o nome e a data das que concedeu (#34; formato 14), os pedidos de
 análise (com as respostas, se abertos, idem), as concessões de acesso que recebeu, papéis (com a casa do coordenador de casa),
 eventos do `audit_log` cujo alvo é a pessoa (as trocas de casa, `house_changed`, da pessoa ou da coordenação; **sem** `locked_until`, que não existe mais), os `house_accepted` e `questionnaire_consented` que
-ela fez (#132), quem acessou o contato dela, os pedidos de contato que fez ou recebeu (#534) e os remanejamentos (`relocations`: origem, destino e data, sem quem autorizou; ADR 0028)) e devolve os valores ainda cifrados. O servidor
-decifra (ADR 0003) e acrescenta o e-mail de login, lido da sessão.
+ela fez (#132), quem acessou o contato dela, os pedidos de contato que fez ou recebeu (#534) e os remanejamentos (`relocations`: origem, destino e data, sem quem autorizou; ADR 0028), e os pedidos de remanejamento já encerrados (`relocation_requests`, formato 25; #753)) e devolve os valores ainda cifrados. O servidor
+decifra (ADR 0003) e acrescenta o e-mail de login, lido da sessão, e, de quem entrou com o Google, nome, nome completo, foto e e-mail do perfil que o Auth guarda (`conta.perfilDoGoogle`, formato 24; #378, ADR 0003).
 
 - **Fica de fora:** `whatsapp_hmac`, os HMACs de e-mail (lista e espera), ids de terceiros
   (`granted_by`, `actor_id`), colegas de unidade e o próprio id interno. Dos vínculos e papéis
@@ -1316,15 +1358,15 @@ A pessoa exclui a própria conta pelo link da área Conta (ou da tela de espera,
   transação: se a pessoa voltar com o mesmo e-mail, cai na espera, e nada dela fica guardado (nem
   marca de bloqueio, nem HMAC). O banco não tem a chave do HMAC; sem ela ninguém calcula o de outro
   e-mail, e nenhuma função devolve HMAC. `access_allowlist.added_by` é uuid solto.
-- **Contagem anônima de ações:** ainda não existe tabela de ações (missões, entregas, pontos);
-  nada a preservar hoje. A regra abaixo diz como as futuras tratam a exclusão.
+- **Contagem anônima de ações:** os lançamentos de `points_ledger` ficam, sem dono. Missões e
+  entregas do catálogo ainda não têm tabela; a regra abaixo diz como tratam a exclusão.
 - **Backups:** saem do ar com menos de 4 semanas (7 diários + 4 semanais, `docs/OPERACAO.md`),
   dentro dos 35 dias que o termo promete.
 
 #### Regra para tabelas novas (`on delete`)
 Toda tabela que cita uma pessoa precisa sobreviver à exclusão da conta sem guardar nada dela:
 
-| Caso | `on delete` | Exemplos (futuros) |
+| Caso | `on delete` | Exemplos (alguns futuros) |
 |---|---|---|
 | A linha é **dado da pessoa** | `cascade` | `profile_skills`, `profile_badges`, `portfolio_items`, `mission_run_members` |
 | A pessoa é **autora/ator** numa linha de outra pessoa ou de uma unidade | `set null` | `granted_by`, `ended_by`, `reviewed_by`, `awarded_by`, `created_by`, `member_evaluations.evaluator_id` |

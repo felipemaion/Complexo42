@@ -2,7 +2,7 @@ export {
   buildOwnDataExport,
   exportFilename,
   exportFormatVersion,
-  isSameOrigin,
+  googleProfileFrom, isSameOrigin,
   MY_DATA_PATH,
   MY_DATA_STATUS_PARAM,
   myDataStatuses,

@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { emailBlindIndexWith } from "@/server/crypto/field";
 import { importKeyring } from "@/server/crypto/keys";
 import { log } from "@/server/log";
-import { addAllowlistEmail, decideAccess, importAllowlist, listWaitlist, resolveAccessAfterSignIn, setMemberBlock } from "./access";
+import { addAllowlistEmail, decideAccess, importAllowlist, listWaitlist, isWaitingForRegistration, resolveAccessAfterSignIn, setMemberBlock } from "./access";
 import { AccessError, type AccessClient, type SessionUser } from "../types";
 
 const key = () => crypto.getRandomValues(new Uint8Array(32));
@@ -38,6 +38,19 @@ function fakeClient(
 }
 
 afterEach(() => vi.restoreAllMocks());
+
+describe("isWaitingForRegistration (#701)", () => {
+  it("pergunta ao banco só sobre quem está logado, sem mandar nada", async () => {
+    const { client, calls } = fakeClient(true);
+    expect(await isWaitingForRegistration(client)).toBe(true);
+    expect(calls).toEqual([{ fn: "waiting_for_registration", args: {} }]);
+    expect(await isWaitingForRegistration(fakeClient(false).client)).toBe(false);
+  });
+
+  it("falha do banco vira AccessError, sem o texto dele", async () => {
+    await expect(isWaitingForRegistration(fakeClient(null, { dbError: { code: "XX000", message: "x" } }).client)).rejects.toMatchObject({ code: "db_error" });
+  });
+});
 
 describe("resolveAccessAfterSignIn", () => {
   it("usa o e-mail da sessão e envia só o HMAC dele (domínio em:, normalizado)", async () => {

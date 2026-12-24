@@ -23,6 +23,7 @@ describe("activeTab", () => {
 
   it("medalhas e participação marcam o Início, que tem os atalhos para elas (revisão do #557)", () => {
     expect(activeTab("/medalhas")).toBe("home");
+    expect(activeTab("/pontos")).toBe("home");
     expect(activeTab("/participacao?salvo=1")).toBe("home");
   });
 

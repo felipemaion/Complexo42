@@ -193,6 +193,9 @@ sudo APP_CONTAINER=<container-do-app> DB_CONTAINER=<container-do-banco> \
   ativo. Para acrescentar outro: `--adicionar-outro` (acrescenta, nunca substitui).
 - O papel nasce com `granted_by` nulo e só **vale** depois de termo, perfil completo e casa aceita
   (`app.is_active_member`): a pessoa segue pelo termo, questionário e casa no próximo acesso.
+- **Antes de chamar as pessoas, abra o cadastro** (#701): com a primeira coordenação no lugar, o primeiro acesso segue o
+  período. Sem ciclo em andamento, sem início previsto em até 1 mês e sem a janela aberta à mão em
+  `/coordenacao/ciclos`, todo mundo que entra pela primeira vez vai para a espera, mesmo na lista de autorizados.
 - **Papel dado ou tirado à mão por SQL** (sem sessão): o gatilho de `role_assignments` só grava `role_granted` e
   `role_revoked` quando há sessão (#22). Quem concede ou revoga por SQL direto grava o evento à mão, como o bootstrap:
   `insert into public.audit_log (actor_id, event, target_id) values (null, 'role_granted', '<id da pessoa>')`
@@ -269,8 +272,8 @@ troca antes** e, antes de publicar, conte quem ficaria sem aceite:
 AES-256-GCM, ADR 0003 e ADR 0014 §5): o Postgres nunca recebe nem devolve esses valores em claro,
 então o log do Postgres e o `pg_stat_statements` não os expõem. Verificações:
 - `FIELD_ENCRYPTION_KEY` é a mesma do app que grava e lê (perdê-la perde totem, notas e respostas, como
-  o nome e o contato). A **rotação** de chaves (ADR 0003 §3) recifra também `totem_enc`,
-  `scores_enc` e `answers_enc`.
+  o nome e o contato). A [rotação da chave](RUNBOOK.md#girar-a-chave-de-cifra-50)
+  recifra também `totem_enc`, `scores_enc` e `answers_enc`.
 - O backup (#84) é cifrado e contém essas tabelas (já cifradas): vale a mesma retenção dos demais dados.
 - **Delegação:** quem concede, revoga e o que cada gestor vê: `questionnaire_data_grants` e os
   eventos `questionnaire_access_granted/revoked` no `audit_log` (leitura só da coordenação nacional).
@@ -298,7 +301,7 @@ docker compose -f docker-compose.supabase.yml --env-file <segredos> \
   --profile admin up -d studio meta
 # na sua máquina, com o túnel aberto pelo operador:
 #   http://localhost:3000
-docker compose -f docker-compose.supabase.yml --profile admin down
+docker compose -f docker-compose.supabase.yml --env-file <segredos> --profile admin rm -sf studio meta   # nunca `down`: derruba o banco e a API junto
 ```
 
 Desligue o Studio ao terminar: ele é o serviço mais pesado do conjunto.
@@ -534,9 +537,10 @@ O resto é configuração fora do repositório. Os passos 1 e 2 foram aplicados 
    `/verify` ou o `/authorize` e o `/callback`). 10 em 10 s deixa folga para
    quem divide IP (rede de faculdade, operadora com CGNAT) e barra a rajada
    que esgota a cota de e-mail (o Turnstile e o limite do GoTrue seguem atrás).
-3. **Bot Fight Mode.** *Security → Bots* → ligar. O vigia externo (a cada 15 min, #85)
-   faz `GET /api/healthz`: se começar a receber desafio, o alerta chega em até 15 min;
-   aí desligar e anotar aqui.
+3. **Bot Fight Mode.** *Security → Bots* → ligar. O vigia externo (#85)
+   faz `GET /api/healthz` e pode começar a receber desafio. O agendamento dele atrasa horas, então
+   conferir na hora: `gh workflow run vigia-externo.yml` e ver se a execução passa. Se falhar,
+   desligar e anotar aqui.
 4. **Cache do navegador.** *Caching → Cache Rules*, para os dois hostnames:
    *Browser Cache TTL* = **Respect origin**. Sem isso, a zona sobrepõe 4 h ao
    `Cache-Control` do app e um deploy parece não ter mudado nada.
@@ -638,7 +642,7 @@ processo com o **nome** da variável no log, nunca o valor.
 | `FIELD_ENCRYPTION_KEY` | **obrigatória em produção**; cifra de campo (ADR 0003). Sem ela **ninguém entra**: o app recusa subir. Exigência reposta em 2026-11-28, depois de o compose do servidor repassar a chave |
 | `BLIND_INDEX_KEY` | **obrigatória em produção**; índice cego do e-mail. Sem ela **ninguém entra**: o app recusa subir. Exigência reposta junto com a anterior |
 | `QUESTIONNAIRE_PATH` | **obrigatória em produção** (#313); caminho, dentro do container, do JSON real do questionário (ex.: `/app/questionario/questionnaire.json`, da pasta `./questionario` montada só leitura). Sem ela o app **recusa subir**: antes servia em silêncio o exemplo fictício, com a chave de exemplo |
-| `FIELD_ENCRYPTION_KEY_VERSION`, `FIELD_ENCRYPTION_PREVIOUS_KEYS` | rotação de chave (ADR 0003 §3); vazio é o normal |
+| `FIELD_ENCRYPTION_KEY_VERSION`, `FIELD_ENCRYPTION_PREVIOUS_KEYS` | [rotação da chave](RUNBOOK.md#girar-a-chave-de-cifra-50), escritas pelo `chave-campo.sh`; sem rotação aberta, a segunda fica vazia |
 | `QUESTIONNAIRE_SIGNING_KEY` | **obrigatória em produção** (#290); assina o resultado do questionário (ADR 0014). Sem ela o resultado não grava, e o app **recusa subir**. No staging desde 2026-11-28 (`secrets/env` e `app.server_secrets`, as duas pontas); o `gen-secrets.sh` a gera para todo ambiente novo |
 
 > **As duas primeiras ficaram 9 dias no `secrets/env` sem chegar ao container.**
@@ -1170,15 +1174,20 @@ Postgres descartável e apaga o que baixou no fim.
 
 Dois olhos, porque o servidor não consegue avisar que caiu:
 
-- **De fora**, o workflow `.github/workflows/vigia-externo.yml` (#367) roda **a cada 15 min** e confere o
+- **De fora**, o workflow `.github/workflows/vigia-externo.yml` (#367) confere o
   `/api/healthz` e o certificado de cada ambiente, sem conta nem serviço externo. Pega também o vigia do servidor ter
   parado. Se algo estiver errado, o job falha. Como o e-mail de workflow agendado só vai a quem mexeu por último no `cron`,
-  o alerta é uma **issue** (`scripts/vigia-alerta.sh`, #85): na **2ª falha seguida** (~30 min) abre a issue com a label
+  o alerta é uma **issue** (`scripts/vigia-alerta.sh`, #85): na **2ª falha seguida** abre a issue com a label
   `alerta-vigia`, ou reabre a última, atribuída a quem o `.github/CODEOWNERS` põe na linha `*`, e o GitHub notifica.
   Enquanto a queda dura, fica quieta; quando o vigia volta a passar, comenta e fecha sozinha. O corpo leva só
   "ambiente N" e o código HTTP, nunca o host (o repositório é público). A contagem lê a última execução concluída
   da `main` (uma por vez, sem cancelar a em andamento): **uma execução cancelada ou pulada zera a contagem**, então
-  a falha seguinte volta a ser a 1ª. Sem conseguir ler a execução anterior, alerta já. O horário é de melhor esforço (sob carga o Actions atrasa ou pula execuções).
+  a falha seguinte volta a ser a 1ª. Sem conseguir ler a execução anterior, alerta já.
+  **É de melhor esforço, com atraso de horas.** O `cron` pede uma execução a cada 15 min, mas o GitHub pula a maioria:
+  de 16 a 23/12/2026 foram 32, de cerca de 680 esperadas, com intervalo mediano de 5 h e máximo de 11,4 h. Como o alerta
+  precisa de duas falhas, a queda do servidor inteiro pode levar de 5 a 10 h para virar issue, ou mais. Não conte com
+  ele para saber logo de uma queda: para conferir na hora, `gh workflow run vigia-externo.yml`. A consulta regular de
+  fora, por um serviço externo, está em aberto na #85.
 - **De dentro**, o `deploy/vigia.sh` roda a cada 5 min e mede: disco ≥ 80% (`/`, onde também ficam os
   `data/logs`, e a raiz de dados do Docker), memória de cada container ≥ 90% do `mem_limit`, container `unhealthy` ou
   reiniciando, backup mais novo com mais de 26 h e certificado a menos de 15 dias. Não conseguir medir
@@ -1456,6 +1465,7 @@ deploy de reescrever o que ele mesmo executa.
 | `/opt/complexo42/criar-conta.sh` | `deploy/criar-conta.sh` | **cópia à mão, como root** (#332) |
 | `/opt/complexo42/vigia.sh` | `deploy/vigia.sh` | **cópia à mão, como root** (#85) |
 | `/opt/complexo42/senhas-papeis.sh` | `deploy/senhas-papeis.sh` | **cópia à mão, como root** (#95) |
+| `/opt/complexo42/chave-campo.sh`, `recifrar-banco.sh` e `recifrar.mjs` | `deploy/` (mesmos nomes) | **cópia à mão, como root**, os três juntos (só na rotação da chave de cifra, #50) |
 | `/opt/complexo42/backup.sh`, `enviar-backup.sh` e `restore-test.sh` | `deploy/` (mesmos nomes) | **só na produção**: **a instalar** (a produção ainda não existe no servidor); cópia à mão, como root (#84) |
 
 E estes **só existem no servidor** — não têm origem no repositório, então para
@@ -1478,7 +1488,7 @@ de dentro do bloco, sem as cercas ```.
 
 ```sh
 AMBIENTE=${AMBIENTE:-producao}
-ESPERADOS="deploy.sh migra.sh bootstrap-coordenacao.sh email-hmac.mjs questionario-banco.sh criar-conta.sh vigia.sh senhas-papeis.sh"
+ESPERADOS="deploy.sh migra.sh bootstrap-coordenacao.sh email-hmac.mjs questionario-banco.sh criar-conta.sh vigia.sh senhas-papeis.sh chave-campo.sh recifrar-banco.sh recifrar.mjs"
 if [ "$AMBIENTE" != staging ]; then ESPERADOS="$ESPERADOS backup.sh enviar-backup.sh restore-test.sh"; fi
 sha=$(curl -fsSL -H 'Accept: application/vnd.github.sha' https://api.github.com/repos/felipemaion/Complexo42/commits/main) || sha=
 echo "ambiente: $AMBIENTE  main: ${sha:0:7}"
@@ -1505,14 +1515,15 @@ usa o SHA do commit, e não `main`, porque o raw do GitHub guarda a URL do ramo 
 cache por alguns minutos.
 
 Só `ok` é aprovação. `AUSENTE` é legítimo apenas para `bootstrap-coordenacao.sh`
-e `email-hmac.mjs`, num servidor que nunca precisou do bootstrap. `SEM MAIN` e
+e `email-hmac.mjs`, num servidor que nunca precisou do bootstrap, e para `chave-campo.sh`, `recifrar-banco.sh` e
+`recifrar.mjs`, onde a chave de cifra nunca girou. `SEM MAIN` e
 `SEM MD5` querem dizer que nada foi comparado.
 
 > O compose do app (`COMPOSE_APP`) fica fora deste `md5`, porque pode ter ajuste
 > do ambiente: quem o confere é o próprio deploy (terceiro preflight, #286).
 
-O modo é `0755` para todos, menos o `email-hmac.mjs`, que é `0644` (lido pelo
-`node -e` dentro do container do app, nunca executado no host).
+O modo é `0755` para todos, menos o `email-hmac.mjs` e o `recifrar.mjs`, que são `0644` (lidos pelo
+`node -e` dentro do container do app, nunca executados no host).
 
 **Isto já custou caro.** O PR que fez o `migra.sh` avisar o PostgREST para
 reler o esquema foi mesclado, o deploy rodou, o CI ficou verde — e o aviso não

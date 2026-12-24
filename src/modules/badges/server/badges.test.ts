@@ -56,8 +56,8 @@ const units = [
   { id: OTHER, name: "Rio", path: "br.rj" },
 ];
 const badgeRows = [
-  { id: BADGE, scope_unit_id: STATE, name: "Mutirão", description: "Ajudou", rule_type: "manual" },
-  { id: FOREIGN, scope_unit_id: OTHER, name: "De fora", description: "", rule_type: "manual" },
+  { id: BADGE, scope_unit_id: STATE, name: "Mutirão", description: "Ajudou", rule_type: "manual", rule_params: null },
+  { id: FOREIGN, scope_unit_id: OTHER, name: "De fora", description: "", rule_type: "manual", rule_params: null },
 ];
 const managerOfState = { role_assignments: { data: [{ role: "manager", unit: { id: STATE, path: "br.sp", type: { key: "state" } } }] }, units: { data: units }, badges: { data: badgeRows } };
 
@@ -97,6 +97,15 @@ describe("createBadge, grantBadge e revokeBadge", () => {
       { fn: "grant_badge", args: { p_badge: BADGE, p_profile: P1, p_reason: "Organizou" } },
       { fn: "revoke_badge", args: { p_award: AWARD, p_reason: "Engano" } },
     ]);
+  });
+
+  it("com limite de pontos (#36), a criação leva o número; limite torto nem chega ao banco", async () => {
+    const f = fake();
+    await createBadge(f.client, { ...badge, threshold: "100" }, upload, deps());
+    expect(f.rpcCalls.at(-1)?.args).toMatchObject({ p_threshold: 100 });
+    const g = fake();
+    expect(await createBadge(g.client, { ...badge, threshold: "0" }, upload, deps())).toEqual({ ok: false, error: "invalid" });
+    expect(g.rpcCalls).toEqual([]);
   });
 
   it("entrada inválida (sem justificativa, id torto, nome curto) nem chega ao banco", async () => {
@@ -142,7 +151,7 @@ describe("imagem da medalha (#503)", () => {
 
   it("leitura: medalha invisível é nulo; sem imagem ou ilegível é o desenho padrão", async () => {
     const row = { image_enc: `cifrado:${BADGE}:${webp.toString("base64")}` };
-    const seen = { badges: { data: { rule_type: "manual" } } };
+    const seen = { badges: { data: { rule_type: "manual", rule_params: null } } };
     expect(await loadBadgeImage(fake({ badges: { data: { rule_type: "team_mission_completed" } } }).client, BADGE, deps())).toBe("mission");
     expect(await loadBadgeImage(fake({ badges: { data: null } }).client, BADGE, deps())).toBeNull();
     expect(await loadBadgeImage(fake(seen).client, "x", deps())).toBeNull();
@@ -158,7 +167,7 @@ describe("readManagedBadges", () => {
     const f = fake(managerOfState);
     expect(await readManagedBadges(f.client, ME)).toEqual({
       units: [{ id: STATE, name: "São Paulo" }],
-      badges: [{ id: BADGE, name: "Mutirão", description: "Ajudou", unitName: "São Paulo", automatic: false }],
+      badges: [{ id: BADGE, name: "Mutirão", description: "Ajudou", unitName: "São Paulo", rule: "manual", threshold: null }],
     });
     expect(f.reads[0]?.filters).toContainEqual(["in", "role", ["monitor", "manager", "house_coordinator"]]);
     expect(f.reads[0]?.filters).toContainEqual(["eq", "profile_id", ME]);
@@ -173,7 +182,7 @@ describe("readManagedBadges", () => {
 
   it("lê unidades e catálogo por páginas: com mais de 1000 equipes e medalhas, nada some (#685)", async () => {
     const teams = Array.from({ length: 2500 }, (_, n) => ({ id: `t${n}`, name: `Equipe ${n}`, path: `br.sp.t${n}` }));
-    const teamBadges = teams.map((team, n) => ({ id: `b${n}`, scope_unit_id: team.id, name: `M${n}`, description: "", rule_type: "manual" }));
+    const teamBadges = teams.map((team, n) => ({ id: `b${n}`, scope_unit_id: team.id, name: `M${n}`, description: "", rule_type: "manual", rule_params: null }));
     const f = fake({ ...managerOfState, units: { data: [...units, ...teams] }, badges: { data: [...badgeRows, ...teamBadges] } });
     const { units: found, badges } = await readManagedBadges(f.client, ME);
     expect(found).toHaveLength(2501);
@@ -231,7 +240,7 @@ describe("readGrantableBadges", () => {
 
   it("a automática aparece na coordenação, mas não entre as que se concedem na mão (#434)", async () => {
     const tables = { ...managerOfState, badges: { data: [{ ...badgeRows[0], rule_type: "team_mission_completed" }] }, profile_badges: { data: [] } };
-    expect((await readManagedBadges(fake(tables).client, ME)).badges).toMatchObject([{ id: BADGE, automatic: true }]);
+    expect((await readManagedBadges(fake(tables).client, ME)).badges).toMatchObject([{ id: BADGE, rule: "team_mission_completed", threshold: null }]);
     expect(await readGrantableBadges(fake(tables).client, ME, P1)).toEqual([]);
   });
 

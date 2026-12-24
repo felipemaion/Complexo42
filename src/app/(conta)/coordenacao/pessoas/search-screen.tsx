@@ -34,6 +34,8 @@ type Props = {
   historyLabel: string;
   /** "Remanejar" (#743): o link aparece só em quem `relocatable_people` devolve. */
   relocateLabel: string;
+  /** "Pedir remanejamento" (#753): só em quem `relocation_requestable_people` devolve. */
+  requestLabel: string;
   /** As coortes da instância, já com o nome (#519). */
   cohorts: { year: number; label: string }[];
 };
@@ -44,6 +46,7 @@ export function PeopleSearch({
   teamsText,
   historyLabel,
   relocateLabel,
+  requestLabel,
   cohorts,
 }: Readonly<Props>) {
   const [posted, action] = useActionState(searchPeopleAction, null);
@@ -58,10 +61,12 @@ export function PeopleSearch({
     result,
     managed,
     relocatable,
+    requestable,
     access,
     escopo,
   } = data;
   const canRelocate = new Set(relocatable);
+  const canRequest = new Set(requestable);
   const skillById = new Map(catalog.map((skill) => [skill.id, skill]));
   // A contagem fica sempre montada, para o leitor de tela anunciar a resposta; se o botão usado sumiu (a última
   // página), o foco vai para ela em vez de se perder no começo do documento.
@@ -378,6 +383,17 @@ export function PeopleSearch({
                       data-testid="relocate-link"
                     >
                       {relocateLabel}
+                    </Link>
+                  )}
+                  {canRequest.has(person.id) && (
+                    <Link
+                      href={`/coordenacao/pessoas/${person.id}/pedir-remanejamento`}
+                      prefetch={false}
+                      className={`${textLinkClass()} self-start text-base`}
+                      aria-label={`${requestLabel}: ${person.name ?? text.unreadableName}`}
+                      data-testid="relocation-request-link"
+                    >
+                      {requestLabel}
                     </Link>
                   )}
                   <SkillChips

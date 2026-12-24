@@ -11,6 +11,7 @@ import { requireUserClient } from "@/server/auth/session";
 import { buttonClass, cardClass, noticeClass, PageShell, SubmitButton, textLinkClass } from "@/modules/ui";
 import { activityAction } from "../../../tarefas/activity-actions";
 import { ActivityButton, ActivityOutcome, networkLabel, OriginBadge } from "../../../tarefas/activity-parts";
+import { PointsField, Worth } from "../../../pontos/parts";
 import { dateBr, Field, inputClass } from "../../../tarefas/forms";
 import { ViewLinksLink } from "./view-links";
 
@@ -98,6 +99,7 @@ export default async function ActivityPage({ params, searchParams }: Props) {
       <p className="text-lg text-ink-muted">
         {activity.unitName} · {text.statuses[activity.status]} · {instance.teamWork.dueOn.replace("{date}", dateBr(activity.dueOn))}
       </p>
+      <Worth points={activity.points} />
       {activity.description && <p className="text-lg break-words whitespace-pre-line">{activity.description}</p>}
       <ActivityOutcome ok={query.ok} error={query.erro} />
       <section aria-labelledby="queue" className="flex flex-col gap-3">
@@ -184,6 +186,20 @@ export default async function ActivityPage({ params, searchParams }: Props) {
               </SubmitButton>
             </form>
           )}
+          {open &&
+            (activity.pointsEditable ? (
+              <form action={activityAction} className="flex flex-col gap-3">
+                <input type="hidden" name="acao" value="points" />
+                <input type="hidden" name="atividade" value={activity.id} />
+                <input type="hidden" name="volta" value={activity.id} />
+                <PointsField id="points-hint" value={activity.points} />
+                <SubmitButton className={buttonClass("secondary", "md")} pendingLabel={text.saving}>
+                  {instance.points.field.change}
+                </SubmitButton>
+              </form>
+            ) : (
+              <p className="text-base text-ink-muted">{instance.points.field.fixed}</p>
+            ))}
           {open && (
             <details>
               <summary className="min-h-target cursor-pointer py-2 text-base font-semibold">{text.close}</summary>

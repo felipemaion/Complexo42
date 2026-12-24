@@ -6,6 +6,7 @@ import { activityRefusalReasons, activitySteps, isNationalPending, profileLinksF
 import { loadOwnProfile, type ProfileDbClient } from "@/modules/profiles";
 import { buttonClass, cardClass, noticeClass, SubmitButton, type ButtonVariant } from "@/modules/ui";
 import { activityAction, activityLinksAction } from "./activity-actions";
+import { Worth } from "../pontos/parts";
 import { dateBr, Field, inputClass, OverdueMark } from "./forms";
 import { UseProfileLinks } from "./use-profile-links";
 
@@ -153,6 +154,7 @@ export function ActivityCard({ activity, links }: Readonly<{ activity: Activity;
         {text.responses[activity.response ?? "todo"]} · {work.dueOn.replace("{date}", dateBr(activity.dueOn))}
         {activity.individual ? ` · ${text.onlyYou}` : ""}
       </p>
+      <Worth points={activity.points} badge={activity.badgeName} />
       {activity.description && <p className="text-lg break-words whitespace-pre-line">{activity.description}</p>}
       {activity.status === "closed" && <p className={noticeClass("info")}>{text.closedHint}</p>}
       {asksLinks && steps.includes("start") && (

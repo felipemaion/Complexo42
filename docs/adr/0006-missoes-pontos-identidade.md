@@ -188,16 +188,17 @@ agora, com a **resposta aprovada de atividade ou curso** (ADR 0021 e 0026) como 
 O lançamento sai na mesma transação da aprovação, uma vez por resposta. Quem publica não ganha os
 próprios pontos, mesmo aprovado por outra pessoa, como na medalha (ADR 0021 §9). O que foi aprovado antes não gera pontos.
 
-**Quanto vale (provisório).** Quem publica escolhe **0, 5, 10, 20 ou 30**; o padrão é **10 no curso e 0 na atividade**
-(o do curso fica em 0 até a tela que mostra e escolhe o valor existir). O
-valor fica fixo depois da primeira resposta.
+**Quanto vale (provisório).** Quem publica escolhe **0, 5, 10, 20 ou 30**; o padrão é **10 no curso e 0 na atividade**.
+O valor fica fixo depois da primeira resposta; até lá, a troca grava `activity_points_changed` em `activity_events`, com o
+valor de antes e o de depois. O valor aparece no cartão de quem recebe.
 
 **Medalha do curso optativo (provisório).** O líder escolhe uma medalha no curso. Se não escolher, sai uma medalha
 nacional automática, **"Curso em outra casa"**, uma vez por pessoa.
 
 > Os valores, os padrões e a medalha "Curso em outra casa" são **provisórios até o Felipe e o Cortez confirmarem**. No
-> banco, os números moram só em `app.activity_point_options()` e `app.default_activity_points()`. Mudar vale dali em
-> diante: a atividade publicada e o lançamento guardam o próprio valor.
+> banco, os números moram só em `app.activity_point_options()` e `app.default_activity_points()`, e os textos da medalha, em
+> `app.elective_badge_text()`; na tela, em `points` de `config/instance.ts` (um teste compara). Mudar vale dali em diante: a
+> atividade publicada e o lançamento guardam o próprio valor.
 
 **Para quem vai o crédito.** Os pontos são da pessoa e ficam creditados à **casa da atividade ou do curso**, não à da
 pessoa. O lançamento grava na aprovação se o curso era optativo (`elective`), então trocar de casa depois não muda nada, e
@@ -205,13 +206,19 @@ o optativo não entra no desempenho da casa de origem (ADR 0026 §10).
 
 **Quem vê.** A própria pessoa e o monitor ou gestor nomeado acima dela veem o extrato inteiro. O **líder de casa** vê só os
 lançamentos creditados à casa dele, no território dele, de pessoa de qualquer casa; não vê o resto. Colega e porta-voz, não. Sem ranking individual (§6) e sem
-total em destaque no perfil (ADR 0007 §3).
+total em destaque no perfil (ADR 0007 §3). As telas são "Meus pontos" (`/pontos`) e, a partir do perfil, `/pessoas/<id>/pontos`,
+que responde 404 a quem não alcança nenhum lançamento.
 
 **Correção.** O gestor da unidade do lançamento, ou acima dela, tira parte ou tudo com um lançamento negativo e um motivo de
 lista (`error`, `fraud`, `duplicate`); nunca nos próprios pontos. O líder de casa não corrige. Fica no `audit_log`
 (`points_adjusted`).
 
 **Medalha por limite de pontos (§8).** Quem já cria medalhas define o limite, que conta o total da pessoa em todas as casas.
-Uma correção posterior não tira a medalha: revogar é manual.
+Uma correção posterior não tira a medalha: revogar é manual. Quem criou a medalha não a recebe, e quem já tinha passado do
+limite quando ela nasceu a recebe no próximo lançamento.
+
+**Quem vê a medalha e o limite (provisório, até o Felipe e o Cortez confirmarem).** A medalha por pontos aparece no perfil
+como as demais, e a pessoa pode escondê-la. O limite pode ser lido por qualquer membro. Assim, quem vê a medalha sabe que a
+pessoa chegou àquele total em algum momento; o total atual e o extrato continuam restritos a "Quem vê", acima.
 
 **Exclusão da conta.** Os lançamentos ficam, sem dono.

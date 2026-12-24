@@ -3,7 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { instance } from "@config/instance";
 import { COORDINATION_PATH } from "@/modules/access";
-import { BADGE_IMAGE_UPLOAD_PATH, BadgeImage, BadgeImageFields, badgeLimits, readManagedBadges } from "@/modules/badges";
+import { BADGE_IMAGE_UPLOAD_PATH, BadgeImage, BadgeImageFields, badgeLimits, badgeThresholdMax, readManagedBadges } from "@/modules/badges";
 import { sessionHouseClient } from "@/modules/houses";
 import { lookupOwn } from "@/lib/lookup-own";
 import { requireUserClient } from "@/server/auth/session";
@@ -80,6 +80,15 @@ export default async function BadgesPage({ searchParams }: Readonly<{ searchPara
               {text.create.descriptionLabel}
             </label>
             <textarea id="badge-description" name="descricao" rows={3} maxLength={badgeLimits.description.max} aria-describedby="badge-public" className={fieldClass()} />
+          </div>
+          <div className="flex flex-col gap-2">
+            <label htmlFor="badge-threshold" className="text-lg font-bold">
+              {text.create.thresholdLabel}
+            </label>
+            <input id="badge-threshold" name="limite" type="number" inputMode="numeric" min={1} max={badgeThresholdMax} step={1} aria-describedby="badge-threshold-hint" className={fieldClass()} />
+            <p id="badge-threshold-hint" className="text-base text-ink-muted">
+              {text.create.thresholdHint}
+            </p>
           </div>
           <BadgeImageFields text={text.image} />
           <button type="submit" className={buttonClass("primary", "lg")}>

@@ -8,6 +8,8 @@ import { z } from "zod";
 export const roleKeys = ["member", "monitor", "manager", "spokesperson", "tech_admin"] as const;
 
 const text = z.string().trim().min(1);
+const withPoints = text.refine((v) => v.includes("{points}"), "precisa de {points}");
+const withBadge = text.refine((v) => v.includes("{badge}"), "precisa de {badge}");
 const plural = z.strictObject({ one: text, many: text });
 const hexColor = z.string().regex(/^#[0-9a-fA-F]{6}$/, "cor no formato #RRGGBB");
 const httpsUrl = z.url({ protocol: /^https$/ });
@@ -72,6 +74,8 @@ export const instanceConfigSchema = z.strictObject({
   waitlist: z.strictObject({
     title: text,
     message: text,
+    /** Na lista de autorizados, com o cadastro fechado (#701). */
+    registrationClosed: z.strictObject({ title: text, message: text }),
     /** Botão "Sair" da espera (#195): encerra a sessão para trocar de conta. */
     signOutButton: text,
   }),
@@ -449,6 +453,17 @@ export const instanceConfigSchema = z.strictObject({
     roles: z.strictObject({ monitor: text, manager: text, spokesperson: text, tech_admin: text, house_coordinator: text }),
     homeCard: text, homeCardHint: text,
   }),
+  /** Pedido de remanejamento (#753). `{role}`, `{from}`, `{to}`, `{reason}`, `{name}`, `{date}` e `{until}` são trocados na tela. */
+  relocationRequest: z.strictObject({
+    linkLabel: text, title: text, intro: text, reasonLabel: text,
+    reasons: z.strictObject({ house_balance: text, team_size: text, proximity: text, person_asked: text, other: text }),
+    noteLabel: text, noteHint: text, submit: text, hasPending: text, blocked: text, listLink: text, listTitle: text, toDecideTitle: text, toDecideEmpty: text, mineTitle: text, mineHint: text,
+    route: text, reasonLine: text, requestedBy: text, requestedOn: text, review: text, refuse: text, cancel: text, saving: text, unnamed: text, movedPerson: text,
+    approveButton: text, backToList: text, loadFailed: text,
+    statuses: z.strictObject({ pending: text, approved: text, refused: text, cancelled: text, expired: text, closed: text }),
+    done: z.strictObject({ requested: text, cancelled: text, approved: text, refused: text }),
+    errors: z.strictObject({ forbidden: text, invalid: text, role: text, failed: text, exists: text, closed: text }),
+  }),
   /** Pedido de contato entre colegas (#534). `{kinds}` e `{name}` são trocados na tela. */
   contactRequest: z.strictObject({
     title: text,
@@ -524,7 +539,7 @@ export const instanceConfigSchema = z.strictObject({
   }),
   /** Novidades da página inicial (#307): o cartão da janela de troca de casa e o rótulo do link das publicadas. */
   teamSwap: z.strictObject({ menuLink: text, title: text, intro: text, currentTeam: text, noTeam: text, windowOpenUntil: text, windowOpen: text, windowClosed: text, formLegend: text, anyTeam: text, noOptions: text, formHint: text, submit: text, sending: text, pendingTitle: text, pendingLine: text, anyTeamShort: text, nextSteps: text, cancelButton: text, canceling: text, loading: text, loadFailed: text, homeOpen: text, homePending: text, last: z.strictObject({ approved: text, moved: text, refused: text, cancelled: text, expired: text, closed: text }), done: z.strictObject({ sent: text, cancelled: text }), errors: z.strictObject({ window_closed: text, unavailable: text, exists: text, closed: text, invalid: text, failed: text }), coordination: z.strictObject({ title: text, intro: text, empty: text, loadFailed: text, unnamed: text, line: text, anyTeam: text, approve: text, approveTo: text, refuse: text, moveLabel: text, moveChoose: text, move: text, saving: text, done: z.strictObject({ approved: text, moved: text, refused: text }), errors: z.strictObject({ window_closed: text, unavailable: text, exists: text, closed: text, invalid: text, failed: text }) }) }),
-  cycles: z.strictObject({ menuLink: text, title: text, intro: text, cycleName: text, runningTitle: text, runningNone: text, startedOn: text, plannedTitle: text, plannedNone: text, lastClosedTitle: text, closedOn: text, datesLegend: text, startLabel: text, endLabel: text, noDates: text, datesBoth: text, datesStart: text, datesEnd: text, saveDates: text, createButton: text, startButton: text, startBlocked: text, closeButton: text, reopenButton: text, reopenHint: text, reopenBlocked: text, saving: text, loading: text, summaryTitle: text, summaryRunning: text, summaryNoRunning: text, summaryPlanned: text, summaryNoPlanned: text, summaryLastClosed: text, summaryManual: text, startExplain: text, closeExplain: text, closeConfirm: text, reopenConfirm: text, cancel: text, untilDate: text, opensOn: text, forcedNote: text, noDatesNote: text, windowsTitle: text, windowsIntro: text, registration: z.strictObject({ title: text, rule: text, datesRange: text, stateOpen: text, stateClosed: text, modes: z.strictObject({ auto: text, open: text, closed: text }) }), swap: z.strictObject({ title: text, rule: text, datesRange: text, stateOpen: text, stateClosed: text, modes: z.strictObject({ auto: text, open: text, closed: text }) }), modeLegend: text, saveMode: text, done: z.strictObject({ created: text, started: text, closed: text, reopened: text, dates: text, window: text }), errors: z.strictObject({ invalid: text, forbidden: text, planned_exists: text, running_exists: text, wrong_state: text, failed: text }) }),
+  cycles: z.strictObject({ menuLink: text, title: text, intro: text, cycleName: text, runningTitle: text, runningNone: text, startedOn: text, plannedTitle: text, plannedNone: text, lastClosedTitle: text, closedOn: text, datesLegend: text, startLabel: text, endLabel: text, noDates: text, datesBoth: text, datesStart: text, datesEnd: text, saveDates: text, createButton: text, startButton: text, startBlocked: text, closeButton: text, reopenButton: text, reopenHint: text, reopenBlocked: text, saving: text, loading: text, summaryTitle: text, summaryRunning: text, summaryNoRunning: text, summaryPlanned: text, summaryNoPlanned: text, summaryLastClosed: text, summaryManual: text, startExplain: text, closeExplain: text, closeConfirm: text, reopenConfirm: text, cancel: text, untilDate: text, opensOn: text, forcedNote: text, windowsTitle: text, windowsIntro: text, registration: z.strictObject({ title: text, rule: text, noDatesNote: text, runningNote: text, runningRange: text, lateNote: text, waitingOne: text, waitingMany: text, datesRange: text, stateOpen: text, stateClosed: text, modes: z.strictObject({ auto: text, open: text, closed: text }) }), swap: z.strictObject({ title: text, rule: text, noDatesNote: text, datesRange: text, stateOpen: text, stateClosed: text, modes: z.strictObject({ auto: text, open: text, closed: text }) }), modeLegend: text, saveMode: text, done: z.strictObject({ created: text, started: text, closed: text, reopened: text, dates: text, window: text }), errors: z.strictObject({ invalid: text, forbidden: text, planned_exists: text, running_exists: text, wrong_state: text, failed: text }) }),
   /** Mensagens diretas (ADR 0023). */
   messages: z.strictObject({
     enabled: z.boolean(),
@@ -995,8 +1010,39 @@ export const instanceConfigSchema = z.strictObject({
     saving: text,
     unnamed: text,
     errors: z.strictObject({ invalid: text, forbidden: text, failed: text, load: text, links: text }),
-    done: z.strictObject({ publish: text, start: text, deliver: text, refuse: text, approve: text, return: text, due: text, close: text, cancel: text, links_saved: text }),
+    done: z.strictObject({ publish: text, start: text, deliver: text, refuse: text, approve: text, return: text, due: text, points: text, close: text, cancel: text, links_saved: text }),
   }),
+  // Pontos (#32, ADR 0006): valores e padrões espelham o banco (teste compara).
+  points: z
+    .strictObject({
+      options: z.array(z.int().min(0).max(1000)).min(1).refine((list) => new Set(list).size === list.length, "sem repetir"),
+      courseDefault: z.int(),
+      activityDefault: z.int(),
+      unit: z.strictObject({ one: withPoints, many: withPoints }),
+      worth: z.strictObject({ points: withPoints, badge: withBadge, both: withPoints.refine((v) => v.includes("{badge}"), "precisa de {badge}") }),
+      field: z.strictObject({ label: text, none: text, hint: text, fixed: text, change: text }),
+      homeLink: text,
+      title: text,
+      intro: text,
+      empty: text,
+      backHome: text,
+      personTitle: text,
+      personLink: text,
+      personEmpty: text,
+      partialHint: text,
+      backProfile: text,
+      reasons: z.strictObject({ error: text, fraud: text, duplicate: text }),
+      statement: z.strictObject({
+        housesTitle: text, housesHint: text, noHouse: text, electivePart: withPoints, entriesTitle: text, activity: text, course: text, elective: text,
+        adjustment: text.refine((v) => v.includes("{reason}"), "precisa de {reason}"), goneTitle: text, remaining: withPoints, older: text, newest: text, failed: text,
+      }),
+      adjust: z.strictObject({
+        open: text, pointsLabel: text.refine((v) => v.includes("{max}"), "precisa de {max}"), reasonLabel: text, hint: text, submit: text, done: text,
+        errors: z.strictObject({ invalid: text, forbidden: text, failed: text }),
+      }),
+    })
+    .refine((v) => v.options.includes(v.courseDefault), { path: ["courseDefault"], error: "o padrão precisa estar na lista" })
+    .refine((v) => v.options.includes(v.activityDefault), { path: ["activityDefault"], error: "o padrão precisa estar na lista" }),
   // Cursos da casa (#740, ADR 0026): a abertura que o líder pode escolher e os hosts aceitos por tipo. Espelham
   // `app.course_audiences()` e `app.course_link_hosts()` (teste compara); ampliar a abertura pede revisão de privacidade.
   courses: z.strictObject({
@@ -1020,6 +1066,10 @@ export const instanceConfigSchema = z.strictObject({
     editorLinkHint: text,
     shortcut: text.refine((v) => v.includes("{count}"), "precisa de {count}"),
     shortcutNone: text,
+    newsTitle: text,
+    newsHint: text,
+    newsVideo: text.refine((v) => v.includes("{date}"), "precisa de {date}"),
+    newsMore: text.refine((v) => v.includes("{count}"), "precisa de {count}"),
     newTab: text,
     responses: z.strictObject({ todo: text, doing: text, delivered: text, approved: text, refused: text }),
     statuses: z.strictObject({ open: text, closed: text, cancelled: text }),
@@ -1201,7 +1251,7 @@ export const instanceConfigSchema = z.strictObject({
     empty: text,
     openLink: text,
     ofUnit: text,
-    create: z.strictObject({ title: text, unitLabel: text, nameLabel: text, descriptionLabel: text, button: text }),
+    create: z.strictObject({ title: text, unitLabel: text, nameLabel: text, descriptionLabel: text, thresholdLabel: text, thresholdHint: text, button: text }),
     image: z.strictObject({
       chooseLabel: text,
       warning: text,
@@ -1221,7 +1271,7 @@ export const instanceConfigSchema = z.strictObject({
     detail: z.strictObject({
       grantHint: text,
       findPeople: text,
-      automaticHint: text,
+      automaticHints: z.strictObject({ team_mission_completed: text, points_threshold: withPoints, elective_course: text, other: text }),
       awardsTitle: text,
       awardsEmpty: text,
       awarded: text,
@@ -1319,7 +1369,7 @@ export const instanceConfigSchema = z.strictObject({
       title: text,
       none: text,
       error: text,
-      queues: z.strictObject({ waitlist: plural, reports: plural, deliveries: plural, academy: plural, swaps: plural, skills: plural }),
+      queues: z.strictObject({ waitlist: plural, reports: plural, deliveries: plural, academy: plural, swaps: plural, relocations: plural, skills: plural }),
     }),
     missions: z.strictObject({ menuLink: text, title: text, intro: text, all: text, onlyToApprove: text, empty: text, emptyFiltered: text, due: text, tasks: text, toApprove: text, showing: text, fromTasks: text }),
     title: text,

@@ -29,7 +29,8 @@ casa e o "some depois de lido". A validade também era opcional, então novidade
      ordem:
      1. a atividade da Nacional por entregar;
      2. a troca de equipe (pedido aguardando ou janela aberta);
-     3. a janela de troca de casa aberta.
+     3. a janela de troca de casa aberta;
+     4. os cursos abertos de outras casas que a pessoa ainda pode fazer (#746, ADR 0026 §11).
    - **Publicados** (`news`): os não lidos e no ar, os mais novos primeiro, até 5, cada um com "Marcar como lida".
 
    O cartão da Nacional e a nota da troca de equipe saem dos lugares de hoje e entram na área.

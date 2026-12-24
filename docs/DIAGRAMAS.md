@@ -582,6 +582,21 @@ erDiagram
         uuid set_by FK
         timestamptz set_at
     }
+    relocation_requests {
+        uuid id PK "pedido de remanejamento (ADR 0028 §7)"
+        uuid profile_id FK
+        uuid from_unit_id FK
+        uuid to_unit_id FK
+        text reason
+        text reason_note "só em other"
+        uuid requested_by FK
+        text status
+        uuid decided_by FK
+        timestamptz created_at
+        timestamptz closed_at
+    }
+    profiles ||--o{ relocation_requests : "pedido sobre"
+    units ||--o{ relocation_requests : "origem e destino"
     profiles ||--o| profile_region_overrides : "remanejada para"
     units ||--o{ profile_region_overrides : "recebe"
 ```
@@ -796,6 +811,8 @@ erDiagram
         uuid subject_id
         date old_due_on
         date new_due_on
+        integer old_points "só na troca do valor"
+        integer new_points
         timestamptz created_at
     }
     activity_courses {
@@ -856,7 +873,7 @@ erDiagram
 
 ### 5.7 Medalhas (#34)
 
-Escrita só por `create_badge`, `set_badge_image`, `grant_badge`, `revoke_badge` e, na automática, `complete_team_mission`.
+Escrita só por `create_badge`, `set_badge_image`, `grant_badge`, `revoke_badge` e, nas automáticas, `complete_team_mission` e os gatilhos da aprovação e do livro de pontos.
 
 ```mermaid
 erDiagram
@@ -866,7 +883,8 @@ erDiagram
         uuid created_by FK "nulo se a conta saiu"
         text name "2 a 60, único na unidade"
         text description "até 300, pública"
-        text rule_type "manual ou team_mission_completed"
+        text rule_type "manual, team_mission_completed, points_threshold ou elective_course"
+        jsonb rule_params "só em points_threshold: o limite"
         integer last_seq "último número de ordem"
         timestamptz created_at
     }

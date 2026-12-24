@@ -1,8 +1,10 @@
 import Link from "next/link";
 import { instance } from "@config/instance";
+import { courseWhen } from "@/modules/activities";
 import type { NewsEntry } from "@/modules/houses";
 import { TASKS_PATH } from "@/server/auth/routes";
 import { buttonClass, cardClass, noticeClass, SubmitButton, textLinkClass } from "@/modules/ui";
+import { Worth } from "../pontos/parts";
 import { markNewsReadAction } from "./actions";
 
 const text = instance.news;
@@ -99,6 +101,41 @@ function Entry({ entry }: Readonly<{ entry: NewsEntry }>) {
           </Link>
         </li>
       );
+    case "courses": {
+      const courses = instance.courses;
+      return (
+        <li className="flex flex-col gap-2" data-testid="news-courses">
+          <h3 className="text-lg font-semibold">{courses.newsTitle}</h3>
+          <p className="text-lg text-ink-muted">{courses.newsHint}</p>
+          <ul className="flex flex-col gap-3">
+            {entry.courses.map((course) => {
+              const when = course.startsAt && course.endsAt ? courseWhen(course.startsAt, course.endsAt) : null;
+              const house = instance.houses.find((h) => h.id === course.house)?.name;
+              return (
+                <li key={course.id} className="flex min-w-0 flex-col">
+                  <Link href={`/casa#curso-${course.id}`} className={link}>
+                    {course.title}
+                  </Link>
+                  {house && <p className="text-base">{courses.fromHouse.replace("{house}", house)}</p>}
+                  <p className="text-base">
+                    {when
+                      ? `${courses.formats[course.format]} · ${courses.when}`.replace("{date}", when.date).replace("{start}", when.start).replace("{end}", when.end)
+                      : courses.newsVideo.replace("{date}", course.dueOn.split("-").toReversed().join("/"))}
+                  </p>
+                  {course.place && <p className="text-base break-words">{courses.place.replace("{place}", () => course.place ?? "")}</p>}
+                  <Worth points={course.points} badge={course.badgeName} />
+                </li>
+              );
+            })}
+          </ul>
+          {entry.more > 0 && (
+            <Link href="/casa#cursos" className={link}>
+              {courses.newsMore.replace("{count}", String(entry.more))}
+            </Link>
+          )}
+        </li>
+      );
+    }
     case "news":
       return (
         <li className="flex flex-col gap-2 border-t border-line pt-4" data-testid="news-item">

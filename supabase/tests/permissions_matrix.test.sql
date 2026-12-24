@@ -7,7 +7,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 
-truncate public.badge_images, public.profile_badges, public.badges, public.news_reads, public.news, public.questionnaire_data_grants, public.role_assignments, public.unit_members, public.house_members, public.mission_template_items, public.mission_template_dependencies, public.mission_template_tasks, public.mission_template_spheres, public.mission_templates, public.team_task_items, public.team_task_dependencies, public.team_tasks, public.team_missions, public.unit_coverage, public.contact_requests, public.team_swap_requests, public.profile_region_overrides, public.activity_link_checks, public.activity_response_links, public.activity_courses, public.activity_responses, public.activities, public.units;
+truncate public.badge_images, public.profile_badges, public.badges, public.news_reads, public.news, public.questionnaire_data_grants, public.role_assignments, public.unit_members, public.house_members, public.mission_template_items, public.mission_template_dependencies, public.mission_template_tasks, public.mission_template_spheres, public.mission_templates, public.team_task_items, public.team_task_dependencies, public.team_tasks, public.team_missions, public.unit_coverage, public.contact_requests, public.team_swap_requests, public.profile_region_overrides, public.relocation_requests, public.activity_link_checks, public.activity_response_links, public.activity_courses, public.activity_responses, public.activities, public.units;
 
 -- ---------------------------------------------------------------------------------------
 -- Árvore
@@ -1059,7 +1059,7 @@ insert into matrix (actor, action, target, expected) values
   ('stu_ah', 'house_list', 'stu_bh', false),
   ('outsider', 'house_list', 'stu_ah', false);
 
-select plan((select count(*)::int from matrix) + 271);
+select plan((select count(*)::int from matrix) + 290);
 
 -- Nenhum id usado nos testes é nulo (#113): toda unidade e toda pessoa citada na matriz
 -- existe nas tabelas lidas como dono, e as 10 unidades da árvore foram capturadas.
@@ -2352,6 +2352,32 @@ select throws_ok(format('select public.update_course(%L, %L, null, current_date 
   '42501', null, 'líder de outra casa NÃO edita o curso (fora do escopo)');
 select throws_ok($$ select count(*) from public.activity_courses $$, '42501', null, 'ninguém lê os detalhes do curso direto pela API');
 reset role;
+-- O curso aberto vai a Novidades (#746) de quem ele alcança e não é da casa de origem; a tela o deriva desta leitura.
+-- Pessoas próprias: as de cima já tiveram a casa encerrada nos blocos anteriores.
+insert into people values
+  ('curso_h1', '00000000-0000-0000-0000-000000074601'),  -- casa de origem, no ABC
+  ('curso_h2', '00000000-0000-0000-0000-000000074602'),  -- outra casa, no ABC
+  ('curso_mg', '00000000-0000-0000-0000-000000074603');  -- outra casa, em MG
+insert into auth.users (id) select id from people where name like 'curso\__%';
+insert into public.profiles (id, display_name_enc, municipality_code, consent_version)
+select id, 'v1.AAAAAAAAAAAAAAAA.BBBBBBBBBBBBBBBBBBBBBB', 3550308, 'v1' from people where name like 'curso\__%';
+update public.profiles set access_status = 'active', status = 'active' where id in (select id from people where name like 'curso\__%');
+insert into public.consent_acceptances (user_id, version) select id, app.current_consent_version() from people where name like 'curso\__%';
+insert into public.house_members (profile_id, house_key, join_method, accepted_at)
+select id, case name when 'curso_h1' then 'casa-t1' else 'casa-t2' end, 'self', now() from people where name like 'curso\__%';
+update public.unit_members set left_at = now(), left_reason = 'moved'
+where profile_id in (select id from people where name like 'curso\__%') and left_at is null;
+insert into public.unit_members (unit_id, profile_id)
+select pg_temp.unit(case name when 'curso_mg' then 'central' else 'abc' end), id from people where name like 'curso\__%';
+set local role authenticated;
+select pg_temp.login('curso_h2');
+select is((select required from public.house_courses() where title = 'Curso da casa'), false, 'outra casa do ABC recebe o curso aberto, como optativo');
+select pg_temp.login('curso_h1');
+select is((select required from public.house_courses() where title = 'Curso da casa'), true, 'a casa de origem o recebe como obrigatório (sem aviso)');
+select pg_temp.login('curso_mg');
+select ok(app.is_active_member() and not exists (select 1 from public.house_courses() where title = 'Curso da casa'),
+  'membro ativo de MG NÃO recebe o curso do ABC (fora do escopo)');
+reset role;
 
 -- Links das redes (#742, ADR 0027): a fila da atividade é lida por quem não confirma (monitor, gestor de região); os
 -- links não saem nela nem pela função de leitura para esses papéis.
@@ -2431,6 +2457,54 @@ end $$;
 select is(pg_temp.points_case(m.kind, m.actor, m.person, m.house, m.unit), m.expected,
   concat_ws(' ', 'pontos:', m.actor, case when m.expected then '' else 'NÃO' end, m.kind, m.person, m.house, m.unit))
 from points_matrix as m;
+-- Pedido de remanejamento (#753, ADR 0028 §7): pede só o manager da regional da pessoa; decide o estado (dentro dele) e a
+-- Nacional. A pessoa atua no ABC.
+insert into public.profile_region_overrides (profile_id, unit_id) values (pg_temp.person('stu_ah'), pg_temp.unit('abc'))
+on conflict (profile_id) do update set unit_id = excluded.unit_id;
+create temp table ask_sql as
+select format('select public.request_relocation(%L, %L, %L)', pg_temp.person('stu_ah'), pg_temp.unit('zl'), 'house_balance') as txt;
+grant select on ask_sql to authenticated;
+set local role authenticated;
+select pg_temp.login('team_a_mon');
+select throws_ok((select txt from ask_sql), '42501', null, 'team_a_mon NÃO pede remanejamento');
+select pg_temp.login('house_mon');
+select throws_ok((select txt from ask_sql), '42501', null, 'house_mon NÃO pede remanejamento');
+select pg_temp.login('sp_mgr');
+select throws_ok((select txt from ask_sql), '42501', null, 'sp_mgr NÃO pede: remaneja direto');
+select pg_temp.login('mg_mgr');
+select throws_ok((select txt from ask_sql), '42501', null, 'mg_mgr NÃO pede (fora do escopo)');
+select pg_temp.login('abc_mgr');
+select lives_ok((select txt from ask_sql), 'abc_mgr pede remanejamento de quem atua no ABC');
+reset role;
+create temp table decide_sql as
+select format('select public.decide_relocation_request(%L, false)', r.id) as txt
+from public.relocation_requests as r where r.profile_id = pg_temp.person('stu_ah') and r.status = 'pending';
+grant select on decide_sql to authenticated;
+set local role authenticated;
+select pg_temp.login('abc_mgr');
+select throws_ok((select txt from decide_sql), '42501', null, 'abc_mgr NÃO decide o pedido');
+select pg_temp.login('mg_mgr');
+select throws_ok((select txt from decide_sql), '42501', null, 'mg_mgr NÃO decide (fora do escopo)');
+select is((select count(*)::int from public.relocation_requests_to_decide()), 0, 'nem vê o pedido na fila');
+select pg_temp.login('sp_mgr');
+select lives_ok((select txt from decide_sql), 'sp_mgr decide dentro do estado');
+reset role;
+
+-- Cadastro fora do período (#701, ADR 0016 item 11): só a nacional abre o cadastro e lê quantas pessoas esperam; a
+-- liberação e a lista de quem espera não se chamam direto.
+set local role authenticated;
+select pg_temp.login('sp_mgr');
+select throws_ok($$ select public.set_cycle_window('registration', 'open') $$, '42501', null, 'gestor de estado NÃO abre o cadastro (fora do escopo)');
+select throws_ok($$ select * from public.cycle_admin_state() $$, '42501', null, 'gestor de estado NÃO lê quantas pessoas esperam o cadastro');
+select throws_ok($$ select * from app.registration_waiters() $$, '42501', null, 'gestor de estado NÃO lê quem espera o cadastro');
+select pg_temp.login('stu_wait');
+select throws_ok($$ select app.release_registration_waiters(null) $$, '42501', null, 'quem está na espera NÃO se libera');
+select is(public.waiting_for_registration(), false, 'quem espera a coordenação só lê o próprio motivo');
+reset role;
+-- O gestor da raiz já perdeu o papel a esta altura do arquivo; a abertura por ele está em cadastro_fora_do_periodo.
+select lives_ok($$ update public.cycle_windows set registration_mode = 'open' where singleton $$, 'o cadastro abre');
+select is((select access_status from public.profiles where id = pg_temp.person('stu_wait')), 'waitlisted',
+  'abrir o cadastro NÃO libera quem está fora da lista');
 
 select * from finish();
 rollback;

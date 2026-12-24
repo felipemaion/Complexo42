@@ -1,7 +1,7 @@
 // Cursos da casa (#740, ADR 0026). Regras puras de tela: só conforto (R15). Quem decide é o banco (`create_course`,
 // `update_course`, `house_courses`), que repete a regra do link e da abertura.
 import { z } from "zod";
-import { activityDescriptionMaxLength, activityTitleMaxLength, type ActivityCall, type ResponseStatus } from "./activities";
+import { activityDescriptionMaxLength, activityTitleMaxLength, parsePointsField, type ActivityCall, type ResponseStatus } from "./activities";
 
 export type CourseFormat = "video" | "online" | "in_person";
 export type CourseAudience = "house" | "unit" | "state" | "national";
@@ -27,6 +27,11 @@ export type Course = {
   required: boolean;
   response: ResponseStatus | null;
   canEdit: boolean;
+  points: number;
+  /** A medalha escolhida na publicação (#71). */
+  badgeName: string | null;
+  /** Só antes da primeira resposta. */
+  pointsEditable: boolean;
 };
 
 export const courseFormats = ["video", "online", "in_person"] as const;
@@ -54,7 +59,7 @@ const target = z.string().regex(/^[0-9a-f-]{36}\|[a-z0-9-]{1,63}$/i);
 
 export function parseCourseForm(
   formData: FormData,
-  options: { audiences: readonly CourseAudience[]; hosts: CourseHosts },
+  options: { audiences: readonly CourseAudience[]; hosts: CourseHosts; points: readonly number[] },
 ): ActivityCall | null {
   const field = (name: string): string => {
     const value = formData.get(name);
@@ -70,6 +75,9 @@ export function parseCourseForm(
   const audience = field("abertura");
   if (!name.success || !due.success || !format.success || description.length > activityDescriptionMaxLength) return null;
   if (!options.audiences.some((a) => a === audience)) return null;
+
+  const points = parsePointsField(formData.get("pontos"), options.points);
+  if (points === null) return null;
 
   let url: string | null = null;
   let place: string | null = null;
@@ -97,6 +105,7 @@ export function parseCourseForm(
   const details = {
     p_title: name.data, p_description: description, p_due: due.data, p_format: format.data, p_audience: audience,
     p_url: url, p_place: place, p_starts: starts, p_ends: ends,
+    ...(points !== undefined && { p_points: points }),
   };
   if (action === "course_update") {
     const id = uuid.safeParse(field("curso"));
@@ -106,12 +115,29 @@ export function parseCourseForm(
   if (!to.success) return null;
   const [unit = "", house = ""] = to.data.split("|");
   if (!uuid.safeParse(unit).success) return null;
-  return { action, rpc: "create_course", args: { p_unit: unit, p_house: house, ...details } };
+  const badge = field("medalha");
+  if (badge !== "" && !uuid.safeParse(badge).success) return null;
+  return { action, rpc: "create_course", args: { p_unit: unit, p_house: house, ...details, ...(badge && { p_badge: badge }) } };
 }
 
 /** "Cursos da casa" (obrigatórios) e "Abertos de outras casas" (optativos), na ordem que o banco mandou. */
 export function splitCourses(courses: readonly Course[]): { required: Course[]; optional: Course[] } {
   return { required: courses.filter((c) => c.required), optional: courses.filter((c) => !c.required) };
+}
+
+/** O curso aberto de outra casa como convite em Novidades (#746): sem o link, que só sai em Minha casa (ADR 0026 §5). */
+export type CourseInvite = Pick<Course, "id" | "title" | "house" | "format" | "dueOn" | "place" | "startsAt" | "endsAt" | "points" | "badgeName">;
+
+/** Os optativos que a pessoa ainda pode fazer e não respondeu, do que acontece antes ao que acontece depois. */
+export function openCourseInvites(courses: readonly Course[], now: Date): CourseInvite[] {
+  const today = courseDayIso(now.toISOString());
+  // O dia e, nele, o horário; o vídeo não tem horário e vai para o fim do dia do prazo.
+  const order = (c: CourseInvite): string => (c.startsAt ? `${courseDayIso(c.startsAt)} ${courseWhen(c.startsAt, c.startsAt).start}` : `${c.dueOn} 24:00`);
+  return courses
+    .filter((c) => !c.required && !c.canEdit && c.status === "open" && c.response === null)
+    .filter((c) => (c.endsAt ? now.getTime() < Date.parse(c.endsAt) : c.dueOn >= today))
+    .map(({ id, title, house, format, dueOn, place, startsAt, endsAt, points, badgeName }) => ({ id, title, house, format, dueOn, place, startsAt, endsAt, points, badgeName }))
+    .toSorted((a, b) => order(a).localeCompare(order(b)));
 }
 
 /** Para o atalho de Minha casa: os obrigatórios abertos que a pessoa ainda não entregou. */

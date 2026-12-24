@@ -10,11 +10,11 @@ o dia 14 cai em 17/01, sem tempo para ler o formulário nem corrigir nada. Opç�
 - **começar em 04/01 e adiar o go/no-go para 24/01**, uma semana antes do anúncio;
 - **encurtar o piloto para 10 dias** (04/01 a 13/01), com o go/no-go mantido.
 
-## 1. O que está no ar (conferido em 22/12)
+## 1. O que está no ar (conferido em 23/12)
 
 | Ambiente | Situação |
 |---|---|
-| Staging | Igual à `main` (`04a0cd9`); `/api/healthz` com banco, esquema e termos `ok`; faixa "AMBIENTE DE TESTES"; login com Google na tela de entrada |
+| Staging | Igual à `main` (`921ea92`); `/api/healthz` com banco, esquema e termos `ok`; faixa "AMBIENTE DE TESTES"; login com Google na tela de entrada |
 | Produção | O app não está publicado; a raiz do endereço mostra "Em breve" |
 
 Não conferido (precisa de acesso ao servidor): que dados estão no staging, se o envio de e-mail está
@@ -50,8 +50,9 @@ que dá o porta-voz. A escolha da casa é livre no app, então isso se combina n
 
 Cada pessoa usa a própria conta.
 
-**Antes do dia 0:** lista de autorizados carregada (`/coordenacao/autorizados`), ciclo aberto, gestores
-nomeados. Para o remanejamento: duas regionais, alguém com alcance nas duas e uma pessoa de teste sem
+**Antes do dia 0:** lista de autorizados carregada (`/coordenacao/autorizados`), ciclo aberto (é ele que abre o cadastro: sem isso, quem está na lista fica na espera, #701), gestores
+nomeados e a **região criada com as áreas salvas** (`/coordenacao/regioes`): é a cidade do perfil que põe
+a pessoa na região, e só pode ser líder de casa quem já está no território. Para o remanejamento: duas regionais, alguém com alcance nas duas e uma pessoa de teste sem
 papel ativo na origem.
 
 ## 4. Roteiro
@@ -61,12 +62,13 @@ antes dos alunos.
 
 | Quando | Quem | O que fazer |
 |---|---|---|
-| Dia 0 | Líderes e coordenadores de equipe | Entrar, preencher o perfil e **aceitar a casa** (Esparta ou Atenas) |
-| Dia 0 | Gestor estadual ou regional | Nomear os líderes de casa, criar as equipes e nomear quem coordena |
-| Dia 1 | Alunos | Entrar, aceitar o termo, preencher o perfil e as habilidades |
-| Dias 1–2 | Alunos | Escolher a casa (com o questionário, se liberado); ver o brasão e o totem |
+| Dia 0 | Gestor nacional | Montar o modelo de missão da doação de sangue (`/tarefas/modelos`), já com prazos que cabem no piloto (até o dia +9), e liberá-lo para "Coordenações de equipe". O do ambiente local não vai ao servidor |
+| Dia 0 | Líderes e coordenadores de equipe | Entrar, **aceitar a casa** (Esparta ou Atenas) e preencher o perfil, nessa ordem |
+| Dia 0 | Gestor estadual ou regional | Nomear os líderes de casa e conferir se aparecem na lista de nomeados; criar as equipes e nomear quem coordena |
+| Dias 1–2 | Alunos | Entrar, aceitar o termo e escolher a casa (com o questionário, se liberado); ver o brasão e o totem |
+| Dias 1–2 | Alunos | Depois da casa, preencher o perfil e as habilidades |
 | Dia 3 | Gestor estadual ou regional | Incluir os alunos na equipe e nomear o porta-voz (alguém de Atenas) |
-| Dias 3–4 | Coordenador de equipe | Criar uma missão a partir do modelo de doação de sangue, **encurtando os prazos** (vão até o dia +28), com uma dependência |
+| Dias 3–4 | Coordenador de equipe | Criar uma missão a partir do modelo do dia 0, com uma dependência, e **conferir os prazos**: o que passaria do fim da missão cai todo no último dia |
 | Dias 4–10 | Alunos | Pegar tarefas, marcar subitens, entregar; propor uma tarefa; olhar o cronograma no celular |
 | Dias 4–10 | Coordenador de equipe | Aprovar entregas, aceitar ou recusar propostas |
 | Semana 1 | Líder de casa | Publicar uma atividade e um curso obrigatório da casa |

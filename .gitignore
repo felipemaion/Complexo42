@@ -25,3 +25,6 @@ next-env.d.ts
 
 # Estado local de ferramentas de agentes
 .claude-flow/
+
+# Sessões dos usuários fictícios da carga (#75): são tokens, nunca no git.
+tests/load/sessoes.json

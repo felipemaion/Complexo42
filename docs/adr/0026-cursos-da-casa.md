@@ -117,7 +117,7 @@ do ADR 0021 §3. A recusa não se aplica, porque o curso é coletivo.
 
 A trilha é `activity_events`, como no ADR 0021 §5, sem duplicar no `audit_log`. A criação grava
 `activity_created`; a edição grava o evento novo `course_updated`, sem texto livre (a mudança de prazo continua sendo
-`activity_due_changed`). O CHECK de evento de `activity_events` é recriado a partir da última versão.
+`activity_due_changed`, e a de pontos, `activity_points_changed`). O CHECK de evento de `activity_events` é recriado a partir da última versão.
 
 ### 8. Dados
 
@@ -171,6 +171,16 @@ Decisão do gestor (#740): quem cumpre um curso **optativo** de outra casa ganha
 - A medalha usa o gancho que a atividade já tem: `activities.badge_id` e o gatilho que a concede na confirmação
   (ADR 0021 §9). A escolha da medalha no formulário do curso, e a regra de "mínimo cumprido e nota", são da #741.
 
+### 11. O curso aberto em Novidades (#746)
+
+- O curso aberto aparece na área de novidades da tela inicial (ADR 0022) de quem ele alcança e não é da casa de origem.
+  É um item **derivado** de `house_courses`, sem linha em `news`: editar o curso muda o aviso, e cancelar ou encerrar o tira.
+- Mostra título, casa, tipo, data (ou o prazo, no vídeo), local e quanto vale (pontos e medalha), e leva ao curso em
+  "Minha casa". **Nunca mostra o link**.
+- Some quando a pessoa responde, quando o encontro ou a aula termina ou, no vídeo, quando o prazo passa. Não tem "Marcar
+  como lida", como os outros derivados.
+- Até 3 cursos, os que acontecem antes primeiro; o resto fica em "Ver mais cursos".
+
 ## Alternativas consideradas
 
 - **Tabela própria de cursos, com respostas próprias:** duplicaria respostas, eventos, aprovação, exportação e
@@ -187,7 +197,7 @@ Decisão do gestor (#740): quem cumpre um curso **optativo** de outra casa ganha
    na janela na leitura, confirmação pelo líder da casa de origem, eventos, exportação, pgTAP e matriz.
 3. Telas de "Minha casa", do líder e de "Minhas tarefas", com E2E.
 
-Depois, a #741 (avaliação curta, nota, medalha e presença no presencial) e a #746 (divulgar o curso aberto em Novidades).
+Depois, a #741 (avaliação curta, nota, medalha e presença no presencial) e a #746 (§11).
 
 ## Consequências
 

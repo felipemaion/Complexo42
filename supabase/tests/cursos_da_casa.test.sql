@@ -3,11 +3,11 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(62);
+select plan(72);
 
 truncate public.badge_images, public.profile_badges, public.badges, public.news_reads, public.news, public.questionnaire_data_grants,
   public.role_assignments, public.unit_members, public.contact_requests, public.team_swap_requests, public.house_members, public.mission_template_items, public.mission_template_dependencies, public.mission_template_tasks, public.mission_template_spheres, public.mission_templates, public.team_task_items, public.team_task_dependencies, public.team_tasks,
-  public.team_missions, public.unit_coverage, public.profile_region_overrides, public.activity_link_checks, public.activity_response_links, public.activity_courses, public.activity_responses, public.activities, public.units;
+  public.team_missions, public.unit_coverage, public.profile_region_overrides, public.relocation_requests, public.activity_link_checks, public.activity_response_links, public.activity_courses, public.activity_responses, public.activities, public.units;
 
 create function pg_temp.add_unit(p_type text, p_parent text, p_slug text, p_state char(2) default null) returns void language sql as $$
   insert into public.units (type_id, parent_id, slug, name, state_code, path)
@@ -207,6 +207,33 @@ select throws_ok($$ select public.update_course(pg_temp.ref('video'), 'Outro', n
 select pg_temp.act_as('lider');
 select is((select count(*)::int from jsonb_array_elements(public.export_own_data() -> 'activities_created') as e where e -> 'course' ->> 'format' = 'in_person'), 1,
   'a exportação de quem criou traz os campos do curso');
+
+-- 10. Novidades (#746): a tela deriva o aviso de `house_courses()`: optativo, aberto, sem resposta e de quem não edita.
+create function pg_temp.invites() returns text language sql stable as $$
+  select coalesce(string_agg(r.key || ':' || c.title || ':' || coalesce(c.place, '-') || ':' || coalesce(c.url, '-'), ',' order by r.key), '')
+  from public.house_courses() as c join refs as r on r.val = c.id
+  where not c.required and c.status = 'open' and c.response_status is null and not c.can_edit
+$$;
+select pg_temp.act_as('lider');
+select lives_ok($$ select pg_temp.course('convite', 'in_person', 'unit', null, 'Auditório da sede') $$, 'o líder publica um encontro aberto');
+select lives_ok($$ select pg_temp.course('aula', 'online', 'unit', 'https://meet.google.com/abc-defg-hij') $$, 'e uma aula online aberta');
+select is(pg_temp.invites(), '', 'quem edita não recebe o aviso do próprio curso');
+select pg_temp.act_as('ana');
+select is(pg_temp.invites(), '', 'nem quem é da casa de origem');
+select pg_temp.act_as('caio');
+select is(pg_temp.invites(), '', 'nem quem é de outra regional');
+select pg_temp.act_as('bia');
+select is(pg_temp.invites(), 'aula:Gestão de crise:-:-,convite:Gestão de crise:Auditório da sede:-',
+  'quem é de outra casa da regional recebe os dois, sem o link da aula');
+select pg_temp.act_as('lider');
+select lives_ok($$ select public.update_course(pg_temp.ref('convite'), 'Oratória', null, current_date + 7, 'in_person', 'unit', null, 'Sala 2',
+  date_trunc('day', now()) + interval '2 days 19 hours', date_trunc('day', now()) + interval '2 days 21 hours') $$, 'o líder muda o título, o dia e o local');
+select pg_temp.act_as('bia');
+select is(pg_temp.invites(), 'aula:Gestão de crise:-:-,convite:Oratória:Sala 2:-', 'o aviso acompanha a edição');
+select pg_temp.act_as('lider');
+select lives_ok($$ select public.cancel_activity(pg_temp.ref('convite')) $$, 'o líder cancela o encontro');
+select pg_temp.act_as('bia');
+select is(pg_temp.invites(), 'aula:Gestão de crise:-:-', 'e o aviso some');
 
 select * from finish();
 rollback;

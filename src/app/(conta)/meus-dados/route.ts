@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { exportOwnData, isSameOrigin, MY_DATA_STATUS_PARAM, type MyDataStatus } from "@/modules/privacy";
+import { exportOwnData, googleProfileFrom, isSameOrigin, MY_DATA_STATUS_PARAM, type MyDataStatus } from "@/modules/privacy";
 import { getAuthConfig } from "@/server/auth/config";
 import { ACCOUNT_PATH, BLOCKED_PATH, HOME_PATH, WAITLIST_PATH } from "@/server/auth/routes";
 import { requireHolderClient } from "@/server/auth/session";
@@ -30,10 +30,14 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
   // "volta": de qual tela veio o botão, para o aviso de limite ou erro aparecer nela. Sem corpo de formulário, é o início.
   const form = await request.formData().catch(() => null);
   const back = typeof form?.get("volta") === "string" ? (form.get("volta") as string) : undefined;
-  // O e-mail inteiro só sai daqui, para o arquivo da própria pessoa (a sessão guarda só o
+  // O e-mail inteiro (e o perfil do Google, #378) só saem daqui, para o arquivo da própria pessoa (a sessão guarda só o
   // mascarado). Lido do GoTrue com o JWT dela.
   const { data } = await client.auth.getUser();
-  const result = await exportOwnData(client, { id: user.id, email: data.user?.email ?? null });
+  const result = await exportOwnData(client, {
+    id: user.id,
+    email: data.user?.email ?? null,
+    googleProfile: googleProfileFrom(data.user),
+  });
   if (result.status === "rate_limited") return backTo(request, "limite", back);
   if (result.status === "failed") return backTo(request, "erro", back);
   return new NextResponse(result.body, {

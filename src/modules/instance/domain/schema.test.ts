@@ -9,7 +9,7 @@ const valid = {
   roleLabels: Object.fromEntries(roleKeys.map((k) => [k, `rótulo ${k}`])),
   home: { title: "Título", message: "Mensagem" },
   testEnvironment: { label: "Aviso", banner: "Faixa" },
-  waitlist: { title: "Espera", message: "Mensagem de espera", signOutButton: "Sair" },
+  waitlist: { title: "Espera", message: "Mensagem de espera", registrationClosed: { title: "x", message: "x" }, signOutButton: "Sair" },
   blocked: { title: "t", message: "t", deleteLink: "t", signOutButton: "t" },
   auth: {
     title: "t",
@@ -232,6 +232,15 @@ const valid = {
     roles: { monitor: "x", manager: "x", spokesperson: "x", tech_admin: "x", house_coordinator: "x" },
     homeCard: "x", homeCardHint: "x",
   },
+  relocationRequest: {
+    linkLabel: "x", title: "x", intro: "x", reasonLabel: "x", reasons: { house_balance: "x", team_size: "x", proximity: "x", person_asked: "x", other: "x" },
+    noteLabel: "x", noteHint: "x", submit: "x", hasPending: "x", blocked: "x", listLink: "x", listTitle: "x", toDecideTitle: "x", toDecideEmpty: "x", mineTitle: "x", mineHint: "x",
+    route: "x", reasonLine: "x", requestedBy: "x", requestedOn: "x", review: "x", refuse: "x", cancel: "x", saving: "x", unnamed: "x", movedPerson: "x",
+    approveButton: "x", backToList: "x", loadFailed: "x",
+    statuses: { pending: "x", approved: "x", refused: "x", cancelled: "x", expired: "x", closed: "x" },
+    done: { requested: "x", cancelled: "x", approved: "x", refused: "x" },
+    errors: { forbidden: "x", invalid: "x", role: "x", failed: "x", exists: "x", closed: "x" },
+  },
   personHistory: { title: "x", intro: "x", linkLabel: "x", otherTeam: "x", current: "x", period: "x", reasonLabel: "x", spokespersonsLabel: "x", noSpokesperson: "x", unnamed: "x", empty: "x", failed: "x", reasons: { moved: "m", removed: "r", unknown: "u" } },
   contactRequest: {
     title: "t", intro: "t", requestButton: "t", requestAgainButton: "t", pending: "t", granted: "t", notGranted: "t", notGrantedRetry: "t", sent: "t",
@@ -265,7 +274,7 @@ const valid = {
     },
   },
   teamSwap: { menuLink: "x", title: "x", intro: "x", currentTeam: "x", noTeam: "x", windowOpenUntil: "x", windowOpen: "x", windowClosed: "x", formLegend: "x", anyTeam: "x", noOptions: "x", formHint: "x", submit: "x", sending: "x", pendingTitle: "x", pendingLine: "x", anyTeamShort: "x", nextSteps: "x", cancelButton: "x", canceling: "x", loading: "x", loadFailed: "x", homeOpen: "x", homePending: "x", last: { approved: "x", moved: "x", refused: "x", cancelled: "x", expired: "x", closed: "x" }, done: { sent: "x", cancelled: "x" }, errors: { window_closed: "x", unavailable: "x", exists: "x", closed: "x", invalid: "x", failed: "x" }, coordination: { title: "x", intro: "x", empty: "x", loadFailed: "x", unnamed: "x", line: "x", anyTeam: "x", approve: "x", approveTo: "x", refuse: "x", moveLabel: "x", moveChoose: "x", move: "x", saving: "x", done: { approved: "x", moved: "x", refused: "x" }, errors: { window_closed: "x", unavailable: "x", exists: "x", closed: "x", invalid: "x", failed: "x" } } },
-  cycles: { menuLink: "x", title: "x", intro: "x", cycleName: "x", runningTitle: "x", runningNone: "x", startedOn: "x", plannedTitle: "x", plannedNone: "x", lastClosedTitle: "x", closedOn: "x", datesLegend: "x", startLabel: "x", endLabel: "x", noDates: "x", datesBoth: "x", datesStart: "x", datesEnd: "x", saveDates: "x", createButton: "x", startButton: "x", startBlocked: "x", closeButton: "x", reopenButton: "x", reopenHint: "x", reopenBlocked: "x", saving: "x", loading: "x", summaryTitle: "x", summaryRunning: "x", summaryNoRunning: "x", summaryPlanned: "x", summaryNoPlanned: "x", summaryLastClosed: "x", summaryManual: "x", startExplain: "x", closeExplain: "x", closeConfirm: "x", reopenConfirm: "x", cancel: "x", untilDate: "x", opensOn: "x", forcedNote: "x", noDatesNote: "x", windowsTitle: "x", windowsIntro: "x", registration: { title: "x", rule: "x", datesRange: "x", stateOpen: "x", stateClosed: "x", modes: { auto: "x", open: "x", closed: "x" } }, swap: { title: "x", rule: "x", datesRange: "x", stateOpen: "x", stateClosed: "x", modes: { auto: "x", open: "x", closed: "x" } }, modeLegend: "x", saveMode: "x", done: { created: "x", started: "x", closed: "x", reopened: "x", dates: "x", window: "x" }, errors: { invalid: "x", forbidden: "x", planned_exists: "x", running_exists: "x", wrong_state: "x", failed: "x" } },
+  cycles: { menuLink: "x", title: "x", intro: "x", cycleName: "x", runningTitle: "x", runningNone: "x", startedOn: "x", plannedTitle: "x", plannedNone: "x", lastClosedTitle: "x", closedOn: "x", datesLegend: "x", startLabel: "x", endLabel: "x", noDates: "x", datesBoth: "x", datesStart: "x", datesEnd: "x", saveDates: "x", createButton: "x", startButton: "x", startBlocked: "x", closeButton: "x", reopenButton: "x", reopenHint: "x", reopenBlocked: "x", saving: "x", loading: "x", summaryTitle: "x", summaryRunning: "x", summaryNoRunning: "x", summaryPlanned: "x", summaryNoPlanned: "x", summaryLastClosed: "x", summaryManual: "x", startExplain: "x", closeExplain: "x", closeConfirm: "x", reopenConfirm: "x", cancel: "x", untilDate: "x", opensOn: "x", forcedNote: "x", windowsTitle: "x", windowsIntro: "x", registration: { title: "x", rule: "x", noDatesNote: "x", runningNote: "x", runningRange: "x", lateNote: "x", waitingOne: "x", waitingMany: "x", datesRange: "x", stateOpen: "x", stateClosed: "x", modes: { auto: "x", open: "x", closed: "x" } }, swap: { title: "x", rule: "x", noDatesNote: "x", datesRange: "x", stateOpen: "x", stateClosed: "x", modes: { auto: "x", open: "x", closed: "x" } }, modeLegend: "x", saveMode: "x", done: { created: "x", started: "x", closed: "x", reopened: "x", dates: "x", window: "x" }, errors: { invalid: "x", forbidden: "x", planned_exists: "x", running_exists: "x", wrong_state: "x", failed: "x" } },
   messages: { enabled: true, retentionDays: 180, title: "x", newTitle: "x", blockedTitle: "x", newButton: "x", unreadTab: "x", unreadTabOne: "x", unreadOne: "x", unreadMany: "x", unreadLink: "x", empty: "x", older: "x", newTag: "x", newTagMany: "x", you: "x", erasedPreview: "x", unreadable: "x", unnamed: "x", deletedAccount: "x", retentionNotice: "x", erasesOne: "x", erasesMany: "x", sent: "x", read: "x", olderMessages: "x", fieldCount: "x", review: {
       menuLink: "x", title: "x", intro: "x", empty: "x", loadError: "x", aboutMessage: "x", aboutConversation: "x",
       reporter: "x", reported: "x", review: "x", backToQueue: "x", openReasonLabel: "x", openReasonChoose: "x", openHint: "x",
@@ -408,10 +417,23 @@ const valid = {
       approve: "Entrega aprovada.",
       return: "Entrega devolvida para ajustes.",
       due: "Prazo alterado.",
+      points: "Pontos alterados.",
       close: "Atividade encerrada.",
       cancel: "Atividade cancelada.",
       links_saved: "t",
     },
+  },
+  points: {
+    options: [0, 5, 10],
+    courseDefault: 10,
+    activityDefault: 0,
+    unit: { one: "{points}", many: "{points}" },
+    worth: { points: "{points}", badge: "{badge}", both: "{points} {badge}" },
+    field: { label: "t", none: "t", hint: "t", fixed: "t", change: "t" },
+    homeLink: "t", title: "t", intro: "t", empty: "t", backHome: "t", personTitle: "t", personLink: "t", personEmpty: "t", partialHint: "t", backProfile: "t",
+    reasons: { error: "t", fraud: "t", duplicate: "t" },
+    statement: { housesTitle: "t", housesHint: "t", noHouse: "t", electivePart: "{points}", entriesTitle: "t", activity: "t", course: "t", elective: "t", adjustment: "{reason}", goneTitle: "t", remaining: "{points}", older: "t", newest: "t", failed: "t" },
+    adjust: { open: "t", pointsLabel: "{max}", reasonLabel: "t", hint: "t", submit: "t", done: "t", errors: { invalid: "t", forbidden: "t", failed: "t" } },
   },
   courses: {
     title: "Cursos",
@@ -434,6 +456,10 @@ const valid = {
     editorLinkHint: "Os membros veem o link a partir de 30 minutos antes do início.",
     shortcut: "Ver cursos ({count} a fazer)",
     shortcutNone: "Ver cursos",
+    newsTitle: "Cursos abertos de outras casas",
+    newsHint: "São optativos: se quiser, participe.",
+    newsVideo: "Vídeo, para fazer até {date}",
+    newsMore: "Ver mais cursos ({count})",
     newTab: "abre em outra aba",
     responses: { todo: "A fazer", doing: "A fazer", delivered: "Feito, falta a confirmação do líder", approved: "Feito e confirmado", refused: "Não vai fazer" },
     statuses: { open: "Aberto", closed: "Encerrado", cancelled: "Cancelado" },
@@ -788,9 +814,9 @@ const valid = {
   },
   badgesAdmin: {
     menuLink: "t", title: "t", intro: "t", publicWarning: "t", listTitle: "t", empty: "t", openLink: "t", ofUnit: "t",
-    create: { title: "t", unitLabel: "t", nameLabel: "t", descriptionLabel: "t", button: "t" },
+    create: { title: "t", unitLabel: "t", nameLabel: "t", descriptionLabel: "t", thresholdLabel: "t", thresholdHint: "t", button: "t" },
     image: { chooseLabel: "t", warning: "t", previewLabel: "t", previewHint: "t", zoomLabel: "t", xLabel: "t", yLabel: "t", rotateLabel: "t", rotations: { "0": "t", "90": "t", "180": "t", "270": "t" }, shapeLabel: "t", shapes: { quadrada: "t", redonda: "t" }, replaceTitle: "t", replaceHint: "t", replaceButton: "t" },
-    detail: { grantHint: "t", findPeople: "t", automaticHint: "t", awardsTitle: "t", awardsEmpty: "t", awarded: "t", unnamed: "t", revokeSummary: "t", revokeLabel: "t", revokeButton: "t", revokedOn: "t", truncated: "t", backLink: "t" },
+    detail: { grantHint: "t", findPeople: "t", automaticHints: { team_mission_completed: "t", points_threshold: "{points}", elective_course: "t", other: "t" }, awardsTitle: "t", awardsEmpty: "t", awarded: "t", unnamed: "t", revokeSummary: "t", revokeLabel: "t", revokeButton: "t", revokedOn: "t", truncated: "t", backLink: "t" },
     grant: { title: "t", badgeLabel: "t", choose: "t", reasonLabel: "t", button: "t", listLink: "t", outcomes: { ok: "t", reason: "t", invalid: "t", forbidden: "t", duplicate: "t", failed: "t" } },
     done: { created: "t", revoked: "t", image: "t" },
     errors: { invalid: "t", reason: "t", forbidden: "t", duplicate: "t", failed: "t", type: "t", large: "t", unreadable: "t", limit: "t" },
@@ -804,7 +830,7 @@ const valid = {
     errors: { invalid: "t", forbidden: "t", not_member: "t", wrong_house: "t", failed: "t" },
   },
   coordination: {
-    pending: { title: "t", none: "t", error: "t", queues: { waitlist: { one: "t", many: "t" }, reports: { one: "t", many: "t" }, deliveries: { one: "t", many: "t" }, academy: { one: "t", many: "t" }, swaps: { one: "t", many: "t" }, skills: { one: "t", many: "t" } } },
+    pending: { title: "t", none: "t", error: "t", queues: { waitlist: { one: "t", many: "t" }, reports: { one: "t", many: "t" }, deliveries: { one: "t", many: "t" }, academy: { one: "t", many: "t" }, swaps: { one: "t", many: "t" }, relocations: { one: "t", many: "t" }, skills: { one: "t", many: "t" } } },
     missions: { menuLink: "t", title: "t", intro: "t", all: "t", onlyToApprove: "t", empty: "t", emptyFiltered: "t", due: "t", tasks: "t", toApprove: "t", showing: "t", fromTasks: "t" },
     title: "t",
     intro: "t",
@@ -1122,11 +1148,18 @@ describe("parseInstanceConfig", () => {
     expect(message).not.toContain("VALOR-SECRETO");
   });
 
+  it("pontos (#32): os padrões precisam estar na lista de valores", () => {
+    const { points } = valid;
+    expect(fieldsOf({ ...valid, points: { ...points, courseDefault: 7 } })).toEqual(["points.courseDefault"]);
+    expect(fieldsOf({ ...valid, points: { ...points, options: [0, 10, 10] } })).toEqual(["points.options"]);
+    expect(fieldsOf({ ...valid, points: { ...points, unit: { ...points.unit, many: "pontos" } } })).toEqual(["points.unit.many"]);
+  });
+
   it("recusa campo desconhecido, papel fora da lista e lista de casas vazia", () => {
     expect(fieldsOf({ ...valid, extra: 1 })).toEqual(["(raiz)"]);
     expect(fieldsOf({ ...valid, roleLabels: { ...valid.roleLabels, student: "x" } })).toEqual(["roleLabels"]);
     expect(fieldsOf({ ...valid, houses: [] })).toEqual(["houses"]);
-    expect(fieldsOf({ ...valid, waitlist: { title: "Espera", message: " ", signOutButton: "Sair" } })).toEqual(["waitlist.message"]);
+    expect(fieldsOf({ ...valid, waitlist: { ...valid.waitlist, title: "Espera", message: " ", signOutButton: "Sair" } })).toEqual(["waitlist.message"]);
   });
 
   it("recusa id de casa repetido, id fora do padrão e vídeo sem https", () => {

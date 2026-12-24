@@ -88,22 +88,22 @@ async function newPage(browser: Browser, email: string): Promise<Page> {
   return page;
 }
 
-async function expectAccessible(page: Page, where: string): Promise<void> {
+async function expectAccessible(page: Page, where: string, area = "#cursos"): Promise<void> {
   await page.emulateMedia({ colorScheme: "dark", reducedMotion: "reduce" });
   for (const width of [390, 1440]) {
     await page.setViewportSize({ width, height: 900 });
     const label = `${where} (${width}px)`;
     const extra = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
     expect(extra, `rolagem horizontal em ${label}`).toBeLessThanOrEqual(0);
-    const { violations } = await new AxeBuilder({ page }).include("#cursos").withTags(WCAG_TAGS).analyze();
+    const { violations } = await new AxeBuilder({ page }).include(area).withTags(WCAG_TAGS).analyze();
     expect(violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`), label).toEqual([]);
   }
 }
 
 /** Alvos de toque de 44 px na seção de cursos. O rádio conta pelo rótulo, que o envolve e tem 44 px. */
-async function expectTouchTargets(page: Page): Promise<void> {
+async function expectTouchTargets(page: Page, area = "#cursos"): Promise<void> {
   await page.setViewportSize({ width: 390, height: 900 });
-  const small = await page.locator("#cursos").locator("button, select, input:not([type=hidden]):not([type=radio]), summary, a, label:has(input[type=radio])").evaluateAll((elements) =>
+  const small = await page.locator(area).locator("button, select, input:not([type=hidden]):not([type=radio]), summary, a, label:has(input[type=radio])").evaluateAll((elements) =>
     elements
       .filter((el) => (el as HTMLElement).offsetParent !== null && el.getBoundingClientRect().height < 44)
       .map((el) => `${el.tagName} ${el.textContent?.slice(0, 40)} (${Math.round(el.getBoundingClientRect().height)})`),
@@ -208,9 +208,32 @@ test("o líder cria cursos; a casa vê como obrigatório, a outra casa como opta
   await expectTouchTargets(mine);
   await shot(mine, "cursos-casa");
 
-  // 3. A pessoa de Esparta: só o aberto, como optativo, com o link do vídeo em outra aba.
+  // Em Novidades, a casa de origem não recebe o convite (#746).
+  await mine.goto("/inicio");
+  await expect(mine.getByTestId("home-greeting")).toBeVisible();
+  await expect(mine.getByTestId("news-courses")).toHaveCount(0);
+
+  // 3. A pessoa de Esparta: o convite em Novidades acompanha a edição e leva ao curso.
   const visitor = await newPage(browser, other.email);
-  await visitor.goto("/casa");
+  await visitor.goto("/inicio");
+  const invite = visitor.getByTestId("news-courses");
+  await expect(invite).toContainText(videoTitle);
+  await expect(invite).toContainText("Da casa Atenas");
+  await expect(invite).not.toContainText(onlineTitle);
+  await expect(invite.getByTestId("worth")).toHaveText("Vale 10 pontos");
+  await shot(visitor, "746-novidades");
+  const newTitle = `${videoTitle} (nova turma)`;
+  const edited = courses.getByTestId("course-card").filter({ hasText: videoTitle });
+  await edited.locator("summary").click();
+  await edited.getByLabel("Título (3 a 120 letras)").fill(newTitle);
+  await edited.getByRole("button", { name: "Salvar alterações" }).click();
+  await expect(courses.getByRole("status")).toContainText("Curso atualizado.");
+  await visitor.reload();
+  await invite.getByRole("link", { name: newTitle }).click();
+  await expect(visitor).toHaveURL(/\/casa#curso-[0-9a-f-]{36}$/);
+  await expect(visitor.getByTestId("course-card").filter({ hasText: newTitle })).toBeInViewport();
+
+  // Em Minha casa, só o aberto, como optativo, com o link do vídeo em outra aba.
   const otherCourses = visitor.locator("#cursos");
   await expect(otherCourses.getByRole("heading", { name: "Abertos de outras casas" })).toBeVisible();
   await expect(otherCourses.getByText(onlineTitle)).toHaveCount(0);
@@ -221,11 +244,15 @@ test("o líder cria cursos; a casa vê como obrigatório, a outra casa como opta
   await expect(video).toHaveAttribute("href", "https://youtu.be/abc123");
   await expect(video).toHaveAttribute("target", "_blank");
   await expect(video).toHaveAttribute("rel", "noopener noreferrer");
-  await open.getByRole("button", { name: `Marcar como feito: ${videoTitle}` }).click();
+  await open.getByRole("button", { name: `Marcar como feito: ${newTitle}` }).click();
   await expect(otherCourses.getByRole("status")).toContainText("Marcado como feito.");
   await expect(otherCourses.getByTestId("course-card").filter({ hasText: videoTitle })).toContainText("Feito, falta a confirmação do líder");
   await expectAccessible(visitor, "cursos de outra casa");
   await shot(visitor, "cursos-outra-casa");
+  // Depois de marcar, o convite sai de Novidades.
+  await visitor.goto("/inicio");
+  await expect(visitor.getByTestId("home-greeting")).toBeVisible();
+  await expect(visitor.getByTestId("news-courses")).toHaveCount(0);
   // Em "Minhas tarefas", o curso aberto aparece como optativo.
   await visitor.goto("/tarefas");
   // O selo leva aos cursos em Minha casa.
@@ -243,4 +270,131 @@ test("o líder cria cursos; a casa vê como obrigatório, a outra casa como opta
       timeout: 2_000,
     });
   }).toPass({ timeout: 15_000 });
+});
+
+// Pontos (#32, ADR 0006): o líder publica com valor e troca antes da primeira resposta; a pessoa de outra casa cumpre e vê o
+// extrato; o líder vê só os da casa dele, sem corrigir; a gestão da região corrige com motivo.
+test("o curso vale pontos: publicar, trocar o valor, cumprir, ver o extrato e corrigir", async ({ browser }) => {
+  test.setTimeout(180_000);
+  const region = await ownRegion();
+  const leader = await createPerson("pontos.lider", "atenas", "Líder Atenas", region);
+  const other = await createPerson("pontos.esparta", "esparta", "Pessoa Esparta", region);
+  const peer = await createPerson("pontos.colega", "esparta", "Colega Esparta", region);
+  const manager = await createPerson("pontos.gestao", "esparta", "Gestão da Região", region);
+  for (const role of [
+    { profile_id: leader.id, role: "house_coordinator", house_key: "atenas" },
+    { profile_id: manager.id, role: "manager", house_key: null },
+  ]) {
+    const given = await admin("/rest/v1/role_assignments", { method: "POST", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ ...role, unit_id: await unitId(region) }) });
+    expect(given.status).toBe(201);
+  }
+  const title = `Oratória ${Date.now()}`;
+
+  // 1. O líder publica: o padrão é 10; escolhe 20 e depois troca para 30.
+  const lead = await newPage(browser, leader.email);
+  await lead.goto("/casa");
+  const courses = lead.locator("#cursos");
+  await courses.getByText("Novo curso").click();
+  const form = courses.getByTestId("new-course").getByTestId("course-form");
+  await expect(form.getByLabel("Pontos ao cumprir")).toHaveValue("10");
+  await form.getByLabel("Título (3 a 120 letras)").fill(title);
+  await form.getByLabel("Link", { exact: true }).fill("https://youtu.be/abc123");
+  await form.getByLabel("Prazo para marcar como feito").fill(isoDay(7));
+  await form.getByRole("radio", { name: "Aberto às demais casas da região" }).check();
+  await form.getByLabel("Pontos ao cumprir").selectOption("20");
+  await shot(lead, "pontos-curso-novo");
+  await form.getByRole("button", { name: "Publicar curso" }).click();
+  await expect(courses.getByRole("status")).toContainText("Curso publicado.");
+  const card = courses.getByTestId("course-card").filter({ hasText: title });
+  await expect(card.getByTestId("worth")).toHaveText("Vale 20 pontos");
+  await card.getByText("Editar").click();
+  await card.getByLabel("Pontos ao cumprir").selectOption("30");
+  await card.getByRole("button", { name: "Salvar alterações" }).click();
+  await expect(courses.getByRole("status")).toContainText("Curso atualizado.");
+  await expect(card.getByTestId("worth")).toHaveText("Vale 30 pontos");
+
+  // 2. A pessoa de outra casa cumpre; com a resposta, o valor fica fixo. O líder confirma.
+  const visitor = await newPage(browser, other.email);
+  await visitor.goto("/pontos");
+  await expect(visitor.getByText("Você ainda não tem pontos.", { exact: false })).toBeVisible();
+  await visitor.goto("/casa");
+  await expect(visitor.getByTestId("course-card").filter({ hasText: title }).getByTestId("worth")).toHaveText("Vale 30 pontos");
+  await visitor.getByRole("button", { name: `Marcar como feito: ${title}` }).click();
+  await expect(visitor.locator("#cursos").getByRole("status")).toContainText("Marcado como feito.");
+  await lead.goto("/casa");
+  await card.getByText("Editar").click();
+  await expect(card.getByText("Já há resposta: o valor não muda mais.")).toBeVisible();
+  await card.getByRole("link", { name: "Ver quem marcou feito e confirmar" }).click();
+  await lead.getByRole("button", { name: "Aprovar: Pessoa Esparta" }).click();
+  await expect(lead.getByRole("status")).toContainText("Entrega aprovada.");
+
+  // 3. O extrato: na casa do curso, marcado como optativo.
+  await visitor.goto("/inicio");
+  await visitor.getByRole("link", { name: "Meus pontos" }).click();
+  await expect(visitor).toHaveURL(/\/pontos$/);
+  await expect(visitor.getByTestId("points-by-house")).toContainText("Atenas: 30 pontos");
+  const mine = visitor.getByTestId("point-entry").filter({ hasText: title });
+  await expect(mine).toContainText("Curso optativo de outra casa");
+  await expect(mine.getByText("Corrigir")).toHaveCount(0);
+  await expectAccessible(visitor, "meus pontos", "main");
+  await expectTouchTargets(visitor, "main");
+  await shot(visitor, "pontos-meus");
+
+  // 4. O líder vê só os da casa dele e não corrige; colega recebe 404.
+  await lead.goto(`/pessoas/${other.id}`);
+  await lead.getByRole("link", { name: "Ver pontos" }).click();
+  await expect(lead.getByText("Aqui aparecem só os pontos que você pode acompanhar", { exact: false })).toBeVisible();
+  await expect(lead.getByTestId("point-entry")).toHaveCount(1);
+  await expect(lead.getByText("Corrigir")).toHaveCount(0);
+  await shot(lead, "pontos-lider");
+  const colleague = await newPage(browser, peer.email);
+  expect((await colleague.goto(`/pessoas/${other.id}/pontos`))?.status()).toBe(404);
+  await colleague.goto(`/pessoas/${other.id}`);
+  await expect(colleague.getByRole("link", { name: "Ver pontos" })).toHaveCount(0);
+
+  // 5. A gestão da região corrige, com motivo; a pessoa vê a correção.
+  const boss = await newPage(browser, manager.email);
+  await boss.goto(`/pessoas/${other.id}/pontos`);
+  const entry = boss.getByTestId("point-entry").filter({ hasText: title });
+  await entry.getByText("Corrigir").click();
+  await entry.getByLabel("Quantos pontos tirar (1 a 30)").fill("10");
+  await entry.getByLabel("Motivo").selectOption("error");
+  await expectAccessible(boss, "corrigir pontos", "main");
+  await expectTouchTargets(boss, "main");
+  await shot(boss, "pontos-corrigir");
+  await entry.getByRole("button", { name: /^Tirar pontos/ }).click();
+  await expect(boss.getByRole("status")).toContainText("Correção registrada.");
+  await expect(boss.getByTestId("points-by-house")).toContainText("Atenas: 20 pontos");
+  await visitor.goto("/pontos");
+  await expect(visitor.getByText("Correção: lançado por engano", { exact: false })).toBeVisible();
+  await expect(visitor.getByText("Depois da correção: 20 pontos")).toBeVisible();
+  await shot(visitor, "pontos-corrigido");
+
+  // 6. A gestão publica uma atividade com pontos e troca o valor no detalhe; na medalha, o limite de pontos.
+  const task = `Leitura ${Date.now()}`;
+  await boss.goto("/coordenacao/atividades");
+  await boss.getByText("+ Criar atividade").click();
+  await expect(boss.getByLabel("Pontos ao cumprir")).toHaveValue("0");
+  await boss.getByLabel("Título (3 a 120 letras)").fill(task);
+  await boss.getByLabel("Prazo").fill(isoDay(7));
+  await boss.getByLabel("Pontos ao cumprir").selectOption("5");
+  await expectAccessible(boss, "nova atividade", "main");
+  await shot(boss, "pontos-atividade-nova");
+  await boss.getByRole("button", { name: "Publicar atividade" }).click();
+  await expect(boss.getByRole("status")).toContainText("Atividade publicada.");
+  await boss.getByRole("link", { name: `Abrir: ${task}` }).click();
+  await expect(boss.getByTestId("worth")).toHaveText("Vale 5 pontos");
+  await boss.getByLabel("Pontos ao cumprir").selectOption("20");
+  await boss.getByRole("button", { name: "Mudar pontos" }).click();
+  await expect(boss.getByRole("status")).toContainText("Pontos alterados.");
+  await expect(boss.getByTestId("worth")).toHaveText("Vale 20 pontos");
+  await shot(boss, "pontos-atividade-detalhe");
+  await visitor.goto("/tarefas");
+  await expect(visitor.getByTestId("my-activity").filter({ hasText: task }).getByTestId("worth")).toHaveText("Vale 20 pontos");
+  await shot(visitor, "pontos-minhas-tarefas");
+  await boss.goto("/coordenacao/medalhas");
+  await boss.getByText("+ Criar medalha").click();
+  await boss.getByLabel("Conceder sozinha ao chegar a quantos pontos (opcional)").fill("100");
+  await expectAccessible(boss, "medalha com limite", "main");
+  await shot(boss, "pontos-medalha-limite");
 });

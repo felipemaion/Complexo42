@@ -11,9 +11,9 @@ const rpc = (result: { data?: unknown; error?: unknown }) => {
 
 describe("readMyActivities", () => {
   it("traduz a linha do banco", async () => {
-    const row = { id: "a", title: "Ler", description: null, due_on: "2026-12-20", status: "open", origin: "national", individual: false, response_status: null, course: true, required: false, link_networks: null };
+    const row = { id: "a", title: "Ler", description: null, due_on: "2026-12-20", status: "open", origin: "national", individual: false, response_status: null, course: true, required: false, link_networks: null, points: 10, badge_name: "Mutirão" };
     await expect(readMyActivities(rpc({ data: [row] }).client)).resolves.toEqual([
-      { id: "a", title: "Ler", description: null, dueOn: "2026-12-20", status: "open", origin: "national", individual: false, response: null, course: true, required: false, linkNetworks: [] },
+      { id: "a", title: "Ler", description: null, dueOn: "2026-12-20", status: "open", origin: "national", individual: false, response: null, course: true, required: false, linkNetworks: [], points: 10, badgeName: "Mutirão" },
     ]);
     await expect(readMyActivities(rpc({ data: [{ ...row, link_networks: ["youtube"] }] }).client)).resolves.toMatchObject([{ linkNetworks: ["youtube"] }]);
   });
@@ -29,14 +29,14 @@ describe("readHouseCourses (#740)", () => {
     const row = {
       id: "a", unit_id: "u", unit_name: "reg", house_key: "casa-a", title: "Gestão de crise", description: null, due_on: "2027-01-20",
       status: "open", format: "online", audience: "unit", url: null, place: null, starts_at: "2027-01-10T22:00:00+00:00",
-      ends_at: "2027-01-11T00:00:00+00:00", required: false, response_status: "delivered", can_edit: false,
+      ends_at: "2027-01-11T00:00:00+00:00", required: false, response_status: "delivered", can_edit: false, points: 20, badge_name: null, points_editable: false,
     };
     const { client, call } = rpc({ data: [row] });
     await expect(readHouseCourses(client)).resolves.toEqual([
       {
         id: "a", unitId: "u", unitName: "reg", house: "casa-a", title: "Gestão de crise", description: null, dueOn: "2027-01-20", status: "open",
         format: "online", audience: "unit", url: null, place: null, startsAt: "2027-01-10T22:00:00+00:00", endsAt: "2027-01-11T00:00:00+00:00",
-        required: false, response: "delivered", canEdit: false,
+        required: false, response: "delivered", canEdit: false, points: 20, badgeName: null, pointsEditable: false,
       },
     ]);
     expect(call).toHaveBeenCalledWith("house_courses", {});

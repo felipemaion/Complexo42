@@ -22,7 +22,7 @@ export async function activityAction(formData: FormData): Promise<void> {
   let path = TASKS_PATH;
   if (back === "lista") path = ACTIVITIES_PATH;
   else if (isUuid(back)) path = activityPath(back.toLowerCase());
-  const call = parseActivityForm(formData, linkLists);
+  const call = parseActivityForm(formData, linkLists, instance.points.options);
   // Em "Minhas tarefas" há dois tipos de resultado: a volta diz que este é de uma atividade.
   const from = path === TASKS_PATH ? "&de=atividade" : "";
   if (!call) redirect(`${path}?erro=invalid${from}`);
