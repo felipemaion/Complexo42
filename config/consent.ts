@@ -92,7 +92,7 @@ export const consentTerm = parseConsentTerm({
       ],
       bullets: [
         "Na trilha, os links das suas redes que o líder confirmar ficam guardados enquanto você estiver na casa ou até a trilha recomeçar, para ele acompanhar.",
-        "A análise e o motivo de manter o perfil antigo são apagados quando o líder confirma a entrega, quando você muda de série ou quando sai da casa. O que ninguém conferir, inclusive os links, sai 30 dias depois do prazo final ou do envio, o que vier por último.",
+        "A análise e o motivo de manter o perfil antigo são apagados quando o líder confirma a entrega, quando você muda de série ou quando sai da casa. O que ninguém conferir, inclusive os links, sai 30 dias depois do prazo final ou do envio, o que vier por último. Se ninguém puder conferir nesse período, os 30 dias contam a partir de quando alguém puder, com limite de 90 dias depois do prazo final ou do envio, o que vier por último.",
         "As mensagens são apagadas 180 dias depois do envio.",
         "Ao apagar para os dois, o texto sai na hora das duas caixas e é apagado de vez em 7 dias, se não houver denúncia.",
         "Se houver denúncia, a conversa é guardada até ela ser resolvida, no máximo 180 dias depois da denúncia.",
