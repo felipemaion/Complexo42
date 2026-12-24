@@ -46,4 +46,11 @@ describe("menu principal no celular (#837)", () => {
     expect(arrows()).toEqual([true, false]);
     expect(screen.getByTestId("tabs-more-left").getAttribute("aria-hidden")).toBe("true");
   });
+
+  it("o contador de um algarismo é redondo, não um oval em pé", () => {
+    const counter = { tab: "messages", field: "count", count: 3, one: "nova", many: "novas", arrived: "Chegaram" } as const;
+    render(<AccountNav tabs={tabs} labels={labels} counters={[counter]} />);
+    expect(screen.getByTestId("tab-messages-count").classList).toContain("min-w-4");
+    expect(screen.getByTestId("tab-messages-count").classList).toContain("text-center");
+  });
 });
