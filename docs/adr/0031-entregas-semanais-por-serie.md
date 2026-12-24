@@ -32,7 +32,11 @@ Para cada semana, o líder da casa informa:
 - se a semana está **dispensada**.
 
 **A semana nova já vem com o conjunto da anterior,** e o líder só muda o que for diferente. É o que a #763 pede: não
-recriar tarefa a tarefa toda semana. O tema e o vídeo da análise não se repetem.
+recriar tarefa a tarefa toda semana. O tema e o vídeo da análise não se repetem. A primeira semana do ciclo começa vazia:
+sem conjunto definido, nada é cobrado.
+
+**Depois da primeira entrega da semana, o líder só pode reduzir o conjunto ou dispensar a semana, nunca acrescentar.**
+Assim, quem já completou não passa a dever, como na ADR 0027 §1. Antes da primeira entrega, muda à vontade.
 
 Os tipos ficam na config (R17), com o banco espelhando só as chaves: vídeo de um tema escolhido, vídeo do tema da semana,
 análise à mão, vídeo externo e colaboração. As quantidades não ficam na config: são do líder.
@@ -40,18 +44,24 @@ análise à mão, vídeo externo e colaboração. As quantidades não ficam na c
 ### 2. A pessoa envia links
 
 - Um link `https://` por entrega. O app não baixa, não abre e não hospeda nada.
-- O host aceito depende do tipo: para vídeo, a regra da ADR 0027; para a análise, os quatro serviços de arquivo. O app não
-  confere se o arquivo está aberto para o líder, e a tela avisa.
+- O host aceito depende do tipo: para vídeo, a regra da ADR 0027; para a análise, os quatro serviços de arquivo. O vídeo
+  que o líder indica segue a regra dos cursos (ADR 0026). O app não confere se o arquivo está aberto para o líder, e a tela avisa.
 - Ela envia cada link quando quiser, também de semanas passadas, até o fim do ciclo. O atrasado fica marcado.
-- Vale o conjunto da série em que ela está. Semana dispensada não conta como falta.
+- Vale o conjunto da série em que ela está. A D não tem entrega semanal.
+- **Quem sai da D com o ciclo em andamento participa a partir do seguinte** (ADR 0029 §2): neste ciclo, não deve entregas. O
+  efeito do rebaixamento está em aberto (§8).
+- Semana dispensada não conta como falta.
 
 ### 3. O líder confere
 
-- Só o **líder da casa** da pessoa, numa unidade que a alcança; ninguém confere a si mesmo. A regra fica numa função do
-  banco (R15), como a de quem muda a série (ADR 0029 §2). O papel do gestor nacional está em aberto (§8).
+- Confere **quem pode mudar a série da pessoa**, pela mesma função do banco (R15, ADR 0029 §2): o líder da casa dela, numa
+  unidade que a alcança, ou o gestor nacional. Ninguém confere a si mesmo. O líder também tem série: as entregas dele são
+  conferidas por um líder da casa acima ou, se não houver, pelo gestor nacional.
+- Monitor, gestores de estado e de região, colegas e outras casas não veem as entregas, nem pela auditoria (ADR 0029 §3).
 - Ele abre a semana de uma pessoa e confirma tudo de uma vez, ou devolve um link com motivo de lista fechada. Não há
   texto livre.
-- Cada pessoa mostra "X de Y semanas completas". O app não muda a série sozinho.
+- Cada pessoa mostra "X de Y semanas completas". Y são as semanas já encerradas, não dispensadas e com algo pedido à série
+  dela. O app não muda a série sozinho.
 
 Conferir por semana, e não por link, é o que cabe no trabalho do líder: 20 pessoas podem somar 90 links por semana.
 
@@ -62,7 +72,7 @@ Conferir por semana, e não por link, é o que cabe no trabalho do líder: 20 pe
 - `series_deliveries`: vínculo de casa, ciclo, semana, tipo, posição, link cifrado, situação, motivo da devolução e datas.
 
 RLS em todas, sem leitura direta pela API. O conjunto fica gravado por semana, e mudar a semana seguinte não altera o que
-já foi pedido.
+já foi pedido. O banco recusa acrescentar depois da primeira entrega (§1).
 
 **Por que não atividades da casa (ADR 0021):** seriam dezenas por semana, cada uma com prazo e resposta próprios.
 **Por que não os modelos de missão (ADR 0025):** são da equipe, e a entrega é da pessoa na casa.
@@ -73,7 +83,9 @@ já foi pedido.
   serão apagados.
 - **O líder,** num arquivo com as entregas da casa dele: pessoa, série, semana, tipo, situação e link. Só entram as pessoas
   que ele pode conferir. O arquivo é montado na hora e não fica guardado no servidor.
-- **Exportar conta como ler:** vai ao `audit_log`, sem os links, e a pessoa vê quem levou as entregas dela.
+- **Exportar conta como ler:** cada pessoa do arquivo vai ao `audit_log`, sem os links, e vê quem levou as entregas dela.
+- **Limite próprio:** uma exportação por dia para cada casa e unidade, fora do limite de 60 pessoas por hora das outras
+  leituras. Com aquele limite, um líder com mais de 60 pessoas não conseguiria baixar o arquivo.
 
 O arquivo do líder **tira dado sensível do app**, porque o link de um vídeo de opinião liga a pessoa a uma posição
 política. O gestor escolheu assim sabendo disso. A tela diz isso antes de baixar, e o apagamento em 30 dias não alcança
@@ -82,9 +94,10 @@ o arquivo baixado.
 ### 6. Guarda e dado pessoal
 
 - O link vai cifrado (R13, ADR 0003), com o contexto da linha.
-- Ler as entregas de outra pessoa segue a ADR 0027: registro no `audit_log`, limite por hora e aviso em "quem acessou o meu
+- Ler as entregas de outra pessoa segue a ADR 0027: registro no `audit_log`, limite de 60 pessoas por hora e aviso em "quem acessou o meu
   contato".
-- 30 dias depois do fim do ciclo, os links são apagados. Ficam o tipo, a semana e a situação.
+- 30 dias depois do fechamento do ciclo (ADR 0016), os links são apagados. Ficam o tipo, a semana e a situação. Reabrir o
+  ciclo não traz de volta o que já foi apagado.
 - Na exclusão da conta, tudo sai em cascata.
 - O **termo** precisa dizer que as entregas são guardadas, quem as vê e que o líder pode exportá-las. O termo v2 (#819) fala
   da série e da trilha, não das entregas.
@@ -102,12 +115,17 @@ o arquivo baixado.
 O código das partes 2 a 5 espera estas respostas:
 
 1. **Dois líderes da mesma casa** (o do estado e o da região) alcançam a mesma pessoa. Quem monta a semana dela?
-2. **Mudou de série no meio do ciclo** (sair da D ou ser rebaixado é permitido): a pessoa passa a dever o conjunto da
-   série nova já na semana em curso ou só na próxima?
+   Recomendação: o mais próximo dela, o da região antes do estado.
+2. **Foi rebaixado no meio do ciclo,** inclusive para a D, que não tem entrega semanal: o conjunto da série nova vale já na
+   semana em curso ou só na próxima? Recomendação: só na próxima.
 3. **Saiu da casa antes do fim do ciclo:** os links são apagados na saída, como na trilha, ou seguem os 30 dias?
-4. **Dispensa por prova:** a semana é dispensada para a casa toda ou também para uma pessoa só?
-5. **O gestor nacional** confere e exporta quando não há líder, como nas séries, ou só o líder?
-6. **Termo:** as entregas entram no v2 antes de publicar ou numa versão seguinte, antes de março?
+   Recomendação: na saída.
+4. **Dispensa por prova:** a semana é dispensada para a casa toda ou também para uma pessoa só? Se for por pessoa, sem
+   guardar o motivo, que pode revelar dado de saúde. Recomendação: também por pessoa, sem motivo.
+5. **O gestor nacional também exporta** as entregas, ou só o líder da casa? Ele já confere quem não tem líder acima.
+   Recomendação: só o líder, para o dado circular menos.
+6. **Termo:** as entregas entram no v2 antes de publicar ou numa versão seguinte, antes de março? Recomendação: no v2, se
+   ele ainda não foi publicado, para não pedir um segundo aceite.
 
 ## Alternativas consideradas
 
