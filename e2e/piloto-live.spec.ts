@@ -60,7 +60,7 @@ async function firstAccess(browser: Browser, who: Omit<Person, "page">, house: s
   await expect(page).toHaveURL(/\/casa$/);
   await page.getByRole("button", { name: "Não aceito, prefiro escolher a casa" }).click();
   await page.getByRole("button", { name: house, exact: true }).click();
-  await page.getByRole("button", { name: "Aceitar" }).click();
+  await page.getByRole("button", { name: `Escolher ${house}` }).click();
   await expect(page.getByRole("main").getByText("Minha casa", { exact: true }).first()).toBeVisible();
   await page.getByTestId("continue-link").click();
   await expect(page).toHaveURL(/\/conta\/dados$/);

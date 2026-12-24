@@ -19,7 +19,8 @@ Na segunda reunião com o stakeholder, ficou definido:
    porta-vozes, coordenação de equipe, produção intelectual e produção de conteúdo. A
    instância piloto tem **quatro** casas. A pessoa escolhe a casa se já sabe o que quer
    fazer; se não sabe, responde a um questionário. Depois vê uma apresentação da casa e
-   **aceita** a casa.
+   **aceita** a casa. Se compara as casas e prefere outra, "Escolher <casa>" já grava, sem outra
+   tela (#803).
 3. **A hierarquia tem dois eixos.** Pelo território: nacional → estado → região (a
    "incubadora" regional). Dentro de cada região há **coordenadores de casa** e **equipes**.
    Uma equipe mistura pessoas de casas diferentes.

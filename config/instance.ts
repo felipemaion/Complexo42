@@ -506,7 +506,9 @@ export const instance = parseInstanceConfig({
     consentAccept: "Aceito e quero responder",
     consentDecline: "Não aceito, prefiro escolher a casa",
     progress: "{current} de {total}",
-    scaleLegend: "Quanto você se identifica com a ou com b?",
+    // Pergunta do grupo para o leitor de tela; a dica aparece embaixo dos círculos até a primeira escolha (#798).
+    scaleLegend: "Qual das duas frases combina mais com você, e quanto?",
+    scaleHint: "Quanto maior o círculo, mais combina com você.",
     // Intensidade de cada círculo, da ponta "a" à ponta "b"; a frase da posição junta a intensidade ao texto da alternativa.
     scaleIntensities: ["Totalmente", "Na maior parte das vezes", "Um pouco mais", "Um pouco mais", "Na maior parte das vezes", "Totalmente"],
     nextButton: "Próxima",
@@ -519,6 +521,9 @@ export const instance = parseInstanceConfig({
     firstStepsTitle: "Primeiros passos",
     videosTitle: "Vídeos",
     acceptButton: "Aceitar",
+    // Quem escolheu a casa a confirma pelo nome, uma vez só (#803).
+    chooseButton: "Escolher {house}",
+    chooseNotice: "Depois de escolher, você só consegue mudar de casa por conta própria quando a troca estiver aberta.",
     chooseOtherButton: "Escolher outra casa",
     // Escolher outra casa com comparação (#240): o mínimo de membros com resultado para mostrar o perfil médio da casa
     // (menos que isso, só "poucos membros") e quanto tempo o servidor guarda a média em memória.
@@ -526,7 +531,7 @@ export const instance = parseInstanceConfig({
     averageCacheSeconds: 600,
     compare: {
       title: "Compare as casas",
-      intro: "Escolha uma casa para ver como o seu perfil se compara e o que se espera dela. Nada é confirmado até você escolher.",
+      intro: "Toque em uma casa para ver como o seu perfil se compara e o que se espera dela. A escolha só vale quando você tocar no botão \"Escolher\", no fim da comparação.",
       suggestedBadge: "Sugerida",
       currentBadge: "Atual",
       // Texto completo dos chips para leitor de tela (a versão curta fica escondida dele).
@@ -545,7 +550,6 @@ export const instance = parseInstanceConfig({
       expectNone: "Nenhuma resposta sua contradiz o que esta casa espera.",
       expectUnavailable: "Não foi possível mostrar o que se espera desta casa agora.",
       loading: "Carregando a comparação...",
-      confirmButton: "Escolher esta casa",
       backButton: "Voltar para a casa sugerida",
     },
     submitting: "Calculando o seu resultado...",

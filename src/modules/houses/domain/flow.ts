@@ -26,7 +26,7 @@ export type Step =
    * `chart`: o perfil da pessoa (só os eixos da casa), quando a casa veio do questionário;
    * `byPoles`: o mapa das casas para as zonas coloridas do gráfico (#201).
    */
-  | { kind: "presentation"; houseId: string; method: JoinMethod; chart?: readonly ChartAxis[]; byPoles?: HouseByPoles; compareToken?: string; returnTo?: CompareStep }
+  | { kind: "presentation"; houseId: string; method: JoinMethod; chart?: readonly ChartAxis[]; byPoles?: HouseByPoles; compareToken?: string }
   /**
    * "Escolher outra casa" depois do questionário (#240): as quatro casas, a sugerida em destaque; `selectedId` é a casa que a
    * pessoa está comparando (ainda sem confirmar). As respostas ficam no estado: a comparação (o que se espera, o perfil
@@ -72,8 +72,6 @@ export type FlowEvent =
   | { type: "choose_other" }
   /** Na comparação: seleciona (só destaca) uma das casas. */
   | { type: "house_selected"; houseId: string }
-  /** Na comparação: confirma a casa selecionada (segue para a apresentação, onde se aceita). */
-  | { type: "house_confirmed" }
   | { type: "back" };
 
 /** O que o fluxo precisa do questionário: a ordem dos itens (a pontuação é do servidor). */
@@ -103,7 +101,6 @@ export function nextFlow(state: FlowState, event: FlowEvent, ctx: FlowContext): 
         if (step.currentId !== undefined || step.suggestedId === undefined) return state;
         return at({ kind: "presentation", houseId: step.suggestedId, method: "questionnaire", ...(step.chart && { chart: step.chart }), ...(step.byPoles && { byPoles: step.byPoles }), ...(step.compareToken && { compareToken: step.compareToken }) }, answers);
       case "presentation":
-        if (step.returnTo) return at(step.returnTo, answers);
         return at(step.method === "questionnaire" ? { kind: "question", index: last } : { kind: "activities" }, answers);
       default:
         return state;
@@ -130,7 +127,6 @@ export function nextFlow(state: FlowState, event: FlowEvent, ctx: FlowContext): 
       return at({ kind: "presentation", houseId: event.houseId, method: "self" }, answers);
     case "presentation":
       if (event.type !== "choose_other") return state;
-      if (step.returnTo) return at(step.returnTo, answers);
       // Depois do questionário, escolher outra casa abre a comparação (as respostas ficam para ela); vindo da lista, volta à lista.
       if (step.method === "questionnaire") {
         return at({ kind: "compare", suggestedId: step.houseId, ...(step.chart && { chart: step.chart }), ...(step.byPoles && { byPoles: step.byPoles }), ...(step.compareToken && { compareToken: step.compareToken }) }, answers);
@@ -139,18 +135,17 @@ export function nextFlow(state: FlowState, event: FlowEvent, ctx: FlowContext): 
       return at({ kind: "activities" }, {});
     case "compare":
       if (event.type === "house_selected") return at({ ...step, selectedId: event.houseId }, answers);
-      if (event.type !== "house_confirmed" || step.selectedId === undefined || step.selectedId === step.currentId) return state;
-      // Na troca de casa (#268) a apresentação guarda a volta à comparação (com a casa selecionada).
-      if (step.currentId !== undefined) {
-        const isSuggested = step.selectedId === step.suggestedId;
-        return at({ kind: "presentation", houseId: step.selectedId, method: isSuggested ? "questionnaire" : "self", ...(isSuggested && step.chart && { chart: step.chart }), ...(isSuggested && step.byPoles && { byPoles: step.byPoles }), ...(isSuggested && step.compareToken && { compareToken: step.compareToken }), returnTo: step }, answers);
-      }
-      // Confirmar a própria casa sugerida mantém a entrada pelo questionário; outra casa é escolha direta (self).
-      if (step.selectedId === step.suggestedId) {
-        return at({ kind: "presentation", houseId: step.selectedId, method: "questionnaire", ...(step.chart && { chart: step.chart }), ...(step.byPoles && { byPoles: step.byPoles }), ...(step.compareToken && { compareToken: step.compareToken }) }, answers);
-      }
-      return at({ kind: "presentation", houseId: step.selectedId, method: "self" }, {});
+      return state;
   }
+}
+
+/**
+ * O que gravar ao confirmar na comparação (#803: uma confirmação só, sem outra tela depois). A própria casa sugerida mantém a
+ * entrada pelo questionário; outra casa é escolha direta (self). Sem casa selecionada, ou na casa atual, não há o que confirmar.
+ */
+export function confirmedChoice(step: CompareStep): { houseId: string; method: JoinMethod } | null {
+  if (step.selectedId === undefined || step.selectedId === step.currentId) return null;
+  return { houseId: step.selectedId, method: step.selectedId === step.suggestedId ? "questionnaire" : "self" };
 }
 
 /** O servidor respondeu ao envio das respostas: segue para a casa ou volta à última pergunta. */

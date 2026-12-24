@@ -302,9 +302,8 @@ test("escolher outra casa depois do questionário: compara as casas antes de con
 
   // Casa do polo oposto nos dois eixos: todas as respostas "muito a" contradizem o que ela espera.
   const opposite = questionnaire.houseByPoles.bb;
-  // O nome da casa é o alt do escudo do cartão (o config/instance não carrega sob o Playwright: usa server-only). O texto
-  // visível do cartão vai em MAIÚSCULAS por CSS, então innerText não serve.
-  const oppositeName = (await page.getByTestId(`compare-house-${opposite}`).getByRole("img").getAttribute("alt"))!;
+  // O nome no cartão vai em MAIÚSCULAS por CSS: textContent devolve o da config (que não carrega sob o Playwright).
+  const oppositeName = (await page.getByTestId(`compare-house-${opposite}`).locator("span.uppercase").textContent())!;
   await page.getByTestId(`compare-house-${opposite}`).click();
   const houseItems = questionnaire.axes.house1.itemIds.length + questionnaire.axes.house2.itemIds.length;
   await expect(page.getByTestId("expectation")).toHaveCount(houseItems);
@@ -322,10 +321,22 @@ test("escolher outra casa depois do questionário: compara as casas antes de con
   expect(bodies).toContainEqual([{ houseId: opposite, token: expect.stringMatching(/^v\d+\./) }]);
   expect(JSON.stringify(bodies.at(-1))).not.toContain("answers");
 
-  // Confirmar leva à apresentação da casa (escolha direta); aceitar grava como self.
-  await page.getByRole("button", { name: "Escolher esta casa" }).click();
-  await expect(page.getByTestId("house-name")).toHaveText(oppositeName);
-  await page.getByRole("button", { name: "Aceitar" }).click();
+  // No celular (#800, #801): a letra do gráfico sai com 12 px ou mais, e o nome da casa cabe em uma linha do cartão.
+  await page.setViewportSize({ width: 390, height: 844 });
+  const smallest = await page.getByTestId("spider-chart").locator("svg text").evaluateAll((nodes) =>
+    Math.min(...nodes.map((node) => Number(node.getAttribute("font-size")) * (node as SVGTextElement).getScreenCTM()!.a)));
+  expect(smallest).toBeGreaterThanOrEqual(12);
+  const linesOfName = await page.locator('[data-testid^="compare-house-"] span.uppercase').evaluateAll((nodes) =>
+    nodes.map((node) => {
+      const range = document.createRange();
+      range.selectNodeContents(node);
+      return range.getClientRects().length;
+    }));
+  expect(linesOfName).toEqual([1, 1, 1, 1]);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+
+  // Uma confirmação só (#803): o botão diz o nome da casa e já grava, como self.
+  await page.getByRole("button", { name: `Escolher ${oppositeName}`, exact: true }).click();
   await expect(page.getByRole("main").getByText("Minha casa", { exact: true }).first()).toBeVisible();
   expect(await houseRows(member.id)).toEqual([expect.objectContaining({ join_method: "self", house_key: opposite })]);
   await expectTotemAsMedalOnly(page, scored.totem);
@@ -385,7 +396,6 @@ test("trocar de casa com a janela aberta: tela de comparação com a casa atual 
   await page.getByTestId("compare-confirm").click();
   // Sem trava de 4 meses (ADR 0016): a confirmação não traz aviso de prazo.
   await expect(page.getByTestId("change-lock-notice")).toHaveCount(0);
-  await page.getByRole("button", { name: "Aceitar" }).click();
   await expect(page.getByRole("main").getByText("Minha casa", { exact: true }).first()).toBeVisible();
   const rows = await houseRows(member.id);
   expect(rows).toHaveLength(1);
@@ -460,7 +470,7 @@ test("sabe → atividade → apresentação → escolher outra → aceitar (self
   await expect(page.getByTestId("house-shield")).toHaveAttribute("alt", "Alexandria");
   await expect(page.getByTestId("house-shield")).toHaveAttribute("width", "180");
   await expect(page.getByTestId("app-logo").first()).toHaveAttribute("alt", /\S/);
-  await page.getByRole("button", { name: "Aceitar" }).click();
+  await page.getByRole("button", { name: "Escolher Alexandria" }).click();
   await expect(page.getByRole("main").getByText("Minha casa", { exact: true }).first()).toBeVisible();
   // Casa definida com a janela fechada: sem data nem link de troca (ADR 0016).
   await expect(page.getByTestId("house-lock-notice")).toHaveCount(0);
@@ -489,7 +499,7 @@ test("recusar o termo leva à escolha direta e não grava aceite", async ({ page
   await expect(page.getByRole("main").getByRole("listitem").getByRole("button")).toHaveCount(4);
   await expect(page.getByRole("main")).not.toContainText("PREENCHER");
   await page.getByRole("button", { name: "Esparta", exact: true }).click();
-  await page.getByRole("button", { name: "Aceitar" }).click();
+  await page.getByRole("button", { name: "Escolher Esparta" }).click();
   await expect(page.getByRole("main").getByText("Minha casa", { exact: true }).first()).toBeVisible();
 
   expect(actionBodies(requests)).toEqual([[{ houseId: "esparta", joinMethod: "self" }]]);
@@ -505,7 +515,7 @@ test("quem ainda não está ativo vê o motivo e nada é gravado", async ({ page
   await page.goto("/casa");
   await page.getByRole("button", { name: "Não aceito, prefiro escolher a casa" }).click();
   await page.getByRole("button", { name: "Esparta", exact: true }).click();
-  await page.getByRole("button", { name: "Aceitar" }).click();
+  await page.getByRole("button", { name: "Escolher Esparta" }).click();
   await expect(page.getByRole("main").getByRole("alert")).toHaveText("Complete o seu cadastro antes de escolher a casa.");
   expect(await houseRows(member.id)).toEqual([]);
 });
@@ -516,7 +526,7 @@ test("quem ainda está só no estado (sem região) escolhe a casa (ADR 0011)", a
   await page.goto("/casa");
   await page.getByRole("button", { name: "Não aceito, prefiro escolher a casa" }).click();
   await page.getByRole("button", { name: "Esparta", exact: true }).click();
-  await page.getByRole("button", { name: "Aceitar" }).click();
+  await page.getByRole("button", { name: "Escolher Esparta" }).click();
   await expect(page.getByRole("main").getByText("Minha casa", { exact: true }).first()).toBeVisible();
   await expect(page.getByRole("main").getByRole("alert")).toHaveCount(0);
   expect(await houseRows(member.id)).toEqual([
@@ -530,7 +540,7 @@ test("tirada da casa pela coordenação, a pessoa vê o aviso, não volta sozinh
   await page.goto("/casa");
   await page.getByRole("button", { name: "Não aceito, prefiro escolher a casa" }).click();
   await page.getByRole("button", { name: "Esparta", exact: true }).click();
-  await page.getByRole("button", { name: "Aceitar" }).click();
+  await page.getByRole("button", { name: "Escolher Esparta" }).click();
   await expect(page.getByRole("main").getByText("Minha casa", { exact: true }).first()).toBeVisible();
   // Encerrado fora do JWT da pessoa (ended_by fica nulo, como numa operação da coordenação).
   const ended = await admin(`/rest/v1/house_members?profile_id=eq.${member.id}&left_at=is.null`, {
@@ -543,14 +553,14 @@ test("tirada da casa pela coordenação, a pessoa vê o aviso, não volta sozinh
   // A mesma casa: o banco recusa (a volta é com a coordenação).
   await page.getByRole("button", { name: "Não aceito, prefiro escolher a casa" }).click();
   await page.getByRole("button", { name: "Esparta", exact: true }).click();
-  await page.getByRole("button", { name: "Aceitar" }).click();
+  await page.getByRole("button", { name: "Escolher Esparta" }).click();
   await expect(page.getByRole("main").getByRole("alert")).toHaveText(/A coordenação encerrou o seu vínculo com esta casa/);
   expect(await houseRows(member.id)).toEqual([]);
   // Outra casa: na hora, mesmo com a troca fechada.
   await page.goto("/casa");
   await page.getByRole("button", { name: "Não aceito, prefiro escolher a casa" }).click();
   await page.getByRole("button", { name: "Atenas", exact: true }).click();
-  await page.getByRole("button", { name: "Aceitar" }).click();
+  await page.getByRole("button", { name: "Escolher Atenas" }).click();
   await expect(page.getByRole("main").getByText("Minha casa", { exact: true }).first()).toBeVisible();
   expect(await houseRows(member.id)).toEqual([{ join_method: "self", accepted_at: expect.any(String), consent_version: null, house_key: expect.not.stringMatching(/^esparta$/) }]);
 });
