@@ -12,8 +12,8 @@ const text = {
   houseLabel: "Casa",
   chooseHouse: "Escolha a casa",
   button: "Nomear",
-  done: "Feito",
-  errors: { invalid: "i", forbidden: "f", rate_limited: "r", failed: "x" },
+  done: { named: "Feito", already: "Já era" },
+  errors: { invalid: "i", forbidden: "f", rate_limited: "r", failed: "x", outside_territory: "t", other_house: "c", not_confirmed: "n" },
 };
 const action = async () => ({ status: "idle" as const });
 const render = (units: Parameters<typeof HouseLeaderForm>[0]["units"]) =>

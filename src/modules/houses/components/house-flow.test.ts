@@ -10,6 +10,7 @@ const actions = vi.hoisted(() => ({
   recordConsentAction: vi.fn(),
   submitAnswersAction: vi.fn(),
   acceptHouseAction: vi.fn(),
+  compareHouseAction: vi.fn(),
 }));
 vi.mock("../server/actions", () => actions);
 vi.mock("next/navigation", async (importOriginal) => ({
@@ -28,6 +29,7 @@ const outdated = () => Promise.reject(new Error('Failed to find Server Action "a
 // Casas com atividades já entregues: o caminho "já sei o que quero fazer" só existe assim (#292).
 const delivered = instance.houses.map((house) => ({ ...house, activities: [`Atividade de ${house.name}`] }));
 const mount = (houses = delivered) => render(createElement(HouseFlow, { houses, questionnaire, text }));
+const choose = (house: { name: string }) => text.chooseButton.replace("{house}", house.name);
 const click = (name: string) => fireEvent.click(screen.getByRole("button", { name }));
 
 async function answerEverything() {
@@ -72,9 +74,41 @@ describe("HouseFlow com a Server Action rejeitada (#315)", () => {
     mount();
     click(text.consentDecline);
     click(delivered[0]!.activities[0]!);
-    click(text.acceptButton);
+    click(choose(delivered[0]!));
     expect((await screen.findByRole("alert")).textContent).toBe(text.errors.app_updated);
-    await waitFor(() => expect((screen.getByRole("button", { name: text.acceptButton }) as HTMLButtonElement).disabled).toBe(false));
+    await waitFor(() => expect((screen.getByRole("button", { name: choose(delivered[0]!) }) as HTMLButtonElement).disabled).toBe(false));
+  });
+});
+
+/** O texto ligado ao botão, que o leitor de tela diz junto. */
+const describedBy = (button: HTMLElement) => document.getElementById(button.getAttribute("aria-describedby") ?? "")?.textContent;
+
+describe("HouseFlow: escolher outra casa confirma uma vez só (#803)", () => {
+  afterEach(() => {
+    cleanup();
+    vi.clearAllMocks();
+  });
+
+  it("o botão diz o nome da casa e grava na hora, sem abrir outra tela; se falhar, a comparação continua", async () => {
+    const [suggested, other] = delivered as [(typeof delivered)[number], (typeof delivered)[number]];
+    actions.recordConsentAction.mockResolvedValue({ ok: true });
+    actions.submitAnswersAction.mockResolvedValue({ ok: true, houseId: suggested.id, chart: [], compareToken: "tok" });
+    actions.compareHouseAction.mockResolvedValue({ ok: true, expectations: [], average: { status: "few" } });
+    actions.acceptHouseAction.mockResolvedValue({ ok: false, error: "failed" });
+    mount();
+    await answerEverything();
+    // A sugestão do questionário continua se aceitando.
+    const accept = await screen.findByRole("button", { name: text.acceptButton });
+    // Um toque já grava: antes dele, a pessoa sabe que a troca depende de estar aberta (ADR 0016).
+    expect(describedBy(accept)).toBe(text.chooseNotice);
+    click(text.chooseOtherButton);
+    fireEvent.click(screen.getByTestId(`compare-house-${other.id}`));
+    await screen.findByTestId("expectations");
+    expect(describedBy(screen.getByTestId("compare-confirm"))).toBe(text.chooseNotice);
+    click(choose(other));
+    expect((await screen.findByRole("alert")).textContent).toBe(text.errors.failed);
+    expect(actions.acceptHouseAction.mock.calls).toEqual([[{ houseId: other.id, joinMethod: "self" }]]);
+    expect(screen.getByTestId("compare-houses")).toBeTruthy();
   });
 });
 

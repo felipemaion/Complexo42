@@ -3,6 +3,7 @@ import { expect, test, type APIRequestContext, type Page } from "@playwright/tes
 import { acceptTermIfAsked } from "./accept-term";
 import { chooseCity } from "./choose-city";
 import { giveHouse } from "./give-house";
+import { setRegistrationMode } from "./registration-window";
 import { maskedDomain, uniqueEmail, uniquePhone } from "./unique-email";
 
 // Fluxo completo do cadastro (#21), de ponta a ponta, contra o Supabase local com o Mailpit (o
@@ -127,7 +128,10 @@ let managerToken = "";
 
 test.beforeAll(async () => {
   managerToken = await createRootManager();
+  // Quem está na lista só entra com o cadastro aberto (#701).
+  await setRegistrationMode(admin, "open");
 });
+test.afterAll(() => setRegistrationMode(admin, "auto"));
 
 test("pessoa autorizada: link mágico → perfil → casa → contato → meus dados → excluir conta", async ({ browser, request, baseURL }) => {
   test.setTimeout(180_000);
@@ -150,7 +154,7 @@ test("pessoa autorizada: link mágico → perfil → casa → contato → meus d
   await page.getByRole("button", { name: "Não aceito, prefiro escolher a casa" }).click();
   await page.getByRole("button", { name: "Atenas", exact: true }).click();
   await expect(page.getByTestId("house-name")).toHaveText("Atenas");
-  await page.getByRole("button", { name: "Aceitar" }).click();
+  await page.getByRole("button", { name: "Escolher Atenas" }).click();
   await expect(page.getByRole("main").getByText("Minha casa", { exact: true })).toBeVisible();
 
   // Só então o perfil (#12): "Continuar" leva à página inicial, que manda quem não tem perfil ao formulário.

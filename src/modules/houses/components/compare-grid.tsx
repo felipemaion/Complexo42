@@ -1,5 +1,5 @@
 // "Compare as casas": grade 2x2 de cartões compactos (também no celular). Escudo centralizado em cima, nome em MAIÚSCULAS
-// (só CSS) e descrição curta (3 linhas) abaixo. O cartão selecionado leva borda grossa na cor da casa, fundo tingido e marca de
+// (só CSS) e, a partir de sm, a descrição inteira; no celular ela não cabe e aparece ao selecionar (#801). O cartão selecionado leva borda grossa na cor da casa, fundo tingido e marca de
 // seleção; os outros ficam neutros. "Atual" e "Sugerida" são chips pequenos na mesma linha. Só apresentação.
 import type { InstanceConfig } from "@/modules/instance";
 import { ShieldPicture } from "./house-shield";
@@ -36,7 +36,7 @@ export function CompareHouseGrid({ houses, suggestedId, currentId, selectedId, t
               style={{
                 borderWidth: isSelected ? 4 : 2,
                 // A borda grossa não empurra o conteúdo: o padding compensa os 2 px a mais.
-                padding: isSelected ? "14px 10px" : "16px 12px",
+                padding: isSelected ? "14px 6px" : "16px 8px",
                 borderColor: isSelected ? color : isCurrentIdle ? `color-mix(in srgb, ${color} 55%, transparent)` : neutralBorder,
                 ...(isSelected && { backgroundColor: `color-mix(in srgb, ${color} 14%, transparent)` }),
               }}
@@ -59,12 +59,13 @@ export function CompareHouseGrid({ houses, suggestedId, currentId, selectedId, t
               )}
               <ShieldPicture
                 assets={shieldAssets(house.id)}
-                alt={house.name}
+                // O nome vem logo abaixo, no mesmo botão: repetido no alt, o leitor de tela o diria duas vezes.
+                alt=""
                 size={96}
                 testId="house-shield"
                 fluid={{ className: "size-[72px] sm:size-[96px]", sizes: "(min-width: 640px) 96px, 72px" }}
               />
-              <span className="max-w-full break-words hyphens-auto text-lg font-bold uppercase tracking-wide">{house.name}</span>
+              <span className="max-w-full break-words hyphens-auto text-base font-bold uppercase sm:text-lg sm:tracking-wide">{house.name}</span>
               {(house.id === currentId || house.id === suggestedId || isSelected) && (
                 <span className="flex flex-wrap items-center justify-center gap-1">
                   {house.id === currentId && <span className={chip} data-testid="current-badge"><span aria-hidden="true">{text.currentBadge}</span><span className="sr-only">{text.currentLabel}</span></span>}
@@ -72,7 +73,7 @@ export function CompareHouseGrid({ houses, suggestedId, currentId, selectedId, t
                   {isSelected && <span className="text-sm font-semibold">{text.selectedBadge}</span>}
                 </span>
               )}
-              <span className="line-clamp-3 text-base font-normal">{house.description}</span>
+              <span className="hidden text-base font-normal sm:block">{house.description}</span>
             </button>
           </li>
         );

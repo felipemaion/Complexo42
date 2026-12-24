@@ -3,7 +3,7 @@
 // vale a intensidade do polo (0 a 100). Com `houses`, desenha as zonas coloridas das casas (#201):
 // o quadrante entre os polos dos eixos 1 e 2 que formam cada casa, com o nome dentro e a legenda.
 // Só apresentação: a geometria vem de domain/chart.ts.
-import { chartSpokes, houseZones, spokePoint, type ChartAxis } from "../domain/chart";
+import { chartSpokes, houseZones, spokeLabel, spokePoint, type ChartAxis } from "../domain/chart";
 import type { HouseByPoles } from "../domain/chart";
 
 /** Uma casa na legenda e nas zonas, com a cor dela sobre o fundo escuro do tema. */
@@ -28,15 +28,15 @@ type Props = {
   compare?: { chart: readonly ChartAxis[]; label: string };
 };
 
-const size = 360;
-// Margem dos lados: os nomes dos polos à esquerda e à direita cabem inteiros.
-const sidePad = 90;
-const center = { x: size / 2, y: size / 2 };
-const radius = 120;
-const labelRadius = radius + 26;
-const zoneLabelRadius = radius * 0.74;
-// Caixa do nome da casa: largura estimada pelo número de letras (fonte de 13px em negrito).
-const labelCharWidth = 7.6;
+// O desenho tem quase a largura do cartão no celular (#800): a letra do SVG sai no tamanho de texto, sem encolher.
+const width = 320;
+const height = 248;
+const center = { x: width / 2, y: height / 2 };
+const radius = 100;
+const poleFontSize = 15;
+const houseFontSize = 14;
+// Largura estimada do texto em negrito, por letra.
+const charWidth = (fontSize: number) => fontSize * 0.6;
 const labelPadX = 7;
 const labelHeight = 22;
 const gridSteps = [0.25, 0.5, 0.75, 1] as const;
@@ -50,12 +50,16 @@ export function SpiderChart({ chart, title, houses, compare }: Readonly<Props>) 
   const spokes = chartSpokes(chart);
   const compareSpokes = compare ? chartSpokes(compare.chart) : [];
   const count = spokes.length;
+  const houseLabelWidth = (name: string) => name.length * charWidth(houseFontSize) + 2 * labelPadX;
+  // Os nomes de duas casas vizinhas não se encostam, mesmo compridos.
+  const widest = Math.max(0, ...(houses?.houses ?? []).map((house) => houseLabelWidth(house.name)));
+  const zoneLabelRadius = Math.max(radius * 0.74, (widest / 2 + 3) * Math.SQRT2);
   const zones = houses ? houseZones(spokes, houses.byPoles, { center, radius, labelRadius: zoneLabelRadius }) : [];
   const houseById = new Map(houses?.houses.map((house) => [house.id, house]));
   // O gráfico é decorativo para o leitor de tela; a lista abaixo diz os mesmos números em texto.
   return (
     <figure className="flex flex-col items-center gap-2" data-testid="spider-chart">
-      <svg viewBox={`${-sidePad} 0 ${size + 2 * sidePad} ${size}`} role="img" aria-label={title} className="w-full max-w-xl">
+      <svg viewBox={`0 0 ${width} ${height}`} role="img" aria-label={title} className="w-full max-w-sm">
         {zones.map((zone) => {
           const house = houseById.get(zone.houseId);
           if (!house) return null;
@@ -77,23 +81,7 @@ export function SpiderChart({ chart, title, houses, compare }: Readonly<Props>) 
         ))}
         {spokes.map((spoke, index) => {
           const end = spokePoint(index, count, radius, center);
-          const label = spokePoint(index, count, labelRadius, center);
-          return (
-            <g key={`${spoke.side}-${spoke.axis}`}>
-              <line x1={center.x} y1={center.y} x2={end.x} y2={end.y} stroke="currentColor" strokeOpacity={0.25} />
-              <text
-                x={label.x}
-                y={label.y}
-                textAnchor={label.x < center.x - 8 ? "end" : label.x > center.x + 8 ? "start" : "middle"}
-                dominantBaseline="middle"
-                fontSize={14}
-                fontWeight={700}
-                className={spoke.side === "a" ? "fill-primary-ink" : "fill-secondary-ink"}
-              >
-                {spoke.label}
-              </text>
-            </g>
-          );
+          return <line key={`${spoke.side}-${spoke.axis}`} x1={center.x} y1={center.y} x2={end.x} y2={end.y} stroke="currentColor" strokeOpacity={0.25} />;
         })}
         <polygon
           points={pointsOf(spokes.map((spoke, index) => spokePoint(index, count, Math.max(3, (radius * spoke.intensity) / 100), center)))}
@@ -116,23 +104,45 @@ export function SpiderChart({ chart, title, houses, compare }: Readonly<Props>) 
           const point = spokePoint(index, count, Math.max(3, (radius * spoke.intensity) / 100), center);
           return <circle key={`dot-${spoke.side}-${spoke.axis}`} cx={point.x} cy={point.y} r={4} className={spoke.side === "a" ? "fill-primary-ink" : "fill-secondary-ink"} />;
         })}
+        {/* Nomes dos polos depois das linhas, com contorno na cor do fundo: dos lados eles passam por cima da grade. */}
+        {spokes.map((spoke, index) => {
+          const label = spokeLabel(index, count, spoke.label.length * charWidth(poleFontSize), { center, radius, width });
+          return (
+            <text
+              key={`label-${spoke.side}-${spoke.axis}`}
+              x={label.x}
+              y={label.y}
+              textAnchor={label.anchor}
+              dominantBaseline="middle"
+              fontSize={poleFontSize}
+              fontWeight={700}
+              paintOrder="stroke"
+              strokeWidth={4}
+              strokeLinejoin="round"
+              style={{ stroke: "var(--c-surface)" }}
+              className={spoke.side === "a" ? "fill-primary-ink" : "fill-secondary-ink"}
+            >
+              {spoke.label}
+            </text>
+          );
+        })}
         {/* Nomes das casas por último, por cima de tudo: o retângulo opaco (cor do fundo, borda na cor da casa) impede que as linhas passem pela palavra. */}
         {zones.map((zone) => {
           const house = houseById.get(zone.houseId);
           if (!house) return null;
-          const width = house.name.length * labelCharWidth + 2 * labelPadX;
+          const boxWidth = houseLabelWidth(house.name);
           return (
             <g key={`label-${zone.polesKey}`} data-testid="house-zone-label">
               <rect
-                x={zone.label.x - width / 2}
+                x={zone.label.x - boxWidth / 2}
                 y={zone.label.y - labelHeight / 2}
-                width={width}
+                width={boxWidth}
                 height={labelHeight}
                 rx={labelHeight / 3}
                 style={{ fill: "var(--c-surface)", stroke: house.color }}
                 strokeWidth={1}
               />
-              <text x={zone.label.x} y={zone.label.y} textAnchor="middle" dominantBaseline="central" fontSize={13} fontWeight={700} fill="currentColor">
+              <text x={zone.label.x} y={zone.label.y} textAnchor="middle" dominantBaseline="central" fontSize={houseFontSize} fontWeight={700} fill="currentColor">
                 {house.name}
               </text>
             </g>

@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { instance } from "@config/instance";
 import { DELETE_ACCOUNT_PATH, MY_DATA_PATH, MY_DATA_STATUS_PARAM, parseMyDataStatus } from "@/modules/privacy";
 import { signOut } from "@/server/auth/actions";
-import { waitlistPageRedirect } from "@/server/auth/session";
+import { waitlistPageRedirect, waitlistReason } from "@/server/auth/session";
 import { buttonClass, cardClass, noticeClass, PageShell, textLinkClass } from "@/modules/ui";
 
 // Tela de quem está na lista de espera (ADR 0008 §1, #26). Não lê dado de ninguém: quem está em
@@ -20,11 +20,13 @@ export default async function WaitlistPage({ searchParams }: Props) {
   const target = await waitlistPageRedirect();
   if (target) redirect(target);
   const myDataStatus = parseMyDataStatus((await searchParams)[MY_DATA_STATUS_PARAM]);
+  // Na lista, mas com o cadastro fechado (#701): o motivo é outro, e ninguém precisa analisar nada.
+  const text = (await waitlistReason()) === "registration" ? instance.waitlist.registrationClosed : instance.waitlist;
   return (
     <PageShell width="form" isCentered>
       <div className={cardClass()}>
-        <h1 className="text-3xl font-bold sm:text-4xl">{instance.waitlist.title}</h1>
-        <p className="max-w-prose text-lg text-ink-muted">{instance.waitlist.message}</p>
+        <h1 className="text-3xl font-bold sm:text-4xl">{text.title}</h1>
+        <p className="max-w-prose text-lg text-ink-muted">{text.message}</p>
         {/* Direito de acesso também para quem espera (#130, LGPD art. 18): o mesmo POST do início, que volta para cá. */}
         <form method="post" action={MY_DATA_PATH} className="flex flex-col gap-3">
           <input type="hidden" name="volta" value="espera" />

@@ -50,7 +50,7 @@ que dá o porta-voz. A escolha da casa é livre no app, então isso se combina n
 
 Cada pessoa usa a própria conta.
 
-**Antes do dia 0:** lista de autorizados carregada (`/coordenacao/autorizados`), ciclo aberto, gestores
+**Antes do dia 0:** lista de autorizados carregada (`/coordenacao/autorizados`), ciclo aberto (é ele que abre o cadastro: sem isso, quem está na lista fica na espera, #701), gestores
 nomeados e a **região criada com as áreas salvas** (`/coordenacao/regioes`): é a cidade do perfil que põe
 a pessoa na região, e só pode ser líder de casa quem já está no território. Para o remanejamento: duas regionais, alguém com alcance nas duas e uma pessoa de teste sem
 papel ativo na origem.

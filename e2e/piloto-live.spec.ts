@@ -2,6 +2,7 @@ import { expect, test, type Browser, type Locator, type Page } from "@playwright
 import { acceptTermIfAsked } from "./accept-term";
 import { chooseCity } from "./choose-city";
 import { giveHouse } from "./give-house";
+import { setRegistrationMode } from "./registration-window";
 import { uniqueDigits, uniqueEmail, uniquePhone } from "./unique-email";
 
 // Roteiro do piloto (docs/PLANO_PILOTO.md, #40) de ponta a ponta, com contas fictícias: cada pessoa entra com a própria
@@ -9,7 +10,8 @@ import { uniqueDigits, uniqueEmail, uniquePhone } from "./unique-email";
 // gestão nacional (deploy/bootstrap-coordenacao.sh), a conta no Auth (deploy/criar-conta.sh) e o link de entrada, que
 // aqui não passa pelo e-mail (e2e/fluxo-completo.spec.ts cobre o e-mail).
 //
-// Fora daqui: abrir o ciclo e a janela, que são um estado único do banco e mexeriam nos outros specs.
+// Fora daqui: abrir o ciclo. No plano, é ele que abre o cadastro antes do dia 0; aqui o cadastro é aberto à força, por ser
+// um estado único do banco (#701; por isso o spec roda no projeto `janela`).
 const API = process.env.E2E_LIVE_SUPABASE_URL;
 const SERVICE = process.env.E2E_LIVE_SERVICE_ROLE_KEY;
 test.skip(!API || !SERVICE, "precisa do Supabase local e da chave service_role");
@@ -58,7 +60,7 @@ async function firstAccess(browser: Browser, who: Omit<Person, "page">, house: s
   await expect(page).toHaveURL(/\/casa$/);
   await page.getByRole("button", { name: "Não aceito, prefiro escolher a casa" }).click();
   await page.getByRole("button", { name: house, exact: true }).click();
-  await page.getByRole("button", { name: "Aceitar" }).click();
+  await page.getByRole("button", { name: `Escolher ${house}` }).click();
   await expect(page.getByRole("main").getByText("Minha casa", { exact: true }).first()).toBeVisible();
   await page.getByTestId("continue-link").click();
   await expect(page).toHaveURL(/\/conta\/dados$/);
@@ -86,12 +88,14 @@ const myTask = (page: Page, title: string) => page.getByTestId("my-task").filter
 const teamUrl = () => `/tarefas/equipes/${teamId}`;
 
 test.beforeAll(async () => {
+  await setRegistrationMode(admin, "open");
   // Um município sem região, sorteado: a nova tentativa e os outros specs não disputam a mesma área.
   const all = await rows<{ code: number; name: string }>("municipalities?state_code=eq.SC&select=code,name");
   const taken = new Set((await rows<{ municipality_code: number }>("unit_coverage?select=municipality_code")).map((r) => r.municipality_code));
   const free = all.filter((m) => !taken.has(m.code) && all.filter((other) => other.name.includes(m.name)).length === 1);
   city = free[Number(stamp) % free.length]!.name;
 });
+test.afterAll(() => setRegistrationMode(admin, "auto"));
 
 test("antes do dia 0: a lista de autorizados, a gestão estadual e a região com área", async ({ browser }) => {
   test.setTimeout(180_000);

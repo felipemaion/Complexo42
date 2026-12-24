@@ -68,6 +68,14 @@ describe("SpiderChart com as zonas das casas", () => {
     expect(html.indexOf('data-house="casa-4"')).toBeLessThan(html.indexOf('data-house="casa-2"'));
   });
 
+  it("no celular (#800): os textos do gráfico ficam com 12 px ou mais na caixa mais estreita (278 px)", () => {
+    const html = render(houseAxes, houses);
+    const width = Number(html.match(/viewBox="0 0 (\d+) \d+"/)?.[1]);
+    const sizes = [...html.matchAll(/<text[^>]*font-size="(\d+)"/g)].map((match) => Number(match[1]));
+    expect(sizes).toHaveLength(8);
+    for (const size of sizes) expect((size * 278) / width).toBeGreaterThanOrEqual(12);
+  });
+
   it("sem `houses` o gráfico é o de antes: sem zonas nem legenda", () => {
     const html = render(houseAxes);
     expect(html).not.toContain("house-zone");

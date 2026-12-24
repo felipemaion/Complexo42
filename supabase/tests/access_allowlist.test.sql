@@ -98,6 +98,9 @@ select is(
   'quem está na espera tem vínculo com a unidade do seu estado (base do escopo da fila)'
 );
 
+-- Cadastro aberto: a espera fora do período (#701) tem o seu próprio teste (cadastro_fora_do_periodo).
+update public.cycle_windows set registration_mode = 'open' where singleton;
+
 -- Lista inicial: o e-mail de pend_in está nela.
 insert into public.access_allowlist (email_hmac, source) values (pg_temp.h('pend_in@exemplo.org'), 'academy');
 
@@ -323,13 +326,12 @@ select results_eq(
   $$ values (pg_temp.person('pend_out'), pg_temp.h('pend_out@exemplo.org')) $$,
   'quem foi para a espera no login tem o HMAC guardado (e só essa pessoa)'
 );
--- Inserir direto na lista (sem a importação) e logar de novo não libera: só a importação
--- (que confere o HMAC guardado) ou o gestor.
-insert into public.access_allowlist (email_hmac, source) values (pg_temp.h('pend_out@exemplo.org'), 'manual');
+-- Quem espera não testa a lista: vale o HMAC guardado no primeiro login, nunca o apresentado depois. Se o e-mail dela
+-- entrar na lista, aí sim, com o cadastro aberto, ela é liberada (#701, cadastro_fora_do_periodo).
 set local role authenticated;
 select pg_temp.login('pend_out');
-select is(public.resolve_access(pg_temp.h('pend_out@exemplo.org')), 'waitlisted',
-  'logar de novo não libera, mesmo com o HMAC já na lista');
+select is(public.resolve_access(pg_temp.h('pend_in@exemplo.org')), 'waitlisted',
+  'apresentar o HMAC de outra pessoa, que está na lista, não libera quem espera');
 select throws_ok(
   $$ update public.profiles set access_status = 'active' where id = (select auth.uid()) $$,
   '42501', null,

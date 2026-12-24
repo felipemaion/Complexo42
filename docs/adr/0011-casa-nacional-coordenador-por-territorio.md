@@ -74,7 +74,9 @@ obrigava a pessoa a ter região antes de escolher a casa.
      mesmo nível. Continua podendo haver mais de um líder da mesma casa no mesmo território.
    - **Líder de casa, só membro da casa** (decisão de 2026-12-11): o nomeado tem vínculo de casa
      aceito e aberto com **aquela** casa e vínculo de território vigente na região ou abaixo. Senão,
-     a resposta continua neutra, sem dizer o motivo. Na prática, o coordenador regional passa a
+     ninguém é nomeado e a tela diz isso. O motivo (fora do território ou de outra casa) só aparece
+     para quem já gere a pessoa; e-mail sem conta e pessoa fora do alcance dão a mesma resposta
+     (emenda de 2026-12-22: a tela dizia "Pedido concluído" mesmo sem nomear). Na prática, o coordenador regional passa a
      criar monitores da casa na própria região, limitados a quem já é da casa e da região.
    - **Estadual e nacional (#540, decisão de 2026-12-12):** o coordenador estadual (`manager` no
      estado) também concede e revoga o `house_coordinator` **no próprio estado**, além das regiões

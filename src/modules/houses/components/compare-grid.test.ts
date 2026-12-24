@@ -22,15 +22,26 @@ describe("CompareHouseGrid", () => {
     for (const house of houses) expect(card(html, house.id)).not.toBe("");
   });
 
-  it("cartão compacto: escudo centralizado em cima (72 px no celular, 96 px no desktop), nome em MAIÚSCULAS por CSS e descrição em até 3 linhas", () => {
+  it("cartão compacto: escudo centralizado em cima (72 px no celular, 96 px no desktop), nome em MAIÚSCULAS por CSS", () => {
     const one = card(render(), a.id);
     expect(one).toMatch(/flex-col items-center/);
     expect(one).toContain("size-[72px]");
     expect(one).toContain("sm:size-[96px]");
     expect(one).toMatch(/width="96"[^>]*height="96"|height="96"[^>]*width="96"/);
     expect(one.indexOf("<picture")).toBeLessThan(one.indexOf(`>${a.name}<`));
-    expect(one).toMatch(/<span[^>]*class="[^"]*\buppercase\b[^"]*\btracking-wide\b[^"]*"[^>]*>/);
-    expect(one).toMatch(/line-clamp-3/);
+    expect(one).toMatch(/<span[^>]*class="[^"]*\buppercase\b[^"]*\bsm:tracking-wide\b[^"]*"[^>]*>/);
+  });
+
+  it("a descrição nunca é cortada (#801): no celular sai do cartão (aparece ao selecionar); a partir de sm, inteira", () => {
+    const one = card(render(), a.id);
+    expect(one).not.toMatch(/line-clamp/);
+    expect(one).toMatch(new RegExp(`<span class="[^"]*\\bhidden\\b[^"]*\\bsm:block\\b[^"]*">${a.description.slice(0, 20)}`));
+  });
+
+  it("o nome da casa é dito uma vez só: o escudo é decorativo no cartão (#801)", () => {
+    const one = card(render(), a.id);
+    expect(one).toMatch(/<img[^>]*alt=""/);
+    expect(one.split(a.name)).toHaveLength(2 + (a.description.split(a.name).length - 1));
   });
 
   it("selecionado: aria-pressed, borda grossa na cor da casa, fundo tingido e marca de seleção; os outros, neutros e sem marca", () => {

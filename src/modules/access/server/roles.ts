@@ -16,8 +16,9 @@ import {
   type RoleGrantRequest,
   type ScopeUnit,
 } from "../domain/role-grants";
-import { houseLeaderUnits, type HouseLeaderRequest } from "../domain/house-leaders";
+import { houseLeaderOutcomeSchema, houseLeaderUnits, type HouseLeaderOutcome, type HouseLeaderRequest } from "../domain/house-leaders";
 import type { AccessClient, CoordinationClient } from "../types";
+import { AccessError } from "../types";
 import { callRpc, normalizedEmailSchema } from "./access";
 import { withDbDigest } from "@/server/db-error";
 
@@ -181,13 +182,16 @@ export async function readRoleGrantsScreen(client: CoordinationClient, userId: s
   };
 }
 
-/** Nomeia o líder de uma casa na região (#526). Sem retorno: a resposta do banco é neutra. Recusa e limite viram `AccessError`. */
-export async function grantHouseLeaderByEmail(client: AccessClient, request: HouseLeaderRequest): Promise<void> {
-  await callRpc(client, "grant_house_leader_by_email", {
+/** Nomeia o líder de uma casa (#526, #540) e devolve o que o banco respondeu. Resposta desconhecida e recusa viram `AccessError`. */
+export async function grantHouseLeaderByEmail(client: AccessClient, request: HouseLeaderRequest): Promise<HouseLeaderOutcome> {
+  const data = await callRpc(client, "grant_house_leader_by_email", {
     p_email: normalizedEmailSchema.parse(request.email),
     p_unit: z.uuid().parse(request.unitId),
     p_house: z.string().min(1).parse(request.house),
   });
+  const outcome = houseLeaderOutcomeSchema.safeParse(data);
+  if (!outcome.success) throw new AccessError("db_error");
+  return outcome.data;
 }
 
 export type HouseLeaderRow = { id: string; name: string | null; house: string; unitLabel: string; grantedAt: string };

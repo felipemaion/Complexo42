@@ -104,3 +104,27 @@ export function spokePoint(index: number, count: number, radius: number, center:
   const angle = -Math.PI / 2 + (index * 2 * Math.PI) / count;
   return { x: center.x + radius * Math.cos(angle), y: center.y + radius * Math.sin(angle) };
 }
+
+/** Onde escrever o nome de um polo: a posição e a âncora do texto. */
+export type SpokeLabel = Point & { anchor: "start" | "middle" | "end" };
+
+/** Distância do nome à ponta do raio. */
+const labelGap = 16;
+/** Folga entre a ponta de um raio horizontal e o nome dela, que só avança sobre o desenho quando é comprido. */
+const labelMargin = 4;
+
+/**
+ * Nome do polo do raio `index` (#800). Em cima e embaixo, centralizado; dos lados não há largura para o nome ao lado da ponta no
+ * celular, então ele fica logo acima dela, para fora, e nunca passa da borda do desenho. `textWidth` é a largura estimada.
+ */
+export function spokeLabel(index: number, count: number, textWidth: number, box: { center: Point; radius: number; width: number }): SpokeLabel {
+  const tip = spokePoint(index, count, box.radius, box.center);
+  const dx = tip.x - box.center.x;
+  const dy = tip.y - box.center.y;
+  const away = spokePoint(index, count, box.radius + labelGap, box.center);
+  if (Math.abs(dx) < 1) return { x: box.center.x, y: away.y, anchor: "middle" };
+  const isLevel = Math.abs(dy) < 1;
+  const y = isLevel ? tip.y - labelGap : away.y;
+  if (dx < 0) return { x: Math.max(isLevel ? tip.x - labelMargin : away.x, textWidth), y, anchor: "end" };
+  return { x: Math.min(isLevel ? tip.x + labelMargin : away.x, box.width - textWidth), y, anchor: "start" };
+}
