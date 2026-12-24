@@ -14,7 +14,7 @@ import { IntensityScale } from "@/modules/questionnaire/components/intensity-sca
 import { SpiderChart } from "@/modules/questionnaire/components/spider-chart";
 import type { ChartAxis, HouseByPoles, PublicQuestionnaire } from "@/modules/questionnaire";
 import { isPlaceholder } from "../domain/placeholder";
-import { changeHouseFlow, formatProgress, initialFlow, nextFlow, type FlowContext, type FlowEvent, type FlowState } from "../domain/flow";
+import { changeHouseFlow, confirmedChoice, formatProgress, initialFlow, nextFlow, type FlowContext, type FlowEvent, type FlowState } from "../domain/flow";
 import { guardAction } from "../domain/guard-action";
 import { refusalMessage } from "../domain/refusal";
 import { acceptHouseAction, recordConsentAction, submitAnswersAction } from "../server/actions";
@@ -172,6 +172,7 @@ export function HouseFlow({ houses, questionnaire, text, change }: Readonly<Prop
           <IntensityScale
             key={item.id}
             legend={text.scaleLegend}
+            hint={text.scaleHint}
             intensities={text.scaleIntensities}
             poleA={item.a.text}
             poleB={item.b.text}
@@ -192,7 +193,8 @@ export function HouseFlow({ houses, questionnaire, text, change }: Readonly<Prop
         </p>
       );
       break;
-    case "compare":
+    case "compare": {
+      const choice = confirmedChoice(step);
       body = (
         <CompareHouses
           houses={houses}
@@ -205,12 +207,13 @@ export function HouseFlow({ houses, questionnaire, text, change }: Readonly<Prop
           text={text}
           disabled={pending}
           onSelect={(houseId) => dispatch({ type: "house_selected", houseId })}
-          onConfirm={() => dispatch({ type: "house_confirmed" })}
+          onConfirm={() => choice && acceptHouse(choice.houseId, choice.method)}
           // Na troca de casa a comparação é a primeira tela: voltar leva à página da casa atual.
           onBack={() => (step.currentId === undefined ? dispatch({ type: "back" }) : router.replace("/casa"))}
         />
       );
       break;
+    }
     case "presentation": {
       const house = houses.find((h) => h.id === step.houseId);
       body = (
@@ -250,7 +253,8 @@ export function HouseFlow({ houses, questionnaire, text, change }: Readonly<Prop
               onClick={() => acceptHouse(step.houseId, step.method)}
               disabled={pending || !house}
             >
-              {text.acceptButton}
+              {/* "Aceitar" responde a uma sugestão; quem escolheu a casa pelo nome a confirma pelo nome (#803). */}
+              {step.method === "questionnaire" || !house ? text.acceptButton : text.chooseButton.replaceAll("{house}", house.name)}
             </button>
             <button type="button" className={secondary} onClick={() => dispatch({ type: "choose_other" })} disabled={pending}>
               {text.chooseOtherButton}

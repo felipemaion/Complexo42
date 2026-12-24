@@ -355,6 +355,7 @@ export const instanceConfigSchema = z.strictObject({
      * da ponta "a" à ponta "b". A frase da posição é "intensidade: texto da alternativa".
      */
     scaleLegend: text,
+    scaleHint: text,
     scaleIntensities: z.tuple([text, text, text, text, text, text]),
     nextButton: text,
     finishButton: text,
@@ -370,6 +371,7 @@ export const instanceConfigSchema = z.strictObject({
     firstStepsTitle: text,
     videosTitle: text,
     acceptButton: text,
+    chooseButton: text,
     chooseOtherButton: text,
     /** Comparação ao escolher outra casa (#240): mínimo de membros para o perfil médio e prazo do cache em memória. */
     // Piso de privacidade: o perfil médio só aparece com 10 membros ou mais, e o servidor guarda o agregado por 10 minutos ou mais.
@@ -397,7 +399,6 @@ export const instanceConfigSchema = z.strictObject({
       expectNone: text,
       expectUnavailable: text,
       loading: text,
-      confirmButton: text,
       backButton: text,
     }),
     /** Enquanto o resultado é enviado ao servidor, logo depois da última pergunta. */
