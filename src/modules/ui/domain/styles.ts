@@ -4,7 +4,7 @@
 export type PageWidth = "form" | "content" | "wide";
 export type ButtonVariant = "primary" | "secondary" | "danger" | "choice" | "choiceSelected";
 export type ButtonSize = "md" | "lg";
-export type NoticeTone = "info" | "error" | "success";
+export type NoticeTone = "info" | "error" | "success" | "warning";
 
 const pageWidthClass: Readonly<Record<PageWidth, string>> = {
   // Login, termo, perfil, senha: uma coluna de leitura confortável.
@@ -68,6 +68,7 @@ const noticeToneClass: Readonly<Record<NoticeTone, string>> = {
   info: "border-line bg-soft",
   error: "border-danger bg-danger-soft",
   success: "border-success bg-success-soft",
+  warning: "border-warning bg-warning-soft",
 };
 
 /** Aviso (status, erro, sucesso): o tom vem da borda e do fundo; o texto fica na cor de leitura. */

@@ -29,5 +29,6 @@ describe("estilos comuns (#324)", () => {
     expect(noticeClass("error")).toContain("border-danger");
     expect(noticeClass("error")).toContain("text-ink");
     expect(noticeClass("success")).toContain("border-success");
+    expect(noticeClass("warning")).toContain("border-warning");
   });
 });

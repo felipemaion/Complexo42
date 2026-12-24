@@ -142,3 +142,18 @@ export async function setSeriesVideo(client: HouseClient, personId: unknown, url
   const { error } = await client.rpc("set_series_video", { p_person: person.data, p_url: url.trim() || null });
   return outcome(error);
 }
+
+const pendingRow = z.array(
+  z.object({ profile_id: z.string(), delivered: z.number(), overdue: z.boolean(), has_video: z.boolean(), erase_at: z.string().nullable() }),
+);
+
+export type SeriesPending = { delivered: number; overdue: boolean; hasVideo: boolean; eraseAt: string | null };
+
+/** Quem está na primeira série e quem lê pode conferir: o que espera confirmação, atraso, vídeo e o próximo apagamento. */
+export async function readSeriesPending(client: HouseClient, house: string, unitId: string): Promise<ReadonlyMap<string, SeriesPending>> {
+  const { data, error } = await client.rpc("series_trail_pending_in", { p_house: house, p_unit: unitId });
+  const parsed = pendingRow.safeParse(data);
+  return new Map(
+    error || !parsed.success ? [] : parsed.data.map((r) => [r.profile_id, { delivered: r.delivered, overdue: r.overdue, hasVideo: r.has_video, eraseAt: r.erase_at }]),
+  );
+}

@@ -32,7 +32,7 @@ vi.mock("@/server/log", () => ({
   log: { info: () => {}, warn: (...a: unknown[]) => logged.push(a), error: (...a: unknown[]) => logged.push(a) },
 }));
 
-const { endHouseMembershipAction } = await import("./actions");
+const { endHouseMembershipAction, reviewSeriesItemAction, setSeriesVideoAction } = await import("./actions");
 
 function form(fields: Record<string, string>): FormData {
   const data = new FormData();
@@ -80,5 +80,30 @@ describe("endHouseMembershipAction (#702)", () => {
     hasClient = false;
     await expect(endHouseMembershipAction(form({ casa: HOUSE, unidade: UNIT, pessoa: PERSON }))).rejects.toThrow(`redirect:${back}?erro=failed`);
     expect(calls).toEqual([]);
+  });
+});
+
+describe("trilha da série: ações do líder (#762)", () => {
+  const of = { casa: HOUSE, unidade: UNIT, pessoa: PERSON, item: "columns" };
+
+  it("confirma sem motivo e volta para a página da pessoa", async () => {
+    await expect(reviewSeriesItemAction(form(of))).rejects.toThrow(`redirect:${back}/${PERSON}?ok=1`);
+    expect(calls).toEqual([{ fn: "review_series_item", args: { p_person: PERSON, p_item: "columns", p_reason: null } }]);
+  });
+
+  it("devolve com motivo da lista; fora dela não chama o banco", async () => {
+    await expect(reviewSeriesItemAction(form({ ...of, motivo: "incomplete" }))).rejects.toThrow("?ok=1");
+    await expect(reviewSeriesItemAction(form({ ...of, motivo: "porque sim" }))).rejects.toThrow("?erro=invalid");
+    expect(calls).toHaveLength(1);
+  });
+
+  it("salva o vídeo da pessoa e mostra a recusa do banco", async () => {
+    await expect(setSeriesVideoAction(form({ ...of, video: "https://youtu.be/abc" }))).rejects.toThrow(`redirect:${back}/${PERSON}?ok=video`);
+    rpcAnswer = { data: null, error: { code: "42501" } };
+    await expect(setSeriesVideoAction(form({ ...of, video: "" }))).rejects.toThrow(`redirect:${back}/${PERSON}?erro=forbidden`);
+    expect(calls.map((c) => c.args)).toEqual([
+      { p_person: PERSON, p_url: "https://youtu.be/abc" },
+      { p_person: PERSON, p_url: null },
+    ]);
   });
 });
