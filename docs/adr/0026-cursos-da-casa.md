@@ -167,7 +167,7 @@ Decisão do gestor (#740): quem cumpre um curso **optativo** de outra casa ganha
 - Os pontos são **creditados à casa do curso** (`activities.house_key`), e não à casa da pessoa. Por isso o optativo
   continua fora do desempenho da casa da pessoa (§3).
 - O lançamento sai no livro de pontos (`points_ledger`, ADR 0006, revisão de 2026-12-22), com a marca `elective` gravada na
-  confirmação. O curso obrigatório também dá pontos. Valores e medalha automática são provisórios (mesma revisão).
+  confirmação. O curso obrigatório também dá pontos. Valores e medalha automática estão na mesma revisão.
 - A medalha usa o gancho que a atividade já tem: `activities.badge_id` e o gatilho que a concede na confirmação
   (ADR 0021 §9). A escolha da medalha no formulário do curso, e a regra de "mínimo cumprido e nota", são da #741.
 

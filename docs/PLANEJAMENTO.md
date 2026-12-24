@@ -116,7 +116,6 @@ executa com **medalhas virtuais**. Tudo isso com o mínimo de dados pessoais e c
 Ninguém implementa até o retorno.
 - Formação de equipes: a primeira pela coordenação, com alocação de quem sobrar (#608).
 - Draft pelo coordenador da equipe e escolha do porta-voz Elite (#609).
-- Séries D, C, B e Elite (#605).
 - Onboarding por casa e elegibilidade para equipe (#606).
 
 ### Fora do POC (por enquanto)
