@@ -107,7 +107,8 @@ team_task_events + related_task_id uuid null; eventos task_dependency_added, tas
   - As aprovadas com prazo antes de hoje ficam recolhidas no começo, para "Hoje" não descer. Só a tarefa que pede ação
     logo (atrasada, vence em até 2 dias ou espera aprovação) tem o botão em destaque.
   - É também a alternativa do Gantt para leitor de tela.
-- **Missões em "Minhas tarefas":** as missões abertas das equipes da pessoa ficam ao lado da agenda (em cima, no celular),
+- **Missões em "Minhas tarefas":** as missões abertas das equipes da pessoa ficam ao lado da agenda (no celular, em cima, em uma
+  fila baixa com nome e andamento, para a primeira tarefa aparecer sem rolar),
   com o andamento, o filtro por missão (`?missao=`) e o botão "Ver no cronograma". Contam as tarefas da equipe, sem número por
   pessoa.
 - **"Coordeno":** a mesma agenda por prazo, com as tarefas em aberto de todas as equipes. As entregas que a pessoa
