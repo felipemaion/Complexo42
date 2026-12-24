@@ -58,15 +58,17 @@ CATALOGO=$(node "$AQUI/recifrar.mjs" catalogo)
 {
   node -e '
     const t = {}; for (const c of JSON.parse(process.argv[1])) (t[c.tabela] ??= new Set([c.id])).add(c.coluna);
-    const extra = { house_analysis_requests: "profile_id uuid", activity_response_links: "profile_id uuid, network text", questionnaire_results: "house_key text, source text, totem_state text" };
+    const extra = { house_analysis_requests: "profile_id uuid", activity_response_links: "profile_id uuid, network text", series_trail_links: "network text", questionnaire_results: "house_key text, source text, totem_state text" };
     for (const [n, cs] of Object.entries(t)) console.log(`create table public.${n} (${[...cs].map((c) => `${c} ${c.endsWith("_enc") ? "text" : "uuid"}`).join(", ")}${extra[n] ? `, ${extra[n]}` : ""});`);
   ' "$CATALOGO"
+  echo "create table public.house_members (id uuid, profile_id uuid);"
   echo "create schema app;"
   sed -n '/^create or replace function app.tg_questionnaire_results_answers/,/^\$\$;/p' "$AQUI"/../supabase/migrations/20261128010000_questionnaire_answers.sql
   echo "create trigger respostas before update on public.questionnaire_results for each row execute function app.tg_questionnaire_results_answers();"
 } | q || { echo "ERRO: esquema de teste"; exit 1; }
 
-# Semeia com a v1: 1200 mensagens (3 lotes) e um resultado de questionário completo.
+# Semeia com a v1: 1200 mensagens (3 lotes), um resultado de questionário completo e uma trilha de série, cujo AAD leva
+# o id da pessoa, não o do vínculo.
 semeia() {
   node -e '
     const { createCipheriv, randomBytes, randomUUID } = require("node:crypto");
@@ -74,6 +76,10 @@ semeia() {
     for (let i = 0; i < 1200; i++) { const id = randomUUID(); console.log(`insert into public.messages (id, body_enc) values (\x27${id}\x27, \x27${enc("m" + i, `messages.body_enc.${id}`)}\x27);`); }
     const p = randomUUID(), v = ["totem_enc", "scores_enc", "answers_enc"].map((c) => `\x27${enc(c, `questionnaire_results.${c}.${p}`)}\x27`);
     console.log(`insert into public.questionnaire_results (profile_id, totem_enc, scores_enc, answers_enc) values (\x27${p}\x27, ${v.join(", ")});`);
+    const m = randomUUID();
+    console.log(`insert into public.house_members values (\x27${m}\x27, \x27${p}\x27);`);
+    console.log(`insert into public.series_trail_items (house_member_id, analysis_enc) values (\x27${m}\x27, \x27${enc("analise", `series_trail_items.analysis_enc.${p}`)}\x27);`);
+    console.log(`insert into public.series_trail_links (house_member_id, url_enc, network) values (\x27${m}\x27, \x27${enc("link", `series_trail_links.url_enc.${p}_instagram`)}\x27, \x27instagram\x27);`);
   ' | q
 }
 semeia
@@ -91,6 +97,7 @@ QUEBRA_NO_LOTE=1 corre --recifrar; [ "$RC" = 1 ]; verifica "conexão que cai no 
 corre --recifrar; [ "$RC" = 0 ]; verifica "rodar de novo termina o que faltava" $?
 [ "$(versoes)" = "v2=1200" ]; verifica "todas as mensagens na v2" $?
 [ "$(echo "select count(*) from public.questionnaire_results where totem_enc like 'v2.%' and scores_enc like 'v2.%' and answers_enc like 'v2.%'" | q)" = 1 ]; verifica "as respostas do questionário sobrevivem (gatilho não dispara)" $?
+[ "$(echo "select count(*) from public.series_trail_items i join public.series_trail_links l using (house_member_id) where i.analysis_enc like 'v2.%' and l.url_enc like 'v2.%'" | q)" = 1 ]; verifica "a análise e os links da trilha também" $?
 ANTES=$(echo "select md5(string_agg(body_enc, '' order by id)) from public.messages" | q)
 corre --recifrar; [ "$RC" = 0 ] && [ "$ANTES" = "$(echo "select md5(string_agg(body_enc, '' order by id)) from public.messages" | q)" ]; verifica "repetir não muda nenhum valor" $?
 chaves "$K2" 2 ""
