@@ -119,7 +119,7 @@ incluindo reaplicar as exclusões de conta. **Ainda não instalado em produção
 ## 6. Monitoramento (#85)
 
 `vigia.sh` no servidor (disco, memória, containers, idade do backup, certificado) e o workflow "Vigia
-externo" a cada 15 min ([Vigia e alertas](OPERACAO.md#vigia-e-alertas-85)).
+externo", de melhor esforço e com atraso de horas ([Vigia e alertas](OPERACAO.md#vigia-e-alertas-85)).
 
 - [ ] **[Oracle]** o que está instalado hoje e para quem vai o alerta
 - [ ] **[Oracle]** o alerta externo chega aos mantenedores (teste derrubando o app no staging)
