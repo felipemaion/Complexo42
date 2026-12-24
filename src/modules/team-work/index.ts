@@ -9,7 +9,7 @@ export { workErrors, type WorkError } from "./domain/refusal";
 export { formToReopen, parseWorkForm, type WorkAction, type WorkCall } from "./domain/work-forms";
 export { coordinationOverview, type CoordinatedTeam, type TeamOverview } from "./domain/overview";
 export { readDeliveredTasks, readOpenWork } from "./server/overview";
-export { missionsAcrossTeams, type MissionRow, type OpenMission } from "./domain/missions-overview";
+export { filterMissions, missionsAcrossTeams, type MissionRow, type OpenMission } from "./domain/missions-overview";
 export { readMyTasks, type MyTask } from "./server/my-tasks";
 export { readMyTeams, readTeamWork, runWorkCall, type Mission, type Person, type TaskItem, type TeamTask, type TeamWork } from "./server/team-work";
 export { addDays, agendaGroups, scheduleTasks, type AgendaGroup, type PlannedTask, type ProposedTask, type ScheduledTask } from "./domain/schedule";
