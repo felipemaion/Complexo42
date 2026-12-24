@@ -5,6 +5,7 @@ import { riskCause, todayBr, type DependencyControls, type PlannedTask, type Sch
 import { buttonClass, SubmitButton } from "@/modules/ui";
 import { workAction } from "./actions";
 import { ActionButton, dateBr, Field, Hidden, inputClass } from "./forms";
+import type { Back } from "./place";
 
 const text = instance.teamWork;
 const markClass = "self-start rounded-control border-2 px-2 text-base font-semibold text-ink";
@@ -43,7 +44,7 @@ export function DependencyMarks({ task, entry, tasks }: Readonly<{ task: TeamTas
 }
 
 /** Ligar, desligar e mudar a marca. Só aparece para quem pode mexer em alguma coisa. */
-export function DependencyPanel({ task, tasks, controls, back }: Readonly<{ task: TeamTask; tasks: readonly TeamTask[]; controls: DependencyControls; back: string }>) {
+export function DependencyPanel({ task, tasks, controls, back }: Readonly<{ task: TeamTask; tasks: readonly TeamTask[]; controls: DependencyControls; back: Back }>) {
   const { linkOptions, unlinkable, canToggleApproval } = controls;
   if (linkOptions.length === 0 && unlinkable.length === 0 && !canToggleApproval) return null;
   const waitsOn = tasks.filter((t) => task.dependsOn.includes(t.id));

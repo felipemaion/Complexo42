@@ -73,7 +73,7 @@ export function TaskForMe({ userId, missions, open, mine, mission }: Readonly<{ 
       </summary>
       {/* A chave são os ids da lista, e não o tamanho: nasceu uma tarefa, o formulário volta vazio e sem aviso. */}
       <KeptForm key={`${mission ?? ""}:${mine}`} errors={text.errors} className="flex flex-col gap-3 pt-3">
-        <Hidden action="create_task" mission={mission} />
+        <Hidden action="create_task" back={{ mission }} />
         <input type="hidden" name="pessoa" value={userId} />
         <Field label={text.forMeMission}>
           <select name="alvo" required className={fieldClass()} defaultValue={mission ?? (missions.length === 1 ? missions[0]!.id : "")}>

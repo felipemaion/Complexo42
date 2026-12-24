@@ -115,6 +115,9 @@ team_task_events + related_task_id uuid null; eventos task_dependency_added, tas
 - **Contadores que filtram (`?so=`):** no topo de "Minhas", atrasadas e para hoje; em "Coordeno", também para aprovar e sem
   responsável. São links: um toque mostra só aquelas, e a ação volta com o filtro. A contagem é da lista inteira, ou da
   missão escolhida, e não só do que cabe na tela. O contador zerado não aparece.
+- **Painel da tarefa (`?tarefa=`):** em "Minhas" e "Coordeno", o título abre a tarefa ao lado da lista, com situação, prazo,
+  responsável, subitens, dependências e, para quem conduz, os ajustes. No celular, a tarefa é a tela e "Voltar para a
+  lista" leva ao cartão. A ação volta com ela aberta. A leitura e as regras são as da tela da equipe.
 - **"Cronograma" na aba Tarefas:** todas as missões abertas da pessoa (das equipes dela e das que coordena) no mesmo eixo,
   por prazo. A primeira vem aberta; as outras abrem com um toque.
   - No computador, as barras cabem na largura, sem rolar para o lado: o eixo vai de 4 semanas atrás a 12 semanas à

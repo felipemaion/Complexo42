@@ -2,23 +2,24 @@
 // JavaScript; quem pode decidir é o banco (R15).
 import Link from "next/link";
 import { instance } from "@config/instance";
-import { canDecide, taskWorth, type RunAgenda, type RunTask, type TaskCounter } from "@/modules/team-work";
+import { canDecide, taskWorth, type RunAgenda, type RunTask } from "@/modules/team-work";
 import { noticeClass } from "@/modules/ui";
-import { teamTaskPath } from "@/server/auth/routes";
+import { taskAnchor } from "@/server/auth/routes";
 import { Worth } from "../pontos/parts";
-import { ActionButton, agendaActionsClass, agendaCardClass, dateBr, OverdueMark } from "./forms";
+import { ActionButton, agendaActionsClass, agendaCardClass, agendaOpenClass, dateBr, OverdueMark } from "./forms";
+import { placePath, type TaskPlace } from "./place";
 
 const text = instance.teamWork;
 
-export type RunLookup = Readonly<{ me: string; missionTitles: ReadonlyMap<string, string>; teamNames: ReadonlyMap<string, string>; people: ReadonlyMap<string, string | null>; only?: TaskCounter }>;
+export type RunLookup = Readonly<{ me: string; missionTitles: ReadonlyMap<string, string>; teamNames: ReadonlyMap<string, string>; people: ReadonlyMap<string, string | null>; place: TaskPlace }>;
 
-function RunCard({ task, me, missionTitles, teamNames, people, only }: RunLookup & Readonly<{ task: RunTask }>) {
+function RunCard({ task, me, missionTitles, teamNames, people, place }: RunLookup & Readonly<{ task: RunTask }>) {
   const assignee = task.assigneeId === null ? text.noOne : (people.get(task.assigneeId) ?? text.unnamed);
   return (
-    <li className={agendaCardClass} data-testid="run-task">
+    <li id={taskAnchor(task.id)} className={`${agendaCardClass} ${place.task === task.id ? agendaOpenClass : ""}`} data-testid="run-task">
       <div className="flex min-w-0 flex-col gap-1">
         <h3 className="text-lg font-bold break-words">
-          <Link href={teamTaskPath(task.teamId, task.id)} className="underline decoration-line underline-offset-4">
+          <Link href={placePath({ ...place, task: task.id })} scroll={false} aria-current={place.task === task.id ? "true" : undefined} className="underline decoration-line underline-offset-4">
             {task.title}
           </Link>
         </h3>
@@ -34,9 +35,7 @@ function RunCard({ task, me, missionTitles, teamNames, people, only }: RunLookup
       {canDecide(task, me) && (
         <div className={agendaActionsClass}>
           {(["approve", "return"] as const).map((action) => (
-            <ActionButton key={action} action={action} target={task.id} only={only} label={action === "approve" ? text.approve : text.giveBack} about={task.title} variant={action === "approve" ? "primary" : "secondary"}>
-              <input type="hidden" name="vista" value="coordeno" />
-            </ActionButton>
+            <ActionButton key={action} action={action} target={task.id} back={place} label={action === "approve" ? text.approve : text.giveBack} about={task.title} variant={action === "approve" ? "primary" : "secondary"} />
           ))}
         </div>
       )}
@@ -45,7 +44,7 @@ function RunCard({ task, me, missionTitles, teamNames, people, only }: RunLookup
 }
 
 export function RunTaskAgenda({ agenda, ...lookup }: RunLookup & Readonly<{ agenda: RunAgenda }>) {
-  if (agenda.total === 0) return <p className="text-lg text-ink-muted">{lookup.only ? text.counters.empty : text.runAgenda.empty}</p>;
+  if (agenda.total === 0) return <p className="text-lg text-ink-muted">{lookup.place.only ? text.counters.empty : text.runAgenda.empty}</p>;
   return (
     <>
       {agenda.shown < agenda.total && <p className={noticeClass("info")}>{text.runAgenda.cut.replace("{shown}", String(agenda.shown)).replace("{total}", String(agenda.total))}</p>}

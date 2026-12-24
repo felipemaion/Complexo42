@@ -135,3 +135,17 @@ export async function readTeamWork(client: HouseClient, teamId: string, userId: 
       .toSorted((a, b) => Number(a.status !== "open") - Number(b.status !== "open") || a.dueOn.localeCompare(b.dueOn)),
   };
 }
+
+export type TaskDetail = Readonly<{ team: TeamWork; mission: Mission; task: TeamTask }>;
+
+/** Uma tarefa com a missão e a equipe dela, para o painel (#719). Nulo quando não existe mais ou a pessoa não a vê. */
+export async function readTaskDetail(client: HouseClient, taskId: string, userId: string, coordinates: (teamId: string) => boolean, decrypt: Decrypt): Promise<TaskDetail | null> {
+  if (!z.guid().safeParse(taskId).success) return null;
+  const { data, error } = await client.from("team_tasks").select("unit_id").eq("id", taskId).maybeSingle();
+  const found = error ? null : z.object({ unit_id: z.string() }).safeParse(data);
+  if (!found?.success) return null;
+  const team = await readTeamWork(client, found.data.unit_id, userId, coordinates(found.data.unit_id), decrypt);
+  const mission = team?.missions.find((m) => m.tasks.some((t) => t.id === taskId));
+  const task = mission?.tasks.find((t) => t.id === taskId);
+  return team && mission && task ? { team, mission, task } : null;
+}

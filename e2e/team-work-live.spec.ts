@@ -860,8 +860,41 @@ test("a aba Tarefas: quem coordena vê \"Coordeno\" sem ser membro; o membro cri
   await expect(lead.getByText("Nenhuma tarefa com este filtro.")).toBeVisible();
   await counters.getByRole("link", { name: "Mostrar todas" }).click();
   await expect(runTasks).toHaveCount(2);
+  // O painel da tarefa (#719): abre ao lado da lista, com o foco no título, e os ajustes voltam com ele aberto.
+  await lead.setViewportSize({ width: 1440, height: 900 });
   await runTasks.first().getByRole("link", { name: "Avisar os vizinhos" }).click();
-  await expect(lead).toHaveURL(new RegExp(`/tarefas/equipes/${teamId}#tarefa-`));
+  const panel = lead.getByTestId("task-panel");
+  await expect(panel.getByRole("heading", { name: "Avisar os vizinhos" })).toBeFocused();
+  await expect(panel).toContainText("Mutirão da praça");
+  await expect(runTasks).toHaveCount(2);
+  await panel.getByLabel("Prazo", { exact: true }).fill(day(5));
+  await panel.getByRole("button", { name: "Mudar prazo" }).click();
+  await expect(lead).toHaveURL(/\/tarefas\?ok=due&aba=coordeno&tarefa=[0-9a-f-]{36}$/);
+  await expect(panel).toContainText(day(5).split("-").toReversed().join("/"));
+  await expect(panel.getByText("Atrasada", { exact: true })).toHaveCount(0);
+  await panel.getByText("Mais ajustes").click();
+  await panel.getByLabel("Novo subitem").fill("Imprimir o aviso");
+  await panel.getByRole("button", { name: "Acrescentar subitem: Avisar os vizinhos" }).click();
+  await expect(panel.getByTestId("checklist")).toContainText("0 de 1");
+  await expectAccessible(lead, "painel da tarefa em coordeno");
+  // No celular, a tarefa é a tela; voltar traz a lista.
+  await lead.setViewportSize({ width: 390, height: 900 });
+  await expect(panel).toBeVisible();
+  await expect(runTasks.first()).toBeHidden();
+  await panel.getByRole("link", { name: "Voltar para a lista" }).click();
+  await expect(panel).toHaveCount(0);
+  await expect(runTasks.first()).toBeVisible();
+  // O responsável marca o subitem e inicia pelo painel, em Minhas.
+  await member.setViewportSize({ width: 1440, height: 900 });
+  await member.goto("/tarefas");
+  await mine(member, "Avisar os vizinhos").getByRole("link", { name: "Avisar os vizinhos" }).click();
+  const own = member.getByTestId("task-panel");
+  await own.getByRole("button", { name: "Imprimir o aviso" }).click();
+  await expect(own.getByTestId("checklist")).toContainText("1 de 1");
+  await own.getByRole("button", { name: "Iniciar: Avisar os vizinhos" }).click();
+  await expect(own).toContainText("Fazendo");
+  await expect(own.getByRole("button", { name: "Mudar prazo" })).toHaveCount(0);
+  await expectAccessible(member, "painel da tarefa em minhas");
 
   // Fora de qualquer equipe: nem aba, nem botão, nem nome da equipe.
   const outsider = await session(browser, fora);

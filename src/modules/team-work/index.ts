@@ -15,7 +15,7 @@ export { countTasks, counterValue, matchesCounter, mineCounters, parseCounter, r
 export { canDecide, runAgenda, type RunAgenda, type RunTask } from "./domain/run-agenda";
 export { filterMissions, missionsAcrossTeams, type MissionRow, type OpenMission } from "./domain/missions-overview";
 export { readMyTasks, type MyTask } from "./server/my-tasks";
-export { readMyTeams, readTeamNames, readTeamWork, runWorkCall, type Mission, type Person, type TaskItem, type TeamTask, type TeamWork } from "./server/team-work";
+export { readMyTeams, readTaskDetail, readTeamNames, readTeamWork, runWorkCall, type Mission, type Person, type TaskDetail, type TaskItem, type TeamTask, type TeamWork } from "./server/team-work";
 export { addDays, riskCause, scheduleTasks, type PlannedTask, type ProposedTask, type ScheduledTask } from "./domain/schedule";
 export { dueBands, type DueBand, type DueBandKey, type DueState } from "./domain/due-bands";
 export { isPressing, momentOf, scheduleLine, type LineRow, type Moment } from "./domain/schedule-line";
