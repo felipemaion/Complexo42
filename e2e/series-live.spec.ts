@@ -155,7 +155,7 @@ test("a pessoa cumpre a trilha da D, o líder confere e a passa para a C", async
   const lead = await newPage(browser, leader.email);
   await lead.goto(members);
   await expect(lead.getByRole("listitem").filter({ hasText: "Pessoa Atenas" })).toContainText("Falta informar o vídeo da análise.");
-  await lead.getByRole("link", { name: "Ver trilha: Pessoa Atenas" }).click();
+  await lead.getByRole("link", { name: /Ver trilha\s*: Pessoa Atenas/ }).click();
   await lead.getByLabel("Vídeo que esta pessoa vai analisar (link https)").fill("https://youtu.be/video-da-analise");
   await lead.getByRole("button", { name: "Salvar o vídeo" }).click();
   await expect(lead.getByRole("status")).toHaveText("Vídeo salvo.");
