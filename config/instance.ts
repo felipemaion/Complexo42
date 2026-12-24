@@ -53,6 +53,9 @@ export const instance = parseInstanceConfig({
   },
   auth: {
     title: "Entrar",
+    // Página pública com o termo vigente (B2): quem entrega o e-mail pode ler antes.
+    privacyLink: "Como usamos os seus dados",
+    privacyBack: "Voltar para Entrar",
     intro: "Escolha um jeito de entrar. Todos são gratuitos. Com o Google ou com o link por e-mail você não precisa de senha.",
     googleButton: "Entrar com Google",
     emailLabel: "Seu e-mail",

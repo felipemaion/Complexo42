@@ -22,6 +22,8 @@ const valid = {
     recoverButton: "t",
     recoverySent: "t",
     emailNeedsScript: "t",
+    privacyLink: "t",
+    privacyBack: "t",
     emailSent: "t",
     signupClosed: "t",
     signedOut: "t",

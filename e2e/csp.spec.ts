@@ -87,7 +87,7 @@ test.describe("CSP com nonce (#152)", () => {
     // Arrange
     const violations = await watchViolations(page);
 
-    for (const path of ["/", "/espera", "/conta-excluida"]) {
+    for (const path of ["/", "/privacidade", "/espera", "/conta-excluida"]) {
       // Act
       const first = await page.goto(path);
       await page.waitForLoadState("networkidle");
