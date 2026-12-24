@@ -21,6 +21,12 @@ o Resend, cujo plano grátis dá cerca de 100 e-mails por dia e 3.000 por mês.
 4. **Limites do Auth:** 40 e-mails por hora (um lote em 2 h), 100 conferências de link e 30 pedidos
    de link por IP a cada 5 minutos, um e-mail por endereço a cada 60 s.
 
+Os limites **por IP** só valem para pedido que traz o `CF-Connecting-IP`. O clique no link e a ida ao
+Google passam pela Cloudflare e o trazem; o pedido de link, a senha e a troca do código do Google saem
+do app, que só repassa o cabeçalho com `TRUST_CF_CONNECTING_IP=true` (desligado por padrão). Sem isso,
+o limite de pedidos de link por IP não é aplicado. O de e-mails por hora e o intervalo por endereço
+valem sempre.
+
 ## Quantos entram
 
 | Caminho | Por dia | Por hora |
@@ -32,7 +38,8 @@ Com 200 a 500 cadastros na primeira hora, quem usa o Google entra; por e-mail, c
 pessoas dependerem de e-mail, os lotes levam cerca de 13 dias.
 
 Quando a cota estoura, a tela responde o mesmo (para não revelar quem tem conta) e o e-mail não
-chega. Por isso a tela do link pedido diz: "Não chegou em 5 minutos? Entre com o Google".
+chega. Por isso a tela do link pedido diz: "Não chegou em 5 minutos? Entre com o Google ou peça outro
+link mais tarde".
 
 ## Alternativas
 

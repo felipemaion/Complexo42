@@ -31,7 +31,14 @@ describe("cadastro e e-mail no lançamento (ADR 0030)", () => {
     expect(composeValue("GOTRUE_RATE_LIMIT_VERIFY")).toBe("100");
   });
 
-  it("a tela do link pedido oferece o Google a quem não recebeu", () => {
-    expect(instance.auth.emailSent).toContain("Não chegou em 5 minutos? Entre com o Google");
+  it("o Supabase local usa os mesmos limites do servidor", () => {
+    const local = readFileSync("supabase/config.toml", "utf8");
+    const limite = (chave: string) => new RegExp(`^${chave} = (\\d+)$`, "m").exec(local)?.[1];
+    expect(limite("email_sent")).toBe(composeValue("GOTRUE_RATE_LIMIT_EMAIL_SENT"));
+    expect(limite("token_verifications")).toBe(composeValue("GOTRUE_RATE_LIMIT_VERIFY"));
+  });
+
+  it("a tela do link pedido diz o que fazer a quem não recebeu", () => {
+    expect(instance.auth.emailSent).toContain("Não chegou em 5 minutos? Entre com o Google ou peça outro link mais tarde.");
   });
 });

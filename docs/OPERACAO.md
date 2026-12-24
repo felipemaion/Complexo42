@@ -457,10 +457,14 @@ do deploy não recria container (ver "A sincronia da infra").
 > docker inspect -f '{{range .Config.Env}}{{println .}}{{end}}' <auth> | grep GOOGLE
 > ```
 
-**Quem entra pelo Google é só quem já está na allowlist.** O
-`GOTRUE_DISABLE_SIGNUP=true` vale para todos os provedores: uma conta Google que
-não tenha linha em `auth.users` é **recusada**, e nenhum usuário é criado. O
-Google autentica; ele não autoriza. Quem autoriza continua sendo o convite.
+**O Google autentica; ele não autoriza.** Quem cria conta nova depende do
+cadastro, que vale para todos os provedores (ADR 0030):
+
+- **Fechado** (padrão): uma conta Google sem linha em `auth.users` é
+  **recusada**, e nenhum usuário é criado.
+- **Aberto** (`DISABLE_SIGNUP=false`, no lançamento): a conta é criada, e o app
+  decide o acesso pela lista de autorizados e pelo período de cadastro. Quem não
+  passa fica na espera.
 
 ## Sessão longa (~30 dias)
 
