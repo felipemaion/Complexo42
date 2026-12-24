@@ -24,9 +24,10 @@ async function perform(formData: FormData): Promise<{ url: string; error?: WorkE
   // Os filtros do quadro voltam conferidos (ADR 0024 §5): só valores conhecidos vão para a URL. No formulário têm outro
   // nome, porque `pessoa` já é o responsável em criar e reatribuir.
   const kept = filterQuery(parseMissionFilter({ pessoa: formData.get("filtro_pessoa"), situacao: formData.get("filtro_situacao") }));
-  // O filtro por missão é só de "Minhas tarefas" (#719).
+  // "Que eu coordeno" volta para a própria aba. O filtro por missão é só de "Minhas tarefas" (#719).
   const onlyMission = formData.get("filtro_missao");
-  const filter = path === TASKS_PATH && isUuid(onlyMission) ? `&missao=${onlyMission.toLowerCase()}` : kept ? `&${kept}` : "";
+  const isRun = path === TASKS_PATH && formData.get("vista") === "coordeno";
+  const filter = isRun ? "&aba=coordeno" : path === TASKS_PATH && isUuid(onlyMission) ? `&missao=${onlyMission.toLowerCase()}` : kept ? `&${kept}` : "";
   // Só a tela da equipe tem os formulários de criar: reabre o que o envio pede (#666) e leva a página até ele.
   const reopen = (outcome: { ok: boolean; id?: string }) => {
     const form = formToReopen(formData.get("acao"), formData.get("alvo"), outcome);

@@ -5,6 +5,7 @@ import { chunks, range, readAllPages } from "@/lib/read-pages";
 import type { HouseClient } from "@/modules/houses";
 import type { MissionTask } from "../domain/mission-cards";
 import { OPEN_STATUSES } from "../domain/my-tasks";
+import type { RunTask } from "../domain/run-agenda";
 
 /** Para quem coordena, a entregue ainda está em aberto: falta aprovar. */
 const PENDING = [...OPEN_STATUSES, "delivered"];
@@ -72,4 +73,18 @@ export async function readMissionTasks(client: HouseClient, missionIds: readonly
   if (read.some((batch) => batch.error)) return null;
   const rows = progressRows.safeParse(read.flatMap((batch) => batch.data ?? []));
   return rows.success ? rows.data.map((t) => ({ missionId: t.mission_id, status: t.status, dueOn: t.due_on })) : null;
+}
+
+const runRows = z.array(taskRows.element.extend({ id: z.string(), title: z.string(), due_on: z.string() }));
+
+/** As tarefas ainda não aprovadas das equipes que a pessoa coordena, para a agenda dela (#719). Nulo quando a leitura falha. */
+export async function readRunTasks(client: HouseClient, teamIds: readonly string[]): Promise<RunTask[] | null> {
+  const read = await Promise.all(
+    chunks([...new Set(teamIds)]).map((ids) =>
+      readAllPages((from, to) => range(client.from("team_tasks").select("id,title,unit_id,mission_id,status,assignee_id,due_on").in("unit_id", ids).in("status", PENDING).order("id", { ascending: true }), from, to)),
+    ),
+  );
+  if (read.some((batch) => batch.error)) return null;
+  const rows = runRows.safeParse(read.flatMap((batch) => batch.data ?? []));
+  return rows.success ? rows.data.map((t) => ({ id: t.id, title: t.title, teamId: t.unit_id, missionId: t.mission_id, status: t.status, assigneeId: t.assignee_id, dueOn: t.due_on })) : null;
 }

@@ -4,16 +4,23 @@ import { notFound } from "next/navigation";
 import { instance } from "@config/instance";
 import { readMyActivities, singleList } from "@/modules/activities";
 import { sessionHouseClient } from "@/modules/houses";
-import { coordinationOverview, missionCards, readMissionTasks, readMyTasks, readMyTeams, readOpenWork, todayBr } from "@/modules/team-work";
+import { coordinationOverview, missionCards, readMissionTasks, readMyTasks, readMyTeams, readOpenWork, readRunTasks, readTeamNames, runAgenda, todayBr } from "@/modules/team-work";
 import { readManagedTeams } from "@/modules/teams";
 import { HOME_PATH, TASKS_PATH, teamWorkPath, TEMPLATES_PATH } from "@/server/auth/routes";
 import { requireUserClient } from "@/server/auth/session";
+import { decryptField } from "@/server/crypto";
 import { noticeClass, PageShell, textLinkClass } from "@/modules/ui";
 import { ActivityOutcome, readMyLinks } from "./activity-parts";
 import { TaskAgenda } from "./agenda-parts";
 import { RunTeams, TaskForMe, TaskTabs } from "./coordination-parts";
 import { Outcome } from "./forms";
+import { RunTaskAgenda } from "./run-agenda-parts";
 import { MissionFilterNote, MissionPanel } from "./mission-panel";
+
+/** Quem coordena a árvore toda pode ter milhares: a tela mostra as primeiras, e a contagem de cada faixa é a inteira. */
+const RUN_SHOWN = 20;
+/** As equipes ao lado da agenda; a lista inteira, com busca e páginas, é a da coordenação. */
+const TEAMS_SHOWN = 10;
 
 export const metadata: Metadata = { title: instance.teamWork.title };
 
@@ -53,6 +60,10 @@ export default async function MyTasksPage({ searchParams }: Readonly<{ searchPar
     return team ? [{ id: mission.id, label: `${mission.title} · ${team}` }] : [];
   });
   const list = tasks && singleList(tasks, activities ?? []);
+  const runTasks = run ? await readRunTasks(client, coordinated.map((team) => team.id)) : [];
+  const agenda = runTasks && runAgenda(runTasks, new Set((work?.missions ?? []).map((mission) => mission.id)), user.id, todayBr(), RUN_SHOWN);
+  // Só os nomes das equipes que aparecem na tela.
+  const people = await readTeamNames(client, agenda?.bands.flatMap((band) => band.items.map((task) => task.teamId)) ?? [], decryptField);
   const myMissions = (work?.missions ?? []).filter((mission) => teamName.has(mission.teamId));
   const progress = run ? null : await readMissionTasks(client, myMissions.map((mission) => mission.id));
   const cards = missionCards(myMissions, progress, teamName, todayBr());
@@ -60,7 +71,7 @@ export default async function MyTasksPage({ searchParams }: Readonly<{ searchPar
   const selected = cards.find((card) => card.id === query.missao);
   const shown = selected ? (list ?? []).filter((entry) => entry.kind === "task" && entry.item.missionId === selected.id) : (list ?? []);
   return (
-    <PageShell width={!run && cards.length > 0 ? "wide" : "content"}>
+    <PageShell width={run || cards.length > 0 ? "wide" : "content"}>
       <h1 className="text-3xl font-bold sm:text-4xl">{text.title}</h1>
       {query.de === "atividade" ? <ActivityOutcome ok={query.ok} error={query.erro} /> : <Outcome ok={query.ok} error={query.erro} />}
       {list === null || teams === null ? (
@@ -72,7 +83,37 @@ export default async function MyTasksPage({ searchParams }: Readonly<{ searchPar
           {coordinated.length > 0 && <TaskTabs path={TASKS_PATH} run={run} mine={list.length} coordinated={coordinated.length} />}
           {run ? (
             <>
-              {workError || <RunTeams teams={coordinated} />}
+              {workError || (
+                <div className="grid min-w-0 gap-8 lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start">
+                  <div className="flex min-w-0 flex-col gap-6">
+                    {agenda ? (
+                      <RunTaskAgenda
+                        agenda={agenda}
+                        me={user.id}
+                        missionTitles={new Map((work?.missions ?? []).map((mission) => [mission.id, mission.title]))}
+                        teamNames={new Map(coordinated.map((team) => [team.id, team.name]))}
+                        people={people}
+                      />
+                    ) : (
+                      <p role="alert" className={noticeClass("error")}>
+                        {text.errors.failed}
+                      </p>
+                    )}
+                  </div>
+                  <section aria-labelledby="run-teams" className="flex min-w-0 flex-col gap-3">
+                    <h2 id="run-teams" className="text-xl font-bold">
+                      {text.runAgenda.teams}
+                    </h2>
+                    {/* Só quem tem papel de coordenação abre a lista inteira; quem só lidera vê todas as suas aqui. */}
+                    <RunTeams teams={managed.teams.length > TEAMS_SHOWN ? coordinated.slice(0, TEAMS_SHOWN) : coordinated} />
+                    {managed.teams.length > TEAMS_SHOWN && (
+                      <Link href="/coordenacao/equipes" className={`${textLinkClass()} w-fit`} data-testid="all-teams">
+                        {text.runAgenda.allTeams.replace("{count}", String(coordinated.length))}
+                      </Link>
+                    )}
+                  </section>
+                </div>
+              )}
               {/* Modelos de missão (ADR 0025): de quem coordena ou lidera, como esta aba. */}
               <Link href={TEMPLATES_PATH} className={`${textLinkClass()} w-fit`} data-testid="templates-link">
                 {text.templates.link}

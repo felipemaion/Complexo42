@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { instance } from "@config/instance";
 import type { TeamOverview } from "@/modules/team-work";
-import { buttonClass, cardClass, fieldClass, noticeClass, textLinkClass } from "@/modules/ui";
+import { buttonClass, fieldClass, textLinkClass } from "@/modules/ui";
 import { teamWorkPath } from "@/server/auth/routes";
 import { Field, Hidden } from "./forms";
 import { KeptForm, KeptSubmit } from "./kept-form";
@@ -38,15 +38,15 @@ export function RunTeams({ teams }: Readonly<{ teams: readonly TeamOverview[] }>
       </Link>
       <ul className="flex flex-col gap-3">
       {teams.map((team) => (
-        <li key={team.id} className={`${cardClass()} min-w-0`} data-testid="run-team">
-          <h2 className="text-lg font-bold break-words">
-            <Link href={teamWorkPath(team.id)} className={textLinkClass()}>
+        <li key={team.id} className="flex min-w-0 flex-col gap-1 rounded-card border border-line bg-surface p-4" data-testid="run-team">
+          <h3 className="text-lg font-bold break-words">
+            <Link href={teamWorkPath(team.id)} className="flex min-h-target items-center underline decoration-line underline-offset-4">
               {team.name}
             </Link>
-          </h2>
+          </h3>
           {team.parentName && <p className="text-base break-words text-ink-muted">{team.parentName}</p>}
           <p className="text-base text-ink-muted">{text.runSummary.replace("{missions}", String(team.missions)).replace("{tasks}", String(team.tasks))}</p>
-          {team.toApprove > 0 && <p className={noticeClass("info")}>{text.runToApprove.replace("{count}", String(team.toApprove))}</p>}
+          {team.toApprove > 0 && <p className="text-base font-semibold">{text.runToApprove.replace("{count}", String(team.toApprove))}</p>}
         </li>
       ))}
       </ul>

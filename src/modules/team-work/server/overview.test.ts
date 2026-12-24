@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { HouseClient } from "@/modules/houses";
 
 vi.mock("server-only", () => ({}));
-const { readMissionTasks, readOpenWork } = await import("./overview");
+const { readMissionTasks, readOpenWork, readRunTasks } = await import("./overview");
 
 type Result = { data: unknown; error: unknown };
 function fake(tables: Record<string, Result>) {
@@ -85,5 +85,21 @@ describe("readMissionTasks", () => {
     expect(filters).toEqual([]);
     expect(await readMissionTasks(fake({ team_tasks: { data: null, error: {} } }).client, ["m1"])).toBeNull();
     expect(await readMissionTasks(fake({ team_tasks: ok([{ mission_id: 1 }]) }).client, ["m1"])).toBeNull();
+  });
+});
+
+describe("readRunTasks", () => {
+  it("lê as tarefas em aberto das equipes pedidas, por páginas, com título e prazo", async () => {
+    const rows = Array.from({ length: 1200 }, (_, i) => ({ id: `t${i}`, title: "Levar", unit_id: "a", mission_id: "m1", status: "delivered", assignee_id: null, due_on: "2027-01-10" }));
+    const { client, filters } = fake({ team_tasks: ok(rows) });
+    const read = await readRunTasks(client, ["a", "a"]);
+    expect(read).toHaveLength(1200);
+    expect(read?.[0]).toEqual({ id: "t0", title: "Levar", teamId: "a", missionId: "m1", status: "delivered", assigneeId: null, dueOn: "2027-01-10" });
+    expect(filters.slice(0, 2)).toEqual([["team_tasks", "unit_id", ["a"]], ["team_tasks", "status", ["todo", "doing", "delivered"]]]);
+  });
+
+  it("falha ou formato inesperado: nulo", async () => {
+    expect(await readRunTasks(fake({ team_tasks: { data: null, error: {} } }).client, ["a"])).toBeNull();
+    expect(await readRunTasks(fake({ team_tasks: ok([{ id: 1 }]) }).client, ["a"])).toBeNull();
   });
 });
