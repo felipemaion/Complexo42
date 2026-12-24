@@ -8,7 +8,7 @@ import { Field, Hidden } from "./forms";
 import { KeptForm, KeptSubmit } from "./kept-form";
 
 const text = instance.teamWork;
-/** No celular, as três abas cabem em uma linha: sem vão entre elas, com menos margem e sem quebrar o nome. */
+/** No celular, as três abas cabem em uma linha a partir de 360 px: sem número (pode ter três dígitos), sem vão e com menos margem. */
 const tabClass = "flex min-h-11 items-center border-b-2 px-1.5 font-semibold whitespace-nowrap no-underline sm:px-3";
 
 export type TaskTab = "mine" | "run" | "schedule";
@@ -16,9 +16,9 @@ export type TaskTab = "mine" | "run" | "schedule";
 /** "Coordeno" só para quem coordena; "Cronograma" só com missão aberta para mostrar. */
 export function TaskTabs({ current, mine, coordinated, hasMissions }: Readonly<{ current: TaskTab; mine: number; coordinated: number; hasMissions: boolean }>) {
   const tabs = [
-    { key: "mine", href: TASKS_PATH, label: text.tabMine.replace("{count}", String(mine)), isShown: true },
-    { key: "run", href: `${TASKS_PATH}?aba=coordeno`, label: text.tabRun.replace("{count}", String(coordinated)), isShown: coordinated > 0 },
-    { key: "schedule", href: TASKS_SCHEDULE_PATH, label: text.tabSchedule, isShown: hasMissions },
+    { key: "mine", href: TASKS_PATH, label: text.tabMine, count: mine, isShown: true },
+    { key: "run", href: `${TASKS_PATH}?aba=coordeno`, label: text.tabRun, count: coordinated, isShown: coordinated > 0 },
+    { key: "schedule", href: TASKS_SCHEDULE_PATH, label: text.tabSchedule, count: null, isShown: hasMissions },
   ].filter((tab) => tab.isShown);
   return (
     <nav aria-label={text.tabsLabel}>
@@ -26,7 +26,10 @@ export function TaskTabs({ current, mine, coordinated, hasMissions }: Readonly<{
         {tabs.map((tab) => (
           <li key={tab.href}>
             <Link href={tab.href} aria-current={tab.key === current ? "page" : undefined} className={`${tabClass} ${tab.key === current ? "border-primary text-primary-ink" : "border-transparent text-ink-muted hover:text-ink"}`}>
-              {tab.label}
+              <span>
+                {tab.label}
+                {tab.count !== null && <span className="hidden sm:inline"> ({tab.count})</span>}
+              </span>
             </Link>
           </li>
         ))}

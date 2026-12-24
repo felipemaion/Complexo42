@@ -785,11 +785,15 @@ test("a aba Tarefas: quem coordena vê \"Coordeno\" sem ser membro; o membro cri
   await manager.goto("/tarefas");
   await expect(manager.getByTestId("task-for-me")).toHaveCount(0);
   await tabs(manager).getByRole("link", { name: /^Coordeno \(\d+\)$/ }).click();
-  // No celular, as três abas ficam em uma linha só.
-  await manager.setViewportSize({ width: 390, height: 900 });
-  await expect(tabs(manager).getByRole("link")).toHaveText([/^Minhas/, /^Coordeno/, "Cronograma"]);
-  const tops = await tabs(manager).getByRole("link").evaluateAll((links) => links.map((link) => Math.round(link.getBoundingClientRect().top)));
-  expect(new Set(tops).size).toBe(1);
+  // No celular mais estreito, as três abas ficam em uma linha só; o número some, para o tamanho dele não importar.
+  await manager.setViewportSize({ width: 360, height: 800 });
+  const links = tabs(manager).getByRole("link");
+  await expect(links).toHaveCount(3);
+  for (const [index, name] of ["Minhas", "Coordeno", "Cronograma"].entries()) await expect(links.nth(index)).toHaveAccessibleName(name);
+  const boxes = await links.evaluateAll((all) => all.map((link) => link.getBoundingClientRect()).map(({ top, right }) => ({ top: Math.round(top), right })));
+  expect(new Set(boxes.map((box) => box.top)).size).toBe(1);
+  expect(Math.max(...boxes.map((box) => box.right))).toBeLessThanOrEqual(360);
+  if (process.env.CAPTURAS_DIR) await manager.screenshot({ path: `${process.env.CAPTURAS_DIR}/abas-360.png` });
   await manager.setViewportSize({ width: 1280, height: 720 });
   await expect(tabs(manager).getByRole("link", { name: /^Coordeno/ })).toHaveAttribute("aria-current", "page");
   // A coordenação nacional vê as entregas de todas as equipes do banco: aqui só a tela; a decisão, com a líder.

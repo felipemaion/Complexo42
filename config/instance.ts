@@ -1792,8 +1792,8 @@ export const instance = parseInstanceConfig({
     },
     // Aba Tarefas (#673): "Minhas" e, para quem coordena equipes, "Coordeno".
     tabsLabel: "Suas tarefas",
-    tabMine: "Minhas ({count})",
-    tabRun: "Coordeno ({count})",
+    tabMine: "Minhas",
+    tabRun: "Coordeno",
     tabSchedule: "Cronograma",
     // Todas as missões juntas, no mesmo eixo (#719). Toque na missão para ver as tarefas.
     missionsSchedule: {
