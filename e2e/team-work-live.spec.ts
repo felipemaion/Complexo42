@@ -513,7 +513,7 @@ test("dependências (ADR 0024): a líder liga e marca \"Requer aprovação\"; a 
   expect((await rpcAs(ana, "set_team_task_start", { p_task: tables, p_start: day(50) })).ok).toBe(true);
   await lead.reload();
   await expect(byTitle(lead, "team-task", "Montar as mesas").getByTestId("at-risk")).toContainText("Em risco");
-  await expect(byTitle(lead, "team-task", "Montar as mesas").getByTestId("at-risk")).toContainText("Comprar material ainda não terminou");
+  await expect(byTitle(lead, "team-task", "Montar as mesas").getByTestId("at-risk")).toContainText("Pode atrasar: Comprar material só vence em ");
   await byTitle(lead, "team-task", "Divulgar o mutirão").getByTestId("dependencies").locator("summary").click();
   await expectAccessible(lead, "equipe com dependências");
 

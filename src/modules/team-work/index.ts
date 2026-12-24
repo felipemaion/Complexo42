@@ -13,7 +13,7 @@ export { missionCards, type MissionCard, type MissionTask } from "./domain/missi
 export { filterMissions, missionsAcrossTeams, type MissionRow, type OpenMission } from "./domain/missions-overview";
 export { readMyTasks, type MyTask } from "./server/my-tasks";
 export { readMyTeams, readTeamWork, runWorkCall, type Mission, type Person, type TaskItem, type TeamTask, type TeamWork } from "./server/team-work";
-export { addDays, scheduleTasks, type PlannedTask, type ProposedTask, type ScheduledTask } from "./domain/schedule";
+export { addDays, riskCause, scheduleTasks, type PlannedTask, type ProposedTask, type ScheduledTask } from "./domain/schedule";
 export { dueBands, type DueBand, type DueBandKey, type DueState } from "./domain/due-bands";
 export { isPressing, momentOf, scheduleLine, type LineRow, type Moment } from "./domain/schedule-line";
 export { ganttLayout, type GanttArrow, type GanttBar, type GanttLayout, type GanttRow, type GanttScale } from "./domain/gantt-layout";

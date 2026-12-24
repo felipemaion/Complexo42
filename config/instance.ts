@@ -1919,7 +1919,9 @@ export const instance = parseInstanceConfig({
     requiresApprovalMark: "Requer aprovação da entrega",
     waitingOn: "Espera: {titles}",
     atRisk: "Em risco",
-    atRiskDetail: "Pode atrasar: {titles} ainda não terminou e já venceu ou vence depois do início desta.",
+    atRiskDetail: "Pode atrasar: {reasons}.",
+    // Uma por tarefa anterior: só a causa que vale.
+    atRiskReason: { approval: "{title} espera aprovação", late: "{title} está atrasada", ends: "{title} só vence em {date}" },
     dependenciesTitle: "Dependências e aprovação",
     predecessorsTitle: "Esta tarefa espera",
     noPredecessors: "Não espera nenhuma tarefa.",

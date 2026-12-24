@@ -22,7 +22,7 @@ describe("linha do tempo do cronograma", () => {
   it("avisa do risco com o motivo mesmo sem nada atrasado: a anterior vence depois do início da seguinte", () => {
     const page = html([task("A", { dueOn: "2026-12-28" }), task("B", { startsOn: "2026-12-22", dependsOn: ["A"] })]);
     expect(page).toContain("Em risco");
-    expect(page).toContain("Pode atrasar: Tarefa A ainda não terminou");
+    expect(page).toContain("Pode atrasar: Tarefa A só vence em 28/12/2026.");
     expect(page).not.toContain("atrasada há");
   });
 
