@@ -64,4 +64,4 @@ end;
 $$;
 
 comment on table public.series_trail_links is
-  'Links das redes na trilha (ADR 0029 §4 e §5). Confirmados, ficam enquanto o vínculo com a casa estiver aberto; os outros, só enquanto há o que conferir.';
+  'Links das redes na trilha (ADR 0029 §4 e §5). Confirmados, ficam enquanto o vínculo com a casa estiver aberto ou até a trilha recomeçar; os outros, só enquanto há o que conferir.';
