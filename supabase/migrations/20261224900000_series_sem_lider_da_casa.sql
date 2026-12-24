@@ -2,12 +2,13 @@
 -- conferir (#828, ADR 0029 §2 e §5, decisões de 24/12).
 --
 -- 1. Guarda: o envio não conferido sai 30 dias depois do prazo final ou do envio, o que vier por último. Se ninguém podia
---    conferir, os 30 dias contam de quando alguém passa a poder, com limite de 90 dias depois daquela mesma data.
+--    conferir em algum momento desse período, os 30 dias recomeçam quando alguém puder, com limite de 90 dias depois
+--    daquela mesma data.
 -- 2. Lista da Nacional: líderes e membros. 3. "Para fazer agora" conta os dois. 4. Aviso a quem ninguém pode conferir.
 
 alter table public.series_trail_items add column unreviewable_at timestamptz;
 comment on column public.series_trail_items.unreviewable_at is
-  'Última vez que a limpeza viu este envio, já no prazo de sair, sem ninguém que pudesse conferi-lo (#828). Nulo: sempre houve.';
+  'Última vez que a limpeza viu este envio, da véspera do prazo em diante, sem ninguém que pudesse conferi-lo (#828). Nulo: sempre houve.';
 
 -- Se outra pessoa pode conferir p_person hoje: um líder da casa dela, acima, ou um gestor da Nacional que não seja ela. É a
 -- regra de `app.can_manage_series` vista de fora: as duas mudam juntas (o pgTAP compara).
@@ -55,7 +56,9 @@ as $$
       -- Ninguém pode conferir hoje: vale o limite.
       when not app.series_reviewable((select h.profile_id from public.house_members as h where h.id = p_item.house_member_id))
         then d.due_at + interval '90 days'
-      else least(greatest(d.due_at, p_item.unreviewable_at) + interval '30 days', d.due_at + interval '90 days')
+      -- A limpeza é diária: quem passou a poder logo depois da anotação ainda tem 30 dias inteiros. A hora a mais cobre o
+      -- intervalo mínimo entre duas anotações.
+      else least(greatest(d.due_at, p_item.unreviewable_at + interval '25 hours') + interval '30 days', d.due_at + interval '90 days')
     end
     when p_item.updated_at < d.final_at then d.final_at
     else p_item.updated_at + interval '30 days'
@@ -65,8 +68,9 @@ as $$
   ) as d;
 $$;
 
--- Versão anterior: 20261224400000. Antes de apagar, anota os envios que ninguém pode conferir. A limpeza também roda ao abrir
--- uma trilha: uma anotação por hora basta.
+-- Versão anterior: 20261224400000. Antes de apagar, anota os envios que ninguém pode conferir, já na véspera do dia de que
+-- se contam os 30 (a próxima limpeza pode vir depois de alguém passar a poder). A limpeza também roda ao abrir uma trilha:
+-- uma anotação por hora basta.
 create or replace function app.purge_series_trail()
 returns void
 language sql
@@ -79,7 +83,7 @@ as $$
   from public.house_members as h
   where h.id = i.house_member_id and i.status = 'delivered' and i.item <> 'columns'
     and (i.unreviewable_at is null or i.unreviewable_at < now() - interval '1 hour')
-    and app.series_item_due(i) <= now() and not app.series_reviewable(h.profile_id);
+    and app.series_item_due(i) <= now() + interval '1 day' and not app.series_reviewable(h.profile_id);
 
   with expired as (
     delete from public.series_trail_items as i
