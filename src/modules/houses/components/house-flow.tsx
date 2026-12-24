@@ -96,9 +96,9 @@ export function HouseFlow({ owner, houses, questionnaire, text, change }: Readon
     if (staleTerm.current) return clearDraft();
     // Recusou o termo ou trocou de caminho: as respostas foram descartadas.
     if (state.step.kind === "activities") return clearDraft();
-    // Cada passo com respostas renova a hora (o prazo é sem uso); fora das perguntas, a volta é à última.
+    // De volta ao termo, a retomada é na primeira pergunta; depois das perguntas, na última.
     if (Object.keys(state.answers).length === 0) return;
-    const index = state.step.kind === "question" ? state.step.index : ctx.questionIds.length - 1;
+    const index = state.step.kind === "question" ? state.step.index : state.step.kind === "consent" ? 0 : ctx.questionIds.length - 1;
     saveDraft(tabStore(), { owner, version }, state.answers, index);
   }, [change, owner, version, state, ctx]);
 
