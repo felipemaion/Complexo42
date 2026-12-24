@@ -101,8 +101,10 @@ team_task_events + related_task_id uuid null; eventos task_dependency_added, tas
 - **Cronograma no celular:** linha do tempo vertical, nunca um Gantt com rolagem lateral, porque em 390 px as barras
   ficariam ilegíveis e a rolagem seria nos dois sentidos.
   - Uma linha só, por prazo, com a data à esquerda. A marca de hoje e o prazo da missão ficam no lugar deles.
-  - Cada tarefa traz uma frase no lugar da barra ("Atrasada há 2 dias", "Só começa depois de: …") e os movimentos do
-    quadro. "Libera:" fica na Lista.
+  - Cada tarefa traz uma frase no lugar da barra ("Fazendo, atrasada há 2 dias", "Só começa depois de: …") e os
+    movimentos do quadro; "Em risco" vem com o motivo. "Libera:" fica na Lista.
+  - As aprovadas com prazo antes de hoje ficam recolhidas no começo, para "Hoje" não descer. Só a tarefa que pede ação
+    logo (atrasada, vence em até 2 dias ou espera aprovação) tem o botão em destaque.
   - É também a alternativa do Gantt para leitor de tela.
 - **Cálculos em funções puras do módulo** (`schedule.ts`, `gantt-layout.ts`): início, espera, risco, ordem das linhas
   (a anterior antes da seguinte) e posições.

@@ -1886,7 +1886,10 @@ export const instance = parseInstanceConfig({
     line: {
       hint: "A data à esquerda é o prazo de cada tarefa.",
       today: "Hoje, {date}",
-      overdue: "Atrasada há {days}",
+      approvedOne: "1 aprovada antes de hoje",
+      approvedMany: "{count} aprovadas antes de hoje",
+      overdueDoing: "Fazendo, atrasada há {days}",
+      overdueTodo: "Não começou, atrasada há {days}",
       delivered: "Entregue, falta aprovar",
       doing: "Fazendo, vence em {days}",
       doingToday: "Fazendo, vence hoje",

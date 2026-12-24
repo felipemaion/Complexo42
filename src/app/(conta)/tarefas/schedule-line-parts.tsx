@@ -2,8 +2,9 @@
 // lugar da barra. A cor do ponto só repete o que a frase diz. Sem JavaScript.
 import Link from "next/link";
 import { instance } from "@config/instance";
-import { boardMoves, itemsProgress, momentOf, scheduleLine, type BoardMove, type Mission, type Moment, type ScheduledTask, type TeamTask, type TeamWork } from "@/modules/team-work";
+import { boardMoves, dueAfterMission, isPressing, itemsProgress, momentOf, scheduleLine, type BoardMove, type Mission, type Moment, type ScheduledTask, type TeamTask, type TeamWork } from "@/modules/team-work";
 import { teamTaskPath } from "@/server/auth/routes";
+import { RiskMark } from "./dependency-parts";
 import { ActionButton, dateBr } from "./forms";
 import { titlesOf } from "./schedule-parts";
 
@@ -15,9 +16,10 @@ const daysText = (days: number) => (days === 1 ? line.dayOne : line.dayMany.repl
 const weekday = (date: string) => new Intl.DateTimeFormat("pt-BR", { weekday: "short", timeZone: "UTC" }).format(new Date(`${date}T00:00:00Z`)).replace(".", "");
 const shortDate = (date: string) => dateBr(date).slice(0, 5);
 
-function momentText({ kind, days }: Moment): string {
+/** Quem espera outra diz qual; assim a mesma coisa não aparece duas vezes. */
+function momentText({ kind, days }: Moment, waiting: string): string {
   if (kind === "approved") return text.status.approved;
-  if (kind === "waiting") return text.waitingShort;
+  if (kind === "waiting") return line.waitingOn.replace("{titles}", () => waiting);
   if (kind === "doing" && days === 0) return line.doingToday;
   return line[kind].replace("{days}", daysText(days));
 }
@@ -25,7 +27,8 @@ function momentText({ kind, days }: Moment): string {
 const dotTone: Record<Moment["kind"], string> = {
   approved: "border-success bg-success",
   delivered: "border-primary bg-surface",
-  overdue: "border-danger bg-danger",
+  overdueDoing: "border-danger bg-danger",
+  overdueTodo: "border-danger bg-danger",
   waiting: "border-field bg-surface",
   doing: "border-primary bg-primary",
   starts: "border-field bg-surface",
@@ -49,6 +52,7 @@ function TaskRow({ entry, mission, team, me, today, nameOf }: Shared & Readonly<
   const { task } = entry;
   const moment = momentOf(entry, today);
   const waiting = titlesOf(entry.waitingOn, mission.tasks);
+  const isLate = moment.kind === "overdueDoing" || moment.kind === "overdueTodo";
   const progress = itemsProgress(task.items);
   const moves = mission.status === "open" ? boardMoves(task, me, team.canRun).filter((move) => move !== "start" || entry.waitingOn.length === 0) : [];
   return (
@@ -62,15 +66,17 @@ function TaskRow({ entry, mission, team, me, today, nameOf }: Shared & Readonly<
           </Link>
         </h2>
         <p className="text-base break-words">
-          <span className={moment.kind === "overdue" ? "font-semibold text-danger" : undefined}>{momentText(moment)}</span>
+          <span className={isLate ? "font-semibold text-danger" : undefined}>{momentText(moment, waiting)}</span>
           <span className="text-ink-muted"> · {nameOf(task.assigneeId)}</span>
         </p>
-        {waiting && <p className="text-base break-words">{line.waitingOn.replace("{titles}", () => waiting)}</p>}
+        {waiting && moment.kind !== "waiting" && <p className="text-base break-words">{line.waitingOn.replace("{titles}", () => waiting)}</p>}
+        <RiskMark entry={entry} tasks={mission.tasks} />
+        {dueAfterMission(task.dueOn, mission.dueOn) && <p className="text-base break-words">{text.lateForMission}</p>}
         {progress && <p className="text-base text-ink-muted">{text.itemsProgress.replace("{done}", String(progress.done)).replace("{total}", String(progress.total))}</p>}
         {moves.length > 0 && (
           <div className="flex min-w-0 flex-wrap gap-3 pt-1">
             {moves.map((move) => (
-              <ActionButton key={move} action={move} target={task.id} back={team.id} label={moveLabel[move]} about={task.title} variant={move === "return" ? "secondary" : "primary"}>
+              <ActionButton key={move} action={move} target={task.id} back={team.id} label={moveLabel[move]} about={task.title} variant={move !== "return" && isPressing(entry, today) ? "primary" : "secondary"}>
                 <input type="hidden" name="quadro" value={mission.id} />
                 <input type="hidden" name="vista" value="cronograma" />
               </ActionButton>
@@ -93,6 +99,20 @@ export function MissionLine({ entries, ...shared }: Shared & Readonly<{ entries:
         <ol className="min-w-0">
           {scheduleLine(entries, { today, missionDue: mission.dueOn }).map((row) => {
             if (row.kind === "task") return <TaskRow key={row.entry.task.id} entry={row.entry} {...shared} />;
+            if (row.kind === "approvedBefore") {
+              return (
+                <li key="approvedBefore" className="relative z-10 border-b border-line bg-surface" data-testid="line-approved">
+                  <details className="min-w-0">
+                    <summary className="min-h-target cursor-pointer py-2 text-base font-semibold">{(row.entries.length === 1 ? line.approvedOne : line.approvedMany).replace("{count}", String(row.entries.length))}</summary>
+                    <ol className="min-w-0">
+                      {row.entries.map((entry) => (
+                        <TaskRow key={entry.task.id} entry={entry} {...shared} />
+                      ))}
+                    </ol>
+                  </details>
+                </li>
+              );
+            }
             if (row.kind === "today") {
               return (
                 <li key="today" className="relative z-10 my-2 rounded-control bg-ink px-3 py-1 text-base font-bold text-canvas" data-testid="line-today">
