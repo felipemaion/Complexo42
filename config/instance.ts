@@ -1783,6 +1783,8 @@ export const instance = parseInstanceConfig({
     },
     // As missões ao lado da agenda (#719); {title} é o título da missão.
     missionPanel: {
+      // No celular, o andamento cabe em uma linha (#846).
+      progressShort: "Aprovadas: {approved} de {total}",
       title: "Missões",
       filtered: "Só as suas tarefas de: {title}",
       all: "Ver todas",

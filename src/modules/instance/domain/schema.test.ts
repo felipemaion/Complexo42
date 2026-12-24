@@ -522,7 +522,7 @@ const valid = {
     title: "Minhas tarefas",
     mineEmpty: "Você não tem tarefas agora.",
     bands: { pinned: "a", overdue: "a", today: "a", week: "a", next: "a", later: "a", delivered: "a", finished: "a" },
-    missionPanel: { title: "a", filtered: "a {title}", all: "a", empty: "a", noProgress: "a", schedule: "a" },
+    missionPanel: { progressShort: "a {approved} {total}", title: "a", filtered: "a {title}", all: "a", empty: "a", noProgress: "a", schedule: "a" },
     tabsLabel: "Suas tarefas",
     tabMine: "Minhas",
     tabRun: "Coordeno",

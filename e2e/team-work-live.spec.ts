@@ -924,6 +924,17 @@ test("a aba Tarefas: quem coordena vê \"Coordeno\" sem ser membro; o membro cri
   await rpcAs(ana, "create_team_task", { p_mission: other, p_title: "Buscar a tinta", p_description: null, p_assignee: beto.id, p_due: day(-1) });
   await member.setViewportSize({ width: 360, height: 800 });
   await member.reload();
+  // Em 390, a primeira tarefa aparece sem rolar a página, com as missões em uma fila baixa (#846).
+  await member.setViewportSize({ width: 390, height: 844 });
+  const firstTask = member.getByTestId("my-task").first().getByRole("heading");
+  await expect(firstTask).toHaveText("Buscar a tinta");
+  await expect(firstTask).toBeInViewport({ ratio: 1 });
+  await expect(card("Mutirão da praça").getByRole("link", { name: /^Ver no cronograma/ })).toBeHidden();
+  await expectAccessible(member, "minhas primeira tela");
+  // Em 360, um pedaço da segunda missão aparece: a fila mostra que continua para o lado.
+  await member.setViewportSize({ width: 360, height: 800 });
+  await expect(member.getByTestId("mission-card").nth(1)).toBeInViewport({ ratio: 0.1 });
+  if (process.env.CAPTURAS_DIR) await member.screenshot({ path: `${process.env.CAPTURAS_DIR}/minhas-primeira-tela-360.png` });
   await member.getByRole("navigation", { name: "Mostrar só" }).getByRole("link", { name: "1 atrasada" }).click();
   await expect(member.getByTestId("my-task").getByRole("heading")).toHaveText(["Buscar a tinta"]);
   expect(await member.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
