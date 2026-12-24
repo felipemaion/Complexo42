@@ -39,11 +39,11 @@ export function RunTeams({ teams }: Readonly<{ teams: readonly TeamOverview[] }>
       <ul className="flex flex-col gap-3">
       {teams.map((team) => (
         <li key={team.id} className={`${cardClass()} min-w-0`} data-testid="run-team">
-          <h2 className="text-lg font-bold break-words">
+          <h3 className="text-lg font-bold break-words">
             <Link href={teamWorkPath(team.id)} className={textLinkClass()}>
               {team.name}
             </Link>
-          </h2>
+          </h3>
           {team.parentName && <p className="text-base break-words text-ink-muted">{team.parentName}</p>}
           <p className="text-base text-ink-muted">{text.runSummary.replace("{missions}", String(team.missions)).replace("{tasks}", String(team.tasks))}</p>
           {team.toApprove > 0 && <p className={noticeClass("info")}>{text.runToApprove.replace("{count}", String(team.toApprove))}</p>}

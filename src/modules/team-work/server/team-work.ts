@@ -57,6 +57,35 @@ export type Mission = { id: string; title: string; description: string | null; o
 export type TaskItem = { id: string; title: string; done: boolean };
 export type TeamWork = { id: string; name: string; canRun: boolean; people: Person[]; missions: Mission[] };
 
+/** O nome que não abre fica nulo: a tela diz "sem nome", sem derrubar a lista. */
+function namesOf(roster: z.infer<typeof rosterRows>, decrypt: Decrypt): Promise<Person[]> {
+  return Promise.all(
+    roster.map(async (p): Promise<Person> => {
+      let name: string | null = null;
+      if (p.display_name_enc) {
+        try {
+          name = await decrypt(p.display_name_enc, { table: "profiles", column: "display_name_enc", rowId: p.profile_id });
+        } catch {
+          name = null;
+        }
+      }
+      return { id: p.profile_id, name, isLead: p.is_lead, isMember: p.is_member };
+    }),
+  );
+}
+
+/** Os nomes de quem está nestas equipes, pela mesma função da tela da equipe. A equipe que falhar fica sem nomes. */
+export async function readTeamNames(client: HouseClient, teamIds: readonly string[], decrypt: Decrypt): Promise<Map<string, string | null>> {
+  const people = await Promise.all(
+    [...new Set(teamIds)].map(async (teamId) => {
+      const { data, error } = await client.rpc("team_roster", { p_team: teamId });
+      const roster = error ? null : rosterRows.safeParse(data ?? []);
+      return roster?.success ? namesOf(roster.data, decrypt) : [];
+    }),
+  );
+  return new Map(people.flat().map((person) => [person.id, person.name]));
+}
+
 /**
  * A equipe com missões, tarefas e nomes. Nulo (404) para quem não é membro nem coordena: `coordinates` vem do escopo de
  * coordenação de quem chama. Só conforto (R15): sem direito, o banco não devolve nada e recusa toda escrita.
@@ -85,19 +114,7 @@ export async function readTeamWork(client: HouseClient, teamId: string, userId: 
   if (!team?.success || team.data.status !== "active" || !team.data.type.is_team || !who?.success || !found?.success || !items?.success || !edges?.success || !checks?.success) return null;
   const me = who.data.find((p) => p.profile_id === userId && p.is_member);
   if (!me && !coordinates) return null;
-  const people = await Promise.all(
-    who.data.map(async (p): Promise<Person> => {
-      let name: string | null = null;
-      if (p.display_name_enc) {
-        try {
-          name = await decrypt(p.display_name_enc, { table: "profiles", column: "display_name_enc", rowId: p.profile_id });
-        } catch {
-          name = null;
-        }
-      }
-      return { id: p.profile_id, name, isLead: p.is_lead, isMember: p.is_member };
-    }),
-  );
+  const people = await namesOf(who.data, decrypt);
   const list = items.data.map((t): TeamTask => ({
     id: t.id, missionId: t.mission_id, title: t.title, description: t.description, status: t.status,
     assigneeId: t.assignee_id, assignedBy: t.assigned_by, createdBy: t.created_by, dueOn: t.due_on,

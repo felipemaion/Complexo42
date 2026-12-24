@@ -777,7 +777,14 @@ test("a aba Tarefas: quem coordena vê \"Que eu coordeno\" sem ser membro; o mem
   await expect(tabs(manager).getByRole("link", { name: /^Que eu coordeno/ })).toHaveAttribute("aria-current", "page");
   await expect(row(manager)).toContainText("Missões abertas: 2 · Tarefas ainda não aprovadas: 2");
   await expect(row(manager)).toContainText("Entregas esperando sua aprovação: 1");
+  // A agenda da coordenação (#719): a entrega de qualquer equipe se decide aqui, e a pessoa continua na aba.
+  const decision = manager.getByTestId("run-task").filter({ hasText: name }).filter({ hasText: "Levar as mudas" });
+  await expect(manager.getByTestId("run-band-pinned").locator(decision)).toHaveCount(1);
   await expectAccessible(manager, "aba que eu coordeno");
+  await decision.getByRole("button", { name: "Aprovar: Levar as mudas" }).click();
+  await expect(manager).toHaveURL(/\/tarefas\?ok=approve&aba=coordeno$/);
+  await expect(manager.getByText("Tarefa aprovada.")).toBeVisible();
+  await expect(decision).toHaveCount(0);
   await row(manager).getByRole("link", { name }).click();
   await expect(manager).toHaveURL(new RegExp(`/tarefas/equipes/${teamId}$`));
 

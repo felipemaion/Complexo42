@@ -1787,6 +1787,13 @@ export const instance = parseInstanceConfig({
     tabsLabel: "Suas tarefas",
     tabMine: "Minhas ({count})",
     tabRun: "Que eu coordeno ({count})",
+    // A agenda de "Que eu coordeno" (#719).
+    runAgenda: {
+      toApprove: "Para aprovar ({count})",
+      empty: "Nenhuma tarefa em aberto nas equipes que você coordena.",
+      cut: "Mostrando as {shown} primeiras de {total} tarefas: as que esperam você e as de prazo mais próximo. As outras estão em cada equipe.",
+      teams: "Equipes",
+    },
     forMe: "Tarefa para mim",
     forMeMission: "Missão",
     forMeNoMission: "Ainda não há missão aberta nas suas equipes. Quem conduz a equipe cria a missão.",

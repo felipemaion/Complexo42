@@ -6,6 +6,7 @@ const readOpenWork = vi.fn();
 const readMyActivities = vi.fn();
 const readMyTasks = vi.fn();
 const readMissionTasks = vi.fn();
+const readRunTasks = vi.fn();
 const FEIRA = "00000000-0000-4000-8000-000000000001";
 const RIFA = "00000000-0000-4000-8000-000000000002";
 const myTasks = [
@@ -21,6 +22,8 @@ vi.mock("@/modules/team-work", async (original) => ({
   readMyTasks: () => readMyTasks(),
   readMyTeams: async () => [{ id: "minha", name: "Equipe Minha", isLead: false }],
   readMissionTasks: () => readMissionTasks(),
+  readRunTasks: () => readRunTasks(),
+  readTeamNames: async () => new Map([["beto", "Beto Exemplo"]]),
   readOpenWork: (...args: unknown[]) => readOpenWork(...args),
 }));
 vi.mock("./actions", () => ({ workAction: async () => {}, keptWorkAction: async () => ({ error: "failed" }) }));
@@ -33,6 +36,7 @@ describe("aba Tarefas (#673)", () => {
   beforeEach(() => {
     readOpenWork.mockReset().mockResolvedValue({ missions: [], tasks: [] });
     readMissionTasks.mockReset().mockResolvedValue([{ missionId: FEIRA, status: "approved", dueOn: "2027-01-02" }, { missionId: FEIRA, status: "todo", dueOn: "2027-01-10" }]);
+    readRunTasks.mockReset().mockResolvedValue([]);
     readMyActivities.mockReset().mockResolvedValue([]);
     readMyTasks.mockReset().mockResolvedValue(myTasks);
   });
@@ -140,6 +144,36 @@ describe("aba Tarefas (#673)", () => {
       expect(html).toContain(`/missoes/${FEIRA}/cronograma`);
       expect(html).not.toContain("mission-summary");
       expect(html).toContain(instance.teamWork.missionPanel.noProgress);
+    });
+  });
+
+  describe("Que eu coordeno em agenda (#719)", () => {
+    const task = (id: string, over: object = {}) => ({ id, title: `Tarefa ${id}`, teamId: "coordenada", missionId: FEIRA, status: "todo", assigneeId: "beto", dueOn: "2027-01-10", ...over });
+    beforeEach(() => readOpenWork.mockResolvedValue({ missions: [{ id: FEIRA, title: "Feira", teamId: "coordenada", dueOn: "2027-01-10" }], tasks: [] }));
+
+    it("mostra o que espera aprovação com Aprovar e Devolver, que voltam para a aba", async () => {
+      readRunTasks.mockResolvedValue([task("a"), task("b", { status: "delivered" })]);
+      const html = await render({ aba: "coordeno" });
+      expect(html).toContain("Para aprovar (1)");
+      expect(html.indexOf("Tarefa b")).toBeLessThan(html.indexOf("Tarefa a"));
+      expect(html).toContain("Beto Exemplo");
+      expect(html).toContain("Aprovar: Tarefa b");
+      expect(html).toContain("Devolver: Tarefa b");
+      expect(html).not.toContain("Aprovar: Tarefa a");
+      expect(html).toContain('name="vista" value="coordeno"');
+    });
+
+    it("com mais tarefas do que cabem, diz quantas mostra", async () => {
+      readRunTasks.mockResolvedValue(Array.from({ length: 41 }, (_, i) => task(String(i))));
+      expect(await render({ aba: "coordeno" })).toContain("Mostrando as 40 primeiras de 41 tarefas");
+    });
+
+    it("falha na leitura avisa, e não diz que está vazio", async () => {
+      readRunTasks.mockResolvedValue(null);
+      const html = await render({ aba: "coordeno" });
+      expect(html).toContain(instance.teamWork.errors.failed);
+      expect(html).not.toContain(instance.teamWork.runAgenda.empty);
+      expect(html).toContain("run-team");
     });
   });
 });
