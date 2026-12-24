@@ -16,7 +16,7 @@ export const metadata: Metadata = { title: instance.houseSelection.title };
 // Escolha da casa (#76, ADR 0008 §2). Quem já aceitou vê a sua casa; quem não, o fluxo. O
 // questionário é lido no servidor (QUESTIONNAIRE_PATH ou o exemplo) e vai para a tela só com as
 // perguntas; a pontuação e a chave ficam no servidor (ADR 0014 §1).
-export default async function HousePage({ searchParams }: Readonly<{ searchParams: Promise<{ trocar?: string; curso_ok?: string; curso_erro?: string; trilha_ok?: string; trilha_erro?: string }> }>) {
+export default async function HousePage({ searchParams }: Readonly<{ searchParams: Promise<{ trocar?: string; curso_ok?: string; curso_erro?: string; trilha_ok?: string }> }>) {
   const user = await requireUserBeforeHouse();
   const text = instance.houseSelection;
   const houseIds = instance.houses.map((h) => h.id);
@@ -69,7 +69,7 @@ export default async function HousePage({ searchParams }: Readonly<{ searchParam
       {/* Casa já definida (aceita em outra aba ou pela coordenação): a aba não fica com respostas (#797). */}
       {house && <ClearAnswersDraft />}
       {/* A trilha vem antes da casa: é o que quem está na primeira série tem a fazer (#762). */}
-      {trail && <SeriesTrailSection data={trail} ok={params.trilha_ok} error={params.trilha_erro} />}
+      {trail && <SeriesTrailSection data={trail} ok={params.trilha_ok} />}
       {house && !changing ? (
         <div className={cardClass()}>
           <HousePresentation

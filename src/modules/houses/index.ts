@@ -15,7 +15,7 @@ export { readChangeHouse } from "./server/change-house-session";
 export { sessionHouseClient } from "./server/session";
 export { readHouseSeries, readMySeries, setSeries, type SetSeriesError, type SetSeriesResult } from "./server/series";
 export { seriesMoves, type SeriesMove } from "./domain/series";
-export { eraseNotice, trailDeadline } from "./domain/series-trail";
+export { confirmedSteps, eraseNotice, trailDeadline } from "./domain/series-trail";
 export {
   readMySeriesTrail, readSeriesPending, readSeriesTrail, reviewSeriesItem, saveSeriesItem, setSeriesVideo,
   type SeriesPending, type SeriesTrail, type SeriesTrailError, type SeriesTrailResult,

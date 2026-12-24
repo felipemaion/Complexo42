@@ -14,3 +14,8 @@ export function trailDeadline(dueAt: string, finalAt: string, now: number = Date
   if (Date.parse(finalAt) <= now) return "overdue";
   return Date.parse(dueAt) <= now ? "late" : "due";
 }
+
+/** Quantas das três etapas obrigatórias estão confirmadas; o perfil antigo é opcional e não conta. */
+export function confirmedSteps(items: readonly { item: string; status: string }[]): number {
+  return items.filter((i) => i.item !== "old_profile" && i.status === "approved").length;
+}
