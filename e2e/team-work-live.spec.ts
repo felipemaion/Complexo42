@@ -725,7 +725,7 @@ test("a linha do tempo: a líder vê a recusa e o motivo; o membro só vê que v
   expect((await outsider.goto(url))?.status()).toBe(404);
 });
 
-test("a aba Tarefas: quem coordena vê \"Que eu coordeno\" sem ser membro; o membro cria tarefa para si e não vê abas (#673)", async ({ browser }) => {
+test("a aba Tarefas: quem coordena vê \"Que eu coordeno\" sem ser membro; o membro cria tarefa para si e não vê a de coordenação (#673); o cronograma junta as missões (#719)", async ({ browser }) => {
   test.setTimeout(240_000);
   const root = await createPerson("aba.raiz");
   await makeManager(root.id, "br");
@@ -746,8 +746,9 @@ test("a aba Tarefas: quem coordena vê \"Que eu coordeno\" sem ser membro; o mem
   await expect(member.getByText("Ainda não há missão aberta nas suas equipes.")).toBeVisible();
 
   const missionUuid = (await (await rpcAs(ana, "create_team_mission", { p_team: teamId, p_title: "Horta comunitária", p_description: null, p_owner: ana.id, p_due: day(155) })).json()) as string;
-  await member.reload();
   await expect(tabs(member)).toHaveCount(0);
+  await member.reload();
+  await expect(tabs(member).getByRole("link")).toHaveText([/^Minhas/, "Cronograma"]);
   const mineForm = member.getByTestId("task-for-me");
   await mineForm.locator("summary").click();
   await mineForm.getByLabel("Missão").selectOption(missionUuid);
@@ -797,6 +798,30 @@ test("a aba Tarefas: quem coordena vê \"Que eu coordeno\" sem ser membro; o mem
 
   // A líder coordena só a própria equipe.
   expect((await rpcAs(ana, "create_team_task", { p_mission: other, p_title: "Avisar os vizinhos", p_description: null, p_assignee: beto.id, p_due: day(-3) })).ok).toBe(true);
+  // O cronograma de todas as missões (#719), em um toque: por prazo, a primeira aberta, e o teclado abre as outras.
+  await member.goto("/tarefas");
+  await tabs(member).getByRole("link", { name: "Cronograma" }).click();
+  await expect(member).toHaveURL(/\/tarefas\?aba=cronograma$/);
+  await expect(tabs(member).getByRole("link", { name: "Cronograma" })).toHaveAttribute("aria-current", "page");
+  const plan = member.getByTestId("plan-mission");
+  await expect(plan.getByRole("heading", { level: 2 })).toHaveText(["Horta comunitária", "Mutirão da praça", "Rifa $& $$"]);
+  const planTask = (title: string) => plan.getByTestId("plan-task").filter({ hasText: title });
+  await expect(planTask("Levar as mudas")).toContainText("Entregue, falta aprovar · Beto Exemplo");
+  await expect(planTask("Avisar os vizinhos")).toBeHidden();
+  await plan.nth(1).locator("summary").first().focus();
+  await member.keyboard.press("Enter");
+  await expect(planTask("Avisar os vizinhos")).toContainText("Não começou, atrasada há 3 dias · Beto Exemplo");
+  await expect(plan.nth(1)).toContainText("Atrasadas: 1");
+  // As barras cabem na tela: a página não rola para o lado. No celular, só o texto.
+  await member.setViewportSize({ width: 1440, height: 900 });
+  await expect(planTask("Avisar os vizinhos").getByTestId("plan-bar")).toBeVisible();
+  await expectAccessible(member, "cronograma de todas as missões");
+  await member.setViewportSize({ width: 390, height: 900 });
+  await expect(planTask("Avisar os vizinhos").getByTestId("plan-bar")).toBeHidden();
+  await expect(plan.nth(1).getByTestId("plan-today")).toBeVisible();
+  await member.setViewportSize({ width: 1280, height: 720 });
+  await planTask("Pintar os bancos").getByRole("link", { name: "Pintar os bancos" }).click();
+  await expect(member).toHaveURL(new RegExp(`/tarefas/equipes/${teamId}#tarefa-`));
   const lead = await session(browser, ana);
   await lead.goto("/tarefas?aba=coordeno");
   await expect(tabs(lead).getByRole("link", { name: "Que eu coordeno (1)" })).toBeVisible();

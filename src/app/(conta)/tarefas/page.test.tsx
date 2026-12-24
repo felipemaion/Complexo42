@@ -1,5 +1,5 @@
 import { renderToStaticMarkup } from "react-dom/server";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { instance } from "@config/instance";
 
 const readOpenWork = vi.fn();
@@ -7,6 +7,7 @@ const readMyActivities = vi.fn();
 const readMyTasks = vi.fn();
 const readMissionTasks = vi.fn();
 const readRunTasks = vi.fn();
+const readScheduleTasks = vi.fn();
 let managedTeams = [{ id: "coordenada", name: "Equipe Coordenada", parentName: null }];
 const FEIRA = "00000000-0000-4000-8000-000000000001";
 const RIFA = "00000000-0000-4000-8000-000000000002";
@@ -24,6 +25,7 @@ vi.mock("@/modules/team-work", async (original) => ({
   readMyTeams: async () => [{ id: "minha", name: "Equipe Minha", isLead: false }],
   readMissionTasks: () => readMissionTasks(),
   readRunTasks: () => readRunTasks(),
+  readScheduleTasks: (...args: unknown[]) => readScheduleTasks(...args),
   readTeamNames: async () => new Map([["beto", "Beto Exemplo"]]),
   readOpenWork: (...args: unknown[]) => readOpenWork(...args),
 }));
@@ -38,6 +40,7 @@ describe("aba Tarefas (#673)", () => {
     readOpenWork.mockReset().mockResolvedValue({ missions: [], tasks: [] });
     readMissionTasks.mockReset().mockResolvedValue([{ missionId: FEIRA, status: "approved", dueOn: "2027-01-02" }, { missionId: FEIRA, status: "todo", dueOn: "2027-01-10" }]);
     readRunTasks.mockReset().mockResolvedValue([]);
+    readScheduleTasks.mockReset().mockResolvedValue([]);
     readMyActivities.mockReset().mockResolvedValue([]);
     readMyTasks.mockReset().mockResolvedValue(myTasks);
   });
@@ -185,6 +188,54 @@ describe("aba Tarefas (#673)", () => {
       expect(html).toContain(instance.teamWork.errors.failed);
       expect(html).not.toContain(instance.teamWork.runAgenda.empty);
       expect(html).toContain("run-team");
+    });
+  });
+
+  describe("Cronograma de todas as missões (#719)", () => {
+    const missions = [
+      { id: FEIRA, title: "Feira", teamId: "minha", dueOn: "2027-01-10" },
+      { id: RIFA, title: "Rifa", teamId: "coordenada", dueOn: "2027-01-20" },
+    ];
+    const task = (id: string, over: object = {}) => ({ id, title: `Tarefa ${id}`, missionId: FEIRA, status: "todo", assigneeId: "beto", dueOn: "2027-01-08", startsOn: null, createdOn: "2027-01-02", dependsOn: [], requiresApproval: false, ...over });
+    beforeEach(() => {
+      vi.useFakeTimers({ now: new Date("2027-01-05T12:00:00Z") });
+      readOpenWork.mockResolvedValue({ missions, tasks: [] });
+    });
+    afterEach(() => vi.useRealTimers());
+
+    it("junta as missões das equipes da pessoa e das que ela coordena; só a primeira vem aberta", async () => {
+      readScheduleTasks.mockResolvedValue([task("a", { status: "approved", dueOn: "2027-01-06" }), task("b"), task("c", { dueOn: "2027-01-09", dependsOn: ["b"] })]);
+      const html = await render({ aba: "cronograma" });
+      expect(readScheduleTasks.mock.calls[0]![1]).toEqual([FEIRA, RIFA]);
+      expect(html.split('data-testid="plan-mission"')).toHaveLength(3);
+      expect(html.split('<details open=""')).toHaveLength(2);
+      expect(html).toContain("1 de 3 tarefas aprovadas");
+      expect(html).toContain("Só começa depois de: Tarefa b");
+      expect(html).toContain("Beto Exemplo");
+      expect(html).toContain(instance.teamWork.scheduleEmpty);
+      expect(html).toContain(`href="/tarefas/equipes/coordenada/missoes/${RIFA}/cronograma"`);
+    });
+
+    it("a aba aparece para quem tem missão aberta; sem missão, o endereço abre Minhas", async () => {
+      expect(await render()).toContain('href="/tarefas?aba=cronograma"');
+      readOpenWork.mockResolvedValue({ missions: [], tasks: [] });
+      const html = await render({ aba: "cronograma" });
+      expect(html).not.toContain("missions-schedule");
+      expect(html).not.toContain('href="/tarefas?aba=cronograma"');
+      expect(html).toContain("Levar os sacos");
+    });
+
+    it("com mais missões do que cabem, lê só as mostradas e diz quantas são", async () => {
+      readOpenWork.mockResolvedValue({ missions: Array.from({ length: 21 }, (_, i) => ({ id: `m${i}`, title: `Missão ${i}`, teamId: "minha", dueOn: "2027-01-10" })), tasks: [] });
+      expect(await render({ aba: "cronograma" })).toContain("Mostrando as 20 missões de prazo mais próximo, de 21.");
+      expect(readScheduleTasks.mock.calls[0]![1]).toHaveLength(20);
+    });
+
+    it("falha na leitura avisa em vez de mostrar missões vazias", async () => {
+      readScheduleTasks.mockResolvedValue(null);
+      const html = await render({ aba: "cronograma" });
+      expect(html).toContain(instance.teamWork.errors.failed);
+      expect(html).not.toContain("missions-schedule");
     });
   });
 });
