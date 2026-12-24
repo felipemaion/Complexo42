@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { eraseNotice, trailDeadline } from "./series-trail";
+import { confirmedSteps, eraseNotice, trailDeadline } from "./series-trail";
 
 const now = Date.parse("2027-05-01T00:00:00Z");
 
@@ -20,5 +20,11 @@ describe("avisos da trilha da série (#762)", () => {
     ["2027-02-01T00:00:00Z", "2027-05-01T00:00:00Z", "overdue"],
   ])("prazo %s e final %s: %s", (due, final, expected) => {
     expect(trailDeadline(due, final, now)).toBe(expected);
+  });
+
+  it("a conta das etapas não inclui o perfil antigo, que é opcional", () => {
+    const all = ["networks", "old_profile", "columns", "analysis"].map((item) => ({ item, status: "approved" }));
+    expect(confirmedSteps(all)).toBe(3);
+    expect(confirmedSteps([{ item: "old_profile", status: "approved" }, { item: "columns", status: "delivered" }])).toBe(0);
   });
 });

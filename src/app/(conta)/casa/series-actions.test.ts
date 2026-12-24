@@ -1,5 +1,6 @@
 // Telas da trilha da série inicial (#762): o que cada formulário manda ao banco e para onde volta.
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { instance } from "@config/instance";
 
 const calls: { fn: string; args: Record<string, unknown> }[] = [];
 let failure: { code: string } | null = null;
@@ -40,22 +41,28 @@ beforeEach(() => {
 
 describe("saveSeriesItemAction", () => {
   it("colunas marcadas vão como lista e entregam", async () => {
-    await expect(saveSeriesItemAction(form({ item: "columns", coluna: ["nature", "health", "technology"] }))).rejects.toThrow("redirect:/casa?trilha_ok=sent");
+    await expect(saveSeriesItemAction(null, form({ item: "columns", coluna: ["nature", "health", "technology"] }))).rejects.toThrow("redirect:/casa?trilha_ok=sent");
     expect(calls).toEqual([{ fn: "save_series_item", args: { p_item: "columns", p_value: ["nature", "health", "technology"], p_deliver: true } }]);
   });
 
   it('"salvar sem enviar" não entrega', async () => {
-    await expect(saveSeriesItemAction(form({ item: "analysis", valor: "Luz boa.", enviar: "nao" }))).rejects.toThrow("redirect:/casa?trilha_ok=saved");
+    await expect(saveSeriesItemAction(null, form({ item: "analysis", valor: "Luz boa.", enviar: "nao" }))).rejects.toThrow("redirect:/casa?trilha_ok=saved");
     expect(calls[0]?.args).toEqual({ p_item: "analysis", p_value: "enc:Luz boa.", p_deliver: false });
   });
 
-  it("entrada inválida volta com o erro, sem chamar o banco", async () => {
-    await expect(saveSeriesItemAction(form({ item: "columns", coluna: ["x"] }))).rejects.toThrow("redirect:/casa?trilha_erro=invalid");
+  it("entrada inválida devolve o erro e o que foi digitado, sem chamar o banco", async () => {
+    const errors = instance.series.trail.text.errors;
+    expect(await saveSeriesItemAction(null, form({ item: "columns", coluna: ["x"] }))).toEqual({ error: errors.invalid, values: { links: {}, columns: ["x"], text: "" } });
+    const links = { link_youtube: "https://youtube.com.golpe.example/x", link_x: "https://x.com/pessoa" };
+    expect(await saveSeriesItemAction(null, form({ item: "networks", ...links }))).toMatchObject({ values: { links: { youtube: links.link_youtube, x: links.link_x } } });
     expect(calls).toEqual([]);
   });
 
-  it("recusa do banco vira o erro da tela", async () => {
+  it("recusa do banco vira o erro da tela, e o texto não se perde", async () => {
     failure = { code: "C8103" };
-    await expect(saveSeriesItemAction(form({ item: "old_profile", valor: "other" }))).rejects.toThrow("redirect:/casa?trilha_erro=state");
+    expect(await saveSeriesItemAction(null, form({ item: "analysis", valor: "Luz boa.\r\nFala curta." }))).toEqual({
+      error: instance.series.trail.text.errors.state,
+      values: { links: {}, columns: [], text: "Luz boa.\r\nFala curta." },
+    });
   });
 });

@@ -3,6 +3,7 @@ import { mkdirSync } from "node:fs";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Browser, type Page } from "@playwright/test";
 import { giveHouse } from "./give-house";
+import { TERM_VERSION } from "./term-version";
 import { uniqueDigits, uniqueEmail } from "./unique-email";
 
 // Séries da casa (#605) e trilha da série inicial (#762, ADR 0029), contra um Supabase local: a pessoa de Atenas entra na
@@ -57,7 +58,7 @@ async function createPerson(tag: string, name: string, unitPath: string): Promis
     method: "POST",
     headers: { Prefer: "return=minimal" },
     body: JSON.stringify({
-      id: user.id, display_name_enc: encrypt(name, `profiles.display_name_enc.${user.id}`), municipality_code: SAO_PAULO, consent_version: "v1",
+      id: user.id, display_name_enc: encrypt(name, `profiles.display_name_enc.${user.id}`), municipality_code: SAO_PAULO, consent_version: TERM_VERSION,
       access_status: "active", status: "active",
     }),
   });
@@ -73,7 +74,7 @@ async function createPerson(tag: string, name: string, unitPath: string): Promis
   });
   expect(contact.status).toBe(201);
   await giveHouse(admin, user.id, "atenas");
-  await admin("/rest/v1/consent_acceptances", { method: "POST", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ user_id: user.id, version: "v1" }) });
+  await admin("/rest/v1/consent_acceptances", { method: "POST", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ user_id: user.id, version: TERM_VERSION }) });
   await admin(`/rest/v1/unit_members?profile_id=eq.${user.id}&left_at=is.null`, { method: "PATCH", body: JSON.stringify({ left_at: new Date().toISOString() }) });
   const placed = await admin("/rest/v1/unit_members", { method: "POST", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ unit_id: await unitId(unitPath), profile_id: user.id }) });
   expect(placed.status).toBe(201);
@@ -180,6 +181,10 @@ test("a pessoa cumpre a trilha da D, o líder confere e a passa para a C", async
   await item.getByRole("button", { name: "Enviar para o líder" }).click();
   await expect(person.getByTestId("trail-item-networks")).toContainText("Enviado, esperando o líder");
 
+  // Recusa: o que foi digitado continua nos campos.
+  item = await openItem(person, "old_profile");
+  await item.getByRole("button", { name: "Salvar sem enviar" }).click();
+  await expect(item.getByRole("alert")).toContainText("Confira o que foi preenchido");
   item = await openItem(person, "analysis");
   await expect(item.getByRole("link", { name: "Assistir ao vídeo" })).toBeVisible();
   await item.getByRole("textbox").fill("A luz é frontal e a fala é curta. Eu cortaria a abertura e legendaria o vídeo.");
