@@ -150,7 +150,7 @@ test("pessoa autorizada: link mágico → perfil → casa → contato → meus d
   await page.getByRole("button", { name: "Não aceito, prefiro escolher a casa" }).click();
   await page.getByRole("button", { name: "Atenas", exact: true }).click();
   await expect(page.getByTestId("house-name")).toHaveText("Atenas");
-  await page.getByRole("button", { name: "Aceitar" }).click();
+  await page.getByRole("button", { name: "Escolher Atenas" }).click();
   await expect(page.getByRole("main").getByText("Minha casa", { exact: true })).toBeVisible();
 
   // Só então o perfil (#12): "Continuar" leva à página inicial, que manda quem não tem perfil ao formulário.

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { instance } from "@config/instance";
 import example from "@config/questionnaire.example.json";
-import { chartAxes, chartSpokes, crossOrder, houseZones, spokePoint } from "./chart";
+import { chartAxes, chartSpokes, crossOrder, houseZones, spokeLabel, spokePoint } from "./chart";
 import { parseQuestionnaire } from "./schema";
 
 const config = parseQuestionnaire(example, instance.houses.map((house) => house.id));
@@ -162,5 +162,29 @@ describe("houseZones (zonas coloridas das casas, #201)", () => {
   it("sem os dois eixos da casa não há zonas", () => {
     expect(zonesOf(["totem1", "totem2"])).toEqual([]);
     expect(zonesOf(["house1"])).toEqual([]);
+  });
+});
+
+// #800: o nome do polo cabe na caixa estreita do celular, sem encolher a letra nem sair do desenho.
+describe("spokeLabel", () => {
+  const box = { center: { x: 160, y: 124 }, radius: 100, width: 320 };
+  const span = (label: { x: number; anchor: string }, textWidth: number) =>
+    label.anchor === "end" ? [label.x - textWidth, label.x] : label.anchor === "start" ? [label.x, label.x + textWidth] : [label.x - textWidth / 2, label.x + textWidth / 2];
+
+  it.each([4, 8])("com %i raios, nome curto ou comprido fica inteiro dentro da largura", (count) => {
+    for (const textWidth of [40, 90, 130]) {
+      for (let index = 0; index < count; index += 1) {
+        const [from, to] = span(spokeLabel(index, count, textWidth, box), textWidth) as [number, number];
+        expect(from).toBeGreaterThanOrEqual(0);
+        expect(to).toBeLessThanOrEqual(box.width);
+      }
+    }
+  });
+
+  it("em cima e embaixo, centralizado; dos lados, logo acima da ponta do raio", () => {
+    expect(spokeLabel(0, 4, 60, box)).toMatchObject({ x: 160, anchor: "middle" });
+    expect(spokeLabel(2, 4, 60, box)).toMatchObject({ x: 160, anchor: "middle" });
+    expect(spokeLabel(1, 4, 60, box).y).toBeLessThan(124);
+    expect(spokeLabel(3, 4, 60, box).y).toBeLessThan(124);
   });
 });
