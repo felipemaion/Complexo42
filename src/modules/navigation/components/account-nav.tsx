@@ -27,7 +27,7 @@ type Props = {
   readonly labels: {
     readonly nav: string;
     readonly tabs: Readonly<Record<TabKey, string>>;
-    /** Rótulo curto abaixo de 400 px (`navTabsShort`); a Conta, ali, vira só ícone. */
+    /** Rótulo curto abaixo de 480 px (`navTabsShort`); a Conta, ali, vira só ícone. */
     readonly short?: Readonly<Partial<Record<TabKey, string>>>;
   };
   readonly counters?: readonly TabCounter[];
@@ -35,14 +35,14 @@ type Props = {
   readonly countsUrl?: string;
 };
 
-const tabClass = "max-[400px]:tracking-tight inline-flex min-h-11 items-center border-b-[3px] px-0.5 pt-2 pb-1.5 text-sm focus-visible:-outline-offset-3 sm:px-2 sm:focus-visible:outline-offset-3 sm:text-base font-semibold whitespace-nowrap no-underline hover:text-ink";
+const tabClass = "max-[480px]:tracking-tight inline-flex min-h-11 items-center border-b-[3px] px-0.5 pt-2 pb-1.5 text-sm focus-visible:-outline-offset-3 sm:px-2 sm:focus-visible:outline-offset-3 sm:text-base font-semibold whitespace-nowrap no-underline hover:text-ink";
 
 /**
  * Abas fixas do cabeçalho (#540): sempre à vista, sem menu sanfona nem hambúrguer. A aba atual vai pela cor, pelo
  * traço e por `aria-current`. No celular ficam numa linha só (relatório de UX 2026-12-16, A14: quebrar em duas
  * deixava "Conta" sozinha e o cabeçalho com ~140 px): cabem em 360 mesmo as seis de quem coordena,
  * no pior caso (contador de dois dígitos nas Mensagens e na Conta e fonte 10% maior; #709 e #837; no Linux do CI a fonte
- * sai ~6% mais larga), com folga mínima nas abas, a sobra repartida entre elas e, abaixo de 400 px, rótulo curto e a
+ * sai ~6% mais larga), com folga mínima nas abas, a sobra repartida entre elas e, abaixo de 480 px, rótulo curto e a
  * Conta só com ícone (`TabLabel`). Se ainda assim não couber (fonte muito grande, terceiro contador), só a linha rola de
  * lado, com uma seta na ponta onde há aba escondida e a aba atual trazida para a vista. Nada passa da borda de baixo do
  * cabeçalho: a folga para o foco é só dos lados (`px-1` com `-mx-3`, no celular), e no celular o contorno de foco das
@@ -140,23 +140,23 @@ function MoreTabs({ side }: { side: "left" | "right" }) {
 }
 
 /**
- * Abaixo de 400 px a linha precisa caber com um contador de dois dígitos e a fonte 10% maior (revisão do #709): ali a
+ * Abaixo de 480 px a linha precisa caber com um contador de dois dígitos e a fonte 10% maior (revisão do #709): ali a
  * aba mostra o rótulo curto (por `content`, fora do texto) ou só o ícone, e o rótulo inteiro fica para o leitor de tela,
- * como nome acessível. Acima de 400 px, o rótulo inteiro à vista.
+ * como nome acessível. Acima de 480 px, o rótulo inteiro à vista.
  */
 function TabLabel({ label, short, icon }: { label: string; short?: string; icon: boolean }) {
   if (!icon && short === undefined) return label;
   return (
     <>
       {icon ? (
-        <svg aria-hidden="true" viewBox="0 0 24 24" className="size-[1.25em] min-[400px]:hidden" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+        <svg aria-hidden="true" viewBox="0 0 24 24" className="size-[1.25em] min-[480px]:hidden" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
           <circle cx="12" cy="8" r="4" />
           <path d="M4 21a8 8 0 0 1 16 0" />
         </svg>
       ) : (
-        <span aria-hidden="true" data-short={short} className="before:content-[attr(data-short)] min-[400px]:hidden" />
+        <span aria-hidden="true" data-short={short} className="before:content-[attr(data-short)] min-[480px]:hidden" />
       )}
-      <span className="max-[400px]:sr-only">{label}</span>
+      <span className="max-[480px]:sr-only">{label}</span>
     </>
   );
 }
