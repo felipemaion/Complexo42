@@ -3,20 +3,20 @@
 import { instance } from "@config/instance";
 import { seriesMoves } from "@/modules/houses";
 import { buttonClass, CloseDetailsButton, ConfirmDetails, SubmitButton, textLinkClass } from "@/modules/ui";
-import { setSeriesAction } from "./actions";
+import { HiddenFields, type FormAction } from "./hidden-fields";
 
 const series = instance.series;
 const keys = series.levels.map((l): string => l.key);
 const nameOf = (key: string) => series.levels.find((l) => l.key === key)?.name ?? key;
 
-export function SeriesForm({ house, unit, member, name, current, editable }: Readonly<{ house: string; unit: string; member: string; name: string; current: string; editable: boolean }>) {
+export function SeriesForm({ action, hidden, name, current, editable }: Readonly<{ action: FormAction; hidden: Readonly<Record<string, string>> & { readonly pessoa: string }; name: string; current: string; editable: boolean }>) {
   const moves = seriesMoves(keys, current);
   const at = keys.indexOf(current);
   const groups = [
     { label: series.text.promote, moves: moves.filter((m) => keys.indexOf(m.to) > at) },
     { label: series.text.demote, moves: moves.filter((m) => keys.indexOf(m.to) < at) },
   ].filter((group) => group.moves.length > 0);
-  const field = `serie-${member}`;
+  const field = `serie-${hidden.pessoa}`;
   return (
     <div className="flex flex-col gap-1">
       <p className="text-base font-semibold" data-testid="member-series">
@@ -32,10 +32,8 @@ export function SeriesForm({ house, unit, member, name, current, editable }: Rea
             </>
           }
         >
-          <form action={setSeriesAction} className="flex flex-col gap-3 pt-2">
-            <input type="hidden" name="casa" value={house} />
-            <input type="hidden" name="unidade" value={unit} />
-            <input type="hidden" name="pessoa" value={member} />
+          <form action={action} className="flex flex-col gap-3 pt-2">
+            <HiddenFields fields={hidden} />
             <label htmlFor={field} className="font-semibold">
               {series.text.field}
             </label>
