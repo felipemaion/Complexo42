@@ -159,3 +159,12 @@ describe("parseActivityForm", () => {
     expect(parseActivityForm(form(fields as Record<string, string>))).toBeNull();
   });
 });
+
+describe("falta no curso presencial (#741)", () => {
+  it("quem faltou não começa nem marca feito", () => {
+    const course = { status: "open", response: "doing", course: true, required: true, individual: false } as never;
+    expect(activitySteps(course)).toContain("deliver");
+    expect(activitySteps(course, true)).not.toContain("deliver");
+    expect(activitySteps({ ...(course as object), response: null } as never, true)).not.toContain("start");
+  });
+});

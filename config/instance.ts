@@ -1648,6 +1648,22 @@ export const instance = parseInstanceConfig({
     },
   },
   courses: {
+    // Presença no presencial (#741): sem ponto e sem efeito na série (reunião de 16/12).
+    attendance: {
+      title: "Presença",
+      open: "Marcar presença",
+      hint: "Só para quem conduz saber quem foi. Não vale ponto.",
+      empty: "Ninguém na lista deste curso.",
+      count: "{present} de {total} presentes",
+      options: { sim: "Presente", nao: "Faltou", none: "Sem marca" },
+      save: "Salvar presença",
+      saved: "Presença salva.",
+      back: "Voltar para os cursos",
+      unreadableName: "Nome indisponível",
+      minePresent: "Presença: você esteve presente",
+      mineAbsent: "Presença: você faltou. Sem presença, o curso não é marcado como feito.",
+      errors: { invalid: "Confira as marcas e tente de novo.", forbidden: "Você não pode marcar presença neste curso.", failed: "Não foi possível salvar. Tente de novo." },
+    },
     title: "Cursos",
     houseTitle: "Cursos da casa",
     houseEmpty: "Sua casa ainda não tem curso.",

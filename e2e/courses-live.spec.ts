@@ -398,3 +398,86 @@ test("o curso vale pontos: publicar, trocar o valor, cumprir, ver o extrato e co
   await expectAccessible(boss, "medalha com limite", "main");
   await shot(boss, "pontos-medalha-limite");
 });
+
+test("presença no presencial: quem conduz marca, a pessoa vê a própria, os outros não entram", async ({ browser }) => {
+  test.setTimeout(180_000);
+  const region = await ownRegion();
+  const leader = await createPerson("lider-p", "atenas", "Líder Atenas", region);
+  const present = await createPerson("veio", "atenas", "Ana Presente", region);
+  const absent = await createPerson("faltou", "atenas", "Bruno Faltoso", region);
+  const role = await admin("/rest/v1/role_assignments", {
+    method: "POST",
+    headers: { Prefer: "return=minimal" },
+    body: JSON.stringify({ profile_id: leader.id, role: "house_coordinator", unit_id: await unitId(region), house_key: "atenas" }),
+  });
+  expect(role.status).toBe(201);
+  const title = `Oficina de voz ${Date.now()}`;
+  /** Hoje em Brasília: o curso começa à meia-noite, então já começou. */
+  const today = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date());
+
+  const lead = await newPage(browser, leader.email);
+  await lead.goto("/casa");
+  const courses = lead.locator("#cursos");
+  await courses.getByText("Novo curso").click();
+  const form = courses.getByTestId("new-course").getByTestId("course-form");
+  await form.getByLabel("Título (3 a 120 letras)").fill(title);
+  await form.getByRole("radio", { name: "Presencial" }).check();
+  await form.locator("input[name=local]").fill("Sede da região");
+  await form.getByLabel("Dia").fill(today);
+  await form.getByLabel("Começa às").fill("00:00");
+  await form.getByLabel("Termina às").fill("00:30");
+  await form.getByLabel("Prazo para marcar como feito").fill(today);
+  await form.getByRole("radio", { name: "Só para esta casa" }).check();
+  await form.getByRole("button", { name: "Publicar curso" }).click();
+  await expect(courses.getByRole("status")).toContainText("Curso publicado.");
+
+  await courses.getByTestId("course-card").filter({ hasText: title }).getByRole("link", { name: /Marcar presença/ }).click();
+  await expect(lead.getByRole("heading", { level: 1 })).toHaveText("Presença");
+  const attendanceUrl = lead.url();
+  await expect(lead.getByText("0 de 2 presentes")).toBeVisible();
+  await lead.getByRole("group", { name: "Ana Presente" }).getByLabel("Presente").check();
+  await lead.getByRole("group", { name: "Bruno Faltoso" }).getByLabel("Faltou").check();
+  await shot(lead, "presenca-marcando");
+  await lead.getByRole("button", { name: "Salvar presença" }).click();
+  await expect(lead.getByRole("status")).toHaveText("Presença salva.");
+  await expect(lead.getByText("1 de 2 presentes")).toBeVisible();
+  await expect(lead.getByRole("group", { name: "Bruno Faltoso" }).getByLabel("Faltou")).toBeChecked();
+  await shot(lead, "presenca-salva");
+  for (const width of [390, 1440]) {
+    await lead.setViewportSize({ width, height: 900 });
+    await lead.emulateMedia({ colorScheme: "dark", reducedMotion: "reduce" });
+    expect(await lead.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+    const { violations } = await new AxeBuilder({ page: lead }).include("main").withTags(WCAG_TAGS).analyze();
+    expect(violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`)).toEqual([]);
+  }
+  await lead.setViewportSize({ width: 390, height: 900 });
+  const small = await lead.locator("main").locator("button, a, label:has(input[type=radio])").evaluateAll((elements) =>
+    elements.filter((el) => (el as HTMLElement).offsetParent !== null && el.getBoundingClientRect().height < 44).map((el) => el.textContent?.slice(0, 40)),
+  );
+  expect(small).toEqual([]);
+
+  const mine = await newPage(browser, absent.email);
+  await mine.goto("/casa");
+  await expect(mine.getByTestId("course-card").filter({ hasText: title }).getByTestId("my-attendance")).toContainText("Presença: você faltou");
+  // Quem faltou não tem como marcar feito, nem em Minha casa nem em Tarefas.
+  const lost = mine.getByTestId("course-card").filter({ hasText: title });
+  await expect(lost.getByRole("button", { name: `Marcar como feito: ${title}` })).toHaveCount(0);
+  await shot(mine, "presenca-da-pessoa");
+  await mine.goto("/tarefas");
+  const task = mine.getByTestId("my-activity").filter({ hasText: title });
+  await expect(task).toContainText("Presença: você faltou");
+  await expect(task.getByRole("button")).toHaveCount(0);
+  expect((await mine.goto(attendanceUrl))?.status()).toBe(404);
+
+  const other = await newPage(browser, present.email);
+  await other.goto("/casa");
+  await expect(other.getByTestId("course-card").filter({ hasText: title }).getByTestId("my-attendance")).toHaveText("Presença: você esteve presente");
+  // O condutor corrige: libera marcar.
+  await lead.goto(attendanceUrl);
+  await lead.getByRole("group", { name: "Bruno Faltoso" }).getByLabel("Presente").check();
+  await lead.getByRole("button", { name: "Salvar presença" }).click();
+  await expect(lead.getByRole("status")).toHaveText("Presença salva.");
+  await mine.goto("/casa");
+  // Só confere que o botão voltou: uma entrega sem confirmação mudaria a contagem da aba vista por outros specs.
+  await expect(mine.getByRole("button", { name: `Marcar como feito: ${title}` })).toBeVisible();
+});

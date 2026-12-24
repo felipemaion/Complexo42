@@ -863,6 +863,7 @@ erDiagram
     units ||--o{ activities : "alvo"
     houses |o--o{ activities : "da casa"
     activities ||--o| activity_courses : "curso"
+    activity_courses ||--o{ course_attendance : "presença no presencial (#741)"
     activities ||--o| activity_link_checks : "pede links"
     activity_responses ||--o{ activity_response_links : "links"
     profiles |o--o{ points_ledger : "recebe pontos"

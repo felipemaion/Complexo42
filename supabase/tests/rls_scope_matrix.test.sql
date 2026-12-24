@@ -29,7 +29,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 
 truncate public.badge_images, public.profile_badges, public.badges, public.news_reads, public.news, public.questionnaire_data_grants, public.role_assignments, public.unit_members, public.contact_requests, public.team_swap_requests, public.house_members,
-  public.mission_template_items, public.mission_template_dependencies, public.mission_template_tasks, public.mission_template_spheres, public.mission_templates, public.team_task_items, public.team_task_dependencies, public.team_tasks, public.team_missions, public.unit_coverage, public.profile_region_overrides, public.relocation_requests, public.activity_link_checks, public.activity_response_links, public.activity_courses, public.activity_responses, public.activities, public.units;
+  public.mission_template_items, public.mission_template_dependencies, public.mission_template_tasks, public.mission_template_spheres, public.mission_templates, public.team_task_items, public.team_task_dependencies, public.team_tasks, public.team_missions, public.unit_coverage, public.profile_region_overrides, public.relocation_requests, public.activity_link_checks, public.activity_response_links, public.course_attendance, public.activity_courses, public.activity_responses, public.activities, public.units;
 
 create function pg_temp.add_unit(p_type text, p_parent text, p_slug text, p_state char(2) default null) returns void language sql as $$
   insert into public.units (type_id, parent_id, slug, name, state_code, path)
@@ -183,6 +183,9 @@ insert into public.activity_events (activity_id, unit_id, event, subject_id)
 select a.id, a.unit_id, 'activity_created', a.assignee_id from public.activities as a;
 -- Cursos (#740): uma linha de detalhes por atividade, só para a matriz conferir que ninguém a lê nem grava direto.
 insert into public.activity_courses (activity_id, format, audience, url) select row_id, 'video', 'house', 'https://youtu.be/abc' from side;
+insert into public.course_attendance (activity_id, profile_id, present)
+select c.activity_id, a.assignee_id, true from public.activity_courses as c join public.activities as a on a.id = c.activity_id
+where a.assignee_id in (select person from side);
 -- Links das redes (#742): uma segunda atividade por pessoa (o curso e o pedido não convivem na mesma), com o pedido, a
 -- resposta e um link cifrado, só para a matriz conferir que ninguém os lê nem grava direto.
 insert into public.activities (unit_id, house_key, assignee_id, title, due_on)
@@ -235,6 +238,8 @@ insert into declared (tbl, dentro, fora, aluno, porta_voz, lider, coordenacao, d
   ('relocation_requests', 'profile_id = {aluno}', 'profile_id = {fora}', '/', '/', '/', '/', '/', '/', '/', '/', '/', '/', '/'),
   -- Mapa dos membros (#24): contagem só pela RPC `member_map`, que devolve faixas; ninguém lê a tabela.
   ('member_map_counts', 'unit_id = {team_a}', 'unit_id = {team_m}', '/', '/', '/', '/', '/', '/', '/', '/', '/', '/', '/'),
+  -- Presença (#741): só pelas funções.
+  ('course_attendance', 'profile_id = {aluno}', 'profile_id = {fora}', '/', '/', '/', '/', '/', '/', '/', '/', '/', '/', '/'),
   ('access_waitlist_hmac', 'profile_id = {aluno}', 'profile_id = {fora}', '/', '/', '/', '/', '/', '/', '/', '/', '/', '/', '/'),
   -- MODELO_DADOS, `audit_log`, "Quem lê": evento sobre uma pessoa, só o gestor com escopo sobre ela; ela mesma só lê
   -- `house_accepted` e `questionnaire_consented`, e aqui o evento é `member_blocked`.

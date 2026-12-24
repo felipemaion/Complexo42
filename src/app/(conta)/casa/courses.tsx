@@ -11,6 +11,7 @@ import {
   coursesToDo,
   readActivityBadges,
   readActivityTargets,
+  readMyAttendance,
   splitCourses,
   type ActivityTarget,
   type Course,
@@ -37,6 +38,7 @@ export function CoursesShortcut({ courses }: Readonly<{ courses: readonly Course
 
 export async function HouseCourses({ client, courses, ok, error }: Readonly<{ client: HouseClient; courses: Course[] | null; ok?: string; error?: string }>) {
   const targets = await readActivityTargets(client);
+  const attendance = await readMyAttendance(client);
   // O líder cria só para a própria casa, na unidade do papel (a mesma lista que o banco confere).
   const houseTargets = (targets ?? []).filter((t) => t.house !== null);
   const badges = houseTargets.length > 0 ? await readActivityBadges(client) : [];
@@ -60,7 +62,7 @@ export async function HouseCourses({ client, courses, ok, error }: Readonly<{ cl
       ) : (
         <ul className="flex flex-col gap-4">
           {required.map((course) => (
-            <CourseCard key={course.id} course={course} now={now} />
+            <CourseCard key={course.id} course={course} now={now} present={attendance.get(course.id)} />
           ))}
         </ul>
       )}
@@ -70,7 +72,7 @@ export async function HouseCourses({ client, courses, ok, error }: Readonly<{ cl
           <p className="text-base text-ink-muted">{text.othersHint}</p>
           <ul className="flex flex-col gap-4">
             {optional.map((course) => (
-              <CourseCard key={course.id} course={course} now={now} />
+              <CourseCard key={course.id} course={course} now={now} present={attendance.get(course.id)} />
             ))}
           </ul>
         </>
@@ -85,10 +87,10 @@ export async function HouseCourses({ client, courses, ok, error }: Readonly<{ cl
   );
 }
 
-function CourseCard({ course, now }: Readonly<{ course: Course; now: Date }>) {
+function CourseCard({ course, now, present }: Readonly<{ course: Course; now: Date; present?: boolean }>) {
   const when = course.startsAt && course.endsAt ? courseWhen(course.startsAt, course.endsAt) : null;
   const link = courseLinkState(course, now);
-  const canMark = courseCanMark(course, now);
+  const canMark = present !== false && (courseCanMark(course, now));
   return (
     <li id={`curso-${course.id}`} className="flex min-w-0 scroll-mt-6 flex-col gap-2 rounded-control border-2 border-line p-4" data-testid="course-card">
       <p className="flex flex-wrap gap-2 text-base font-semibold">
@@ -108,6 +110,11 @@ function CourseCard({ course, now }: Readonly<{ course: Course; now: Date }>) {
         {/* O prazo só interessa a quem ainda vai marcar. */}
         {course.status === "open" && (course.response === null || course.response === "doing") && ` · ${text.dueOn.replace("{date}", dateBr(course.dueOn))}`}
       </p>
+      {present !== undefined && (
+        <p className="text-base font-semibold" data-testid="my-attendance">
+          {present ? text.attendance.minePresent : text.attendance.mineAbsent}
+        </p>
+      )}
       <div className="flex min-w-0 flex-wrap items-center gap-3">
         {link === "open" && course.url && (
           <a
@@ -139,6 +146,13 @@ function CourseCard({ course, now }: Readonly<{ course: Course; now: Date }>) {
           <Link href={activityPath(course.id)} className={`${textLinkClass()} inline-flex min-h-11 items-center self-start`}>
             {text.seeDone}
           </Link>
+          {/* Presença (#741): só no presencial e depois do início; o banco confere. */}
+          {course.format === "in_person" && course.startsAt && now.getTime() >= Date.parse(course.startsAt) && (
+            <Link href={`/casa/presenca/${course.id}`} className={`${textLinkClass()} inline-flex min-h-11 items-center self-start`}>
+              {text.attendance.open}
+              <span className="sr-only">: {course.title}</span>
+            </Link>
+          )}
           {course.status === "open" && (
             <details className="min-w-0">
               <summary className={`${buttonClass("secondary", "md")} cursor-pointer list-none sm:w-auto`}>
