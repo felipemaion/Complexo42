@@ -143,7 +143,8 @@ test.describe("navegação com o Supabase local", () => {
   test("gestora: a aba Coordenação aparece e a trilha sobe da página de dentro, mesmo por link direto", async ({ browser, baseURL }) => {
     const page = await signedIn(browser, { isManager: true });
     const { home, tasks, messages, house, coordination, account } = text.navTabs;
-    await expect(tabNames(page)).toHaveText([home, tasks, messages, house, coordination, account]);
+    // A Coordenação pode vir com o contador de entregas deixadas pelos outros testes.
+    await expect(tabNames(page)).toHaveText([home, tasks, messages, house, new RegExp(`^${coordination}`), account]);
 
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto("/coordenacao/casas/resultados");
@@ -168,7 +169,7 @@ test.describe("navegação com o Supabase local", () => {
       for (const link of await tabNames(page).all()) await expect(link).toBeInViewport({ ratio: 1 });
       for (const link of await tabNames(page).all()) expect((await link.boundingBox())?.height).toBeGreaterThanOrEqual(44);
     }
-    await expect(tabNames(page).nth(4)).toHaveAccessibleName(coordination);
+    await expect(tabNames(page).nth(4)).toHaveAccessibleName(new RegExp(`^${coordination}`));
     await page.setViewportSize({ width: 1440, height: 900 });
     const trail = page.getByRole("navigation", { name: text.navTrail });
     await expect(trail.getByRole("link")).toHaveText([COORDINATION_TITLE]);

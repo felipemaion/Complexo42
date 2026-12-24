@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
 import { CountBadge, readPoll, useVisiblePolling } from "@/modules/ui";
 import { isScopeScreenPath } from "../domain/coordination-screens";
 import { pageTrail } from "../domain/parent-path";
@@ -35,16 +35,18 @@ type Props = {
   readonly countsUrl?: string;
 };
 
-const tabClass = "inline-flex min-h-11 items-center border-b-[3px] px-0.5 pt-2 pb-1.5 text-sm focus-visible:-outline-offset-3 sm:px-2 sm:focus-visible:outline-offset-3 sm:text-base font-semibold whitespace-nowrap no-underline hover:text-ink";
+const tabClass = "max-[400px]:tracking-tight inline-flex min-h-11 items-center border-b-[3px] px-0.5 pt-2 pb-1.5 text-sm focus-visible:-outline-offset-3 sm:px-2 sm:focus-visible:outline-offset-3 sm:text-base font-semibold whitespace-nowrap no-underline hover:text-ink";
 
 /**
  * Abas fixas do cabeçalho (#540): sempre à vista, sem menu sanfona nem hambúrguer. A aba atual vai pela cor, pelo
  * traço e por `aria-current`. No celular ficam numa linha só (relatório de UX 2026-12-16, A14: quebrar em duas
- * deixava "Conta" sozinha e o cabeçalho com ~140 px): cinco cabem em 360 mesmo no pior caso (contador de dois
- * dígitos nas Mensagens e na Conta e fonte 10% maior; revisão do #709, e no Linux do CI a fonte sai ~6% mais larga: medido, a linha aguenta até 124%), com folga mínima nas abas, a sobra repartida entre elas e, abaixo de
- * 400 px, rótulo curto e a Conta só com ícone (`TabLabel`); com seis, só a linha rola de lado, com a
- * faixa dourada na ponta onde há aba escondida (`table-scroll`, com a capa no fundo do cabeçalho) e a aba atual trazida
- * para a vista. Nada passa da borda de baixo do cabeçalho: a folga para o foco é só dos lados (`px-1` com `-mx-2`, no celular), e no celular o contorno de foco das abas fica para dentro, onde a rolagem não o corta.
+ * deixava "Conta" sozinha e o cabeçalho com ~140 px): cabem em 360 mesmo as seis de quem coordena,
+ * no pior caso (contador de dois dígitos nas Mensagens e na Conta e fonte 10% maior; #709 e #837; no Linux do CI a fonte
+ * sai ~6% mais larga), com folga mínima nas abas, a sobra repartida entre elas e, abaixo de 400 px, rótulo curto e a
+ * Conta só com ícone (`TabLabel`). Se ainda assim não couber (fonte muito grande, terceiro contador), só a linha rola de
+ * lado, com uma seta na ponta onde há aba escondida e a aba atual trazida para a vista. Nada passa da borda de baixo do
+ * cabeçalho: a folga para o foco é só dos lados (`px-1` com `-mx-3`, no celular), e no celular o contorno de foco das
+ * abas fica para dentro, onde a rolagem não o corta.
  */
 export function AccountNav({ tabs, labels, counters = none, countsUrl }: Props) {
   const pathname = usePathname();
@@ -59,9 +61,10 @@ export function AccountNav({ tabs, labels, counters = none, countsUrl }: Props) 
     // Só a linha rola (nunca a página): a aba atual vai para o meio, se a linha não couber inteira.
     if (list && active && list.scrollWidth > list.clientWidth) list.scrollLeft = active.offsetLeft - (list.clientWidth - active.offsetWidth) / 2;
   }, [current]);
+  const hidden = useHiddenTabs(row);
   return (
-    <nav aria-label={labels.nav} className="order-last -mb-2 min-w-0 basis-full sm:-mb-3">
-      <ul ref={row} className="table-scroll relative -mx-2 flex justify-between overflow-x-auto px-1 [--cover:var(--c-surface)] sm:mx-0 sm:justify-start sm:flex-wrap sm:gap-x-2 sm:overflow-visible sm:px-0">
+    <nav aria-label={labels.nav} className="order-last relative -mb-2 min-w-0 basis-full sm:-mb-3">
+      <ul ref={row} className="relative -mx-3 flex justify-between overflow-x-auto px-1 sm:mx-0 sm:justify-start sm:flex-wrap sm:gap-x-2 sm:overflow-visible sm:px-0">
         {tabs.map((tab) => {
           const isCurrent = tab.key === current;
           return (
@@ -84,6 +87,8 @@ export function AccountNav({ tabs, labels, counters = none, countsUrl }: Props) 
           );
         })}
       </ul>
+      {hidden.left && <MoreTabs side="left" />}
+      {hidden.right && <MoreTabs side="right" />}
       {countsUrl && (
         <p aria-live="polite" className="sr-only" data-testid="tab-notice">
           {counters
@@ -98,6 +103,41 @@ export function AccountNav({ tabs, labels, counters = none, countsUrl }: Props) 
 }
 
 const none: readonly TabCounter[] = [];
+
+/** De que lados há aba fora da vista. Muda com a rolagem, a largura da tela e o tamanho das abas (fonte, contadores). */
+function useHiddenTabs(row: RefObject<HTMLUListElement | null>) {
+  const [hidden, setHidden] = useState({ left: false, right: false });
+  useEffect(() => {
+    const list = row.current;
+    if (!list) return;
+    const check = () => {
+      // 1 px de folga: larguras fracionárias com zoom.
+      const left = list.scrollLeft > 1;
+      const right = list.scrollLeft + list.clientWidth < list.scrollWidth - 1;
+      setHidden((before) => (before.left === left && before.right === right ? before : { left, right }));
+    };
+    check();
+    list.addEventListener("scroll", check, { passive: true });
+    // O jsdom não tem ResizeObserver.
+    const sizes = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(check);
+    for (const element of [list, ...list.children]) sizes?.observe(element);
+    return () => {
+      list.removeEventListener("scroll", check);
+      sizes?.disconnect();
+    };
+  }, [row]);
+  return hidden;
+}
+
+/** A seta sobre a ponta da linha: só um sinal (o toque passa para a aba), porque o teclado já rola ao focar. */
+function MoreTabs({ side }: { side: "left" | "right" }) {
+  const place = side === "left" ? "-left-3 justify-start bg-linear-to-r" : "-right-3 justify-end bg-linear-to-l";
+  return (
+    <span aria-hidden="true" data-testid={`tabs-more-${side}`} className={`pointer-events-none absolute inset-y-0 ${place} flex w-10 items-center from-surface from-50% to-transparent px-1 text-2xl font-bold text-primary-ink sm:hidden`}>
+      {side === "left" ? "‹" : "›"}
+    </span>
+  );
+}
 
 /**
  * Abaixo de 400 px a linha precisa caber com um contador de dois dígitos e a fonte 10% maior (revisão do #709): ali a
