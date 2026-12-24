@@ -60,7 +60,7 @@ export default async function MyTasksPage({ searchParams }: Readonly<{ searchPar
   const selected = cards.find((card) => card.id === query.missao);
   const shown = selected ? (list ?? []).filter((entry) => entry.kind === "task" && entry.item.missionId === selected.id) : (list ?? []);
   return (
-    <PageShell width="content">
+    <PageShell width={!run && cards.length > 0 ? "wide" : "content"}>
       <h1 className="text-3xl font-bold sm:text-4xl">{text.title}</h1>
       {query.de === "atividade" ? <ActivityOutcome ok={query.ok} error={query.erro} /> : <Outcome ok={query.ok} error={query.erro} />}
       {list === null || teams === null ? (

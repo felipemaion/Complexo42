@@ -13,6 +13,8 @@ const panel = text.missionPanel;
 
 /** No celular, uma fila que rola para o lado, para a agenda continuar perto do topo; no computador, uma coluna. */
 export function MissionPanel({ missions, selected }: Readonly<{ missions: readonly MissionCard[]; selected?: string }>) {
+  // Com uma equipe só, o nome dela em cada cartão não diz nada de novo.
+  const hasManyTeams = new Set(missions.map((mission) => mission.teamId)).size > 1;
   return (
     <nav aria-label={panel.title} className="flex min-w-0 flex-col gap-3" data-testid="mission-panel">
       <h2 className="text-xl font-bold">{panel.title}</h2>
@@ -22,16 +24,17 @@ export function MissionPanel({ missions, selected }: Readonly<{ missions: readon
           return (
             <li
               key={mission.id}
-              className={`flex min-w-0 shrink-0 snap-start flex-col gap-2 rounded-card border p-4 lg:w-auto ${missions.length > 1 ? "w-[17rem]" : "w-full"} ${isSelected ? "border-primary bg-soft" : "border-line bg-surface"}`}
+              className={`flex min-w-0 shrink-0 snap-start flex-col gap-2 rounded-card border bg-surface p-4 lg:w-auto ${missions.length > 1 ? "w-[17rem]" : "w-full"} ${isSelected ? "border-primary ring-1 ring-primary" : "border-line"}`}
               data-testid="mission-card"
             >
               <h3 className="text-lg leading-snug font-bold break-words">
-                <Link href={isSelected ? TASKS_PATH : tasksOfMissionPath(mission.id)} aria-current={isSelected ? "true" : undefined} className={textLinkClass()}>
+                <Link href={isSelected ? TASKS_PATH : tasksOfMissionPath(mission.id)} aria-current={isSelected ? "true" : undefined} className="flex min-h-target items-center underline decoration-line underline-offset-4">
                   {mission.title}
                 </Link>
               </h3>
               <p className="text-base break-words text-ink-muted">
-                {mission.teamName} · <span className="whitespace-nowrap">{text.dueOn.replace("{date}", dateBr(mission.dueOn))}</span>
+                {hasManyTeams && `${mission.teamName} · `}
+                <span className="whitespace-nowrap">{text.dueOn.replace("{date}", dateBr(mission.dueOn))}</span>
               </p>
               {mission.summary ? <MissionSummaryLine summary={mission.summary} /> : <p className="text-base text-ink-muted">{panel.noProgress}</p>}
               <Link href={missionSchedulePath(mission.teamId, mission.id)} aria-label={`${text.viewSchedule}: ${mission.title}`} className={`${buttonClass("secondary", "md")} mt-auto w-fit`}>
