@@ -241,6 +241,14 @@ test("a pessoa cumpre a trilha da D, o líder confere e a passa para a C", async
   await row.locator("summary").first().click();
   await shot(lead, "08-lider-mudando-serie");
 
+  // Depois da D, quem muda a série ainda lê os links confirmados, sem nada para conferir (6.2 A).
+  await row.getByRole("link", { name: /Ver trilha\s*: Pessoa Atenas/ }).click();
+  await expect(lead.getByTestId("review-networks").getByRole("link")).toHaveCount(5);
+  await expect(lead.getByTestId("review-networks")).toContainText("enquanto a pessoa estiver na casa");
+  await expect(lead.getByRole("button", { name: "Confirmar" })).toHaveCount(0);
+  await expectAccessible(lead, "links confirmados, depois da D");
+  await shot(lead, "13-lider-links-guardados");
+
   await person.goto("/casa");
   await expect(person.getByTestId("my-series")).toContainText("C");
   await expect(person.getByTestId("series-trail")).toHaveCount(0);

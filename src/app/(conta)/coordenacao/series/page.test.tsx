@@ -1,12 +1,12 @@
 // Séries dos líderes de casa (#823): só a Nacional abre; a lista mostra o que cada líder espera, e a página da trilha só abre
-// para quem está na lista e na primeira série.
+// para quem está na lista.
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { instance } from "@config/instance";
 
 const A = "00000000-0000-4000-8000-000000000001";
 const B = "00000000-0000-4000-8000-000000000002";
-const state = vi.hoisted(() => ({ scopes: [] as unknown, leaders: [] as unknown, opened: [] as string[] }));
+const state = vi.hoisted(() => ({ scopes: [] as unknown, leaders: [] as unknown, opened: [] as string[], items: [] as unknown[], links: [] as unknown[] }));
 
 vi.mock("server-only", () => ({}));
 vi.mock("next/navigation", () => ({ notFound: () => { throw new Error("NOT_FOUND"); }, redirect: () => {} }));
@@ -18,7 +18,7 @@ vi.mock("@/modules/houses", async (original) => ({
   sessionHouseClient: async () => ({}),
   coordinationViewDeps: () => ({ crypto: {} }),
   readSeriesLeaders: async () => state.leaders,
-  readSeriesTrail: async (_: unknown, id: string) => (state.opened.push(id), { dueAt: "", finalAt: "", videoUrl: null, items: [], links: [] }),
+  readSeriesTrail: async (_: unknown, id: string) => (state.opened.push(id), { dueAt: "", finalAt: "", videoUrl: null, items: state.items, links: state.links }),
 }));
 
 const { default: Page } = await import("./page");
@@ -32,7 +32,7 @@ const house = instance.houses[0]!;
 const waiting = { id: A, name: "Ana Teste", house: house.id, unit: "Estado A", level: "d", pending: { delivered: 2, overdue: true, hasVideo: false, eraseAt: soon } };
 const promoted = { id: B, name: null, house: house.id, unit: "Estado B", level: "c", pending: null };
 
-beforeEach(() => Object.assign(state, { scopes: [scope("national", "/coordenacao/nacional")], leaders: [waiting, promoted], opened: [] }));
+beforeEach(() => Object.assign(state, { scopes: [scope("national", "/coordenacao/nacional")], leaders: [waiting, promoted], opened: [], items: [], links: [] }));
 
 describe("Séries dos líderes de casa", () => {
   it.each([
@@ -58,9 +58,9 @@ describe("Séries dos líderes de casa", () => {
     expect(html).toContain(`href="/coordenacao/series/${A}"`);
   });
 
-  it("fora da primeira série há a mudança de série, sem trilha", async () => {
+  it("fora da primeira série há a mudança de série e o caminho para os links guardados", async () => {
     const html = await render();
-    expect(html).not.toContain(`href="/coordenacao/series/${B}"`);
+    expect(html).toContain(`href="/coordenacao/series/${B}"`);
     expect(html).toContain(`id="serie-${B}"`);
   });
 
@@ -73,10 +73,22 @@ describe("Séries dos líderes de casa", () => {
     expect(await render({ erro_serie: "x" })).toContain(instance.series.text.errors.failed);
   });
 
-  it("a trilha só abre para quem está na lista e na primeira série; abrir é a leitura registrada", async () => {
+  it("a trilha só abre para quem está na lista; abrir é a leitura registrada", async () => {
     expect(await open(A)).toContain("Trilha de Ana Teste");
-    await expect(open(B)).rejects.toThrow("NOT_FOUND");
     await expect(open("00000000-0000-4000-8000-000000000009")).rejects.toThrow("NOT_FOUND");
     expect(state.opened).toEqual([A]);
+  });
+
+  it("fora da primeira série, mostra os links confirmados e nada para conferir (#762, 6.2 A)", async () => {
+    const step = (item: string, status: string) => ({ item, status, returnReason: null, columns: [], analysis: null, profileReason: null, keepUntil: null });
+    state.items = [step("networks", "approved"), step("analysis", "delivered")];
+    state.links = [{ network: "youtube", url: "https://youtube.com/@exemplo" }];
+    const html = await open(B);
+    expect(html).toContain('href="https://youtube.com/@exemplo"');
+    expect(html).toContain(instance.series.trail.text.linksKept);
+    expect(html).not.toContain('data-testid="review-analysis"');
+    expect(html).not.toContain(instance.series.trail.text.returnLabel);
+    expect(html).not.toContain(instance.series.trail.text.videoField);
+    expect(await open(A)).toContain(instance.series.trail.text.returnLabel);
   });
 });
