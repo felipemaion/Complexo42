@@ -1,11 +1,10 @@
 "use client";
 
 import { useEffect } from "react";
+import { LIST_TITLE_ID } from "./panel-ids";
 
 /** Até aqui o painel ocupa a tela toda (o `lg` do Tailwind começa em 1024 px). */
 const FULL_SCREEN = "(max-width: 1023.98px)";
-/** O `h1` da aba Tarefas: recebe o foco quando o cartão não está mais na lista. */
-export const LIST_TITLE_ID = "tarefas-titulo";
 
 const focusOn = (element: HTMLElement | null | undefined) => element?.focus({ preventScroll: true });
 /** O elemento que tinha o foco saiu da tela. Se a pessoa já está em outro lugar, o foco é dela. */

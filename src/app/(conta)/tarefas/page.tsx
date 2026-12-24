@@ -17,7 +17,7 @@ import { RunTeams, TaskForMe, TaskTabs, type TaskTab } from "./coordination-part
 import { Outcome } from "./forms";
 import { RunTaskAgenda } from "./run-agenda-parts";
 import { NewTaskLink, NewTaskPanel, type MissionOption } from "./new-task-panel";
-import { LIST_TITLE_ID } from "./panel-focus";
+import { LIST_TITLE_ID } from "./panel-ids";
 import type { TaskPlace } from "./place";
 import { TaskPanel } from "./task-panel";
 import { MissionFilterNote, MissionPanel } from "./mission-panel";

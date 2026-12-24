@@ -335,6 +335,10 @@ describe("aba Tarefas (#673)", () => {
       readTeamWork.mockReset().mockResolvedValue({ id: "coordenada", name: "Equipe", canRun: true, people: [person("beto", "Beto Exemplo"), person("ana", "Ana Exemplo", false)], missions: [] });
     });
 
+    it("o título da tela tem o id que recebe o foco ao fechar o painel", async () => {
+      expect(await render()).toContain('id="tarefas-titulo"');
+    });
+
     it("o botão fica em Coordeno, e não em Minhas", async () => {
       expect(await render({ aba: "coordeno" })).toContain('href="/tarefas?aba=coordeno&amp;nova=1"');
       expect(await render()).not.toContain("nova=1");
