@@ -26,4 +26,11 @@ describe("runAgenda", () => {
       shown: 2,
       total: 4,
     }));
+
+  it("o contador filtra antes do corte, e as contagens continuam de tudo", () => {
+    const tasks = [task("a", { dueOn: "2026-12-10" }), task("b", { dueOn: today, assigneeId: null }), task("c", { status: "delivered" }), task("d", { assigneeId: null })];
+    const agenda = runAgenda(tasks, new Set(["m"]), "eu", today, 1, "unassigned");
+    expect(agenda.bands.flatMap((b) => b.items.map((t) => t.id))).toEqual(["b"]);
+    expect(agenda).toMatchObject({ shown: 1, total: 2, counts: { overdue: 1, today: 1, toApprove: 1, unassigned: 2 } });
+  });
 });

@@ -1795,6 +1795,17 @@ export const instance = parseInstanceConfig({
     tabMine: "Minhas",
     tabRun: "Coordeno",
     tabSchedule: "Cronograma",
+    // Os contadores que filtram a lista (#719): o número vem antes da palavra.
+    counters: {
+      title: "Mostrar só",
+      overdue: "atrasadas",
+      overdueOne: "atrasada",
+      today: "para hoje",
+      toApprove: "para aprovar",
+      unassigned: "sem responsável",
+      all: "Mostrar todas",
+      empty: "Nenhuma tarefa com este filtro.",
+    },
     // Todas as missões juntas, no mesmo eixo (#719). Toque na missão para ver as tarefas.
     missionsSchedule: {
       hint: "Toque em uma missão para ver as tarefas dela.",
