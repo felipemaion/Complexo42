@@ -15,7 +15,7 @@ import { countableOf, TaskAgenda } from "./agenda-parts";
 import { TaskCounters } from "./counter-parts";
 import { RunTeams, TaskForMe, TaskTabs, type TaskTab } from "./coordination-parts";
 import { Outcome } from "./forms";
-import { RunTaskAgenda } from "./run-agenda-parts";
+import { RUN_SHOWN, RunTaskAgenda } from "./run-agenda-parts";
 import { NewTaskLink, NewTaskPanel, type MissionOption } from "./new-task-panel";
 import { LIST_TITLE_ID } from "./panel-ids";
 import type { TaskPlace } from "./place";
@@ -23,8 +23,6 @@ import { TaskPanel } from "./task-panel";
 import { MissionFilterNote, MissionPanel } from "./mission-panel";
 import { MissionsSchedule } from "./missions-schedule-parts";
 
-/** Quem coordena a árvore toda pode ter milhares: a tela mostra as primeiras, e a contagem de cada faixa é a inteira. */
-const RUN_SHOWN = 20;
 /** As equipes ao lado da agenda; a lista inteira, com busca e páginas, é a da coordenação. */
 const TEAMS_SHOWN = 10;
 
@@ -80,7 +78,8 @@ export default async function MyTasksPage({ searchParams }: Readonly<{ searchPar
   const list = tasks && singleList(tasks, activities ?? []);
   const runOnly = parseCounter(query.so, runCounters);
   const runTasks = run ? await readRunTasks(client, coordinated.map((team) => team.id)) : [];
-  const agenda = runTasks && runAgenda(runTasks, new Set((work?.missions ?? []).map((mission) => mission.id)), user.id, todayBr(), RUN_SHOWN, runOnly);
+  const runShown = parseShown(query.ver);
+  const agenda = runTasks && runAgenda(runTasks, new Set((work?.missions ?? []).map((mission) => mission.id)), user.id, todayBr(), runShown ?? RUN_SHOWN, runOnly);
   const planTasks = tab === "schedule" ? await readScheduleTasks(client, planned.map((mission) => mission.id)) : [];
   // Só os nomes das equipes que aparecem na tela.
   const namedTeams = tab === "schedule" ? planned.map((mission) => mission.teamId) : (agenda?.bands.flatMap((band) => band.items.map((task) => task.teamId)) ?? []);
@@ -94,7 +93,7 @@ export default async function MyTasksPage({ searchParams }: Readonly<{ searchPar
   const only = parseCounter(query.so, mineCounters);
   const shown = only ? inMission.filter((entry) => matchesCounter(only, countableOf(entry), todayBr())) : inMission;
   // O lugar da lista; a tarefa aberta no painel vai junto nos cartões, para a ação voltar com ela aberta.
-  const place: TaskPlace = run ? { run, only: runOnly } : { mission: selected?.id, only };
+  const place: TaskPlace = run ? { run, only: runOnly, shown: runShown } : { mission: selected?.id, only };
   const openTask = tab !== "schedule" && isUuid(query.tarefa) ? query.tarefa.toLowerCase() : undefined;
   const here: TaskPlace = { ...place, task: openTask };
   const manages = (id: string) => managed.teams.some((team) => team.id === id);

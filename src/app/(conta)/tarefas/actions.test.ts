@@ -33,6 +33,11 @@ describe("criar tarefa em Coordeno (#719)", () => {
     expect(await send({ ...create, filtro_so: "atrasadas" })).toBe(`/tarefas?ok=create_task&aba=coordeno&tarefa=${TASK}`);
   });
 
+  it("volta com as tarefas que a pessoa já tinha pedido (#847)", async () => {
+    expect(await send({ ...create, filtro_ver: "40" })).toBe(`/tarefas?ok=create_task&aba=coordeno&ver=40&tarefa=${TASK}`);
+    expect(await send({ ...create, filtro_ver: "40&x=1" })).toBe(`/tarefas?ok=create_task&aba=coordeno&tarefa=${TASK}`);
+  });
+
   it("a recusada volta ao formulário da mesma missão, sem o que foi digitado na URL", async () => {
     rpc.mockResolvedValue({ data: null, error: { code: "42501" } });
     expect(await send(create)).toBe(`/tarefas?erro=forbidden&aba=coordeno&nova=${MISSION}`);

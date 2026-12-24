@@ -3,13 +3,17 @@
 import Link from "next/link";
 import { instance } from "@config/instance";
 import { canDecide, taskWorth, type RunAgenda, type RunTask } from "@/modules/team-work";
-import { noticeClass } from "@/modules/ui";
+import { buttonClass } from "@/modules/ui";
 import { taskAnchor } from "@/server/auth/routes";
 import { Worth } from "../pontos/parts";
+import { FocusNew } from "./focus-new";
 import { ActionButton, agendaActionsClass, agendaCardClass, agendaOpenClass, dateBr, OverdueMark } from "./forms";
 import { placePath, type TaskPlace } from "./place";
 
 const text = instance.teamWork;
+
+/** Quem coordena a árvore toda pode ter milhares: a tela mostra as primeiras, e a contagem de cada faixa é a inteira. */
+export const RUN_SHOWN = 20;
 
 export type RunLookup = Readonly<{ me: string; missionTitles: ReadonlyMap<string, string>; teamNames: ReadonlyMap<string, string>; people: ReadonlyMap<string, string | null>; place: TaskPlace }>;
 
@@ -44,10 +48,11 @@ function RunCard({ task, me, missionTitles, teamNames, people, place }: RunLooku
 }
 
 export function RunTaskAgenda({ agenda, ...lookup }: RunLookup & Readonly<{ agenda: RunAgenda }>) {
-  if (agenda.total === 0) return <p className="text-lg text-ink-muted">{lookup.place.only ? text.counters.empty : text.runAgenda.empty}</p>;
+  const { place } = lookup;
+  if (agenda.total === 0) return <p className="text-lg text-ink-muted">{place.only ? text.counters.empty : text.runAgenda.empty}</p>;
   return (
     <>
-      {agenda.shown < agenda.total && <p className={noticeClass("info")}>{text.runAgenda.cut.replace("{shown}", String(agenda.shown)).replace("{total}", String(agenda.total))}</p>}
+      <FocusNew ids={agenda.bands.flatMap((band) => band.items.map((task) => taskAnchor(task.id)))} size={place.shown ?? RUN_SHOWN} />
       {agenda.bands.map((band) => (
         <section key={band.key} aria-labelledby={`faixa-${band.key}`} className="flex min-w-0 flex-col gap-3" data-testid={`run-band-${band.key}`}>
           <h2 id={`faixa-${band.key}`} className="border-b-2 border-line pb-2 text-xl font-bold">
@@ -60,6 +65,14 @@ export function RunTaskAgenda({ agenda, ...lookup }: RunLookup & Readonly<{ agen
           </ul>
         </section>
       ))}
+      {agenda.nextId && (
+        <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2" data-testid="more-tasks">
+          <p className="text-base">{text.runAgenda.cut.replace("{shown}", String(agenda.shown)).replace("{total}", String(agenda.total))}</p>
+          <Link href={`${placePath({ ...place, shown: (place.shown ?? RUN_SHOWN) + RUN_SHOWN })}#${taskAnchor(agenda.nextId)}`} scroll={false} className={buttonClass("secondary", "md")}>
+            {text.runAgenda.more}
+          </Link>
+        </div>
+      )}
     </>
   );
 }

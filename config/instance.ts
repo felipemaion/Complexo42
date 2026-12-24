@@ -1849,7 +1849,8 @@ export const instance = parseInstanceConfig({
     runAgenda: {
       toApprove: "Para aprovar ({count})",
       empty: "Nenhuma tarefa em aberto nas equipes que você coordena.",
-      cut: "Mostrando as {shown} primeiras de {total} tarefas: as que esperam você e as de prazo mais próximo. As outras estão em cada equipe.",
+      cut: "Mostrando {shown} de {total} tarefas.",
+      more: "Ver mais tarefas",
       teams: "Equipes",
       allTeams: "Ver todas as equipes ({count})",
     },

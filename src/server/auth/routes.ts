@@ -9,7 +9,7 @@ export const PROFILE_PATH = `${ACCOUNT_PATH}/dados`;
 /** "Minhas tarefas" (#431). */
 export const TASKS_PATH = "/tarefas";
 /** A aba Tarefas com o que a URL guarda (#719): aba, missão, contador, a tarefa aberta e "Nova tarefa". */
-export function tasksPath(query: Readonly<{ aba?: string; missao?: string; so?: string; tarefa?: string; nova?: string }>): string {
+export function tasksPath(query: Readonly<{ aba?: string; missao?: string; so?: string; ver?: string; tarefa?: string; nova?: string }>): string {
   const params = new URLSearchParams(Object.entries(query).filter((entry): entry is [string, string] => Boolean(entry[1])));
   return params.size > 0 ? `${TASKS_PATH}?${params}` : TASKS_PATH;
 }
