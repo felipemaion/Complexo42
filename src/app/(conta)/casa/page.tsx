@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import { instance } from "@config/instance";
 import { toPublicQuestionnaire, totemName } from "@/modules/questionnaire";
 import Link from "next/link";
-import { coordinationViewDeps, getQuestionnaire, HouseFlow, HousePresentation, OwnHouse, readAcceptedHouse, readChangeHouse, readEndedHouse, readMemberTotems, readOwnHouseCard, readTransferWindow, sessionHouseClient } from "@/modules/houses";
+import { coordinationViewDeps, getQuestionnaire, HouseFlow, HousePresentation, OwnHouse, readAcceptedHouse, readChangeHouse, readEndedHouse, readMemberTotems, readMySeries, readOwnHouseCard, readTransferWindow, sessionHouseClient } from "@/modules/houses";
 import { requireUserBeforeHouse } from "@/server/auth/session";
 import { log } from "@/server/log";
 import { buttonClass, cardClass, noticeClass, PageShell, textLinkClass } from "@/modules/ui";
@@ -39,6 +39,9 @@ export default async function HousePage({ searchParams }: Readonly<{ searchParam
   const card = shown && (await readOwnHouseCard(shown, user.id, { crypto: deps.crypto, questionnaire: deps.questionnaire, houseIds }));
   // Os cursos da casa (#740): lidos uma vez, para o atalho no alto e para a seção.
   const courses = shown ? await readHouseCourses(shown) : null;
+  // A série (#605): só nas casas que têm séries; o banco devolve nada nas outras.
+  const level = shown ? await readMySeries(shown) : null;
+  const series = instance.series.levels.find((l) => l.key === level);
   // Se a leitura do totem falhar, a página abre sem a medalha. Só o motivo curto no log: nunca id, valor cifrado nem mensagem do banco.
   const totemCode = shown
     ? await readMemberTotems(shown, [user.id], { crypto: deps.crypto, questionnaire: deps.questionnaire, onUnreadable: (count) => log.warn("member_totems_unreadable", { count }) })
@@ -70,6 +73,11 @@ export default async function HousePage({ searchParams }: Readonly<{ searchParam
             firstStepsTitle={text.firstStepsTitle}
             videosTitle={text.videosTitle}
           />
+          {series && (
+            <p className="text-lg font-semibold" data-testid="my-series">
+              {instance.series.text.mine.replace("{series}", series.name)}
+            </p>
+          )}
           {card && (
             <OwnHouse
               variant="profile"
