@@ -4,19 +4,20 @@ import { notFound } from "next/navigation";
 import { instance } from "@config/instance";
 import { readMyActivities, singleList } from "@/modules/activities";
 import { sessionHouseClient } from "@/modules/houses";
-import { coordinationOverview, dueAfterMission, myActions, readMyTasks, readMyTeams, readOpenWork } from "@/modules/team-work";
+import { coordinationOverview, readMyTasks, readMyTeams, readOpenWork } from "@/modules/team-work";
 import { readManagedTeams } from "@/modules/teams";
 import { HOME_PATH, TASKS_PATH, teamWorkPath, TEMPLATES_PATH } from "@/server/auth/routes";
 import { requireUserClient } from "@/server/auth/session";
-import { cardClass, noticeClass, PageShell, textLinkClass } from "@/modules/ui";
-import { ActivityCard, ActivityOutcome, readMyLinks } from "./activity-parts";
+import { noticeClass, PageShell, textLinkClass } from "@/modules/ui";
+import { ActivityOutcome, readMyLinks } from "./activity-parts";
+import { TaskAgenda } from "./agenda-parts";
 import { RunTeams, TaskForMe, TaskTabs } from "./coordination-parts";
-import { dateBr, OverdueMark, OwnActions, Outcome } from "./forms";
+import { Outcome } from "./forms";
 
 export const metadata: Metadata = { title: instance.teamWork.title };
 
 // "Minhas tarefas" (#431, ADR 0019; #527, ADR 0021): uma lista só com as tarefas de equipe e as atividades da Nacional,
-// do estado e da casa, e o caminho para as equipes.
+// do estado e da casa, em faixas de prazo, e o caminho para as equipes.
 // Quem coordena equipes (líder, monitor ou coordenação da árvore) ganha a aba "Que eu coordeno" (#673).
 export default async function MyTasksPage({ searchParams }: Readonly<{ searchParams: Promise<{ erro?: string; ok?: string; de?: string; aba?: string; abrir?: string }> }>) {
   const { user, client: profileClient } = await requireUserClient();
@@ -52,7 +53,7 @@ export default async function MyTasksPage({ searchParams }: Readonly<{ searchPar
   });
   const list = tasks && singleList(tasks, activities ?? []);
   return (
-    <PageShell width="form">
+    <PageShell width="content">
       <h1 className="text-3xl font-bold sm:text-4xl">{text.title}</h1>
       {query.de === "atividade" ? <ActivityOutcome ok={query.ok} error={query.erro} /> : <Outcome ok={query.ok} error={query.erro} />}
       {list === null || teams === null ? (
@@ -82,25 +83,7 @@ export default async function MyTasksPage({ searchParams }: Readonly<{ searchPar
               {list.length === 0 && activities !== null ? (
                 <p className="text-lg text-ink-muted">{text.mineEmpty}</p>
               ) : (
-                <ul className="flex flex-col gap-3">
-                  {list.map((entry) => {
-                    if (entry.kind === "activity") return <ActivityCard key={entry.item.id} activity={entry.item} links={myLinks.get(entry.item.id)} />;
-                    const task = entry.item;
-                    return (
-                      <li key={task.id} className={`${cardClass()} min-w-0`} data-testid="my-task">
-                        <h2 className="text-lg font-bold break-words">{task.title}</h2>
-                        <OverdueMark dueOn={task.dueOn} status={task.status} />
-                        <p className="text-base break-words text-ink-muted">
-                          {task.missionTitle} · {text.status[task.status]} · {text.dueOn.replace("{date}", dateBr(task.dueOn))}
-                        </p>
-                        {dueAfterMission(task.dueOn, task.missionDueOn) && <p className={noticeClass("info")}>{text.lateForMission}</p>}
-                        <div className="flex min-w-0 flex-wrap gap-3">
-                          <OwnActions actions={myActions(task, user.id)} taskId={task.id} title={task.title} openItems={task.openItems} />
-                        </div>
-                      </li>
-                    );
-                  })}
-                </ul>
+                <TaskAgenda list={list} userId={user.id} links={myLinks} isComplete={activities !== null} />
               )}
               <section aria-labelledby="my-teams" className="flex flex-col gap-3">
                 <h2 id="my-teams" className="text-xl font-bold">

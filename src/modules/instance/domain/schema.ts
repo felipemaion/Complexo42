@@ -970,7 +970,7 @@ export const instanceConfigSchema = z.strictObject({
     nationalCardLink: text,
     responses: z.strictObject({ todo: text, doing: text, delivered: text, approved: text, refused: text }),
     statuses: z.strictObject({ open: text, closed: text, cancelled: text }),
-    closedHint: text,
+    closedHint: text, closedUnsent: text,
     publishTitle: text,
     createToggle: text,
     approvalsTitle: text,
@@ -1134,6 +1134,7 @@ export const instanceConfigSchema = z.strictObject({
   teamWork: z.strictObject({
     title: text,
     mineEmpty: text,
+    bands: z.strictObject({ pinned: text, overdue: text, today: text, week: text, next: text, later: text, delivered: text, finished: text }),
     tabsLabel: text,
     tabMine: text,
     tabRun: text,

@@ -196,11 +196,14 @@ test("a líder distribui, o membro entrega, a líder aprova; a recusa volta para
   await member.goto("/inicio");
   await member.getByRole("navigation", { name: "Áreas" }).getByRole("link", { name: "Tarefas" }).click();
   await expect(mine(member, "Levar os sacos")).toContainText("A fazer");
+  // A agenda (#719): a tarefa fica na faixa do prazo dela e, entregue, passa para "Esperando aprovação".
+  await expect(member.getByTestId("band-later")).toContainText("Levar os sacos");
   await expectAccessible(member, "minhas tarefas");
   await mine(member, "Levar os sacos").getByRole("button", { name: /^Iniciar/ }).click();
   await expect(member.getByText("Tarefa iniciada.")).toBeVisible();
   await mine(member, "Levar os sacos").getByRole("button", { name: /^Entregar/ }).click();
   await expect(member.getByText("Tarefa entregue para aprovação.")).toBeVisible();
+  await expect(member.getByTestId("band-delivered")).toContainText("Levar os sacos");
   await member.goto(teamUrl);
   await expect(member.getByTestId("new-mission")).toHaveCount(0);
   await expect(member.getByTestId("edit-mission")).toHaveCount(0);

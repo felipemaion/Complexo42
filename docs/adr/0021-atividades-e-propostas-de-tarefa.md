@@ -33,6 +33,8 @@ estender**, e usar tabelas próprias com os mesmos estados:
   exportação, todos escritos para "tarefa de uma equipe".
 
 Para a pessoa continua sendo uma lista só: "Minhas tarefas" junta as duas, com a origem.
+A lista é dividida por prazo: atrasadas, hoje, esta semana, próxima semana e depois; no fim, as que esperam aprovação
+e as concluídas ou encerradas, recolhidas.
 
 | Origem | `unit_id` (alvo) | `house_key` | Quem recebe (membro ativo) |
 |---|---|---|---|
