@@ -30,7 +30,7 @@ npm run carga:usuarios -- limpar && npm run db:seed-volume -- --clean --sim-loca
 - `preparar` cria 15 gestores e 100 membros, e as contas novas de `--novos`; sem as que o cenário pede, o k6 para antes
   de começar. O banco deixa cada pessoa fazer 60 buscas por
   hora, por isso as buscas giram entre os gestores.
-- O Auth local aceita 30 verificações de link a cada 5 min: para criar as contas, suba `token_verifications`,
+- O Auth local aceita 30 verificações de link em rajada e 100 a cada 5 min: para criar as contas, suba `token_verifications`,
   `sign_in_sign_ups` e `token_refresh` em `supabase/config.toml`, reinicie o Supabase e **não** faça commit disso.
 - Use o k6 instalado no host. Pelo contêiner (Docker Desktop, `ALVO=http://host.docker.internal:3000`), 1% das conexões
   falhou com `dial: i/o timeout`, sem erro no app; o mesmo cenário no host teve zero falhas.
