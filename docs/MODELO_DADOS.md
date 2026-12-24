@@ -1355,15 +1355,15 @@ A pessoa exclui a própria conta pelo link da área Conta (ou da tela de espera,
   transação: se a pessoa voltar com o mesmo e-mail, cai na espera, e nada dela fica guardado (nem
   marca de bloqueio, nem HMAC). O banco não tem a chave do HMAC; sem ela ninguém calcula o de outro
   e-mail, e nenhuma função devolve HMAC. `access_allowlist.added_by` é uuid solto.
-- **Contagem anônima de ações:** ainda não existe tabela de ações (missões, entregas, pontos);
-  nada a preservar hoje. A regra abaixo diz como as futuras tratam a exclusão.
+- **Contagem anônima de ações:** os lançamentos de `points_ledger` ficam, sem dono. Missões e
+  entregas do catálogo ainda não têm tabela; a regra abaixo diz como tratam a exclusão.
 - **Backups:** saem do ar com menos de 4 semanas (7 diários + 4 semanais, `docs/OPERACAO.md`),
   dentro dos 35 dias que o termo promete.
 
 #### Regra para tabelas novas (`on delete`)
 Toda tabela que cita uma pessoa precisa sobreviver à exclusão da conta sem guardar nada dela:
 
-| Caso | `on delete` | Exemplos (futuros) |
+| Caso | `on delete` | Exemplos (alguns futuros) |
 |---|---|---|
 | A linha é **dado da pessoa** | `cascade` | `profile_skills`, `profile_badges`, `portfolio_items`, `mission_run_members` |
 | A pessoa é **autora/ator** numa linha de outra pessoa ou de uma unidade | `set null` | `granted_by`, `ended_by`, `reviewed_by`, `awarded_by`, `created_by`, `member_evaluations.evaluator_id` |

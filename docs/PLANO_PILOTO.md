@@ -10,11 +10,11 @@ o dia 14 cai em 17/01, sem tempo para ler o formulário nem corrigir nada. Opç�
 - **começar em 04/01 e adiar o go/no-go para 24/01**, uma semana antes do anúncio;
 - **encurtar o piloto para 10 dias** (04/01 a 13/01), com o go/no-go mantido.
 
-## 1. O que está no ar (conferido em 22/12)
+## 1. O que está no ar (conferido em 23/12)
 
 | Ambiente | Situação |
 |---|---|
-| Staging | Igual à `main` (`04a0cd9`); `/api/healthz` com banco, esquema e termos `ok`; faixa "AMBIENTE DE TESTES"; login com Google na tela de entrada |
+| Staging | Igual à `main` (`921ea92`); `/api/healthz` com banco, esquema e termos `ok`; faixa "AMBIENTE DE TESTES"; login com Google na tela de entrada |
 | Produção | O app não está publicado; a raiz do endereço mostra "Em breve" |
 
 Não conferido (precisa de acesso ao servidor): que dados estão no staging, se o envio de e-mail está
