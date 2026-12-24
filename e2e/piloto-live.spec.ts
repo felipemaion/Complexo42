@@ -254,10 +254,10 @@ test("dias 3 a 10: missão pelo modelo com prazos curtos, entrega, aprovação, 
   await expect(lead.getByText("Missão criada a partir do modelo.", { exact: false })).toBeVisible();
   const board = lead.url().split("?")[0]!;
 
-  // No celular, o cronograma vira agenda por semana.
+  // No celular, o cronograma vira uma linha do tempo.
   await ana.page.goto(new URL(board).pathname + "/cronograma");
-  await expect(ana.page.getByTestId("agenda")).toBeVisible();
-  await expect(ana.page.getByTestId("agenda")).toContainText("Escolher o local");
+  await expect(ana.page.getByTestId("schedule-line")).toBeVisible();
+  await expect(ana.page.getByTestId("schedule-line")).toContainText("Escolher o local");
   expect(await ana.page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
 
   await ana.page.goto("/tarefas");
