@@ -3,7 +3,8 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { volumePhone } from "../scripts/volume-seed.mjs";
-import { exampleEmail, testEmailDomain, uniqueDigits, uniqueEmail, uniquePhone } from "../e2e/unique-email";
+import { hasAllWords } from "../src/lib/text-search";
+import { exampleEmail, testEmailDomain, uniqueDigits, uniqueEmail, uniqueLetters, uniquePhone } from "../e2e/unique-email";
 
 describe("helper dos E2E", () => {
   it("o domínio é um só e reservado (RFC 2606)", () => {
@@ -18,6 +19,14 @@ describe("helper dos E2E", () => {
 
   it("uniqueDigits tem o tamanho pedido, zeros à esquerda inclusive", () => {
     for (let n = 0; n < 200; n++) expect(uniqueDigits(6)).toMatch(/^\d{6}$/);
+  });
+
+  it("uniqueLetters só tem letras: uma busca por número não casa com o carimbo", () => {
+    for (let n = 0; n < 200; n++) expect(uniqueLetters(10)).toMatch(/^[a-z]{10}$/);
+    // A hora da falha no CI (24/12, 09:38 UTC) contém "05": a missão 23 aparecia na busca pela 05.
+    const found = (stamp: string) => hasAllWords(`Mutirão 23 Equipe das páginas ${stamp}`, `mutirao 05 ${stamp}`);
+    expect(found("1798105080000")).toBe(true);
+    expect(found(uniqueLetters(10))).toBe(false);
   });
 
   // Faixas da família reservada (docs/MODELO_DADOS.md): seed pequeno 000001-000050, staging 000051-000072, seed em

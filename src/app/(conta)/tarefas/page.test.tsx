@@ -5,9 +5,12 @@ import { instance } from "@config/instance";
 const readOpenWork = vi.fn();
 const readMyActivities = vi.fn();
 const readMyTasks = vi.fn();
+const readMissionTasks = vi.fn();
+const FEIRA = "00000000-0000-4000-8000-000000000001";
+const RIFA = "00000000-0000-4000-8000-000000000002";
 const myTasks = [
-  { id: "t1", title: "Levar os sacos", status: "todo", assigneeId: "eu", assignedBy: null, dueOn: "2027-01-10", teamId: "minha", missionTitle: "Feira", missionDueOn: "2027-01-10", openItems: 0 },
-  { id: "t2", title: "Reservar a sala", status: "approved", assigneeId: "eu", assignedBy: null, dueOn: "2027-01-02", teamId: "minha", missionTitle: "Feira", missionDueOn: "2027-01-10", openItems: 0 },
+  { id: "t1", title: "Levar os sacos", status: "todo", assigneeId: "eu", assignedBy: null, dueOn: "2027-01-10", teamId: "minha", missionId: FEIRA, missionTitle: "Feira", missionDueOn: "2027-01-10", openItems: 0 },
+  { id: "t2", title: "Reservar a sala", status: "approved", assigneeId: "eu", assignedBy: null, dueOn: "2027-01-02", teamId: "minha", missionId: FEIRA, missionTitle: "Feira", missionDueOn: "2027-01-10", openItems: 0 },
 ];
 vi.mock("@/server/auth/session", () => ({ requireUserClient: async () => ({ user: { id: "eu" } }) }));
 vi.mock("@/modules/houses", () => ({ sessionHouseClient: async () => ({}) }));
@@ -17,9 +20,10 @@ vi.mock("@/modules/team-work", async (original) => ({
   ...(await original<typeof import("@/modules/team-work")>()),
   readMyTasks: () => readMyTasks(),
   readMyTeams: async () => [{ id: "minha", name: "Equipe Minha", isLead: false }],
+  readMissionTasks: () => readMissionTasks(),
   readOpenWork: (...args: unknown[]) => readOpenWork(...args),
 }));
-vi.mock("./actions", () => ({ workAction: async () => {} }));
+vi.mock("./actions", () => ({ workAction: async () => {}, keptWorkAction: async () => ({ error: "failed" }) }));
 vi.mock("./activity-parts", () => ({ ActivityCard: () => null, ActivityOutcome: () => null, readMyLinks: async () => new Map() }));
 const { default: MyTasksPage } = await import("./page");
 
@@ -28,6 +32,7 @@ const render = async (query: Record<string, string> = {}) => renderToStaticMarku
 describe("aba Tarefas (#673)", () => {
   beforeEach(() => {
     readOpenWork.mockReset().mockResolvedValue({ missions: [], tasks: [] });
+    readMissionTasks.mockReset().mockResolvedValue([{ missionId: FEIRA, status: "approved", dueOn: "2027-01-02" }, { missionId: FEIRA, status: "todo", dueOn: "2027-01-10" }]);
     readMyActivities.mockReset().mockResolvedValue([]);
     readMyTasks.mockReset().mockResolvedValue(myTasks);
   });
@@ -86,5 +91,55 @@ describe("aba Tarefas (#673)", () => {
       expect(html).toContain(instance.activities.errors.load);
       expect(html).not.toContain(empty);
     }
+  });
+
+  describe("missões ao lado da agenda (#719)", () => {
+    const missions = [
+      { id: FEIRA, title: "Feira", teamId: "minha", dueOn: "2027-01-10" },
+      { id: RIFA, title: "Rifa", teamId: "minha", dueOn: "2027-01-20" },
+      { id: "00000000-0000-4000-8000-000000000003", title: "Só coordeno", teamId: "coordenada", dueOn: "2027-01-20" },
+    ];
+    beforeEach(() => readOpenWork.mockResolvedValue({ missions, tasks: [] }));
+
+    it("mostra o andamento e leva ao cronograma; a missão de equipe que só coordeno não entra", async () => {
+      const html = await render();
+      expect(html).toContain("1 de 2 tarefas aprovadas");
+      expect(html).toContain(`href="/tarefas/equipes/minha/missoes/${FEIRA}/cronograma"`);
+      expect(html).toContain(`href="/tarefas?missao=${FEIRA}"`);
+      expect(html).not.toContain("Só coordeno");
+    });
+
+    it("filtra a agenda pela missão, e a ação volta com o filtro", async () => {
+      const on = await render({ missao: FEIRA });
+      expect(on).toContain("Levar os sacos");
+      expect(on).toContain(`name="filtro_missao" value="${FEIRA}"`);
+      const other = await render({ missao: RIFA });
+      expect(other).not.toContain("Levar os sacos");
+      expect(other).toContain(instance.teamWork.missionPanel.empty);
+    });
+
+    it("a missão escolhida vem primeiro, e a que não tem tarefa diz isso", async () => {
+      const position = (html: string, id: string) => html.indexOf(`/missoes/${id}/cronograma`);
+      const all = await render();
+      expect(position(all, FEIRA)).toBeLessThan(position(all, RIFA));
+      expect(all).toContain(instance.teamWork.summaryEmpty);
+      expect(all).not.toContain("0 de 0");
+      const on = await render({ missao: RIFA });
+      expect(position(on, RIFA)).toBeLessThan(position(on, FEIRA));
+    });
+
+    it("missão desconhecida na URL não filtra nada", async () => {
+      const html = await render({ missao: "qualquer" });
+      expect(html).toContain("Levar os sacos");
+      expect(html).not.toContain("filtro_missao");
+    });
+
+    it("sem o andamento, a missão continua na lista, sem contagem", async () => {
+      readMissionTasks.mockResolvedValue(null);
+      const html = await render();
+      expect(html).toContain(`/missoes/${FEIRA}/cronograma`);
+      expect(html).not.toContain("mission-summary");
+      expect(html).toContain(instance.teamWork.missionPanel.noProgress);
+    });
   });
 });

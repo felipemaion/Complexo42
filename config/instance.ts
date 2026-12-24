@@ -53,6 +53,9 @@ export const instance = parseInstanceConfig({
   },
   auth: {
     title: "Entrar",
+    // Página pública com o termo vigente (B2): quem entrega o e-mail pode ler antes.
+    privacyLink: "Como usamos os seus dados",
+    privacyBack: "Voltar para Entrar",
     intro: "Escolha um jeito de entrar. Todos são gratuitos. Com o Google ou com o link por e-mail você não precisa de senha.",
     googleButton: "Entrar com Google",
     emailLabel: "Seu e-mail",
@@ -66,7 +69,7 @@ export const instance = parseInstanceConfig({
     // Sem JavaScript, a verificação anti-robô (Turnstile, #116) não roda e o e-mail não sai.
     emailNeedsScript: "Para receber o link por e-mail, ative o JavaScript do navegador. Ou entre com Google.",
     // Mesma resposta para qualquer e-mail (não revela quem tem conta).
-    emailSent: "Se este e-mail puder entrar, você vai receber um link. Abra a mensagem e toque no botão para entrar.",
+    emailSent: "Se este e-mail puder entrar, você vai receber um link. Abra a mensagem e toque no botão para entrar. Não chegou em 5 minutos? Entre com o Google ou peça outro link mais tarde.",
     // Cadastro fechado no Auth (#332): aviso igual para todo mundo, sem dizer se um e-mail tem conta.
     signupClosed: "Por enquanto, só entra quem já recebeu acesso da coordenação. Se o link não chegar, fale com quem convidou você.",
     signedOut: "Você saiu da sua conta.",
@@ -1775,6 +1778,14 @@ export const instance = parseInstanceConfig({
       delivered: "Esperando aprovação ({count})",
       finished: "Concluídas e encerradas ({count})",
     },
+    // As missões ao lado da agenda (#719); {title} é o título da missão.
+    missionPanel: {
+      title: "Missões",
+      filtered: "Só as suas tarefas de: {title}",
+      all: "Ver todas",
+      empty: "Você não tem tarefas agora nesta missão.",
+      noProgress: "Não foi possível carregar o andamento.",
+    },
     // Aba Tarefas (#673): "Minhas" e, para quem coordena equipes, "Que eu coordeno".
     tabsLabel: "Suas tarefas",
     tabMine: "Minhas ({count})",
@@ -1853,7 +1864,9 @@ export const instance = parseInstanceConfig({
     boardTitle: "Quadro da missão",
     onlyMine: "Só as minhas",
     // Resumo e filtros da missão (ADR 0024 §5). "Só as minhas" virou uma opção do filtro de pessoa.
-    summaryApproved: "{approved} de {total} aprovadas",
+    summaryApproved: "{approved} de {total} tarefas aprovadas",
+    summaryApprovedOne: "{approved} de 1 tarefa aprovada",
+    summaryEmpty: "Ainda sem tarefas",
     summaryOverdue: "Atrasadas: {count}",
     summaryWaiting: "Esperando outra: {count}",
     summaryUnassigned: "Sem responsável: {count}",
@@ -1911,7 +1924,9 @@ export const instance = parseInstanceConfig({
     requiresApprovalMark: "Requer aprovação da entrega",
     waitingOn: "Espera: {titles}",
     atRisk: "Em risco",
-    atRiskDetail: "Pode atrasar: {titles} ainda não terminou e já venceu ou vence depois do início desta.",
+    atRiskDetail: "Pode atrasar: {reasons}.",
+    // Uma por tarefa anterior: só a causa que vale.
+    atRiskReason: { approval: "{title} espera aprovação", late: "{title} está atrasada", ends: "{title} só vence em {date}" },
     dependenciesTitle: "Dependências e aprovação",
     predecessorsTitle: "Esta tarefa espera",
     noPredecessors: "Não espera nenhuma tarefa.",
@@ -2172,9 +2187,14 @@ export const instance = parseInstanceConfig({
       empty: "Nenhuma missão aberta.",
       emptyFiltered: "Nenhuma entrega esperando sua aprovação.",
       due: "Prazo: {date}",
-      tasks: "Tarefas ainda não aprovadas: {tasks}",
+      tasks: "Tarefas não aprovadas: {tasks}",
       toApprove: "Para aprovar: {count}",
-      showing: "Mostrando {shown} de {total} missões.",
+      searchLabel: "Buscar missão, equipe ou unidade",
+      searchCount: "Missões encontradas: {count}",
+      searchEmpty: "Nenhuma missão encontrada.",
+      searchEmptyFiltered: "Nenhuma missão com entrega para aprovar nesta busca.",
+      pagerLabel: "Páginas de missões",
+      pagerTopLabel: "Páginas de missões, no topo",
       fromTasks: "Ver as missões abertas de todas as equipes",
     },
     title: "Coordenação",

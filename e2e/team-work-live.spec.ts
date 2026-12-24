@@ -4,7 +4,7 @@ import { expect, test, type Browser, type Page } from "@playwright/test";
 import { closeMissions } from "./close-missions";
 import { giveHouse } from "./give-house";
 import { dateBr, day } from "./relative-date";
-import { uniqueEmail } from "./unique-email";
+import { uniqueEmail, uniqueLetters } from "./unique-email";
 
 // "Minhas tarefas" e delegação (#431, ADR 0019), contra um Supabase local: a líder cria a missão e distribui; o membro
 // inicia, entrega e cria tarefa só para si; a líder aprova; quem recusa devolve a tarefa para redistribuir. Fora da
@@ -397,7 +397,7 @@ test("o quadro: cada um move só o que pode, pelo teclado; resumo, filtros e con
   await expect(member.getByText("Tarefa cancelada")).toHaveCount(0);
   await expect(card(member, "todo", "Falar com a prefeitura").getByRole("button")).toHaveCount(0);
   // Resumo e contagem por coluna (ADR 0024 §5); a cancelada não conta.
-  await expect(member.getByTestId("mission-summary")).toContainText("0 de 2 aprovadas");
+  await expect(member.getByTestId("mission-summary")).toContainText("0 de 2 tarefas aprovadas");
   await expect(member.getByRole("heading", { name: "A fazer (2)" })).toBeVisible();
   // Sem filtro ligado, os filtros vêm recolhidos; com filtro, abertos.
   await expect(member.getByTestId("filters")).not.toHaveAttribute("open", "");
@@ -513,7 +513,7 @@ test("dependências (ADR 0024): a líder liga e marca \"Requer aprovação\"; a 
   expect((await rpcAs(ana, "set_team_task_start", { p_task: tables, p_start: day(50) })).ok).toBe(true);
   await lead.reload();
   await expect(byTitle(lead, "team-task", "Montar as mesas").getByTestId("at-risk")).toContainText("Em risco");
-  await expect(byTitle(lead, "team-task", "Montar as mesas").getByTestId("at-risk")).toContainText("Comprar material ainda não terminou");
+  await expect(byTitle(lead, "team-task", "Montar as mesas").getByTestId("at-risk")).toContainText("Pode atrasar: Comprar material só vence em ");
   await byTitle(lead, "team-task", "Divulgar o mutirão").getByTestId("dependencies").locator("summary").click();
   await expectAccessible(lead, "equipe com dependências");
 
@@ -630,7 +630,7 @@ test("cronograma (ADR 0024): Gantt com barras que são links no desktop e linha 
   await lead.setViewportSize({ width: 1440, height: 900 });
   await lead.goto(`/tarefas/equipes/${teamId}`);
   // Fatia 7: cada missão mostra o resumo na tela da equipe.
-  await expect(mission(lead, "Reunião de moradores").getByTestId("mission-summary")).toContainText("2 de 5 aprovadas");
+  await expect(mission(lead, "Reunião de moradores").getByTestId("mission-summary")).toContainText("2 de 5 tarefas aprovadas");
   await expect(mission(lead, "Reunião de moradores").getByTestId("mission-summary")).toContainText("Atrasadas: 1 · Esperando outra: 1");
   const adjust = byTitle(lead, "team-task", "Fazer a ata").getByTestId("adjust-task");
   await adjust.locator("summary").click();
@@ -746,8 +746,24 @@ test("a aba Tarefas: quem coordena vê \"Que eu coordeno\" sem ser membro; o mem
   await mineForm.getByRole("button", { name: "Criar tarefa" }).click();
   await expect(member.getByText("Tarefa criada.")).toBeVisible();
   await expect(mine(member, "Levar as mudas")).toContainText("Horta comunitária");
+  // As missões ao lado (#719): o andamento, o cronograma em um toque e o filtro, que a ação mantém.
+  const other = (await (await rpcAs(ana, "create_team_mission", { p_team: teamId, p_title: "Mutirão da praça", p_description: null, p_owner: ana.id, p_due: day(160) })).json()) as string;
+  expect((await rpcAs(ana, "create_team_task", { p_mission: other, p_title: "Pintar os bancos", p_description: null, p_assignee: beto.id, p_due: day(3) })).ok).toBe(true);
+  await member.goto("/tarefas");
+  const card = (title: string) => member.getByTestId("mission-card").filter({ has: member.getByRole("heading", { name: title }) });
+  await expect(member.getByTestId("mission-card")).toHaveCount(2);
+  await expect(card("Horta comunitária")).toContainText("0 de 1 tarefa aprovada");
   await expectAccessible(member, "aba minhas");
+  await card("Horta comunitária").getByRole("link", { name: "Cronograma: Horta comunitária" }).click();
+  await expect(member).toHaveURL(new RegExp(`/missoes/${missionUuid}/cronograma$`));
+  await member.goto("/tarefas");
+  await card("Horta comunitária").getByRole("link", { name: "Horta comunitária", exact: true }).click();
+  await expect(member).toHaveURL(new RegExp(`/tarefas\\?missao=${missionUuid}$`));
+  await expect(mine(member, "Levar as mudas")).toBeVisible();
+  await expect(mine(member, "Pintar os bancos")).toHaveCount(0);
+  await expectAccessible(member, "aba minhas de uma missão");
   await mine(member, "Levar as mudas").getByRole("button", { name: /^Iniciar/ }).click();
+  await expect(member).toHaveURL(new RegExp(`/tarefas\\?ok=start&missao=${missionUuid}$`));
   await mine(member, "Levar as mudas").getByRole("button", { name: /^Entregar/ }).click();
   // O membro que força a aba não vê equipe de coordenação nenhuma.
   await member.goto("/tarefas?aba=coordeno");
@@ -759,7 +775,7 @@ test("a aba Tarefas: quem coordena vê \"Que eu coordeno\" sem ser membro; o mem
   await expect(manager.getByTestId("task-for-me")).toHaveCount(0);
   await tabs(manager).getByRole("link", { name: /^Que eu coordeno \(\d+\)$/ }).click();
   await expect(tabs(manager).getByRole("link", { name: /^Que eu coordeno/ })).toHaveAttribute("aria-current", "page");
-  await expect(row(manager)).toContainText("Missões abertas: 1 · Tarefas ainda não aprovadas: 1");
+  await expect(row(manager)).toContainText("Missões abertas: 2 · Tarefas ainda não aprovadas: 2");
   await expect(row(manager)).toContainText("Entregas esperando sua aprovação: 1");
   await expectAccessible(manager, "aba que eu coordeno");
   await row(manager).getByRole("link", { name }).click();
@@ -853,6 +869,8 @@ test("para fazer agora: o cartão conta a entrega, leva às missões entre equip
   await expectAccessible(manager, "agora: nacional");
   await card.click();
   await expect(manager).toHaveURL(/\/coordenacao\/missoes\?aprovar=1$/);
+  // Com a busca: são 20 por página (#812), e a gestão nacional vê também as missões dos outros testes.
+  await manager.goto(`/coordenacao/missoes?aprovar=1&q=${stamp}`);
   const row = manager.getByTestId("open-mission").filter({ hasText: `Coleta ${stamp}` });
   await expect(row).toContainText("Para aprovar: 1");
   await expect(row).toContainText(`Equipe do agora ${stamp}`);
@@ -860,10 +878,12 @@ test("para fazer agora: o cartão conta a entrega, leva às missões entre equip
   await row.getByRole("link", { name: `Coleta ${stamp}` }).click();
   await task(manager, "Separar o lixo").getByRole("button", { name: /^Aprovar/ }).click();
   await expect(manager.getByText("Tarefa aprovada.")).toBeVisible();
-  await manager.goto("/coordenacao/missoes?aprovar=1");
+  await manager.goto(`/coordenacao/missoes?aprovar=1&q=${stamp}`);
   await expect(manager.getByTestId("open-mission").filter({ hasText: `Coleta ${stamp}` })).toHaveCount(0);
-  await manager.goto("/coordenacao/missoes");
-  await expect(manager.getByTestId("open-mission").filter({ hasText: `Coleta ${stamp}` })).toContainText("Tarefas ainda não aprovadas: 0");
+  await manager.goto(`/coordenacao/missoes?q=${stamp}`);
+  const settled = manager.getByTestId("open-mission").filter({ hasText: `Coleta ${stamp}` });
+  await expect(settled).toBeVisible();
+  await expect(settled).not.toContainText("não aprovadas"); // sem tarefa pendente, a linha não traz número (#815)
 
   // A líder, sem papel de coordenação, chega lá pela aba Tarefas.
   const lead = await session(browser, ana);
@@ -1212,6 +1232,61 @@ test("lista de equipes paginada: 20 por página, a que tem entrega para aprovar 
   await expect(items).toHaveCount(20);
 });
 
+test("missões abertas paginadas: 20 por página, busca por missão e por equipe, e o filtro das entregas guarda a busca (#812)", async ({ browser, baseURL }) => {
+  test.setTimeout(240_000);
+  // Em letras: a busca por "05" casava com a hora em milissegundos, e o teste falhava em certos horários.
+  const stamp = uniqueLetters(10);
+  const root = await createPerson("missoes.raiz");
+  await makeManager(root.id, "br");
+  const ana = await createPerson("missoes.ana", PARENT_PATH);
+  const teamName = `Equipe das páginas ${stamp}`;
+  const teamId = (await (await rpcAs(root, "create_team", { p_parent: await unitId(PARENT_PATH), p_name: teamName })).json()) as string;
+  expect((await rpcAs(root, "add_team_members", { p_team: teamId, p_profiles: [ana.id] })).ok).toBe(true);
+  let last = "";
+  for (let n = 1; n <= 23; n += 1) {
+    const made = await rpcAs(root, "create_team_mission", { p_team: teamId, p_title: `Mutirão ${String(n).padStart(2, "0")}`, p_description: null, p_owner: ana.id, p_due: day(100 + n) });
+    expect(made.ok).toBe(true);
+    last = (await made.json()) as string;
+  }
+  // A de prazo mais distante tem uma entrega: sobe para o começo da lista.
+  const taskUuid = (await (await rpcAs(root, "create_team_task", { p_mission: last, p_title: "Levar as luvas", p_description: null, p_assignee: ana.id, p_due: day(90) })).json()) as string;
+  for (const step of ["start_team_task", "deliver_team_task"]) expect((await rpcAs(ana, step, { p_task: taskUuid })).ok).toBe(true);
+
+  const page = await session(browser, root);
+  await page.goto("/coordenacao/missoes");
+  await page.getByLabel("Buscar missão, equipe ou unidade").fill(`paginas ${stamp}`);
+  await page.getByRole("button", { name: "Buscar" }).click();
+  const items = page.getByTestId("open-mission");
+  await expect(items).toHaveCount(20);
+  await expect(page.getByText("Missões encontradas: 23")).toBeVisible();
+  await expect(items.first()).toContainText("Mutirão 23");
+  await expect(items.first()).toContainText("Para aprovar: 1");
+  const pager = page.getByRole("navigation", { name: "Páginas de missões", exact: true });
+  await expect(pager).toContainText("Página 1 de 2");
+  // Altura da lista de 20 no celular (#815): hoje perto de 2.200 px, contra 4.540 nos cartões antigos. A folga é para uma linha que quebre.
+  await page.setViewportSize({ width: 390, height: 900 });
+  const list = page.getByRole("list").filter({ has: items.first() });
+  expect((await list.boundingBox())!.height).toBeLessThan(2700);
+  await expectAccessible(page, "missoes paginadas");
+  await pager.getByRole("link", { name: "Próxima" }).click();
+  await expect(page).toHaveURL(`${baseURL}/coordenacao/missoes?q=paginas+${stamp}&pagina=2`);
+  await expect(items).toHaveCount(3);
+  await expectAccessible(page, "missoes segunda pagina");
+
+  // O filtro guarda a busca e volta ao começo; limpar a busca guarda o filtro.
+  await page.getByRole("link", { name: "Só com entrega para aprovar" }).click();
+  await expect(page).toHaveURL(`${baseURL}/coordenacao/missoes?aprovar=1&q=paginas+${stamp}`);
+  await expect(items).toHaveCount(1);
+  await expectAccessible(page, "missoes busca e filtro");
+  await page.getByLabel("Buscar missão, equipe ou unidade").fill(`mutirao 05 ${stamp}`);
+  await page.getByRole("button", { name: "Buscar" }).click();
+  await expect(page.getByText("Nenhuma missão com entrega para aprovar nesta busca.")).toBeVisible();
+  await expectAccessible(page, "missoes sem resultado");
+  await page.getByRole("link", { name: "Todas", exact: true }).click();
+  await expect(items).toHaveCount(1);
+  await expect(items).toContainText("Mutirão 05");
+});
+
 async function missionId(teamId: string): Promise<string> {
   const [row] = await (await admin(`/rest/v1/team_missions?unit_id=eq.${teamId}&select=id`)).json();
   return row.id;
@@ -1300,6 +1375,13 @@ test("proposta de tarefa: o membro propõe, a líder aceita com responsável e p
   await expect(member.getByTestId("proposal").first()).toContainText("Aguardando a coordenação.");
   await expect(member.getByRole("button", { name: /^Recusar/ })).toHaveCount(0);
   await shot(member, "21-autor-esperando");
+  // Com proposta pendente, o andamento continua aparecendo (#719), para quem propôs e para quem conduz.
+  for (const person of [beto, ana]) {
+    const tasksPage = await session(browser, person);
+    await tasksPage.goto("/tarefas");
+    await expect(tasksPage.getByTestId("mission-card").filter({ hasText: "Mapa do bairro" })).toContainText("Ainda sem tarefas");
+    await expect(tasksPage.getByText("Não foi possível carregar o andamento.")).toHaveCount(0);
+  }
 
   const colleague = await session(browser, caio);
   await colleague.goto(teamUrl);

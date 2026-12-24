@@ -1,4 +1,5 @@
 // Missões abertas entre as equipes que a pessoa coordena (#678), a partir do que a RLS já entregou.
+import { hasAllWords } from "@/lib/text-search";
 import type { TaskStatus } from "./my-tasks";
 import type { CoordinatedTeam } from "./overview";
 
@@ -22,4 +23,9 @@ export function missionsAcrossTeams(
       return [{ ...mission, teamName: team.name, parentName: team.parentName, tasks: open.length, toApprove }];
     })
     .sort((a, b) => b.toApprove - a.toApprove || a.dueOn.localeCompare(b.dueOn) || a.title.localeCompare(b.title, "pt-BR"));
+}
+
+/** A busca (#812): pelo título da missão, pela equipe ou pela unidade dela. */
+export function filterMissions(rows: readonly MissionRow[], query: string): MissionRow[] {
+  return rows.filter((row) => hasAllWords(`${row.title} ${row.teamName} ${row.parentName ?? ""}`, query));
 }
