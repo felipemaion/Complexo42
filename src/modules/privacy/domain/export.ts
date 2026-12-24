@@ -29,7 +29,7 @@ const activityWords: Readonly<Record<string, string>> = {
 const activityWord = (code: string): string => lookupOwn(activityWords, code) ?? code;
 
 /** Versão do formato do arquivo. Mudou um campo? Suba a versão. */
-export const exportFormatVersion = 25;
+export const exportFormatVersion = 26;
 
 const timestamp = z.string().min(1);
 
@@ -134,6 +134,8 @@ export const ownDataRowsSchema = z.object({
         description: z.string().nullable(),
         due_on: z.string(),
         status: z.string(),
+        /** O valor da tarefa (#834). Ausente em export antigo. */
+        points: z.number().int().default(0),
         created_at: timestamp,
         delivered_at: timestamp.nullable(),
         approved_at: timestamp.nullable(),
@@ -501,6 +503,7 @@ export type OwnDataExport = {
     descricao: string | null;
     prazo: string;
     situacao: string;
+    valorEmPontos: number;
     criadaEm: string;
     entregueEm: string | null;
     aprovadaEm: string | null;
@@ -829,6 +832,7 @@ export async function buildOwnDataExport(input: BuildExportInput): Promise<OwnDa
       descricao: k.description,
       prazo: k.due_on,
       situacao: k.status,
+      valorEmPontos: k.points,
       criadaEm: k.created_at,
       entregueEm: k.delivered_at,
       aprovadaEm: k.approved_at,

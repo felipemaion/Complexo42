@@ -1049,6 +1049,8 @@ Estas tabelas ainda não existem (#30). O livro de pontos já existe, com outra 
 `adjustment_reason` (`error`, `fraud`, `duplicate`; só na correção), `created_by` null (quem aprovou ou corrigiu), `created_at`.
 Um lançamento por resposta e um por tarefa de equipe (índices únicos). Nenhum texto livre.
 
+- **Exportação** (`points`): cada lançamento da pessoa, com o título da atividade ou da tarefa de equipe, também na correção.
+  `team_tasks` sai com o valor em pontos de cada tarefa (formato 26; `20261223700000`).
 - **Só INSERT:** um gatilho recusa UPDATE, DELETE e TRUNCATE. A exceção é a exclusão da conta, que só solta `profile_id` e
   `created_by`.
 - **Escrita:** o gatilho da aprovação de `activity_responses` (menos a de quem publicou), o da aprovação de `team_tasks`
