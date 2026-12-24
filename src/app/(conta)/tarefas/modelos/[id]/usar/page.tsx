@@ -3,7 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { instance } from "@config/instance";
 import { sessionHouseClient } from "@/modules/houses";
-import { missionDefaults, missionOwners, readTeamWork, readTemplate, readTemplateAnchors, taskDates, todayBr, usableTeams, type TemplateDetail } from "@/modules/team-work";
+import { fitTasks, missionDefaults, missionOwners, readTeamWork, readTemplate, readTemplateAnchors, taskDates, todayBr, usableTeams, type TemplateDetail } from "@/modules/team-work";
 import { isUuid, readManagedTeams } from "@/modules/teams";
 import { templatePath, templateUsePath } from "@/server/auth/routes";
 import { requireUserClient } from "@/server/auth/session";
@@ -23,7 +23,7 @@ export const metadata: Metadata = { title: t.useTitle };
 
 type Props = Readonly<{
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ equipe?: string; inicio?: string; prazo?: string; erro?: string }>;
+  searchParams: Promise<{ equipe?: string; inicio?: string; prazo?: string; ajustar?: string; erro?: string }>;
 }>;
 
 // Fatia 12: o modelo vira missão em duas etapas, sem JavaScript. A primeira escolhe a equipe e o período (GET); a
@@ -46,7 +46,7 @@ export default async function UseTemplatePage({ params, searchParams }: Props) {
   else if (teams.length === 0) body = <p className={noticeClass("info")}>{t.noTeam.replace("{unit}", () => template.anchor.name)}</p>;
   else if (work && chosen) {
     const owners = missionOwners(work.people, user.id, work.canRun, text.meCoordinator);
-    body = <TasksStep template={template} team={chosen} start={start} due={due} owners={owners} members={work.people.filter((p) => p.isMember)} />;
+    body = <TasksStep template={template} team={chosen} start={start} due={due} owners={owners} members={work.people.filter((p) => p.isMember)} adjust={query.ajustar === "1"} />;
   } else body = <TeamStep templateId={template.id} teams={teams} team={query.equipe} start={start} due={due} />;
   return (
     <PageShell width="form">
@@ -108,11 +108,14 @@ function PeopleSelect({ name, people, empty, required = false }: Readonly<{ name
   );
 }
 
-function TasksStep({ template, team, start, due, owners, members }: Readonly<{ template: TemplateDetail; team: Team; start: string; due: string; owners: Person[]; members: Person[] }>) {
+function TasksStep({ template, team, start, due, owners, members, adjust }: Readonly<{ template: TemplateDetail; team: Team; start: string; due: string; owners: Person[]; members: Person[]; adjust: boolean }>) {
+  const fitted = fitTasks(start, due, template.tasks);
+  const shown = adjust && fitted ? fitted : template.tasks;
+  const here = new URLSearchParams({ equipe: team.id, inicio: start, prazo: due });
   const change = `${templateUsePath(template.id)}?${new URLSearchParams({ inicio: start, prazo: due }).toString()}`;
   return (
     <div className="min-w-0" data-testid="use-tasks-step">
-      <KeptForm errors={text.errors} label={t.useStepTasks} className={`${cardClass()} flex min-w-0 flex-col gap-4`} action={useTemplateAction} keptAction={keptUseTemplateAction}>
+      <KeptForm key={String(adjust)} errors={text.errors} label={t.useStepTasks} className={`${cardClass()} flex min-w-0 flex-col gap-4`} action={useTemplateAction} keptAction={keptUseTemplateAction}>
         <h2 className="text-xl font-bold">{t.useStepTasks}</h2>
         <p className="text-base break-words">
           {t.chosen.replace("{team}", () => team.name).replace("{start}", dateBr(start)).replace("{due}", dateBr(due))}{" "}
@@ -120,6 +123,15 @@ function TasksStep({ template, team, start, due, owners, members }: Readonly<{ t
             {t.change}
           </Link>
         </p>
+        {fitted && (
+          <div className={noticeClass("info")}>
+            <p>{adjust ? t.fitted : t.doesNotFit}</p>
+            {!adjust && <p className="text-base">{t.fitWarning}</p>}
+            <Link href={`${templateUsePath(template.id)}?${here.toString()}${adjust ? "" : "&ajustar=1"}`} className={textLinkClass()}>
+              {adjust ? t.unfit : t.fit}
+            </Link>
+          </div>
+        )}
         <input type="hidden" name="modelo" value={template.id} />
         <input type="hidden" name="equipe" value={team.id} />
         <input type="hidden" name="inicio" value={start} />
@@ -137,13 +149,13 @@ function TasksStep({ template, team, start, due, owners, members }: Readonly<{ t
         <p className="text-base text-ink-muted">
           {t.datesHint} {t.dateFormat}
         </p>
-        {template.tasks.map((task) => {
+        {shown.map((task, index) => {
           const dates = taskDates(start, due, task.startOffset, task.dueOffset);
           return (
             <fieldset key={task.id} className="flex min-w-0 flex-col gap-3 border-t border-line pt-3" data-testid="use-task">
               <legend className="text-lg font-bold break-words">{task.title}</legend>
               <input type="hidden" name="tarefa" value={task.id} />
-              <p className="text-base text-ink-muted">{t.fromTemplate.replace("{days}", daysLabel(task))}</p>
+              <p className="text-base text-ink-muted">{t.fromTemplate.replace("{days}", daysLabel(template.tasks[index] ?? task))}</p>
               <Field label={text.assigneeLabel}>
                 <PeopleSelect name={`responsavel:${task.id}`} people={members} empty={t.toRedistribute} />
               </Field>

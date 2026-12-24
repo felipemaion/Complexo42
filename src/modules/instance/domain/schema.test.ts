@@ -743,7 +743,7 @@ const valid = {
       spheresShort: { national: "a", state: "a", regional: "a", monitor: "a", house: "a", team_lead: "a", team: "a" },
       spheresHint: "a",
       andJoin: "a",
-      moreSpheres: "a", use: "a", useTitle: "a", useIntro: "a", useStepTeam: "a", useStepTasks: "a", teamLabel: "a", missionStart: "a", next: "a", noTeam: "a", useArchived: "a", chosen: "a", change: "a", fromTemplate: "a", datesHint: "a", toRedistribute: "a", dateFormat: "a", createMission: "a", backToTemplate: "a", waitedByOne: "a", waitedByMany: "a", saveTitle: "a", saveHint: "a", saveAs: "a", saveNoPeople: "a",
+      moreSpheres: "a", use: "a", useTitle: "a", useIntro: "a", useStepTeam: "a", useStepTasks: "a", teamLabel: "a", missionStart: "a", next: "a", noTeam: "a", useArchived: "a", chosen: "a", change: "a", fromTemplate: "a", datesHint: "a", toRedistribute: "a", doesNotFit: "a", fit: "a", fitWarning: "a", fitted: "a", unfit: "a", dateFormat: "a", createMission: "a", backToTemplate: "a", waitedByOne: "a", waitedByMany: "a", saveTitle: "a", saveHint: "a", saveAs: "a", saveNoPeople: "a",
     },
     events: {
       mission_created: "Missão criada",

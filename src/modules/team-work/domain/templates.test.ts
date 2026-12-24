@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { canArchiveTemplate, holdsAnchor, missionDefaults, offeredSpheres, saveAnchors, parseTemplateForm, parseUseTemplateForm, splitTemplates, summarizeSpheres, taskDates, usableTeams, waitingOn, type TemplateAnchor, type TemplateSummary } from "./templates";
+import { canArchiveTemplate, fitTasks, holdsAnchor, missionDefaults, offeredSpheres, saveAnchors, parseTemplateForm, parseUseTemplateForm, splitTemplates, summarizeSpheres, taskDates, usableTeams, waitingOn, type TemplateAnchor, type TemplateSummary } from "./templates";
 
 const form = (entries: [string, string][]) => {
   const data = new FormData();
@@ -162,6 +162,22 @@ describe("missionDefaults", () => {
     expect(missionDefaults("2027-03-01", [{ startOffset: 0, dueOffset: 7 }, { startOffset: 15, dueOffset: 28 }])).toEqual({ start: "2027-03-01", due: "2027-03-29" });
     expect(missionDefaults("2027-03-01", [{ startOffset: 3, dueOffset: null }])).toEqual({ start: "2027-03-01", due: "2027-03-04" });
     expect(missionDefaults("2027-03-01", [])).toEqual({ start: "2027-03-01", due: "2027-03-01" });
+  });
+});
+
+describe("fitTasks", () => {
+  const tasks = [{ id: "a", startOffset: null, dueOffset: 7 }, { id: "b", startOffset: 14, dueOffset: 28 }, { id: "c", startOffset: null, dueOffset: null }];
+  it("encurta todos os dias +N em proporção quando o modelo passa do prazo da missão", () => {
+    expect(fitTasks("2027-03-01", "2027-03-10", tasks)).toEqual([
+      { id: "a", startOffset: null, dueOffset: 2 },
+      { id: "b", startOffset: 5, dueOffset: 9 },
+      { id: "c", startOffset: null, dueOffset: null },
+    ]);
+  });
+  it("não muda nem estica o modelo que já cabe", () => {
+    expect(fitTasks("2027-03-01", "2027-03-29", tasks)).toBeNull();
+    expect(fitTasks("2027-03-01", "2027-05-01", tasks)).toBeNull();
+    expect(fitTasks("2027-03-01", "2027-03-01", [])).toBeNull();
   });
 });
 
