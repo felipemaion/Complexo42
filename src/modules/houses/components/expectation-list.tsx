@@ -27,7 +27,7 @@ export function ExpectationList({ items, basis, text }: Readonly<Props>) {
     <li key={item.text} className="flex flex-col text-lg" data-testid="expectation">
       <span>{item.text}</span>
       <span className="text-base text-ink-muted">
-        {`${fromAnswers ? t.answerPrefix : t.profilePrefix} ${text.scaleIntensities[answerValues.indexOf(item.answer as (typeof answerValues)[number])]}`}
+        {(fromAnswers ? t.answerLine : t.profileLine).replaceAll("{intensity}", text.scaleIntensities[answerValues.indexOf(item.answer as (typeof answerValues)[number])]!)}
       </span>
     </li>
   );
@@ -43,7 +43,7 @@ export function ExpectationList({ items, basis, text }: Readonly<Props>) {
         </>
       )}
       {collapsible && (
-        <button type="button" className={`${buttonClass("secondary", "md")} self-start`} aria-expanded={open} onClick={() => setOpen(!open)}>
+        <button type="button" className={`${buttonClass("secondary", "md")} mt-2 self-start`} aria-expanded={open} onClick={() => setOpen(!open)}>
           {open ? t.expectLess : t.expectMore.replaceAll("{count}", String(items.length - visibleItems))}
         </button>
       )}

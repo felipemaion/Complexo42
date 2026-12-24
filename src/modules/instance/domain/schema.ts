@@ -403,8 +403,9 @@ export const instanceConfigSchema = z.strictObject({
       expectNone: text,
       /** Sem respostas guardadas, a comparação usa a nota do eixo: o texto não pode falar em resposta (#802). */
       expectIntroProfile: text,
-      answerPrefix: text,
-      profilePrefix: text,
+      /** A lista só traz o que ficou do lado oposto ao da casa: a linha diz isso, para não parecer concordância. */
+      answerLine: text.refine((v) => v.includes("{intensity}"), "use {intensity}"),
+      profileLine: text.refine((v) => v.includes("{intensity}"), "use {intensity}"),
       expectMore: text.refine((v) => v.includes("{count}"), "use {count}"),
       expectLess: text,
       expectUnavailable: text,
