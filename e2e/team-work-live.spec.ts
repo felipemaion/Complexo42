@@ -865,7 +865,9 @@ test("para fazer agora: o cartão conta a entrega, leva às missões entre equip
   await manager.goto(`/coordenacao/missoes?aprovar=1&q=${stamp}`);
   await expect(manager.getByTestId("open-mission").filter({ hasText: `Coleta ${stamp}` })).toHaveCount(0);
   await manager.goto(`/coordenacao/missoes?q=${stamp}`);
-  await expect(manager.getByTestId("open-mission").filter({ hasText: `Coleta ${stamp}` })).toContainText("Tarefas ainda não aprovadas: 0");
+  const settled = manager.getByTestId("open-mission").filter({ hasText: `Coleta ${stamp}` });
+  await expect(settled).toBeVisible();
+  await expect(settled).not.toContainText("não aprovadas"); // sem tarefa pendente, a linha não traz número (#815)
 
   // A líder, sem papel de coordenação, chega lá pela aba Tarefas.
   const lead = await session(browser, ana);
@@ -1244,6 +1246,10 @@ test("missões abertas paginadas: 20 por página, busca por missão e por equipe
   await expect(items.first()).toContainText("Para aprovar: 1");
   const pager = page.getByRole("navigation", { name: "Páginas de missões", exact: true });
   await expect(pager).toContainText("Página 1 de 2");
+  // Vinte linhas cabem em pouco mais de duas telas de celular (#815): eram 4,5 mil px só de lista.
+  await page.setViewportSize({ width: 390, height: 900 });
+  const list = page.getByRole("list").filter({ has: items.first() });
+  expect((await list.boundingBox())!.height).toBeLessThan(2270);
   await expectAccessible(page, "missoes paginadas");
   await pager.getByRole("link", { name: "Próxima" }).click();
   await expect(page).toHaveURL(`${baseURL}/coordenacao/missoes?q=paginas+${stamp}&pagina=2`);

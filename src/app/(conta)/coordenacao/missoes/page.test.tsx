@@ -98,6 +98,16 @@ describe("Missões abertas das equipes", () => {
     expect(empty).not.toContain('role="search"');
   });
 
+  it("cada missão é uma linha: o número de tarefas e a marca de aprovar só aparecem quando há o que mostrar (#815)", async () => {
+    state.work = { missions: missions.slice(0, 2), tasks: [{ ...delivered, missionId: "m02" }, { ...delivered, missionId: "m02", status: "todo" }] };
+    const [first, second] = (await render()).split('data-testid="open-mission"').slice(1);
+    expect(first).toContain("Equipe Beta · Região Norte · Prazo: 02/03/2027 · Tarefas não aprovadas: 2");
+    expect(first).toContain("Para aprovar: 1");
+    expect(second).toContain("Equipe Ação · Região Sul · Prazo: 01/03/2027");
+    expect(second).not.toContain("não aprovadas");
+    expect(second).not.toContain("Para aprovar");
+  });
+
   it("falha de leitura vira aviso, não lista vazia", async () => {
     state.work = null;
     const html = await render();
