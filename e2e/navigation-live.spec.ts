@@ -160,7 +160,8 @@ test.describe("navegação com o Supabase local", () => {
         document.querySelector(`[data-testid="tab-${tab}"]`)!.append(" ", span);
       }
     }, TAB_BADGE_CLASS);
-    for (const width of [390, 360]) {
+    // 412 e 430 são os celulares mais largos: os nomes inteiros não cabem neles (revisão do #838).
+    for (const width of [430, 412, 390, 360]) {
       await page.setViewportSize({ width, height: 800 });
       await expect(tabNames(page)).toHaveCount(6);
       const rowTops = await tabNames(page).evaluateAll((links) => links.map((link) => Math.round(link.getBoundingClientRect().top)));
