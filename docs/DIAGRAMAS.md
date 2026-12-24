@@ -524,6 +524,7 @@ erDiagram
         uuid id PK
     }
     houses ||--o{ house_members : "um vínculo aberto por pessoa"
+    house_members ||--o{ series_events : "mudanças de série (ADR 0029)"
     profiles ||--o{ house_members : "casa escolhida"
     profiles ||--o{ questionnaire_consents : "aceitou o termo"
     questionnaire_term_versions ||--o{ questionnaire_consents : "versão"

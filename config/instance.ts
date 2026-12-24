@@ -1722,6 +1722,45 @@ export const instance = parseInstanceConfig({
       online: ["meet.google.com"],
     },
   },
+  // Séries da casa (#605, ADR 0029): na ordem; a primeira é a de quem entra. As chaves, as casas e os motivos espelham
+  // `app.series_levels()`, `app.series_houses()` e `app.series_reasons()` (teste compara). `{series}` é o nome da série.
+  series: {
+    houses: ["atenas"],
+    levels: [
+      { key: "d", name: "D" },
+      { key: "c", name: "C" },
+      { key: "b", name: "B" },
+      { key: "a", name: "A" },
+    ],
+    reasons: {
+      trail_done: "cumpriu a trilha",
+      direct_entry: "ingresso direto, por avaliação",
+      criteria_met: "cumpriu os critérios",
+      missed_deliveries: "não cumpriu as entregas",
+      missed_module: "faltou ao módulo",
+      other: "outro motivo",
+    },
+    text: {
+      mine: "Sua série: {series}",
+      member: "Série {series}",
+      change: "Mudar série",
+      field: "Mudar para",
+      choose: "Escolha",
+      promote: "Subir",
+      demote: "Rebaixar",
+      option: "Série {series}: {reason}",
+      save: "Salvar série",
+      saving: "Salvando…",
+      cancel: "Cancelar",
+      changed: "Série alterada.",
+      errors: {
+        forbidden: "Você não pode mudar a série desta pessoa.",
+        cycle: "Há um ciclo em andamento: só dá para subir de série quando ele terminar. Rebaixar continua possível.",
+        invalid: "Essa mudança não é possível para esta pessoa.",
+        failed: "Não deu para mudar a série. Tente de novo.",
+      },
+    },
+  },
   // Links das redes (#742, ADR 0027): as redes que a atividade da casa pode pedir (chave, rótulo e hosts aceitos, com a
   // mesma regra de host do curso) e os motivos da devolução. Espelham `app.link_check_networks()` e
   // `app.link_return_reasons()` (teste compara). Encurtador só se for da própria rede.

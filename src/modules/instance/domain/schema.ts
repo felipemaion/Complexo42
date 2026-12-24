@@ -1125,6 +1125,22 @@ export const instanceConfigSchema = z.strictObject({
     }),
   }),
   // Links das redes (#742, ADR 0027): espelham `app.link_check_networks()` e `app.link_return_reasons()` (teste compara).
+  series: z.strictObject({
+    houses: z.array(text),
+    levels: z
+      .array(z.strictObject({ key: z.enum(["d", "c", "b", "a"]), name: text }))
+      .min(1)
+      .refine((list) => new Set(list.map((l) => l.key)).size === list.length, "sem repetir a série"),
+    reasons: z.strictObject({
+      trail_done: text, direct_entry: text, criteria_met: text, missed_deliveries: text, missed_module: text, other: text,
+    }),
+    /** Textos das telas (ADR 0029 §6). `{series}` é o nome da série; `{reason}`, o motivo. */
+    text: z.strictObject({
+      mine: text, member: text, change: text, field: text, choose: text, promote: text, demote: text, option: text,
+      save: text, saving: text, cancel: text, changed: text,
+      errors: z.strictObject({ forbidden: text, cycle: text, invalid: text, failed: text }),
+    }),
+  }),
   linkChecks: z.strictObject({
     networks: z
       .array(z.strictObject({ key: z.enum(["youtube", "instagram", "tiktok", "kwai", "x"]), label: text, hosts: z.array(linkHost).min(1) }))

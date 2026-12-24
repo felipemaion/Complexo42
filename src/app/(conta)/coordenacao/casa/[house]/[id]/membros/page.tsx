@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { instance } from "@config/instance";
-import { coordinationViewDeps, readHouseMembers, sessionHouseClient } from "@/modules/houses";
+import { coordinationViewDeps, readHouseMembers, readHouseSeries, sessionHouseClient } from "@/modules/houses";
 import { screenAt } from "@/modules/navigation";
 import { readCoordinationScopes } from "@/modules/navigation/server";
 import { lookupOwn } from "@/lib/lookup-own";
@@ -10,6 +10,7 @@ import { buttonClass, cardClass, CloseDetailsButton, ConfirmDetails, noticeClass
 import { requireUserClient } from "@/server/auth/session";
 import { shortDate } from "../../../../casas/format";
 import { endHouseMembershipAction } from "./actions";
+import { SeriesForm } from "./series-form";
 
 const text = instance.coordination.houseMembers;
 
@@ -21,10 +22,11 @@ export const metadata: Metadata = { title: text.title };
 export default async function HouseMembersPage({
   params,
   searchParams,
-}: Readonly<{ params: Promise<{ house: string; id: string }>; searchParams: Promise<{ encerrado?: string; erro?: string }> }>) {
+}: Readonly<{ params: Promise<{ house: string; id: string }>; searchParams: Promise<{ encerrado?: string; erro?: string; serie?: string; erro_serie?: string }> }>) {
   const { house, id } = await params;
   const query = await searchParams;
   const endError = query.erro ? (lookupOwn(text.endErrors, query.erro) ?? text.endErrors.failed) : undefined;
+  const seriesError = query.erro_serie ? (lookupOwn(instance.series.text.errors, query.erro_serie) ?? instance.series.text.errors.failed) : undefined;
   const { user, client: authClient } = await requireUserClient();
   const screenHref = `/coordenacao/casa/${house}/${id}`;
   const scope = screenAt(await readCoordinationScopes(authClient, user.id), screenHref);
@@ -33,6 +35,7 @@ export default async function HouseMembersPage({
   const client = await sessionHouseClient();
   if (!client) notFound();
   const members = await readHouseMembers(client, scope.houseKey, scope.unitId, coordinationViewDeps().crypto);
+  const series = await readHouseSeries(client, scope.houseKey, scope.unitId);
   return (
     <PageShell width="content">
       <h1 className="text-3xl font-bold sm:text-4xl">{text.title}</h1>
@@ -46,6 +49,16 @@ export default async function HouseMembersPage({
       {endError && (
         <p role="alert" className={noticeClass("error")}>
           {endError}
+        </p>
+      )}
+      {query.serie === "1" && (
+        <p role="status" className={noticeClass("success")} data-testid="series-changed">
+          {instance.series.text.changed}
+        </p>
+      )}
+      {seriesError && (
+        <p role="alert" className={noticeClass("error")}>
+          {seriesError}
         </p>
       )}
       {members === null ? (
@@ -69,6 +82,17 @@ export default async function HouseMembersPage({
                 <p className="text-base text-ink-muted">
                   {text.unitLabel}: {member.unit} · {text.sinceLabel} {shortDate(member.since)}
                 </p>
+                {/* Série (#605): só em casa com séries; quem pode mudar vem do banco (ninguém muda a própria). */}
+                {series.has(member.id) && (
+                  <SeriesForm
+                    house={houseKey}
+                    unit={scope.unitId}
+                    member={member.id}
+                    name={member.name ?? text.unreadableName}
+                    current={series.get(member.id)!.level}
+                    editable={series.get(member.id)!.canChange}
+                  />
+                )}
                 {/* Ninguém encerra o próprio vínculo (o banco também recusa). */}
                 {member.id !== user.id && (
                   <EndMembership house={houseKey} unit={scope.unitId} member={member.id} name={member.name ?? text.unreadableName} hasRole={member.hasRole} />

@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { instance } from "@config/instance";
-import { endHouseMembership, sessionHouseClient } from "@/modules/houses";
+import { endHouseMembership, sessionHouseClient, setSeries } from "@/modules/houses";
 import { requireUserClient } from "@/server/auth/session";
 import { log } from "@/server/log";
 
@@ -29,4 +29,24 @@ export async function endHouseMembershipAction(formData: FormData): Promise<void
   }
   revalidatePath(back);
   redirect(`${back}?encerrado=1`);
+}
+
+export async function setSeriesAction(formData: FormData): Promise<void> {
+  await requireUserClient();
+  const house = z
+    .string()
+    .refine((id) => instance.houses.some((h) => h.id === id))
+    .safeParse(formData.get("casa"));
+  const unit = z.uuid().safeParse(formData.get("unidade"));
+  if (!house.success || !unit.success) redirect(COORDINATION_PATH);
+  const back = `${COORDINATION_PATH}/casa/${house.data}/${unit.data}/membros`;
+  const client = await sessionHouseClient();
+  if (!client) redirect(`${back}?erro_serie=failed`);
+  const result = await setSeries(client, formData.get("pessoa"), formData.get("mudanca"));
+  if (!result.ok) {
+    log.warn("series_change_refused", { reason: result.error });
+    redirect(`${back}?erro_serie=${result.error}`);
+  }
+  revalidatePath(back);
+  redirect(`${back}?serie=1`);
 }
