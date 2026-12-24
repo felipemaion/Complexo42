@@ -542,7 +542,7 @@ test("dependências (ADR 0024): a líder liga e marca \"Requer aprovação\"; a 
   await expect(byTitle(lead, "team-task", "Montar as mesas").getByTestId("at-risk")).toHaveCount(0);
 });
 
-test("cronograma (ADR 0024): Gantt com barras que são links no desktop e agenda por semana no celular", async ({ browser }) => {
+test("cronograma (ADR 0024): Gantt com barras que são links no desktop e linha do tempo no celular", async ({ browser }) => {
   test.setTimeout(240_000);
   const day = (offset: number) => new Date(Date.now() + offset * 86_400_000).toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" });
   const root = await createPerson("crono.raiz");
@@ -579,19 +579,41 @@ test("cronograma (ADR 0024): Gantt com barras que são links no desktop e agenda
   await expect(member.getByTestId("gantt-bar")).toHaveCount(5);
   await expect(member.getByRole("link", { name: /^Reservar a sala: a fazer · atrasada, de / })).toHaveCount(1);
   await expect(member.getByRole("link", { name: /^Convidar os vizinhos: a fazer · espera outra tarefa · em risco, de .*\. Espera: Reservar a sala$/ })).toHaveCount(1);
-  await expect(member.getByTestId("agenda")).toBeHidden();
+  await expect(member.getByTestId("schedule-line")).toBeHidden();
   await expectAccessible(member, "cronograma");
 
-  // Celular: a agenda, sem Gantt; atrasadas primeiro, "Libera:" na anterior, aprovadas recolhidas.
+  // Celular: a linha do tempo, sem Gantt; por prazo, com hoje e o prazo da missão no lugar deles, e uma frase por tarefa.
   await member.setViewportSize({ width: 390, height: 900 });
   await expect(member.getByTestId("gantt")).toBeHidden();
-  await expect(member.getByTestId("agenda-overdue").getByRole("heading", { name: "Reservar a sala" })).toHaveCount(1);
-  await expect(member.getByTestId("agenda-overdue")).toContainText("Libera: Convidar os vizinhos");
-  // A semana de hoje é dita em palavra, não só por destaque.
-  await expect(member.getByTestId("agenda-week").getByRole("heading", { name: /^Esta semana, de / })).toHaveCount(1);
-  await expect(member.getByTestId("agenda-done").getByRole("heading", { name: "Abrir a inscrição" })).toBeHidden();
-  await member.getByTestId("agenda-done").locator("summary").click();
-  await expect(member.getByTestId("agenda-done").getByRole("heading", { name: "Abrir a inscrição" })).toBeVisible();
+  const line = member.getByTestId("schedule-line");
+  await expect(line.getByRole("listitem")).toHaveText([/^1 aprovada antes de hoje/, /Reservar a sala/, /^Hoje, /, /Confirmar o som/, /Convidar os vizinhos/, /Fazer a ata/, /Prazo da missão/]);
+  const step = (title: string) => line.getByTestId("line-task").filter({ has: member.getByRole("heading", { name: title, exact: true }) });
+  await expect(step("Reservar a sala")).toContainText("Não começou, atrasada há 2 dias · Beto Exemplo");
+  await expect(step("Convidar os vizinhos")).toContainText("Só começa depois de: Reservar a sala");
+  await expect(step("Convidar os vizinhos").getByTestId("at-risk")).toContainText("Em risco");
+  // Quem espera outra não tem botão; a ação volta para o próprio cronograma.
+  await expect(step("Convidar os vizinhos").getByRole("button")).toHaveCount(0);
+  await expectAccessible(member, "cronograma no celular");
+  await member.setViewportSize({ width: 390, height: 900 });
+  await step("Confirmar o som").getByRole("button", { name: "Iniciar: Confirmar o som" }).click();
+  await expect(member.getByRole("status")).toHaveText("Tarefa iniciada.");
+  await expect(member).toHaveURL(new RegExp(`/missoes/${missionUuid}/cronograma\\?ok=start$`));
+  await expect(step("Confirmar o som")).toContainText("Fazendo, vence hoje");
+
+  // Quem lidera decide a entrega ali mesmo, com Aprovar e Devolver.
+  await step("Reservar a sala").getByRole("button", { name: "Iniciar: Reservar a sala" }).click();
+  await expect(step("Reservar a sala")).toContainText("Fazendo, atrasada há 2 dias");
+  await step("Confirmar o som").getByRole("button", { name: "Entregar: Confirmar o som" }).click();
+  await expect(step("Confirmar o som")).toContainText("Entregue, falta aprovar");
+  const leader = await session(browser, ana);
+  await leader.setViewportSize({ width: 390, height: 900 });
+  await leader.goto(`/tarefas/equipes/${teamId}/missoes/${missionUuid}/cronograma`);
+  const delivered = leader.getByTestId("line-task").filter({ has: leader.getByRole("heading", { name: "Confirmar o som", exact: true }) });
+  await expect(delivered.getByRole("button", { name: "Devolver: Confirmar o som" })).toBeVisible();
+  await expectAccessible(leader, "cronograma de quem lidera");
+  await leader.setViewportSize({ width: 390, height: 900 });
+  await delivered.getByRole("button", { name: "Aprovar: Confirmar o som" }).click();
+  await expect(delivered).toContainText("Aprovada");
 
   // A barra leva ao cartão da tarefa na tela da equipe.
   await member.setViewportSize({ width: 1440, height: 900 });
@@ -602,7 +624,7 @@ test("cronograma (ADR 0024): Gantt com barras que são links no desktop e agenda
   await lead.setViewportSize({ width: 1440, height: 900 });
   await lead.goto(`/tarefas/equipes/${teamId}`);
   // Fatia 7: cada missão mostra o resumo na tela da equipe.
-  await expect(mission(lead, "Reunião de moradores").getByTestId("mission-summary")).toContainText("1 de 5 aprovadas");
+  await expect(mission(lead, "Reunião de moradores").getByTestId("mission-summary")).toContainText("2 de 5 aprovadas");
   await expect(mission(lead, "Reunião de moradores").getByTestId("mission-summary")).toContainText("Atrasadas: 1 · Esperando outra: 1");
   const adjust = byTitle(lead, "team-task", "Fazer a ata").getByTestId("adjust-task");
   await adjust.locator("summary").click();

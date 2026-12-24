@@ -25,7 +25,7 @@ export const teamTimelinePath = (teamId: string, missionId?: string): string => 
 export const missionBoardPath = (teamId: string, missionId: string): string => `${teamWorkPath(teamId)}/missoes/${missionId}`;
 /** A lista da missão (ADR 0024 §5): tabela no desktop, cartões no celular. */
 export const missionListPath = (teamId: string, missionId: string): string => `${missionBoardPath(teamId, missionId)}/lista`;
-/** O cronograma da missão (ADR 0024 §5): Gantt a partir de 768 px, agenda no celular. */
+/** O cronograma da missão (ADR 0024 §5): Gantt a partir de 768 px, linha do tempo no celular. */
 export const missionSchedulePath = (teamId: string, missionId: string): string => `${missionBoardPath(teamId, missionId)}/cronograma`;
 /** O perfil de uma pessoa (#305), com o "ver contato" quando a regra do ADR 0010 deixa. */
 export const personPath = (personId: string): string => `/pessoas/${personId}`;

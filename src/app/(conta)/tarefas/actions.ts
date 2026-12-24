@@ -6,7 +6,7 @@ import { revalidatePath } from "next/cache";
 import { sessionHouseClient } from "@/modules/houses";
 import { filterQuery, formToReopen, parseMissionFilter, parseWorkForm, runWorkCall, type WorkError } from "@/modules/team-work";
 import { isUuid } from "@/modules/teams";
-import { HOME_PATH, missionBoardPath, TASKS_PATH, teamWorkPath } from "@/server/auth/routes";
+import { HOME_PATH, missionBoardPath, missionSchedulePath, TASKS_PATH, teamWorkPath } from "@/server/auth/routes";
 import { requireUserClient } from "@/server/auth/session";
 import { log } from "@/server/log";
 
@@ -15,11 +15,12 @@ async function perform(formData: FormData): Promise<{ url: string; error?: WorkE
   await requireUserClient();
   const client = await sessionHouseClient();
   if (!client) redirect(HOME_PATH);
-  // Para onde voltar: o quadro ou a tela da equipe do formulário, ou "Minhas tarefas". Nunca texto livre no caminho.
+  // Para onde voltar: o quadro, o cronograma ou a tela da equipe do formulário, ou "Minhas tarefas". Nunca texto livre no caminho.
   const team = formData.get("volta");
   const mission = formData.get("quadro");
   let path = TASKS_PATH;
-  if (isUuid(team)) path = isUuid(mission) ? missionBoardPath(team.toLowerCase(), mission.toLowerCase()) : teamWorkPath(team.toLowerCase());
+  const missionPath = formData.get("vista") === "cronograma" ? missionSchedulePath : missionBoardPath;
+  if (isUuid(team)) path = isUuid(mission) ? missionPath(team.toLowerCase(), mission.toLowerCase()) : teamWorkPath(team.toLowerCase());
   // Os filtros do quadro voltam conferidos (ADR 0024 §5): só valores conhecidos vão para a URL. No formulário têm outro
   // nome, porque `pessoa` já é o responsável em criar e reatribuir.
   const kept = filterQuery(parseMissionFilter({ pessoa: formData.get("filtro_pessoa"), situacao: formData.get("filtro_situacao") }));
