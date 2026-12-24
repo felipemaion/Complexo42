@@ -361,6 +361,7 @@ const valid = {
     responses: { todo: "A fazer", doing: "Fazendo", delivered: "Entregue, aguardando aprovação", approved: "Aprovada", refused: "Não vai fazer" },
     statuses: { open: "Aberta", closed: "Encerrada", cancelled: "Cancelada" },
     closedHint: "Esta atividade foi encerrada. Sua entrega continua valendo.",
+    closedUnsent: "Esta atividade foi encerrada.",
     publishTitle: "Nova atividade",
     createToggle: "Criar atividade",
     approvalsTitle: "Entregas para aprovar",

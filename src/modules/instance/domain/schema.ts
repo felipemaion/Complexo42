@@ -965,7 +965,7 @@ export const instanceConfigSchema = z.strictObject({
     nationalCardLink: text,
     responses: z.strictObject({ todo: text, doing: text, delivered: text, approved: text, refused: text }),
     statuses: z.strictObject({ open: text, closed: text, cancelled: text }),
-    closedHint: text,
+    closedHint: text, closedUnsent: text,
     publishTitle: text,
     createToggle: text,
     approvalsTitle: text,

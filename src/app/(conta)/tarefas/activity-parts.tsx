@@ -142,6 +142,7 @@ export function OriginBadge({ origin, course = null }: Readonly<{ origin: Activi
 export function ActivityCard({ activity, links }: Readonly<{ activity: Activity; links?: MyLinks }>) {
   const steps = activitySteps(activity);
   const asksLinks = activity.linkNetworks.length > 0;
+  const isSent = activity.response === "delivered" || activity.response === "approved";
   const work = instance.teamWork;
   const highlight = isNationalPending(activity) ? " border-l-8 border-l-primary-ink" : "";
   return (
@@ -157,7 +158,7 @@ export function ActivityCard({ activity, links }: Readonly<{ activity: Activity;
         </p>
         <Worth points={activity.points} badge={activity.badgeName} />
         {activity.description && <p className="text-lg break-words whitespace-pre-line">{activity.description}</p>}
-        {activity.status === "closed" && <p className={noticeClass("info")}>{text.closedHint}</p>}
+        {activity.status === "closed" && <p className={noticeClass("info")}>{isSent ? text.closedHint : text.closedUnsent}</p>}
         {asksLinks && steps.includes("start") && (
           <p className="text-base break-words">{linkText.asked.replace("{networks}", activity.linkNetworks.map(networkLabel).join(", "))}</p>
         )}

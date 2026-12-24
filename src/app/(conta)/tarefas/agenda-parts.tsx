@@ -53,7 +53,7 @@ export function TaskAgenda({ list, userId, links }: Readonly<{ list: readonly En
     if (band.key === "finished") {
       return (
         <details key={band.key} className="min-w-0" data-testid="band-finished">
-          <summary className="flex min-h-target cursor-pointer items-center text-xl font-bold">{title}</summary>
+          <summary className="min-h-target cursor-pointer py-2 text-xl font-bold">{title}</summary>
           <div className="pt-3">{cards}</div>
         </details>
       );
