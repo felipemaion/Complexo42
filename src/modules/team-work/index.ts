@@ -11,6 +11,7 @@ export { coordinationOverview, type CoordinatedTeam, type TeamOverview } from ".
 export { readDeliveredTasks, readMissionTasks, readRunTasks, readScheduleTasks, readOpenWork } from "./server/overview";
 export { missionCards, type MissionCard, type MissionTask } from "./domain/mission-cards";
 export { missionsSchedule, spanOn, type MissionGroup, type MissionsSchedule, type ScheduleAxis, type ScheduleTask, type Span } from "./domain/missions-schedule";
+export { countTasks, counterValue, matchesCounter, mineCounters, parseCounter, runCounters, type Countable, type CounterCounts, type TaskCounter } from "./domain/task-counters";
 export { canDecide, runAgenda, type RunAgenda, type RunTask } from "./domain/run-agenda";
 export { filterMissions, missionsAcrossTeams, type MissionRow, type OpenMission } from "./domain/missions-overview";
 export { readMyTasks, type MyTask } from "./server/my-tasks";

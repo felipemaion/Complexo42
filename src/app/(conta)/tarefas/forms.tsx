@@ -1,6 +1,6 @@
 // Peças das telas de tarefas (#431): botões e formulários que chamam `workAction`. Sem JavaScript no navegador.
 import { instance } from "@config/instance";
-import { isOverdue, refusalReasons, workErrors, type MyAction } from "@/modules/team-work";
+import { counterValue, isOverdue, refusalReasons, workErrors, type MyAction, type TaskCounter } from "@/modules/team-work";
 import { buttonClass, fieldClass, noticeClass, SubmitButton, type ButtonVariant } from "@/modules/ui";
 import { workAction } from "./actions";
 
@@ -8,22 +8,23 @@ const text = instance.teamWork;
 
 export const dateBr = (iso: string) => iso.split("-").toReversed().join("/");
 
-/** `mission`: a missão que filtra "Minhas tarefas", para a ação voltar com o filtro (#719). */
-export function Hidden({ action, target, back, mission }: Readonly<{ action: string; target?: string; back?: string; mission?: string }>) {
+/** `mission` e `only`: a missão e o contador que filtram a aba Tarefas, para a ação voltar com o filtro (#719). */
+export function Hidden({ action, target, back, mission, only }: Readonly<{ action: string; target?: string; back?: string; mission?: string; only?: TaskCounter }>) {
   return (
     <>
       <input type="hidden" name="acao" value={action} />
       {target && <input type="hidden" name="alvo" value={target} />}
       {back && <input type="hidden" name="volta" value={back} />}
       {mission && <input type="hidden" name="filtro_missao" value={mission} />}
+      {only && <input type="hidden" name="filtro_so" value={counterValue(only)} />}
     </>
   );
 }
 
-export function ActionButton({ action, target, back, mission, label, about, variant = "secondary", children }: Readonly<{ action: string; target: string; back?: string; mission?: string; label: string; about: string; variant?: ButtonVariant; children?: React.ReactNode }>) {
+export function ActionButton({ action, target, back, mission, only, label, about, variant = "secondary", children }: Readonly<{ action: string; target: string; back?: string; mission?: string; only?: TaskCounter; label: string; about: string; variant?: ButtonVariant; children?: React.ReactNode }>) {
   return (
     <form action={workAction}>
-      <Hidden action={action} target={target} back={back} mission={mission} />
+      <Hidden action={action} target={target} back={back} mission={mission} only={only} />
       {children}
       <SubmitButton className={buttonClass(variant, "md")} pendingLabel={instance.activities.saving} name={`${label}: ${about}`}>
         {label}
@@ -53,10 +54,10 @@ export const agendaActionsClass = "flex min-w-0 flex-wrap items-center gap-x-4 g
 const deliverSummary = `${buttonClass("primary", "md")} w-fit cursor-pointer list-none group-open:border-field group-open:bg-surface group-open:text-ink [&::-webkit-details-marker]:hidden`;
 
 /** O que é do responsável: iniciar, entregar e recusar com motivo da lista fechada. */
-export function OwnActions({ actions, taskId, title, back, mission, openItems = 0, variant }: Readonly<{ actions: MyAction[]; taskId: string; title: string; back?: string; mission?: string; openItems?: number; variant?: ButtonVariant }>) {
+export function OwnActions({ actions, taskId, title, back, mission, only, openItems = 0, variant }: Readonly<{ actions: MyAction[]; taskId: string; title: string; back?: string; mission?: string; only?: TaskCounter; openItems?: number; variant?: ButtonVariant }>) {
   return (
     <>
-      {actions.includes("start") && <ActionButton action="start" target={taskId} back={back} mission={mission} label={text.start} about={title} variant={variant} />}
+      {actions.includes("start") && <ActionButton action="start" target={taskId} back={back} mission={mission} only={only} label={text.start} about={title} variant={variant} />}
       {/* Com subitem aberto, entregar pede confirmação, sem bloquear (T4, ADR 0025 §1). */}
       {actions.includes("deliver") &&
         (openItems > 0 ? (
@@ -64,17 +65,17 @@ export function OwnActions({ actions, taskId, title, back, mission, openItems = 
             <summary className={variant === "primary" ? deliverSummary : "cursor-pointer py-2 text-base font-semibold"}>{text.deliver}</summary>
             <div className="flex flex-col gap-3 pt-2">
               <p className="text-base">{text.deliverOpenItems.replace("{count}", String(openItems))}</p>
-              <ActionButton action="deliver" target={taskId} back={back} mission={mission} label={text.deliverAnyway} about={title} variant={variant} />
+              <ActionButton action="deliver" target={taskId} back={back} mission={mission} only={only} label={text.deliverAnyway} about={title} variant={variant} />
             </div>
           </details>
         ) : (
-          <ActionButton action="deliver" target={taskId} back={back} mission={mission} label={text.deliver} about={title} variant={variant} />
+          <ActionButton action="deliver" target={taskId} back={back} mission={mission} only={only} label={text.deliver} about={title} variant={variant} />
         ))}
       {actions.includes("refuse") && (
         <details className="min-w-0 basis-full" data-testid="refuse">
           <summary className="cursor-pointer py-2 text-base font-semibold">{text.refuseTitle}</summary>
           <form action={workAction} className="flex flex-col gap-3 pt-2">
-            <Hidden action="refuse" target={taskId} back={back} mission={mission} />
+            <Hidden action="refuse" target={taskId} back={back} mission={mission} only={only} />
             <Field label={text.reasonLabel}>
               <select name="motivo" required defaultValue="" className={inputClass}>
                 <option value="" disabled>

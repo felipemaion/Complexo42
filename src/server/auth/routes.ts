@@ -8,6 +8,11 @@ export const ACCOUNT_PATH = "/conta";
 export const PROFILE_PATH = `${ACCOUNT_PATH}/dados`;
 /** "Minhas tarefas" (#431). */
 export const TASKS_PATH = "/tarefas";
+/** A aba Tarefas com os filtros da URL (#719): aba, missão e contador. */
+export function tasksPath(query: Readonly<{ aba?: string; missao?: string; so?: string }>): string {
+  const params = new URLSearchParams(Object.entries(query).filter((entry): entry is [string, string] => Boolean(entry[1])));
+  return params.size > 0 ? `${TASKS_PATH}?${params}` : TASKS_PATH;
+}
 /** O cronograma de todas as missões juntas (#719). */
 export const TASKS_SCHEDULE_PATH = `${TASKS_PATH}?aba=cronograma`;
 /** "Minhas tarefas" só de uma missão (#719). */
