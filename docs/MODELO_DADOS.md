@@ -1052,7 +1052,7 @@ Um lançamento por resposta e um por tarefa de equipe (índices únicos). Nenhum
 - **Só INSERT:** um gatilho recusa UPDATE, DELETE e TRUNCATE. A exceção é a exclusão da conta, que só solta `profile_id` e
   `created_by`.
 - **Escrita:** o gatilho da aprovação de `activity_responses` (menos a de quem publicou), o da aprovação de `team_tasks`
-  (o responsável, menos quando ele criou a tarefa; `20261224500000`) e `adjust_points` (gestor da unidade do lançamento ou acima;
+  (o responsável, menos quando ele criou a tarefa; `20261223600000`) e `adjust_points` (gestor da unidade do lançamento ou acima;
   nunca nos próprios pontos; no máximo o que resta do lançamento; `points_adjusted` no `audit_log`).
 - **Leitura:** nada direto pela API. `person_points` (extrato em páginas) e `person_points_by_house` (soma por casa) servem a
   própria pessoa e o monitor ou gestor **nomeado** acima dela. O líder de casa vê só o creditado à casa dele, no território dele
