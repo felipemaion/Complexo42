@@ -174,6 +174,18 @@ export function taskDates(missionStart: string, missionDue: string, startOffset:
   return { start: startOffset === null ? null : earliest(addDays(missionStart, startOffset), due), due };
 }
 
+/**
+ * "Ajustar os prazos à missão" (#789): se algum dia +N passa do prazo, todos encolhem na mesma proporção.
+ * `null` quando o modelo já cabe: não há o que ajustar, e nada é esticado.
+ */
+export function fitTasks<T extends { startOffset: number | null; dueOffset: number | null }>(missionStart: string, missionDue: string, tasks: readonly T[]): T[] | null {
+  const span = (Date.parse(`${missionDue}T00:00:00Z`) - Date.parse(`${missionStart}T00:00:00Z`)) / 86_400_000;
+  const last = Math.max(0, ...tasks.map((t) => Math.max(t.startOffset ?? 0, t.dueOffset ?? 0)));
+  if (last <= span) return null;
+  const fit = (offset: number | null) => (offset === null ? null : Math.round((offset * span) / last));
+  return tasks.map((t) => ({ ...t, startOffset: fit(t.startOffset), dueOffset: fit(t.dueOffset) }));
+}
+
 /** Sugestão para a missão: começa hoje e o prazo cobre o maior dia +N do modelo. */
 export function missionDefaults(today: string, tasks: readonly { startOffset: number | null; dueOffset: number | null }[]): { start: string; due: string } {
   const last = Math.max(0, ...tasks.map((t) => t.dueOffset ?? t.startOffset ?? 0));

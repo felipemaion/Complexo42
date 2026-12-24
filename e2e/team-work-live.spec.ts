@@ -1546,6 +1546,14 @@ test("modelos de missão (fatia 12): a líder usa o modelo; o dia +N vira data e
   await expect(spreadGroup.getByLabel("Começa em")).toHaveValue("2030-03-09");
   await expect(spreadGroup.getByLabel("Prazo")).toHaveValue("2030-03-10");
   await expect(lead.getByLabel("Título (3 a 120 letras)")).toHaveValue(title);
+  // #789: o modelo de 14 dias numa missão de 9 pode encurtar em proporção; e dá para voltar atrás.
+  await lead.getByRole("link", { name: "Ajustar os prazos à missão" }).click();
+  await expect(placeGroup.getByLabel("Prazo")).toHaveValue("2030-03-06");
+  await expect(spreadGroup.getByLabel("Começa em")).toHaveValue("2030-03-06");
+  await expect(spreadGroup.getByLabel("Prazo")).toHaveValue("2030-03-10");
+  await expectAccessible(lead, "usar modelo, prazos ajustados");
+  await lead.getByRole("link", { name: "Voltar para os dias do modelo" }).click();
+  await expect(placeGroup.getByLabel("Prazo")).toHaveValue("2030-03-08");
   await lead.getByLabel("Responsável pela missão").selectOption({ label: "Ana Exemplo" });
   await placeGroup.getByLabel("Quem fica responsável").selectOption({ label: "Bia Exemplo" });
   // As datas falam pt-BR (dia/mês/ano), também no campo vazio.
