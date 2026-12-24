@@ -41,6 +41,15 @@ export function Field({ label, children }: Readonly<{ label: string; children: R
 
 export const inputClass = `${fieldClass()} w-full min-w-0 font-normal`;
 
+/** Cartão da agenda: o texto à esquerda e a ação à direita no computador; com um formulário aberto, alinha pelo topo. */
+export const agendaCardClass =
+  "grid min-w-0 items-center gap-x-6 gap-y-2 rounded-card border border-line bg-surface p-4 shadow-card has-[details[open]]:items-start sm:grid-cols-[minmax(0,1fr)_auto]";
+/** Fechado, "Não vou poder fazer" fica ao lado da próxima ação; aberto, ocupa a linha toda. */
+export const agendaActionsClass = "flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2 sm:max-w-md sm:justify-end [&_details:not([open])]:basis-auto [&_summary]:min-h-target";
+
+/** "Entregar" com subitem aberto: em destaque, tem cara de botão e abre a confirmação; aberto, o destaque passa a ela. */
+const deliverSummary = `${buttonClass("primary", "md")} w-fit cursor-pointer list-none group-open:border-field group-open:bg-surface group-open:text-ink [&::-webkit-details-marker]:hidden`;
+
 /** O que é do responsável: iniciar, entregar e recusar com motivo da lista fechada. */
 export function OwnActions({ actions, taskId, title, back, openItems = 0, variant }: Readonly<{ actions: MyAction[]; taskId: string; title: string; back?: string; openItems?: number; variant?: ButtonVariant }>) {
   return (
@@ -49,8 +58,8 @@ export function OwnActions({ actions, taskId, title, back, openItems = 0, varian
       {/* Com subitem aberto, entregar pede confirmação, sem bloquear (T4, ADR 0025 §1). */}
       {actions.includes("deliver") &&
         (openItems > 0 ? (
-          <details className="min-w-0 basis-full" data-testid="deliver-confirm">
-            <summary className="cursor-pointer py-2 text-base font-semibold">{text.deliver}</summary>
+          <details className="group min-w-0 basis-full" data-testid="deliver-confirm">
+            <summary className={variant === "primary" ? deliverSummary : "cursor-pointer py-2 text-base font-semibold"}>{text.deliver}</summary>
             <div className="flex flex-col gap-3 pt-2">
               <p className="text-base">{text.deliverOpenItems.replace("{count}", String(openItems))}</p>
               <ActionButton action="deliver" target={taskId} back={back} label={text.deliverAnyway} about={title} variant={variant} />

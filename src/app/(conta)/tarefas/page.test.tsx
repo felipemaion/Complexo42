@@ -5,7 +5,7 @@ import { instance } from "@config/instance";
 const readOpenWork = vi.fn();
 vi.mock("@/server/auth/session", () => ({ requireUserClient: async () => ({ user: { id: "eu" } }) }));
 vi.mock("@/modules/houses", () => ({ sessionHouseClient: async () => ({}) }));
-vi.mock("@/modules/activities", () => ({ readMyActivities: async () => [], isNationalPending: () => false, singleList: (tasks: object[]) => tasks.map((item) => ({ kind: "task", item })) }));
+vi.mock("@/modules/activities", () => ({ readMyActivities: async () => [], activityDueState: () => "open", singleList: (tasks: object[]) => tasks.map((item) => ({ kind: "task", item })) }));
 vi.mock("@/modules/teams", () => ({ readManagedTeams: async () => ({ parents: [], teams: [{ id: "coordenada", name: "Equipe Coordenada", parentName: null }] }) }));
 vi.mock("@/modules/team-work", async (original) => ({
   ...(await original<typeof import("@/modules/team-work")>()),
@@ -60,7 +60,7 @@ describe("aba Tarefas (#673)", () => {
     const html = await render();
     vi.useRealTimers();
     const today = html.indexOf("Hoje (1)");
-    const finished = html.indexOf("Concluídas (1)");
+    const finished = html.indexOf("Concluídas e encerradas (1)");
     expect(today).toBeGreaterThan(-1);
     expect(html.indexOf("Levar os sacos")).toBeGreaterThan(today);
     expect(finished).toBeGreaterThan(html.indexOf("Levar os sacos"));

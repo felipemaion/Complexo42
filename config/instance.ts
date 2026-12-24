@@ -1750,7 +1750,7 @@ export const instance = parseInstanceConfig({
       next: "Próxima semana ({count})",
       later: "Depois ({count})",
       delivered: "Esperando aprovação ({count})",
-      finished: "Concluídas ({count})",
+      finished: "Concluídas e encerradas ({count})",
     },
     // Aba Tarefas (#673): "Minhas" e, para quem coordena equipes, "Que eu coordeno".
     tabsLabel: "Suas tarefas",

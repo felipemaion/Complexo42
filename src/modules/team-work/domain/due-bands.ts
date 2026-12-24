@@ -17,10 +17,11 @@ function bandOf(dueOn: string, state: DueState, today: string): DueBandKey {
   return dueOn < addDays(nextMonday, 7) ? "next" : "later";
 }
 
-/** As faixas com tarefa, na ordem da tela; dentro de cada uma, por prazo. A semana vai de segunda a domingo. */
+/** As faixas com tarefa, na ordem da tela; em cada uma, por prazo (nas concluídas, a mais recente primeiro). A semana vai de segunda a domingo. */
 export function dueBands<T>(items: readonly T[], read: (item: T) => { dueOn: string; state: DueState }, today: string): DueBand<T>[] {
   const placed = items.map((item) => ({ item, ...read(item) })).toSorted((a, b) => a.dueOn.localeCompare(b.dueOn));
+  const itemsOf = (key: DueBandKey) => placed.filter((p) => bandOf(p.dueOn, p.state, today) === key).map((p) => p.item);
   return bandKeys
-    .map((key) => ({ key, items: placed.filter((p) => bandOf(p.dueOn, p.state, today) === key).map((p) => p.item) }))
+    .map((key) => ({ key, items: key === "finished" ? itemsOf(key).toReversed() : itemsOf(key) }))
     .filter((band) => band.items.length > 0);
 }

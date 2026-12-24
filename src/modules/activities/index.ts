@@ -1,5 +1,6 @@
 // API pública do módulo de atividades (#527, ADR 0021).
 export {
+  activityDueState,
   activityDescriptionMaxLength,
   activityRefusalReasons,
   activitySteps,

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { activitySteps, isNationalPending, parseActivityForm, singleList, type Activity } from "./activities";
+import { activityDueState, activitySteps, isNationalPending, parseActivityForm, singleList, type Activity } from "./activities";
 
 const ID = "00000000-0000-4000-8000-000000000001";
 const PERSON = "00000000-0000-4000-8000-000000000002";
@@ -30,6 +30,23 @@ describe("destaque da Nacional", () => {
     expect(isNationalPending(activity({ origin: "national", status: "closed" }))).toBe(false);
     expect(isNationalPending(activity({ origin: "state" }))).toBe(false);
   });
+});
+
+describe("activityDueState", () => {
+  it.each([
+    ["Nacional pendente", { origin: "national" as const }, "pinned"],
+    ["Nacional entregue", { origin: "national" as const, response: "delivered" as const }, "delivered"],
+    ["aberta", {}, "open"],
+    ["iniciada", { response: "doing" as const }, "open"],
+    ["optativa", { required: false }, "optional"],
+    ["entregue", { response: "delivered" as const }, "delivered"],
+    ["entregue e encerrada: ainda dá para aprovar", { response: "delivered" as const, status: "closed" as const }, "delivered"],
+    ["entregue e cancelada", { response: "delivered" as const, status: "cancelled" as const }, "finished"],
+    ["iniciada e encerrada", { response: "doing" as const, status: "closed" as const }, "finished"],
+    ["Nacional encerrada sem entrega", { origin: "national" as const, status: "closed" as const }, "finished"],
+    ["aprovada", { response: "approved" as const }, "finished"],
+    ["recusada", { individual: true, response: "refused" as const }, "finished"],
+  ])("%s", (_name, over, state) => expect(activityDueState(activity(over))).toBe(state));
 });
 
 describe("singleList", () => {

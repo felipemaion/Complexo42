@@ -32,6 +32,10 @@ describe("dueBands", () => {
     expect(dueBands(items, (i) => i, TODAY)[0]!.items.map((i) => i.id)).toEqual(["a", "b", "c"]);
   });
 
+  it("nas concluídas, a mais recente vem primeiro", () => {
+    expect(bandsOf(item("2026-12-01", "finished"), item("2026-12-20", "finished"))).toEqual([["finished", ["2026-12-20", "2026-12-01"]]]);
+  });
+
   it("entregue não atrasa, e o optativo com prazo passado fica em Depois", () => {
     expect(bandsOf(item("2026-12-01", "delivered"))).toEqual([["delivered", ["2026-12-01"]]]);
     expect(bandsOf(item("2026-12-01", "optional"))).toEqual([["later", ["2026-12-01"]]]);
