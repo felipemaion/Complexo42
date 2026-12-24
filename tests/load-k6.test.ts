@@ -1,7 +1,8 @@
 // A carga (#75) não pode bater onde não deve, e os limites têm de ser os SLOs de docs/TESTES.md §5.
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { alvoPermitido, type Permissao } from "./load/alvo";
+import { NOINDEX } from "../src/server/test-environment";
+import { alvoPermitido, ehAmbienteDeTestes, nomeDoCenario, type Permissao } from "./load/alvo";
 import { CENARIOS, type Nome, novosNecessarios, telefone } from "./load/cenarios";
 import { apagaContas } from "./load/contas";
 
@@ -78,6 +79,39 @@ describe("cenários", () => {
   it.each(Object.keys(CENARIOS) as Nome[])("os fluxos de %s existem no script do k6", (nome) => {
     const script = readFileSync("tests/load/k6/carga.ts", "utf8");
     for (const { exec } of Object.values(CENARIOS[nome].scenarios)) expect(script).toContain(`export function ${exec}(`);
+  });
+});
+
+describe("travas fora do local", () => {
+  const fora = "https://staging.exemplo.invalid";
+  const local = "http://127.0.0.1:3000";
+
+  it("no local, sem CENARIO vale o esperado, e todos rodam", () => {
+    expect(nomeDoCenario(undefined, local)).toBe("esperado");
+    for (const nome of Object.keys(CENARIOS)) expect(nomeDoCenario(nome, local)).toBe(nome);
+  });
+
+  it("fora do local exige o nome do cenário", () => {
+    expect(() => nomeDoCenario(undefined, fora)).toThrow(/CENARIO/);
+    expect(() => nomeDoCenario("", fora)).toThrow(/CENARIO/);
+    expect(nomeDoCenario("esperado", fora)).toBe("esperado");
+  });
+
+  it.each(["alem", "soak"])("fora do local recusa o %s", (nome) => {
+    expect(() => nomeDoCenario(nome, fora)).toThrow(/só no local/);
+  });
+
+  it("só o ambiente de testes manda noindex na tela de entrada", () => {
+    expect(ehAmbienteDeTestes(200, { "X-Robots-Tag": NOINDEX })).toBe(true);
+    expect(ehAmbienteDeTestes(200, {})).toBe(false);
+    expect(ehAmbienteDeTestes(200, { "X-Robots-Tag": "all" })).toBe(false);
+    expect(ehAmbienteDeTestes(302, { "X-Robots-Tag": NOINDEX })).toBe(false);
+  });
+
+  it("o script do k6 aplica as duas travas antes da carga", () => {
+    const script = readFileSync("tests/load/k6/carga.ts", "utf8");
+    expect(script).toContain("nomeDoCenario(__ENV.CENARIO, ALVO)");
+    expect(script).toMatch(/export function setup\(\)[\s\S]*?ehAmbienteDeTestes\(/);
   });
 });
 

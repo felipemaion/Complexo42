@@ -77,9 +77,11 @@ num container Node temporário na rede interna do staging, falando com `http://k
 segredos direto para o container: não são copiadas nem saem do servidor. A trava só aceita esse endereço com
 `AMBIENTE_DE_TESTES=1`, que a produção não tem. A imagem do app não serve: ela não leva `scripts/` nem `tests/`.
 
-Como root, em `bash`, com `SEGREDOS` (o `secrets/env` do **staging**) e `PROJETO` (o `COMPOSE_PROJECT_NAME` dele):
+Como root, em `bash`, com `SEGREDOS` apontando para o `secrets/env` do **staging** (o projeto sai dele, para não
+misturar ambientes):
 
 ```bash
+PROJETO=$(sed -n 's/^COMPOSE_PROJECT_NAME=//p' "$SEGREDOS")
 git clone --depth 1 https://github.com/felipemaion/Complexo42.git carga && cd carga
 docker run --rm -v "$PWD":/w -w /w node:22 npm ci --ignore-scripts
 carga() {
@@ -90,14 +92,21 @@ carga() {
      --experimental-strip-types --import ./scripts/ts-resolve.mjs scripts/carga-usuarios.mjs "$@"' sh "$@"
 }
 carga preparar --gestores 15 --membros 85 --novos 1
-# copie tests/load/sessoes.json (scp) para o mesmo caminho na máquina do k6; ao terminar o teste:
-carga limpar
-cd .. && rm -rf carga
+# copie tests/load/sessoes.json (scp) para o mesmo caminho na máquina do k6
+```
+
+Só **depois do teste**, no mesmo shell, o outro bloco. A pasta só é apagada se o `limpar` terminar: o `sessoes.json`
+é o único registro das contas criadas. Se ele falhar, rode de novo (retoma de onde parou).
+
+```bash
+carga limpar && cd .. && rm -rf carga
 ```
 
 O k6 roda de fora, pela URL pública:
 `k6 run -e CENARIO=fumaca -e ALVO=https://<host> -e STAGING_HOST=<host> -e CONFIRMO_STAGING=sim tests/load/k6/carga.ts`
-e depois o mesmo com `CENARIO=esperado`. O `sessoes.json` tem sessões de gestor: apague-o nas duas máquinas ao terminar.
+e depois o mesmo com `CENARIO=esperado`. Fora do local o script exige o `CENARIO`, recusa `alem` e `soak` e, antes da
+carga, confere que `/entrar` manda `X-Robots-Tag: noindex` (só o ambiente de testes manda): endereço da produção é
+recusado. O `sessoes.json` tem sessões de gestor: apague-o nas duas máquinas ao terminar.
 
 ## Plano de capacidade
 

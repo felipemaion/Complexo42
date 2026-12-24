@@ -11,6 +11,23 @@ export type Permissao = {
   ambienteDeTestes?: string | undefined;
 };
 
+export const ehLocal = (origem: string) => LOCAIS.has(origem.replace(/^https?:\/\//, "").replace(/:\d+$/, ""));
+
+/** Nome do cenário a rodar. Fora do local ele é obrigatório, e `alem` e `soak` não rodam: o staging é a demo. */
+export function nomeDoCenario(nome: string | undefined, origem: string): string {
+  if (ehLocal(origem)) return nome || "esperado";
+  if (!nome) throw new Error("fora do local, diga o CENARIO (-e CENARIO=fumaca ou esperado)");
+  if (nome === "alem" || nome === "soak") throw new Error(`o cenário ${nome} roda só no local`);
+  return nome;
+}
+
+/**
+ * O alvo é um ambiente de testes? `STAGING_HOST` igual ao `ALVO` não basta: quem cola o endereço da produção nos dois
+ * passa por `alvoPermitido`. Só o ambiente de testes manda `noindex` na tela de entrada (src/proxy.ts).
+ */
+export const ehAmbienteDeTestes = (status: number, cabecalhos: Record<string, string>) =>
+  status === 200 && /\bnoindex\b/.test(cabecalhos["X-Robots-Tag"] ?? "");
+
 /** Devolve a origem aceita; lança se o alvo não for local nem o staging confirmado. */
 export function alvoPermitido(alvo: string | undefined, permissao: Permissao = {}): string {
   const m = /^(https?):\/\/([a-z0-9.-]+)(:\d+)?\/?$/.exec((alvo ?? "").toLowerCase());
