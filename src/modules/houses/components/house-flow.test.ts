@@ -38,6 +38,23 @@ describe("andamento na aba (#797)", () => {
   const seed = () =>
     saveDraft(window.sessionStorage, { owner: "u1", version: questionnaire.consentTermVersion }, Object.fromEntries(ids.map((id) => [id, 5 as const])), ids.length - 1);
 
+  it("avisa junto do termo que o andamento fica na aba", () => {
+    mount();
+    expect(screen.getByTestId("consent-draft-notice").textContent).toBe(text.consentDraftNotice);
+  });
+
+  it("ver o resultado conta como uso: a hora do andamento é renovada", async () => {
+    seed();
+    const later = Date.now() + 50 * 60 * 1000;
+    actions.submitAnswersAction.mockReturnValue(new Promise(() => {}));
+    mount();
+    await waitFor(() => screen.getByTestId("question-progress"));
+    const clock = vi.spyOn(Date, "now").mockReturnValue(later);
+    fireEvent.click(screen.getByRole("button", { name: text.finishButton }));
+    await waitFor(() => expect(JSON.parse(window.sessionStorage.getItem("questionario:andamento")!).at).toBe(later));
+    clock.mockRestore();
+  });
+
   it("retoma na última pergunta; termo vencido no envio apaga e não regrava", async () => {
     seed();
     actions.submitAnswersAction.mockResolvedValue({ ok: false, error: "stale_consent" });

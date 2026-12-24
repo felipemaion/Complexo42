@@ -27,6 +27,10 @@ describe("andamento do questionário na aba (#797)", () => {
     expect(readDraft(s, who, ids)).toEqual({ answers: { i1: value }, index: 0 });
   });
 
+  it("vale por 1 hora sem uso (decisão 2.20b)", () => {
+    expect(DRAFT_TTL_MS).toBe(60 * 60 * 1000);
+  });
+
   it("passado o prazo, é apagado em vez de retomado", () => {
     const s = store();
     saveDraft(s, who, { i1: 3 }, 0, 1_000);
