@@ -112,6 +112,9 @@ team_task_events + related_task_id uuid null; eventos task_dependency_added, tas
 - **"Coordeno":** a mesma agenda por prazo, com as tarefas em aberto de todas as equipes. As entregas que a pessoa
   pode aprovar vêm primeiro, com Aprovar e Devolver no cartão. A tela mostra 20 tarefas e diz quantas são; a contagem de
   cada faixa é a inteira. Até 10 equipes ficam ao lado (embaixo, no celular), com o caminho para a lista inteira.
+- **Contadores que filtram (`?so=`):** no topo de "Minhas", atrasadas e para hoje; em "Coordeno", também para aprovar e sem
+  responsável. São links: um toque mostra só aquelas, e a ação volta com o filtro. A contagem é da lista inteira, ou da
+  missão escolhida, e não só do que cabe na tela.
 - **"Cronograma" na aba Tarefas:** todas as missões abertas da pessoa (das equipes dela e das que coordena) no mesmo eixo,
   por prazo. A primeira vem aberta; as outras abrem com um toque.
   - No computador, as barras cabem na largura, sem rolar para o lado: o eixo vai de 4 semanas atrás a 12 semanas à
