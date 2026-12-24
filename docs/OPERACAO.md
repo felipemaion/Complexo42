@@ -236,13 +236,13 @@ questionário falha (fechado).
 - **O `pg_dump` e o backup contêm a chave** (`app.server_secrets`). Vale a cifra e a retenção do
   backup (#84); quem restaura um backup antigo restaura a chave antiga: confira se ainda é a do
   app e, se a chave vazou, rotacione.
-- **Purga das respostas vencidas (30 dias):** além da purga que acontece a cada uso das funções
-  do pedido, agende uma chamada **diária** no cron do operador, para apagar as respostas de
-  quem nunca mais voltou:
+- **Purga do que venceu (30 dias):** as respostas do questionário e, na trilha da série (#762), os links e a
+  análise que ninguém conferiu. Além da purga que acontece a cada uso das funções, agende uma chamada
+  **diária** no cron do operador, para apagar o de quem nunca mais voltou:
 
 ```bash
 docker compose -f docker-compose.supabase.yml --env-file <segredos> \
-  exec -T db psql -v ON_ERROR_STOP=1 -U supabase_admin -d postgres -c "select app.purge_expired_analysis()"
+  exec -T db psql -v ON_ERROR_STOP=1 -U supabase_admin -d postgres -c "select app.purge_expired_analysis()" -c "select app.purge_series_trail()"
 ```
 
 **Checklist de deploy do questionário (a cada JSON novo).** Sem a versão do termo no banco, **o aceite

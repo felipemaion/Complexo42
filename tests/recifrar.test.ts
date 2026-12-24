@@ -71,6 +71,13 @@ describe("deploy/recifrar.mjs", () => {
     }
   });
 
+  it("a trilha da série leva no contexto o id da pessoa, não o do vínculo de casa (#762)", () => {
+    const { stdout } = run("consulta-recifrar");
+    const person = "(select h.profile_id from public.house_members as h where h.id = house_member_id)";
+    expect(stdout).toContain(`house_member_id::text, (${person})::text, analysis_enc from public.series_trail_items`);
+    expect(stdout).toContain(`house_member_id::text, (${person} || '_' || network)::text, url_enc from public.series_trail_links`);
+  });
+
   it("grava em transação, sem disparar gatilhos e só se o valor ainda for o lido", async () => {
     const i = indexOf("questionnaire_results.totem_enc");
     const value = await encryptWith(await ring(1, [[1, v1]]), "x", { table: "questionnaire_results", column: "totem_enc", rowId: ID });

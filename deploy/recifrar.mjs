@@ -20,6 +20,8 @@ const LOTE_BYTES = 8 * 1024 * 1024; // as fotos têm dezenas de KB cada
 
 /** `id`: coluna uuid que acha a linha. `linha`: SQL do id que entra no AAD. `aad`: "tabela.coluna" do AAD. */
 const col = (tabela, coluna, id, linha = id, aad = `${tabela}.${coluna}`) => ({ tabela, coluna, id, linha, aad });
+// A trilha da série (#762) prende a linha ao vínculo de casa, mas o AAD leva o id da pessoa.
+const PESSOA_DO_VINCULO = "(select h.profile_id from public.house_members as h where h.id = house_member_id)";
 const CATALOGO = [
   col("profiles", "display_name_enc", "id"),
   col("profiles", "neighborhood_enc", "id"),
@@ -40,6 +42,8 @@ const CATALOGO = [
   // A mensagem retida por denúncia guarda a cifra da mensagem como estava: o AAD continua sendo o de `messages`.
   col("message_retained", "body_enc", "message_id", "message_id", "messages.body_enc"),
   col("activity_response_links", "url_enc", "activity_id", "activity_id || '_' || profile_id || '_' || network"),
+  col("series_trail_items", "analysis_enc", "house_member_id", PESSOA_DO_VINCULO),
+  col("series_trail_links", "url_enc", "house_member_id", `${PESSOA_DO_VINCULO} || '_' || network`),
 ];
 
 class Falha extends Error {}

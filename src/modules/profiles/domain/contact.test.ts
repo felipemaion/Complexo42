@@ -51,7 +51,7 @@ describe("parseContactVisibilityStatus", () => {
 describe("describeContactView", () => {
   const text = {
     viewsLine: "{name} viu {kind} em {date}",
-    viewsKinds: { whatsapp: "seu WhatsApp", social: "suas redes", email: "seu e-mail", activity_links: "os links das suas redes numa atividade" },
+    viewsKinds: { whatsapp: "seu WhatsApp", social: "suas redes", email: "seu e-mail", activity_links: "os links das suas redes numa atividade", series_trail: "a sua trilha" },
     viewsUnknownPerson: "Alguém que saiu",
   };
 

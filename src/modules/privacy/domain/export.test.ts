@@ -140,6 +140,9 @@ const rows: OwnDataRows = {
     { from_unit: "Região 1", to_unit: "Região 2", reason: "other", reason_note: "Mudança de turno", status: "expired", created_at: "2026-11-01T10:00:00+00:00", closed_at: "2026-11-15T10:00:00+00:00" },
   ],
   series: [{ house_key: "casa-um", from_level: "d", to_level: "c", reason: "trail_done", created_at: "2026-11-22T10:00:00+00:00" }],
+  series_trail: [{ item: "analysis", status: "delivered", columns: null, analysis_enc: "enc:minha análise", profile_reason: null, return_reason: null, delivered_at: "2026-11-23T10:00:00+00:00", confirmed_at: null }],
+  series_trail_links: [{ network: "youtube", url_enc: "enc:https://youtube.com/@trilha", updated_at: "2026-11-23T10:00:00+00:00" }],
+  series_trail_videos: [{ url: "https://youtu.be/analise", updated_at: "2026-11-22T10:00:00+00:00" }],
   contact_views: [
     { viewer_id: VIEWER, viewer_name_enc: "enc:quemviu", kind: "whatsapp", viewed_at: "2026-11-19T15:00:00+00:00" },
     { viewer_id: null, viewer_name_enc: null, kind: "email", viewed_at: "2026-11-19T16:00:00+00:00" },
@@ -160,6 +163,8 @@ const plain: Record<string, string> = {
   "enc:totem": "AB",
   "enc:https://exemplo.org/a": "https://exemplo.org/a",
   "enc:https://youtube.com/@perfil": "https://youtube.com/@perfil",
+  "enc:minha análise": "minha análise",
+  "enc:https://youtube.com/@trilha": "https://youtube.com/@trilha",
   "enc:respostas": JSON.stringify({ q01: -3, q02: 2 }),
   "enc:notas": JSON.stringify({ house1: -40, house2: 75, totem1: 0, totem2: -100 }),
   "enc:nivel": "college_complete",
@@ -329,6 +334,9 @@ describe("buildOwnDataExport", () => {
       ],
       // Séries (ADR 0029): de, para, motivo e data, sem quem decidiu.
       series: [{ casa: "Casa Um", de: "d", para: "c", motivo: "trail_done", em: "2026-11-22T10:00:00+00:00" }],
+      trilha: [{ item: "analysis", situacao: "delivered", colunas: null, analise: "minha análise", motivoDoPerfilAntigo: null, motivoDaDevolucao: null, entregueEm: "2026-11-23T10:00:00+00:00", confirmadoEm: null }],
+      trilhaLinks: [{ rede: "youtube", link: "https://youtube.com/@trilha", em: "2026-11-23T10:00:00+00:00" }],
+      trilhaVideos: [{ link: "https://youtu.be/analise", em: "2026-11-22T10:00:00+00:00" }],
       quemViuSeuContato: [
         { quem: "Joana Coordena", contato: "whatsapp", em: "2026-11-19T15:00:00+00:00" },
         { quem: null, contato: "email", em: "2026-11-19T16:00:00+00:00" },
@@ -378,9 +386,11 @@ describe("buildOwnDataExport", () => {
         { table: "messages", column: "body_enc", rowId: "msg-1" },
         // O link de uma rede (#742): o AAD é a linha, atividade:pessoa:rede.
         { table: "activity_response_links", column: "url_enc", rowId: `act-1_${USER}_youtube` },
+        { table: "series_trail_items", column: "analysis_enc", rowId: USER },
+        { table: "series_trail_links", column: "url_enc", rowId: `${USER}_youtube` },
       ]),
     );
-    expect(seen).toHaveLength(21);
+    expect(seen).toHaveLength(23);
   });
 
   it("não leva HMAC, valor cifrado nem o id interno, mesmo se o banco mandar a mais", async () => {
@@ -575,6 +585,9 @@ describe("buildOwnDataExport", () => {
         points: [],
         relocation_requests: [],
         series: [],
+        series_trail: [],
+        series_trail_links: [],
+        series_trail_videos: [],
         contact_views: [],
         contact_requests: [],
       },
@@ -603,6 +616,9 @@ describe("buildOwnDataExport", () => {
       pontos: [],
       pedidosDeRemanejamento: [],
       series: [],
+      trilha: [],
+      trilhaLinks: [],
+      trilhaVideos: [],
       quemViuSeuContato: [],
     });
   });

@@ -525,6 +525,10 @@ erDiagram
     }
     houses ||--o{ house_members : "um vínculo aberto por pessoa"
     house_members ||--o{ series_events : "mudanças de série (ADR 0029)"
+    house_members ||--o{ series_trail_items : "itens da trilha"
+    house_members ||--o{ series_trail_links : "links das redes da trilha"
+    houses ||--o| series_trail_houses : "desde quando a trilha vale"
+    house_members ||--o| series_trail_videos : "vídeo da análise"
     profiles ||--o{ house_members : "casa escolhida"
     profiles ||--o{ questionnaire_consents : "aceitou o termo"
     questionnaire_term_versions ||--o{ questionnaire_consents : "versão"

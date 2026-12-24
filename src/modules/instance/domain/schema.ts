@@ -332,7 +332,7 @@ export const instanceConfigSchema = z.strictObject({
     /** Linha da lista: `{name}`, `{kind}` e `{date}`. */
     viewsLine: text,
     /** O contato visto, dentro da frase da lista. */
-    viewsKinds: z.strictObject({ whatsapp: text, social: text, email: text, activity_links: text }),
+    viewsKinds: z.strictObject({ whatsapp: text, social: text, email: text, activity_links: text, series_trail: text }),
     /** Quem viu e depois excluiu a conta. */
     viewsUnknownPerson: text,
     viewsNote: text,
@@ -1133,6 +1133,12 @@ export const instanceConfigSchema = z.strictObject({
       .refine((list) => new Set(list.map((l) => l.key)).size === list.length, "sem repetir a série"),
     reasons: z.strictObject({
       trail_done: text, direct_entry: text, criteria_met: text, missed_deliveries: text, missed_module: text, other: text,
+    }),
+    trail: z.strictObject({
+      analysisMax: z.number().int().positive(),
+      columns: z.strictObject({ politics_law: text, society_culture: text, technology: text, education_research: text, nature: text, health: text }),
+      profileReasons: z.strictObject({ has_audience: text, handle_taken: text, other: text }),
+      returnReasons: z.strictObject({ photo_differs: text, handle_differs: text, link_broken: text, incomplete: text, other: text }),
     }),
     /** Textos das telas (ADR 0029 §6). `{series}` é o nome da série; `{reason}`, o motivo. */
     text: z.strictObject({

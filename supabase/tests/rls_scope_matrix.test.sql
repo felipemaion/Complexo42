@@ -29,7 +29,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 
 truncate public.badge_images, public.profile_badges, public.badges, public.news_reads, public.news, public.questionnaire_data_grants, public.role_assignments, public.unit_members, public.contact_requests, public.team_swap_requests, public.house_members,
-  public.mission_template_items, public.mission_template_dependencies, public.mission_template_tasks, public.mission_template_spheres, public.mission_templates, public.team_task_items, public.team_task_dependencies, public.team_tasks, public.team_missions, public.unit_coverage, public.profile_region_overrides, public.relocation_requests, public.activity_link_checks, public.activity_response_links, public.activity_courses, public.activity_responses, public.activities, public.units, public.series_events;
+  public.mission_template_items, public.mission_template_dependencies, public.mission_template_tasks, public.mission_template_spheres, public.mission_templates, public.team_task_items, public.team_task_dependencies, public.team_tasks, public.team_missions, public.unit_coverage, public.profile_region_overrides, public.relocation_requests, public.activity_link_checks, public.activity_response_links, public.activity_courses, public.activity_responses, public.activities, public.units, public.series_events, public.series_trail_items, public.series_trail_links, public.series_trail_videos;
 
 create function pg_temp.add_unit(p_type text, p_parent text, p_slug text, p_state char(2) default null) returns void language sql as $$
   insert into public.units (type_id, parent_id, slug, name, state_code, path)
@@ -142,6 +142,12 @@ insert into public.portfolio_items (profile_id, url_enc, kind, title, position) 
 insert into public.skills (name, category) values ('Habilidade da matriz', 'Teste');
 insert into public.series_events (house_member_id, from_level, to_level, reason)
 select h.id, 'd', 'c', 'trail_done' from side as s join public.house_members as h on h.profile_id = s.person;
+insert into public.series_trail_videos (house_member_id, url)
+select h.id, 'https://youtu.be/video-da-analise' from side as s join public.house_members as h on h.profile_id = s.person;
+insert into public.series_trail_items (house_member_id, item)
+select h.id, 'columns' from side as s join public.house_members as h on h.profile_id = s.person;
+insert into public.series_trail_links (house_member_id, network, url_enc)
+select h.id, 'youtube', 'v1.AAAAAAAAAAAAAAAA.BBBBBBBBBBBBBBBBBBBBBB' from side as s join public.house_members as h on h.profile_id = s.person;
 insert into public.profile_skills (profile_id, skill_id) select person, (select id from public.skills where name = 'Habilidade da matriz') from side;
 insert into public.skill_suggestions (profile_id, name) select person, 'Sugestão ' || hex from side;
 insert into public.questionnaire_consents (profile_id, term_version) select person, 'termo-exemplo-1' from side;
@@ -239,6 +245,11 @@ insert into declared (tbl, dentro, fora, aluno, porta_voz, lider, coordenacao, d
   ('member_map_counts', 'unit_id = {team_a}', 'unit_id = {team_m}', '/', '/', '/', '/', '/', '/', '/', '/', '/', '/', '/'),
   -- Séries (#605, ADR 0029): a trilha de mudanças só sai pelas funções; ninguém lê nem grava direto.
   ('series_events', $$house_member_id in (select h.id from public.house_members as h where h.profile_id = {aluno})$$, $$house_member_id in (select h.id from public.house_members as h where h.profile_id = {fora})$$, '/', '/', '/', '/', '/', '/', '/', '/', '/', '/', '/'),
+  -- Trilha da série inicial (#762, ADR 0029 §4): só pelas funções.
+  ('series_trail_houses', 'true', null, '/', '/', '/', '/', '/', '/', '/', '/', '/', '/', '/'),
+  ('series_trail_videos', $$house_member_id in (select h.id from public.house_members as h where h.profile_id = {aluno})$$, $$house_member_id in (select h.id from public.house_members as h where h.profile_id = {fora})$$, '/', '/', '/', '/', '/', '/', '/', '/', '/', '/', '/'),
+  ('series_trail_items', $$house_member_id in (select h.id from public.house_members as h where h.profile_id = {aluno})$$, $$house_member_id in (select h.id from public.house_members as h where h.profile_id = {fora})$$, '/', '/', '/', '/', '/', '/', '/', '/', '/', '/', '/'),
+  ('series_trail_links', $$house_member_id in (select h.id from public.house_members as h where h.profile_id = {aluno})$$, $$house_member_id in (select h.id from public.house_members as h where h.profile_id = {fora})$$, '/', '/', '/', '/', '/', '/', '/', '/', '/', '/', '/'),
   ('access_waitlist_hmac', 'profile_id = {aluno}', 'profile_id = {fora}', '/', '/', '/', '/', '/', '/', '/', '/', '/', '/', '/'),
   -- MODELO_DADOS, `audit_log`, "Quem lê": evento sobre uma pessoa, só o gestor com escopo sobre ela; ela mesma só lê
   -- `house_accepted` e `questionnaire_consented`, e aqui o evento é `member_blocked`.

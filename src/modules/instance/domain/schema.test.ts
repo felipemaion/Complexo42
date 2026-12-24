@@ -168,7 +168,7 @@ const valid = {
     viewsTitle: "t",
     viewsEmpty: "t",
     viewsLine: "{name} {kind} {date}",
-    viewsKinds: { whatsapp: "t", social: "t", email: "t", activity_links: "t" },
+    viewsKinds: { whatsapp: "t", social: "t", email: "t", activity_links: "t", series_trail: "t" },
     viewsUnknownPerson: "t",
     viewsNote: "t",
   },
@@ -511,6 +511,12 @@ const valid = {
   series: {
     houses: [],
     levels: [{ key: "d", name: "D" }],
+    trail: {
+      analysisMax: 1,
+      columns: { politics_law: "t", society_culture: "t", technology: "t", education_research: "t", nature: "t", health: "t" },
+      profileReasons: { has_audience: "t", handle_taken: "t", other: "t" },
+      returnReasons: { photo_differs: "t", handle_differs: "t", link_broken: "t", incomplete: "t", other: "t" },
+    },
     reasons: { trail_done: "t", direct_entry: "t", criteria_met: "t", missed_deliveries: "t", missed_module: "t", other: "t" },
     text: {
       mine: "t", member: "t", change: "t", field: "t", choose: "t", promote: "t", demote: "t", option: "t", save: "t",

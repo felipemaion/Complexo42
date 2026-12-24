@@ -347,6 +347,15 @@ export const ownDataRowsSchema = z.object({
   series: z
     .array(z.object({ house_key: z.string(), from_level: z.string(), to_level: z.string(), reason: z.string(), created_at: timestamp }))
     .default([]),
+  /** Trilha da série inicial (#762, ADR 0029 §5): o que ainda não foi apagado. */
+  series_trail: z
+    .array(z.object({
+      item: z.string(), status: z.string(), columns: z.array(z.string()).nullable(), analysis_enc: z.string().nullable(),
+      profile_reason: z.string().nullable(), return_reason: z.string().nullable(), delivered_at: timestamp.nullable(), confirmed_at: timestamp.nullable(),
+    }))
+    .default([]),
+  series_trail_links: z.array(z.object({ network: z.string(), url_enc: z.string(), updated_at: timestamp })).default([]),
+  series_trail_videos: z.array(z.object({ url: z.string(), updated_at: timestamp })).default([]),
   /** Quem acessou o contato (#119, ADR 0010). O id serve só para decifrar o nome. */
   contact_views: z.array(
     z.object({
@@ -582,6 +591,14 @@ export type OwnDataExport = {
   pedidosDeRemanejamento: { de: string; para: string; motivo: string; situacao: string; pedidoEm: string; encerradoEm: string | null }[];
   /** Séries da casa (#605, ADR 0029): de, para, motivo e data, sem quem decidiu. */
   series: { casa: string | null; de: string; para: string; motivo: string; em: string }[];
+  /** Trilha da série inicial (#762): itens e links que ainda existem. */
+  trilha: {
+    item: string; situacao: string; colunas: string[] | null; analise: string | null; motivoDoPerfilAntigo: string | null;
+    motivoDaDevolucao: string | null; entregueEm: string | null; confirmadoEm: string | null;
+  }[];
+  trilhaLinks: { rede: string; link: string | null; em: string }[];
+  /** O vídeo que o líder indicou para a análise. */
+  trilhaVideos: { link: string; em: string }[];
   /**
    * Quem acessou o contato (#119, ADR 0010): o nome de quem viu (nulo se a conta foi excluída
    * ou o nome não decifra), qual contato e quando. Nunca o id de quem viu.
@@ -948,6 +965,26 @@ export async function buildOwnDataExport(input: BuildExportInput): Promise<OwnDa
       encerradoEm: r.closed_at,
     })),
     series: rows.series.map((s) => ({ casa: houseName(s.house_key), de: s.from_level, para: s.to_level, motivo: s.reason, em: s.created_at })),
+    trilha: await Promise.all(
+      rows.series_trail.map(async (i) => ({
+        item: i.item,
+        situacao: i.status,
+        colunas: i.columns,
+        analise: i.analysis_enc ? await open(i.analysis_enc, "series_trail_items", "analysis_enc", rowId) : null,
+        motivoDoPerfilAntigo: i.profile_reason,
+        motivoDaDevolucao: i.return_reason,
+        entregueEm: i.delivered_at,
+        confirmadoEm: i.confirmed_at,
+      })),
+    ),
+    trilhaLinks: await Promise.all(
+      rows.series_trail_links.map(async (l) => ({
+        rede: l.network,
+        link: await open(l.url_enc, "series_trail_links", "url_enc", `${rowId}_${l.network}`),
+        em: l.updated_at,
+      })),
+    ),
+    trilhaVideos: rows.series_trail_videos.map((v) => ({ link: v.url, em: v.updated_at })),
     quemViuSeuContato: await Promise.all(
       rows.contact_views.map(async (v) => ({
         quem: v.viewer_id && v.viewer_name_enc ? await openAs(v.viewer_name_enc, v.viewer_id) : null,

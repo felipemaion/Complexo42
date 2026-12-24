@@ -67,7 +67,7 @@ export type ViewContactState =
 
 /** Um acesso ao contato da pessoa, já com o nome de quem viu decifrado (ou nulo). */
 /** O que foi visto: um contato, ou os links das redes mandados numa atividade (#742, ADR 0027 §4). */
-export const contactViewKinds = [...contactKinds, "activity_links"] as const;
+export const contactViewKinds = [...contactKinds, "activity_links", "series_trail"] as const;
 export type ContactViewKind = (typeof contactViewKinds)[number];
 export type ContactView = { viewerName: string | null; kind: ContactViewKind; viewedAt: string };
 
