@@ -185,7 +185,8 @@ agora, com a **resposta aprovada de atividade ou curso** (ADR 0021 e 0026) como 
 `app.approve_submission` lança no mesmo livro.
 
 **O que dá pontos.** Curso obrigatório, curso optativo, atividade e, por decisão de 24/12, também a **tarefa de equipe**
-(ADR 0019). Esta ainda não está no app: falta decidir quanto vale e quem recebe.
+(ADR 0019): ao ser aprovada, dá pontos a quem estava nela, com o valor escolhido por quem cria (padrão **0**). Esta
+ainda não está no app.
 O lançamento sai na mesma transação da aprovação, uma vez por resposta. Quem publica não ganha os
 próprios pontos, mesmo aprovado por outra pessoa, como na medalha (ADR 0021 §9). O que foi aprovado antes não gera pontos.
 

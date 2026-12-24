@@ -111,8 +111,9 @@ casa (#606) e entregas semanais por série (#763). Só entram se forem mesclados
 | Termo geral validado pelo jurídico (controlador, encarregado, idade mínima) | #7 | Gestor |
 | Termo do questionário citar a guarda das respostas e o totem | #395 | Autor do termo e jurídico |
 | Parecer: o questionário gera dado sensível? | #643 | Jurídico |
+| Sem o parecer: registro escrito de que o gestor assume o risco | #643 | Gestor |
 | Revisão de segurança sem item crítico | #39 | Desenvolvimento |
 | Teste de carga (critério do go/no-go, #89). Para os 20 do piloto não é necessário; para a abertura, sim | #75 | Desenvolvimento |
 
-Os alunos usam o questionário das casas, e o gestor assume por escrito o risco enquanto o parecer (#643)
-não vem. O acréscimo ao termo é publicado antes (#395).
+Os alunos usam o questionário das casas. O gestor escolheu usá-lo antes do parecer (#643), mas **falta o
+registro escrito** de que assume o risco. O acréscimo ao termo é publicado antes (#395).

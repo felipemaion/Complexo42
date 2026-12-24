@@ -242,7 +242,8 @@ meus dados" decifra e entrega o totem, as notas dos eixos e as respostas.
 O resultado é **só uma sugestão de casa**, sem pretensão científica; a pessoa pode escolher outra. Ele
 **nunca** entra em avaliação, liberação de acesso, montagem de equipe, bloqueio nem ranking. O que
 libera o acesso é ter uma casa aceita, escolhida direto ou pela sugestão (ADR 0017), e não as
-respostas nem as notas. Os usos são os deste ADR: sugerir e comparar casas, a medalha do totem, as
+respostas nem as notas. A **casa aceita** pela pessoa é usada para montar equipes; o resultado, não (gestor, 24/12).
+Os usos são os deste ADR: sugerir e comparar casas, a medalha do totem, as
 telas da coordenação (§4) e "Baixar meus dados".
 
 ## Alternativas consideradas

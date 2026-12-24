@@ -1,7 +1,7 @@
 # ADR 0029 — Séries da casa e trilha da série inicial
 
 - **Status:** Aceito (2026-12-24). O gestor aprovou o dado pessoal novo, com nova versão do termo, e mudou pontos
-  do texto original (§8). Os PRs #775, #777 e #778 ainda precisam segui-los.
+  do texto original. Os PRs #775, #777 e #778 ainda precisam segui-los.
 - **Estende:** ADR 0011 (casas), ADR 0016 (ciclos) e ADR 0027 (links das redes). Issues #605 e #762; #763 e #764 ficam para
   depois.
 
@@ -40,14 +40,16 @@ abre outro vínculo, que começa na primeira série, sem gatilho nem cópia.
 ### 2. Quem muda
 
 `app.can_manage_series(pessoa)`: o **líder da casa** da pessoa, numa unidade que a alcança (`app.leads_person`), ou o
-gestor nacional. **Ninguém muda a própria série.** A mudança é por `set_series(p_person, p_level, p_reason)`, com motivo
+gestor nacional. **Ninguém muda a própria série.** O líder de casa também tem série: a dele é conferida e mudada por um
+líder da mesma casa em nível acima ou, se não houver, pelo gestor nacional. Para subir alguém, o líder **pode pedir** que
+um líder acima confira; não é obrigatório. A mudança é por `set_series(p_person, p_level, p_reason)`, com motivo
 de uma **lista fechada** da config, sem texto livre:
 
 | Movimento | Motivos | Regra no banco |
 |---|---|---|
 | D para C | cumpriu a trilha | todos os itens confirmados (§4) |
 | Ingresso direto na B | avaliação do líder | só a partir da D, e só para quem **nunca saiu dela** neste vínculo |
-| Subir (C para B, B para A) | cumpriu os critérios | um degrau |
+| Subir (C para B, B para A) | cumpriu os critérios | um degrau, só entre ciclos |
 | Rebaixar | não cumpriu as entregas; faltou ao módulo; outro | qualquer degrau abaixo, a qualquer momento |
 
 Até a trilha existir (parte 3), a saída da D para a C é decisão do líder, com o mesmo motivo.
@@ -98,17 +100,21 @@ quem pode mudar a série, nunca a própria pessoa. A passagem **não é automát
 **Prazo:** um mês, mais três, contado do **mais recente** entre o aceite na casa (`accepted_at`), o dia em que a trilha
 passou a valer para a casa (gravado pela parte 3) e o rebaixamento para a D. Assim, quem já era membro não nasce atrasado.
 Passados os quatro meses, a pessoa continua na D, marcada como fora do prazo para ela e para o líder, e **ainda pode
-enviar**; o que for enviado tem prazo próprio de guarda. O app não muda a série sozinho.
+enviar**; o que for enviado depois do prazo é guardado por 30 dias sem conferência (§5). O app não muda a série sozinho.
 
 ### 5. Dado pessoal
 
 - `analysis_enc` e `url_enc` vão cifrados (R13, ADR 0003), com o contexto da linha.
 - O único texto livre é a análise, que a reunião pede no app. Os motivos são todos de lista fechada.
-- **Guarda:** a análise e o motivo do perfil antigo só existem enquanto há o que conferir. São apagados na confirmação do
-  item, quando a pessoa sai da D, quando o vínculo de casa se encerra e quando acaba o prazo. No fim do prazo, o que foi
-  entregue e não conferido fica mais 30 dias, com aviso ao líder. Os **links das redes são guardados depois de conferidos**,
-  para o líder acompanhar; por quanto tempo e quem vê está em aberto (§8), e nada é guardado a mais antes disso. Ficam
-  sempre o estado, as colunas e os eventos. A tela avisa a pessoa para guardar o texto.
+- **Guarda:**
+  - **Análise e motivo do perfil antigo:** apagados quando o líder confirma a entrega, quando a pessoa sai da D ou da
+    casa.
+  - **Links das redes confirmados:** guardados enquanto o vínculo com a casa estiver aberto, para quem pode mudar a série
+    acompanhar.
+  - **Entregue e não conferido** (inclusive os links): apagado 30 dias depois do prazo final ou do envio, o que vier por
+    último, com aviso ao líder; ou antes, se a pessoa sair da D ou da casa.
+  - **Não entregue:** o rascunho é apagado no fim do prazo.
+  - Ficam sempre o estado, as colunas e os eventos. A tela avisa a pessoa para guardar o texto.
 - Ler links ou análise de outra pessoa vai ao `audit_log`, soma no **mesmo** limite de 60 pessoas por hora das outras
   leituras (todas as funções que contam passam a incluir este evento) e aparece em "quem acessou o meu contato".
 - Tudo entra em "Baixar meus dados" (decifrado, para a própria pessoa), sai em cascata na exclusão da conta e é descrito
@@ -132,16 +138,12 @@ enviar**; o que for enviado tem prazo próprio de guarda. O app não muda a sér
 ganham decisão própria; e a regra de equipe só a partir da B em Atenas, configurável por casa, que entra com a
 elegibilidade para equipe (#606, #608).
 
-### 8. Decidido em 24/12 e pendente
+### 8. Decidido em 24/12
 
-Decidido: ingresso direto na B avaliado pelo líder; metas de seguidores só informam; sem tempo mínimo na C; a Elite
-continua acima da A, sem trilha no app.
+Ingresso direto na B avaliado pelo líder; metas de seguidores só informam; sem tempo mínimo na C; a Elite continua acima
+da A, sem trilha no app; a conferência por um líder acima para subir é opcional; o líder de casa tem série.
 
-| Pendência | O que trava |
-|---|---|
-| Links guardados (§5): por quanto tempo, quem vê e o texto do termo | guardar os links depois de conferidos |
-| Quem confere a trilha e muda a série do próprio líder de casa, já que ninguém muda a própria | o líder na trilha |
-| Para subir, a conferência de um líder acima é opcional ou obrigatória | nada: hoje não há |
+O texto do termo v2 aguarda a leitura do gestor antes de publicar.
 
 ## Alternativas consideradas
 

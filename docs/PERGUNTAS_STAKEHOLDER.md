@@ -11,11 +11,6 @@ A **sugestão padrão**, quando há, vale até a resposta.
 |---|---|---|
 | 100 | **Formação de equipes** (aguarda a Nacional): a proposta será autorizada? Qual coordenação faz a primeira, e como o líder de casa aloca no app quem sobrar? | #608 |
 | 70 | **Draft** (aguarda a Nacional): ordem, prazo, tamanho, restrição por série e se o coordenador pode recusar um porta-voz Elite. A ordem de escolha cria um ranking interno? Quem o vê? | #609 |
-| 101 | **Séries** (ADR 0029 §8): por quanto tempo guardar os links das redes e quem os vê; quem confere o próprio líder de casa; se subir pede conferência de um líder acima. | #605 |
-| 106 | O resultado do questionário pode ser usado para **montar equipes**? A regra de 16/12 proíbe. *Até a resposta, vale a proibição.* | ADR 0014, #395 |
-| 107 | Tarefa de equipe passa a dar pontos: **quantos, e para quem**? | ADR 0006, #32 |
-| 108 | **Sub-líder** de casa com poderes menores (tarefas não exclusivas do líder, na região)? O instrutor do teatro entra assim? | #741, #764 |
-| 109 | Entregas semanais: **quem exporta** os links antes de apagar, só a própria pessoa ou também o líder? | #763 |
 | 110 | **Textos do questionário**: quem reescreve o termo e os itens confusos, e o exemplo regional pode virar genérico? | #799, #804, #805 |
 | 102 | **Onboarding** (aguarda a Nacional): quais as tarefas de cada casa, e quem marca o cumprimento? | #606 |
 | 64 | **Nota oculta do próprio avaliado:** o jurídico aceita? (LGPD art. 18, II) | #72 |
@@ -55,3 +50,9 @@ A **sugestão padrão**, quando há, vale até a resposta.
 | — | Habilidades e portfólio | A pessoa escolhe quem vê; o padrão é só a coordenação | #305 |
 | — | Entregas semanais | Links apagados 30 dias após o ciclo; atraso até o fim do ciclo, e quem avalia decide; o líder define o que cada série entrega ao criar a tarefa e pode dispensar uma semana | #763 |
 | — | Prazos de modelo em missão curta | Botão que ajusta os prazos à missão | #789 |
+| 106 | Questionário e equipes | A casa escolhida monta equipes; respostas e notas não | ADR 0014, #395 |
+| 101 | Séries | Links guardados enquanto a pessoa for da casa; o líder é conferido por líder acima ou pela Nacional; conferência extra para subir é opcional | ADR 0029 |
+| 107 | Pontos de tarefa de equipe | Para quem estava na tarefa; quem cria escolhe o valor, padrão 0 | ADR 0006 |
+| 108 | Sub-líder de casa | Criar antes de março | #741 |
+| 109 | Exportar entregas antes de apagar | A própria pessoa e o líder da casa | #763 |
+| — | Falta de entrega e de presença | O app não trava a passagem por entrega; falta justificada é reposta no mesmo ciclo | #763, #764 |
