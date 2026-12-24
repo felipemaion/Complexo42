@@ -41,12 +41,12 @@ beforeEach(() => {
 
 describe("saveSeriesItemAction", () => {
   it("colunas marcadas vão como lista e entregam", async () => {
-    await expect(saveSeriesItemAction(null, form({ item: "columns", coluna: ["nature", "health", "technology"] }))).rejects.toThrow("redirect:/casa?trilha_ok=sent");
+    await expect(saveSeriesItemAction(null, form({ item: "columns", coluna: ["nature", "health", "technology"] }))).rejects.toThrow("redirect:/casa?trilha_ok=sent&trilha_etapa=columns");
     expect(calls).toEqual([{ fn: "save_series_item", args: { p_item: "columns", p_value: ["nature", "health", "technology"], p_deliver: true } }]);
   });
 
   it('"salvar sem enviar" não entrega', async () => {
-    await expect(saveSeriesItemAction(null, form({ item: "analysis", valor: "Luz boa.", enviar: "nao" }))).rejects.toThrow("redirect:/casa?trilha_ok=saved");
+    await expect(saveSeriesItemAction(null, form({ item: "analysis", valor: "Luz boa.", enviar: "nao" }))).rejects.toThrow("redirect:/casa?trilha_ok=saved&trilha_etapa=analysis");
     expect(calls[0]?.args).toEqual({ p_item: "analysis", p_value: "enc:Luz boa.", p_deliver: false });
   });
 

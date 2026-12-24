@@ -185,6 +185,9 @@ test("a pessoa cumpre a trilha da D, o líder confere e a passa para a C", async
   item = await openItem(person, "old_profile");
   await item.getByRole("button", { name: "Salvar sem enviar" }).click();
   await expect(item.getByRole("alert")).toContainText("Confira o que foi preenchido");
+  await expect(item.getByRole("status")).toHaveCount(0);
+  await expect(person.getByTestId("trail-item-networks").getByRole("status")).toHaveText("Enviado.");
+  await shot(person, "12-pessoa-erro-depois-de-enviar");
   item = await openItem(person, "analysis");
   await expect(item.getByRole("link", { name: "Assistir ao vídeo" })).toBeVisible();
   await item.getByRole("textbox").fill("A luz é frontal e a fala é curta. Eu cortaria a abertura e legendaria o vídeo.");
@@ -213,7 +216,9 @@ test("a pessoa cumpre a trilha da D, o líder confere e a passa para a C", async
 
   await person.goto("/casa");
   await expect(person.getByTestId("trail-item-columns")).toContainText("Devolvido: incompleto. Corrija e envie de novo.");
+  await expect(person.getByTestId("trail-item-columns").locator("summary")).toHaveText(/^Corrigir/);
   await shot(person, "06-pessoa-devolvido");
+  await expectAccessible(person, "etapa devolvida");
   item = await openItem(person, "columns");
   await expect(item.getByLabel("Tecnologia")).toBeChecked();
   await item.getByRole("button", { name: "Enviar para o líder" }).click();
