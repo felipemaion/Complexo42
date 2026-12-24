@@ -60,15 +60,44 @@ O staging é a **demo**: o banco nunca é recriado, e o `db:seed-volume` **não*
 é dividido com outros projetos.
 
 - **Antes:** backup do banco conferido (#84); aviso de janela; vigia de CPU e memória ligado; horário sem demonstração.
-- **Volume:** nenhum. Só as contas `carga-*` (115 no `esperado`; 900 a mais no `pico`), com o volume atual do banco.
-- **Contas:** `preparar` e `limpar` usam `/auth/v1/admin`, que de fora responde 404 (`deploy/kong.yml`): **como criar
-  as contas no staging ainda está em aberto** e se decide antes da janela.
-- **O quê:** `esperado` por 10 min (6 páginas/s). Se passar e o dono concordar, `pico` em outra janela. `alem` e `soak`
-  não rodam no staging: o primeiro derruba a demo por construção; o segundo ocupa o servidor por 2 h.
-- **Parar:** abortar com 5% de erro, p95 > 5 s ou qualquer outro container do servidor afetado.
+- **Volume:** nenhum. Só 101 contas `carga-*` (15 gestores, 85 membros e 1 nova, usada pela fumaça), com o volume
+  atual do banco.
+- **O quê:** a fumaça e depois `esperado` por 10 min (6 páginas/s). `pico` só com novo ok, em outra janela. `alem` e
+  `soak` não rodam no staging: o primeiro derruba a demo por construção; o segundo ocupa o servidor por 2 h.
+- **Parar:** o k6 aborta sozinho com 5% de erro (de pedido ou de página) ou p95 > 5 s, medidos a partir de 30 s. Parar
+  à mão (Ctrl-C) se qualquer outro container do servidor for afetado.
 - **Limpeza:** `carga:usuarios limpar` e conferir que não sobrou `carga-*@exemplo.invalid`. A trilha de auditoria é só
   de inserção, então os eventos da carga **ficam**: uma `skills_searched` por busca, uma `consent_accepted` por
   cadastro, uma `house_accepted` por conta, e as entradas do Auth (`auth.audit_log_entries`).
+
+### Criar e apagar as contas (no servidor)
+
+`preparar` e `limpar` usam `/auth/v1/admin`, que de fora responde 404 (`deploy/kong.yml`). Por isso rodam no servidor,
+num container Node temporário na rede interna do staging, falando com `http://kong:8000`. As chaves vão do arquivo de
+segredos direto para o container: não são copiadas nem saem do servidor. A trava só aceita esse endereço com
+`AMBIENTE_DE_TESTES=1`, que a produção não tem. A imagem do app não serve: ela não leva `scripts/` nem `tests/`.
+
+Como root, em `bash`, com `SEGREDOS` (o `secrets/env` do **staging**) e `PROJETO` (o `COMPOSE_PROJECT_NAME` dele):
+
+```bash
+git clone --depth 1 https://github.com/felipemaion/Complexo42.git carga && cd carga
+docker run --rm -v "$PWD":/w -w /w node:22 npm ci --ignore-scripts
+carga() {
+  docker run --rm --network "${PROJETO}_interna" -v "$PWD":/w -w /w \
+    --env-file <(grep -E '^(ANON_KEY|SERVICE_ROLE_KEY|FIELD_ENCRYPTION_[A-Z_]+|BLIND_INDEX_KEY|AMBIENTE_DE_TESTES)=' "$SEGREDOS") \
+    -e CARGA_API_URL=http://kong:8000 -e CONFIRMO_STAGING=sim node:22 sh -c \
+    'CARGA_ANON_KEY="$ANON_KEY" CARGA_SERVICE_ROLE_KEY="$SERVICE_ROLE_KEY" exec node --conditions=react-server \
+     --experimental-strip-types --import ./scripts/ts-resolve.mjs scripts/carga-usuarios.mjs "$@"' sh "$@"
+}
+carga preparar --gestores 15 --membros 85 --novos 1
+# copie tests/load/sessoes.json (scp) para o mesmo caminho na máquina do k6; ao terminar o teste:
+carga limpar
+cd .. && rm -rf carga
+```
+
+O k6 roda de fora, pela URL pública:
+`k6 run -e CENARIO=fumaca -e ALVO=https://<host> -e STAGING_HOST=<host> -e CONFIRMO_STAGING=sim tests/load/k6/carga.ts`
+e depois o mesmo com `CENARIO=esperado`. O `sessoes.json` tem sessões de gestor: apague-o nas duas máquinas ao terminar.
 
 ## Plano de capacidade
 

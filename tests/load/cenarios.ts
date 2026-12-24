@@ -4,10 +4,19 @@ export type Nome = "fumaca" | "esperado" | "pico" | "alem" | "soak";
 type Fluxo = { executor: string; exec: string; [chave: string]: unknown };
 export type Cenario = { scenarios: Record<string, Fluxo>; thresholds: Record<string, unknown[]> };
 
+// Parada de segurança, além do SLO: a carga não continua batendo num servidor que já caiu. O `checks` entra porque a
+// página que desvia para /entrar responde 200 e não conta em `http_req_failed`.
+const aborta = (threshold: string) => ({ threshold, abortOnFail: true, delayAbortEval: "30s" });
+const PARADA = {
+  http_req_duration: aborta("p(95)<5000"),
+  http_req_failed: aborta("rate<0.05"),
+  checks: aborta("rate>0.95"),
+};
+
 const slo = (p95: number, erros: number) => ({
-  http_req_duration: [`p(95)<${p95}`],
-  http_req_failed: [`rate<${erros}`],
-  checks: [`rate>${1 - erros}`],
+  http_req_duration: [`p(95)<${p95}`, PARADA.http_req_duration],
+  http_req_failed: [`rate<${erros}`, PARADA.http_req_failed],
+  checks: [`rate>${1 - erros}`, PARADA.checks],
 });
 
 const chegada = (exec: string, rate: number, duration: string, preAllocatedVUs: number): Fluxo => ({
@@ -66,10 +75,11 @@ export const CENARIOS: Record<Nome, Cenario> = {
         stages: [10, 20, 40, 60, 80, 120].map((target) => ({ target, duration: "2m" })),
       },
     },
-    // Sem meta: para no primeiro limite, para não continuar batendo num servidor que já caiu.
+    // Sem meta: só a parada.
     thresholds: {
-      http_req_failed: [{ threshold: "rate<0.05", abortOnFail: true, delayAbortEval: "30s" }],
-      http_req_duration: [{ threshold: "p(95)<5000", abortOnFail: true, delayAbortEval: "30s" }],
+      http_req_failed: [PARADA.http_req_failed],
+      http_req_duration: [PARADA.http_req_duration],
+      checks: [PARADA.checks],
     },
   },
   soak: {
