@@ -27,7 +27,7 @@ O termo mudou, e para continuar você precisa aceitar de novo. Veja o resumo e, 
 - Outros membros só veem suas habilidades e seu portfólio se você deixar.
 - Algumas casas agora têm séries. Nelas, guardamos a sua série e o que você enviar na trilha, como os links das suas redes e a sua análise.
 - Sua série e sua trilha são vistas só por você, pelo líder da sua casa e pela coordenação nacional. Quando um deles abre os links ou a análise, isso fica registrado.
-- Os links que o líder confirmar ficam guardados enquanto você estiver na casa. A análise é apagada quando ele confirma. O que ninguém conferir sai 30 dias depois do prazo final ou do envio, o que vier por último.
+- Os links que o líder confirmar ficam guardados enquanto você estiver na casa ou até a trilha recomeçar. A análise é apagada quando ele confirma. O que ninguém conferir sai 30 dias depois do prazo final ou do envio, o que vier por último.
 
 ---
 
@@ -93,7 +93,7 @@ Enquanto sua conta existir. Quando você excluir a conta, apagamos seus dados na
 mensagens que você enviou (abaixo). As cópias de segurança são apagadas automaticamente em até
 [35] dias. Só fica uma contagem anônima das atividades, sem nada que identifique você.
 
-- Na trilha, os links das suas redes que o líder confirmar ficam guardados enquanto você estiver na casa, para ele acompanhar.
+- Na trilha, os links das suas redes que o líder confirmar ficam guardados enquanto você estiver na casa ou até a trilha recomeçar, para ele acompanhar.
 - A análise e o motivo de manter o perfil antigo são apagados quando o líder confirma a entrega, quando você muda de série ou quando sai da casa. O que ninguém conferir, inclusive os links, sai 30 dias depois do prazo final ou do envio, o que vier por último.
 - As mensagens são apagadas 180 dias depois do envio.
 - Ao apagar para os dois, o texto sai na hora das duas caixas e é apagado de vez em 7 dias, se não houver denúncia.
