@@ -79,7 +79,7 @@ com maiúscula e termina em pontuação (normalização só de exibição: o JSO
   token** cifrado e com validade da comparação; o navegador não manda respostas e a comparação segue com o limite por pessoa. Com
   respostas guardadas, o "o que se espera" é **por pergunta**; sem elas (quem respondeu antes de #256) a tela mostra só o gráfico e a média, **sem
   expectativas**: as frases gerais por eixo foram canceladas em 2026-11-28 e nada é gravado em `axes.<eixo>.expectation` (o campo
-  segue opcional no esquema, sem uso). Sem resultado nenhum, a tela mostra as casas e o aviso, sem gráfico nem expectativas. Confirmar outra casa leva à apresentação.
+  segue opcional no esquema, sem uso). Sem resultado nenhum, a tela mostra as casas e o aviso, sem gráfico nem expectativas. "Escolher <casa>" já grava a troca, sem outra tela (#803).
 - O esquema Zod rejeita item em dois eixos, item sem eixo, eixo com número par de itens, casas
   repetidas e letras iguais nos dois polos de um eixo do totem.
 
@@ -291,7 +291,8 @@ perfil dela com o **perfil médio dos membros da casa** e **o que se espera nest
   carrega; `compareHouseAction` aceita só `{ casa, token }` (campo a mais é recusado) e abre o token no servidor. Ninguém varre a
   chave com respostas fabricadas, e o limite é de 30 comparações por pessoa a cada 10 minutos. O log só traz a contagem de linhas
   que não decifraram.
-- Confirmar a casa continua como hoje (escolha direta, `self`; a troca depois só na janela de transferência, ADR 0016).
+- "Escolher <casa>", no fim da comparação, já grava, sem outra tela (#803): outra casa entra como `self`; a sugerida, como
+  `questionnaire`. Junto do botão, um aviso diz que a troca depois só é possível na janela de transferência (ADR 0016).
 
 ## Consequências
 
