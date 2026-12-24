@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { courseCanMark, courseLinkOk, coursesToDo, courseLinkState, courseWhen, openCourseInvites, parseCourseForm, splitCourses, type Course } from "./courses";
 
 const hosts = { video: ["youtube.com", "www.youtube.com", "m.youtube.com", "youtu.be"], online: ["meet.google.com"] } as const;
-const options = { audiences: ["house", "unit"] as const, hosts };
+const options = { audiences: ["house", "unit"] as const, hosts, points: [0, 10, 20] };
 const UNIT = "11111111-1111-4111-8111-111111111111";
 const COURSE = "22222222-2222-4222-8222-222222222222";
 
@@ -15,7 +15,7 @@ function form(fields: Record<string, string>): FormData {
 const course = (over: Partial<Course> = {}): Course => ({
   id: COURSE, unitId: UNIT, unitName: "reg", house: "casa-a", title: "Gestão de crise", description: null, dueOn: "2027-01-20",
   status: "open", format: "video", audience: "house", url: "https://youtu.be/abc", place: null, startsAt: null, endsAt: null,
-  required: true, response: null, canEdit: false, ...over,
+  required: true, response: null, canEdit: false, points: 10, badgeName: null, pointsEditable: false, ...over,
 });
 
 describe("courseLinkOk: a mesma regra do banco", () => {
@@ -68,6 +68,17 @@ describe("parseCourseForm", () => {
     expect(call?.args).not.toHaveProperty("p_unit");
   });
 
+  it("pontos (#32) e medalha (#71): só o que veio no formulário; a medalha se escolhe ao criar", () => {
+    const video = { ...base, tipo: "video", link: "https://youtu.be/abc" };
+    expect(parseCourseForm(form({ ...video, pontos: "20", medalha: COURSE }), options)?.args).toMatchObject({ p_points: 20, p_badge: COURSE });
+    const without = parseCourseForm(form({ ...video, medalha: "" }), options)?.args;
+    expect(without).not.toHaveProperty("p_points");
+    expect(without).not.toHaveProperty("p_badge");
+    const edit = parseCourseForm(form({ ...video, acao: "course_update", curso: COURSE, pontos: "0", medalha: COURSE }), options)?.args;
+    expect(edit).toMatchObject({ p_points: 0 });
+    expect(edit).not.toHaveProperty("p_badge");
+  });
+
   it("recusa o que o banco recusaria", () => {
     const bad = [
       { ...base, tipo: "video", link: "https://golpe.example/v" },
@@ -77,6 +88,8 @@ describe("parseCourseForm", () => {
       { ...base, tipo: "in_person", local: "ab", dia: "2027-01-10", inicio: "09:00", fim: "10:00" },
       { ...base, tipo: "video", link: "https://youtu.be/abc", abertura: "state" },
       { ...base, tipo: "webinar", link: "https://youtu.be/abc" },
+      { ...base, tipo: "video", link: "https://youtu.be/abc", pontos: "7" },
+      { ...base, tipo: "video", link: "https://youtu.be/abc", medalha: "x" },
       { ...base, tipo: "video", link: "https://youtu.be/abc", alvo: `${UNIT}|` },
       { ...base, tipo: "video", link: "https://youtu.be/abc", titulo: "ab" },
       { ...base, acao: "course_update", curso: "x", tipo: "video", link: "https://youtu.be/abc" },
@@ -101,7 +114,7 @@ describe("openCourseInvites: o que vai para Novidades (#746)", () => {
     const place = "Auditório da sede";
     const times = { startsAt: "2027-01-20T22:00:00+00:00", endsAt: "2027-01-21T00:00:00+00:00" };
     expect(openCourseInvites([open({ format: "in_person", url: null, place, ...times })], now)).toEqual([
-      { id: COURSE, title: "Gestão de crise", house: "casa-b", format: "in_person", dueOn: "2027-01-20", place, ...times },
+      { id: COURSE, title: "Gestão de crise", house: "casa-b", format: "in_person", dueOn: "2027-01-20", place, points: 10, badgeName: null, ...times },
     ]);
     expect(openCourseInvites([open({ format: "online", url: "https://meet.google.com/abc", ...times })], now)[0]).not.toHaveProperty("url");
   });

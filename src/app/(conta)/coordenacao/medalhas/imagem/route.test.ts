@@ -57,7 +57,7 @@ describe("POST /coordenacao/medalhas/imagem", () => {
     expect([response.status, target(response)]).toEqual([303, `/coordenacao/medalhas/${BADGE}?ok=criada`]);
     expect(createBadge).toHaveBeenCalledWith(
       {},
-      { unitId: UNIT, name: "Mutirão", description: "Ajudou" },
+      { unitId: UNIT, name: "Mutirão", description: "Ajudou", threshold: "" },
       { bytes: Uint8Array.of(0xff, 0xd8, 0xff, 1), crop: { zoom: 2, x: 10, y: 20, rotate: 90, shape: "redonda" } },
     );
   });

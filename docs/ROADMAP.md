@@ -30,12 +30,22 @@
 
 ## Incubadora (sem milestone)
 
-- #588 Líder de casa: encerrar o vínculo de um membro com a casa
-- #612 Cadastro fora do período do ciclo vai para a espera
+- #701 Cadastro fora do período do ciclo vai para a espera
+- #719 Tarefas: dependências, cronograma, modelos de missão e subitens
+- #741 Cursos: avaliação, nota, medalha e presença no presencial
+- #742 Links das redes: a pessoa informa, o líder de casa confere
+- #744 Como comprovar que a pessoa fez a Academia (decisão pendente)
+- #762 Série D de Atenas: redes, colunas e análise de vídeo
+- #763 Entregas semanais por série
+- #764 Módulo teatral obrigatório
+- #789 Prazos de modelo de missão em missão curta (decisão pendente)
+
+Séries:
+
+- #605 Séries D, C, B e A (ADR 0029, proposto)
 
 Bloqueadas, aguardando a Nacional:
 
-- #605 Séries D, C, B e A
 - #606 Onboarding por casa e elegibilidade para equipe
 - #608 Formação de equipes: primeira formação e quem sobrar
 - #609 Draft do coordenador da equipe e porta-voz Elite
@@ -58,17 +68,13 @@ Concluída: #6 (`main` protegida, CODEOWNERS e MFA ligado).
 ## M1 · Cadastro do aluno
 
 - #87 Provedores de login no Auth auto-hospedado
-- #130 Baixar e excluir dados também para quem está em espera ou bloqueado
 - #292 Conteúdo pendente da coordenação (Siracusa, "Primeiros passos", medalhas, habilidades, cortes)
-- #394 Origem, licença e base do questionário das casas
 - #395 Questionário das casas: documentos, termo e limites de uso
+- #643 Parecer: o questionário gera dado sensível?
 
 ## M2 · Busca e painel da coordenação
 
-- #74 Seeds em volume
-- #234 Dividir o PR #167 em PRs pequenos
 - #305 Perfil público visível a todos os membros logados
-- #307 Área de novidades na tela inicial
 
 ## M6 · Piloto e lançamento
 
@@ -83,7 +89,6 @@ Concluída: #6 (`main` protegida, CODEOWNERS e MFA ligado).
 ## M3 · Equipes
 
 - #56 Identidade da equipe: nome, lema, cores e emblema
-- #70 Portfólio por links
 - #120 Chat da equipe dentro da plataforma
 - #136 Registrar equipes anteriores à plataforma (depois do piloto)
 - #137 Papel de veterano/mentor (depois do piloto)
@@ -99,7 +104,6 @@ Concluída: #6 (`main` protegida, CODEOWNERS e MFA ligado).
 
 ## M5 · Badges, placar e acompanhamento
 
-- #36 Badges automáticos
 - #49 Painel de acompanhamento por escopo
 - #58 Placar de equipes por escopo e período
 - #71 Novos tipos de medalha
@@ -120,6 +124,4 @@ Bloqueadas por missões e pontos (M4) e pelo parecer jurídico sobre o vínculo.
 ## Infra e melhorias (sem milestone)
 
 - #378 Perfil do Google em texto puro no Auth
-- #435, #457 Falhas intermitentes do CI
-- #591 Contador de pedidos de contato
-- #595 Tabelas largas no celular
+

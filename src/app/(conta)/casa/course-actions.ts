@@ -37,7 +37,7 @@ export async function courseAction(formData: FormData): Promise<void> {
       if (!delivered.ok) error = delivered.error;
     }
   } else {
-    const call = parseCourseForm(formData, { audiences: instance.courses.audiences, hosts: instance.courses.linkHosts });
+    const call = parseCourseForm(formData, { audiences: instance.courses.audiences, hosts: instance.courses.linkHosts, points: instance.points.options });
     if (!call) redirect(back("curso_erro=invalid"));
     const result = await runActivityCall(client, call);
     if (!result.ok) error = result.error;

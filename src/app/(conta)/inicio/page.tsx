@@ -114,6 +114,10 @@ export default async function SignedInHome({ searchParams }: Props) {
           <Link href="/medalhas" className={action}>
             {instance.publicProfile.prefs.homeLink}
           </Link>
+          {/* Os próprios pontos (#32), com o extrato. */}
+          <Link href="/pontos" className={action}>
+            {instance.points.homeLink}
+          </Link>
           {/* Participação anterior no programa (#397): opcional, a coordenação nacional confirma. */}
           <Link href="/participacao" className={action}>
             {instance.academy.homeLink}

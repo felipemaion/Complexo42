@@ -4,6 +4,7 @@ import { courseWhen } from "@/modules/activities";
 import type { NewsEntry } from "@/modules/houses";
 import { TASKS_PATH } from "@/server/auth/routes";
 import { buttonClass, cardClass, noticeClass, SubmitButton, textLinkClass } from "@/modules/ui";
+import { Worth } from "../pontos/parts";
 import { markNewsReadAction } from "./actions";
 
 const text = instance.news;
@@ -122,6 +123,7 @@ function Entry({ entry }: Readonly<{ entry: NewsEntry }>) {
                       : courses.newsVideo.replace("{date}", course.dueOn.split("-").toReversed().join("/"))}
                   </p>
                   {course.place && <p className="text-base break-words">{courses.place.replace("{place}", () => course.place ?? "")}</p>}
+                  <Worth points={course.points} badge={course.badgeName} />
                 </li>
               );
             })}

@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { instance } from "@config/instance";
 import { sessionHouseClient } from "@/modules/houses";
-import { readRelocationOptions, readRelocationPreview, RELOCATION_FIELDS, relocationPath, relocationRoles, type RelocateError, type RelocationGroup, type RelocationRole } from "@/modules/regions";
+import { parseRequestId, readRelocationsToDecide, RELOCATION_REQUESTS_PATH, RELOCATION_REQUEST_FIELDS, relocationRequestsHref, readRelocationOptions, readRelocationPreview, RELOCATION_FIELDS, relocationPath, relocationRoles, type RelocateError, type RelocationGroup, type RelocationRole } from "@/modules/regions";
 import { requireUserClient } from "@/server/auth/session";
 import { decryptField } from "@/server/crypto";
 import { buttonClass, cardClass, fieldClass, noticeClass, PageShell, SubmitButton, textLinkClass } from "@/modules/ui";
@@ -12,6 +12,7 @@ import { relocateAction } from "./actions";
 export const metadata: Metadata = { title: instance.relocation.title, robots: { index: false, follow: false } };
 
 const text = instance.relocation;
+const requestText = instance.relocationRequest;
 const errors: readonly RelocateError[] = ["forbidden", "invalid", "role", "failed"];
 const roleOf = (value: unknown): RelocationRole | null =>
   typeof value === "string" ? (relocationRoles.find((role) => role === value) ?? null) : null;
@@ -42,7 +43,13 @@ export default async function RelocatePage({
   const errorRole = roleOf(query.papel);
   const name = options?.name ?? text.unnamed;
   const targets = options?.groups.flatMap((group) => group.targets) ?? [];
-  const chosen = targets.find((target) => target.id === query[RELOCATION_FIELDS.to]) ?? null;
+  // Aprovando um pedido (#753): o destino é o do pedido, lido da fila de quem decide; se ele saiu da fila, volta à lista.
+  const requestId = parseRequestId(query[RELOCATION_REQUEST_FIELDS.request]);
+  const queue = requestId ? await readRelocationsToDecide(client, decryptField) : null;
+  const request = queue?.find((item) => item.id === requestId && item.personId === id) ?? null;
+  if (requestId && !request) redirect(relocationRequestsHref({ error: queue ? "closed" : "failed" }));
+  const chosenId = request ? request.toId : query[RELOCATION_FIELDS.to];
+  const chosen = targets.find((target) => target.id === chosenId) ?? null;
   const blockingRole = options?.blockingRole ?? null;
   // A prévia só na confirmação: a equipe que a pessoa deixa (ou mantém) e as tarefas que ficam sem responsável.
   const preview = chosen && !blockingRole && !done ? await readRelocationPreview(client, id, chosen.id) : null;
@@ -92,15 +99,17 @@ export default async function RelocatePage({
                   {tasksLine && <li>{tasksLine}</li>}
                 </ul>
               )}
+              {request && <p className="text-lg break-words">{fill(requestText.reasonLine, { reason: request.note ?? requestText.reasons[request.reason] })}</p>}
               <p className="text-base text-ink-muted">{text.confirmHint}</p>
+              {request && <input type="hidden" name={RELOCATION_REQUEST_FIELDS.request} value={request.id} />}
               <input type="hidden" name={RELOCATION_FIELDS.person} value={id} />
               <input type="hidden" name={RELOCATION_FIELDS.to} value={chosen.id} />
               <div className="flex flex-wrap items-center gap-4">
-                <SubmitButton className={buttonClass("primary", "lg")} pendingLabel={text.confirmButton}>
-                  {text.confirmButton}
+                <SubmitButton className={buttonClass("primary", "lg")} pendingLabel={request ? requestText.approveButton : text.confirmButton}>
+                  {request ? requestText.approveButton : text.confirmButton}
                 </SubmitButton>
-                <Link href={relocationPath(id)} className={textLinkClass()}>
-                  {text.otherTarget}
+                <Link href={request ? RELOCATION_REQUESTS_PATH : relocationPath(id)} className={textLinkClass()}>
+                  {request ? requestText.backToList : text.otherTarget}
                 </Link>
               </div>
             </form>

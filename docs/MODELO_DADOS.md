@@ -343,7 +343,7 @@ nulo = "qualquer outra"), `status` (`pending`, `approved`, `moved`, `refused`, `
 ## Para fazer agora (#678)
 
 `public.coordination_pending()` devolve, por fila, só **quantos** itens esperam por quem chama (espera de liberação,
-denúncias, entregas para aprovar, turmas, trocas de equipe, habilidades sugeridas), com o mesmo recorte de cada fila.
+denúncias, entregas para aprovar, turmas, trocas de equipe, pedidos de remanejamento, habilidades sugeridas), com o mesmo recorte de cada fila.
 Nenhum dado pessoal sai dela, e nada novo é guardado.
 
 ### `problem_reports`: "Reportar problema" (#604)
@@ -651,6 +651,27 @@ política e sem acesso direto: só `public.relocate_person` grava e só as funç
   equipe atual, se a pessoa sai dela (`app.team_accepts_as`, a regra de `team_accepts` com a exceção que seria
   gravada) e quantas tarefas abertas (`todo`, `doing`) ficam sem responsável.
   As duas só leem; `relocate_person` confere tudo de novo.
+
+### `relocation_requests`: pedido de remanejamento (ADR 0028 §7, #753; `20261223250000`)
+`id`, `profile_id` (a pessoa), `from_unit_id`, `to_unit_id`, `reason` (`house_balance`, `team_size`, `proximity`,
+`person_asked`, `other`), `reason_note` (só em `other`: 3 a 120 letras, numa linha; a tela avisa para não incluir dado pessoal),
+`requested_by`, `status` (`pending`, `approved`, `refused`, `cancelled`, `expired`, `closed`), `decided_by`,
+`created_at`, `closed_at`. RLS sem política e sem acesso direto: só as funções leem e gravam.
+
+- **Pedir** (`request_relocation(pessoa, destino, motivo, texto)`): o `manager` da regional onde a pessoa atua, sem alcance sobre o
+  estado; senão `42501`. Destino que não é outra regional ativa, motivo fora da lista ou papel na origem, `22023`. Um
+  pendente por pessoa (`PT409` `relocation_request_exists`). A tela lê `relocation_request_options(pessoa)`, e a busca,
+  `relocation_requestable_people(ids)`.
+- **Decidir** (`decide_relocation_request(id, aprova)`): o `manager` com escopo na origem e no destino, dentro do estado; entre
+  estados, a Nacional; nunca sobre si mesmo (`42501`). Aprovar chama `relocate_person`. Encerrado, `PT409`
+  `relocation_request_closed`. A fila é `relocation_requests_to_decide()`.
+- **Quem pediu:** `my_relocation_requests()` (os pendentes e os encerrados há até 14 dias; o nome, só se ainda vê a pessoa) e
+  `cancel_relocation_request(id)`.
+- **Encerra sozinho:** em 14 dias (`expired`) ou quando deixou de valer (`closed`), por `app.settle_relocation_requests()`,
+  que as funções chamam antes de agir.
+- **A pessoa não vê o pendente.** Exportação (`relocation_requests`, formato 25): só os encerrados, com o texto de `other`, sem quem pediu nem quem
+  decidiu; os eventos `relocation_request*` ficam fora de `audit_events`.
+- **Excluir a conta** apaga os pedidos sobre a pessoa (`cascade`); os que ela fez ou decidiu ficam sem autor.
 
 ### `houses` e `house_members` (ADR 0008 §2, ADR 0011)
 `houses`: `key` (PK; o `id` da casa em `config/instance.ts`: minúsculas, números e hífens, até
@@ -1025,9 +1046,10 @@ Um lançamento por resposta (índice único). Nenhum texto livre.
   nunca nos próprios pontos; no máximo o que resta do lançamento; `points_adjusted` no `audit_log`).
 - **Leitura:** nada direto pela API. `person_points` (extrato em páginas) e `person_points_by_house` (soma por casa) servem a
   própria pessoa e o monitor ou gestor **nomeado** acima dela. O líder de casa vê só o creditado à casa dele, no território dele
-  (`app.leads_points`); o gestor também vê os lançamentos que pode corrigir.
+  (`app.leads_points`); o gestor também vê os lançamentos que pode corrigir. `points_access` diz à tela o que quem olha alcança
+  (`own`, `full`, `partial` ou nada).
 - **Valor:** `activities.points`, escolhido em `create_activity` ou `create_course` e fixo depois da primeira resposta
-  (`set_activity_points`). A lista e os padrões, provisórios, moram em `app.activity_point_options()` e
+  (`set_activity_points`, também pela edição do curso). A lista e os padrões, provisórios, moram em `app.activity_point_options()` e
   `app.default_activity_points()`.
 - **LGPD:** entra em "Baixar meus dados" (`points`), sem quem aprovou nem quem corrigiu.
 
@@ -1072,8 +1094,9 @@ Atividade é a tarefa da Nacional, do estado, da região ou da casa; não é a t
 `app.link_return_reasons()`; só em `doing`, limpo na nova entrega; `20261218300000`), `delivered_at`, `approved_by`,
 `approved_at`, `updated_at`. Sem linha = a fazer.
 `activity_events`: `id`, `activity_id`, `unit_id`, `event`, `actor_id` e `subject_id` (uuid soltos), `old_due_on`,
-`new_due_on`, `reason` null (só em `response_returned`, a mesma lista fechada; `20261218300000`), `created_at`. **Só
-INSERT**, sem texto livre. Eventos de curso: `course_updated` (`20261218100000`).
+`new_due_on`, `reason` null (só em `response_returned`, a mesma lista fechada; `20261218300000`), `old_points` e `new_points`
+null (só em `activity_points_changed`, a troca do valor; `20261223200000`), `created_at`. **Só INSERT**, sem texto livre.
+Eventos de curso: `course_updated` (`20261218100000`).
 `activity_courses` (cursos da casa, ADR 0026, `20261218100000`): 1:1 com a atividade de casa coletiva, `activity_id` (PK,
 apagada com a atividade), `format` (`video`, `online`, `in_person`), `audience` (`house`, `unit`, `state`, `national`;
 hoje só `house` e `unit` se escolhem), `url` null (só `https://`, até 300, host da lista do tipo), `place` null (3 a 120,
@@ -1206,10 +1229,13 @@ por município do perfil; na capital, também por distrito.
 `access_granted`, `access_blocked`, `data_exported`, `house_accepted`, `questionnaire_consented`, `consent_accepted`,
 `member_blocked`, `member_unblocked`, `house_analysis_requested`, `house_analysis_resolved`,
 `house_changed`, `house_ended`, `house_window_opened`, `house_window_closed`, `contact_requested`, `contact_granted`,
-`contact_refused`, `contact_revoked`, `activity_links_viewed`, `member_relocated`),
+`contact_refused`, `contact_revoked`, `activity_links_viewed`, `member_relocated`, `relocation_requested`,
+`relocation_request_approved`, `relocation_request_refused`, `relocation_request_cancelled`, `relocation_request_expired`,
+`relocation_request_closed`),
 `target_id`, `item_count`, `reason`, `term_version`, `house_key`, `activity_id`, `created_at`.
 `member_relocated` (#743, ADR 0028): `actor_id` é quem remanejou (ou arquivou a região), `target_id` a pessoa,
-`from_unit_id`/`to_unit_id` a origem e o destino.
+`from_unit_id`/`to_unit_id` a origem e o destino. Os `relocation_request*` (#753) têm a mesma forma, com quem agiu em
+`actor_id` (nulo quando expirou ou fechou sozinho) e, em `relocation_requested`, o motivo em `reason`.
 `activity_links_viewed` (#742, ADR 0027): `actor_id` é quem leu os links das redes, `target_id` a pessoa e
 `activity_id` a atividade (só neste evento); sem o link nem motivo. Uma vez a cada 10 minutos por pessoa e atividade.
 Os dois eventos somam no mesmo limite de 60 pessoas distintas por hora, em `view_contact` e em
@@ -1261,7 +1287,7 @@ lê só as linhas de `auth.uid()` (perfil, contato, vínculos de território e d
 encerrados, aceites do termo do questionário, o resultado do questionário (casa, **totem** e **notas por eixo**, cifrados e decifrados pelo servidor; formato 9 do arquivo), as medalhas recebidas e o nome e a data das que concedeu (#34; formato 14), os pedidos de
 análise (com as respostas, se abertos, idem), as concessões de acesso que recebeu, papéis (com a casa do coordenador de casa),
 eventos do `audit_log` cujo alvo é a pessoa (as trocas de casa, `house_changed`, da pessoa ou da coordenação; **sem** `locked_until`, que não existe mais), os `house_accepted` e `questionnaire_consented` que
-ela fez (#132), quem acessou o contato dela, os pedidos de contato que fez ou recebeu (#534) e os remanejamentos (`relocations`: origem, destino e data, sem quem autorizou; ADR 0028)) e devolve os valores ainda cifrados. O servidor
+ela fez (#132), quem acessou o contato dela, os pedidos de contato que fez ou recebeu (#534) e os remanejamentos (`relocations`: origem, destino e data, sem quem autorizou; ADR 0028), e os pedidos de remanejamento já encerrados (`relocation_requests`, formato 25; #753)) e devolve os valores ainda cifrados. O servidor
 decifra (ADR 0003) e acrescenta o e-mail de login, lido da sessão, e, de quem entrou com o Google, nome, nome completo, foto e e-mail do perfil que o Auth guarda (`conta.perfilDoGoogle`, formato 24; #378, ADR 0003).
 
 - **Fica de fora:** `whatsapp_hmac`, os HMACs de e-mail (lista e espera), ids de terceiros
@@ -1323,15 +1349,15 @@ A pessoa exclui a própria conta pelo link da área Conta (ou da tela de espera,
   transação: se a pessoa voltar com o mesmo e-mail, cai na espera, e nada dela fica guardado (nem
   marca de bloqueio, nem HMAC). O banco não tem a chave do HMAC; sem ela ninguém calcula o de outro
   e-mail, e nenhuma função devolve HMAC. `access_allowlist.added_by` é uuid solto.
-- **Contagem anônima de ações:** ainda não existe tabela de ações (missões, entregas, pontos);
-  nada a preservar hoje. A regra abaixo diz como as futuras tratam a exclusão.
+- **Contagem anônima de ações:** os lançamentos de `points_ledger` ficam, sem dono. Missões e
+  entregas do catálogo ainda não têm tabela; a regra abaixo diz como tratam a exclusão.
 - **Backups:** saem do ar com menos de 4 semanas (7 diários + 4 semanais, `docs/OPERACAO.md`),
   dentro dos 35 dias que o termo promete.
 
 #### Regra para tabelas novas (`on delete`)
 Toda tabela que cita uma pessoa precisa sobreviver à exclusão da conta sem guardar nada dela:
 
-| Caso | `on delete` | Exemplos (futuros) |
+| Caso | `on delete` | Exemplos (alguns futuros) |
 |---|---|---|
 | A linha é **dado da pessoa** | `cascade` | `profile_skills`, `profile_badges`, `portfolio_items`, `mission_run_members` |
 | A pessoa é **autora/ator** numa linha de outra pessoa ou de uma unidade | `set null` | `granted_by`, `ended_by`, `reviewed_by`, `awarded_by`, `created_by`, `member_evaluations.evaluator_id` |

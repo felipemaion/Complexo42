@@ -133,7 +133,7 @@ test.describe("navegação com o Supabase local", () => {
     await trail.getByRole("link", { name: ACCOUNT_TITLE }).click();
     await expect(page).toHaveURL(`${baseURL}/conta`);
     // Medalhas e participação ficam no Início (revisão do #557): a aba marca a área, sem trilha de primeiro nível.
-    for (const path of ["/medalhas", "/participacao"]) {
+    for (const path of ["/medalhas", "/pontos", "/participacao"]) {
       await page.goto(path);
       await expect(tabNames(page).filter({ hasText: home })).toHaveAttribute("aria-current", "true");
       await expect(page.getByTestId("trail")).toHaveCount(0);

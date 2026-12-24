@@ -18,6 +18,9 @@ export type Activity = {
   required: boolean;
   /** As redes cujos links a atividade pede (#742, ADR 0027); vazio sem pedido. */
   linkNetworks: readonly string[];
+  points: number;
+  /** A medalha escolhida na publicação (#704). */
+  badgeName: string | null;
 };
 export type ActivityStep = "start" | "deliver" | "refuse";
 
@@ -54,12 +57,18 @@ export function singleList<T extends { dueOn: string; status: string }>(tasks: r
 }
 
 export type ActivityAction =
-  | "publish" | "start" | "deliver" | "refuse" | "approve" | "return" | "due" | "close" | "cancel"
+  | "publish" | "start" | "deliver" | "refuse" | "approve" | "return" | "due" | "points" | "close" | "cancel"
   | "course_create" | "course_update";
 /** `networks`: as redes pedidas na publicação (#742), gravadas logo depois de criar a atividade. */
-export type ActivityCall = { action: ActivityAction; rpc: string; args: Record<string, string | null>; networks?: string[] };
+export type ActivityCall = { action: ActivityAction; rpc: string; args: Record<string, string | number | null>; networks?: string[] };
 /** As listas fechadas da config para os links das redes: as chaves das redes e os motivos da devolução. */
 export type LinkLists = { networks: readonly string[]; reasons: readonly string[] };
+
+/** Um valor da lista de pontos (#32). Sem o campo: `undefined`, e o banco usa o padrão. Fora da lista: nulo. */
+export function parsePointsField(raw: FormDataEntryValue | null, options: readonly number[]): number | undefined | null {
+  if (raw === null || raw === "") return undefined;
+  return options.find((option) => String(option) === raw) ?? null;
+}
 
 const uuid = z.uuid();
 const date = z.iso.date();
@@ -74,7 +83,7 @@ const BY_ACTIVITY = {
   cancel: "cancel_activity",
 } as const;
 
-export function parseActivityForm(formData: FormData, links: LinkLists = { networks: [], reasons: [] }): ActivityCall | null {
+export function parseActivityForm(formData: FormData, links: LinkLists = { networks: [], reasons: [] }, pointOptions: readonly number[] = []): ActivityCall | null {
   const field = (name: string): string => {
     const value = formData.get(name);
     return typeof value === "string" ? value : "";
@@ -89,6 +98,8 @@ export function parseActivityForm(formData: FormData, links: LinkLists = { netwo
     const person = field("pessoa");
     const badge = field("medalha");
     if (badge !== "" && !uuid.safeParse(badge).success) return null;
+    const points = parsePointsField(formData.get("pontos"), pointOptions);
+    if (points === null) return null;
     if (!to.success || !name.success || !due.success || description.length > activityDescriptionMaxLength) return null;
     if (person !== "" && !uuid.safeParse(person).success) return null;
     const [unit = "", house = ""] = to.data.split("|");
@@ -99,7 +110,7 @@ export function parseActivityForm(formData: FormData, links: LinkLists = { netwo
     return {
       action,
       rpc: "create_activity",
-      args: { p_unit: unit, p_house: house || null, p_assignee: person || null, p_title: name.data, p_description: description, p_due: due.data, ...(badge && { p_badge: badge }) },
+      args: { p_unit: unit, p_house: house || null, p_assignee: person || null, p_title: name.data, p_description: description, p_due: due.data, ...(badge && { p_badge: badge }), ...(points !== undefined && { p_points: points }) },
       ...(networks.length > 0 && { networks }),
     };
   }
@@ -122,6 +133,10 @@ export function parseActivityForm(formData: FormData, links: LinkLists = { netwo
     const reason = field("motivo");
     if (reason !== "" && !links.reasons.includes(reason)) return null;
     return { action, rpc: "return_activity_response", args: { p_activity, p_person: person.data, ...(reason && { p_reason: reason }) } };
+  }
+  if (action === "points") {
+    const points = parsePointsField(formData.get("pontos"), pointOptions);
+    return points === null || points === undefined ? null : { action, rpc: "set_activity_points", args: { p_activity, p_points: points } };
   }
   if (action === "due") {
     const due = date.safeParse(field("prazo"));

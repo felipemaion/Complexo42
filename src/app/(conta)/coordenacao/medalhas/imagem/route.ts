@@ -64,7 +64,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
   if (!isUuid(unitId)) return fail("invalid");
   const result = await createBadge(
     client,
-    { unitId: unitId.toLowerCase(), name: String(form.get("nome") ?? ""), description: String(form.get("descricao") ?? "") },
+    { unitId: unitId.toLowerCase(), name: String(form.get("nome") ?? ""), description: String(form.get("descricao") ?? ""), threshold: String(form.get("limite") ?? "") },
     image,
   );
   if (!result.ok) return fail(result.error);

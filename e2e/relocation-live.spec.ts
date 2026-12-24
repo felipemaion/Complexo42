@@ -108,10 +108,10 @@ async function expectAccessible(page: Page, where: string): Promise<void> {
   }
 }
 
-/** Alvos de toque de 44 px no trecho dado. A caixa de seleção conta pelo rótulo, que a envolve e tem 44 px. */
+/** Alvos de toque de 44 px no trecho dado. A caixa de seleção e o rádio contam pelo rótulo, que os envolve e tem 44 px. */
 async function expectTouchTargets(page: Page, where: string): Promise<void> {
   await page.setViewportSize({ width: 390, height: 900 });
-  const small = await page.locator(where).locator("button, select, input:not([type=hidden]):not([type=checkbox]), summary, label:has(input[type=checkbox])").evaluateAll((elements) =>
+  const small = await page.locator(where).locator("button, select, input:not([type=hidden]):not([type=checkbox]):not([type=radio]), summary, label:has(input[type=checkbox], input[type=radio])").evaluateAll((elements) =>
     elements
       .filter((el) => (el as HTMLElement).offsetParent !== null && el.getBoundingClientRect().height < 44)
       .map((el) => `${el.tagName} ${el.textContent?.slice(0, 40)} (${Math.round(el.getBoundingClientRect().height)})`),
@@ -226,4 +226,80 @@ test("o coordenador do estado remaneja uma pessoa para outra região e ela vê o
   await expect(card).not.toContainText("Coordenação Estadual");
   await expectAccessible(personPage, "aviso na página inicial");
   await shot(personPage, "743-aviso");
+});
+
+test("o coordenador regional pede, o estadual aprova pela confirmação e a pessoa só sabe depois (#753)", async ({ browser }) => {
+  const from = await ownRegion("Pede");
+  const to = await ownRegion("Recebe");
+  const stamp = uniqueDigits(4);
+  const regional = await createPerson("regional", "esparta", `Coordenação Regional ${stamp}`, from.path);
+  const manager = await createPerson("estadual", "esparta", `Coordenação Estadual ${stamp}`, "br.sp");
+  const personName = `Pessoa Pedido ${stamp}`;
+  const person = await createPerson("pedido", "atenas", personName, from.path);
+  // A pessoa atua na região de origem (o município do teste não tem cobertura).
+  const override = await admin("/rest/v1/profile_region_overrides", { method: "POST", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ profile_id: person.id, unit_id: from.id }) });
+  expect(override.status).toBe(201);
+  for (const [profile, unit] of [[regional.id, from.id], [manager.id, await unitId("br.sp")]]) {
+    const role = await admin("/rest/v1/role_assignments", { method: "POST", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ profile_id: profile, role: "manager", unit_id: unit }) });
+    expect(role.status).toBe(201);
+  }
+
+  // O regional acha a pessoa, não tem "Remanejar" e pede.
+  const page = await newPage(browser, regional.email);
+  await page.goto("/coordenacao/pessoas");
+  await page.getByLabel("Nome ou e-mail").fill(personName);
+  await page.getByRole("button", { name: "Buscar pessoas" }).click();
+  const row = page.locator(`[data-testid="person-result"][data-person-id="${person.id}"]`);
+  await expect(row).toHaveCount(1);
+  await expect(row.getByTestId("relocate-link")).toHaveCount(0);
+  await row.getByRole("link", { name: `Pedir remanejamento: ${personName}` }).click();
+  await expect(page.getByTestId("relocation-request-form")).toBeVisible();
+  await page.getByLabel("Para onde").selectOption({ label: to.name });
+  // O campo de texto só aparece em "Outro motivo".
+  const note = page.getByLabel("Qual? (3 a 120 letras)");
+  await page.getByLabel("Equilibrar as casas entre as regionais").check();
+  await expect(note).toBeHidden();
+  await page.getByLabel("Outro motivo").check();
+  await note.fill("Mudança de turno");
+  await expect(page.getByText("Não inclua dados pessoais")).toBeVisible();
+  await expectAccessible(page, "pedido");
+  await expectTouchTargets(page, "main");
+  await shot(page, "753-pedido");
+  await page.getByRole("button", { name: "Enviar pedido" }).click();
+  await expect(page.getByTestId("relocation-request-done")).toContainText("Pedido enviado.");
+  await expect(page.getByTestId("my-relocation-request")).toContainText("Aguardando decisão");
+  await expectAccessible(page, "pedidos feitos");
+  await expectTouchTargets(page, "main");
+  await shot(page, "753-meus-pedidos");
+
+  // A pessoa ainda não sabe.
+  const personPage = await newPage(browser, person.email);
+  await personPage.goto("/inicio");
+  await expect(personPage.getByTestId("news-relocation")).toHaveCount(0);
+  await expect(personPage.locator("main")).not.toContainText(to.name);
+
+  // O estadual vê o pedido, confirma e aprova.
+  const statePage = await newPage(browser, manager.email);
+  await statePage.goto("/coordenacao/remanejamentos");
+  const item = statePage.getByTestId("relocation-to-decide").filter({ hasText: personName });
+  await expect(item).toContainText(`De ${from.name} para ${to.name}`);
+  await expect(item).toContainText(`Pedido por Coordenação Regional ${stamp}`);
+  await expect(item).toContainText("Motivo: Mudança de turno");
+  await expectAccessible(statePage, "fila de decisão");
+  await expectTouchTargets(statePage, "main");
+  await shot(statePage, "753-decidir");
+  await item.getByRole("link", { name: `Ver e aprovar: ${personName}` }).click();
+  await expect(statePage.getByTestId("relocation-confirm")).toContainText(`passa a atuar em ${to.name}.`);
+  await expectAccessible(statePage, "aprovação");
+  await shot(statePage, "753-aprovar");
+  await statePage.getByRole("button", { name: "Aprovar e remanejar" }).click();
+  await expect(statePage.getByTestId("relocation-request-done")).toContainText("Pedido aprovado");
+  await expect(statePage.getByTestId("relocation-to-decide").filter({ hasText: personName })).toHaveCount(0);
+
+  const [link] = (await (await admin(`/rest/v1/unit_members?profile_id=eq.${person.id}&left_at=is.null&select=unit_id`)).json()) as { unit_id: string }[];
+  expect(link?.unit_id).toBe(to.id);
+  await personPage.goto("/inicio");
+  await expect(personPage.getByTestId("news-relocation")).toContainText(`Você agora atua em ${to.name}.`);
+  await page.goto("/coordenacao/remanejamentos");
+  await expect(page.getByTestId("my-relocation-request")).toContainText("Aprovado");
 });

@@ -7,7 +7,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 
-truncate public.badge_images, public.profile_badges, public.badges, public.news_reads, public.news, public.questionnaire_data_grants, public.role_assignments, public.unit_members, public.house_members, public.mission_template_items, public.mission_template_dependencies, public.mission_template_tasks, public.mission_template_spheres, public.mission_templates, public.team_task_items, public.team_task_dependencies, public.team_tasks, public.team_missions, public.unit_coverage, public.contact_requests, public.team_swap_requests, public.profile_region_overrides, public.activity_link_checks, public.activity_response_links, public.activity_courses, public.activity_responses, public.activities, public.units;
+truncate public.badge_images, public.profile_badges, public.badges, public.news_reads, public.news, public.questionnaire_data_grants, public.role_assignments, public.unit_members, public.house_members, public.mission_template_items, public.mission_template_dependencies, public.mission_template_tasks, public.mission_template_spheres, public.mission_templates, public.team_task_items, public.team_task_dependencies, public.team_tasks, public.team_missions, public.unit_coverage, public.contact_requests, public.team_swap_requests, public.profile_region_overrides, public.relocation_requests, public.activity_link_checks, public.activity_response_links, public.activity_courses, public.activity_responses, public.activities, public.units;
 
 -- ---------------------------------------------------------------------------------------
 -- Árvore
@@ -1059,7 +1059,7 @@ insert into matrix (actor, action, target, expected) values
   ('stu_ah', 'house_list', 'stu_bh', false),
   ('outsider', 'house_list', 'stu_ah', false);
 
-select plan((select count(*)::int from matrix) + 274);
+select plan((select count(*)::int from matrix) + 283);
 
 -- Nenhum id usado nos testes é nulo (#113): toda unidade e toda pessoa citada na matriz
 -- existe nas tabelas lidas como dono, e as 10 unidades da árvore foram capturadas.
@@ -2457,6 +2457,38 @@ end $$;
 select is(pg_temp.points_case(m.kind, m.actor, m.person, m.house, m.unit), m.expected,
   concat_ws(' ', 'pontos:', m.actor, case when m.expected then '' else 'NÃO' end, m.kind, m.person, m.house, m.unit))
 from points_matrix as m;
+-- Pedido de remanejamento (#753, ADR 0028 §7): pede só o manager da regional da pessoa; decide o estado (dentro dele) e a
+-- Nacional. A pessoa atua no ABC.
+insert into public.profile_region_overrides (profile_id, unit_id) values (pg_temp.person('stu_ah'), pg_temp.unit('abc'))
+on conflict (profile_id) do update set unit_id = excluded.unit_id;
+create temp table ask_sql as
+select format('select public.request_relocation(%L, %L, %L)', pg_temp.person('stu_ah'), pg_temp.unit('zl'), 'house_balance') as txt;
+grant select on ask_sql to authenticated;
+set local role authenticated;
+select pg_temp.login('team_a_mon');
+select throws_ok((select txt from ask_sql), '42501', null, 'team_a_mon NÃO pede remanejamento');
+select pg_temp.login('house_mon');
+select throws_ok((select txt from ask_sql), '42501', null, 'house_mon NÃO pede remanejamento');
+select pg_temp.login('sp_mgr');
+select throws_ok((select txt from ask_sql), '42501', null, 'sp_mgr NÃO pede: remaneja direto');
+select pg_temp.login('mg_mgr');
+select throws_ok((select txt from ask_sql), '42501', null, 'mg_mgr NÃO pede (fora do escopo)');
+select pg_temp.login('abc_mgr');
+select lives_ok((select txt from ask_sql), 'abc_mgr pede remanejamento de quem atua no ABC');
+reset role;
+create temp table decide_sql as
+select format('select public.decide_relocation_request(%L, false)', r.id) as txt
+from public.relocation_requests as r where r.profile_id = pg_temp.person('stu_ah') and r.status = 'pending';
+grant select on decide_sql to authenticated;
+set local role authenticated;
+select pg_temp.login('abc_mgr');
+select throws_ok((select txt from decide_sql), '42501', null, 'abc_mgr NÃO decide o pedido');
+select pg_temp.login('mg_mgr');
+select throws_ok((select txt from decide_sql), '42501', null, 'mg_mgr NÃO decide (fora do escopo)');
+select is((select count(*)::int from public.relocation_requests_to_decide()), 0, 'nem vê o pedido na fila');
+select pg_temp.login('sp_mgr');
+select lives_ok((select txt from decide_sql), 'sp_mgr decide dentro do estado');
+reset role;
 
 select * from finish();
 rollback;

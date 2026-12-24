@@ -62,7 +62,7 @@ Barreiras:
   com papel na unidade de origem, ou abaixo dela, continuaria atuando onde já não está. A autoridade revoga o papel
   antes, e a mensagem diz qual papel impede.
 
-Um pedido feito pelo coordenador regional, para a autoridade aprovar depois, fica para uma issue separada.
+O coordenador regional pode pedir, e a autoridade decide (§7).
 
 ### 3. O que acontece com a pessoa
 
@@ -104,13 +104,38 @@ vê todas, agrupadas por estado. Depois vem a confirmação, que diz a pessoa, o
 ela sai da equipe atual (ou continua, se a equipe a aceita na unidade nova) e quantas tarefas abertas dela ali ficam
 sem responsável (`relocation_preview`). O termo da tela e do aviso é "atua em".
 
+### 7. O pedido do coordenador regional (#753)
+
+O coordenador regional não remaneja, mas pede. A tabela `relocation_requests` guarda a pessoa, a origem, o destino, o
+motivo, a situação, quem pediu e quem decidiu. Ela tem RLS, sem política e sem acesso direto.
+
+- **Quem pede:** o `manager` da regional onde a pessoa atua, sem alcance sobre o estado (quem tem remaneja direto). Nem o
+  monitor, nem o líder de casa, nem a própria pessoa. O destino é outra regional ativa, de qualquer estado.
+- **Motivo** (decidido pelo gestor na #753): uma lista: equilibrar as casas, completar equipe, proximidade, a pessoa pediu,
+  ou outro. "Outro" leva um texto de 3 a 120 letras, e a tela avisa para não incluir dado pessoal. O texto não vai para a
+  auditoria.
+- **Quem decide:** a mesma autoridade do §2. Dentro do estado, o coordenador estadual ou a Nacional; entre estados, só a
+  Nacional. Aprovar passa pela confirmação da tela "Remanejar" e chama `relocate_person`, que confere tudo de novo. Se um
+  papel na origem impede, o pedido continua pendente.
+- **Um pendente por pessoa.** Ele expira em 14 dias, quem pediu pode cancelar, e fecha sozinho se deixou de valer (a pessoa
+  foi remanejada direto, mudou de regional ou saiu, ou o destino foi arquivado). Sem tarefa agendada: as funções encerram
+  os vencidos antes de agir.
+- **A pessoa não vê o pedido pendente**, nem na exportação. Encerrado, ele sai em "Baixar meus dados" com origem,
+  destino, motivo (com o texto de "outro"), situação e datas, sem quem pediu nem quem decidiu. Aprovado, ela vê o aviso de sempre (§5).
+- **Quem pediu** vê os próprios pedidos e o resultado por 14 dias. Depois de aprovado, sem o nome: a pessoa já é de outra
+  regional.
+- **Auditoria:** `relocation_requested` (com o motivo), `relocation_request_approved`, `_refused`, `_cancelled`, `_expired`
+  e `_closed`, com a pessoa como alvo, a origem e o destino.
+- **Telas:** "Pedir remanejamento" na busca de pessoas, e `/coordenacao/remanejamentos`, com os pedidos a decidir e os
+  feitos. A fila aparece em "Para fazer agora".
+
 ## Alternativas consideradas
 
 - **Mudar o município da pessoa:** falsificaria o endereço, que é dado pessoal da própria pessoa, e seria desfeito na
   próxima edição do perfil.
 - **Redesenhar a cobertura:** move a área inteira, não uma pessoa.
-- **Pedido e aprovação:** o fluxo de pedido do coordenador regional fica para depois. A decisão da reunião é que a
-  autoridade faz o remanejamento.
+- **Só por pedido e aprovação:** a decisão da reunião é que a autoridade faz o remanejamento. O pedido (§7) é um caminho a
+  mais, não uma etapa obrigatória.
 - **Manter a pessoa na equipe antiga (equipe mista):** a equipe é montada na regional, e o remanejamento existe para a
   pessoa atuar na outra.
 
@@ -122,6 +147,7 @@ sem responsável (`relocation_preview`). O termo da tela e do aviso é "atua em"
    `relocate_person` com as barreiras;
    o arquivamento; a auditoria; a exportação; o MODELO_DADOS; pgTAP e a matriz de permissões.
 3. A tela em `/coordenacao/pessoas`, o cartão de aviso e o E2E.
+4. O pedido do coordenador regional (§7, #753).
 
 ## Consequências
 

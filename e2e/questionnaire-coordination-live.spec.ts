@@ -239,6 +239,8 @@ test("a coordenação nacional troca a casa da pessoa com a janela fechada e a t
     await personPage.getByRole("button", { name: /^(Próxima|Ver o resultado)$/ }).click();
   }
   await personPage.getByRole("button", { name: "Aceitar" }).click();
+  // Espera a casa gravada: o aviso ausente, sozinho, já vale antes de a gravação terminar.
+  await expect(personPage.getByRole("main").getByText("Minha casa", { exact: true }).first()).toBeVisible();
   await expect(personPage.getByTestId("house-lock-notice")).toHaveCount(0);
   await personContext.close();
   const [before] = (await (await admin(`/rest/v1/house_members?profile_id=eq.${person.id}&left_at=is.null&select=house_key`)).json()) as {

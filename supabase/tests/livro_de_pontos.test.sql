@@ -6,7 +6,7 @@ create extension if not exists pgtap with schema extensions;
 select plan(63);
 
 truncate public.badge_images, public.profile_badges, public.badges, public.news_reads, public.news, public.questionnaire_data_grants,
-  public.role_assignments, public.unit_members, public.contact_requests, public.team_swap_requests, public.house_members, public.mission_template_items, public.mission_template_dependencies, public.mission_template_tasks, public.mission_template_spheres, public.mission_templates, public.team_task_items, public.team_task_dependencies, public.team_tasks,
+  public.role_assignments, public.unit_members, public.contact_requests, public.team_swap_requests, public.relocation_requests, public.house_members, public.mission_template_items, public.mission_template_dependencies, public.mission_template_tasks, public.mission_template_spheres, public.mission_templates, public.team_task_items, public.team_task_dependencies, public.team_tasks,
   public.team_missions, public.unit_coverage, public.profile_region_overrides, public.activity_link_checks, public.activity_response_links, public.activity_courses, public.activity_responses, public.activities, public.units;
 
 create function pg_temp.add_unit(p_type text, p_parent text, p_slug text, p_state char(2) default null) returns void language sql as $$
@@ -97,7 +97,7 @@ $$;
 
 -- 1. O valor, na publicação -----------------------------------------------------------------------------------------
 select is(app.activity_point_options(), array[0, 5, 10, 20, 30], 'os valores provisórios moram numa função só');
-select is(array[app.default_activity_points(true), app.default_activity_points(false)], array[0, 0], 'padrão: 0 até a tela da fatia C');
+select is(array[app.default_activity_points(true), app.default_activity_points(false)], array[10, 0], 'padrão provisório: 10 no curso, 0 na atividade');
 
 select pg_temp.act_as('lider');
 select lives_ok($$ select pg_temp.course('casa', 'house') $$, 'curso sem valor informado');
@@ -109,7 +109,7 @@ select throws_ok($$ select public.create_activity(pg_temp.ref('reg_a'), 'atenas'
 select lives_ok($$ insert into refs values ('vale5', public.create_activity(pg_temp.ref('reg_a'), 'atenas', null, 'Vale cinco', '', current_date + 7, null, 5)) $$,
   'atividade com 5 pontos');
 select is(array[pg_temp.activity_points('casa'), pg_temp.activity_points('aberto'), pg_temp.activity_points('comum'), pg_temp.activity_points('vale5')],
-  array[0, 20, 0, 5], 'valores gravados');
+  array[10, 20, 0, 5], 'valores gravados');
 select lives_ok($$ select public.set_activity_points(pg_temp.ref('casa'), 30) $$, 'antes da primeira resposta o valor muda');
 select throws_ok($$ select public.set_activity_points(pg_temp.ref('casa'), 11) $$, '22023', null, 'mudar para valor fora da lista → recusado');
 select throws_ok($$ select public.set_activity_points(pg_temp.ref('casa'), null) $$, '22023', null, 'mudar para nulo → recusado');
