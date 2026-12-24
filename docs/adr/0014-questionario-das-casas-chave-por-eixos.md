@@ -274,7 +274,8 @@ perfil dela com o **perfil médio dos membros da casa** e **o que se espera nest
 
 - **O que se espera:** só os itens dos eixos da casa em que a resposta da pessoa foi para o outro polo que o da casa, da
   contradição mais forte (Totalmente) para a mais fraca, com a frase de `expectation: {a, b}` do item na config privada. Sem
-  frase, o item não aparece; a carga **falha fechada** se algum item dos eixos da casa não tem as duas (`items.<id>.expectation`).
+  frase, o item não aparece. As três mais fortes ficam à vista e o resto, recolhido; cada linha diz que a resposta foi para o
+  outro lado ("Sua resposta", ou "Seu perfil" quando só há a nota do eixo; #802). A carga **falha fechada** se algum item dos eixos da casa não tem as duas (`items.<id>.expectation`).
   Calculado no servidor pela chave; as frases e a chave nunca vão ao navegador (`toPublicQuestionnaire` tira o campo).
 - **Perfil médio, calculado no servidor, sem nota em claro no banco** (decisão da coordenação): as notas só existem cifradas
   (ADR 0003) e o banco não decifra. `house_member_scores_enc(casa, emitido_em, assinatura)` devolve `(profile_id, scores_enc)` dos
