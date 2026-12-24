@@ -1,5 +1,5 @@
-// O spec de tarefas fecha no fim as missões que criou (#678): no banco local, que não é recriado a cada rodada, elas se
-// acumulavam até passar das 100 que "Missões abertas" mostra, e o próprio spec falhava.
+// Os specs que criam missões as fecham no fim (#678): no banco local, que não é recriado a cada rodada, elas se
+// acumulavam até passar das 100 que "Missões abertas" mostra, e o spec de tarefas falhava.
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { closeMissions } from "../e2e/close-missions";
@@ -58,8 +58,8 @@ describe("closeMissions", () => {
   });
 });
 
-it("o spec de tarefas fecha as missões no fim, com todas as pessoas que criou", () => {
-  const spec = readFileSync(new URL("../e2e/team-work-live.spec.ts", import.meta.url), "utf8");
+it.each(["team-work-live", "piloto-live"])("%s fecha as missões no fim, com todas as pessoas que criou", (name) => {
+  const spec = readFileSync(new URL(`../e2e/${name}.spec.ts`, import.meta.url), "utf8");
   expect(spec).toContain("test.afterAll(() => closeMissions(admin, createdPeople));");
   expect(spec).toContain("createdPeople.push(user.id);");
 });
