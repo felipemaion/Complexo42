@@ -20,7 +20,11 @@ const columns = z
   .array(z.string().refine((key) => Object.hasOwn(trail.columns, key)))
   .max(3)
   .refine((list) => new Set(list).size === list.length);
-const analysis = z.string().trim().min(1).max(trail.analysisMax);
+// O formulário manda a quebra de linha como \r\n, e o campo a conta como um caractere: aqui também (como em `parseMessageText`).
+const analysis = z
+  .string()
+  .transform((value) => value.replace(/\r\n?/g, "\n").trim())
+  .refine((value) => value !== "" && [...value].length <= trail.analysisMax);
 const profileReason = z.string().refine((key) => Object.hasOwn(trail.profileReasons, key));
 
 export type SeriesTrailError = "invalid" | "forbidden" | "state" | "failed";

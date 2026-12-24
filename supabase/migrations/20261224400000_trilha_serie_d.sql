@@ -147,7 +147,7 @@ as $$
   from (select app.series_trail_start(p_item.house_member_id) + interval '4 months' as final_at) as d;
 $$;
 
--- Apaga o que venceu. A linha do item sai junto: assim a pessoa pode enviar de novo.
+-- Apaga o que venceu: na chamada diária do operador (OPERACAO.md), ao abrir ou salvar uma trilha e na exportação. A linha do item sai junto: assim a pessoa pode enviar de novo.
 create function app.purge_series_trail()
 returns void
 language sql
@@ -255,6 +255,8 @@ begin
     if jsonb_typeof(p_value) <> 'object' then
       raise exception 'links inválidos' using errcode = 'invalid_parameter_value';
     end if;
+    -- O formulário manda todas as redes: a que não veio foi apagada pela pessoa.
+    delete from public.series_trail_links as l where l.house_member_id = link and not (p_value ? l.network);
     for entry in select key, value from jsonb_each_text(p_value) loop
       if not entry.key = any (app.link_check_networks()) or not coalesce(app.is_encrypted_value(entry.value, 2048), false) then
         raise exception 'link inválido' using errcode = 'invalid_parameter_value';
@@ -484,7 +486,9 @@ begin
      and ((select count(*) from public.series_trail_items as i
            where i.house_member_id = new.house_member_id and i.status = 'approved' and i.item <> 'old_profile') < 3
           or exists (select 1 from public.series_trail_items as i
-                     where i.house_member_id = new.house_member_id and i.status <> 'approved')) then
+                     where i.house_member_id = new.house_member_id and i.status <> 'approved'
+                       -- O rascunho da etapa opcional não segura ninguém.
+                       and not (i.item = 'old_profile' and i.status = 'doing'))) then
     raise exception 'a trilha não está toda confirmada' using errcode = 'invalid_parameter_value';
   end if;
   return new;
@@ -762,6 +766,8 @@ begin
   insert into public.audit_log (actor_id, event, target_id)
   values (caller, 'data_exported', caller);
 
+  -- O que venceu na trilha da série sai antes da cópia.
+  perform app.purge_series_trail();
   -- O pedido de remanejamento vencido entra como expirado.
   perform app.settle_relocation_requests();
 
