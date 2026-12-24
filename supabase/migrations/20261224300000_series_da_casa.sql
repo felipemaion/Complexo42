@@ -342,7 +342,7 @@ as $$
 $$;
 
 -- ---------------------------------------------------------------------------------------
--- Exportação: a de 20261223250000 mais `series`
+-- Exportação: a de 20261223700000 mais `series`
 -- ---------------------------------------------------------------------------------------
 create or replace function public.export_own_data()
 returns jsonb
@@ -574,9 +574,10 @@ begin
     -- Pontos (#32): os próprios lançamentos, sem quem aprovou nem quem corrigiu.
     'points', coalesce((
       select jsonb_agg(jsonb_build_object('points', l.points, 'reason', l.reason, 'elective', l.elective, 'house_key', l.house_key,
-        'title', a.title, 'adjustment_reason', l.adjustment_reason, 'created_at', l.created_at) order by l.id)
+        'title', coalesce(a.title, t.title), 'adjustment_reason', l.adjustment_reason, 'created_at', l.created_at) order by l.id)
       from public.points_ledger as l
       left join public.activities as a on a.id = l.activity_id
+      left join public.team_tasks as t on t.id = l.team_task_id
       where l.profile_id = caller
     ), '[]'::jsonb),
     'audit_events', coalesce((
@@ -662,7 +663,7 @@ begin
     'team_tasks', coalesce((
       select jsonb_agg(jsonb_build_object(
         'team', u.name, 'mission', t.title, 'title', k.title, 'description', k.description, 'due_on', k.due_on,
-        'status', k.status, 'created_at', k.created_at, 'delivered_at', k.delivered_at, 'approved_at', k.approved_at
+        'status', k.status, 'points', k.points, 'created_at', k.created_at, 'delivered_at', k.delivered_at, 'approved_at', k.approved_at
       ) order by k.created_at, k.id)
       from public.team_tasks as k
       join public.team_missions as t on t.id = k.mission_id
