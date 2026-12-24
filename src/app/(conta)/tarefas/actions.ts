@@ -33,6 +33,8 @@ async function perform(formData: FormData): Promise<{ url: string; error?: WorkE
   const openTask = formData.get("filtro_tarefa");
   const panel = path === TASKS_PATH && isUuid(openTask) && formData.get("acao") !== "cancel" ? `&tarefa=${openTask.toLowerCase()}` : "";
   const filter = `${place}${only ? `&so=${counterValue(only)}` : ""}${panel}`;
+  // A recém-criada quase nunca cabe no contador ligado: volta sem ele, para ela aparecer na lista (revisão do #841).
+  const doneFilter = formData.get("acao") === "create_task" ? `${place}${panel}` : filter;
   // Reabre o que o envio pede (#666) e leva a página até ele.
   const reopen = (outcome: { ok: boolean; id?: string }) => {
     // Em "Coordeno", a tarefa criada abre no painel; a recusada volta ao formulário da mesma missão (#719).
@@ -55,7 +57,7 @@ async function perform(formData: FormData): Promise<{ url: string; error?: WorkE
     return { url: `${path}?erro=${result.error}${filter}${reopen(result)}`, error: result.error };
   }
   revalidatePath(path);
-  return { url: `${path}?ok=${formData.get("acao") as string}${filter}${reopen(result)}` };
+  return { url: `${path}?ok=${formData.get("acao") as string}${doneFilter}${reopen(result)}` };
 }
 
 export async function workAction(formData: FormData): Promise<void> {

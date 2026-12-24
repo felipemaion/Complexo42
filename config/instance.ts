@@ -1830,7 +1830,15 @@ export const instance = parseInstanceConfig({
     missionsSchedule: {
       hint: "Toque em uma missão para ver as tarefas dela.",
       axis: "Missão e tarefas",
-      cut: "Mostrando as {shown} missões de prazo mais próximo, de {total}.",
+      // O corte (#836): a lista começa nesta semana, e as de antes que seguem abertas são avisadas.
+      upcoming: "Mostrando {shown} de {total} missões com prazo desta semana em diante.",
+      more: "Ver mais missões",
+      lateHiddenOne: "1 missão com prazo antes desta semana ainda está aberta.",
+      lateHidden: "{total} missões com prazo antes desta semana ainda estão abertas.",
+      lateShown: "Mostrando {shown} de {total} missões com prazo antes desta semana.",
+      showLate: "Mostrar as de antes",
+      moreLate: "Ver mais das de antes",
+      hideLate: "Esconder as de antes",
       open: "Ver só esta missão",
       dueShort: "até {date}",
       legend: "A barra da missão vai da primeira tarefa ao prazo, e a parte cheia mostra quanto já foi aprovado. A linha vertical é hoje. Barra listrada: tarefa atrasada. Contorno tracejado: espera outra tarefa. Ponta reta: continua além do gráfico.",

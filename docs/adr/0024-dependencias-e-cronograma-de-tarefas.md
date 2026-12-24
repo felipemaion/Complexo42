@@ -122,12 +122,13 @@ team_task_events + related_task_id uuid null; eventos task_dependency_added, tas
   tela da equipe. São dois passos porque os responsáveis possíveis dependem da equipe da missão. A tarefa criada abre no
   painel.
 - **"Cronograma" na aba Tarefas:** todas as missões abertas da pessoa (das equipes dela e das que coordena) no mesmo eixo,
-  por prazo. A primeira vem aberta; as outras abrem com um toque.
+  por prazo. A primeira desta semana em diante vem aberta; as outras abrem com um toque.
   - No computador, as barras cabem na largura, sem rolar para o lado: o eixo vai de 4 semanas atrás a 12 semanas à
     frente, e a barra que passa disso termina reta. A data está sempre no texto.
   - No celular, cada missão abre a sua linha do tempo, sem barras. O texto é o mesmo nos dois e serve ao leitor de tela.
-  - As setas ficam só no cronograma da missão; aqui, "Só começa depois de: …" diz a espera. A tela mostra 20 missões e
-    diz quantas são.
+  - As setas ficam só no cronograma da missão; aqui, "Só começa depois de: …" diz a espera.
+  - Com mais de 20 missões, a lista começa na semana atual, e "Ver mais missões" traz 20 por vez (`?ver=`). As de prazo
+    anterior ainda abertas são contadas e aparecem com um toque, da mais recente para trás (`?antigas=`).
 - **Cálculos em funções puras do módulo** (`schedule.ts`, `gantt-layout.ts`, `missions-schedule.ts`): início, espera, risco, ordem das linhas
   (a anterior antes da seguinte) e posições.
 
