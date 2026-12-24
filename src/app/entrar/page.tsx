@@ -10,6 +10,7 @@ import { isSignupClosed } from "@/server/auth/signup-status";
 import { getTurnstileConfig } from "@/server/auth/turnstile";
 import { buttonClass, cardClass, fieldClass, noticeClass, PageShell, textLinkClass } from "@/modules/ui";
 import { TurnstileWidget } from "./turnstile-widget";
+import { ClearAnswersDraft } from "@/modules/houses/components/clear-answers-draft";
 
 export const metadata: Metadata = { title: instance.auth.title };
 
@@ -110,6 +111,7 @@ export default async function LoginPage({ searchParams }: Props) {
           {text.privacyLink}
         </Link>
       </p>
+      <ClearAnswersDraft />
     </PageShell>
   );
 }

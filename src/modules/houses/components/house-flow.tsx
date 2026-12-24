@@ -2,18 +2,19 @@
 // Tela da escolha da casa (#76, ADR 0008 §2 e §2.1). Só apresentação e eventos: a lógica do
 // fluxo está em domain/flow.ts, e quem fala com o banco são as server actions.
 //
-// Privacidade: as respostas do questionário ficam só no estado deste componente, em memória.
-// Não vão para o localStorage/sessionStorage nem para a URL. Ao fim das perguntas vão ao
+// Privacidade: as respostas do questionário ficam no estado deste componente e, para sobreviver ao recarregar (#797), no
+// sessionStorage da aba (answers-draft.ts). Não vão para o localStorage nem para a URL. Ao fim das perguntas vão ao
 // servidor, que pontua com a chave real (que o navegador nunca recebe, ADR 0014 §1) e só as
 // guarda no pedido de análise do resultado inconclusivo. O navegador não manda casa nem totem.
 // tests/house-privacy.test.ts e e2e/house-live.spec.ts conferem.
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useState, useTransition } from "react";
+import { useEffect, useRef, useMemo, useState, useTransition } from "react";
 import type { InstanceConfig } from "@/modules/instance";
 import { IntensityScale } from "@/modules/questionnaire/components/intensity-scale";
 import { SpiderChart } from "@/modules/questionnaire/components/spider-chart";
 import type { ChartAxis, HouseByPoles, PublicQuestionnaire } from "@/modules/questionnaire";
 import { isPlaceholder } from "../domain/placeholder";
+import { clearDraft, readDraft, saveDraft, tabStore } from "./answers-draft";
 import { changeHouseFlow, confirmedChoice, formatProgress, initialFlow, nextFlow, type FlowContext, type FlowEvent, type FlowState } from "../domain/flow";
 import { guardAction } from "../domain/guard-action";
 import { refusalMessage } from "../domain/refusal";
@@ -24,6 +25,8 @@ import { HousePresentation, type HouseView } from "./house-presentation";
 import { buttonClass, cardClass, noticeClass } from "@/modules/ui";
 
 type Props = {
+  /** Id da conta: o andamento guardado na aba é só dela (#797). */
+  owner: string;
   houses: readonly HouseView[];
   questionnaire: PublicQuestionnaire;
   text: InstanceConfig["houseSelection"];
@@ -43,7 +46,7 @@ const actions = "flex flex-col gap-3 sm:flex-row";
 
 type HouseChoice = { houseId: string; label: string };
 
-export function HouseFlow({ houses, questionnaire, text, change }: Readonly<Props>) {
+export function HouseFlow({ owner, houses, questionnaire, text, change }: Readonly<Props>) {
   const router = useRouter();
   const [state, setState] = useState<FlowState>(() => (change ? changeHouseFlow(change) : initialFlow));
   const [error, setError] = useState<HouseErrorCode | null>(null);
@@ -77,6 +80,28 @@ export function HouseFlow({ houses, questionnaire, text, change }: Readonly<Prop
     setState((current) => nextFlow(current, event, ctx));
   };
 
+  // Andamento na aba (#797): retomado só depois da hidratação (o servidor não tem sessionStorage); fora da troca de casa.
+  const version = questionnaire.consentTermVersion;
+  useEffect(() => {
+    if (change) return;
+    const saved = readDraft(tabStore(), { owner, version }, ctx.questionIds);
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    if (saved) setState((current) => nextFlow(current, { type: "restored", ...saved }, ctx));
+  }, [change, owner, version, ctx]);
+  // Termo recusado pelo servidor: o andamento é apagado e não volta a ser gravado nesta montagem.
+  const staleTerm = useRef(false);
+  useEffect(() => {
+    if (change) return;
+    if (state.refusal?.error === "stale_consent") staleTerm.current = true;
+    if (staleTerm.current) return clearDraft();
+    // Recusou o termo ou trocou de caminho: as respostas foram descartadas.
+    if (state.step.kind === "activities") return clearDraft();
+    // De volta ao termo, a retomada é na primeira pergunta; depois das perguntas, na última.
+    if (Object.keys(state.answers).length === 0) return;
+    const index = state.step.kind === "question" ? state.step.index : state.step.kind === "consent" ? 0 : ctx.questionIds.length - 1;
+    saveDraft(tabStore(), { owner, version }, state.answers, index);
+  }, [change, owner, version, state, ctx]);
+
   const acceptConsent = () =>
     startTransition(async () => {
       const result = await guardAction(() => recordConsentAction({ termVersion: questionnaire.consentTermVersion }));
@@ -109,6 +134,7 @@ export function HouseFlow({ houses, questionnaire, text, change }: Readonly<Prop
     startTransition(async () => {
       const result = await guardAction(() => acceptHouseAction({ houseId, joinMethod }));
       if (result.ok) {
+        clearDraft();
         router.replace("/casa");
         router.refresh();
       } else setError(result.error);
@@ -144,6 +170,9 @@ export function HouseFlow({ houses, questionnaire, text, change }: Readonly<Prop
           {/* O aviso é texto da tela (config), junto ao botão; o termo vem da config privada e não muda. */}
           <p className={noticeClass("info")} data-testid="consent-stored-notice">
             {text.consentStoredNotice}
+          </p>
+          <p className="max-w-prose text-base text-ink-muted" data-testid="consent-draft-notice">
+            {text.consentDraftNotice}
           </p>
           <div className={actions}>
             <button type="button" className={primary} onClick={acceptConsent} disabled={pending}>

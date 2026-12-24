@@ -156,7 +156,7 @@ test("não sabe → termo → questionário → casa sugerida → aceitar: o ser
   const pick = (i: number) => [-5, -3, -1][i % 3]!;
   const circle = (value: number) => page.getByTestId(`scale-${value}`);
   const next = page.getByRole("button", { name: /^(Próxima|Ver o resultado)$/ });
-  const before = requests.length;
+  let before = requests.length;
   for (let i = 0; i < total; i++) {
     const item = questionnaire.items[i]!;
     // Uma pergunta por tela, com o progresso e o voltar sempre à vista.
@@ -166,6 +166,15 @@ test("não sabe → termo → questionário → casa sugerida → aceitar: o ser
     // Seis círculos num grupo de rádio, NENHUM marcado de início, e "próxima" só vale com resposta.
     await expect(page.getByRole("radiogroup")).toBeVisible();
     await expect(page.getByRole("radio")).toHaveCount(6);
+    // #797: recarregar no meio não perde nada; volta à mesma pergunta, sem repetir o termo.
+    if (i === 2) {
+      // Até aqui, nada foi à rede; o recarregar faz as suas, e a contagem recomeça depois dele.
+      expect(requests.slice(before).map((r) => r.url())).toEqual([]);
+      await page.reload();
+      await expect(page.getByTestId("question-progress")).toHaveText(`3 de ${total}`);
+      await page.waitForLoadState("networkidle");
+      before = requests.length;
+    }
     await expect(page.locator('[role="radio"][aria-checked="true"]')).toHaveCount(0);
     await expect(next).toBeDisabled();
     if (i === 0) {
@@ -222,7 +231,8 @@ test("não sabe → termo → questionário → casa sugerida → aceitar: o ser
   for (const hidden of [questionnaire.axes.totem1.poleLabels.a, questionnaire.axes.totem2.poleLabels.b, questionnaire.axes.totem1.label]) {
     await expect(page.getByText(hidden)).toHaveCount(0);
   }
-  await expectNoStorage(page);
+  // Antes de aceitar, só o andamento do questionário pode estar no aparelho (#797); depois, nada.
+  expect(await page.evaluate(() => [localStorage.length, Object.keys(sessionStorage)])).toEqual([0, ["questionario:andamento"]]);
   await page.getByRole("button", { name: "Aceitar" }).click();
   await expect(page.getByRole("main").getByText("Minha casa", { exact: true }).first()).toBeVisible();
 

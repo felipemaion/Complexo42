@@ -238,3 +238,17 @@ describe("formatProgress", () => {
     expect(formatProgress("Pergunta {current}/{total}", 1, 10)).toBe("Pergunta 1/10");
   });
 });
+
+describe("retomar o questionário depois de recarregar (#797)", () => {
+  const ctx = { questionIds: ["i1", "i2"] };
+  const restored = { type: "restored", answers: { i1: 2 }, index: 1 } as never;
+
+  it("do termo vai direto à pergunta guardada, com as respostas", () => {
+    expect(nextFlow(initialFlow, restored, ctx)).toEqual({ step: { kind: "question", index: 1 }, answers: { i1: 2 } });
+  });
+
+  it("fora do termo não muda nada", () => {
+    const asking = nextFlow(initialFlow, { type: "consent_accepted" }, ctx);
+    expect(nextFlow(asking, restored, ctx)).toBe(asking);
+  });
+});
