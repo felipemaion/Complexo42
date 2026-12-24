@@ -14,8 +14,8 @@ type Item = SeriesTrail["items"][number];
 
 const choices = (labels: Readonly<Record<string, string>>) => Object.entries(labels).map(([key, label]) => ({ key, label }));
 const networks = instance.linkChecks.networks.map(({ key, label }) => ({ key, label }));
-const { open, send, save, sending, networksHint, columnsHint, video, noVideo, analysisLabel, keepCopy, profileReasonLabel } = text;
-const formText = { open, send, save, sending, networksHint, columnsHint, video, noVideo, analysisLabel, keepCopy, profileReasonLabel };
+const { send, save, sending, networksHint, columnsHint, video, noVideo, analysisLabel, keepCopy, profileReasonLabel } = text;
+const formText = { send, save, sending, networksHint, columnsHint, video, noVideo, analysisLabel, keepCopy, profileReasonLabel };
 
 function savedValues(item: Item | undefined, data: SeriesTrail): TrailValues {
   return {
@@ -25,18 +25,13 @@ function savedValues(item: Item | undefined, data: SeriesTrail): TrailValues {
   };
 }
 
-export function SeriesTrailSection({ data, ok }: Readonly<{ data: SeriesTrail; ok?: string }>) {
+export function SeriesTrailSection({ data, ok, step }: Readonly<{ data: SeriesTrail; ok?: string; step?: string }>) {
   const deadline = text[trailDeadline(data.dueAt, data.finalAt)];
   return (
     <section className={cardClass()} aria-labelledby="series-trail-title" data-testid="series-trail">
       <h2 id="series-trail-title" className="text-2xl font-bold">
         {text.title}
       </h2>
-      {(ok === "sent" || ok === "saved") && (
-        <p role="status" className={noticeClass("success")}>
-          {ok === "sent" ? text.sent : text.saved}
-        </p>
-      )}
       <p className="text-lg">{deadline.replace("{due}", shortDate(data.dueAt)).replace("{final}", shortDate(data.finalAt))}</p>
       <p className="text-base text-ink-muted">{text.progress.replace("{done}", String(confirmedSteps(data.items)))}</p>
       <ul className="flex flex-col divide-y divide-line">
@@ -45,10 +40,23 @@ export function SeriesTrailSection({ data, ok }: Readonly<{ data: SeriesTrail; o
           const locked = item?.status === "delivered" || item?.status === "approved";
           const eraseAt = eraseNotice(item?.keepUntil ?? null);
           const saved = savedValues(item, data);
+          // O aviso fica na etapa que a pessoa acabou de salvar ou enviar.
+          const done = step === key && (ok === "sent" || ok === "saved") ? text[ok] : null;
           return (
             <li key={key} className="flex flex-col gap-1 py-3" data-testid={`trail-item-${key}`}>
               <p className="text-lg font-semibold">{label}</p>
-              <p className="text-base text-ink-muted">{statusOf(item)}</p>
+              {item?.status === "returned" ? (
+                <p className={noticeClass("warning")} data-testid="trail-returned">
+                  <strong>{statusOf(item)}</strong> {text.fixHint}
+                </p>
+              ) : (
+                <p className="text-base text-ink-muted">{statusOf(item)}</p>
+              )}
+              {locked && done && (
+                <p role="status" className={noticeClass("success")}>
+                  {done}
+                </p>
+              )}
               {eraseAt && <p className="text-base">{(locked ? text.eraseSoon : text.draftEraseSoon).replace("{date}", shortDate(eraseAt))}</p>}
               {!locked && (
                 // A chave refaz o formulário quando o que está salvo muda: some o erro da tentativa anterior.
@@ -56,6 +64,8 @@ export function SeriesTrailSection({ data, ok }: Readonly<{ data: SeriesTrail; o
                   key={JSON.stringify([item?.status, saved])}
                   itemKey={key}
                   label={label}
+                  open={item?.status === "returned" ? text.fix : text.open}
+                  done={done}
                   saved={saved}
                   videoUrl={data.videoUrl}
                   networks={networks}

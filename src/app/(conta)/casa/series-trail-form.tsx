@@ -10,6 +10,10 @@ type Choice = { key: string; label: string };
 type Props = Readonly<{
   itemKey: string;
   label: string;
+  /** O rótulo do link que abre o formulário: "Preencher" ou "Corrigir". */
+  open: string;
+  /** O aviso de que esta etapa acabou de ser salva; some se a tentativa seguinte for recusada. */
+  done: string | null;
   saved: TrailValues;
   videoUrl: string | null;
   networks: readonly Choice[];
@@ -17,40 +21,47 @@ type Props = Readonly<{
   reasons: readonly Choice[];
   analysisMax: number;
   choose: string;
-  text: Readonly<Record<"open" | "send" | "save" | "sending" | "networksHint" | "columnsHint" | "video" | "noVideo" | "analysisLabel" | "keepCopy" | "profileReasonLabel", string>>;
+  text: Readonly<Record<"send" | "save" | "sending" | "networksHint" | "columnsHint" | "video" | "noVideo" | "analysisLabel" | "keepCopy" | "profileReasonLabel", string>>;
   action: (state: TrailFormState, form: FormData) => Promise<TrailFormState>;
 }>;
 
 export function SeriesTrailForm(props: Props) {
-  const { itemKey, label, saved, text, action } = props;
+  const { itemKey, label, open, done, saved, text, action } = props;
   const [state, formAction] = useActionState(action, null);
   return (
-    <details open={state ? true : undefined}>
-      <summary className={`${textLinkClass()} inline-flex min-h-11 cursor-pointer items-center`}>
-        {text.open}
-        <span className="sr-only">: {label}</span>
-      </summary>
-      <form action={formAction} className="flex flex-col gap-3 pt-2">
-        <input type="hidden" name="item" value={itemKey} />
-        {state && (
-          <p role="alert" className={noticeClass("error")}>
-            {state.error}
-          </p>
-        )}
-        {/* A chave refaz os campos com o que foi digitado: depois da ação, o React volta os campos ao valor inicial. */}
-        <div key={state ? JSON.stringify(state.values) : "saved"} className="flex flex-col gap-3">
-          <Fields {...props} values={state?.values ?? saved} />
-        </div>
-        <div className="flex flex-col gap-3 sm:flex-row">
-          <SubmitButton className={buttonClass("primary", "lg")} pendingLabel={text.sending}>
-            {text.send}
-          </SubmitButton>
-          <button type="submit" name="enviar" value="nao" formNoValidate className={buttonClass("secondary", "lg")}>
-            {text.save}
-          </button>
-        </div>
-      </form>
-    </details>
+    <>
+      {done && !state && (
+        <p role="status" className={noticeClass("success")}>
+          {done}
+        </p>
+      )}
+      <details open={state ? true : undefined}>
+        <summary className={`${textLinkClass()} inline-flex min-h-11 cursor-pointer items-center`}>
+          {open}
+          <span className="sr-only">: {label}</span>
+        </summary>
+        <form action={formAction} className="flex flex-col gap-3 pt-2">
+          <input type="hidden" name="item" value={itemKey} />
+          {state && (
+            <p role="alert" className={noticeClass("error")}>
+              {state.error}
+            </p>
+          )}
+          {/* A chave refaz os campos com o que foi digitado: depois da ação, o React volta os campos ao valor inicial. */}
+          <div key={state ? JSON.stringify(state.values) : "saved"} className="flex flex-col gap-3">
+            <Fields {...props} values={state?.values ?? saved} />
+          </div>
+          <div className="flex flex-col gap-3 sm:flex-row">
+            <SubmitButton className={buttonClass("primary", "lg")} pendingLabel={text.sending}>
+              {text.send}
+            </SubmitButton>
+            <button type="submit" name="enviar" value="nao" formNoValidate className={buttonClass("secondary", "lg")}>
+              {text.save}
+            </button>
+          </div>
+        </form>
+      </details>
+    </>
   );
 }
 

@@ -38,5 +38,5 @@ export async function saveSeriesItemAction(_state: TrailFormState, formData: For
   const result = await saveSeriesItem(client, { userId: user.id, item, value: itemValue(item, formData), deliver });
   if (!result.ok) return refused(result.error);
   revalidatePath("/casa");
-  redirect(`/casa?trilha_ok=${deliver ? "sent" : "saved"}`);
+  redirect(`/casa?trilha_ok=${deliver ? "sent" : "saved"}&trilha_etapa=${encodeURIComponent(item)}`);
 }
