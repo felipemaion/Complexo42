@@ -5,11 +5,14 @@ import { instance } from "@config/instance";
 const readOpenWork = vi.fn();
 vi.mock("@/server/auth/session", () => ({ requireUserClient: async () => ({ user: { id: "eu" } }) }));
 vi.mock("@/modules/houses", () => ({ sessionHouseClient: async () => ({}) }));
-vi.mock("@/modules/activities", () => ({ readMyActivities: async () => [], singleList: (tasks: object[]) => tasks.map((item) => ({ kind: "task", item })) }));
+vi.mock("@/modules/activities", () => ({ readMyActivities: async () => [], isNationalPending: () => false, singleList: (tasks: object[]) => tasks.map((item) => ({ kind: "task", item })) }));
 vi.mock("@/modules/teams", () => ({ readManagedTeams: async () => ({ parents: [], teams: [{ id: "coordenada", name: "Equipe Coordenada", parentName: null }] }) }));
 vi.mock("@/modules/team-work", async (original) => ({
   ...(await original<typeof import("@/modules/team-work")>()),
-  readMyTasks: async () => [{ id: "t1", title: "Levar os sacos", status: "todo", assigneeId: "eu", assignedBy: null, dueOn: "2027-01-10", teamId: "minha", missionTitle: "Feira", missionDueOn: "2027-01-10" }],
+  readMyTasks: async () => [
+    { id: "t1", title: "Levar os sacos", status: "todo", assigneeId: "eu", assignedBy: null, dueOn: "2027-01-10", teamId: "minha", missionTitle: "Feira", missionDueOn: "2027-01-10", openItems: 0 },
+    { id: "t2", title: "Reservar a sala", status: "approved", assigneeId: "eu", assignedBy: null, dueOn: "2027-01-02", teamId: "minha", missionTitle: "Feira", missionDueOn: "2027-01-10", openItems: 0 },
+  ],
   readMyTeams: async () => [{ id: "minha", name: "Equipe Minha", isLead: false }],
   readOpenWork: (...args: unknown[]) => readOpenWork(...args),
 }));
@@ -50,5 +53,20 @@ describe("aba Tarefas (#673)", () => {
     vi.setSystemTime(new Date("2027-01-10T12:00:00Z"));
     expect(await render()).not.toContain(instance.teamWork.overdue);
     vi.useRealTimers();
+  });
+
+  it("agrupa por prazo, com a próxima ação em destaque, e recolhe as concluídas", async () => {
+    vi.useFakeTimers({ now: new Date("2027-01-10T12:00:00Z") });
+    const html = await render();
+    vi.useRealTimers();
+    const today = html.indexOf("Hoje (1)");
+    const finished = html.indexOf("Concluídas (1)");
+    expect(today).toBeGreaterThan(-1);
+    expect(html.indexOf("Levar os sacos")).toBeGreaterThan(today);
+    expect(finished).toBeGreaterThan(html.indexOf("Levar os sacos"));
+    expect(html.indexOf("Reservar a sala")).toBeGreaterThan(finished);
+    expect(html).toMatch(/<details[^>]*data-testid="band-finished"/);
+    expect(html).not.toMatch(/<details[^>]*open=""[^>]*data-testid="band-finished"/);
+    expect(html).toMatch(/<button[^>]*bg-primary[^>]*>/);
   });
 });

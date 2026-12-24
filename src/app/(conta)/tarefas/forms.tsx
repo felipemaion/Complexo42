@@ -1,7 +1,7 @@
 // Peças das telas de tarefas (#431): botões e formulários que chamam `workAction`. Sem JavaScript no navegador.
 import { instance } from "@config/instance";
 import { isOverdue, refusalReasons, workErrors, type MyAction } from "@/modules/team-work";
-import { buttonClass, fieldClass, noticeClass, SubmitButton } from "@/modules/ui";
+import { buttonClass, fieldClass, noticeClass, SubmitButton, type ButtonVariant } from "@/modules/ui";
 import { workAction } from "./actions";
 
 const text = instance.teamWork;
@@ -18,12 +18,12 @@ export function Hidden({ action, target, back }: Readonly<{ action: string; targ
   );
 }
 
-export function ActionButton({ action, target, back, label, about, children }: Readonly<{ action: string; target: string; back?: string; label: string; about: string; children?: React.ReactNode }>) {
+export function ActionButton({ action, target, back, label, about, variant = "secondary", children }: Readonly<{ action: string; target: string; back?: string; label: string; about: string; variant?: ButtonVariant; children?: React.ReactNode }>) {
   return (
     <form action={workAction}>
       <Hidden action={action} target={target} back={back} />
       {children}
-      <SubmitButton className={buttonClass("secondary", "md")} pendingLabel={instance.activities.saving} name={`${label}: ${about}`}>
+      <SubmitButton className={buttonClass(variant, "md")} pendingLabel={instance.activities.saving} name={`${label}: ${about}`}>
         {label}
       </SubmitButton>
     </form>
@@ -42,10 +42,10 @@ export function Field({ label, children }: Readonly<{ label: string; children: R
 export const inputClass = `${fieldClass()} w-full min-w-0 font-normal`;
 
 /** O que é do responsável: iniciar, entregar e recusar com motivo da lista fechada. */
-export function OwnActions({ actions, taskId, title, back, openItems = 0 }: Readonly<{ actions: MyAction[]; taskId: string; title: string; back?: string; openItems?: number }>) {
+export function OwnActions({ actions, taskId, title, back, openItems = 0, variant }: Readonly<{ actions: MyAction[]; taskId: string; title: string; back?: string; openItems?: number; variant?: ButtonVariant }>) {
   return (
     <>
-      {actions.includes("start") && <ActionButton action="start" target={taskId} back={back} label={text.start} about={title} />}
+      {actions.includes("start") && <ActionButton action="start" target={taskId} back={back} label={text.start} about={title} variant={variant} />}
       {/* Com subitem aberto, entregar pede confirmação, sem bloquear (T4, ADR 0025 §1). */}
       {actions.includes("deliver") &&
         (openItems > 0 ? (
@@ -53,11 +53,11 @@ export function OwnActions({ actions, taskId, title, back, openItems = 0 }: Read
             <summary className="cursor-pointer py-2 text-base font-semibold">{text.deliver}</summary>
             <div className="flex flex-col gap-3 pt-2">
               <p className="text-base">{text.deliverOpenItems.replace("{count}", String(openItems))}</p>
-              <ActionButton action="deliver" target={taskId} back={back} label={text.deliverAnyway} about={title} />
+              <ActionButton action="deliver" target={taskId} back={back} label={text.deliverAnyway} about={title} variant={variant} />
             </div>
           </details>
         ) : (
-          <ActionButton action="deliver" target={taskId} back={back} label={text.deliver} about={title} />
+          <ActionButton action="deliver" target={taskId} back={back} label={text.deliver} about={title} variant={variant} />
         ))}
       {actions.includes("refuse") && (
         <details className="min-w-0 basis-full" data-testid="refuse">

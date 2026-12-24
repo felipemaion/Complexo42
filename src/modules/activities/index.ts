@@ -11,6 +11,7 @@ export {
   type ActivityAction,
   type ActivityOrigin,
   type ActivityStep,
+  type ListEntry,
   type ResponseStatus,
 } from "./domain/activities";
 export {

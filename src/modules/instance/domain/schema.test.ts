@@ -513,6 +513,7 @@ const valid = {
   teamWork: {
     title: "Minhas tarefas",
     mineEmpty: "Você não tem tarefas agora.",
+    bands: { pinned: "a", overdue: "a", today: "a", week: "a", next: "a", later: "a", delivered: "a", finished: "a" },
     tabsLabel: "Suas tarefas",
     tabMine: "Minhas (itens: {count})",
     tabRun: "Que eu coordeno (equipes: {count})",

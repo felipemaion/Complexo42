@@ -60,9 +60,9 @@ function LinksForm({ activity, mine }: Readonly<{ activity: Activity; mine: MyLi
   const fromProfile = mine?.profile ?? {};
   return (
     <section aria-labelledby={`${formId}-title`} className="flex min-w-0 basis-full flex-col gap-3">
-      <h3 id={`${formId}-title`} className="text-lg font-bold">
+      <h4 id={`${formId}-title`} className="text-lg font-bold">
         {linkText.sentTitle}
-      </h3>
+      </h4>
       {reason && <p className={noticeClass("info")}>{linkText.returned.replace("{reason}", reason)}</p>}
       <p id={`${formId}-hint`} className="text-base text-ink-muted">
         {linkText.fieldHint}
@@ -147,7 +147,7 @@ export function ActivityCard({ activity, links }: Readonly<{ activity: Activity;
   return (
     <li className={`${cardClass()} min-w-0${highlight}`} data-testid="my-activity">
       <OriginBadge origin={activity.origin} course={activity.course ? (activity.required ? "required" : "optional") : null} />
-      <h2 className="text-lg font-bold break-words">{activity.title}</h2>
+      <h3 className="text-lg font-bold break-words">{activity.title}</h3>
       {/* O optativo (curso aberto de outra casa) não atrasa. */}
       {activity.status === "open" && activity.required && <OverdueMark dueOn={activity.dueOn} status={activity.response} />}
       <p className="text-base break-words text-ink-muted">
@@ -162,8 +162,8 @@ export function ActivityCard({ activity, links }: Readonly<{ activity: Activity;
       )}
       {asksLinks && steps.includes("deliver") && <LinksForm activity={activity} mine={links} />}
       <div className="flex min-w-0 flex-wrap gap-3">
-        {steps.includes("start") && <ActivityButton action="start" activityId={activity.id} label={work.start} about={activity.title} />}
-        {steps.includes("deliver") && !asksLinks && <ActivityButton action="deliver" activityId={activity.id} label={work.deliver} about={activity.title} />}
+        {steps.includes("start") && <ActivityButton action="start" activityId={activity.id} label={work.start} about={activity.title} variant="primary" />}
+        {steps.includes("deliver") && !asksLinks && <ActivityButton action="deliver" activityId={activity.id} label={work.deliver} about={activity.title} variant="primary" />}
         {steps.includes("refuse") && (
           <details className="min-w-0 basis-full">
             <summary className="cursor-pointer py-2 text-base font-semibold">{work.refuseTitle}</summary>

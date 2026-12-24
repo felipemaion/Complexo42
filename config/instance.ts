@@ -1741,6 +1741,17 @@ export const instance = parseInstanceConfig({
   teamWork: {
     title: "Minhas tarefas",
     mineEmpty: "Você não tem tarefas agora.",
+    // A agenda por prazo; {count} é o número de tarefas da faixa.
+    bands: {
+      pinned: "Da Nacional ({count})",
+      overdue: "Atrasadas ({count})",
+      today: "Hoje ({count})",
+      week: "Esta semana ({count})",
+      next: "Próxima semana ({count})",
+      later: "Depois ({count})",
+      delivered: "Esperando aprovação ({count})",
+      finished: "Concluídas ({count})",
+    },
     // Aba Tarefas (#673): "Minhas" e, para quem coordena equipes, "Que eu coordeno".
     tabsLabel: "Suas tarefas",
     tabMine: "Minhas ({count})",
