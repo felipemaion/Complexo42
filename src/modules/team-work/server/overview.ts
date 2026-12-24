@@ -3,6 +3,7 @@ import "server-only";
 import { z } from "zod";
 import { chunks, range, readAllPages } from "@/lib/read-pages";
 import type { HouseClient } from "@/modules/houses";
+import type { MissionTask } from "../domain/mission-cards";
 import { OPEN_STATUSES } from "../domain/my-tasks";
 
 /** Para quem coordena, a entregue ainda está em aberto: falta aprovar. */
@@ -55,4 +56,19 @@ export async function readOpenWork(client: HouseClient, teamIds: readonly string
       .sort((a, b) => a.dueOn.localeCompare(b.dueOn)),
     tasks: all.flatMap((batch) => batch.tasks).map((t) => ({ teamId: t.unit_id, missionId: t.mission_id, status: t.status, assigneeId: t.assignee_id })),
   };
+}
+
+// Quem conduz a equipe lê também a proposta ainda sem prazo (#704): ela não é tarefa da missão até ser aceita.
+const progressRows = z.array(z.object({ mission_id: z.string(), status: taskRows.element.shape.status, due_on: z.string().nullable() }));
+
+/** A situação de todas as tarefas não canceladas das missões, para o andamento (#719). Nulo quando a leitura falha. */
+export async function readMissionTasks(client: HouseClient, missionIds: readonly string[]): Promise<MissionTask[] | null> {
+  const read = await Promise.all(
+    chunks([...new Set(missionIds)]).map((ids) =>
+      readAllPages((from, to) => range(client.from("team_tasks").select("mission_id,status,due_on").in("mission_id", ids).neq("status", "cancelled").order("id", { ascending: true }), from, to)),
+    ),
+  );
+  if (read.some((batch) => batch.error)) return null;
+  const rows = progressRows.safeParse(read.flatMap((batch) => batch.data ?? []));
+  return rows.success ? rows.data.flatMap((t) => (t.due_on === null ? [] : [{ missionId: t.mission_id, status: t.status, dueOn: t.due_on }])) : null;
 }

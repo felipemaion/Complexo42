@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { instance } from "@config/instance";
 import { readMyActivities, singleList } from "@/modules/activities";
 import { sessionHouseClient } from "@/modules/houses";
-import { coordinationOverview, readMyTasks, readMyTeams, readOpenWork } from "@/modules/team-work";
+import { coordinationOverview, missionCards, readMissionTasks, readMyTasks, readMyTeams, readOpenWork, todayBr } from "@/modules/team-work";
 import { readManagedTeams } from "@/modules/teams";
 import { HOME_PATH, TASKS_PATH, teamWorkPath, TEMPLATES_PATH } from "@/server/auth/routes";
 import { requireUserClient } from "@/server/auth/session";
@@ -13,13 +13,14 @@ import { ActivityOutcome, readMyLinks } from "./activity-parts";
 import { TaskAgenda } from "./agenda-parts";
 import { RunTeams, TaskForMe, TaskTabs } from "./coordination-parts";
 import { Outcome } from "./forms";
+import { MissionFilterNote, MissionPanel } from "./mission-panel";
 
 export const metadata: Metadata = { title: instance.teamWork.title };
 
 // "Minhas tarefas" (#431, ADR 0019; #527, ADR 0021): uma lista só com as tarefas de equipe e as atividades da Nacional,
 // do estado e da casa, em faixas de prazo, e o caminho para as equipes.
 // Quem coordena equipes (líder, monitor ou coordenação da árvore) ganha a aba "Que eu coordeno" (#673).
-export default async function MyTasksPage({ searchParams }: Readonly<{ searchParams: Promise<{ erro?: string; ok?: string; de?: string; aba?: string; abrir?: string }> }>) {
+export default async function MyTasksPage({ searchParams }: Readonly<{ searchParams: Promise<{ erro?: string; ok?: string; de?: string; aba?: string; missao?: string; abrir?: string }> }>) {
   const { user, client: profileClient } = await requireUserClient();
   const client = await sessionHouseClient();
   if (!client) notFound();
@@ -52,6 +53,12 @@ export default async function MyTasksPage({ searchParams }: Readonly<{ searchPar
     return team ? [{ id: mission.id, label: `${mission.title} · ${team}` }] : [];
   });
   const list = tasks && singleList(tasks, activities ?? []);
+  const myMissions = (work?.missions ?? []).filter((mission) => teamName.has(mission.teamId));
+  const progress = run ? null : await readMissionTasks(client, myMissions.map((mission) => mission.id));
+  const cards = missionCards(myMissions, progress, teamName, todayBr());
+  // Só filtra por missão que está na lista: qualquer outro valor da URL mostra tudo.
+  const selected = cards.find((card) => card.id === query.missao);
+  const shown = selected ? (list ?? []).filter((entry) => entry.kind === "task" && entry.item.missionId === selected.id) : (list ?? []);
   return (
     <PageShell width="content">
       <h1 className="text-3xl font-bold sm:text-4xl">{text.title}</h1>
@@ -73,18 +80,24 @@ export default async function MyTasksPage({ searchParams }: Readonly<{ searchPar
             </>
           ) : (
             <>
-              {workError || (teams.length > 0 && <TaskForMe userId={user.id} missions={forMe} open={Boolean(query.abrir)} mine={list.map((entry) => entry.item.id).join()} />)}
-              {/* A falha nas atividades avisa e não esconde as tarefas de equipe. */}
-              {activities === null && (
-                <p role="alert" className={noticeClass("error")}>
-                  {instance.activities.errors.load}
-                </p>
-              )}
-              {list.length === 0 && activities !== null ? (
-                <p className="text-lg text-ink-muted">{text.mineEmpty}</p>
-              ) : (
-                <TaskAgenda list={list} userId={user.id} links={myLinks} isComplete={activities !== null} />
-              )}
+              <div className={cards.length > 0 ? "grid min-w-0 gap-6 lg:grid-cols-[18rem_minmax(0,1fr)] lg:items-start lg:gap-8" : "contents"}>
+                {cards.length > 0 && <MissionPanel missions={cards} selected={selected?.id} />}
+                <div className="flex min-w-0 flex-col gap-6">
+                  {workError || (teams.length > 0 && <TaskForMe userId={user.id} missions={forMe} open={Boolean(query.abrir)} mine={list.map((entry) => entry.item.id).join()} mission={selected?.id} />)}
+                  {selected && <MissionFilterNote title={selected.title} />}
+                  {/* A falha nas atividades avisa e não esconde as tarefas de equipe. */}
+                  {activities === null && (
+                    <p role="alert" className={noticeClass("error")}>
+                      {instance.activities.errors.load}
+                    </p>
+                  )}
+                  {shown.length === 0 && (selected || activities !== null) ? (
+                    <p className="text-lg text-ink-muted">{selected ? text.missionPanel.empty : text.mineEmpty}</p>
+                  ) : (
+                    <TaskAgenda list={shown} userId={user.id} links={myLinks} isComplete={Boolean(selected) || activities !== null} mission={selected?.id} />
+                  )}
+                </div>
+              </div>
               <section aria-labelledby="my-teams" className="flex flex-col gap-3">
                 <h2 id="my-teams" className="text-xl font-bold">
                   {text.teamsTitle}

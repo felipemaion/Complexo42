@@ -1775,6 +1775,14 @@ export const instance = parseInstanceConfig({
       delivered: "Esperando aprovação ({count})",
       finished: "Concluídas e encerradas ({count})",
     },
+    // As missões ao lado da agenda (#719); {title} é o título da missão.
+    missionPanel: {
+      title: "Missões",
+      filtered: "Só as suas tarefas de: {title}",
+      all: "Ver todas",
+      empty: "Você não tem tarefas agora nesta missão.",
+      noProgress: "Não foi possível carregar o andamento.",
+    },
     // Aba Tarefas (#673): "Minhas" e, para quem coordena equipes, "Que eu coordeno".
     tabsLabel: "Suas tarefas",
     tabMine: "Minhas ({count})",

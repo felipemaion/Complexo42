@@ -1144,6 +1144,7 @@ export const instanceConfigSchema = z.strictObject({
     title: text,
     mineEmpty: text,
     bands: z.strictObject({ pinned: text, overdue: text, today: text, week: text, next: text, later: text, delivered: text, finished: text }),
+    missionPanel: z.strictObject({ title: text, filtered: text, all: text, empty: text, noProgress: text }),
     tabsLabel: text,
     tabMine: text,
     tabRun: text,

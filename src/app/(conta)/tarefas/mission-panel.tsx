@@ -1,0 +1,58 @@
+// As missões ao lado da agenda (#719): andamento, filtro por missão e o caminho curto para o cronograma. Os filtros são
+// links: funcionam sem JavaScript e pelo teclado.
+import Link from "next/link";
+import { instance } from "@config/instance";
+import type { MissionCard } from "@/modules/team-work";
+import { buttonClass, textLinkClass } from "@/modules/ui";
+import { missionSchedulePath, TASKS_PATH, tasksOfMissionPath } from "@/server/auth/routes";
+import { dateBr } from "./forms";
+import { MissionSummaryLine } from "./schedule-parts";
+
+const text = instance.teamWork;
+const panel = text.missionPanel;
+
+/** No celular, uma fila que rola para o lado, para a agenda continuar perto do topo; no computador, uma coluna. */
+export function MissionPanel({ missions, selected }: Readonly<{ missions: readonly MissionCard[]; selected?: string }>) {
+  return (
+    <nav aria-label={panel.title} className="flex min-w-0 flex-col gap-3" data-testid="mission-panel">
+      <h2 className="text-xl font-bold">{panel.title}</h2>
+      <ul className="flex min-w-0 snap-x gap-3 overflow-x-auto pb-2 lg:flex-col lg:overflow-visible lg:pb-0">
+        {missions.map((mission) => {
+          const isSelected = mission.id === selected;
+          return (
+            <li
+              key={mission.id}
+              className={`flex min-w-0 shrink-0 snap-start flex-col gap-2 rounded-card border p-4 lg:w-auto ${missions.length > 1 ? "w-[17rem]" : "w-full"} ${isSelected ? "border-primary bg-soft" : "border-line bg-surface"}`}
+              data-testid="mission-card"
+            >
+              <h3 className="text-lg leading-snug font-bold break-words">
+                <Link href={isSelected ? TASKS_PATH : tasksOfMissionPath(mission.id)} aria-current={isSelected ? "true" : undefined} className={textLinkClass()}>
+                  {mission.title}
+                </Link>
+              </h3>
+              <p className="text-base break-words text-ink-muted">
+                {mission.teamName} · <span className="whitespace-nowrap">{text.dueOn.replace("{date}", dateBr(mission.dueOn))}</span>
+              </p>
+              {mission.summary ? <MissionSummaryLine summary={mission.summary} /> : <p className="text-base text-ink-muted">{panel.noProgress}</p>}
+              <Link href={missionSchedulePath(mission.teamId, mission.id)} aria-label={`${text.viewSchedule}: ${mission.title}`} className={`${buttonClass("secondary", "md")} mt-auto w-fit`}>
+                {text.viewSchedule}
+              </Link>
+            </li>
+          );
+        })}
+      </ul>
+    </nav>
+  );
+}
+
+/** Diz o que está filtrado e como voltar a ver tudo. */
+export function MissionFilterNote({ title }: Readonly<{ title: string }>) {
+  return (
+    <p className="flex min-w-0 flex-wrap items-baseline gap-x-3 text-base" data-testid="mission-filter">
+      <span className="min-w-0 break-words">{panel.filtered.replace("{title}", () => title)}</span>
+      <Link href={TASKS_PATH} className={textLinkClass()}>
+        {panel.all}
+      </Link>
+    </p>
+  );
+}

@@ -55,7 +55,7 @@ export function RunTeams({ teams }: Readonly<{ teams: readonly TeamOverview[] }>
 }
 
 /** "+ Tarefa para mim": a pessoa é a responsável; a função do banco confere que ela é membro da equipe da missão (R15). */
-export function TaskForMe({ userId, missions, open, mine }: Readonly<{ userId: string; missions: readonly { id: string; label: string }[]; open: boolean; mine: string }>) {
+export function TaskForMe({ userId, missions, open, mine, mission }: Readonly<{ userId: string; missions: readonly { id: string; label: string }[]; open: boolean; mine: string; mission?: string }>) {
   if (missions.length === 0) return <p className="text-base text-ink-muted">{text.forMeNoMission}</p>;
   return (
     <details className="min-w-0" open={open} data-testid="task-for-me">
@@ -64,11 +64,11 @@ export function TaskForMe({ userId, missions, open, mine }: Readonly<{ userId: s
         {text.forMe}
       </summary>
       {/* A chave são os ids da lista, e não o tamanho: nasceu uma tarefa, o formulário volta vazio e sem aviso. */}
-      <KeptForm key={mine} errors={text.errors} className="flex flex-col gap-3 pt-3">
-        <Hidden action="create_task" />
+      <KeptForm key={`${mission ?? ""}:${mine}`} errors={text.errors} className="flex flex-col gap-3 pt-3">
+        <Hidden action="create_task" mission={mission} />
         <input type="hidden" name="pessoa" value={userId} />
         <Field label={text.forMeMission}>
-          <select name="alvo" required className={fieldClass()} defaultValue={missions.length === 1 ? missions[0]!.id : ""}>
+          <select name="alvo" required className={fieldClass()} defaultValue={mission ?? (missions.length === 1 ? missions[0]!.id : "")}>
             <option value="" disabled>
               {text.choose}
             </option>
