@@ -148,9 +148,27 @@ test.describe("navegação com o Supabase local", () => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto("/coordenacao/casas/resultados");
     await expect(tabNames(page).filter({ hasText: coordination })).toHaveAttribute("aria-current", "true");
-    // Com seis abas, a linha rola de lado (só ela, não a página) e a aba atual fica à vista.
     await expectOneTabRow(page);
-    await expect(tabNames(page).filter({ hasText: coordination })).toBeInViewport({ ratio: 1 });
+    // Seis abas à vista em 360 e 390, sem cortar a Conta (#837), no pior caso do #709: contador de dois dígitos nas
+    // Mensagens e na Conta e fonte 10% maior. Os contadores de verdade saem antes: dependem dos outros testes.
+    await page.evaluate((badge) => {
+      document.documentElement.style.fontSize = "110%";
+      document.querySelectorAll('[data-testid$="-count"]').forEach((count) => count.remove());
+      for (const tab of ["messages", "account"]) {
+        const span = Object.assign(document.createElement("span"), { className: badge, textContent: "99" });
+        document.querySelector(`[data-testid="tab-${tab}"]`)!.append(" ", span);
+      }
+    }, TAB_BADGE_CLASS);
+    for (const width of [390, 360]) {
+      await page.setViewportSize({ width, height: 800 });
+      await expect(tabNames(page)).toHaveCount(6);
+      const rowTops = await tabNames(page).evaluateAll((links) => links.map((link) => Math.round(link.getBoundingClientRect().top)));
+      expect(new Set(rowTops).size).toBe(1);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+      for (const link of await tabNames(page).all()) await expect(link).toBeInViewport({ ratio: 1 });
+      for (const link of await tabNames(page).all()) expect((await link.boundingBox())?.height).toBeGreaterThanOrEqual(44);
+    }
+    await expect(tabNames(page).nth(4)).toHaveAccessibleName(coordination);
     await page.setViewportSize({ width: 1440, height: 900 });
     const trail = page.getByRole("navigation", { name: text.navTrail });
     await expect(trail.getByRole("link")).toHaveText([COORDINATION_TITLE]);
