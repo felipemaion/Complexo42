@@ -105,8 +105,10 @@ consentimento próprio.
 - **A pontuação roda no servidor** (ADR 0014 §1), é uma função pura, configurável e coberta por
   testes. O navegador manda só as respostas, que nunca vão para o log nem para o `localStorage`.
   Para sobreviver ao recarregar (#797), o andamento fica no `sessionStorage` da aba, preso à conta
-  e à versão do termo, e é apagado ao aceitar a casa, ao recusar o termo e na tela de entrar; some
-  ao fechar a aba. O que o servidor guarda está no ADR 0014 §5.
+  e à versão do termo, e vale por 2 horas (prazo provisório). É apagado ao aceitar a casa, ao
+  recusar o termo, quando o servidor o recusa, com a casa já definida e nas telas de entrar e de
+  conta excluída. Fechar a aba nem sempre apaga: o navegador pode devolvê-lo ao reabrir a aba
+  fechada ou recuperar a sessão, e o copia ao duplicar a aba; nesses casos ele passa pelo disco. O que o servidor guarda está no ADR 0014 §5.
 - **Interface:**
   - uma pergunta por tela, com o progresso visível ("3 de 26"), os seis círculos de intensidade
     (nenhum marcado de início) e o botão "próxima";

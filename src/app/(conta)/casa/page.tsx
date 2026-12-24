@@ -1,3 +1,4 @@
+import { ClearAnswersDraft } from "@/modules/houses/components/clear-answers-draft";
 import type { Metadata } from "next";
 import { instance } from "@config/instance";
 import { toPublicQuestionnaire, totemName } from "@/modules/questionnaire";
@@ -48,6 +49,7 @@ export default async function HousePage({ searchParams }: Readonly<{ searchParam
         })
     : null;
 
+  const questionnaire = toPublicQuestionnaire(getQuestionnaire());
   return (
     <PageShell width="content">
       <h1 className="text-3xl font-bold sm:text-4xl">{text.title}</h1>
@@ -58,6 +60,8 @@ export default async function HousePage({ searchParams }: Readonly<{ searchParam
           {text.coordinationEndedNotice.replaceAll("{house}", ended.name)}
         </p>
       )}
+      {/* Casa já definida (aceita em outra aba ou pela coordenação): a aba não fica com respostas (#797). */}
+      {house && <ClearAnswersDraft />}
       {house && !changing ? (
         <div className={cardClass()}>
           <HousePresentation
@@ -93,9 +97,10 @@ export default async function HousePage({ searchParams }: Readonly<{ searchParam
         </div>
       ) : (
         <HouseFlow
+          key={`${user.id}:${questionnaire.consentTermVersion}`}
           owner={user.id}
           houses={instance.houses}
-          questionnaire={toPublicQuestionnaire(getQuestionnaire())}
+          questionnaire={questionnaire}
           text={text}
           {...(change && { change })}
         />

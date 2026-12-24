@@ -811,7 +811,7 @@ precisa existir; repetir a versão mantém a primeira data e não gera outro
 existem. Entram só por migration ou seed (sem grant para a API); a versão do arquivo do
 questionário instalado no servidor precisa estar aqui. RLS: só o
 titular lê; sem grant de escrita. **A pontuação roda no servidor do app** (ADR 0014 §1): o
-navegador manda só as respostas (antes do envio, o andamento fica só no `sessionStorage` da aba, #797, ADR 0008 §2.1). O banco recebe só a casa, o totem e as notas
+navegador manda só as respostas (antes do envio, o andamento fica no `sessionStorage` da aba por até 2 horas, #797, ADR 0008 §2.1). O banco recebe só a casa, o totem e as notas
 **cifrados**; as respostas não chegam mais ao banco (só estão em pedidos antigos de `house_analysis_requests`, abaixo).
 
 ### `questionnaire_results` e `house_analysis_requests` (ADR 0014, #172)

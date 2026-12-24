@@ -8,7 +8,7 @@
 // guarda no pedido de análise do resultado inconclusivo. O navegador não manda casa nem totem.
 // tests/house-privacy.test.ts e e2e/house-live.spec.ts conferem.
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useState, useTransition } from "react";
+import { useEffect, useRef, useMemo, useState, useTransition } from "react";
 import type { InstanceConfig } from "@/modules/instance";
 import { IntensityScale } from "@/modules/questionnaire/components/intensity-scale";
 import { SpiderChart } from "@/modules/questionnaire/components/spider-chart";
@@ -88,8 +88,12 @@ export function HouseFlow({ owner, houses, questionnaire, text, change }: Readon
     // eslint-disable-next-line react-hooks/set-state-in-effect
     if (saved) setState((current) => nextFlow(current, { type: "restored", ...saved }, ctx));
   }, [change, owner, version, ctx]);
+  // Termo recusado pelo servidor: o andamento é apagado e não volta a ser gravado nesta montagem.
+  const staleTerm = useRef(false);
   useEffect(() => {
     if (change) return;
+    if (state.refusal?.error === "stale_consent") staleTerm.current = true;
+    if (staleTerm.current) return clearDraft();
     if (state.step.kind === "question" && Object.keys(state.answers).length > 0) saveDraft(tabStore(), { owner, version }, state.answers, state.step.index);
     // Recusou o termo ou trocou de caminho: as respostas foram descartadas.
     if (state.step.kind === "activities") clearDraft();
