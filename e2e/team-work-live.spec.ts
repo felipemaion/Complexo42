@@ -1,6 +1,7 @@
 import { createCipheriv, randomBytes } from "node:crypto";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Browser, type Page } from "@playwright/test";
+import { closeMissions } from "./close-missions";
 import { giveHouse } from "./give-house";
 import { dateBr, day } from "./relative-date";
 import { uniqueEmail } from "./unique-email";
@@ -34,6 +35,10 @@ const admin = (path: string, init: RequestInit = {}) =>
     headers: { apikey: SERVICE!, Authorization: `Bearer ${SERVICE}`, "Content-Type": "application/json", ...init.headers },
   });
 
+/** Quem este arquivo criou: no fim, as missões abertas dessas pessoas são canceladas, para o banco local não acumular (#678). */
+const createdPeople: string[] = [];
+test.afterAll(() => closeMissions(admin, createdPeople));
+
 async function unitId(path: string): Promise<string> {
   const [unit] = await (await admin(`/rest/v1/units?path=eq.${path}&select=id`)).json();
   return unit.id;
@@ -43,6 +48,7 @@ async function createPerson(tag: string, inUnit?: string, name?: string): Promis
   const email = uniqueEmail(`tarefas.${tag}`);
   const password = `Tarefas-${tag}-${Date.now()}-teste-longa`;
   const user = await (await admin("/auth/v1/admin/users", { method: "POST", body: JSON.stringify({ email, password, email_confirm: true }) })).json();
+  createdPeople.push(user.id);
   const res = await admin("/rest/v1/profiles", {
     method: "POST",
     headers: { Prefer: "return=minimal" },
