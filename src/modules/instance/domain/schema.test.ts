@@ -511,7 +511,7 @@ const valid = {
   series: {
     houses: [],
     levels: [{ key: "d", name: "D" }],
-    leaders: { title: "t", menuLink: "t", intro: "t", leads: "t", empty: "t", failed: "t" },
+    national: { title: "t", menuLink: "t", intro: "t", leads: "t", member: "t", empty: "t", failed: "t", alone: "t", searchLabel: "t", searchCount: "t", searchEmpty: "t", pagerTopLabel: "t", pagerBottomLabel: "t" },
     trail: {
       analysisMax: 1,
       text: {

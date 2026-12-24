@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { pendingCards } from "./pending-queues";
 
-const all = ["waitlist", "messageReports", "missions", "academy", "teams", "leaderSeries", "skillsQueue"] as const;
+const all = ["waitlist", "messageReports", "missions", "academy", "teams", "nationalSeries", "skillsQueue"] as const;
 
 describe("pendingCards", () => {
   it("um cartão por fila com o que esperar, na ordem fixa, cada um com o destino da fila", () => {

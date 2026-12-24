@@ -101,7 +101,7 @@ describe("screenCommands", () => {
     expect(screenCommands(national, { questionnaireNational: true })).toEqual(coordinationCommands.filter((command) => command !== "houseMembers"));
     const withoutQuestionnaire = screenCommands(national, { questionnaireNational: false });
     for (const command of ["results", "queue", "delegations", "window"]) expect(withoutQuestionnaire).not.toContain(command);
-    expect(withoutQuestionnaire).toEqual(expect.arrayContaining(["states", "regions", "allowlist", "academy", "skillsQueue", "skillsCatalog", "leaderSeries"]));
+    expect(withoutQuestionnaire).toEqual(expect.arrayContaining(["states", "regions", "allowlist", "academy", "skillsQueue", "skillsCatalog", "nationalSeries"]));
   });
 });
 

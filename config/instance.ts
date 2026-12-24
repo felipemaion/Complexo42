@@ -1825,14 +1825,21 @@ export const instance = parseInstanceConfig({
         other: "outro motivo",
       },
     },
-    // A tela da Nacional (#823): líderes de casa que nenhum líder da mesma casa pode conferir.
-    leaders: {
-      title: "Séries dos líderes de casa",
-      menuLink: "Séries dos líderes de casa",
-      intro: "Líderes sem outro líder da mesma casa acima deles. A Nacional muda a série e confere a trilha.",
+    // A tela da Nacional (#823, #828): líderes e membros que nenhum líder da casa pode conferir.
+    national: {
+      title: "Séries que a Nacional confere",
+      menuLink: "Séries que a Nacional confere",
+      intro: "Pessoas sem nenhum líder da própria casa acima delas. A Nacional muda a série e confere a trilha.",
       leads: "Líder de {house} em {unit}",
-      empty: "Ninguém aqui: todos os líderes têm um líder da mesma casa acima.",
+      member: "{house} · {unit}",
+      empty: "Ninguém aqui: todos têm um líder da casa acima.",
       failed: "Não foi possível carregar a lista. Tente de novo mais tarde.",
+      alone: "Hoje ninguém pode conferir a sua trilha. Nomeie um líder da sua casa num território acima do seu. Se você já lidera a casa no país, peça à equipe que cuida do sistema outro gestor nacional. Para nomear:",
+      searchLabel: "Buscar pessoa, casa ou unidade",
+      searchCount: "Encontradas: {count}",
+      searchEmpty: "Ninguém encontrado com essa busca.",
+      pagerTopLabel: "Páginas da lista, acima",
+      pagerBottomLabel: "Páginas da lista, abaixo",
     },
     text: {
       mine: "Sua série: {series}",
@@ -2375,7 +2382,7 @@ export const instance = parseInstanceConfig({
         academy: { one: "turma a confirmar", many: "turmas a confirmar" },
         swaps: { one: "pedido de troca de equipe", many: "pedidos de troca de equipe" },
         relocations: { one: "pedido de remanejamento", many: "pedidos de remanejamento" },
-        series: { one: "trilha de líder para conferir", many: "trilhas de líderes para conferir" },
+        series: { one: "trilha para conferir", many: "trilhas para conferir" },
         skills: { one: "habilidade sugerida", many: "habilidades sugeridas" },
       },
     },

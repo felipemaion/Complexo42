@@ -39,7 +39,7 @@ const COMMAND: Readonly<Record<CoordinationCommand, { href: string; label: strin
   academy: { href: "/coordenacao/participacao", label: instance.academy.queue.menuLink },
   skillsQueue: { href: "/coordenacao/habilidades", label: instance.skills.queue.menuLink },
   skillsCatalog: { href: "/coordenacao/habilidades/catalogo", label: instance.skills.catalog.menuLink },
-  leaderSeries: { href: "/coordenacao/series", label: instance.series.leaders.menuLink },
+  nationalSeries: { href: "/coordenacao/series", label: instance.series.national.menuLink },
 };
 
 /** Colunas da grade pelo número de grupos: 1 no celular, até 4 no computador (#667). Classes inteiras, para o Tailwind achá-las. */
@@ -64,8 +64,8 @@ export async function CoordinationScopeScreen({ href, user, client }: Readonly<{
   const questionnaireNational = scope.kind === "national" && (await readCoordinationLinks()).national;
   const allowed = screenCommands(scope, { questionnaireNational })
     .filter((command) => command !== "messageReports" || instance.messages.enabled)
-    // Só há série de líder para mudar se alguma casa tem séries (#823).
-    .filter((command) => command !== "leaderSeries" || instance.series.houses.length > 0);
+    // Só há série para mudar se alguma casa tem séries (#823).
+    .filter((command) => command !== "nationalSeries" || instance.series.houses.length > 0);
   // A fila de casos do questionário só entra no menu quando há caso (a tela continua abrindo pelo endereço).
   const casesClient = allowed.includes("queue") ? await sessionHouseClient() : null;
   const cases = casesClient !== null && (await hasOpenCases(casesClient));

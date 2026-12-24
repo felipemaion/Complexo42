@@ -121,6 +121,9 @@ enviar**; o que for enviado depois do prazo é guardado por 30 dias sem conferê
   leituras (todas as funções que contam passam a incluir este evento) e aparece em "quem acessou o meu contato".
 - Tudo entra em "Baixar meus dados" (decifrado, para a própria pessoa), sai em cascata na exclusão da conta e é descrito
   no `docs/MODELO_DADOS.md` na parte que criar cada campo.
+- **Quem pode conferir, para a guarda (#828):** `app.series_reviewable`, isto é, um líder da casa acima ou outro gestor
+  nacional, com a pessoa no aceite vigente. A limpeza diária anota em `unreviewable_at` a última vez sem ninguém, e o prazo
+  novo conta dali mais um dia. Sem essa chamada diária, o envio sai antes da hora.
 
 ### 6. Telas
 
@@ -128,8 +131,11 @@ enviar**; o que for enviado depois do prazo é guardado por 30 dias sem conferê
   que funciona sem JavaScript.
 - **O líder**, nos membros da casa: a série de cada um e o contador de itens a confirmar; na ficha, os itens (links lado a
   lado, como na ADR 0027), "Confirmar", "Devolver" e "Passar para…" com o motivo.
-- **A Nacional**, em "Séries dos líderes de casa" (#823): só os líderes que nenhum líder da mesma casa, com acesso, pode
-  conferir (`series_leaders_without_above`), com as mesmas ações da tela do líder. Quem espera conferência vem primeiro.
+- **A Nacional**, em "Séries que a Nacional confere" (#823, #828): líderes e membros que nenhum líder da mesma casa, com
+  acesso, pode conferir (`series_without_house_leader`), com busca, páginas e as mesmas ações da tela do líder. Quem espera
+  conferência vem primeiro. O gestor nacional único não confere a própria trilha: a tela pede que
+  ele nomeie um líder da casa acima dele. Se ele já lidera a casa no país, só o operador resolve, com outro gestor na raiz
+  (`bootstrap-coordenacao.sh --adicionar-outro`).
 
 ### 7. Entrega em partes
 

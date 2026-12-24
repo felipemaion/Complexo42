@@ -75,7 +75,7 @@ create function pg_temp.enc() returns text language sql immutable as $$ select '
 grant execute on function pg_temp.enc() to authenticated;
 create function pg_temp.listed() returns text language sql as $$
   select coalesce(string_agg(p.name, ',' order by p.name), '')
-  from public.series_leaders_without_above() as l join people as p on p.id = l.profile_id
+  from public.series_without_house_leader() as l join people as p on p.id = l.profile_id
 $$;
 grant execute on function pg_temp.listed() to authenticated;
 create function pg_temp.waiting() returns integer language sql as $$
@@ -83,15 +83,15 @@ create function pg_temp.waiting() returns integer language sql as $$
 $$;
 grant execute on function pg_temp.waiting() to authenticated;
 
-select ok(not has_function_privilege('anon', 'public.series_leaders_without_above()', 'execute'), 'anônimo não executa');
+select ok(not has_function_privilege('anon', 'public.series_without_house_leader()', 'execute'), 'anônimo não executa');
 select ok(not has_function_privilege('authenticated', 'app.has_series_reviewer(uuid)', 'execute'), 'a regra interna não se chama pela API');
 
 set local role authenticated;
 select pg_temp.login('nat');
-select is(pg_temp.listed(), 'lsp,lsp2', 'a Nacional vê os líderes sem líder da mesma casa acima; não o de baixo, o membro nem o de casa sem séries');
-select is((select level from public.series_leaders_without_above() where profile_id = pg_temp.person('lsp')), 'd', 'com a série');
-select is((select house_key || ':' || unit_name from public.series_leaders_without_above() where profile_id = pg_temp.person('lsp')), 'atenas:sp', 'a casa e a unidade que lidera');
-select ok((select in_trail and not has_video and delivered = 0 and erase_at is null from public.series_leaders_without_above() where profile_id = pg_temp.person('lsp')), 'na trilha, sem vídeo e sem nada a conferir');
+select is(pg_temp.listed(), 'lsp,lsp2', 'a Nacional vê os líderes sem líder da mesma casa acima; não o de baixo, o membro que tem líder nem o de casa sem séries');
+select is((select level from public.series_without_house_leader() where profile_id = pg_temp.person('lsp')), 'd', 'com a série');
+select is((select house_key || ':' || unit_name from public.series_without_house_leader() where profile_id = pg_temp.person('lsp')), 'atenas:sp', 'a casa e a unidade que lidera');
+select ok((select in_trail and not has_video and delivered = 0 and erase_at is null from public.series_without_house_leader() where profile_id = pg_temp.person('lsp')), 'na trilha, sem vídeo e sem nada a conferir');
 select is(pg_temp.waiting(), 0, 'sem envio, nada em "Para fazer agora"');
 
 -- Só a Nacional
@@ -110,9 +110,9 @@ select is(pg_temp.listed(), '', 'nem quem está na lista');
 select lives_ok($$ select public.save_series_item('columns', '["nature","health","technology"]'::jsonb, true) $$, 'lsp entrega uma etapa');
 select lives_ok($$ select public.save_series_item('analysis', to_jsonb(pg_temp.enc()), true) $$, 'e a análise');
 select pg_temp.login('nat');
-select is((select profile_id from public.series_leaders_without_above() limit 1), pg_temp.person('lsp'), 'quem espera conferência vem primeiro');
-select is((select delivered from public.series_leaders_without_above() where profile_id = pg_temp.person('lsp')), 2, 'com quantas etapas esperam');
-select ok((select erase_at > now() from public.series_leaders_without_above() where profile_id = pg_temp.person('lsp')), 'e até quando conferir');
+select is((select profile_id from public.series_without_house_leader() limit 1), pg_temp.person('lsp'), 'quem espera conferência vem primeiro');
+select is((select delivered from public.series_without_house_leader() where profile_id = pg_temp.person('lsp')), 2, 'com quantas etapas esperam');
+select ok((select erase_at > now() from public.series_without_house_leader() where profile_id = pg_temp.person('lsp')), 'e até quando conferir');
 select is(pg_temp.waiting(), 1, '"Para fazer agora" conta trilhas, não etapas');
 select pg_temp.login('spm');
 select is(pg_temp.waiting(), 0, 'e só para a Nacional');
@@ -122,10 +122,10 @@ select pg_temp.login('nat');
 select lives_ok(format($$ select public.set_series_video(%L, 'https://youtu.be/a') $$, pg_temp.person('lsp')), 'informa o vídeo');
 select lives_ok(format($$ select public.review_series_item(%L, 'columns', 'incomplete') $$, pg_temp.person('lsp')), 'devolve');
 select lives_ok(format($$ select public.review_series_item(%L, 'analysis', null) $$, pg_temp.person('lsp')), 'confirma');
-select is((select delivered from public.series_leaders_without_above() where profile_id = pg_temp.person('lsp')), 0, 'nada mais espera');
+select is((select delivered from public.series_without_house_leader() where profile_id = pg_temp.person('lsp')), 0, 'nada mais espera');
 select is(pg_temp.waiting(), 0, 'nem em "Para fazer agora"');
 select lives_ok(format($$ select public.set_series(%L, 'b', 'direct_entry') $$, pg_temp.person('lsp')), 'muda a série');
-select ok((select level = 'b' and not in_trail and not overdue from public.series_leaders_without_above() where profile_id = pg_temp.person('lsp')), 'fora da primeira série, segue na lista sem trilha');
+select ok((select level = 'b' and not in_trail and not overdue from public.series_without_house_leader() where profile_id = pg_temp.person('lsp')), 'fora da primeira série, segue na lista sem trilha');
 
 -- A lista é o avesso de quem algum líder pode conferir
 select pg_temp.login('lsp');

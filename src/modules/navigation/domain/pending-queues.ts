@@ -17,7 +17,7 @@ const QUEUES: Readonly<Record<PendingQueue, { command: CoordinationCommand; href
   swaps: { command: "teams", href: "/coordenacao/equipes" },
   // Sem comando próprio no menu: aparece onde o gestor cuida das equipes.
   relocations: { command: "teams", href: "/coordenacao/remanejamentos" },
-  series: { command: "leaderSeries", href: "/coordenacao/series" },
+  series: { command: "nationalSeries", href: "/coordenacao/series" },
   skills: { command: "skillsQueue", href: "/coordenacao/habilidades", cap: openSuggestionsLimit },
 };
 

@@ -1,4 +1,4 @@
-// Séries dos líderes de casa (#823): só a Nacional abre; a lista mostra o que cada líder espera, e a página da trilha só abre
+// Séries que a Nacional confere (#823): só a Nacional abre; a lista mostra o que cada líder espera, e a página da trilha só abre
 // para quem está na lista.
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -6,7 +6,7 @@ import { instance } from "@config/instance";
 
 const A = "00000000-0000-4000-8000-000000000001";
 const B = "00000000-0000-4000-8000-000000000002";
-const state = vi.hoisted(() => ({ scopes: [] as unknown, leaders: [] as unknown, opened: [] as string[], items: [] as unknown[], links: [] as unknown[] }));
+const state = vi.hoisted(() => ({ scopes: [] as unknown, people: [] as unknown, alone: false, opened: [] as string[], items: [] as unknown[], links: [] as unknown[] }));
 
 vi.mock("server-only", () => ({}));
 vi.mock("next/navigation", () => ({ notFound: () => { throw new Error("NOT_FOUND"); }, redirect: () => {} }));
@@ -17,24 +17,25 @@ vi.mock("@/modules/houses", async (original) => ({
   ...(await original<typeof import("@/modules/houses")>()),
   sessionHouseClient: async () => ({}),
   coordinationViewDeps: () => ({ crypto: {} }),
-  readSeriesLeaders: async () => state.leaders,
+  readNationalSeries: async () => state.people,
+  readOwnSeriesUnreviewable: async () => state.alone,
   readSeriesTrail: async (_: unknown, id: string) => (state.opened.push(id), { dueAt: "", finalAt: "", videoUrl: null, items: state.items, links: state.links }),
 }));
 
 const { default: Page } = await import("./page");
 const { default: PersonPage } = await import("./[pessoa]/page");
-const text = instance.series.leaders;
+const text = instance.series.national;
 const render = async (query: Record<string, string> = {}) => renderToStaticMarkup(await Page({ searchParams: Promise.resolve(query) }));
 const open = async (pessoa: string) => renderToStaticMarkup(await PersonPage({ params: Promise.resolve({ pessoa }), searchParams: Promise.resolve({}) }));
 const scope = (kind: string, href: string) => ({ kind, href, title: "t", unitId: "u", houseKey: null, hasQuestionnaireDelegation: false });
 const soon = new Date(Date.now() + 5 * 24 * 60 * 60 * 1000).toISOString();
 const house = instance.houses[0]!;
-const waiting = { id: A, name: "Ana Teste", house: house.id, unit: "Estado A", level: "d", pending: { delivered: 2, overdue: true, hasVideo: false, eraseAt: soon } };
-const promoted = { id: B, name: null, house: house.id, unit: "Estado B", level: "c", pending: null };
+const waiting = { id: A, name: "Ana Teste", house: house.id, unit: "Estado A", leads: true, level: "d", pending: { delivered: 2, overdue: true, hasVideo: false, eraseAt: soon } };
+const promoted = { id: B, name: null, house: house.id, unit: "Estado B", leads: false, level: "c", pending: null };
 
-beforeEach(() => Object.assign(state, { scopes: [scope("national", "/coordenacao/nacional")], leaders: [waiting, promoted], opened: [], items: [], links: [] }));
+beforeEach(() => Object.assign(state, { scopes: [scope("national", "/coordenacao/nacional")], people: [waiting, promoted], alone: false, opened: [], items: [], links: [] }));
 
-describe("Séries dos líderes de casa", () => {
+describe("Séries que a Nacional confere", () => {
   it.each([
     ["state", "/coordenacao/estadual/sp"],
     ["region", "/coordenacao/regional/u"],
@@ -65,9 +66,9 @@ describe("Séries dos líderes de casa", () => {
   });
 
   it("lista vazia e falha de leitura têm textos diferentes; o resultado da ação aparece", async () => {
-    state.leaders = [];
+    state.people = [];
     expect(await render()).toContain(text.empty);
-    state.leaders = null;
+    state.people = null;
     expect(await render()).toContain(text.failed);
     expect(await render({ serie: "1" })).toContain("Série alterada.");
     expect(await render({ erro_serie: "x" })).toContain(instance.series.text.errors.failed);
@@ -90,5 +91,32 @@ describe("Séries dos líderes de casa", () => {
     expect(html).not.toContain(instance.series.trail.text.returnLabel);
     expect(html).not.toContain(instance.series.trail.text.videoField);
     expect(await open(A)).toContain(instance.series.trail.text.returnLabel);
+  });
+
+  it("o membro sem líder da casa aparece com a casa e a unidade, sem dizer que lidera (#828)", async () => {
+    state.people = [{ ...promoted, name: "Bia Teste" }];
+    const html = await render();
+    expect(html).toContain(text.member.replace("{house}", house.name).replace("{unit}", "Estado B"));
+    expect(html).not.toContain(text.leads.split("{")[0]!);
+  });
+
+  it("20 por página; a busca acha por nome, casa ou unidade na lista inteira", async () => {
+    const id = (n: number) => `00000000-0000-4000-8000-0000000001${String(n).padStart(2, "0")}`;
+    state.people = Array.from({ length: 25 }, (_, n) => ({ ...promoted, id: id(n), name: `Pessoa ${n}`, unit: n === 24 ? "Região Única" : "Estado B" }));
+    const count = (html: string) => html.match(/data-testid="series-person"/g)?.length ?? 0;
+    expect(count(await render())).toBe(20);
+    expect(count(await render({ pagina: "2" }))).toBe(5);
+    const html = await render({ q: "regiao unica" });
+    expect(count(html)).toBe(1);
+    expect(html).toContain("Pessoa 24");
+    expect(await render({ q: "ninguém" })).toContain(text.searchEmpty);
+  });
+
+  it("quem ninguém pode conferir é avisado de como resolver (#828)", async () => {
+    expect(await render()).not.toContain('data-testid="series-alone"');
+    state.alone = true;
+    const html = await render();
+    expect(html).toContain(text.alone);
+    expect(html).toContain('href="/coordenacao/papeis"');
   });
 });

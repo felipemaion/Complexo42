@@ -29,7 +29,7 @@ const screens: [string, string, string][] = [
   ["academy", instance.academy.queue.menuLink, instance.academy.queue.title],
   ["skillsQueue", skills.queue.menuLink, skills.queue.title],
   ["skillsCatalog", skills.catalog.menuLink, skills.catalog.title],
-  ["leaderSeries", instance.series.leaders.menuLink, instance.series.leaders.title],
+  ["nationalSeries", instance.series.national.menuLink, instance.series.national.title],
 ];
 
 describe("menu da coordenação", () => {
