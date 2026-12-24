@@ -41,18 +41,20 @@ describe("andamento na aba (#797)", () => {
   it("avisa junto do termo que o andamento fica na aba", () => {
     mount();
     expect(screen.getByTestId("consent-draft-notice").textContent).toBe(text.consentDraftNotice);
+    expect(text.consentDraftNotice).toContain("toque em Sair");
+    expect(text.consentDraftNotice).not.toMatch(/hora/);
   });
 
-  it("ver o resultado conta como uso: a hora do andamento é renovada", async () => {
-    seed();
-    const later = Date.now() + 50 * 60 * 1000;
-    actions.submitAnswersAction.mockReturnValue(new Promise(() => {}));
+  it("voltar ao termo e recarregar não perde as respostas: volta à primeira pergunta", async () => {
+    saveDraft(window.sessionStorage, { owner: "u1", version: questionnaire.consentTermVersion }, { [ids[0]!]: 5 }, 0);
     mount();
     await waitFor(() => screen.getByTestId("question-progress"));
-    const clock = vi.spyOn(Date, "now").mockReturnValue(later);
-    fireEvent.click(screen.getByRole("button", { name: text.finishButton }));
-    await waitFor(() => expect(JSON.parse(window.sessionStorage.getItem("questionario:andamento")!).at).toBe(later));
-    clock.mockRestore();
+    fireEvent.click(screen.getByRole("button", { name: /Voltar/ }));
+    expect(screen.getByTestId("consent-term")).toBeTruthy();
+    cleanup();
+    mount();
+    await waitFor(() => expect(screen.getByTestId("question-progress").textContent).toBe(`1 de ${ids.length}`));
+    expect(screen.getAllByRole("radio").filter((r) => r.getAttribute("aria-checked") === "true")).toHaveLength(1);
   });
 
   it("retoma na última pergunta; termo vencido no envio apaga e não regrava", async () => {

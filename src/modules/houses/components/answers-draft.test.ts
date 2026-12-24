@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { answerValues } from "@/modules/questionnaire";
-import { clearDraft, DRAFT_TTL_MS, readDraft, saveDraft } from "./answers-draft";
+import { clearDraft, readDraft, saveDraft } from "./answers-draft";
 
 const ids = ["i1", "i2", "i3"];
 const who = { owner: "u1", version: "termo-1" };
@@ -27,16 +27,9 @@ describe("andamento do questionário na aba (#797)", () => {
     expect(readDraft(s, who, ids)).toEqual({ answers: { i1: value }, index: 0 });
   });
 
-  it("vale por 1 hora sem uso (decisão 2.20b)", () => {
-    expect(DRAFT_TTL_MS).toBe(60 * 60 * 1000);
-  });
-
-  it("passado o prazo, é apagado em vez de retomado", () => {
-    const s = store();
-    saveDraft(s, who, { i1: 3 }, 0, 1_000);
-    expect(readDraft(s, who, ids, 1_000 + DRAFT_TTL_MS)).not.toBeNull();
-    expect(readDraft(s, who, ids, 1_001 + DRAFT_TTL_MS)).toBeNull();
-    expect(s.data.size).toBe(0);
+  it("não vence por tempo (decisão 2.20b): rascunho antigo ainda é retomado", () => {
+    const s = store({ "questionario:andamento": JSON.stringify({ ...who, answers: { i1: 3 }, index: 0 }) });
+    expect(readDraft(s, who, ids)).toEqual({ answers: { i1: 3 }, index: 0 });
   });
 
   it.each([
@@ -51,11 +44,10 @@ describe("andamento do questionário na aba (#797)", () => {
 
   it.each([
     ["não é json", "{"],
-    ["pergunta inexistente", JSON.stringify({ ...who, at: Date.now(), answers: { x: 2 }, index: 0 })],
-    ["valor fora da escala", JSON.stringify({ ...who, at: Date.now(), answers: { i1: 2 }, index: 0 })],
-    ["sem a hora", JSON.stringify({ ...who, answers: { i1: 3 }, index: 0 })],
-    ["índice fora", JSON.stringify({ ...who, at: Date.now(), answers: { i1: 3 }, index: 9 })],
-    ["pula pergunta sem resposta", JSON.stringify({ ...who, at: Date.now(), answers: { i1: 3 }, index: 2 })],
+    ["pergunta inexistente", JSON.stringify({ ...who, answers: { x: 2 }, index: 0 })],
+    ["valor fora da escala", JSON.stringify({ ...who, answers: { i1: 2 }, index: 0 })],
+    ["índice fora", JSON.stringify({ ...who, answers: { i1: 3 }, index: 9 })],
+    ["pula pergunta sem resposta", JSON.stringify({ ...who, answers: { i1: 3 }, index: 2 })],
   ])("entrada inválida (%s) é apagada", (_label, raw) => {
     const s = store();
     saveDraft(s, who, { i1: 3 }, 0);
