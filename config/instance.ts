@@ -1145,7 +1145,7 @@ export const instance = parseInstanceConfig({
     newTitle: "Adicionar um item",
     titleLabel: "Título",
     linkLabel: "Link",
-    linkHint: "Cole o endereço do site (só https). Vídeo do YouTube ganha prévia. O título e o link são vistos por quem vê o seu perfil.",
+    linkHint: "Cole o endereço do site (só https). Vídeo do YouTube ganha prévia. O título e o link são vistos por quem pode ver o seu portfólio.",
     kindLabel: "Tipo",
     kinds: { video: "Vídeo", image: "Arte ou imagem", text: "Texto", other: "Outro" },
     add: "Adicionar",
