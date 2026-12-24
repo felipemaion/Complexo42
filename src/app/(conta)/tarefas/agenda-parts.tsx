@@ -28,7 +28,8 @@ export function countableOf(entry: Entry): Countable {
 }
 
 function TaskCard({ task, userId, place }: Readonly<{ task: MyTask; userId: string; place: TaskPlace }>) {
-  const actions = myActions(task, userId);
+  // Como no painel: enquanto espera outra, o banco recusa o início (#845).
+  const actions = myActions(task, userId).filter((action) => action !== "start" || task.waitingOn.length === 0);
   return (
     <li id={taskAnchor(task.id)} className={`${agendaCardClass} ${place.task === task.id ? agendaOpenClass : ""}`} data-testid="my-task">
       <div className="flex min-w-0 flex-col gap-1">
@@ -42,6 +43,7 @@ function TaskCard({ task, userId, place }: Readonly<{ task: MyTask; userId: stri
           {task.missionTitle} · {text.status[task.status]} · <span className="whitespace-nowrap">{text.dueOn.replace("{date}", dateBr(task.dueOn))}</span>
         </p>
         <Worth points={taskWorth(task)} />
+        {task.waitingOn.length > 0 && <p className="text-base break-words" data-testid="waiting-on">{text.waitingOn.replace("{titles}", () => task.waitingOn.join(", "))}</p>}
       </div>
       {actions.length > 0 && (
         <div className={agendaActionsClass}>
