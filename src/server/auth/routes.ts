@@ -8,6 +8,8 @@ export const ACCOUNT_PATH = "/conta";
 export const PROFILE_PATH = `${ACCOUNT_PATH}/dados`;
 /** "Minhas tarefas" (#431). */
 export const TASKS_PATH = "/tarefas";
+/** O cronograma de todas as missões juntas (#719). */
+export const TASKS_SCHEDULE_PATH = `${TASKS_PATH}?aba=cronograma`;
 /** "Minhas tarefas" só de uma missão (#719). */
 export const tasksOfMissionPath = (missionId: string): string => `${TASKS_PATH}?missao=${missionId}`;
 export const ACTIVITIES_PATH = "/coordenacao/atividades";

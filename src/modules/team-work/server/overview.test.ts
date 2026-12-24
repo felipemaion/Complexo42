@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { HouseClient } from "@/modules/houses";
 
 vi.mock("server-only", () => ({}));
-const { readMissionTasks, readOpenWork, readRunTasks } = await import("./overview");
+const { readMissionTasks, readOpenWork, readRunTasks, readScheduleTasks } = await import("./overview");
 
 type Result = { data: unknown; error: unknown };
 function fake(tables: Record<string, Result>) {
@@ -101,5 +101,23 @@ describe("readRunTasks", () => {
   it("falha ou formato inesperado: nulo", async () => {
     expect(await readRunTasks(fake({ team_tasks: { data: null, error: {} } }).client, ["a"])).toBeNull();
     expect(await readRunTasks(fake({ team_tasks: ok([{ id: 1 }]) }).client, ["a"])).toBeNull();
+  });
+});
+
+describe("readScheduleTasks", () => {
+  const row = (id: string) => ({ id, title: `Tarefa ${id}`, mission_id: "m1", status: "todo", assignee_id: null, due_on: "2027-01-10", starts_on: null, created_at: "2027-01-02T01:00:00Z", requires_approval: false });
+
+  it("lê as tarefas das missões pedidas com as dependências e o dia da criação em Brasília", async () => {
+    const { client, filters } = fake({ team_tasks: ok([row("t1"), row("t2")]), team_task_dependencies: ok([{ task_id: "t2", depends_on: "t1" }]) });
+    const read = await readScheduleTasks(client, ["m1", "m1"]);
+    expect(read?.map((t) => t.dependsOn)).toEqual([[], ["t1"]]);
+    expect(read?.[0]).toMatchObject({ missionId: "m1", dueOn: "2027-01-10", createdOn: "2027-01-01" });
+    expect(filters).toContainEqual(["team_tasks", "mission_id", ["m1"]]);
+    expect(filters).toContainEqual(["team_task_dependencies", "mission_id", ["m1"]]);
+  });
+
+  it("falha nas tarefas ou nas dependências: nulo, para não esconder uma espera", async () => {
+    expect(await readScheduleTasks(fake({ team_tasks: { data: null, error: {} }, team_task_dependencies: ok([]) }).client, ["m1"])).toBeNull();
+    expect(await readScheduleTasks(fake({ team_tasks: ok([row("t1")]), team_task_dependencies: { data: null, error: {} } }).client, ["m1"])).toBeNull();
   });
 });

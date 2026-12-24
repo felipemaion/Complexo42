@@ -24,7 +24,7 @@ async function perform(formData: FormData): Promise<{ url: string; error?: WorkE
   // Os filtros do quadro voltam conferidos (ADR 0024 §5): só valores conhecidos vão para a URL. No formulário têm outro
   // nome, porque `pessoa` já é o responsável em criar e reatribuir.
   const kept = filterQuery(parseMissionFilter({ pessoa: formData.get("filtro_pessoa"), situacao: formData.get("filtro_situacao") }));
-  // "Que eu coordeno" volta para a própria aba. O filtro por missão é só de "Minhas tarefas" (#719).
+  // "Coordeno" volta para a própria aba. O filtro por missão é só de "Minhas tarefas" (#719).
   const onlyMission = formData.get("filtro_missao");
   const isRun = path === TASKS_PATH && formData.get("vista") === "coordeno";
   const filter = isRun ? "&aba=coordeno" : path === TASKS_PATH && isUuid(onlyMission) ? `&missao=${onlyMission.toLowerCase()}` : kept ? `&${kept}` : "";

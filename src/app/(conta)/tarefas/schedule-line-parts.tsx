@@ -13,11 +13,11 @@ const line = text.line;
 const moveLabel: Record<BoardMove, string> = { start: text.start, deliver: text.deliver, approve: text.approve, return: text.giveBack };
 
 const daysText = (days: number) => (days === 1 ? line.dayOne : line.dayMany.replace("{count}", String(days)));
-const weekday = (date: string) => new Intl.DateTimeFormat("pt-BR", { weekday: "short", timeZone: "UTC" }).format(new Date(`${date}T00:00:00Z`)).replace(".", "");
-const shortDate = (date: string) => dateBr(date).slice(0, 5);
+export const weekday = (date: string) => new Intl.DateTimeFormat("pt-BR", { weekday: "short", timeZone: "UTC" }).format(new Date(`${date}T00:00:00Z`)).replace(".", "");
+export const shortDate = (date: string) => dateBr(date).slice(0, 5);
 
 /** Quem espera outra diz qual; assim a mesma coisa não aparece duas vezes. */
-function momentText({ kind, days }: Moment, waiting: string): string {
+export function momentText({ kind, days }: Moment, waiting: string): string {
   if (kind === "approved") return text.status.approved;
   if (kind === "waiting") return line.waitingOn.replace("{titles}", () => waiting);
   if (kind === "doing" && days === 0) return line.doingToday;
@@ -37,7 +37,7 @@ const dotTone: Record<Moment["kind"], string> = {
 
 const rowClass = "relative grid min-w-0 grid-cols-[3rem_1.25rem_minmax(0,1fr)] gap-x-3 py-3";
 
-function DueDate({ date }: Readonly<{ date: string }>) {
+export function DueDate({ date }: Readonly<{ date: string }>) {
   return (
     <p className="text-base leading-tight">
       <span className="block font-semibold">{shortDate(date)}</span>
