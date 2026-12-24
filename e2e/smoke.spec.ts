@@ -18,6 +18,14 @@ test.describe("fumaça: página inicial", () => {
     await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", /noindex/);
   });
 
+  test("/privacidade abre sem login, com o termo e fora dos buscadores", async ({ page }) => {
+    const response = await page.goto("/privacidade");
+    expect(response?.status()).toBe(200);
+    await expect(page).toHaveURL(/\/privacidade$/);
+    await expect(page.getByTestId("consent-term")).toBeVisible();
+    await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", "noindex, nofollow");
+  });
+
   test("tela de espera mostra o texto da configuração, sem dado de ninguém", async ({ page }) => {
     const response = await page.goto("/espera");
     expect(response?.status()).toBe(200);

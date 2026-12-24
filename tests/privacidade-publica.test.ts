@@ -5,7 +5,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { consentTerm } from "@config/consent";
 import { isPublicPath, PRIVACY_PATH } from "@/server/auth/routes";
-import PrivacyPage from "@/app/privacidade/page";
+import PrivacyPage, { metadata } from "@/app/privacidade/page";
 
 describe("página pública de privacidade", () => {
   const html = renderToStaticMarkup(createElement(PrivacyPage));
@@ -22,6 +22,11 @@ describe("página pública de privacidade", () => {
     for (const section of consentTerm.sections) expect(html).toContain(section.heading);
     expect(html).not.toContain("marque a caixa");
     expect(html).not.toContain("<input");
+  });
+
+  // Regra da própria página, não só a do layout: ela vale mesmo quando o site passar a ser indexado (#7).
+  it("fica fora dos buscadores até o jurídico validar o termo", () => {
+    expect(metadata.robots).toEqual({ index: false, follow: false });
   });
 
   it("volta para Entrar", () => {
