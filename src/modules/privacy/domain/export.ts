@@ -34,7 +34,7 @@ export const exportFormatVersion = 25;
 const timestamp = z.string().min(1);
 
 /** A situação do pedido de troca de equipe (#607) em português, para quem lê o arquivo; o que não for conhecido sai como veio. */
-const pointOrigins = { activity: "atividade", course: "curso", adjustment: "correcao" } as const;
+const pointOrigins = { activity: "atividade", course: "curso", team_task: "tarefa_de_equipe", adjustment: "correcao" } as const;
 const adjustmentReasons = { error: "erro", fraud: "fraude", duplicate: "duplicado" } as const;
 
 const swapSituations: Readonly<Record<string, string>> = {
@@ -328,7 +328,7 @@ export const ownDataRowsSchema = z.object({
     .array(
       z.object({
         points: z.number().int(),
-        reason: z.enum(["activity", "course", "adjustment"]),
+        reason: z.enum(["activity", "course", "team_task", "adjustment"]),
         elective: z.boolean(),
         house_key: z.string().nullable(),
         title: z.string().nullable(),

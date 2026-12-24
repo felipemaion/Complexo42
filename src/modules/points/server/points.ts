@@ -10,7 +10,7 @@ export type PointsAccess = "own" | "full" | "partial" | "none" | "failed";
 export const pointsPageSize = 50;
 
 const entryRow = z.object({
-  id: z.number(), points: z.number(), reason: z.enum(["activity", "course", "adjustment"]), elective: z.boolean(), house_key: z.string().nullable(),
+  id: z.number(), points: z.number(), reason: z.enum(["activity", "course", "team_task", "adjustment"]), elective: z.boolean(), house_key: z.string().nullable(),
   title: z.string().nullable(), adjustment_reason: z.enum(adjustReasons).nullable(), can_adjust: z.boolean(), created_at: z.string(), remaining: z.number().nullable(),
 });
 const houseRow = z.object({ house_key: z.string().nullable(), points: z.number(), elective_points: z.number() });

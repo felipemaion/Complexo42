@@ -24,7 +24,9 @@ function Entry({ entry, person }: Readonly<{ entry: PointEntry; person: string }
         ? entry.elective
           ? text.statement.elective
           : text.statement.course
-        : text.statement.activity;
+        : entry.reason === "team_task"
+          ? text.statement.teamTask
+          : text.statement.activity;
   const about = `${title}, ${date.format(new Date(entry.createdAt))}`;
   return (
     <li className={`${cardClass()} min-w-0`} data-testid="point-entry">

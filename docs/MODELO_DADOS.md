@@ -1043,15 +1043,16 @@ Estas tabelas ainda não existem (#30). O livro de pontos já existe, com outra 
 > de comprovante**; dado de saúde é sensível (ADR 0006 §7).
 
 ### `points_ledger`: livro de pontos (#32, ADR 0006, revisão de 2026-12-22; `20261222100000`)
-`id`, `profile_id` null (nulo quando a conta é excluída), `unit_id` e `activity_id` (uuid soltos, como em `activity_events`),
-`house_key` null (a casa **creditada**, a da atividade ou do curso), `points` (positivo; negativo só na correção), `reason`
-(`activity`, `course`, `adjustment`), `elective` (curso de outra casa na hora da aprovação), `adjusts_id` e
+`id`, `profile_id` null (nulo quando a conta é excluída), `unit_id`, `activity_id` e `team_task_id` (uuid soltos, como em `activity_events`),
+`house_key` null (a casa **creditada**, a da atividade ou do curso; nula na tarefa de equipe), `points` (positivo; negativo só na correção), `reason`
+(`activity`, `course`, `team_task`, `adjustment`), `elective` (curso de outra casa na hora da aprovação), `adjusts_id` e
 `adjustment_reason` (`error`, `fraud`, `duplicate`; só na correção), `created_by` null (quem aprovou ou corrigiu), `created_at`.
-Um lançamento por resposta (índice único). Nenhum texto livre.
+Um lançamento por resposta e um por tarefa de equipe (índices únicos). Nenhum texto livre.
 
 - **Só INSERT:** um gatilho recusa UPDATE, DELETE e TRUNCATE. A exceção é a exclusão da conta, que só solta `profile_id` e
   `created_by`.
-- **Escrita:** o gatilho da aprovação de `activity_responses` (menos a de quem publicou) e `adjust_points` (gestor da unidade do lançamento ou acima;
+- **Escrita:** o gatilho da aprovação de `activity_responses` (menos a de quem publicou), o da aprovação de `team_tasks`
+  (o responsável, menos quando ele criou a tarefa; `20261224300000`) e `adjust_points` (gestor da unidade do lançamento ou acima;
   nunca nos próprios pontos; no máximo o que resta do lançamento; `points_adjusted` no `audit_log`).
 - **Leitura:** nada direto pela API. `person_points` (extrato em páginas) e `person_points_by_house` (soma por casa) servem a
   própria pessoa e o monitor ou gestor **nomeado** acima dela. O líder de casa vê só o creditado à casa dele, no território dele
@@ -1063,12 +1064,12 @@ Um lançamento por resposta (índice único). Nenhum texto livre.
 - **LGPD:** entra em "Baixar meus dados" (`points`), sem quem aprovou nem quem corrigiu.
 
 ### Missões e tarefas de equipe (ADR 0019)
-Trabalho interno de **uma** equipe; não usa o catálogo nem dá pontos.
+Trabalho interno de **uma** equipe; não usa o catálogo.
 `team_missions`: `id`, `unit_id` (equipe), `title` (3 a 120), `description` null (≤ 1000), `owner_id` null (responsável),
 `due_on`, `status` (`open`, `completed`, `cancelled`), `created_by`, `created_at`, `closed_at`.
 `team_tasks`: `id`, `mission_id`, `unit_id` (a equipe da missão), `title` (3 a 120), `description` null (≤ 500), `assignee_id` null, `assigned_by`
 (quem distribuiu), `created_by`, `starts_on` null ("Começa em", ≤ `due_on`, ADR 0024), `requires_approval` ("Requer aprovação da entrega": as seguintes esperam a aprovação, ADR 0024), `due_on`, `status` (`todo`, `doing`, `delivered`, `approved`, `cancelled`),
-`delivered_at`, `approved_by`, `approved_at`, `created_at`. O quadro é a visão por `status`.
+`delivered_at`, `approved_by`, `approved_at`, `created_at`, `points` (do responsável na aprovação; escolhido na criação por quem conduz a equipe, padrão 0). O quadro é a visão por `status`.
 `team_task_dependencies` (ADR 0024): `task_id` espera `depends_on`, as duas da mesma missão (`mission_id`, `unit_id`);
 `created_by`, `created_at`. Sem ciclo e no máximo 10 anteriores por tarefa. Sem dado pessoal.
 `team_task_items` (ADR 0025): subitens de uma tarefa (`task_id`, `mission_id`, `unit_id`), `position`, `title` (1 a 120),

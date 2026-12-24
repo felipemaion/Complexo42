@@ -440,7 +440,7 @@ const valid = {
     field: { label: "t", none: "t", hint: "t", fixed: "t", change: "t" },
     homeLink: "t", title: "t", intro: "t", empty: "t", backHome: "t", personTitle: "t", personLink: "t", personEmpty: "t", partialHint: "t", backProfile: "t",
     reasons: { error: "t", fraud: "t", duplicate: "t" },
-    statement: { housesTitle: "t", housesHint: "t", noHouse: "t", electivePart: "{points}", entriesTitle: "t", activity: "t", course: "t", elective: "t", adjustment: "{reason}", goneTitle: "t", remaining: "{points}", older: "t", newest: "t", failed: "t" },
+    statement: { housesTitle: "t", housesHint: "t", noHouse: "t", electivePart: "{points}", entriesTitle: "t", activity: "t", course: "t", elective: "t", adjustment: "{reason}", teamTask: "t", goneTitle: "t", remaining: "{points}", older: "t", newest: "t", failed: "t" },
     adjust: { open: "t", pointsLabel: "{max}", reasonLabel: "t", hint: "t", submit: "t", done: "t", errors: { invalid: "t", forbidden: "t", failed: "t" } },
   },
   courses: {
@@ -640,6 +640,7 @@ const valid = {
     line: { hint: "a", today: "a", approvedOne: "a", approvedMany: "a", overdueDoing: "a", overdueTodo: "a", delivered: "a", doing: "a", doingToday: "a", starts: "a", ready: "a", waitingOn: "a", dayOne: "a", dayMany: "a" },
     // Dependências (ADR 0024): o que uma tarefa espera, o risco e a marca de aprovação.
     requiresApprovalLabel: "Requer aprovação da entrega",
+    pointsHint: "t",
     requiresApprovalHint: "Marque se as tarefas que esperam esta só podem começar depois que a entrega for aprovada. Sem marcar, a entrega basta.",
     requiresApprovalMark: "Requer aprovação da entrega",
     waitingOn: "Espera: {titles}",

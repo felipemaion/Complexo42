@@ -4,13 +4,14 @@ import { notFound } from "next/navigation";
 import { instance } from "@config/instance";
 import { sessionHouseClient } from "@/modules/houses";
 import { CONTACT_VISIBILITY_PATH } from "@/modules/profiles";
-import { colleagues, dependencyControls, dueAfterMission, missionOwners, missionSummary, myActions, ownerName, readTeamWork, scheduleTasks, teamActions, todayBr, toRedistribute, type Mission, type Person, type ScheduledTask, type TeamTask, type TeamWork } from "@/modules/team-work";
+import { colleagues, dependencyControls, dueAfterMission, missionOwners, missionSummary, myActions, ownerName, readTeamWork, scheduleTasks, taskWorth, teamActions, todayBr, toRedistribute, type Mission, type Person, type ScheduledTask, type TeamTask, type TeamWork } from "@/modules/team-work";
 import { readManagedTeams } from "@/modules/teams";
 import { missionBoardPath, personPath, taskAnchor, TASKS_PATH, teamActivitiesPath, teamTimelinePath } from "@/server/auth/routes";
 import { requireUserClient } from "@/server/auth/session";
 import { decryptField } from "@/server/crypto";
 import { buttonClass, cardClass, noticeClass, PageShell, textLinkClass } from "@/modules/ui";
 import { workAction } from "../../actions";
+import { PointsField, Worth } from "../../../pontos/parts";
 import { KeptForm, KeptSubmit } from "../../kept-form";
 import { DependencyMarks, DependencyPanel, RequiresApprovalField } from "../../dependency-parts";
 import { MissionSummaryLine } from "../../schedule-parts";
@@ -105,6 +106,7 @@ function TaskCard({ task, mission, team, me, entry }: Readonly<{ task: TeamTask;
       <p className="text-base break-words text-ink-muted">
         {text.status[task.status]} · {nameOf(team.people, task.assigneeId)} · {text.dueOn.replace("{date}", dateBr(task.dueOn))}
       </p>
+      <Worth points={taskWorth(task)} />
       {dueAfterMission(task.dueOn, mission.dueOn) && <p className={noticeClass("info")}>{text.lateForMission}</p>}
       <div className="flex min-w-0 flex-wrap gap-3">
         {/* Enquanto espera outra tarefa, "Iniciar" não aparece (P2, ADR 0024); o banco recusa de todo jeito. */}
@@ -249,6 +251,7 @@ function MissionCard({ mission, team, me, openTask, collapse }: Readonly<{ missi
               <TextFields max={500} />
               {team.canRun ? <PersonSelect people={assignees} label={text.assigneeLabel} empty={text.choose} required /> : <input type="hidden" name="pessoa" value={me} />}
               <RequiresApprovalField id={`aprovacao-${mission.id}`} />
+              {team.canRun && <PointsField id={`pontos-${mission.id}`} value={0} hint={text.pointsHint} />}
               <KeptSubmit className={buttonClass("primary", "md")} pendingLabel={instance.activities.saving}>
                 {text.createTask}
               </KeptSubmit>

@@ -24,7 +24,7 @@ export function Worth({ points, badge = null }: Readonly<{ points: number; badge
 }
 
 /** O valor atual fora da lista (ela mudou depois da publicação) entra como "manter": o campo vazio não muda nada. */
-export function PointsField({ id, value }: Readonly<{ id: string; value: number }>) {
+export function PointsField({ id, value, hint = text.field.hint }: Readonly<{ id: string; value: number; hint?: string }>) {
   return (
     <div className="flex flex-col gap-1">
       <Field label={text.field.label}>
@@ -38,7 +38,7 @@ export function PointsField({ id, value }: Readonly<{ id: string; value: number 
         </select>
       </Field>
       <p id={id} className="text-base text-ink-muted">
-        {text.field.hint}
+        {hint}
       </p>
     </div>
   );

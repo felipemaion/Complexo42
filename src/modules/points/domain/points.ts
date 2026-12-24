@@ -4,7 +4,7 @@ import { z } from "zod";
 /** Espelha a lista fechada de `adjust_points` (teste compara). */
 export const adjustReasons = ["error", "fraud", "duplicate"] as const;
 export type AdjustReason = (typeof adjustReasons)[number];
-export type PointReason = "activity" | "course" | "adjustment";
+export type PointReason = "activity" | "course" | "team_task" | "adjustment";
 
 export type PointEntry = {
   id: number;

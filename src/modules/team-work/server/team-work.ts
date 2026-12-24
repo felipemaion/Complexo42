@@ -34,7 +34,7 @@ const taskRows = z.array(
   z.object({
     id: z.string(), mission_id: z.string(), title: z.string(), description: z.string().nullable(), status: z.enum(["todo", "doing", "delivered", "approved", "cancelled"]),
     assignee_id: z.string().nullable(), assigned_by: z.string().nullable(), created_by: z.string().nullable(), due_on: z.string(),
-    starts_on: z.string().nullable(), requires_approval: z.boolean(), created_at: z.string(),
+    starts_on: z.string().nullable(), requires_approval: z.boolean(), created_at: z.string(), points: z.number(),
   }),
 );
 const dependencyRows = z.array(z.object({ task_id: z.string(), depends_on: z.string() }));
@@ -48,6 +48,8 @@ export type TeamTask = TaskView & {
   missionId: string; title: string; description: string | null; createdBy: string | null;
   /** ADR 0024: "Começa em" (opcional), a marca "Requer aprovação da entrega", o dia da criação e as anteriores. */
   startsOn: string | null; requiresApproval: boolean; createdOn: string; dependsOn: string[];
+  /** Quanto o responsável ganha na aprovação; 0 quando não vale pontos. */
+  points: number;
   /** ADR 0025: os subitens, na ordem em que foram acrescentados. */
   items: TaskItem[];
 };
@@ -96,7 +98,7 @@ export async function readTeamWork(client: HouseClient, teamId: string, userId: 
     client.from("units").select("id,name,status,type:unit_types!inner(is_team)").eq("id", teamId).maybeSingle(),
     client.rpc("team_roster", { p_team: teamId }),
     client.from("team_missions").select("id,title,description,owner_id,due_on,status").eq("unit_id", teamId).order("due_on", { ascending: true }).limit(200),
-    client.from("team_tasks").select("id,mission_id,title,description,status,assignee_id,assigned_by,created_by,due_on,starts_on,requires_approval,created_at").eq("unit_id", teamId).neq("status", "cancelled").neq("status", "proposed").order("due_on", { ascending: true }).limit(1000),
+    client.from("team_tasks").select("id,mission_id,title,description,status,assignee_id,assigned_by,created_by,due_on,starts_on,requires_approval,created_at,points").eq("unit_id", teamId).neq("status", "cancelled").neq("status", "proposed").order("due_on", { ascending: true }).limit(1000),
     client.from("team_tasks").select("id,mission_id,title,description,created_by").eq("unit_id", teamId).eq("status", "proposed").order("created_at", { ascending: true }).limit(200),
     // Até 10 anteriores por tarefa (ADR 0024): 1000 tarefas cabem em 10000 ligações.
     client.from("team_task_dependencies").select("task_id,depends_on").eq("unit_id", teamId).limit(10000),
@@ -118,7 +120,7 @@ export async function readTeamWork(client: HouseClient, teamId: string, userId: 
   const list = items.data.map((t): TeamTask => ({
     id: t.id, missionId: t.mission_id, title: t.title, description: t.description, status: t.status,
     assigneeId: t.assignee_id, assignedBy: t.assigned_by, createdBy: t.created_by, dueOn: t.due_on,
-    startsOn: t.starts_on, requiresApproval: t.requires_approval, createdOn: dayBr(t.created_at),
+    startsOn: t.starts_on, requiresApproval: t.requires_approval, createdOn: dayBr(t.created_at), points: t.points,
     dependsOn: edges.data.filter((e) => e.task_id === t.id).map((e) => e.depends_on),
     items: checks.data.filter((i) => i.task_id === t.id).map((i) => ({ id: i.id, title: i.title, done: i.done_at !== null })),
   }));
