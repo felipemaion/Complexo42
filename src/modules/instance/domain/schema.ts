@@ -401,12 +401,21 @@ export const instanceConfigSchema = z.strictObject({
       expectTitle: text,
       expectIntro: text,
       expectNone: text,
+      /** Sem respostas guardadas, a comparação usa a nota do eixo: o texto não pode falar em resposta (#802). */
+      expectIntroProfile: text,
+      /** A lista só traz o que ficou do lado oposto ao da casa: a linha diz isso, para não parecer concordância. */
+      answerLine: text.refine((v) => v.includes("{intensity}"), "use {intensity}"),
+      profileLine: text.refine((v) => v.includes("{intensity}"), "use {intensity}"),
+      expectMore: text.refine((v) => v.includes("{count}"), "use {count}"),
+      expectLess: text,
       expectUnavailable: text,
       loading: text,
       backButton: text,
     }),
     /** Enquanto o resultado é enviado ao servidor, logo depois da última pergunta. */
     submitting: text,
+    /** Junto da medalha do totem em "Minha casa": o que é e quem vê (#806). */
+    totemHint: text,
     /** Tela de quem já aceitou a casa. */
     acceptedTitle: text,
     /** Na página da pessoa, sem casa nem resultado (#203): convite para fazer o questionário. */
