@@ -1,0 +1,16 @@
+// Trilha da série inicial (#762, ADR 0029 §5): quando a tela avisa que algo vai ser apagado. Só conforto; quem apaga é o banco.
+
+const NOTICE_MS = 30 * 24 * 60 * 60 * 1000;
+
+/** A data a mostrar, se o apagamento está a 30 dias ou menos; senão, nulo. */
+export function eraseNotice(keepUntil: string | null, now: number = Date.now()): string | null {
+  if (!keepUntil) return null;
+  const left = Date.parse(keepUntil) - now;
+  return left > 0 && left <= NOTICE_MS ? keepUntil : null;
+}
+
+/** Onde a pessoa está no prazo: dentro dele, passado o primeiro mês ou passado o prazo final. */
+export function trailDeadline(dueAt: string, finalAt: string, now: number = Date.now()): "due" | "late" | "overdue" {
+  if (Date.parse(finalAt) <= now) return "overdue";
+  return Date.parse(dueAt) <= now ? "late" : "due";
+}

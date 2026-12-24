@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { instance } from "@config/instance";
-import { coordinationViewDeps, readHouseMembers, readHouseSeries, sessionHouseClient } from "@/modules/houses";
+import { coordinationViewDeps, readHouseMembers, eraseNotice, readHouseSeries, readSeriesPending, sessionHouseClient, type SeriesPending } from "@/modules/houses";
 import { screenAt } from "@/modules/navigation";
 import { readCoordinationScopes } from "@/modules/navigation/server";
 import { lookupOwn } from "@/lib/lookup-own";
@@ -36,6 +36,8 @@ export default async function HouseMembersPage({
   if (!client) notFound();
   const members = await readHouseMembers(client, scope.houseKey, scope.unitId, coordinationViewDeps().crypto);
   const series = await readHouseSeries(client, scope.houseKey, scope.unitId);
+  // A trilha (#762): só de quem está na primeira série e quem lê pode conferir.
+  const pending = await readSeriesPending(client, houseKey, scope.unitId);
   return (
     <PageShell width="content">
       <h1 className="text-3xl font-bold sm:text-4xl">{text.title}</h1>
@@ -93,6 +95,7 @@ export default async function HouseMembersPage({
                     editable={series.get(member.id)!.canChange}
                   />
                 )}
+                {pending.has(member.id) && <TrailSummary href={`${screenHref}/membros/${member.id}`} name={member.name ?? text.unreadableName} data={pending.get(member.id)!} />}
                 {/* Ninguém encerra o próprio vínculo (o banco também recusa). */}
                 {member.id !== user.id && (
                   <EndMembership house={houseKey} unit={scope.unitId} member={member.id} name={member.name ?? text.unreadableName} hasRole={member.hasRole} />
@@ -142,5 +145,22 @@ function EndMembership({ house, unit, member, name, hasRole }: Readonly<{ house:
         </form>
       </div>
     </ConfirmDetails>
+  );
+}
+
+/** A trilha de um membro na lista: o que pede atenção do líder e o caminho para conferir. */
+function TrailSummary({ href, name, data }: Readonly<{ href: string; name: string; data: SeriesPending }>) {
+  const trail = instance.series.trail.text;
+  const eraseAt = eraseNotice(data.eraseAt);
+  return (
+    <div className="flex flex-col gap-1 text-base">
+      {data.overdue && <p>{trail.memberOverdue}</p>}
+      {!data.hasVideo && <p>{trail.memberNoVideo}</p>}
+      {eraseAt && <p className="font-semibold">{trail.reviewBy.replace("{date}", shortDate(eraseAt))}</p>}
+      <Link href={href} className={`${textLinkClass()} inline-flex min-h-11 items-center self-start`}>
+        {data.delivered ? trail.reviewPending.replace("{count}", String(data.delivered)) : trail.reviewNone}
+        <span className="sr-only">: {name}</span>
+      </Link>
+    </div>
   );
 }

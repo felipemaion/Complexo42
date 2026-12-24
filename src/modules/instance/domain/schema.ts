@@ -1136,6 +1136,12 @@ export const instanceConfigSchema = z.strictObject({
     }),
     trail: z.strictObject({
       analysisMax: z.number().int().positive(),
+      text: z.strictObject({
+        title: text, due: text, late: text, overdue: text, eraseSoon: text, draftEraseSoon: text, progress: text, open: text, send: text, save: text, sending: text, sent: text, saved: text, networksHint: text, columnsHint: text, video: text, noVideo: text, analysisLabel: text, keepCopy: text, profileReasonLabel: text, leaderTitle: text, nothing: text, unavailable: text, reviewBy: text, memberOverdue: text, memberNoVideo: text, reviewed: text, toConfirm: text, confirm: text, returnLabel: text, returnButton: text, unreadable: text, reviewPending: text, reviewNone: text, videoField: text, videoSave: text, videoSaved: text,
+        items: z.strictObject({ networks: text, old_profile: text, columns: text, analysis: text }),
+        status: z.strictObject({ todo: text, doing: text, delivered: text, approved: text, returned: text }),
+        errors: z.strictObject({ invalid: text, forbidden: text, state: text, failed: text }),
+      }),
       columns: z.strictObject({ politics_law: text, society_culture: text, technology: text, education_research: text, nature: text, health: text }),
       profileReasons: z.strictObject({ has_audience: text, handle_taken: text, other: text }),
       returnReasons: z.strictObject({ photo_differs: text, handle_differs: text, link_broken: text, incomplete: text, other: text }),

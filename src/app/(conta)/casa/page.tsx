@@ -3,19 +3,20 @@ import type { Metadata } from "next";
 import { instance } from "@config/instance";
 import { toPublicQuestionnaire, totemName } from "@/modules/questionnaire";
 import Link from "next/link";
-import { coordinationViewDeps, getQuestionnaire, HouseFlow, HousePresentation, OwnHouse, readAcceptedHouse, readChangeHouse, readEndedHouse, readMemberTotems, readMySeries, readOwnHouseCard, readTransferWindow, sessionHouseClient } from "@/modules/houses";
+import { coordinationViewDeps, getQuestionnaire, HouseFlow, HousePresentation, OwnHouse, readAcceptedHouse, readChangeHouse, readEndedHouse, readMemberTotems, readMySeries, readMySeriesTrail, readOwnHouseCard, readTransferWindow, sessionHouseClient } from "@/modules/houses";
 import { requireUserBeforeHouse } from "@/server/auth/session";
 import { log } from "@/server/log";
 import { buttonClass, cardClass, noticeClass, PageShell, textLinkClass } from "@/modules/ui";
 import { readHouseCourses } from "@/modules/activities";
 import { CoursesShortcut, HouseCourses } from "./courses";
+import { SeriesTrailSection } from "./series-trail";
 
 export const metadata: Metadata = { title: instance.houseSelection.title };
 
 // Escolha da casa (#76, ADR 0008 §2). Quem já aceitou vê a sua casa; quem não, o fluxo. O
 // questionário é lido no servidor (QUESTIONNAIRE_PATH ou o exemplo) e vai para a tela só com as
 // perguntas; a pontuação e a chave ficam no servidor (ADR 0014 §1).
-export default async function HousePage({ searchParams }: Readonly<{ searchParams: Promise<{ trocar?: string; curso_ok?: string; curso_erro?: string }> }>) {
+export default async function HousePage({ searchParams }: Readonly<{ searchParams: Promise<{ trocar?: string; curso_ok?: string; curso_erro?: string; trilha_ok?: string; trilha_erro?: string }> }>) {
   const user = await requireUserBeforeHouse();
   const text = instance.houseSelection;
   const houseIds = instance.houses.map((h) => h.id);
@@ -42,6 +43,8 @@ export default async function HousePage({ searchParams }: Readonly<{ searchParam
   // A série (#605): só nas casas que têm séries; o banco devolve nada nas outras.
   const level = shown ? await readMySeries(shown) : null;
   const series = instance.series.levels.find((l) => l.key === level);
+  // A trilha da primeira série (#762): o banco devolve nada fora dela.
+  const trail = shown && level === instance.series.levels[0]?.key ? await readMySeriesTrail(shown, user.id) : null;
   // Se a leitura do totem falhar, a página abre sem a medalha. Só o motivo curto no log: nunca id, valor cifrado nem mensagem do banco.
   const totemCode = shown
     ? await readMemberTotems(shown, [user.id], { crypto: deps.crypto, questionnaire: deps.questionnaire, onUnreadable: (count) => log.warn("member_totems_unreadable", { count }) })
@@ -65,6 +68,8 @@ export default async function HousePage({ searchParams }: Readonly<{ searchParam
       )}
       {/* Casa já definida (aceita em outra aba ou pela coordenação): a aba não fica com respostas (#797). */}
       {house && <ClearAnswersDraft />}
+      {/* A trilha vem antes da casa: é o que quem está na primeira série tem a fazer (#762). */}
+      {trail && <SeriesTrailSection data={trail} ok={params.trilha_ok} error={params.trilha_erro} />}
       {house && !changing ? (
         <div className={cardClass()}>
           <HousePresentation
