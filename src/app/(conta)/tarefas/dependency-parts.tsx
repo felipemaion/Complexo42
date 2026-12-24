@@ -1,10 +1,10 @@
 // Dependências na tela (ADR 0024 §4): o que a tarefa espera, o risco e a marca "Requer aprovação da entrega". Tudo em
 // texto, além da cor. Os botões chamam `workAction`; quem pode é decidido pelo banco (R15). Sem JavaScript no navegador.
 import { instance } from "@config/instance";
-import type { DependencyControls, ScheduledTask, TeamTask } from "@/modules/team-work";
+import { riskCause, todayBr, type DependencyControls, type ScheduledTask, type TeamTask } from "@/modules/team-work";
 import { buttonClass, SubmitButton } from "@/modules/ui";
 import { workAction } from "./actions";
-import { ActionButton, Field, Hidden, inputClass } from "./forms";
+import { ActionButton, dateBr, Field, Hidden, inputClass } from "./forms";
 
 const text = instance.teamWork;
 const markClass = "self-start rounded-control border-2 px-2 text-base font-semibold text-ink";
@@ -14,13 +14,18 @@ export type ScheduleById = ReadonlyMap<string, ScheduledTask<TeamTask>>;
 
 const titlesOf = (ids: readonly string[], tasks: readonly TeamTask[]) => ids.map((id) => tasks.find((t) => t.id === id)?.title ?? "").filter(Boolean).join(", ");
 
-/** "Em risco" e o motivo: a anterior já venceu ou vence depois do início desta. */
+/** "Em risco" e a causa de cada anterior que ameaça o prazo. */
 export function RiskMark({ entry, tasks }: Readonly<{ entry: ScheduledTask<TeamTask>; tasks: readonly TeamTask[] }>) {
   if (!entry.isAtRisk) return null;
+  const today = todayBr();
+  const reasons = entry.threatenedBy.flatMap((id) => {
+    const before = tasks.find((task) => task.id === id);
+    return before ? [text.atRiskReason[riskCause(before, today)].replace("{date}", dateBr(before.dueOn)).replace("{title}", () => before.title)] : [];
+  });
   return (
     <p className="flex min-w-0 flex-col gap-1 text-base break-words" data-testid="at-risk">
       <span className={`${markClass} border-warning bg-warning-soft`}>{text.atRisk}</span>
-      {text.atRiskDetail.replace("{titles}", () => titlesOf(entry.threatenedBy, tasks))}
+      {text.atRiskDetail.replace("{reasons}", () => reasons.join("; "))}
     </p>
   );
 }

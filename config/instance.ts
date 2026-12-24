@@ -1775,6 +1775,14 @@ export const instance = parseInstanceConfig({
       delivered: "Esperando aprovação ({count})",
       finished: "Concluídas e encerradas ({count})",
     },
+    // As missões ao lado da agenda (#719); {title} é o título da missão.
+    missionPanel: {
+      title: "Missões",
+      filtered: "Só as suas tarefas de: {title}",
+      all: "Ver todas",
+      empty: "Você não tem tarefas agora nesta missão.",
+      noProgress: "Não foi possível carregar o andamento.",
+    },
     // Aba Tarefas (#673): "Minhas" e, para quem coordena equipes, "Que eu coordeno".
     tabsLabel: "Suas tarefas",
     tabMine: "Minhas ({count})",
@@ -1853,7 +1861,9 @@ export const instance = parseInstanceConfig({
     boardTitle: "Quadro da missão",
     onlyMine: "Só as minhas",
     // Resumo e filtros da missão (ADR 0024 §5). "Só as minhas" virou uma opção do filtro de pessoa.
-    summaryApproved: "{approved} de {total} aprovadas",
+    summaryApproved: "{approved} de {total} tarefas aprovadas",
+    summaryApprovedOne: "{approved} de 1 tarefa aprovada",
+    summaryEmpty: "Ainda sem tarefas",
     summaryOverdue: "Atrasadas: {count}",
     summaryWaiting: "Esperando outra: {count}",
     summaryUnassigned: "Sem responsável: {count}",
@@ -1911,7 +1921,9 @@ export const instance = parseInstanceConfig({
     requiresApprovalMark: "Requer aprovação da entrega",
     waitingOn: "Espera: {titles}",
     atRisk: "Em risco",
-    atRiskDetail: "Pode atrasar: {titles} ainda não terminou e já venceu ou vence depois do início desta.",
+    atRiskDetail: "Pode atrasar: {reasons}.",
+    // Uma por tarefa anterior: só a causa que vale.
+    atRiskReason: { approval: "{title} espera aprovação", late: "{title} está atrasada", ends: "{title} só vence em {date}" },
     dependenciesTitle: "Dependências e aprovação",
     predecessorsTitle: "Esta tarefa espera",
     noPredecessors: "Não espera nenhuma tarefa.",
