@@ -18,7 +18,7 @@ function sqlLimit(name: string): number {
   return Number([...body.matchAll(/\blimit (\d+)/g)].at(-1)?.[1]);
 }
 
-const commands = ["waitlist", "messageReports", "missions", "academy", "teams", "skillsQueue"] as const;
+const commands = ["waitlist", "messageReports", "missions", "academy", "teams", "leaderSeries", "skillsQueue"] as const;
 const capOf = (queue: (typeof pendingQueueKeys)[number]) => pendingCards(new Map([[queue, 1_000_000]]), commands)![0]!.cap;
 
 describe("tetos dos cartões", () => {
@@ -31,6 +31,7 @@ describe("tetos dos cartões", () => {
   it("fila sem limite na lista não tem teto", () => {
     expect(sqlLimit("team_swaps_to_decide")).toBeNaN();
     expect(sqlLimit("relocation_requests_to_decide")).toBeNaN();
-    for (const queue of ["waitlist", "deliveries", "swaps", "relocations"] as const) expect(capOf(queue), queue).toBeNull();
+    expect(sqlLimit("series_leaders_without_above")).toBeNaN();
+    for (const queue of ["waitlist", "deliveries", "swaps", "relocations", "series"] as const) expect(capOf(queue), queue).toBeNull();
   });
 });

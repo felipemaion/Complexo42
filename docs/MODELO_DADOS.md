@@ -352,7 +352,7 @@ nulo = "qualquer outra"), `status` (`pending`, `approved`, `moved`, `refused`, `
 ## Para fazer agora (#678)
 
 `public.coordination_pending()` devolve, por fila, só **quantos** itens esperam por quem chama (espera de liberação,
-denúncias, entregas para aprovar, turmas, trocas de equipe, pedidos de remanejamento, habilidades sugeridas), com o mesmo recorte de cada fila.
+denúncias, entregas para aprovar, turmas, trocas de equipe, pedidos de remanejamento, trilhas de líderes que só a Nacional confere, habilidades sugeridas), com o mesmo recorte de cada fila.
 Nenhum dado pessoal sai dela, e nada novo é guardado.
 
 ### `problem_reports`: "Reportar problema" (#604)

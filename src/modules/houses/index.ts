@@ -20,6 +20,7 @@ export {
   readMySeriesTrail, readSeriesPending, readSeriesTrail, reviewSeriesItem, saveSeriesItem, setSeriesVideo,
   type SeriesPending, type SeriesTrail, type SeriesTrailError, type SeriesTrailResult,
 } from "./server/series-trail";
+export { readSeriesLeaders, type SeriesLeader } from "./server/series-leaders";
 export { requireCoordinationScreen, coordinationViewDeps, readCoordinationLinks } from "./server/coordination-session";
 export { hasOpenCases } from "./server/open-cases";
 export { canSeeResults, choseOtherHouse, listCases, listDelegationCandidates, listDelegations, listResults, openCase, openResult } from "./server/coordination-views";

@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { pendingCards } from "./pending-queues";
 
-const all = ["waitlist", "messageReports", "missions", "academy", "teams", "skillsQueue"] as const;
+const all = ["waitlist", "messageReports", "missions", "academy", "teams", "leaderSeries", "skillsQueue"] as const;
 
 describe("pendingCards", () => {
   it("um cartão por fila com o que esperar, na ordem fixa, cada um com o destino da fila", () => {
-    const cards = pendingCards(new Map([["skills", 2], ["waitlist", 5], ["deliveries", 1], ["academy", 3], ["swaps", 4], ["relocations", 7], ["reports", 6]]), all);
+    const cards = pendingCards(new Map([["skills", 2], ["waitlist", 5], ["deliveries", 1], ["academy", 3], ["swaps", 4], ["relocations", 7], ["series", 8], ["reports", 6]]), all);
     expect(cards!.map((c) => [c.queue, c.total, c.href])).toEqual([
       ["waitlist", 5, "/coordenacao/espera"],
       ["reports", 6, "/coordenacao/denuncias"],
@@ -13,6 +13,7 @@ describe("pendingCards", () => {
       ["academy", 3, "/coordenacao/participacao"],
       ["swaps", 4, "/coordenacao/equipes"],
       ["relocations", 7, "/coordenacao/remanejamentos"],
+      ["series", 8, "/coordenacao/series"],
       ["skills", 2, "/coordenacao/habilidades"],
     ]);
   });

@@ -2,15 +2,16 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { instance } from "@config/instance";
-import { coordinationViewDeps, readHouseMembers, eraseNotice, readHouseSeries, readSeriesPending, sessionHouseClient, type SeriesPending } from "@/modules/houses";
+import { coordinationViewDeps, readHouseMembers, readHouseSeries, readSeriesPending, sessionHouseClient } from "@/modules/houses";
 import { screenAt } from "@/modules/navigation";
 import { readCoordinationScopes } from "@/modules/navigation/server";
 import { lookupOwn } from "@/lib/lookup-own";
 import { buttonClass, cardClass, CloseDetailsButton, ConfirmDetails, noticeClass, PageShell, SubmitButton, textLinkClass } from "@/modules/ui";
 import { requireUserClient } from "@/server/auth/session";
 import { shortDate } from "../../../../casas/format";
-import { endHouseMembershipAction } from "./actions";
+import { endHouseMembershipAction, setSeriesAction } from "./actions";
 import { SeriesForm } from "./series-form";
+import { TrailSummary } from "./trail-summary";
 
 const text = instance.coordination.houseMembers;
 
@@ -87,9 +88,8 @@ export default async function HouseMembersPage({
                 {/* Série (#605): só em casa com séries; quem pode mudar vem do banco (ninguém muda a própria). */}
                 {series.has(member.id) && (
                   <SeriesForm
-                    house={houseKey}
-                    unit={scope.unitId}
-                    member={member.id}
+                    action={setSeriesAction}
+                    hidden={{ casa: houseKey, unidade: scope.unitId, pessoa: member.id }}
                     name={member.name ?? text.unreadableName}
                     current={series.get(member.id)!.level}
                     editable={series.get(member.id)!.canChange}
@@ -145,22 +145,5 @@ function EndMembership({ house, unit, member, name, hasRole }: Readonly<{ house:
         </form>
       </div>
     </ConfirmDetails>
-  );
-}
-
-/** A trilha de um membro na lista: o que pede atenção do líder e o caminho para conferir. */
-function TrailSummary({ href, name, data }: Readonly<{ href: string; name: string; data: SeriesPending }>) {
-  const trail = instance.series.trail.text;
-  const eraseAt = eraseNotice(data.eraseAt);
-  return (
-    <div className="flex flex-col gap-1 text-base">
-      {data.overdue && <p>{trail.memberOverdue}</p>}
-      {!data.hasVideo && <p>{trail.memberNoVideo}</p>}
-      {eraseAt && <p className="font-semibold">{trail.reviewBy.replace("{date}", shortDate(eraseAt))}</p>}
-      <Link href={href} className={`${textLinkClass()} inline-flex min-h-11 items-center self-start`}>
-        {data.delivered ? trail.reviewPending.replace("{count}", String(data.delivered)) : trail.reviewNone}
-        <span className="sr-only">: {name}</span>
-      </Link>
-    </div>
   );
 }
