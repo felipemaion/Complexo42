@@ -31,7 +31,7 @@ grant select on people, unit_ids to authenticated;
 insert into public.municipalities (code, name, state_code) values (3106200, 'Belo Horizonte', 'MG') on conflict (code) do nothing;
 insert into public.profiles (id, display_name_enc, municipality_code, consent_version)
 select id, 'v1.AAAAAAAAAAAAAAAA.BBBBBBBBBBBBBBBBBBBBBB', case when name = 'b' then 3106200 else 3550308 end, 'v1' from people;
-insert into public.consent_acceptances (user_id, version) select id, 'v1' from public.profiles on conflict do nothing;
+insert into public.consent_acceptances (user_id, version) select id, app.current_consent_version() from public.profiles on conflict do nothing;
 update public.profiles set access_status = 'active', status = 'active' where id in (select id from people);
 update public.profiles set status = 'suspended' where id = pg_temp.person('susp');
 insert into public.role_assignments (profile_id, role, unit_id) values

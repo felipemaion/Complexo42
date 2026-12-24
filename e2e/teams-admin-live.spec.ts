@@ -2,6 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 import { giveHouse } from "./give-house";
 import { uniqueEmail } from "./unique-email";
+import { TERM_VERSION } from "./term-version";
 
 // Equipes na coordenação (#28, #29), contra um Supabase local: a gestora da raiz cria uma equipe, marca pessoas na busca
 // por habilidade e as adiciona, define o líder, tira todo mundo e arquiva; o `member_moved` fica no audit_log e as
@@ -46,7 +47,7 @@ async function createPerson(tag: string, inUnit?: string, house = "esparta"): Pr
   });
   expect(res.status).toBe(201);
   await giveHouse(admin, user.id, house);
-  await admin("/rest/v1/consent_acceptances", { method: "POST", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ user_id: user.id, version: "v1" }) });
+  await admin("/rest/v1/consent_acceptances", { method: "POST", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ user_id: user.id, version: TERM_VERSION }) });
   if (inUnit) {
     await admin(`/rest/v1/unit_members?profile_id=eq.${user.id}&left_at=is.null`, { method: "PATCH", body: JSON.stringify({ left_at: new Date().toISOString() }) });
     const placed = await admin("/rest/v1/unit_members", { method: "POST", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ unit_id: await unitId(inUnit), profile_id: user.id }) });

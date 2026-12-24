@@ -64,7 +64,7 @@ insert into auth.users (id) select id from people;
 insert into public.profiles (id, display_name_enc, municipality_code, consent_version)
 select id, 'v1.AAAAAAAAAAAAAAAA.BBBBBBBBBBBBBBBBBBBBBB', 3304557, 'v1' from people;
 update public.profiles set access_status = 'active', status = 'active' where id in (select id from people);
-insert into public.consent_acceptances (user_id, version) select id, 'v1' from people;
+insert into public.consent_acceptances (user_id, version) select id, app.current_consent_version() from people;
 insert into public.houses (key, active) select 'casa-' || replace(name, '_', '-'), true from people;
 insert into public.house_members (profile_id, house_key, join_method, accepted_at)
 select id, 'casa-' || replace(name, '_', '-'), 'self', now() from people;

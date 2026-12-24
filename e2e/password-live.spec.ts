@@ -1,6 +1,7 @@
 import { expect as baseExpect, test, type APIRequestContext, type Browser, type Page } from "@playwright/test";
 import { giveHouse } from "./give-house";
 import { maskedDomain, uniqueEmail } from "./unique-email";
+import { TERM_VERSION } from "./term-version";
 
 // O login por senha passa pelo Auth (bcrypt) e pela conferência do Turnstile: mais folga que os 5 s padrão.
 const expect = baseExpect.configure({ timeout: 20_000 });
@@ -60,7 +61,7 @@ test.describe("senha opcional com o Supabase local", () => {
     });
     expect(profile.status).toBe(201);
     await giveHouse(admin, created.id);
-    const consent = await admin("/rest/v1/consent_acceptances", { method: "POST", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ user_id: created.id, version: "v1" }) });
+    const consent = await admin("/rest/v1/consent_acceptances", { method: "POST", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ user_id: created.id, version: TERM_VERSION }) });
     expect(consent.status).toBe(201);
     const link = await (await admin("/auth/v1/admin/generate_link", { method: "POST", body: JSON.stringify({ type: "magiclink", email }) })).json();
     const page = await (await browser.newContext()).newPage();

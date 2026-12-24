@@ -1,6 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { giveHouse } from "./give-house";
 import { uniqueEmail } from "./unique-email";
+import { TERM_VERSION } from "./term-version";
 
 // Novidades da página inicial (#307), tela de publicar e arquivar, contra um Supabase local: a gestora da raiz publica numa
 // equipe onde NÃO é membro e ainda vê a novidade na lista dela (para arquivar), a pessoa da equipe a vê em /inicio, a
@@ -44,7 +45,7 @@ async function createPerson(tag: string, inUnit?: string, house = "esparta"): Pr
   });
   expect(res.status).toBe(201);
   await giveHouse(admin, user.id, house);
-  await admin("/rest/v1/consent_acceptances", { method: "POST", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ user_id: user.id, version: "v1" }) });
+  await admin("/rest/v1/consent_acceptances", { method: "POST", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ user_id: user.id, version: TERM_VERSION }) });
   if (inUnit) {
     await admin(`/rest/v1/unit_members?profile_id=eq.${user.id}&left_at=is.null`, { method: "PATCH", body: JSON.stringify({ left_at: new Date().toISOString() }) });
     const placed = await admin("/rest/v1/unit_members", { method: "POST", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ unit_id: await unitId(inUnit), profile_id: user.id }) });

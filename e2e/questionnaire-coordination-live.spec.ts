@@ -5,6 +5,7 @@ import type { QuestionnaireConfig } from "../src/modules/questionnaire/domain/sc
 import { giveHouse } from "./give-house";
 import { uniqueEmail } from "./unique-email";
 import { dateBr, day } from "./relative-date";
+import { TERM_VERSION } from "./term-version";
 
 // Telas da coordenação do questionário (#174, ADR 0014) contra um Supabase local: resultados com o
 // gráfico completo, fila de análise vazia, delegações e o 404 de quem
@@ -49,7 +50,7 @@ async function createPerson(tag: string, inUnit?: string, withHouse = false): Pr
   });
   expect(res.status).toBe(201);
   if (withHouse) await giveHouse(admin, user.id);
-  await admin("/rest/v1/consent_acceptances", { method: "POST", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ user_id: user.id, version: "v1" }) });
+  await admin("/rest/v1/consent_acceptances", { method: "POST", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ user_id: user.id, version: TERM_VERSION }) });
   if (inUnit) {
     await admin(`/rest/v1/unit_members?profile_id=eq.${user.id}&left_at=is.null`, { method: "PATCH", body: JSON.stringify({ left_at: new Date().toISOString() }) });
     const placed = await admin("/rest/v1/unit_members", {

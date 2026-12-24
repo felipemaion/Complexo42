@@ -3,6 +3,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Browser, type Page } from "@playwright/test";
 import { giveHouse } from "./give-house";
 import { uniqueEmail } from "./unique-email";
+import { TERM_VERSION } from "./term-version";
 
 // Papéis por escopo (#22, ADR 0002), contra o Supabase local: a gestora estadual dá um papel pelo
 // e-mail numa unidade abaixo da dela, a resposta é a mesma para e-mail sem conta e para unidade fora
@@ -93,7 +94,7 @@ test.describe("papéis com o Supabase local", () => {
     const consent = await admin("/rest/v1/consent_acceptances", {
       method: "POST",
       headers: { Prefer: "return=minimal" },
-      body: JSON.stringify({ user_id: user.id, version: "v1" }),
+      body: JSON.stringify({ user_id: user.id, version: TERM_VERSION }),
     });
     expect(consent.status).toBe(201);
     if (managerOf) {

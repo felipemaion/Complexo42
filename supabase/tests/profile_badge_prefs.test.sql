@@ -32,7 +32,7 @@ where id in ('00000000-0000-0000-0000-0000000000f1', '00000000-0000-0000-0000-00
 update public.profiles set access_status = 'blocked' where id = '00000000-0000-0000-0000-0000000000f3';
 update public.profiles set access_status = 'waitlisted' where id = '00000000-0000-0000-0000-0000000000f4';
 update public.profiles set access_status = 'active', status = 'suspended' where id = '00000000-0000-0000-0000-0000000000f5';
-insert into public.consent_acceptances (user_id, version) select id, 'v1' from public.profiles on conflict do nothing;
+insert into public.consent_acceptances (user_id, version) select id, app.current_consent_version() from public.profiles on conflict do nothing;
 -- Membro de verdade exige a casa aceita (ADR 0017).
 insert into public.houses (key, active) select 'g-' || id::text, true from public.profiles
 where id in ('00000000-0000-0000-0000-0000000000f1', '00000000-0000-0000-0000-0000000000f2', '00000000-0000-0000-0000-0000000000f3') on conflict do nothing;

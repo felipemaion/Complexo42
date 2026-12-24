@@ -3,6 +3,7 @@ import { coordinationScopes } from "../src/modules/navigation/domain/coordinatio
 import { assignmentsSelect, grantsSelect, parseScopeRows } from "../src/modules/navigation/server/scope-query";
 import { giveHouse } from "./give-house";
 import { uniqueEmail } from "./unique-email";
+import { TERM_VERSION } from "./term-version";
 
 // Escopos da coordenação (#540) contra o PostgREST real: as mesmas consultas do servidor (embed de
 // `units` e `unit_types`), com o JWT da própria pessoa, passam pelo mesmo formato e viram as telas
@@ -48,7 +49,7 @@ async function activePerson(): Promise<{ id: string; email: string; password: st
     status: "active",
   });
   await giveHouse(admin, user.id);
-  await insert("consent_acceptances", { user_id: user.id, version: "v1" });
+  await insert("consent_acceptances", { user_id: user.id, version: TERM_VERSION });
   return { id: user.id, email, password };
 }
 

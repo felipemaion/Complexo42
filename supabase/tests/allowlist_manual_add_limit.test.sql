@@ -20,7 +20,7 @@ grant select on people to authenticated;
 insert into auth.users (id) select id from people;
 insert into public.profiles (id, display_name_enc, municipality_code, consent_version)
 select id, 'v1.AAAAAAAAAAAAAAAA.' || rpad(name, 22, 'x'), 3550308, 'v1' from people;
-insert into public.consent_acceptances (user_id, version) select id, 'v1' from people on conflict do nothing;
+insert into public.consent_acceptances (user_id, version) select id, app.current_consent_version() from people on conflict do nothing;
 update public.profiles set access_status = 'active', status = 'active' where id in (select id from people);
 insert into public.role_assignments (profile_id, role, unit_id)
 select id, 'manager', current_setting('test.br')::uuid from people;

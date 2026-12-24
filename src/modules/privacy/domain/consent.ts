@@ -29,6 +29,8 @@ export const consentTermSchema = z.object({
   }),
   title: publicText,
   intro: publicText,
+  /** O resumo para quem já aceitou uma versão anterior: a abertura (no lugar de `intro`) e de 3 a 5 itens. */
+  changes: z.object({ intro: publicText, title: publicText, items: z.array(publicText).min(3).max(5).readonly() }),
   sections: z.array(sectionSchema).min(1).readonly(),
   /** A caixa de aceite: vem desmarcada e o botão só habilita depois de marcar. */
   checkboxLabel: publicText,

@@ -135,8 +135,8 @@ insert into public.profile_skills (profile_id, skill_id)
 select p.id, (select id from public.skills order by name limit 1)
 from public.profiles as p where p.id in ('00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-0000000000a2');
 insert into public.consent_acceptances (user_id, version) values
-  ('00000000-0000-0000-0000-0000000000a1', 'v1'),
-  ('00000000-0000-0000-0000-0000000000a2', 'v1');
+  ('00000000-0000-0000-0000-0000000000a1', app.current_consent_version()),
+  ('00000000-0000-0000-0000-0000000000a2', app.current_consent_version());
 insert into public.questionnaire_consents (profile_id, term_version)
 select '00000000-0000-0000-0000-0000000000a1', v.version
 from app.questionnaire_term_versions as v limit 1;

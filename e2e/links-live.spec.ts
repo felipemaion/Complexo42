@@ -4,6 +4,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Browser, type Page } from "@playwright/test";
 import { giveHouse } from "./give-house";
 import { uniqueDigits, uniqueEmail } from "./unique-email";
+import { TERM_VERSION } from "./term-version";
 
 // Links das redes (#742, ADR 0027), contra um Supabase local: o líder de Atenas publica uma atividade pedindo os links do
 // YouTube e do Instagram. A pessoa usa o link do Instagram do próprio perfil, completa o do YouTube e envia. O líder abre
@@ -77,7 +78,7 @@ async function createPerson(tag: string, house: string, name: string, unitPath: 
   });
   expect(contact.status).toBe(201);
   await giveHouse(admin, user.id, house);
-  await admin("/rest/v1/consent_acceptances", { method: "POST", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ user_id: user.id, version: "v1" }) });
+  await admin("/rest/v1/consent_acceptances", { method: "POST", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ user_id: user.id, version: TERM_VERSION }) });
   await admin(`/rest/v1/unit_members?profile_id=eq.${user.id}&left_at=is.null`, { method: "PATCH", body: JSON.stringify({ left_at: new Date().toISOString() }) });
   const placed = await admin("/rest/v1/unit_members", { method: "POST", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ unit_id: await unitId(unitPath), profile_id: user.id }) });
   expect(placed.status).toBe(201);

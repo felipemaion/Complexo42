@@ -45,7 +45,7 @@ grant select on people to authenticated;
 
 insert into public.profiles (id, display_name_enc, municipality_code, state_code, consent_version)
 select id, 'v1.AAAAAAAAAAAAAAAA.BBBBBBBBBBBBBBBBBBBBBB', 3550308, 'SP', 'v1' from people;
-insert into public.consent_acceptances (user_id, version) select id, 'v1' from public.profiles on conflict do nothing;
+insert into public.consent_acceptances (user_id, version) select id, app.current_consent_version() from public.profiles on conflict do nothing;
 update public.profiles set access_status = 'active', status = 'active' where id in (select id from people where name <> 'wl');
 update public.profiles set access_status = 'waitlisted' where id = pg_temp.person('wl');
 insert into public.role_assignments (profile_id, role, unit_id) values
@@ -246,7 +246,7 @@ select ('00000000-0000-0000-0000-00000000' || lpad(to_hex(4096 + g), 4, '0'))::u
 insert into public.profiles (id, display_name_enc, municipality_code, state_code, consent_version, access_status, status)
 select id, 'v1.AAAAAAAAAAAAAAAA.BBBBBBBBBBBBBBBBBBBBBB', 3550308, 'SP', 'v1', 'active', 'active'
 from auth.users where email like 'teto%@exemplo.org';
-insert into public.consent_acceptances (user_id, version) select id, 'v1' from auth.users where email like 'teto%@exemplo.org';
+insert into public.consent_acceptances (user_id, version) select id, app.current_consent_version() from auth.users where email like 'teto%@exemplo.org';
 insert into public.houses (key, active) select 'g-' || id::text, true from auth.users where email like 'teto%@exemplo.org' on conflict do nothing;
 insert into public.house_members (profile_id, house_key, join_method, joined_at, accepted_at)
 select id, 'g-' || id::text, 'self', now() - interval '2 days', now() - interval '1 day' from auth.users where email like 'teto%@exemplo.org';

@@ -4,6 +4,7 @@ import { chooseCity } from "./choose-city";
 import { giveHouse } from "./give-house";
 import { setRegistrationMode } from "./registration-window";
 import { testEmailDomain, uniqueDigits, uniqueEmail, uniquePhone } from "./unique-email";
+import { TERM_VERSION } from "./term-version";
 
 // Telas da coordenação (#26, ADR 0008 §1): lista de autorizados e fila de espera. Sem Supabase
 // (o CI): só a proteção das rotas. Com o Supabase local, o fluxo real: pessoas se cadastram e
@@ -96,7 +97,7 @@ test.describe("coordenação com o Supabase local", () => {
     const consent = await admin("/rest/v1/consent_acceptances", {
       method: "POST",
       headers: { Prefer: "return=minimal" },
-      body: JSON.stringify({ user_id: user.id, version: "v1" }),
+      body: JSON.stringify({ user_id: user.id, version: TERM_VERSION }),
     });
     expect(consent.status).toBe(201);
     if (!root) return { email };

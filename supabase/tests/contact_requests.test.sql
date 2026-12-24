@@ -60,7 +60,7 @@ insert into public.municipalities (code, name, state_code) values (3304557, 'Rio
 on conflict (code) do nothing;
 insert into public.profiles (id, display_name_enc, municipality_code, consent_version)
 select id, pg_temp.enc('Nome' || name), 3304557, 'v1' from people;
-insert into public.consent_acceptances (user_id, version) select id, 'v1' from people on conflict do nothing;
+insert into public.consent_acceptances (user_id, version) select id, app.current_consent_version() from people on conflict do nothing;
 update public.profiles set access_status = 'active', status = 'active' where id in (select id from people);
 insert into public.profile_contacts (profile_id, whatsapp_enc, whatsapp_hmac, social_links_enc)
 select id, pg_temp.enc('Zap' || name), encode(sha256(id::text::bytea), 'hex'), pg_temp.enc('Rede' || name) from people;

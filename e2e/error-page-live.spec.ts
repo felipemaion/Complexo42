@@ -4,6 +4,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 import { giveHouse } from "./give-house";
 import { uniqueEmail } from "./unique-email";
+import { TERM_VERSION } from "./term-version";
 
 // Página de erro das telas que falham no banco (#429), com o app de produção. A falha é forçada por uma política
 // restritiva de teste que só levanta erro para as duas pessoas daqui (as demais passam), criada e apagada no fim.
@@ -35,7 +36,7 @@ async function createPerson(tag: string): Promise<{ id: string; email: string }>
   });
   expect(res.status).toBe(201);
   await giveHouse(admin, user.id);
-  await admin("/rest/v1/consent_acceptances", { method: "POST", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ user_id: user.id, version: "v1" }) });
+  await admin("/rest/v1/consent_acceptances", { method: "POST", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ user_id: user.id, version: TERM_VERSION }) });
   // A política só é avaliada se houver linha para ler.
   psql(`insert into public.contact_visibility (profile_id, kind, scope) values ('${user.id}', 'whatsapp', 'none') on conflict do nothing`);
   return { id: user.id, email };

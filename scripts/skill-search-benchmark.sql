@@ -47,7 +47,7 @@ insert into public.profiles (id, display_name_enc, municipality_code, consent_ve
 select id, 'v1.AAAAAAAAAAAAAAAA.BBBBBBBBBBBBBBBBBBBBBB', 3550308, 'v1', 'active', 'active'
 from auth.users where email in ('bench-nacional@exemplo.invalid', 'bench-estado@exemplo.invalid', 'bench-membro@exemplo.invalid');
 insert into public.consent_acceptances (user_id, version)
-select id, 'v1' from auth.users where email in ('bench-nacional@exemplo.invalid', 'bench-estado@exemplo.invalid', 'bench-membro@exemplo.invalid') on conflict do nothing;
+select id, app.current_consent_version() from auth.users where email in ('bench-nacional@exemplo.invalid', 'bench-estado@exemplo.invalid', 'bench-membro@exemplo.invalid') on conflict do nothing;
 insert into public.houses (key, active) values ('bench-casa', true) on conflict do nothing;
 insert into public.house_members (profile_id, house_key, join_method, accepted_at)
 select id, 'bench-casa', 'self', now() from auth.users where email in ('bench-nacional@exemplo.invalid', 'bench-estado@exemplo.invalid', 'bench-membro@exemplo.invalid');

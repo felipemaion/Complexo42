@@ -4,6 +4,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { giveHouse } from "./give-house";
 import { uniqueEmail } from "./unique-email";
+import { TERM_VERSION } from "./term-version";
 
 const API = process.env.E2E_LIVE_SUPABASE_URL;
 const SERVICE = process.env.E2E_LIVE_SERVICE_ROLE_KEY;
@@ -51,7 +52,7 @@ async function createPerson(tag: string, teamId?: string): Promise<{ id: string;
   });
   expect(res.status).toBe(201);
   await giveHouse(admin, user.id);
-  await admin("/rest/v1/consent_acceptances", { method: "POST", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ user_id: user.id, version: "v1" }) });
+  await admin("/rest/v1/consent_acceptances", { method: "POST", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ user_id: user.id, version: TERM_VERSION }) });
   if (teamId) {
     await admin(`/rest/v1/unit_members?profile_id=eq.${user.id}&left_at=is.null`, {
       method: "PATCH",

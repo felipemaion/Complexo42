@@ -3,6 +3,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Browser, type Page } from "@playwright/test";
 import { giveHouse } from "./give-house";
 import { uniqueEmail } from "./unique-email";
+import { TERM_VERSION } from "./term-version";
 
 // "Reportar problema" (#604), contra o Supabase local: a pessoa envia de uma tela logada, só o caminho é guardado; o
 // tech_admin lê a fila e marca como tratado; os demais não abrem a fila. Para rodar com o banco, ver o topo de
@@ -58,7 +59,7 @@ test.describe("relatos de problema com o Supabase local", () => {
       status: "active",
     });
     await giveHouse(admin, user.id);
-    await insert("consent_acceptances", { user_id: user.id, version: "v1" });
+    await insert("consent_acceptances", { user_id: user.id, version: TERM_VERSION });
     return { email, id: user.id };
   }
 

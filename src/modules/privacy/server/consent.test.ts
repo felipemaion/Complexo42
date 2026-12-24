@@ -2,7 +2,7 @@
 // banco (quem aceita, auditoria, 'none') estão em supabase/tests/consent.test.sql.
 import { describe, expect, it, vi } from "vitest";
 import type { ConsentDbClient } from "../types";
-import { acceptConsent, hasAcceptedConsent } from "./consent";
+import { acceptConsent, hasAcceptedConsent, hasAnyAcceptance } from "./consent";
 
 vi.mock("server-only", () => ({}));
 
@@ -59,5 +59,24 @@ describe("hasAcceptedConsent", () => {
   it("erro de leitura propaga (quem chama nega o acesso)", async () => {
     const { client } = acceptancesClient({ data: null, error: { code: "PGRST301" } });
     await expect(hasAcceptedConsent(client, USER, "v1")).rejects.toThrow("consent_read_failed:PGRST301");
+  });
+});
+
+describe("hasAnyAcceptance", () => {
+  const history = (result: { data: unknown; error: unknown }) => {
+    const eq = vi.fn(() => ({ limit: async () => result }));
+    return { client: { from: () => ({ select: () => ({ eq }) }) } as unknown as ConsentDbClient, eq };
+  };
+
+  it("com um aceite de qualquer versão → sim; sem nenhum → não", async () => {
+    const { client, eq } = history({ data: [{ version: "v1" }], error: null });
+    expect(await hasAnyAcceptance(client, USER, log)).toBe(true);
+    expect(eq).toHaveBeenCalledWith("user_id", USER);
+    expect(await hasAnyAcceptance(history({ data: [], error: null }).client, USER, log)).toBe(false);
+  });
+
+  it("erro de leitura → não, só com o código no log", async () => {
+    expect(await hasAnyAcceptance(history({ data: null, error: { code: "PGRST301", message: "detalhe com Maria" } }).client, USER, log)).toBe(false);
+    expect(log.warn).toHaveBeenCalledWith("consent_history_read_failed", { reason: "PGRST301" });
   });
 });

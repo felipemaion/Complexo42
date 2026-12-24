@@ -19,7 +19,7 @@ $$;
 insert into public.municipalities (code, name, state_code) values (3106200, 'Belo Horizonte', 'MG') on conflict (code) do nothing;
 insert into public.profiles (id, display_name_enc, municipality_code, consent_version)
 select id, 'v1.AAAAAAAAAAAAAAAA.' || rpad(name, 22, 'B'), mun, 'v1' from people;
-insert into public.consent_acceptances (user_id, version) select id, 'v1' from people on conflict do nothing;
+insert into public.consent_acceptances (user_id, version) select id, app.current_consent_version() from people on conflict do nothing;
 update public.profiles set access_status = 'active', status = 'active', profile_completed_at = now() where id in (select id from people);
 insert into public.role_assignments (profile_id, role, unit_id)
 values (pg_temp.person('sp_mgr'), 'manager', (select id from public.units where path = 'br.sp'::extensions.ltree));

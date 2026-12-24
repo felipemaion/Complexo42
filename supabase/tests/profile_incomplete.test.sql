@@ -19,7 +19,7 @@ insert into auth.users (id) values
   ('00000000-0000-0000-0000-0000000000c2'),
   ('00000000-0000-0000-0000-0000000000c3');
 insert into public.consent_acceptances (user_id, version)
-select id, 'v1' from auth.users where id in ('00000000-0000-0000-0000-0000000000c1', '00000000-0000-0000-0000-0000000000c3');
+select id, app.current_consent_version() from auth.users where id in ('00000000-0000-0000-0000-0000000000c1', '00000000-0000-0000-0000-0000000000c3');
 insert into public.access_allowlist (email_hmac, source) values (repeat('1', 64), 'manual');
 
 -- ---------------------------------------------------------------------------------------
@@ -54,7 +54,7 @@ select is(
 select results_eq(
   $$ select display_name_enc = pg_temp.enc('c1'), municipality_code, state_code::text, profile_completed_at is not null, consent_version
      from public.profiles where id = '00000000-0000-0000-0000-0000000000c1' $$,
-  $$ values (true, 3550308, 'SP'::text, true, 'v1'::text) $$,
+  $$ values (true, 3550308, 'SP'::text, true, 'v2'::text) $$,
   '... nome, município, UF e versão do termo gravados e o perfil marcado como completo');
 select pg_temp.login('00000000-0000-0000-0000-0000000000c3');
 select is(public.save_own_profile(pg_temp.enc('c3'), 3550308, null, pg_temp.enc('wa'), repeat('b', 64), null, null), 'saved',
@@ -110,7 +110,7 @@ insert into public.profiles (id, display_name_enc, municipality_code, consent_ve
   ('00000000-0000-0000-0000-0000000000d3', pg_temp.enc('d3'), 3550308, 'v1', 'active', 'active'),
   ('00000000-0000-0000-0000-0000000000d4', pg_temp.enc('d4'), 3550308, 'v1', 'active', 'active');
 insert into public.consent_acceptances (user_id, version) values
-  ('00000000-0000-0000-0000-0000000000d2', 'v1'), ('00000000-0000-0000-0000-0000000000d4', 'v1');
+  ('00000000-0000-0000-0000-0000000000d2', app.current_consent_version()), ('00000000-0000-0000-0000-0000000000d4', app.current_consent_version());
 insert into app.questionnaire_term_versions (version) values ('termo-1') on conflict do nothing;
 insert into public.houses (key, active) values ('casa-t1', true) on conflict do nothing;
 insert into public.house_members (profile_id, house_key, join_method, accepted_at) values ('00000000-0000-0000-0000-0000000000d4', 'casa-t1', 'self', now());
@@ -143,13 +143,13 @@ select is((select consent_at is null from public.profiles where id = '00000000-0
   'a linha incompleta não grava consent_at falso');
 insert into auth.users (id) values ('00000000-0000-0000-0000-0000000000d5');
 insert into public.profiles (id, consent_version, status, access_status) values ('00000000-0000-0000-0000-0000000000d5', 'v0-velho', 'active', 'active');
-insert into public.consent_acceptances (user_id, version) values ('00000000-0000-0000-0000-0000000000d5', 'v1');
+insert into public.consent_acceptances (user_id, version) values ('00000000-0000-0000-0000-0000000000d5', app.current_consent_version());
 insert into public.house_members (profile_id, house_key, join_method, accepted_at) values ('00000000-0000-0000-0000-0000000000d5', 'casa-t1', 'self', now());
 set local role authenticated;
 select pg_temp.login('00000000-0000-0000-0000-0000000000d5');
 select is(public.save_own_profile(pg_temp.enc('d5'), 3550308, null, pg_temp.enc('wa'), repeat('d', 64), null, null), 'saved', 'completa a linha incompleta');
 select results_eq($$ select consent_version, consent_at is not null from public.profiles where id = '00000000-0000-0000-0000-0000000000d5' $$,
-  $$ values ('v1'::text, true) $$,
+  $$ values ('v2'::text, true) $$,
   'ao completar, a versão do termo é a exigida agora (não uma velha que a linha trazia) e consent_at é gravado');
 
 -- ---------------------------------------------------------------------------------------
@@ -165,7 +165,7 @@ insert into public.profiles (id, status, access_status) values
   ('00000000-0000-0000-0000-0000000000a2', 'pending', 'blocked'),
   ('00000000-0000-0000-0000-0000000000a3', 'suspended', 'active');
 insert into public.consent_acceptances (user_id, version)
-select id, 'v1' from auth.users where id in ('00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-0000000000a2', '00000000-0000-0000-0000-0000000000a3', '00000000-0000-0000-0000-0000000000a4');
+select id, app.current_consent_version() from auth.users where id in ('00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-0000000000a2', '00000000-0000-0000-0000-0000000000a3', '00000000-0000-0000-0000-0000000000a4');
 set local role authenticated;
 select pg_temp.login('00000000-0000-0000-0000-0000000000a1');
 select throws_ok($$ select public.accept_house('casa-t1', 'self', null) $$, '42501', null, 'na espera: accept_house recusado');

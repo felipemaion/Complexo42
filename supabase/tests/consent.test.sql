@@ -31,18 +31,18 @@ select ok(
   and has_function_privilege('authenticated', 'public.accept_consent(text)', 'execute'),
   'só quem está logado executa accept_consent'
 );
-select is(app.current_consent_version(), 'v1', 'a versão vigente do termo é v1');
+select is(app.current_consent_version(), 'v2', 'a versão vigente do termo é v2');
 
 set local role authenticated;
 
 -- Sem sessão (JWT sem pessoa): recusado.
 select set_config('request.jwt.claims', json_build_object('role', 'authenticated')::text, true);
-select throws_ok($$ select public.accept_consent('v1') $$, '42501', null, 'sem sessão → negado');
+select throws_ok($$ select public.accept_consent('v2') $$, '42501', null, 'sem sessão → negado');
 
 select pg_temp.login('00000000-0000-0000-0000-0000000000c1');
-select throws_ok($$ select public.accept_consent('v2') $$, '22023', null, 'versão futura → recusada (ninguém pré-aceita)');
+select throws_ok($$ select public.accept_consent('v3') $$, '22023', null, 'versão futura → recusada (ninguém pré-aceita)');
 select throws_ok($$ select public.accept_consent('none') $$, '22023', null, 'none não é versão de termo');
-select throws_ok($$ select public.accept_consent('v0') $$, '22023', null, 'versão antiga → recusada');
+select throws_ok($$ select public.accept_consent('v1') $$, '22023', null, 'versão antiga → recusada');
 select throws_ok($$ select public.accept_consent(null) $$, '22023', null, 'versão nula → recusada');
 select is(
   (select count(*)::int from public.consent_acceptances),
@@ -50,17 +50,17 @@ select is(
   'nada foi gravado pelas recusas'
 );
 
-select is(public.accept_consent('v1'), 'accepted', 'a pessoa aceita a versão vigente');
+select is(public.accept_consent('v2'), 'accepted', 'a pessoa aceita a versão vigente');
 select is(
   (select array_agg(version) from public.consent_acceptances),
-  array['v1'],
+  array['v2'],
   'a pessoa lê o próprio aceite'
 );
 
 -- Escrita direta continua fechada: só a função grava.
 select throws_ok(
   $$ insert into public.consent_acceptances (user_id, version)
-     values ('00000000-0000-0000-0000-0000000000c1', 'v1') $$,
+     values ('00000000-0000-0000-0000-0000000000c1', app.current_consent_version()) $$,
   '42501', null, 'INSERT direto em consent_acceptances é negado'
 );
 select throws_ok(
@@ -85,14 +85,14 @@ select is(
 -- O espelho do perfil avançou com a data; repetir não regrava nem audita de novo.
 select is(
   (select consent_version from public.profiles where id = '00000000-0000-0000-0000-0000000000c1'),
-  'v1',
+  'v2',
   'profiles.consent_version espelha o aceite'
 );
 create temp table before_repeat as
   select accepted_at from public.consent_acceptances where user_id = '00000000-0000-0000-0000-0000000000c1';
 set local role authenticated;
 select pg_temp.login('00000000-0000-0000-0000-0000000000c1');
-select public.accept_consent('v1');
+select public.accept_consent('v2');
 reset role;
 select is(
   (select c.accepted_at = b.accepted_at from public.consent_acceptances as c, before_repeat as b
@@ -103,16 +103,16 @@ select is(
 select is(
   (select array_agg(event || ':' || term_version) from public.audit_log
    where actor_id = '00000000-0000-0000-0000-0000000000c1'),
-  array['consent_accepted:v1'],
+  array['consent_accepted:v2'],
   'o aceite gera um evento de auditoria, e repetir não gera outro'
 );
 
 -- Bloqueada: negado. Sem perfil: aceita, e o aceite fica à espera do perfil.
 set local role authenticated;
 select pg_temp.login('00000000-0000-0000-0000-0000000000c3');
-select throws_ok($$ select public.accept_consent('v1') $$, '42501', null, 'conta bloqueada → negado');
+select throws_ok($$ select public.accept_consent('v2') $$, '42501', null, 'conta bloqueada → negado');
 select pg_temp.login('00000000-0000-0000-0000-0000000000c4');
-select is(public.accept_consent('v1'), 'accepted', 'sem perfil, o aceite também vale');
+select is(public.accept_consent('v2'), 'accepted', 'sem perfil, o aceite também vale');
 reset role;
 select is(
   (select count(*)::int from public.consent_acceptances where user_id = '00000000-0000-0000-0000-0000000000c4'),

@@ -1,19 +1,33 @@
-# Termo de consentimento: rascunho para o jurídico (versão `v1`)
+# Termo de consentimento: rascunho para o jurídico (versão `v2`)
 
 > **Rascunho.** Precisa ser validado pelo jurídico que já cuida da LGPD da organização antes
 > do lançamento (#7). Os trechos entre colchetes são preenchidos pela instância. Os itens
 > marcados **[jurídico]** pedem decisão. Linguagem simples de propósito: o público inclui
 > pessoas mais velhas, e o stakeholder pediu clareza acima de tudo.
 >
-> A versão do texto vai para `profiles.consent_version` (hoje `v1`). Mudar o texto exige
+> A versão do texto vai para `profiles.consent_version` (hoje `v2`). Mudar o texto exige
 > nova versão e novo aceite. **Na tela (#11):** o texto mora em `config/consent.ts`. Para trocar o texto e a
-> versão (ex.: `v2`), edite a config **e** acrescente uma migration que redefine
+> versão (ex.: `v3`), edite a config **e** acrescente uma migration que redefine
 > `app.current_consent_version()` (o banco só aceita a vigente; um teste confere que os dois
 > batem). Todos aceitam de novo. Os
 > itens **[jurídico]** e **[decidir]** não aparecem (o app recusa subir com eles); entram quando
 > o jurídico decidir. Faltam hoje: controladora e encarregado, região do servidor e
 > transferência internacional, idade mínima (e a caixa de 18 anos), as listas da coordenação, o
 > prazo das cópias de segurança, o responsável técnico e o provedor de e-mail.
+
+---
+
+## O que mudou na `v2`
+
+Só para quem já aceitou uma versão anterior, acima do texto completo.
+
+O termo mudou, e para continuar você precisa aceitar de novo. Veja o resumo e, logo abaixo, o texto completo. Se concordar, marque a caixa no fim da página.
+
+- A casa que você escolher é usada para montar as equipes. Suas respostas e notas do questionário, não.
+- Outros membros só veem suas habilidades e seu portfólio se você deixar.
+- Algumas casas agora têm séries. Nelas, guardamos a sua série e o que você enviar na trilha, como os links das suas redes e a sua análise.
+- Sua série e sua trilha são vistas só por você, pelo líder da sua casa e pela coordenação nacional. Quando um deles abre os links ou a análise, isso fica registrado.
+- Os links que o líder confirmar ficam guardados enquanto você estiver na casa ou até a trilha recomeçar. A análise é apagada quando ele confirma. O que ninguém conferir sai 30 dias depois do prazo final ou do envio, o que vier por último; se faltar quem possa conferir nesse período, em até 90 dias.
 
 ---
 
@@ -37,9 +51,11 @@ missões e o desempenho de cada um. Não vendemos nem cedemos seus dados a ningu
 | Município, distrito e bairro (opcional) | Para organizar as equipes por região |
 | Redes sociais (opcional) | Para mostrar seu trabalho, se você quiser |
 | Habilidades e formação | Para encontrar quem pode ajudar em cada atividade |
+| A casa que você escolher | Para montar as equipes e organizar as atividades. As respostas e as notas do questionário não são usadas para montar equipes |
 | Casa sugerida, medalha do totem e notas do questionário | Para indicar sua casa de formação |
 | Suas respostas do questionário | Guardamos só a última, cifrada, para você comparar as casas e trocar de casa. A coordenação não vê as respostas guardadas |
 | Missões, pontos, medalhas e avaliações | Para acompanhar sua participação |
+| Série e trilha (só nas casas que têm séries) | A sua série, as colunas que você escolher, os links das suas redes, a sua análise e os motivos de cada passo. Para o líder da casa acompanhar a sua formação |
 | Mensagens que você envia e recebe | Para você conversar com outros membros |
 
 **Não pedimos:** CPF, RG, endereço completo, data de nascimento nem foto de documento.
@@ -51,6 +67,9 @@ missões e o desempenho de cada um. Não vendemos nem cedemos seus dados a ningu
   cada clique fica registrado.
 - **Sua equipe e sua casa** veem seu contato **só se você autorizar**, em "Quem vê meu
   contato". Você pode mudar isso quando quiser.
+- **Outros membros** só veem suas habilidades e seu portfólio **se você deixar**, em "Quem vê meu perfil".
+- **Sua série e sua trilha** são vistas por você, pelo líder da sua casa e pela coordenação nacional. Quando um
+  deles abre os links ou a análise, isso fica registrado.
 - **Todos os membros logados** veem a sua medalha do totem. As notas do questionário, só a
   coordenação nacional e quem ela autorizar. Elas também entram, sem o seu nome, na média
   arredondada da casa, mostrada a quem compara as casas (só quando a casa tem membros suficientes).
@@ -74,6 +93,8 @@ Enquanto sua conta existir. Quando você excluir a conta, apagamos seus dados na
 mensagens que você enviou (abaixo). As cópias de segurança são apagadas automaticamente em até
 [35] dias. Só fica uma contagem anônima das atividades, sem nada que identifique você.
 
+- Na trilha, os links das suas redes que o líder confirmar ficam guardados enquanto você estiver na casa ou até a trilha recomeçar, para ele acompanhar.
+- A análise e o motivo de manter o perfil antigo são apagados quando o líder confirma a entrega, quando você muda de série ou quando sai da casa. O que ninguém conferir, inclusive os links, sai 30 dias depois do prazo final ou do envio, o que vier por último. Se faltar quem possa conferir em algum momento desse período, os 30 dias recomeçam quando alguém puder, com limite de 90 dias depois do prazo final ou do envio, o que vier por último.
 - As mensagens são apagadas 180 dias depois do envio.
 - Ao apagar para os dois, o texto sai na hora das duas caixas e é apagado de vez em 7 dias, se não houver denúncia.
 - Se houver denúncia, a conversa é guardada até ela ser resolvida, no máximo 180 dias depois da denúncia.
@@ -127,4 +148,4 @@ dos responsáveis, art. 14]**
    sugerida e, cifrados, o totem, as notas por dimensão e a última resposta (#256). O termo próprio
    precisa dizer isso. **[jurídico: notas e respostas são dado sensível (art. 11)? #643]**
 4. **Exportação de listas pela coordenação:** o item **[decidir]** está no texto para não
-   ser preciso pedir novo aceite depois. Se não for usado, remova antes do `v1`.
+   ser preciso pedir novo aceite depois. Se não for usado, remova antes do lançamento.

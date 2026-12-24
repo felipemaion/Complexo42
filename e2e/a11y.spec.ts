@@ -2,6 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Browser, type Page } from "@playwright/test";
 import { giveHouse } from "./give-house";
 import { uniqueEmail } from "./unique-email";
+import { TERM_VERSION } from "./term-version";
 
 // Acessibilidade e espaço da tela (#324): WCAG 2.2 AA pelo axe, no tema escuro (o único, #540), no
 // celular (390 px) e no computador (1440 px), e sem rolagem horizontal. As páginas públicas rodam sempre
@@ -60,7 +61,7 @@ test.describe("páginas logadas com o Supabase local", () => {
     expect(created.status).toBe(201);
     if (hasHouse) await giveHouse(admin, user.id);
     if (hasAcceptedTerm) {
-      await admin("/rest/v1/consent_acceptances", { method: "POST", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ user_id: user.id, version: "v1" }) });
+      await admin("/rest/v1/consent_acceptances", { method: "POST", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ user_id: user.id, version: TERM_VERSION }) });
     }
     const [unit] = await (await admin("/rest/v1/units?parent_id=is.null&select=id")).json();
     await admin("/rest/v1/role_assignments", { method: "POST", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ profile_id: user.id, role: "manager", unit_id: unit.id }) });

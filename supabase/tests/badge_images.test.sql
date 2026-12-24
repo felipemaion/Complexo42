@@ -22,7 +22,7 @@ grant select on people to authenticated;
 
 insert into public.profiles (id, display_name_enc, municipality_code, consent_version)
 select id, 'v1.AAAAAAAAAAAAAAAA.BBBBBBBBBBBBBBBBBBBBBB', 3550308, 'v1' from people;
-insert into public.consent_acceptances (user_id, version) select id, 'v1' from public.profiles on conflict do nothing;
+insert into public.consent_acceptances (user_id, version) select id, app.current_consent_version() from public.profiles on conflict do nothing;
 update public.profiles set access_status = 'active', status = 'active' where id in (select id from people where name <> 'wl');
 update public.profiles set access_status = 'waitlisted' where id = pg_temp.person('wl');
 insert into public.houses (key, active) values ('casa-n', true) on conflict do nothing;
