@@ -1722,9 +1722,6 @@ export const instance = parseInstanceConfig({
       online: ["meet.google.com"],
     },
   },
-  // Links das redes (#742, ADR 0027): as redes que a atividade da casa pode pedir (chave, rótulo e hosts aceitos, com a
-  // mesma regra de host do curso) e os motivos da devolução. Espelham `app.link_check_networks()` e
-  // `app.link_return_reasons()` (teste compara). Encurtador só se for da própria rede.
   // Séries da casa (#605, ADR 0029): na ordem; a primeira é a de quem entra. As chaves, as casas e os motivos espelham
   // `app.series_levels()`, `app.series_houses()` e `app.series_reasons()` (teste compara). `{series}` é o nome da série.
   series: {
@@ -1764,6 +1761,9 @@ export const instance = parseInstanceConfig({
       },
     },
   },
+  // Links das redes (#742, ADR 0027): as redes que a atividade da casa pode pedir (chave, rótulo e hosts aceitos, com a
+  // mesma regra de host do curso) e os motivos da devolução. Espelham `app.link_check_networks()` e
+  // `app.link_return_reasons()` (teste compara). Encurtador só se for da própria rede.
   linkChecks: {
     networks: [
       { key: "youtube", label: "YouTube", hosts: ["youtube.com", "www.youtube.com", "m.youtube.com"] },

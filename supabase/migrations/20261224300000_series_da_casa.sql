@@ -76,6 +76,8 @@ security definer
 set search_path = ''
 as $$
   select app.is_active_member() and p_person is not null and p_person <> (select auth.uid())
+    -- Sem o aceite da versão vigente do termo, a pessoa não tem dado de série gravado nem lido por outro.
+    and app.is_member_profile(p_person)
     and (app.manages_root() or (
       app.leads_person(p_person, null)
       -- A série de quem lidera a casa: só um líder da mesma casa em nível acima (ou a Nacional), nunca um do mesmo nível.
@@ -262,7 +264,7 @@ as $$
     and h.house_key = any (app.series_houses());
 $$;
 
--- As séries dos membros da lista da casa (`house_members_in` já recorta por papel e território) e se quem lê pode mudá-las.
+-- Na lista da casa (`house_members_in` já recorta por papel e território), a série das pessoas que o leitor pode mudar, e a dele mesmo.
 create function public.house_series_in(p_house text, p_unit uuid)
 returns table (profile_id uuid, level text, can_change boolean)
 language sql
@@ -273,7 +275,8 @@ as $$
   select m.profile_id, app.series_of(h.id), app.can_manage_series(m.profile_id)
   from public.house_members_in(p_house, p_unit) as m
   join public.house_members as h on h.profile_id = m.profile_id and h.left_at is null and h.accepted_at is not null
-  where p_house = any (app.series_houses());
+  where p_house = any (app.series_houses())
+    and (m.profile_id = (select auth.uid()) or app.can_manage_series(m.profile_id));
 $$;
 
 revoke execute on function public.my_series() from public, anon;
