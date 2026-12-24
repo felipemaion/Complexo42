@@ -3,7 +3,7 @@
 // tests/load/sessoes.json (tokens: fora do git); `limpar` apaga as contas listadas nesse arquivo.
 //   CARGA_API_URL, CARGA_ANON_KEY, CARGA_SERVICE_ROLE_KEY e as chaves de cifra do app (.env.local)
 //   npm run carga:usuarios -- preparar --gestores 15 --membros 100 --novos 0 | limpar
-// Só no local; no staging exige STAGING_HOST + CONFIRMO_STAGING=sim (tests/load/alvo.ts). Produção nunca.
+// Só no local e no staging (tests/load/alvo.ts); no servidor, pelo Kong interno (docs/CAPACIDADE.md). Produção nunca.
 import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createServerClient } from "@supabase/ssr";
 import { alvoPermitido } from "../tests/load/alvo.ts";
@@ -23,7 +23,11 @@ const env = (nome) => {
   return process.env[nome];
 };
 
-const api = alvoPermitido(env("CARGA_API_URL"), { staging: process.env.STAGING_HOST, confirmaStaging: process.env.CONFIRMO_STAGING });
+const api = alvoPermitido(env("CARGA_API_URL"), {
+  staging: process.env.STAGING_HOST,
+  confirmaStaging: process.env.CONFIRMO_STAGING,
+  ambienteDeTestes: process.env.AMBIENTE_DE_TESTES,
+});
 const anon = env("CARGA_ANON_KEY");
 const servico = env("CARGA_SERVICE_ROLE_KEY");
 

@@ -15,10 +15,11 @@
 _format_version: "3.0"
 
 services:
-  # O cadastro com senha nunca e usado pelo app (so o link por /otp cria conta). Hoje o
-  # GOTRUE_DISABLE_SIGNUP ja e "true"; este 404 e defesa em profundidade para o dia em que o
-  # cadastro abrir: aberto, /signup criaria conta nao confirmada com o e-mail de outra pessoa e
-  # uma senha do atacante, e gastaria a cota de e-mail (ADR 0018 §1). Vale para todos.
+  # O cadastro com senha nunca e usado pelo app (conta nova nasce pelo link ou pelo Google).
+  # O cadastro abre no lancamento (DISABLE_SIGNUP=false, ADR 0030), e sem este 404 o /signup
+  # criaria conta nao confirmada com o e-mail de outra pessoa e uma senha do atacante, e
+  # gastaria a cota de e-mail (ADR 0018 §1). Com o cadastro fechado, e defesa em profundidade.
+  # Vale para todos.
   - name: auth-signup-bloqueado
     url: http://auth:9999/
     routes:

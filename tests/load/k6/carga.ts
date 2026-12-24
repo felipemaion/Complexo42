@@ -5,13 +5,13 @@ import { check } from "k6";
 import { SharedArray } from "k6/data";
 import exec from "k6/execution";
 import http, { type RefinedResponse, type ResponseType } from "k6/http";
-import { alvoPermitido } from "../alvo.ts";
+import { alvoPermitido, ehAmbienteDeTestes, ehLocal, nomeDoCenario } from "../alvo.ts";
 import { CENARIOS, type Nome, novosNecessarios, telefone } from "../cenarios.ts";
 
 type Sessao = { id: string; papel: "membro" | "gestor" | "novo"; cookies: Record<string, string>; habilidades?: string[] };
 
 const ALVO = alvoPermitido(__ENV.ALVO, { staging: __ENV.STAGING_HOST, confirmaStaging: __ENV.CONFIRMO_STAGING });
-const cenario = CENARIOS[(__ENV.CENARIO ?? "esperado") as Nome];
+const cenario = CENARIOS[nomeDoCenario(__ENV.CENARIO, ALVO) as Nome];
 if (!cenario) throw new Error("CENARIO tem de ser fumaca, esperado, pico, alem ou soak");
 
 const sessoes = new SharedArray("sessoes", () => JSON.parse(open("../sessoes.json")) as Sessao[]);
@@ -20,6 +20,11 @@ export const options = { scenarios: cenario.scenarios, thresholds: cenario.thres
 
 // Sem as contas novas, o cadastro não rodaria e o cenário passaria verde sem medi-lo.
 export function setup(): void {
+  // Antes de qualquer carga: fora do local, o alvo tem de se mostrar um ambiente de testes.
+  if (!ehLocal(ALVO)) {
+    const res = http.get(`${ALVO}/entrar`, { redirects: 0 });
+    if (!ehAmbienteDeTestes(res.status, res.headers)) throw new Error(`recusado: ${ALVO}/entrar não se declara ambiente de testes (noindex)`);
+  }
   const tem = sessoes.filter((s) => s.papel === "novo").length;
   const precisa = novosNecessarios(cenario!);
   if (tem < precisa) throw new Error(`o cenário pede ${precisa} contas novas e há ${tem}: preparar --novos ${precisa}`);
