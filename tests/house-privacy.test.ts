@@ -40,7 +40,7 @@ describe("respostas do questionário só no aparelho", () => {
     expect(files.length).toBeGreaterThan(2);
     expect(files).toEqual(expect.arrayContaining(DRAFT_FILES));
     // /entrar e /conta-excluida carregam só a limpeza, sem imports: o que viesse junto poderia violar a CSP.
-    expect(readFileSync(join(CLIENT_DIR, "clear-draft.ts"), "utf8")).not.toMatch(/^import /m);
+    expect(readFileSync(join(CLIENT_DIR, "clear-draft.ts"), "utf8")).not.toMatch(/^\s*(import\b|export\b[^;]*?\bfrom\s)|\bimport\(/m);
     expect(readFileSync(join(CLIENT_DIR, "clear-answers-draft.tsx"), "utf8").match(/from "[^"]+"/g)).toEqual(['from "react"', 'from "./clear-draft"']);
     // Saídas do fluxo em que a aba não pode ficar com as respostas (#797): entrar, conta excluída e casa já definida.
     for (const page of ["entrar/page.tsx", "conta-excluida/page.tsx", "(conta)/casa/page.tsx"])
