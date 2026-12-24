@@ -2374,6 +2374,7 @@ export const instance = parseInstanceConfig({
         academy: { one: "turma a confirmar", many: "turmas a confirmar" },
         swaps: { one: "pedido de troca de equipe", many: "pedidos de troca de equipe" },
         relocations: { one: "pedido de remanejamento", many: "pedidos de remanejamento" },
+        series: { one: "trilha de líder para conferir", many: "trilhas de líderes para conferir" },
         skills: { one: "habilidade sugerida", many: "habilidades sugeridas" },
       },
     },
