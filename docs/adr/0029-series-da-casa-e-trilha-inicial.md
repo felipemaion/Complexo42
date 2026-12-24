@@ -121,6 +121,9 @@ enviar**; o que for enviado depois do prazo é guardado por 30 dias sem conferê
   leituras (todas as funções que contam passam a incluir este evento) e aparece em "quem acessou o meu contato".
 - Tudo entra em "Baixar meus dados" (decifrado, para a própria pessoa), sai em cascata na exclusão da conta e é descrito
   no `docs/MODELO_DADOS.md` na parte que criar cada campo.
+- **Quem pode conferir, para a guarda (#828):** `app.series_reviewable`, isto é, um líder da casa acima ou outro gestor
+  nacional, com a pessoa no aceite vigente. A limpeza diária anota em `unreviewable_at` a última vez sem ninguém, e o prazo
+  novo conta dali mais um dia. Sem essa chamada diária, o envio sai antes da hora.
 
 ### 6. Telas
 
