@@ -80,6 +80,9 @@ describe("HouseFlow com a Server Action rejeitada (#315)", () => {
   });
 });
 
+/** O texto ligado ao botão, que o leitor de tela diz junto. */
+const describedBy = (button: HTMLElement) => document.getElementById(button.getAttribute("aria-describedby") ?? "")?.textContent;
+
 describe("HouseFlow: escolher outra casa confirma uma vez só (#803)", () => {
   afterEach(() => {
     cleanup();
@@ -95,10 +98,13 @@ describe("HouseFlow: escolher outra casa confirma uma vez só (#803)", () => {
     mount();
     await answerEverything();
     // A sugestão do questionário continua se aceitando.
-    expect(await screen.findByRole("button", { name: text.acceptButton })).toBeTruthy();
+    const accept = await screen.findByRole("button", { name: text.acceptButton });
+    // Um toque já grava: antes dele, a pessoa sabe que a troca depende de estar aberta (ADR 0016).
+    expect(describedBy(accept)).toBe(text.chooseNotice);
     click(text.chooseOtherButton);
     fireEvent.click(screen.getByTestId(`compare-house-${other.id}`));
     await screen.findByTestId("expectations");
+    expect(describedBy(screen.getByTestId("compare-confirm"))).toBe(text.chooseNotice);
     click(choose(other));
     expect((await screen.findByRole("alert")).textContent).toBe(text.errors.failed);
     expect(actions.acceptHouseAction.mock.calls).toEqual([[{ houseId: other.id, joinMethod: "self" }]]);

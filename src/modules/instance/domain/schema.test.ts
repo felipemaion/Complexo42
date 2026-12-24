@@ -193,6 +193,7 @@ const valid = {
     videosTitle: "t",
     acceptButton: "t",
     chooseButton: "t",
+    chooseNotice: "t",
     chooseOtherButton: "t",
     minAverageMembers: 10,
     averageCacheSeconds: 600,
