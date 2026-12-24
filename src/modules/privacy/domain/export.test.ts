@@ -17,6 +17,7 @@ const VIEWER = "7d1c0a2b-9e8f-4a6b-8c5d-3e2f1a0b9c8d";
 
 const rows: OwnDataRows = {
   badge_prefs: [{ badge_kind: "totem", position: 1, shown: true }],
+  item_visibility: [{ item: "portfolio", scope: "members" }, { item: "skills", scope: "team_house" }],
   portfolio_items: [{ id: "item-1", url_enc: "enc:https://exemplo.org/a", kind: "image", title: "Arte", created_at: "2026-11-19T17:00:00+00:00" }],
   activities: [{ title: "Ler o capítulo", origin: "house", due_on: "2026-12-20", status: "approved", refusal_reason: null, delivered_at: "2026-11-19T17:00:00+00:00", approved_at: "2026-11-19T18:00:00+00:00" }],
   activities_created: [{ title: "Levantar demandas", due_on: "2026-12-21", status: "open", created_at: "2026-11-19T16:00:00+00:00" }],
@@ -213,7 +214,7 @@ describe("buildOwnDataExport", () => {
 
   it("traz todos os campos, decifrados, com as chaves em português", async () => {
     expect(await build()).toEqual({
-      sobre: { formato: 27, geradoEm: "2026-11-20T01:30:00.000Z", descricao: "Cópia dos seus dados." },
+      sobre: { formato: 28, geradoEm: "2026-11-20T01:30:00.000Z", descricao: "Cópia dos seus dados." },
       conta: { emailDeLogin: "maria@exemplo.org", perfilDoGoogle: null },
       perfil: {
         nome: "Maria Aparecida",
@@ -309,6 +310,7 @@ describe("buildOwnDataExport", () => {
       linksDasRedes: [{ rede: "youtube", link: "https://youtube.com/@perfil", em: "2026-11-19T18:30:00+00:00" }],
       portfolio: [{ titulo: "Arte", tipo: "arte", link: "https://exemplo.org/a", em: "2026-11-19T17:00:00+00:00" }],
       medalhasDoPerfil: [{ tipo: "totem", posicao: 1, aparece: true }],
+      quemVeMeuPerfil: [{ item: "portfólio", publico: "todos os membros" }, { item: "habilidades", publico: "equipe e casa" }],
       habilidades: [{ nome: "Teatro", grupo: "Artes" }],
       sugestoesDeHabilidade: [{ nome: "Cestaria", estado: "open", sugeridaEm: "2026-11-28T10:00:00+00:00", decididaEm: null }],
       papeis: [
@@ -549,6 +551,7 @@ describe("buildOwnDataExport", () => {
     const out = await build({
       rows: {
         badge_prefs: [],
+        item_visibility: [],
         problem_reports: [],
         portfolio_items: [],
         activities: [],
@@ -605,6 +608,7 @@ describe("buildOwnDataExport", () => {
       termosDeConsentimento: [],
       termosDoQuestionario: [],
       medalhasDoPerfil: [],
+      quemVeMeuPerfil: [],
       habilidades: [],
       sugestoesDeHabilidade: [],
       resultadoDoQuestionario: null,

@@ -1059,7 +1059,7 @@ insert into matrix (actor, action, target, expected) values
   ('stu_ah', 'house_list', 'stu_bh', false),
   ('outsider', 'house_list', 'stu_ah', false);
 
-select plan((select count(*)::int from matrix) + 290);
+select plan((select count(*)::int from matrix) + 294);
 
 -- Nenhum id usado nos testes é nulo (#113): toda unidade e toda pessoa citada na matriz
 -- existe nas tabelas lidas como dono, e as 10 unidades da árvore foram capturadas.
@@ -2390,6 +2390,37 @@ select pg_temp.login('abc_mgr');
 select throws_ok(format('select * from public.activity_response_links_for(%L, %L)',
   (select a.id from public.activities as a where a.title = 'Curso da casa'), pg_temp.person('stu_ah')),
   '42501', null, 'gestor de região NÃO lê os links das redes de ninguém');
+reset role;
+
+-- Habilidades e portfólio no perfil (#305, ADR 0007 §5.1): fora do escopo, só com a escolha da pessoa. Pessoas próprias.
+insert into people values
+  ('perfil_abc', '00000000-0000-0000-0000-000000305101'),
+  ('perfil_mg',  '00000000-0000-0000-0000-000000305102');
+insert into auth.users (id) select id from people where name like 'perfil\__%';
+insert into public.profiles (id, display_name_enc, municipality_code, consent_version)
+select id, 'v1.AAAAAAAAAAAAAAAA.BBBBBBBBBBBBBBBBBBBBBB', 3550308, 'v1' from people where name like 'perfil\__%';
+update public.profiles set access_status = 'active', status = 'active' where id in (select id from people where name like 'perfil\__%');
+insert into public.consent_acceptances (user_id, version) select id, app.current_consent_version() from people where name like 'perfil\__%';
+insert into public.house_members (profile_id, house_key, join_method, joined_at, accepted_at)
+select id, 'casa-t1', 'self', now() - interval '8 days', now() - interval '8 days' from people where name like 'perfil\__%';
+update public.unit_members set left_at = now(), left_reason = 'moved'
+where profile_id in (select id from people where name like 'perfil\__%') and left_at is null;
+insert into public.unit_members (unit_id, profile_id)
+select pg_temp.unit(case name when 'perfil_mg' then 'central' else 'abc' end), id from people where name like 'perfil\__%';
+insert into public.portfolio_items (profile_id, url_enc, kind, title, position)
+values (pg_temp.person('perfil_abc'), 'v1.AAAAAAAAAAAAAAAA.CCCCCCCCCCCCCCCCCCCCCC', 'video', 'Item', 1);
+set local role authenticated;
+select pg_temp.login('perfil_mg');
+select is((select count(*)::int from public.profile_portfolio_of(pg_temp.person('perfil_abc'))), 0, 'membro de MG NÃO vê o portfólio de quem é do ABC (fora do escopo)');
+select pg_temp.login('perfil_abc');
+select public.set_profile_item_visibility('portfolio', 'team_house');
+select pg_temp.login('perfil_mg');
+select is((select count(*)::int from public.profile_portfolio_of(pg_temp.person('perfil_abc'))), 0, 'nem com "equipe e casa": mesma casa, outro estado');
+select pg_temp.login('perfil_abc');
+select public.set_profile_item_visibility('portfolio', 'members');
+select pg_temp.login('perfil_mg');
+select is((select count(*)::int from public.profile_portfolio_of(pg_temp.person('perfil_abc'))), 1, 'com "todos os membros", vê');
+select is((select count(*)::int from public.profile_skills_of(pg_temp.person('perfil_abc'))), 0, 'e abrir o portfólio NÃO abre as habilidades');
 reset role;
 
 -- Remanejamento (#743, ADR 0028): só o manager do estado (origem e destino) e a Nacional. Monitor, gestor de região,

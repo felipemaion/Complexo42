@@ -619,6 +619,23 @@ export const instance = parseInstanceConfig({
       details: "Nº {seq}, de {unit}, em {date}",
       failed: "Não foi possível ler as medalhas agora. Tente de novo.",
     },
+    // Quem, além da coordenação, vê as habilidades e o portfólio (ADR 0007 §5.1).
+    visibility: {
+      title: "Quem vê meu perfil",
+      link: "Escolher quem vê",
+      intro: "Todo membro vê seu nome e suas medalhas. Escolha quem mais vê o resto. A mudança vale na hora.",
+      items: { skills: "Suas habilidades", portfolio: "Seu portfólio" },
+      scopes: { none: "Só a coordenação", team_house: "Minha equipe e minha casa", members: "Todos os membros" },
+      explain: {
+        none: "Agora: só a coordenação, o líder da sua casa e o porta-voz da sua equipe veem.",
+        team_house: "Agora: quem está na mesma equipe ou na mesma casa que você, na sua região, também vê.",
+        members: "Agora: qualquer membro ativo que abrir seu perfil vê.",
+      },
+      note: "Seu contato não muda aqui: ele tem a própria escolha, em \"Quem vê meu contato\".",
+      saved: "Pronto! Sua escolha foi salva e já vale.",
+      failed: "Não foi possível salvar agora. Tente de novo em alguns minutos.",
+      loadFailed: "Não foi possível ler suas escolhas agora. Recarregue a página.",
+    },
   },
   // Habilidades da pessoa (#15, decisão de 28/11): sem nível, até 10, o que ela faz no dia a dia; quem não acha a sua sugere uma e a
   // coordenação nacional aprova. `{max}`, `{count}` são trocados na tela.
@@ -1123,12 +1140,12 @@ export const instance = parseInstanceConfig({
     title: "Meu portfólio",
     viewTitle: "Portfólio",
     link: "Meu portfólio",
-    intro: "Mostre até 3 coisas que você fez: vídeos, artes, textos. Guardamos só o link. Quem vê: você, a coordenação do seu escopo, o líder da sua casa e o porta-voz da sua equipe.",
+    intro: "Mostre até 3 coisas que você fez: vídeos, artes, textos. Guardamos só o link. A coordenação, o líder da sua casa e o porta-voz da sua equipe sempre veem; os outros, só se você deixar.",
     empty: "Nenhum item ainda.",
     newTitle: "Adicionar um item",
     titleLabel: "Título",
     linkLabel: "Link",
-    linkHint: "Cole o endereço do site (só https). Vídeo do YouTube ganha prévia. O título e o link são vistos por quem vê o seu perfil.",
+    linkHint: "Cole o endereço do site (só https). Vídeo do YouTube ganha prévia. O título e o link são vistos por quem pode ver o seu portfólio.",
     kindLabel: "Tipo",
     kinds: { video: "Vídeo", image: "Arte ou imagem", text: "Texto", other: "Outro" },
     add: "Adicionar",

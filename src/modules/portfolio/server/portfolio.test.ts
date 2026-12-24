@@ -11,8 +11,8 @@ function client(rows: unknown[], write: { data?: unknown; error?: { code: string
   const inserted: unknown[] = [];
   const result = Promise.resolve({ data: write.data ?? null, error: write.error ?? null });
   const fake: PortfolioClient = {
+    rpc: () => Promise.resolve({ data: rows, error: null }),
     from: () => ({
-      select: () => ({ eq: () => ({ order: () => Promise.resolve({ data: rows, error: null }) }) }),
       insert: (r) => (inserted.push(r), result),
       delete: () => ({ eq: () => ({ eq: () => ({ select: () => result }) }) }),
     }),

@@ -551,6 +551,13 @@ export const instanceConfigSchema = z.strictObject({
     }),
     /** Cartão de medalha recebida (#37). `{seq}`, `{unit}` e `{date}` são trocados na tela. */
     medals: z.strictObject({ details: text, failed: text }),
+    /** Quem vê as habilidades e o portfólio (ADR 0007 §5.1). */
+    visibility: z.strictObject({
+      title: text, link: text, intro: text, note: text, saved: text, failed: text, loadFailed: text,
+      items: z.strictObject({ skills: text, portfolio: text }),
+      scopes: z.strictObject({ none: text, team_house: text, members: text }),
+      explain: z.strictObject({ none: text, team_house: text, members: text }),
+    }),
   }),
   /** Novidades da página inicial (#307): o cartão da janela de troca de casa e o rótulo do link das publicadas. */
   teamSwap: z.strictObject({ menuLink: text, title: text, intro: text, currentTeam: text, noTeam: text, windowOpenUntil: text, windowOpen: text, windowClosed: text, formLegend: text, anyTeam: text, noOptions: text, formHint: text, submit: text, sending: text, pendingTitle: text, pendingLine: text, anyTeamShort: text, nextSteps: text, cancelButton: text, canceling: text, loading: text, loadFailed: text, homeOpen: text, homePending: text, last: z.strictObject({ approved: text, moved: text, refused: text, cancelled: text, expired: text, closed: text }), done: z.strictObject({ sent: text, cancelled: text }), errors: z.strictObject({ window_closed: text, unavailable: text, exists: text, closed: text, invalid: text, failed: text }), coordination: z.strictObject({ title: text, intro: text, empty: text, loadFailed: text, unnamed: text, line: text, anyTeam: text, approve: text, approveTo: text, refuse: text, moveLabel: text, moveChoose: text, move: text, saving: text, done: z.strictObject({ approved: text, moved: text, refused: text }), errors: z.strictObject({ window_closed: text, unavailable: text, exists: text, closed: text, invalid: text, failed: text }) }) }),

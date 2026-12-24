@@ -49,22 +49,21 @@ export async function listCatalog(client: HouseClient): Promise<CatalogSkillView
     .map(({ id, name, category, aliases }) => ({ id, name, category, aliases }));
 }
 
-const personSkillRow = z.object({ skill: z.object({ id: z.string(), name: z.string(), category: z.string() }) });
+const personSkillRow = z.object({ id: z.string(), name: z.string(), category: z.string() });
 const byGroupAndName = (a: SkillView, b: SkillView) => a.category.localeCompare(b.category, "pt-BR") || a.name.localeCompare(b.name, "pt-BR");
 
 /**
- * As habilidades de uma pessoa, para ver em chips. Só o que a RLS de `profile_skills` libera
- * (`app.can_view_profile`: a própria pessoa e a coordenação do escopo); para os demais volta vazio.
+ * As habilidades de uma pessoa, para ver em chips. O banco (`profile_skills_of`) só devolve a quem pode ver: a própria
+ * pessoa, a coordenação do escopo e quem ela escolheu (#305); para os demais volta vazio.
  * Inclui as desativadas que a pessoa mantém.
  */
 export async function readPersonSkills(client: HouseClient, profileId: string): Promise<SkillView[]> {
   const id = z.guid().parse(profileId);
-  const { data, error } = await client.from("profile_skills").select("skill:skills!inner(id,name,category)").eq("profile_id", id);
+  const { data, error } = await client.rpc("profile_skills_of", { p_target: id });
   if (error) throw readError("skills", error);
   return z
     .array(personSkillRow)
     .parse(data ?? [])
-    .map((row) => row.skill)
     .sort(byGroupAndName);
 }
 

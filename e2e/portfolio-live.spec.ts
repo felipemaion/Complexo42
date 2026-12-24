@@ -193,5 +193,27 @@ test.describe("portfólio com o Supabase local", () => {
     await expect(colleague.getByRole("heading", { name: "Ana Paula Souza" })).toBeVisible();
     await expect(colleague.getByRole("heading", { name: "Portfólio" })).toHaveCount(0);
     await expect(colleague.getByTestId("portfolio-item")).toHaveCount(0);
+
+    // A pessoa abre o portfólio a todos os membros (#305): o outro passa a ver; as habilidades seguem fechadas.
+    await page.goto("/conta");
+    await page.getByRole("link", { name: "Quem vê meu perfil" }).click();
+    const choice = page.getByTestId("profile-item-portfolio");
+    await expect(choice.getByRole("button", { name: "Só a coordenação" })).toHaveAttribute("aria-pressed", "true");
+    await expectUsable(page, "305-quem-ve");
+    await choice.getByRole("button", { name: "Todos os membros" }).click();
+    await expect(page.getByRole("status")).toContainText("Sua escolha foi salva");
+    await expect(choice.getByRole("button", { name: "Todos os membros" })).toHaveAttribute("aria-pressed", "true");
+    await expect(page.getByTestId("profile-item-skills").getByRole("button", { name: "Só a coordenação" })).toHaveAttribute("aria-pressed", "true");
+    await expectUsable(page, "305-quem-ve-salvo");
+    await colleague.reload();
+    await expect(colleague.getByTestId("portfolio-item")).toHaveCount(3);
+    await expectUsable(colleague, "305-perfil-aberto");
+
+    // Fechar vale na hora.
+    await choice.getByRole("button", { name: "Só a coordenação" }).click();
+    await expect(choice.getByRole("button", { name: "Só a coordenação" })).toHaveAttribute("aria-pressed", "true");
+    await colleague.reload();
+    await expect(colleague.getByRole("heading", { name: "Ana Paula Souza" })).toBeVisible();
+    await expect(colleague.getByTestId("portfolio-item")).toHaveCount(0);
   });
 });

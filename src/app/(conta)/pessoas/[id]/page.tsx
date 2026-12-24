@@ -33,11 +33,11 @@ export default async function PublicProfilePage({ params, searchParams }: Readon
   const person = await readPublicProfile(client, id, decryptField, { withPhoto });
   if (!person) notFound();
   const text = instance.publicProfile;
-  // Habilidades (#406): só o que a RLS de `profile_skills` libera (a própria pessoa e a coordenação do escopo).
+  // Habilidades (#406): a própria pessoa, a coordenação do escopo e quem ela escolheu (#305).
   // Para os demais volta vazio, e a seção nem aparece: não dá para distinguir "sem habilidade" de "sem permissão".
   // Pontos (#32): o link só para quem alcança algum lançamento da pessoa; os números ficam na página própria.
   const [shown, skills, medals, points] = await Promise.all([resolveBadges(client, person.id, person.badges), readPersonSkills(client, person.id), readProfileBadges(client, person.id), person.id === user.id ? "none" : readPointsAccess(client, person.id)]);
-  // Portfólio (#70): a mesma regra das habilidades. Quem a RLS não deixa ver recebe vazio, e a seção nem aparece.
+  // Portfólio (#70): a mesma regra das habilidades. Quem não pode ver recebe vazio, e a seção nem aparece.
   const portfolio = await listPortfolio(authClient as unknown as PortfolioClient, person.id);
   // Só mostra "ver contato" de OUTRA pessoa e só dos contatos que a regra libera (sem auditar nem ler o valor).
   const access = person.id === user.id ? null : await readContactAccess(authClient, person.id);

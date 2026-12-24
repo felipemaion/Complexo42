@@ -29,7 +29,7 @@ const activityWords: Readonly<Record<string, string>> = {
 const activityWord = (code: string): string => lookupOwn(activityWords, code) ?? code;
 
 /** Versão do formato do arquivo. Mudou um campo? Suba a versão. */
-export const exportFormatVersion = 27;
+export const exportFormatVersion = 28;
 
 const timestamp = z.string().min(1);
 
@@ -88,6 +88,8 @@ export const ownDataRowsSchema = z.object({
   profile_photo: z.object({ photo_enc: z.string(), updated_at: timestamp }).nullable(),
   /** Medalhas do perfil público (#305): tipo, posição e se aparece. Vazio se a pessoa nunca escolheu (vale o padrão). */
   badge_prefs: z.array(z.object({ badge_kind: z.string(), position: z.number().int(), shown: z.boolean() })).default([]),
+  /** Quem vê as habilidades e o portfólio (#305). */
+  item_visibility: z.array(z.object({ item: z.string(), scope: z.string() })).default([]),
   /** "Reportar problema" (#604): o que a própria pessoa escreveu e em que tela. Vazio em export antigo. */
   problem_reports: z.array(z.object({ route: z.string(), message: z.string(), status: z.string(), created_at: timestamp })).default([]),
   /** Portfólio (#70): o link vem cifrado, com o `id` da linha para o AAD. Vazio em export antigo. */
@@ -469,6 +471,8 @@ export type OwnDataExport = {
   relatosDeProblema: { tela: string; mensagem: string; situacao: "novo" | "tratado"; em: string }[];
   /** Portfólio por links (#70). Link nulo: não foi possível decifrar. */
   portfolio: { titulo: string; tipo: "video" | "arte" | "texto" | "outro"; link: string | null; em: string }[];
+  /** Quem vê as habilidades e o portfólio (#305). */
+  quemVeMeuPerfil: { item: string; publico: string }[];
   medalhasDoPerfil: { tipo: string; posicao: number; aparece: boolean }[];
   medalhasRecebidas: {
     medalha: string;
@@ -833,6 +837,10 @@ export async function buildOwnDataExport(input: BuildExportInput): Promise<OwnDa
       em: r.created_at,
     })),
     portfolio,
+    quemVeMeuPerfil: rows.item_visibility.map((v) => ({
+      item: v.item === "skills" ? "habilidades" : "portfólio",
+      publico: v.scope === "members" ? "todos os membros" : v.scope === "team_house" ? "equipe e casa" : "só a coordenação",
+    })),
     medalhasDoPerfil: rows.badge_prefs.map((b) => ({ tipo: b.badge_kind, posicao: b.position, aparece: b.shown })),
     medalhasRecebidas: rows.badges.map((b) => ({
       medalha: b.name,

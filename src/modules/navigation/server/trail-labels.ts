@@ -14,6 +14,7 @@ export const trailLabels: Readonly<Record<string, string>> = {
   "/conta": instance.account.title,
   "/conta/dados": instance.profile.title,
   "/conta/contato": instance.contactVisibility.title,
+  "/conta/visibilidade": instance.publicProfile.visibility.title,
   "/conta/bloqueados": instance.messages.blockedTitle,
   "/conta/habilidades": instance.skills.title,
   "/conta/relatos": instance.problemReport.queue.title,
