@@ -52,7 +52,7 @@ function errorCodeOf(err: unknown): string {
  * recusa de permissão (42501, `insufficient_privilege`) vira `forbidden`, para a tela
  * explicar em vez de mostrar uma falha genérica.
  */
-export async function callRpc(client: AccessClient, fn: string, args: Record<string, unknown>): Promise<unknown> {
+export async function callRpc(client: Pick<AccessClient, "rpc">, fn: string, args: Record<string, unknown>): Promise<unknown> {
   const { data, error } = await client.rpc(fn, args);
   if (error) {
     const code = typeof error === "object" && error !== null ? (error as { code?: unknown }).code : undefined;
@@ -85,10 +85,18 @@ export async function resolveAccessAfterSignIn(
 }
 
 /**
+ * Quem está logado espera só o cadastro abrir (#701)? Verdadeiro para quem está na lista de autorizados e na espera; a
+ * tela da espera usa para dizer o motivo certo.
+ */
+export async function isWaitingForRegistration(client: Pick<AccessClient, "rpc">): Promise<boolean> {
+  return z.boolean().parse(await callRpc(client, "waiting_for_registration", {}));
+}
+
+/**
  * Importação da lista pelo gestor: lê o CSV, calcula o HMAC de cada e-mail e envia só os
  * HMACs. O banco confere se quem chama é o gestor da raiz e grava `allowlist_imported` no
  * `audit_log` com a quantidade. Quem estava na espera com um dos HMACs importados é liberado
- * na hora (`promoted`), com um `access_granted` (motivo `import`) por pessoa.
+ * na hora (`promoted`), com um `access_granted` (motivo `import`) por pessoa; com o cadastro fechado, quando ele abrir (#701).
  */
 export async function importAllowlist(
   client: AccessClient,

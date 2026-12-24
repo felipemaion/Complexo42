@@ -177,6 +177,14 @@ test("banco novo: bootstrap → login → termo → questionário → casa → a
   // Com perfil e casa, o mesmo comando do operador dá o papel de gestora da raiz.
   expect(bootstrapCoordination()).toContain("concedido");
 
+  // Com gestora na raiz, o cadastro segue o período (#701): sem ciclo, ela o abre à mão antes de chamar gente.
+  await coordinator.goto("/coordenacao/ciclos");
+  const registration = coordinator.getByTestId("window-registration");
+  await registration.getByRole("radio", { name: "Aberto", exact: true }).check();
+  await registration.getByRole("button", { name: "Salvar modo" }).click();
+  await expect(coordinator.getByTestId("cycles-done")).toBeVisible();
+  await expect(coordinator.getByTestId("window-registration")).toHaveAttribute("data-open", "true");
+
   // A coordenação autoriza a segunda pessoa pela tela.
   await coordinator.goto("/coordenacao/autorizados");
   await coordinator.getByLabel("E-mail", { exact: true }).fill(memberEmail);

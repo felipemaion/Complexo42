@@ -3,6 +3,7 @@ import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { cache } from "react";
 import { z } from "zod";
+import { isWaitingForRegistration } from "@/modules/access";
 import { accessStatuses, type AccessStatus } from "@/modules/profiles";
 import { log } from "@/server/log";
 import { checkAccess } from "./access";
@@ -71,7 +72,7 @@ async function readAccessStatus(client: AuthClient, userId: string): Promise<Acc
 
 /**
  * Sessão + portão de acesso (M2), SEM o portão do termo: só a tela do termo (#11) usa esta.
- * `pending`/sem perfil chama o gancho do primeiro login; `waitlisted` vai para a espera; `blocked` vai para a tela
+ * `pending`/sem perfil/`waitlisted` chama o gancho do primeiro login; quem segue `waitlisted` vai para a espera; `blocked` vai para a tela
  * do bloqueio (#703); qualquer falha encerra a sessão.
  */
 export const requireAccessUser = cache(async (): Promise<CurrentUser> => {
@@ -193,6 +194,21 @@ export async function waitlistPageRedirect(): Promise<string | null> {
   const session = await getSession();
   if (!session) return null;
   return waitlistPageTarget(await accessRedirect(session.client, session.user.id));
+}
+
+/**
+ * O motivo da espera de quem abre /espera (#701): falta só o cadastro abrir, ou (também sem sessão) a análise da
+ * coordenação. Se a leitura falha, fica o texto da análise: a página não cai por causa do motivo.
+ */
+export async function waitlistReason(): Promise<"registration" | "review"> {
+  const session = await getSession();
+  if (!session) return "review";
+  try {
+    return (await isWaitingForRegistration(session.client)) ? "registration" : "review";
+  } catch (err) {
+    log.warn("waitlist_reason_failed", { reason: String((err as { code?: unknown }).code ?? "unknown").slice(0, 32) });
+    return "review";
+  }
 }
 
 /**

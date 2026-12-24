@@ -197,7 +197,7 @@ test.describe("papéis com o Supabase local", () => {
   test("coordenador regional nomeia o líder de uma casa na incubadora e retira (#526)", async ({ browser }) => {
     const manager = await activeMember("regional", "br.sp.abc");
     // Líder de casa só de quem já é da casa e da região (#526): `person` é de Atenas e está na região; `outside` é de
-    // Atenas, mas de fora dela, e não é nomeada (resposta neutra, a mesma).
+    // Atenas, mas de fora dela e do alcance de quem nomeia: não é nomeada, e a tela diz o que conferir, sem dizer o motivo.
     const person = await activeMember("lider-casa", undefined, { house: "atenas", inUnit: "br.sp.abc", name: "Líder Fictícia" });
     const outside = await activeMember("lider-fora", undefined, { house: "atenas" });
     const abc = await unitId("br.sp.abc");
@@ -209,7 +209,8 @@ test.describe("papéis com o Supabase local", () => {
     await section.getByLabel("E-mail de login da pessoa").fill(outside.email);
     await section.locator(`select[name="casa"]`).selectOption("atenas");
     await section.getByRole("button", { name: "Nomear líder de casa" }).click();
-    await expect(page.getByTestId("house-leader-done")).toBeVisible();
+    await expect(section.getByRole("alert")).toHaveText(/^Ninguém foi nomeado\. Confira/);
+    await expect(page.getByTestId("house-leader-done")).toHaveCount(0);
     const outsideRoles = (await (await admin(`/rest/v1/role_assignments?profile_id=eq.${outside.id}&role=eq.house_coordinator&select=id`)).json()) as unknown[];
     expect(outsideRoles).toEqual([]);
 
@@ -251,15 +252,24 @@ test.describe("papéis com o Supabase local", () => {
     await expect(section.getByRole("heading", { name: "Líderes de casa", exact: true })).toBeVisible();
     await expectUsable(page, "líderes de casa da coordenação nacional");
 
+    // Pessoa que a nacional já gere, mas de outro território: a tela diz o motivo e ninguém é nomeado.
     await section.getByLabel("E-mail de login da pessoa").fill(person.email);
+    await section.getByLabel("Território").selectOption(await unitId("br.mg"));
+    await section.locator('select[name="casa"]').selectOption("esparta");
+    await section.getByRole("button", { name: "Nomear líder de casa" }).click();
+    await expect(section.getByRole("alert")).toContainText("Ninguém foi nomeado: essa pessoa não está no território escolhido.");
+    await expect(page.getByTestId("house-leader-done")).toHaveCount(0);
+    await expectUsable(page, "líderes de casa, fora do território");
+
+    // O que foi preenchido fica: basta trocar o território.
+    await expect(section.getByLabel("E-mail de login da pessoa")).toHaveValue(person.email);
+    await expect(section.locator('select[name="casa"]')).toHaveValue("esparta");
     // Agrupado por estado (revisão do #597): São Paulo é um optgroup, com o próprio estado como "Todo o estado".
     await expect(section.locator('optgroup[label="São Paulo"] option').first()).toHaveText("Todo o estado");
     await section.getByLabel("Território").selectOption(sp);
     await section.locator('select[name="casa"]').selectOption("esparta");
     await section.getByRole("button", { name: "Nomear líder de casa" }).click();
-    await expect(page.getByTestId("house-leader-done")).toHaveText(
-      "Pedido concluído. Se o e-mail é de alguém ativo dessa casa no território, a pessoa já é líder dela.",
-    );
+    await expect(page.getByTestId("house-leader-done")).toHaveText("Pronto! A pessoa agora é líder da casa nesse território.");
     const leaders = async () =>
       (await (await admin(`/rest/v1/role_assignments?profile_id=eq.${person.id}&role=eq.house_coordinator&select=id,unit_id,house_key,granted_by,revoked_by`)).json()) as {
         id: string;
