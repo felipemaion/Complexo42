@@ -47,6 +47,7 @@ insert into declared values
   ('districts', '', 'S'),
   ('house_analysis_requests', '', 'S'),
   ('house_members', '', 'S'),
+  ('course_attendance', '', ''),
   ('houses', '', 'S'),
   ('municipalities', '', 'S'),
   ('news', '', 's'),

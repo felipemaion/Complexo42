@@ -1058,6 +1058,11 @@ export const instanceConfigSchema = z.strictObject({
   // Cursos da casa (#740, ADR 0026): a abertura que o líder pode escolher e os hosts aceitos por tipo. Espelham
   // `app.course_audiences()` e `app.course_link_hosts()` (teste compara); ampliar a abertura pede revisão de privacidade.
   courses: z.strictObject({
+    attendance: z.strictObject({
+      title: text, open: text, hint: text, empty: text, count: text, save: text, saved: text, back: text, unreadableName: text, minePresent: text, mineAbsent: text,
+      options: z.strictObject({ sim: text, nao: text, none: text }),
+      errors: z.strictObject({ invalid: text, forbidden: text, failed: text }),
+    }),
     title: text,
     houseTitle: text,
     houseEmpty: text,

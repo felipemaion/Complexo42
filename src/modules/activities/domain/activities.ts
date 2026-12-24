@@ -30,8 +30,9 @@ export const activityRefusalReasons = ["no_time", "not_my_skill", "conflict", "o
 export const activityTitleMaxLength = 120;
 export const activityDescriptionMaxLength = 500;
 
-export function activitySteps(activity: Activity): ActivityStep[] {
-  if (activity.status !== "open" || (activity.response !== null && activity.response !== "doing")) return [];
+/** `absent`: faltou no curso presencial (#741); não há o que começar nem marcar (o banco recusa). */
+export function activitySteps(activity: Activity, absent = false): ActivityStep[] {
+  if (absent || activity.status !== "open" || (activity.response !== null && activity.response !== "doing")) return [];
   const next: ActivityStep = activity.response === null ? "start" : "deliver";
   return activity.individual ? [next, "refuse"] : [next];
 }

@@ -39,14 +39,14 @@ function TaskCard({ task, userId }: Readonly<{ task: MyTask; userId: string }>) 
 }
 
 /** `isComplete`: a leitura das atividades deu certo. Sem ela, não dá para dizer que não há tarefas. */
-export function TaskAgenda({ list, userId, links, isComplete }: Readonly<{ list: readonly Entry[]; userId: string; links: ReadonlyMap<string, MyLinks>; isComplete: boolean }>) {
+export function TaskAgenda({ list, userId, links, attendance, isComplete }: Readonly<{ list: readonly Entry[]; userId: string; links: ReadonlyMap<string, MyLinks>; attendance?: ReadonlyMap<string, boolean> | null; isComplete: boolean }>) {
   const bands = dueBands(list, placeOf, todayBr());
   const sections = bands.map((band) => {
     const title = text.bands[band.key].replace("{count}", String(band.items.length));
     const cards = (
       <ul className="flex min-w-0 flex-col gap-3">
         {band.items.map((entry) =>
-          entry.kind === "activity" ? <ActivityCard key={entry.item.id} activity={entry.item} links={links.get(entry.item.id)} /> : <TaskCard key={entry.item.id} task={entry.item} userId={userId} />,
+          entry.kind === "activity" ? <ActivityCard key={entry.item.id} activity={entry.item} links={links.get(entry.item.id)} absent={attendance?.get(entry.item.id) === false} /> : <TaskCard key={entry.item.id} task={entry.item} userId={userId} />,
         )}
       </ul>
     );

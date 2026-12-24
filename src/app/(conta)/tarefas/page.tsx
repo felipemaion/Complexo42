@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { instance } from "@config/instance";
-import { readMyActivities, singleList } from "@/modules/activities";
+import { readMyActivities, readMyAttendance, singleList } from "@/modules/activities";
 import { sessionHouseClient } from "@/modules/houses";
 import { coordinationOverview, readMyTasks, readMyTeams, readOpenWork } from "@/modules/team-work";
 import { readManagedTeams } from "@/modules/teams";
@@ -35,6 +35,8 @@ export default async function MyTasksPage({ searchParams }: Readonly<{ searchPar
     readOpenWork(client, [...managed.teams, ...(teams ?? [])].map((team) => team.id)),
     readMyLinks(client, profileClient, user.id, activities ?? []),
   ]);
+  // Quem faltou num curso presencial não o marca como feito (#741).
+  const attendance = activities?.some((a) => a.course) ? await readMyAttendance(client) : null;
   const text = instance.teamWork;
   // Falha só na leitura das missões: avisa no lugar dos números e não esconde as tarefas da pessoa.
   const workError = work === null && (
@@ -83,7 +85,7 @@ export default async function MyTasksPage({ searchParams }: Readonly<{ searchPar
               {list.length === 0 && activities !== null ? (
                 <p className="text-lg text-ink-muted">{text.mineEmpty}</p>
               ) : (
-                <TaskAgenda list={list} userId={user.id} links={myLinks} isComplete={activities !== null} />
+                <TaskAgenda list={list} userId={user.id} links={myLinks} attendance={attendance} isComplete={activities !== null} />
               )}
               <section aria-labelledby="my-teams" className="flex flex-col gap-3">
                 <h2 id="my-teams" className="text-xl font-bold">

@@ -139,8 +139,8 @@ export function OriginBadge({ origin, course = null }: Readonly<{ origin: Activi
   return <span className={badge}>{text.origins[origin]}</span>;
 }
 
-export function ActivityCard({ activity, links }: Readonly<{ activity: Activity; links?: MyLinks }>) {
-  const steps = activitySteps(activity);
+export function ActivityCard({ activity, links, absent = false }: Readonly<{ activity: Activity; links?: MyLinks; absent?: boolean }>) {
+  const steps = activitySteps(activity, absent);
   const asksLinks = activity.linkNetworks.length > 0;
   const isSent = activity.response === "delivered" || activity.response === "approved";
   const work = instance.teamWork;
@@ -158,6 +158,7 @@ export function ActivityCard({ activity, links }: Readonly<{ activity: Activity;
         </p>
         <Worth points={activity.points} badge={activity.badgeName} />
         {activity.description && <p className="text-lg break-words whitespace-pre-line">{activity.description}</p>}
+        {absent && <p className={noticeClass("info")}>{instance.courses.attendance.mineAbsent}</p>}
         {activity.status === "closed" && <p className={noticeClass("info")}>{isSent ? text.closedHint : text.closedUnsent}</p>}
         {asksLinks && steps.includes("start") && (
           <p className="text-base break-words">{linkText.asked.replace("{networks}", activity.linkNetworks.map(networkLabel).join(", "))}</p>

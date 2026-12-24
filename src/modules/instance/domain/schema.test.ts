@@ -441,6 +441,7 @@ const valid = {
     adjust: { open: "t", pointsLabel: "{max}", reasonLabel: "t", hint: "t", submit: "t", done: "t", errors: { invalid: "t", forbidden: "t", failed: "t" } },
   },
   courses: {
+    attendance: { title: "t", open: "t", hint: "t", empty: "t", count: "t", save: "t", saved: "t", back: "t", unreadableName: "t", minePresent: "t", mineAbsent: "t", options: { sim: "t", nao: "t", none: "t" }, errors: { invalid: "t", forbidden: "t", failed: "t" } },
     title: "Cursos",
     houseTitle: "Cursos da casa",
     houseEmpty: "Sua casa ainda não tem curso.",

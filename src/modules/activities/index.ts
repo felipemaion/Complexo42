@@ -29,6 +29,7 @@ export {
   type CourseAudience,
   type CourseFormat,
 } from "./domain/courses";
+export { readAttendanceList, readMyAttendance, saveAttendance, type AttendanceEntry } from "./server/attendance";
 export {
   readActivityBadges,
   readActivityQueue,

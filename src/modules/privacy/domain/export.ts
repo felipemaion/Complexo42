@@ -29,7 +29,7 @@ const activityWords: Readonly<Record<string, string>> = {
 const activityWord = (code: string): string => lookupOwn(activityWords, code) ?? code;
 
 /** Versão do formato do arquivo. Mudou um campo? Suba a versão. */
-export const exportFormatVersion = 25;
+export const exportFormatVersion = 26;
 
 const timestamp = z.string().min(1);
 
@@ -197,6 +197,7 @@ export const ownDataRowsSchema = z.object({
     )
     .default([]),
   /** Links das redes (#742, ADR 0027): os que a pessoa mandou e ainda não foram apagados, cifrados na linha. */
+  course_attendance: z.array(z.object({ activity_id: z.string(), present: z.boolean(), marked_at: timestamp })).default([]),
   activity_links: z.array(z.object({ activity_id: z.string(), network: z.string(), url_enc: z.string(), updated_at: timestamp })).default([]),
   /** Novidades que a pessoa marcou como lidas (#307, ADR 0022): o título e quando. */
   news_reads: z.array(z.object({ title: z.string(), read_at: timestamp })).default([]),
@@ -536,6 +537,7 @@ export type OwnDataExport = {
   atividadesCriadas: { titulo: string; prazo: string; situacao: string; criadaEm: string }[];
   registrosDeAtividades: { evento: string; feitoPorVoce: boolean; sobreVoce: boolean; prazoAnterior: string | null; prazoNovo: string | null; em: string }[];
   /** Links das redes mandados numa atividade (#742): somem na aprovação, no encerramento e no cancelamento. */
+  presencas: { presente: boolean; em: string }[];
   linksDasRedes: { rede: string; link: string | null; em: string }[];
   /**
    * Pedidos de troca de equipe (#607); `paraEquipe` nulo é "qualquer outra". `situacao`: pendente, aprovado, movido
@@ -870,6 +872,7 @@ export async function buildOwnDataExport(input: BuildExportInput): Promise<OwnDa
       prazoNovo: e.new_due_on,
       em: e.created_at,
     })),
+    presencas: rows.course_attendance.map((p) => ({ presente: p.present, em: p.marked_at })),
     linksDasRedes: await Promise.all(
       rows.activity_links.map(async (l) => ({
         rede: l.network,
