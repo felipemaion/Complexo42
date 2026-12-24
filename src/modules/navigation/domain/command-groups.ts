@@ -8,7 +8,7 @@ export type CommandGroup = { readonly key: CommandGroupKey; readonly commands: r
 
 /** Os comandos de cada grupo, na ordem em que aparecem: o mais frequente primeiro (hipótese do relatório de UX). */
 const GROUPS: Readonly<Record<CommandGroupKey, readonly CoordinationCommand[]>> = {
-  people: ["waitlist", "peopleSearch", "houseMembers", "allowlist", "memberBlock", "memberMap", "academy", "results", "queue", "delegations"],
+  people: ["waitlist", "peopleSearch", "houseMembers", "allowlist", "memberBlock", "memberMap", "academy", "leaderSeries", "results", "queue", "delegations"],
   teams: ["teams", "missions", "window", "badges"],
   communication: ["news", "activities", "messageReports"],
   admin: ["roles", "states", "regions", "skillsQueue", "skillsCatalog"],

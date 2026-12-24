@@ -1146,6 +1146,8 @@ export const instanceConfigSchema = z.strictObject({
       profileReasons: z.strictObject({ has_audience: text, handle_taken: text, other: text }),
       returnReasons: z.strictObject({ photo_differs: text, handle_differs: text, link_broken: text, incomplete: text, other: text }),
     }),
+    /** A tela da Nacional (#823). `{house}` é a casa; `{unit}`, a unidade que a pessoa lidera. */
+    leaders: z.strictObject({ title: text, menuLink: text, intro: text, leads: text, empty: text, failed: text }),
     /** Textos das telas (ADR 0029 §6). `{series}` é o nome da série; `{reason}`, o motivo. */
     text: z.strictObject({
       mine: text, member: text, change: text, field: text, choose: text, promote: text, demote: text, option: text,

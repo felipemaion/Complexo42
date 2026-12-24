@@ -1824,6 +1824,15 @@ export const instance = parseInstanceConfig({
         other: "outro motivo",
       },
     },
+    // A tela da Nacional (#823): líderes de casa que nenhum líder da mesma casa pode conferir.
+    leaders: {
+      title: "Séries dos líderes de casa",
+      menuLink: "Séries dos líderes de casa",
+      intro: "Líderes sem outro líder da mesma casa acima deles. A Nacional muda a série e confere a trilha.",
+      leads: "Líder de {house} em {unit}",
+      empty: "Ninguém aqui: todos os líderes têm um líder da mesma casa acima.",
+      failed: "Não foi possível carregar a lista. Tente de novo mais tarde.",
+    },
     text: {
       mine: "Sua série: {series}",
       member: "Série {series}",
