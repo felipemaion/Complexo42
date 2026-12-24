@@ -110,7 +110,7 @@ enviar**; o que for enviado depois do prazo é guardado por 30 dias sem conferê
   - **Análise e motivo do perfil antigo:** apagados quando o líder confirma a entrega, quando a pessoa sai da D ou da
     casa.
   - **Links das redes confirmados:** guardados enquanto o vínculo com a casa estiver aberto, para quem pode mudar a série
-    acompanhar.
+    acompanhar. Voltar à D os apaga, porque a trilha recomeça vazia (§2).
   - **Entregue e não conferido** (inclusive os links): apagado 30 dias depois do prazo final ou do envio, o que vier por
     último, com aviso ao líder; ou antes, se a pessoa sair da D ou da casa.
   - **Não entregue:** o rascunho é apagado no fim do prazo.
