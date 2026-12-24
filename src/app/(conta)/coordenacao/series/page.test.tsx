@@ -112,7 +112,7 @@ describe("Séries que a Nacional confere", () => {
     expect(await render({ q: "ninguém" })).toContain(text.searchEmpty);
   });
 
-  it("quem ninguém pode conferir é avisado de que falta outro gestor nacional (#828)", async () => {
+  it("quem ninguém pode conferir é avisado de como resolver (#828)", async () => {
     expect(await render()).not.toContain('data-testid="series-alone"');
     state.alone = true;
     const html = await render();

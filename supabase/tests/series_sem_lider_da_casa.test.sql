@@ -3,7 +3,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(36);
+select plan(37);
 
 truncate public.badge_images, public.profile_badges, public.badges, public.questionnaire_data_grants, public.role_assignments, public.unit_members, public.series_trail_items, public.series_trail_links, public.series_trail_videos, public.series_events, public.house_members, public.news_reads, public.news,
   public.mission_template_items, public.mission_template_dependencies, public.mission_template_tasks, public.mission_template_spheres, public.mission_templates, public.team_task_items, public.team_task_dependencies, public.team_tasks, public.team_missions, public.unit_coverage, public.contact_requests, public.team_swap_requests, public.profile_region_overrides, public.relocation_requests, public.activity_link_checks, public.activity_response_links, public.activity_courses, public.activity_responses, public.activities, public.units;
@@ -167,10 +167,18 @@ select throws_ok(format($$ select public.set_series(%L, 'b', 'direct_entry') $$,
 select pg_temp.login('ana');
 select ok(not public.my_series_without_reviewer(), 'quem a Nacional confere não recebe o aviso');
 reset role;
+update public.role_assignments set revoked_at = null where profile_id = pg_temp.person('lider');
+set local role authenticated;
+select pg_temp.login('nat');
+select ok(not public.my_series_without_reviewer(), 'com um líder da casa acima dela, o aviso some');
+reset role;
+update public.role_assignments set revoked_at = now() where profile_id = pg_temp.person('lider');
+-- Outro gestor na raiz só pelo operador, sem sessão.
+select set_config('request.jwt.claims', '', true);
 insert into public.role_assignments (profile_id, role, unit_id) values (pg_temp.person('nat2'), 'manager', pg_temp.unit('br'));
 set local role authenticated;
 select pg_temp.login('nat');
-select ok(not public.my_series_without_reviewer(), 'com o segundo gestor, o aviso some');
+select ok(not public.my_series_without_reviewer(), 'e com outro gestor nacional também');
 select pg_temp.login('nat2');
 select ok(pg_temp.listed() like '%nat%', 'e ele vê a primeira na lista');
 select ok(app.can_manage_series(pg_temp.person('nat')), 'e pode conferi-la');
