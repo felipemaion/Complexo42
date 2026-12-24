@@ -1,8 +1,8 @@
-// Vistas da missão (ADR 0024 §5): as abas e o cronograma. Gantt em HTML e SVG a partir de 768 px, agenda por semana no
-// celular. No desktop, as barras são links com o nome completo, para o leitor de tela e o teclado. Sem biblioteca, sem animação, sem JavaScript.
+// Vistas da missão (ADR 0024 §5): as abas e o Gantt em HTML e SVG, a partir de 768 px (no celular, `schedule-line-parts`).
+// No desktop, as barras são links com o nome completo, para o leitor de tela e o teclado. Sem biblioteca, sem animação, sem JavaScript.
 import Link from "next/link";
 import { instance } from "@config/instance";
-import { agendaGroups, ganttLayout, itemsProgress, type AgendaGroup, type GanttScale, type MissionSummary, type ScheduledTask, type TeamTask } from "@/modules/team-work";
+import { ganttLayout, itemsProgress, type GanttScale, type MissionSummary, type ScheduledTask, type TeamTask } from "@/modules/team-work";
 import { missionBoardPath, missionListPath, missionSchedulePath, taskAnchor, teamWorkPath } from "@/server/auth/routes";
 import { DependencyMarks } from "./dependency-parts";
 import { dateBr, OverdueMark } from "./forms";
@@ -165,12 +165,6 @@ export function MissionGantt({ entries, tasks, teamId, today, missionDue }: Read
   );
 }
 
-function groupTitle(group: AgendaGroup<TeamTask>): string {
-  if (group.kind === "overdue") return text.agendaOverdue;
-  if (group.kind === "done") return text.agendaDone.replace("{count}", String(group.items.length));
-  return (group.isCurrent ? text.agendaThisWeek : text.agendaWeek).replace("{from}", dateBr(group.from)).replace("{to}", dateBr(group.to));
-}
-
 export function AgendaCard({ entry, tasks, nameOf }: Readonly<{ entry: Entry; tasks: readonly TeamTask[]; nameOf: (id: string | null) => string }>) {
   const { task } = entry;
   const unlocks = titlesOf(entry.unlocks, tasks);
@@ -186,43 +180,6 @@ export function AgendaCard({ entry, tasks, nameOf }: Readonly<{ entry: Entry; ta
       {task.startsOn && <p className="text-base text-ink-muted">{text.startsOn.replace("{date}", dateBr(task.startsOn))}</p>}
       {unlocks && <p className="text-base break-words">{text.unlocks.replace("{titles}", () => unlocks)}</p>}
     </li>
-  );
-}
-
-/**
- * A agenda: atrasadas, semanas pelo prazo e as aprovadas, recolhidas. Só abaixo de 768 px: no desktop, cada barra do
- * Gantt é um link cujo nome diz a situação, as datas e o que espera (sem foco escondido em conteúdo `sr-only`).
- */
-export function MissionAgenda({ entries, tasks, today, nameOf }: Readonly<{ entries: readonly Entry[]; tasks: readonly TeamTask[]; today: string; nameOf: (id: string | null) => string }>) {
-  return (
-    <div className="flex min-w-0 flex-col gap-4 md:hidden" data-testid="agenda">
-      {agendaGroups(entries, today).map((group) => {
-        const key = group.kind === "week" ? group.from : group.kind;
-        const list = (
-          <ul className="flex min-w-0 flex-col gap-3">
-            {group.items.map((entry) => (
-              <AgendaCard key={entry.task.id} entry={entry} tasks={tasks} nameOf={nameOf} />
-            ))}
-          </ul>
-        );
-        if (group.kind === "done") {
-          return (
-            <details key={key} className="min-w-0 rounded-card border border-line p-4" data-testid="agenda-done">
-              <summary className="cursor-pointer text-xl font-bold">{groupTitle(group)}</summary>
-              {list}
-            </details>
-          );
-        }
-        return (
-          <section key={key} aria-labelledby={`agenda-${key}`} className="flex min-w-0 flex-col gap-2 rounded-card border border-line p-4" data-testid={`agenda-${group.kind}`}>
-            <h2 id={`agenda-${key}`} className="text-xl font-bold">
-              {groupTitle(group)}
-            </h2>
-            {list}
-          </section>
-        );
-      })}
-    </div>
   );
 }
 

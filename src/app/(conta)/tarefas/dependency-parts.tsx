@@ -14,20 +14,25 @@ export type ScheduleById = ReadonlyMap<string, ScheduledTask<TeamTask>>;
 
 const titlesOf = (ids: readonly string[], tasks: readonly TeamTask[]) => ids.map((id) => tasks.find((t) => t.id === id)?.title ?? "").filter(Boolean).join(", ");
 
+/** "Em risco" e o motivo: a anterior já venceu ou vence depois do início desta. */
+export function RiskMark({ entry, tasks }: Readonly<{ entry: ScheduledTask<TeamTask>; tasks: readonly TeamTask[] }>) {
+  if (!entry.isAtRisk) return null;
+  return (
+    <p className="flex min-w-0 flex-col gap-1 text-base break-words" data-testid="at-risk">
+      <span className={`${markClass} border-warning bg-warning-soft`}>{text.atRisk}</span>
+      {text.atRiskDetail.replace("{titles}", () => titlesOf(entry.threatenedBy, tasks))}
+    </p>
+  );
+}
+
 /** "Requer aprovação da entrega", "Espera: …" e "Em risco" (com o porquê), cada um em texto. */
 export function DependencyMarks({ task, entry, tasks }: Readonly<{ task: TeamTask; entry: ScheduledTask<TeamTask> | undefined; tasks: readonly TeamTask[] }>) {
   const waiting = entry ? titlesOf(entry.waitingOn, tasks) : "";
-  const threat = entry?.isAtRisk ? titlesOf(entry.threatenedBy, tasks) : "";
   return (
     <>
       {task.requiresApproval && <span className={`${markClass} border-line bg-surface`} data-testid="requires-approval">{text.requiresApprovalMark}</span>}
       {waiting && <p className="text-base break-words" data-testid="waiting-on">{text.waitingOn.replace("{titles}", () => waiting)}</p>}
-      {threat && (
-        <p className="flex min-w-0 flex-col gap-1 text-base break-words" data-testid="at-risk">
-          <span className={`${markClass} border-warning bg-warning-soft`}>{text.atRisk}</span>
-          {text.atRiskDetail.replace("{titles}", () => threat)}
-        </p>
-      )}
+      {entry && <RiskMark entry={entry} tasks={tasks} />}
     </>
   );
 }

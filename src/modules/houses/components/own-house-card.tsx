@@ -53,7 +53,10 @@ export function OwnHouse({ variant, card, houses, text, totem = null }: Readonly
       {totem && medalName && (
         <figure className="flex flex-col items-center gap-2 text-center">
           <TotemMedal code={totem.code} name={medalName} size={96} />
-          <figcaption className="text-lg font-semibold">{medalName}</figcaption>
+          <figcaption className="flex max-w-prose flex-col gap-1">
+            <span className="text-lg font-semibold">{medalName}</span>
+            <span className="text-base text-ink-muted">{text.totemHint}</span>
+          </figcaption>
         </figure>
       )}
       {card.chart && (
