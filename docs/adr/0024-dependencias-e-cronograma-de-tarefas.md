@@ -106,6 +106,9 @@ team_task_events + related_task_id uuid null; eventos task_dependency_added, tas
   - As aprovadas com prazo antes de hoje ficam recolhidas no começo, para "Hoje" não descer. Só a tarefa que pede ação
     logo (atrasada, vence em até 2 dias ou espera aprovação) tem o botão em destaque.
   - É também a alternativa do Gantt para leitor de tela.
+- **Missões em "Minhas tarefas":** as missões abertas das equipes da pessoa ficam ao lado da agenda (em cima, no celular),
+  com o andamento, o filtro por missão (`?missao=`) e o botão "Cronograma". Contam as tarefas da equipe, sem número por
+  pessoa.
 - **Cálculos em funções puras do módulo** (`schedule.ts`, `gantt-layout.ts`): início, espera, risco, ordem das linhas
   (a anterior antes da seguinte) e posições.
 

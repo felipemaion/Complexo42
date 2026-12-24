@@ -746,8 +746,24 @@ test("a aba Tarefas: quem coordena vê \"Que eu coordeno\" sem ser membro; o mem
   await mineForm.getByRole("button", { name: "Criar tarefa" }).click();
   await expect(member.getByText("Tarefa criada.")).toBeVisible();
   await expect(mine(member, "Levar as mudas")).toContainText("Horta comunitária");
+  // As missões ao lado (#719): o andamento, o cronograma em um toque e o filtro, que a ação mantém.
+  const other = (await (await rpcAs(ana, "create_team_mission", { p_team: teamId, p_title: "Mutirão da praça", p_description: null, p_owner: ana.id, p_due: day(160) })).json()) as string;
+  expect((await rpcAs(ana, "create_team_task", { p_mission: other, p_title: "Pintar os bancos", p_description: null, p_assignee: beto.id, p_due: day(3) })).ok).toBe(true);
+  await member.goto("/tarefas");
+  const card = (title: string) => member.getByTestId("mission-card").filter({ has: member.getByRole("heading", { name: title }) });
+  await expect(member.getByTestId("mission-card")).toHaveCount(2);
+  await expect(card("Horta comunitária")).toContainText("0 de 1 aprovadas");
   await expectAccessible(member, "aba minhas");
+  await card("Horta comunitária").getByRole("link", { name: "Cronograma: Horta comunitária" }).click();
+  await expect(member).toHaveURL(new RegExp(`/missoes/${missionUuid}/cronograma$`));
+  await member.goto("/tarefas");
+  await card("Horta comunitária").getByRole("link", { name: "Horta comunitária", exact: true }).click();
+  await expect(member).toHaveURL(new RegExp(`/tarefas\\?missao=${missionUuid}$`));
+  await expect(mine(member, "Levar as mudas")).toBeVisible();
+  await expect(mine(member, "Pintar os bancos")).toHaveCount(0);
+  await expectAccessible(member, "aba minhas de uma missão");
   await mine(member, "Levar as mudas").getByRole("button", { name: /^Iniciar/ }).click();
+  await expect(member).toHaveURL(new RegExp(`/tarefas\\?ok=start&missao=${missionUuid}$`));
   await mine(member, "Levar as mudas").getByRole("button", { name: /^Entregar/ }).click();
   // O membro que força a aba não vê equipe de coordenação nenhuma.
   await member.goto("/tarefas?aba=coordeno");
@@ -759,7 +775,7 @@ test("a aba Tarefas: quem coordena vê \"Que eu coordeno\" sem ser membro; o mem
   await expect(manager.getByTestId("task-for-me")).toHaveCount(0);
   await tabs(manager).getByRole("link", { name: /^Que eu coordeno \(\d+\)$/ }).click();
   await expect(tabs(manager).getByRole("link", { name: /^Que eu coordeno/ })).toHaveAttribute("aria-current", "page");
-  await expect(row(manager)).toContainText("Missões abertas: 1 · Tarefas ainda não aprovadas: 1");
+  await expect(row(manager)).toContainText("Missões abertas: 2 · Tarefas ainda não aprovadas: 2");
   await expect(row(manager)).toContainText("Entregas esperando sua aprovação: 1");
   await expectAccessible(manager, "aba que eu coordeno");
   await row(manager).getByRole("link", { name }).click();
