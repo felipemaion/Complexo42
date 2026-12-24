@@ -166,7 +166,7 @@ mão de um gestor da raiz. Quem abre esse ciclo é o **operador**, com `deploy/b
 instalação, abaixo) e **fora da imagem** do app; o `email-hmac.mjs` fica ao lado dele e vai ao container
 do app por `node -e` para calcular o HMAC com a `BLIND_INDEX_KEY` dele (a chave não sai do app).
 
-Com o cadastro fechado (`GOTRUE_DISABLE_SIGNUP=true`, no compose), quem **não tem conta** no Auth não
+Com o cadastro fechado (o padrão do compose, até `DISABLE_SIGNUP=false`), quem **não tem conta** no Auth não
 entra: nenhum link sai, e a tela de login avisa, para todos, que só entra quem já recebeu acesso. Por isso
 a receita começa criando a conta, com `deploy/criar-conta.sh` (#332): ele chama a API de admin do Auth
 **de dentro** do container do app, pela rede interna (de fora, `/auth/v1/admin` dá 404, #278), com a
@@ -309,8 +309,24 @@ Desligue o Studio ao terminar: ele é o serviço mais pesado do conjunto.
 ## E-mail
 
 A porta 25 é bloqueada no servidor, então o GoTrue só envia por relay SMTP
-externo. Enquanto o cadastro estiver fechado (`GOTRUE_DISABLE_SIGNUP=true`,
-até #87 e #26), as variáveis `SMTP_*` ficam vazias e nenhum e-mail sai.
+externo. Com as variáveis `SMTP_*` vazias, nenhum link sai, nem para quem já tem
+conta.
+
+### Lançamento: cadastro e lotes (ADR 0030)
+
+O relay é o plano grátis (cerca de 100 e-mails por dia), e o Google é o caminho
+principal. Ao estourar a cota, a tela responde o mesmo e o e-mail não chega.
+
+1. **Antes do lançamento** o cadastro fica fechado (padrão do compose); quem
+   participa do piloto tem a conta criada com `deploy/criar-conta.sh`.
+2. **Pendências antes de abrir:** cliente Google da produção publicado, relay da
+   produção no `secrets/env`, a origem aceitando só a Cloudflare (seção dela
+   abaixo) e, depois disso, `TRUST_CF_CONNECTING_IP=true`.
+3. **Para abrir:** `DISABLE_SIGNUP=false` no `secrets/env` e recriar o `auth`.
+   Conferir o valor no container, e não no arquivo.
+4. **Convites em lotes de cerca de 80 por dia** para quem vai entrar por e-mail.
+   Quem usa o Google não conta. O dia da cota vira às 00:00 UTC (21 h de
+   Brasília), e o Auth solta até 40 e-mails por hora: um lote leva 2 h.
 
 **O link do e-mail sai dos `MAILER_URLPATHS_*`, não do `API_EXTERNAL_URL`.**
 O GoTrue monta o link com `API_EXTERNAL_URL.ResolveReference(path)`, onde
