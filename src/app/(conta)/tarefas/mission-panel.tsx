@@ -46,7 +46,7 @@ export function MissionPanel({ missions, selected }: Readonly<{ missions: readon
           return (
             <li
               key={mission.id}
-              className={`flex min-w-0 shrink-0 snap-start flex-col gap-1 rounded-card border bg-surface px-4 py-2 lg:w-auto lg:gap-2 lg:py-4 ${missions.length > 1 ? "w-[18rem]" : "w-full"} ${isSelected ? "border-primary ring-1 ring-primary ring-inset" : "border-line"}`}
+              className={`flex min-w-0 shrink-0 snap-start flex-col gap-1 rounded-card border bg-surface px-4 py-2 lg:w-auto lg:gap-2 lg:py-4 ${missions.length > 1 ? "w-[85%] max-w-[18rem] lg:max-w-none" : "w-full"} ${isSelected ? "border-primary ring-1 ring-primary ring-inset" : "border-line"}`}
               data-testid="mission-card"
             >
               <h3 className="text-lg leading-snug font-bold break-words">
