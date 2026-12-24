@@ -1,6 +1,7 @@
 import { expect, test, type Browser, type Page } from "@playwright/test";
 import { giveHouse } from "./give-house";
 import { uniqueEmail } from "./unique-email";
+import { TERM_VERSION } from "./term-version";
 
 // Coordenação estadual pelo mapa do Brasil (#541), contra o Supabase local: a nacional escolhe um estado, nomeia quem
 // o coordena e retira; quem não é nacional volta à coordenação. Sem Supabase (o CI sem banco): só a proteção da rota.
@@ -77,7 +78,7 @@ test.describe("coordenação estadual com o Supabase local", () => {
     const consent = await admin("/rest/v1/consent_acceptances", {
       method: "POST",
       headers: { Prefer: "return=minimal" },
-      body: JSON.stringify({ user_id: user.id, version: "v1" }),
+      body: JSON.stringify({ user_id: user.id, version: TERM_VERSION }),
     });
     expect(consent.status).toBe(201);
     if (managerOf) {

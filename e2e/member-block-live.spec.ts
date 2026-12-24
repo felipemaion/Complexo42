@@ -1,6 +1,7 @@
 import { expect, test, type Browser, type Page } from "@playwright/test";
 import { giveHouse } from "./give-house";
 import { uniqueEmail } from "./unique-email";
+import { TERM_VERSION } from "./term-version";
 
 // Bloquear e desbloquear quem já entrou (#26, ADR 0008 §1), com o navegador da coordenação SEM
 // JavaScript: pedido, confirmação ("Não, voltar" não muda nada), bloqueio com efeito imediato
@@ -74,7 +75,7 @@ test.describe("bloqueio com o Supabase local", () => {
     const consent = await admin("/rest/v1/consent_acceptances", {
       method: "POST",
       headers: { Prefer: "return=minimal" },
-      body: JSON.stringify({ user_id: user.id, version: "v1" }),
+      body: JSON.stringify({ user_id: user.id, version: TERM_VERSION }),
     });
     expect(consent.status).toBe(201);
     if (root) {

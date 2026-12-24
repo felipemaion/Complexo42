@@ -18,7 +18,7 @@ create function pg_temp.enc(p_tag text) returns text language sql as $$
 $$;
 
 insert into auth.users (id) values ('00000000-0000-0000-0000-0000000000e1');
-insert into public.consent_acceptances (user_id, version) values ('00000000-0000-0000-0000-0000000000e1', 'v1');
+insert into public.consent_acceptances (user_id, version) values ('00000000-0000-0000-0000-0000000000e1', app.current_consent_version());
 
 set local role authenticated;
 select set_config('request.jwt.claims',

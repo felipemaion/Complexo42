@@ -4,6 +4,7 @@ import { expect, test, type Browser, type Page } from "@playwright/test";
 import { closeMissions } from "./close-missions";
 import { giveHouse } from "./give-house";
 import { dateBr, day } from "./relative-date";
+import { TERM_VERSION } from "./term-version";
 import { uniqueEmail, uniqueLetters } from "./unique-email";
 
 // "Minhas tarefas" e delegação (#431, ADR 0019), contra um Supabase local: a líder cria a missão e distribui; o membro
@@ -64,7 +65,7 @@ async function createPerson(tag: string, inUnit?: string, name?: string): Promis
   });
   expect(res.status).toBe(201);
   await giveHouse(admin, user.id);
-  await admin("/rest/v1/consent_acceptances", { method: "POST", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ user_id: user.id, version: "v1" }) });
+  await admin("/rest/v1/consent_acceptances", { method: "POST", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ user_id: user.id, version: TERM_VERSION }) });
   if (inUnit) {
     await admin(`/rest/v1/unit_members?profile_id=eq.${user.id}&left_at=is.null`, { method: "PATCH", body: JSON.stringify({ left_at: new Date().toISOString() }) });
     const placed = await admin("/rest/v1/unit_members", { method: "POST", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ unit_id: await unitId(inUnit), profile_id: user.id }) });

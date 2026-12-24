@@ -2,6 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Browser, type Page } from "@playwright/test";
 import { giveHouse } from "./give-house";
 import { uniqueEmail } from "./unique-email";
+import { TERM_VERSION } from "./term-version";
 
 // Mapa dos membros (#24), contra um Supabase local: a coordenação vê os dois mapas, só com faixas; o membro sem papel
 // recebe 404 e recusa do banco; ninguém lê a tabela da contagem direto; o gestor de MG vê a RMSP inteira como "< 5".
@@ -46,7 +47,7 @@ async function createPerson(tag: string, inUnit: string): Promise<Person> {
   });
   expect(res.status).toBe(201);
   await giveHouse(admin, user.id);
-  await admin("/rest/v1/consent_acceptances", { method: "POST", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ user_id: user.id, version: "v1" }) });
+  await admin("/rest/v1/consent_acceptances", { method: "POST", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ user_id: user.id, version: TERM_VERSION }) });
   await admin(`/rest/v1/unit_members?profile_id=eq.${user.id}&left_at=is.null`, { method: "PATCH", body: JSON.stringify({ left_at: new Date().toISOString() }) });
   const placed = await admin("/rest/v1/unit_members", { method: "POST", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ unit_id: await unitId(inUnit), profile_id: user.id }) });
   expect(placed.status).toBe(201);

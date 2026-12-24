@@ -3,6 +3,7 @@ import { expect, test, type Page, type Request } from "@playwright/test";
 import { scoreQuestionnaire, type Answers } from "../src/modules/questionnaire/domain/score";
 import type { QuestionnaireConfig } from "../src/modules/questionnaire/domain/schema";
 import { uniqueEmail } from "./unique-email";
+import { TERM_VERSION } from "./term-version";
 
 // Escolha da casa de ponta a ponta (#76, ADR 0008 §2 e §2.1; casa nacional, ADR 0011), contra um
 // Supabase local. Prova
@@ -71,7 +72,7 @@ async function createMember(tag: string, inRegion = true): Promise<{ id: string;
   });
   expect(res.status).toBe(201);
   // Já aceitou o termo vigente (#11): sem a linha, o portão manda a pessoa para /termo.
-  await admin("/rest/v1/consent_acceptances", { method: "POST", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ user_id: user.id, version: "v1" }) });
+  await admin("/rest/v1/consent_acceptances", { method: "POST", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ user_id: user.id, version: TERM_VERSION }) });
   if (inRegion) {
     const [team] = await (await admin("/rest/v1/units?path=eq.br.sp.abc.equipe_1&select=id")).json();
     await admin(`/rest/v1/unit_members?profile_id=eq.${user.id}&left_at=is.null`, {

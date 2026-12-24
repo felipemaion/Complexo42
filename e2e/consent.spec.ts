@@ -2,6 +2,7 @@ import { expect, test } from "@playwright/test";
 import { chooseCity } from "./choose-city";
 import { giveHouse } from "./give-house";
 import { uniqueEmail, uniquePhone } from "./unique-email";
+import { TERM_VERSION } from "./term-version";
 
 // Termo de consentimento (#11). Sem Supabase (o CI sem banco): só a proteção da rota. Com o
 // Supabase local, o fluxo real: quem não aceitou cai no termo (também ao tentar abrir outra
@@ -68,7 +69,7 @@ test.describe("termo com o Supabase local", () => {
 
     // Sem perfil ainda: o aceite já está gravado na conta e segue ao formulário.
     await expect(page).toHaveURL(`${baseURL}/conta/dados`);
-    expect(await (await admin(`/rest/v1/consent_acceptances?user_id=eq.${link.id}&select=version`)).json()).toEqual([{ version: "v1" }]);
+    expect(await (await admin(`/rest/v1/consent_acceptances?user_id=eq.${link.id}&select=version`)).json()).toEqual([{ version: TERM_VERSION }]);
     await page.getByLabel("Seu nome").fill("Pessoa do Termo");
     await page.getByLabel("Seu WhatsApp, com DDD").fill(uniquePhone());
     await chooseCity(page, "Osasco");
@@ -76,9 +77,9 @@ test.describe("termo com o Supabase local", () => {
     await page.waitForURL((url) => url.pathname !== "/conta/dados");
 
     const rows = await (await admin(`/rest/v1/profiles?id=eq.${link.id}&select=consent_version,consent_at`)).json();
-    expect(rows).toEqual([{ consent_version: "v1", consent_at: expect.any(String) }]);
+    expect(rows).toEqual([{ consent_version: TERM_VERSION, consent_at: expect.any(String) }]);
     const audit = await (await admin(`/rest/v1/audit_log?actor_id=eq.${link.id}&event=eq.consent_accepted&select=term_version`)).json();
-    expect(audit).toEqual([{ term_version: "v1" }]);
+    expect(audit).toEqual([{ term_version: TERM_VERSION }]);
 
     // Liberada, como a coordenação faria (fora da lista, o cadastro cai na espera).
     await admin(`/rest/v1/profiles?id=eq.${link.id}`, { method: "PATCH", body: JSON.stringify({ access_status: "active", status: "active" }) });

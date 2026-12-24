@@ -5,6 +5,7 @@ import { chooseCity } from "./choose-city";
 import { giveHouse } from "./give-house";
 import { setRegistrationMode } from "./registration-window";
 import { maskedDomain, uniqueEmail, uniquePhone } from "./unique-email";
+import { TERM_VERSION } from "./term-version";
 
 // Fluxo completo do cadastro (#21), de ponta a ponta, contra o Supabase local com o Mailpit (o
 // job "E2E com banco" do CI sobe os dois). Uma pessoa nova percorre tudo pela interface:
@@ -62,7 +63,7 @@ async function createRootManager(): Promise<string> {
   expect(profile.status).toBe(201);
   await giveHouse(admin, user.id);
   // Já aceitou o termo vigente (#11): sem a linha, o portão manda a pessoa para /termo.
-  await admin("/rest/v1/consent_acceptances", { method: "POST", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ user_id: user.id, version: "v1" }) });
+  await admin("/rest/v1/consent_acceptances", { method: "POST", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ user_id: user.id, version: TERM_VERSION }) });
   const [root] = await (await admin("/rest/v1/units?parent_id=is.null&select=id")).json();
   const role = await admin("/rest/v1/role_assignments", {
     method: "POST",

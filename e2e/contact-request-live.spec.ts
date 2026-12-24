@@ -4,6 +4,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Browser, type Page } from "@playwright/test";
 import { giveHouse } from "./give-house";
 import { uniqueEmail } from "./unique-email";
+import { TERM_VERSION } from "./term-version";
 
 // Pedido de contato (#534), contra um Supabase local: o colega pede no perfil, o dono libera só o WhatsApp em "Quem vê
 // meu contato", o colega vê só o WhatsApp, o dono deixa de liberar e o contato some. Recusa silenciosa: o recusado vê o
@@ -64,7 +65,7 @@ async function createPerson(tag: string, name: string, teamId?: string): Promise
   });
   expect(contact.status).toBe(201);
   await giveHouse(admin, user.id);
-  await admin("/rest/v1/consent_acceptances", { method: "POST", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ user_id: user.id, version: "v1" }) });
+  await admin("/rest/v1/consent_acceptances", { method: "POST", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ user_id: user.id, version: TERM_VERSION }) });
   if (teamId) {
     await admin(`/rest/v1/unit_members?profile_id=eq.${user.id}&left_at=is.null`, { method: "PATCH", body: JSON.stringify({ left_at: new Date().toISOString() }) });
     const placed = await admin("/rest/v1/unit_members", { method: "POST", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ unit_id: teamId, profile_id: user.id }) });

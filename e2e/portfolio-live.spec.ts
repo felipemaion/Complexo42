@@ -3,6 +3,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Browser, type Page } from "@playwright/test";
 import { giveHouse } from "./give-house";
 import { uniqueEmail } from "./unique-email";
+import { TERM_VERSION } from "./term-version";
 
 // Portfólio por links (#70), contra o Supabase local: até 3 links, prévia só do YouTube com o endereço montado pelo
 // app, link perigoso recusado, e quem vê é quem vê o perfil pelo escopo. Para rodar com o banco, ver o topo de
@@ -60,7 +61,7 @@ test.describe("portfólio com o Supabase local", () => {
       status: "active",
     });
     await giveHouse(admin, user.id);
-    await insert("consent_acceptances", { user_id: user.id, version: "v1" });
+    await insert("consent_acceptances", { user_id: user.id, version: TERM_VERSION });
     return { email, id: user.id };
   }
 

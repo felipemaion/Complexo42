@@ -40,7 +40,7 @@ grant select on people, unit_ids to authenticated;
 
 insert into public.profiles (id, display_name_enc, municipality_code, state_code, consent_version)
 select id, 'v1.AAAAAAAAAAAAAAAA.BBBBBBBBBBBBBBBBBBBBBB', 3550308, 'SP', 'v1' from people;
-insert into public.consent_acceptances (user_id, version) select id, 'v1' from public.profiles on conflict do nothing;
+insert into public.consent_acceptances (user_id, version) select id, app.current_consent_version() from public.profiles on conflict do nothing;
 update public.profiles set access_status = 'active', status = 'active' where id in (select id from people);
 -- Cada um na sua casa: o que se vê aqui vem só da equipe, nunca de "mesma casa".
 insert into public.houses (key, active) select 'g-' || id::text, true from people on conflict do nothing;

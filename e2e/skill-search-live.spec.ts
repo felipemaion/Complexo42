@@ -1,6 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { giveHouse } from "./give-house";
 import { uniqueEmail } from "./unique-email";
+import { TERM_VERSION } from "./term-version";
 
 // Busca de pessoas por habilidade (#23) contra um Supabase local: a nacional vê todos, o gestor de estado só o
 // escopo dele, quem não tem papel recebe 404, os filtros ficam na URL e a lista não traz contato. Para rodar
@@ -42,7 +43,7 @@ async function createPerson(tag: string, inUnit?: string): Promise<{ id: string;
   });
   expect(res.status).toBe(201);
   await giveHouse(admin, user.id);
-  await admin("/rest/v1/consent_acceptances", { method: "POST", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ user_id: user.id, version: "v1" }) });
+  await admin("/rest/v1/consent_acceptances", { method: "POST", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ user_id: user.id, version: TERM_VERSION }) });
   if (inUnit) {
     await admin(`/rest/v1/unit_members?profile_id=eq.${user.id}&left_at=is.null`, { method: "PATCH", body: JSON.stringify({ left_at: new Date().toISOString() }) });
     const placed = await admin("/rest/v1/unit_members", { method: "POST", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ unit_id: await unitId(inUnit), profile_id: user.id }) });

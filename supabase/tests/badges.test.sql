@@ -30,7 +30,7 @@ grant select on people to authenticated;
 
 insert into public.profiles (id, display_name_enc, municipality_code, consent_version)
 select id, 'v1.AAAAAAAAAAAAAAAA.BBBBBBBBBBBBBBBBBBBBBB', 3550308, 'v1' from people;
-insert into public.consent_acceptances (user_id, version) select id, 'v1' from public.profiles on conflict do nothing;
+insert into public.consent_acceptances (user_id, version) select id, app.current_consent_version() from public.profiles on conflict do nothing;
 update public.profiles set access_status = 'active', status = 'active' where id in (select id from people where name <> 'wl');
 update public.profiles set access_status = 'waitlisted' where id = pg_temp.person('wl');
 update public.profiles set status = 'suspended' where id = pg_temp.person('susp');
@@ -81,7 +81,7 @@ insert into public.profiles (id, display_name_enc, municipality_code, consent_ve
 select id, 'v1.AAAAAAAAAAAAAAAA.BBBBBBBBBBBBBBBBBBBBBB', 3550308, 'v1' from espera where name <> 'semperfil';
 insert into public.profiles (id) select id from espera where name = 'semperfil';
 insert into public.consent_acceptances (user_id, version)
-select id, case name when 'termovelho' then 'v0' else 'v1' end from espera where name <> 'semtermo';
+select id, case name when 'termovelho' then 'v0' else app.current_consent_version() end from espera where name <> 'semtermo';
 update public.profiles set access_status = 'active', status = 'active' where id in (select id from espera);
 update public.profiles set access_status = 'pending' where id = (select id from espera where name = 'pend');
 update public.profiles set access_status = 'blocked' where id = (select id from espera where name = 'bloq');

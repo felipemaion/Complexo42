@@ -2,6 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 import { giveHouse } from "./give-house";
 import { uniqueEmail } from "./unique-email";
+import { TERM_VERSION } from "./term-version";
 
 // Participação anterior no programa (#397) contra um Supabase local: a pessoa declara os anos (cada um fica pendente), a coordenação
 // nacional decide ANO A ANO na fila (aprova um, recusa outro), a pessoa vê a situação de cada ano e a contagem só dos aprovados,
@@ -43,7 +44,7 @@ async function createPerson(tag: string): Promise<{ id: string; email: string }>
   });
   expect(res.status).toBe(201);
   await giveHouse(admin, user.id);
-  await admin("/rest/v1/consent_acceptances", { method: "POST", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ user_id: user.id, version: "v1" }) });
+  await admin("/rest/v1/consent_acceptances", { method: "POST", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ user_id: user.id, version: TERM_VERSION }) });
   return { id: user.id, email };
 }
 

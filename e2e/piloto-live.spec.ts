@@ -5,6 +5,7 @@ import { closeMissions } from "./close-missions";
 import { giveHouse } from "./give-house";
 import { setRegistrationMode } from "./registration-window";
 import { uniqueDigits, uniqueEmail, uniquePhone } from "./unique-email";
+import { TERM_VERSION } from "./term-version";
 
 // Roteiro do piloto (docs/PLANO_PILOTO.md, #40) de ponta a ponta, com contas fictícias: cada pessoa entra com a própria
 // conta e faz tudo pela interface, na ordem do plano. Só três coisas vêm de fora da tela, como no servidor: a primeira
@@ -116,7 +117,7 @@ test("antes do dia 0: a lista de autorizados, a gestão estadual e a região com
   });
   expect(profile.status).toBe(201);
   await giveHouse(admin, root.id);
-  await admin("/rest/v1/consent_acceptances", { method: "POST", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ user_id: root.id, version: "v1" }) });
+  await admin("/rest/v1/consent_acceptances", { method: "POST", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ user_id: root.id, version: TERM_VERSION }) });
   await admin("/rest/v1/role_assignments", { method: "POST", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ profile_id: root.id, role: "manager", unit_id: unit!.id }) });
   nacional = { ...root, page: await openLink(browser, root.email, { width: 1280, height: 900 }) };
   await expect(nacional.page).toHaveURL(/\/inicio$/);

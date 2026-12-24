@@ -1011,7 +1011,7 @@ end;
 $$;
 
 -- Todas as pessoas aceitaram o termo vigente (#11): `save_own_profile` exige o aceite.
-insert into public.consent_acceptances (user_id, version) select id, 'v1' from auth.users;
+insert into public.consent_acceptances (user_id, version) select id, app.current_consent_version() from auth.users;
 -- Membro de verdade exige a casa aceita (ADR 0017): quem tem papel (coordenação) ganha uma casa só dele; os demais ficam como estão.
 insert into public.houses (key, active) select 'g-' || profile_id::text, true from (select profile_id from public.role_assignments union select id from people where name in ('stu_a', 'stu_sp', 'stu_moved')) as r on conflict do nothing;
 insert into public.house_members (profile_id, house_key, join_method, accepted_at)

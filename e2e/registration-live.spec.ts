@@ -3,6 +3,7 @@ import { acceptTermIfAsked } from "./accept-term";
 import { giveHouse } from "./give-house";
 import { setRegistrationMode } from "./registration-window";
 import { uniqueEmail } from "./unique-email";
+import { TERM_VERSION } from "./term-version";
 
 // Cadastro fora do período (#701, decisão da #612) contra um Supabase local: com o cadastro fechado, quem está na lista de
 // autorizados espera, e a tela diz o motivo; a nacional abre o cadastro na tela de ciclos e a pessoa entra. Quem já é membro
@@ -44,7 +45,7 @@ async function nationalManager(): Promise<string> {
     status: "active",
   });
   await giveHouse(admin, user.id);
-  await insert("consent_acceptances", { user_id: user.id, version: "v1" });
+  await insert("consent_acceptances", { user_id: user.id, version: TERM_VERSION });
   const [root] = await (await admin("/rest/v1/units?parent_id=is.null&select=id")).json();
   await insert("role_assignments", { profile_id: user.id, role: "manager", unit_id: root.id });
   return email;

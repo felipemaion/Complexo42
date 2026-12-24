@@ -49,7 +49,7 @@ where profile_id = '00000000-0000-0000-0000-0000000000a1';
 
 -- A aceitou o termo vigente; B não.
 insert into public.consent_acceptances (user_id, version)
-values ('00000000-0000-0000-0000-0000000000a1', 'v1');
+values ('00000000-0000-0000-0000-0000000000a1', app.current_consent_version());
 
 -- A concedeu um papel a B: é dado de B (A só vê pela RLS para poder revogar).
 insert into public.role_assignments (profile_id, role, unit_id, granted_by)

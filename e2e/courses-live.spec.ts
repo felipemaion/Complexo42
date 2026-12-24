@@ -4,6 +4,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Browser, type Page } from "@playwright/test";
 import { giveHouse } from "./give-house";
 import { uniqueDigits, uniqueEmail } from "./unique-email";
+import { TERM_VERSION } from "./term-version";
 
 // Cursos da casa (#740, ADR 0026), contra um Supabase local: o líder de Atenas cria um curso em vídeo aberto às demais
 // casas da região e uma aula online só para a casa. A pessoa de Atenas vê os dois como obrigatórios; a de Esparta vê só o
@@ -67,7 +68,7 @@ async function createPerson(tag: string, house: string, name: string, unitPath: 
   });
   expect(res.status).toBe(201);
   await giveHouse(admin, user.id, house);
-  await admin("/rest/v1/consent_acceptances", { method: "POST", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ user_id: user.id, version: "v1" }) });
+  await admin("/rest/v1/consent_acceptances", { method: "POST", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ user_id: user.id, version: TERM_VERSION }) });
   await admin(`/rest/v1/unit_members?profile_id=eq.${user.id}&left_at=is.null`, { method: "PATCH", body: JSON.stringify({ left_at: new Date().toISOString() }) });
   const placed = await admin("/rest/v1/unit_members", { method: "POST", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ unit_id: await unitId(unitPath), profile_id: user.id }) });
   expect(placed.status).toBe(201);

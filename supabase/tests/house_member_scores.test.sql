@@ -37,7 +37,7 @@ insert into auth.users (id) values
 insert into public.profiles (id, display_name_enc, municipality_code, consent_version, status, access_status)
 select id, pg_temp.enc('n'), 3550308, 'v1', 'active', 'active' from auth.users where id::text like '00000000-0000-0000-0000-0000000000b%';
 update public.profiles set access_status = 'waitlisted' where id = '00000000-0000-0000-0000-0000000000b7';
-insert into public.consent_acceptances (user_id, version) select id, 'v1' from public.profiles;
+insert into public.consent_acceptances (user_id, version) select id, app.current_consent_version() from public.profiles;
 insert into app.questionnaire_term_versions (version) values ('termo-1') on conflict do nothing;
 insert into public.houses (key, active) values ('casa-t1', true), ('casa-t2', true), ('casa-off', false) on conflict (key) do update set active = excluded.active;
 insert into public.house_members (profile_id, house_key, join_method, accepted_at, left_at) values

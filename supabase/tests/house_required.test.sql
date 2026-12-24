@@ -22,8 +22,8 @@ insert into public.profiles (id, display_name_enc, municipality_code, consent_ve
   ('00000000-0000-0000-0000-0000000000e2', pg_temp.enc('e2'), 3550308, 'v1', 'active', 'active'),
   ('00000000-0000-0000-0000-0000000000e3', pg_temp.enc('e3'), 3550308, 'v1', 'pending', 'waitlisted');
 insert into public.consent_acceptances (user_id, version) values
-  ('00000000-0000-0000-0000-0000000000e1', 'v1'), ('00000000-0000-0000-0000-0000000000e2', 'v1'),
-  ('00000000-0000-0000-0000-0000000000e3', 'v1'), ('00000000-0000-0000-0000-0000000000e4', 'v1');
+  ('00000000-0000-0000-0000-0000000000e1', app.current_consent_version()), ('00000000-0000-0000-0000-0000000000e2', app.current_consent_version()),
+  ('00000000-0000-0000-0000-0000000000e3', app.current_consent_version()), ('00000000-0000-0000-0000-0000000000e4', app.current_consent_version());
 insert into public.houses (key, active) values ('casa-t1', true) on conflict do nothing;
 insert into public.house_members (profile_id, house_key, join_method, accepted_at)
 values ('00000000-0000-0000-0000-0000000000e2', 'casa-t1', 'self', now());
@@ -54,7 +54,7 @@ reset role;
 insert into auth.users (id) values ('00000000-0000-0000-0000-0000000000e5');
 insert into public.profiles (id, display_name_enc, municipality_code, consent_version, status, access_status)
 values ('00000000-0000-0000-0000-0000000000e5', pg_temp.enc('e5'), 3550308, 'v1', 'active', 'active');
-insert into public.consent_acceptances (user_id, version) values ('00000000-0000-0000-0000-0000000000e5', 'v1');
+insert into public.consent_acceptances (user_id, version) values ('00000000-0000-0000-0000-0000000000e5', app.current_consent_version());
 insert into public.role_assignments (profile_id, role, unit_id)
 select '00000000-0000-0000-0000-0000000000e5', 'manager', id from public.units where path::text = 'br';
 insert into public.house_members (profile_id, house_key, join_method, accepted_at) values ('00000000-0000-0000-0000-0000000000e5', 'casa-t1', 'self', now());

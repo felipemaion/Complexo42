@@ -3,6 +3,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Browser, type Page } from "@playwright/test";
 import { giveHouse } from "./give-house";
 import { uniqueEmail } from "./unique-email";
+import { TERM_VERSION } from "./term-version";
 
 // Mensagens diretas (ADR 0023, parte 2), contra o Supabase local: achar pelo nome, enviar, contador e "Lida", apagar,
 // denunciar, bloquear sem o outro perceber e desbloquear. Para rodar com o banco, ver o topo de
@@ -58,7 +59,7 @@ test.describe("mensagens diretas com o Supabase local", () => {
       status: "active",
     });
     await giveHouse(admin, user.id);
-    await insert("consent_acceptances", { user_id: user.id, version: "v1" });
+    await insert("consent_acceptances", { user_id: user.id, version: TERM_VERSION });
     return { email, id: user.id };
   }
 

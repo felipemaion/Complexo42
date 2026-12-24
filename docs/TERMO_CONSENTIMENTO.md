@@ -1,13 +1,13 @@
-# Termo de consentimento: rascunho para o jurídico (versão `v1`)
+# Termo de consentimento: rascunho para o jurídico (versão `v2`)
 
 > **Rascunho.** Precisa ser validado pelo jurídico que já cuida da LGPD da organização antes
 > do lançamento (#7). Os trechos entre colchetes são preenchidos pela instância. Os itens
 > marcados **[jurídico]** pedem decisão. Linguagem simples de propósito: o público inclui
 > pessoas mais velhas, e o stakeholder pediu clareza acima de tudo.
 >
-> A versão do texto vai para `profiles.consent_version` (hoje `v1`). Mudar o texto exige
+> A versão do texto vai para `profiles.consent_version` (hoje `v2`). Mudar o texto exige
 > nova versão e novo aceite. **Na tela (#11):** o texto mora em `config/consent.ts`. Para trocar o texto e a
-> versão (ex.: `v2`), edite a config **e** acrescente uma migration que redefine
+> versão (ex.: `v3`), edite a config **e** acrescente uma migration que redefine
 > `app.current_consent_version()` (o banco só aceita a vigente; um teste confere que os dois
 > batem). Todos aceitam de novo. Os
 > itens **[jurídico]** e **[decidir]** não aparecem (o app recusa subir com eles); entram quando
@@ -40,6 +40,7 @@ missões e o desempenho de cada um. Não vendemos nem cedemos seus dados a ningu
 | Casa sugerida, medalha do totem e notas do questionário | Para indicar sua casa de formação |
 | Suas respostas do questionário | Guardamos só a última, cifrada, para você comparar as casas e trocar de casa. A coordenação não vê as respostas guardadas |
 | Missões, pontos, medalhas e avaliações | Para acompanhar sua participação |
+| Série e trilha (só nas casas que têm séries) | A sua série, as colunas que você escolher, os links das suas redes, a sua análise e os motivos de cada passo. Para o líder da casa acompanhar a sua formação |
 | Mensagens que você envia e recebe | Para você conversar com outros membros |
 
 **Não pedimos:** CPF, RG, endereço completo, data de nascimento nem foto de documento.
@@ -51,6 +52,9 @@ missões e o desempenho de cada um. Não vendemos nem cedemos seus dados a ningu
   cada clique fica registrado.
 - **Sua equipe e sua casa** veem seu contato **só se você autorizar**, em "Quem vê meu
   contato". Você pode mudar isso quando quiser.
+- **Outros membros** só veem suas habilidades e seu portfólio **se você deixar**, em "Quem vê meu perfil".
+- **Sua série e sua trilha** são vistas por você, pelo líder da sua casa e pela coordenação nacional. Quando um
+  deles abre os links ou a análise, isso fica registrado.
 - **Todos os membros logados** veem a sua medalha do totem. As notas do questionário, só a
   coordenação nacional e quem ela autorizar. Elas também entram, sem o seu nome, na média
   arredondada da casa, mostrada a quem compara as casas (só quando a casa tem membros suficientes).
@@ -74,6 +78,7 @@ Enquanto sua conta existir. Quando você excluir a conta, apagamos seus dados na
 mensagens que você enviou (abaixo). As cópias de segurança são apagadas automaticamente em até
 [35] dias. Só fica uma contagem anônima das atividades, sem nada que identifique você.
 
+- Os links, a análise e o motivo de manter o perfil antigo, na trilha, são apagados quando o líder confirma a entrega ou quando você muda de série ou sai da casa. Se ninguém conferir, saem 30 dias depois do prazo final ou do envio, o que vier por último.
 - As mensagens são apagadas 180 dias depois do envio.
 - Ao apagar para os dois, o texto sai na hora das duas caixas e é apagado de vez em 7 dias, se não houver denúncia.
 - Se houver denúncia, a conversa é guardada até ela ser resolvida, no máximo 180 dias depois da denúncia.
@@ -127,4 +132,4 @@ dos responsáveis, art. 14]**
    sugerida e, cifrados, o totem, as notas por dimensão e a última resposta (#256). O termo próprio
    precisa dizer isso. **[jurídico: notas e respostas são dado sensível (art. 11)? #643]**
 4. **Exportação de listas pela coordenação:** o item **[decidir]** está no texto para não
-   ser preciso pedir novo aceite depois. Se não for usado, remova antes do `v1`.
+   ser preciso pedir novo aceite depois. Se não for usado, remova antes do lançamento.

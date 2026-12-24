@@ -27,7 +27,7 @@ insert into auth.users (id) values
   ('00000000-0000-0000-0000-0000000000b7');
 -- Aceitaram o termo vigente (#11); b2 não aceitou.
 insert into public.consent_acceptances (user_id, version)
-select id, 'v1' from auth.users where id in (
+select id, app.current_consent_version() from auth.users where id in (
   '00000000-0000-0000-0000-0000000000b1', '00000000-0000-0000-0000-0000000000b3',
   '00000000-0000-0000-0000-0000000000b4', '00000000-0000-0000-0000-0000000000b5',
   '00000000-0000-0000-0000-0000000000b6', '00000000-0000-0000-0000-0000000000b7');

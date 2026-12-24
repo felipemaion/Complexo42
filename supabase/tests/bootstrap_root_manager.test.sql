@@ -151,9 +151,9 @@ select is(
   1, 'auditoria: access_granted, motivo manual');
 -- O papel só vale para quem é membro de verdade (termo, perfil completo e casa aceita). Aqui o termo
 -- e o perfil completo estão em dia e só a casa falta: o 42501 abaixo é por causa da casa.
-insert into public.consent_acceptances (user_id, version) values (pg_temp.person('caio'), 'v1') on conflict do nothing;
+insert into public.consent_acceptances (user_id, version) values (pg_temp.person('caio'), app.current_consent_version()) on conflict do nothing;
 select is(
-  (select count(*)::int from public.consent_acceptances where user_id = pg_temp.person('caio') and version = 'v1'),
+  (select count(*)::int from public.consent_acceptances where user_id = pg_temp.person('caio') and version = app.current_consent_version()),
   1, 'caio aceitou o termo vigente');
 select isnt((select profile_completed_at from public.profiles where id = pg_temp.person('caio')), null,
   'o perfil de caio está completo');

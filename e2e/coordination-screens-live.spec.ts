@@ -2,6 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Browser, type Page } from "@playwright/test";
 import { giveHouse } from "./give-house";
 import { uniqueEmail } from "./unique-email";
+import { TERM_VERSION } from "./term-version";
 
 // Coordenação por escopo (#540, PR 5) com o Supabase local: o gestor nacional, o estadual e o regional caem
 // cada um na sua tela; quem tem dois papéis vê o seletor; fora do escopo, 404. Sem Supabase (o CI sem banco)
@@ -53,7 +54,7 @@ async function managerOf(browser: Browser, units: readonly string[], monitorOf: 
     status: "active",
   });
   await giveHouse(admin, user.id);
-  await insert("consent_acceptances", { user_id: user.id, version: "v1" });
+  await insert("consent_acceptances", { user_id: user.id, version: TERM_VERSION });
   for (const unit of units) await insert("role_assignments", { profile_id: user.id, role: "manager", unit_id: unit });
   for (const unit of monitorOf) await insert("role_assignments", { profile_id: user.id, role: "monitor", unit_id: unit });
   for (const unit of houseOf) await insert("role_assignments", { profile_id: user.id, role: "house_coordinator", unit_id: unit, house_key: "esparta" });
@@ -80,7 +81,7 @@ async function houseMember(): Promise<string> {
   created.personIds.push(user.id);
   await insert("profiles", { id: user.id, display_name_enc: "v1.AAAAAAAAAAAAAAAA.BBBBBBBBBBBBBBBBBBBBBB", municipality_code: SAO_PAULO, consent_version: "v1", access_status: "active", status: "active" });
   await giveHouse(admin, user.id);
-  await insert("consent_acceptances", { user_id: user.id, version: "v1" });
+  await insert("consent_acceptances", { user_id: user.id, version: TERM_VERSION });
   memberEmails.set(user.id, email);
   return user.id;
 }

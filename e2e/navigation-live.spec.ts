@@ -2,6 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { giveHouse } from "./give-house";
 import { uniqueEmail } from "./unique-email";
 import { TAB_BADGE_CLASS } from "../src/modules/navigation/domain/tab-style";
+import { TERM_VERSION } from "./term-version";
 
 // Abas e trilha das páginas logadas (#540, antes o "Voltar" do #205). Sem Supabase (o CI sem banco) não
 // há o que abrir: todas exigem sessão. Com o Supabase local, participante e gestora da raiz abrem as
@@ -58,7 +59,7 @@ test.describe("navegação com o Supabase local", () => {
     });
     expect(created.status).toBe(201);
     await giveHouse(admin, user.id);
-    const consent = await admin("/rest/v1/consent_acceptances", { method: "POST", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ user_id: user.id, version: "v1" }) });
+    const consent = await admin("/rest/v1/consent_acceptances", { method: "POST", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ user_id: user.id, version: TERM_VERSION }) });
     expect(consent.status).toBe(201);
     if (isManager) {
       const [unit] = await (await admin("/rest/v1/units?parent_id=is.null&select=id")).json();
