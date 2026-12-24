@@ -10,7 +10,7 @@ import { missionBoardPath, personPath, taskAnchor, TASKS_PATH, teamActivitiesPat
 import { requireUserClient } from "@/server/auth/session";
 import { decryptField } from "@/server/crypto";
 import { buttonClass, cardClass, noticeClass, PageShell, textLinkClass } from "@/modules/ui";
-import { workAction } from "../../actions";
+import { DueForm, PersonSelect, ReassignForm, StartForm } from "../../adjust-parts";
 import { PointsField, Worth } from "../../../pontos/parts";
 import { KeptForm, KeptSubmit } from "../../kept-form";
 import { DependencyMarks, DependencyPanel, RequiresApprovalField } from "../../dependency-parts";
@@ -25,21 +25,6 @@ const text = instance.teamWork;
 // `<summary>` com cara de botão, sem a seta do navegador (o "+" faz esse papel). Funciona sem JavaScript.
 const disclosureClass = "w-fit cursor-pointer list-none [&::-webkit-details-marker]:hidden";
 const nameOf = (people: Person[], id: string | null) => (id === null ? text.noOne : (people.find((p) => p.id === id)?.name ?? text.unnamed));
-
-function PersonSelect({ people, label, empty, required = false }: Readonly<{ people: readonly { id: string; name: string | null }[]; label: string; empty: string; required?: boolean }>) {
-  return (
-    <Field label={label}>
-      <select name="pessoa" required={required} defaultValue="" className={inputClass}>
-        <option value="">{empty}</option>
-        {people.map((p) => (
-          <option key={p.id} value={p.id}>
-            {p.name ?? text.unnamed}
-          </option>
-        ))}
-      </select>
-    </Field>
-  );
-}
 
 /** Botão que abre e fecha um formulário sem JavaScript: aberto, diz que um toque fecha (#671). */
 function FormToggle({ label, context }: Readonly<{ label: string; context?: string }>) {
@@ -118,37 +103,9 @@ function TaskCard({ task, mission, team, me, entry }: Readonly<{ task: TeamTask;
         <details className="min-w-0" data-testid="adjust-task">
           <summary className="cursor-pointer py-2 text-base font-semibold">{text.adjustTitle}</summary>
           <div className="flex min-w-0 flex-col gap-4 pt-2">
-            {actions.includes("reassign") && (
-              <form action={workAction} className="flex flex-col gap-3">
-                <Hidden action="reassign" target={task.id} back={team.id} />
-                <PersonSelect people={members} label={text.assigneeLabel} empty={text.choose} required />
-                <button type="submit" className={buttonClass("secondary", "md")}>
-                  {text.reassign}
-                </button>
-              </form>
-            )}
-            <form action={workAction} className="flex flex-col gap-3">
-              <Hidden action="due" target={task.id} back={team.id} />
-              <Field label={text.dueLabel}>
-                <input type="date" name="prazo" required defaultValue={task.dueOn} className={inputClass} />
-              </Field>
-              <button type="submit" className={buttonClass("secondary", "md")}>
-                {text.changeDue}
-              </button>
-            </form>
-            {/* "Começa em" (P3, ADR 0024 §2): vazio, o cronograma calcula; o banco recusa início depois do prazo. */}
-            <form action={workAction} className="flex flex-col gap-3">
-              <Hidden action="inicio" target={task.id} back={team.id} />
-              <Field label={text.startLabel}>
-                <input type="date" name="inicio" defaultValue={task.startsOn ?? ""} max={task.dueOn} aria-describedby={`inicio-${task.id}`} className={inputClass} />
-              </Field>
-              <p id={`inicio-${task.id}`} className="text-base text-ink-muted">
-                {text.startHint}
-              </p>
-              <button type="submit" className={buttonClass("secondary", "md")} aria-label={`${text.saveStart}: ${task.title}`}>
-                {text.saveStart}
-              </button>
-            </form>
+            {actions.includes("reassign") && <ReassignForm task={task} back={team.id} members={members} />}
+            <DueForm task={task} back={team.id} />
+            <StartForm task={task} back={team.id} />
             {itemsOpen && <ItemsEditor taskId={task.id} title={task.title} items={task.items} back={team.id} />}
             <ActionButton action="cancel" target={task.id} back={team.id} label={text.cancelTask} about={task.title} />
           </div>

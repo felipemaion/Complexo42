@@ -5,8 +5,8 @@ const counterParam = { atrasadas: "overdue", hoje: "today", aprovar: "toApprove"
 export type TaskCounter = (typeof counterParam)[keyof typeof counterParam];
 export type CounterCounts = Readonly<Record<TaskCounter, number>>;
 
-/** O que os contadores precisam saber de uma linha. `isOpen`: ainda por fazer, sem contar a entregue nem a opcional. */
-export type Countable = Readonly<{ dueOn: string; isOpen: boolean; canDecide?: boolean; isUnassigned?: boolean }>;
+/** O que os contadores precisam saber de uma linha. `isOpen`: ainda por fazer, sem contar a entregue. `isOptional`: tem prazo, mas não atrasa, como na faixa dela. */
+export type Countable = Readonly<{ dueOn: string; isOpen: boolean; isOptional?: boolean; canDecide?: boolean; isUnassigned?: boolean }>;
 
 /** Em "Minhas" a pessoa é a responsável e não aprova a si mesma: só os prazos. */
 export const mineCounters = ["overdue", "today"] as const satisfies readonly TaskCounter[];
@@ -24,7 +24,7 @@ export function matchesCounter(counter: TaskCounter, row: Countable, today: stri
   if (counter === "toApprove") return row.canDecide === true;
   if (!row.isOpen) return false;
   if (counter === "unassigned") return row.isUnassigned === true;
-  return counter === "overdue" ? row.dueOn < today : row.dueOn === today;
+  return counter === "overdue" ? row.dueOn < today && !row.isOptional : row.dueOn === today;
 }
 
 export function countTasks(rows: readonly Countable[], today: string): CounterCounts {

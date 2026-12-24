@@ -1795,6 +1795,19 @@ export const instance = parseInstanceConfig({
     tabMine: "Minhas",
     tabRun: "Coordeno",
     tabSchedule: "Cronograma",
+    // O painel de uma tarefa, ao lado da lista; no celular, a tela inteira (#719).
+    taskPanel: {
+      back: "Voltar para a lista",
+      close: "Fechar",
+      status: "Situação",
+      due: "Prazo",
+      assignee: "Responsável",
+      mission: "Missão",
+      team: "Equipe",
+      more: "Mais ajustes",
+      openTeam: "Abrir na equipe",
+      missing: "Esta tarefa não existe mais ou você não tem acesso a ela.",
+    },
     // Os contadores que filtram a lista (#719): o número vem antes da palavra.
     counters: {
       title: "Mostrar só",

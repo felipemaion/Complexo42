@@ -8,6 +8,7 @@ const readMyTasks = vi.fn();
 const readMissionTasks = vi.fn();
 const readRunTasks = vi.fn();
 const readScheduleTasks = vi.fn();
+const readTaskDetail = vi.fn();
 let managedTeams = [{ id: "coordenada", name: "Equipe Coordenada", parentName: null }];
 const FEIRA = "00000000-0000-4000-8000-000000000001";
 const RIFA = "00000000-0000-4000-8000-000000000002";
@@ -18,7 +19,7 @@ const myTasks = [
 vi.mock("@/server/auth/session", () => ({ requireUserClient: async () => ({ user: { id: "eu" } }) }));
 vi.mock("@/modules/houses", () => ({ sessionHouseClient: async () => ({}) }));
 vi.mock("@/modules/activities", () => ({ readMyActivities: () => readMyActivities(), activityDueState: () => "open", singleList: (tasks: object[]) => tasks.map((item) => ({ kind: "task", item })) }));
-vi.mock("@/modules/teams", () => ({ readManagedTeams: async () => ({ parents: [], teams: managedTeams }) }));
+vi.mock("@/modules/teams", () => ({ isUuid: (value: unknown) => typeof value === "string" && value.length === 36, readManagedTeams: async () => ({ parents: [], teams: managedTeams }) }));
 vi.mock("@/modules/team-work", async (original) => ({
   ...(await original<typeof import("@/modules/team-work")>()),
   readMyTasks: () => readMyTasks(),
@@ -26,6 +27,7 @@ vi.mock("@/modules/team-work", async (original) => ({
   readMissionTasks: () => readMissionTasks(),
   readRunTasks: () => readRunTasks(),
   readScheduleTasks: (...args: unknown[]) => readScheduleTasks(...args),
+  readTaskDetail: (...args: unknown[]) => readTaskDetail(...args),
   readTeamNames: async () => new Map([["beto", "Beto Exemplo"]]),
   readOpenWork: (...args: unknown[]) => readOpenWork(...args),
 }));
@@ -273,6 +275,52 @@ describe("aba Tarefas (#673)", () => {
       expect(html).not.toContain("Tarefa a");
       expect(html).not.toContain("Tarefa c");
       expect(html).toContain('href="/tarefas?aba=coordeno&amp;so=aprovar"');
+    });
+  });
+
+  describe("painel da tarefa (#719)", () => {
+    const TASK = "00000000-0000-4000-8000-0000000000aa";
+    const detail = (over: object = {}, canRun = false) => {
+      const task = { id: TASK, title: "Levar os sacos", description: "Dez sacos.", status: "todo", missionId: FEIRA, assigneeId: "eu", assignedBy: "ana", createdBy: "ana", dueOn: "2027-01-10", startsOn: null, createdOn: "2027-01-01", dependsOn: [], requiresApproval: false, points: 10, items: [{ id: "i1", title: "Comprar", done: false }], ...over };
+      const mission = { id: FEIRA, title: "Feira", description: null, ownerId: null, dueOn: "2027-01-20", status: "open", tasks: [task], proposals: [] };
+      return { task, mission, team: { id: "minha", name: "Equipe Minha", canRun, people: [{ id: "eu", name: "Eu Exemplo", isLead: false, isMember: true }, { id: "beto", name: "Beto Exemplo", isLead: false, isMember: true }], missions: [mission] } };
+    };
+    beforeEach(() => readTaskDetail.mockReset().mockResolvedValue(detail()));
+
+    it("o cartão abre o painel sem perder o filtro, e sem tarefa na URL nada é lido", async () => {
+      readMyTasks.mockResolvedValue([{ ...myTasks[0], id: TASK, dueOn: "2020-01-01" }]);
+      expect(await render({ so: "atrasadas" })).toContain(`href="/tarefas?so=atrasadas&amp;tarefa=${TASK}"`);
+      expect(readTaskDetail).not.toHaveBeenCalled();
+    });
+
+    it("mostra situação, responsável, missão e subitens; a ação volta com a tarefa aberta e o fechar leva ao cartão", async () => {
+      const html = await render({ tarefa: TASK });
+      for (const part of ["task-panel", "Dez sacos.", "Eu Exemplo", "Equipe Minha", "0 de 1", `name="filtro_tarefa" value="${TASK}"`, `href="/tarefas#tarefa-${TASK}"`]) expect(html).toContain(part);
+      // O membro não ajusta a tarefa que outra pessoa lhe deu.
+      expect(html).not.toContain(instance.teamWork.changeDue);
+    });
+
+    it("quem conduz a equipe troca responsável e prazo no painel, dentro de Coordeno", async () => {
+      readTaskDetail.mockResolvedValue(detail({ assigneeId: "beto" }, true));
+      const html = await render({ aba: "coordeno", tarefa: TASK });
+      expect(html).toContain(instance.teamWork.reassign);
+      expect(html).toContain(instance.teamWork.changeDue);
+      expect(html).toContain('name="vista" value="coordeno"');
+      // O painel fica no lugar das equipes.
+      expect(html).not.toContain("run-teams");
+    });
+
+    it("em Coordeno, se as missões não carregam, o título, as abas e a volta continuam no celular", async () => {
+      readOpenWork.mockResolvedValue(null);
+      const html = await render({ aba: "coordeno", tarefa: TASK });
+      expect(html).toContain(instance.teamWork.errors.failed);
+      expect(html).not.toContain("max-lg:hidden");
+    });
+
+    it("tarefa que a pessoa não vê avisa, e valor inválido na URL é ignorado", async () => {
+      readTaskDetail.mockResolvedValue(null);
+      expect(await render({ tarefa: TASK })).toContain(instance.teamWork.taskPanel.missing);
+      expect(await render({ tarefa: "qualquer" })).not.toContain("task-panel");
     });
   });
 });

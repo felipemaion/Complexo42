@@ -860,8 +860,81 @@ test("a aba Tarefas: quem coordena vê \"Coordeno\" sem ser membro; o membro cri
   await expect(lead.getByText("Nenhuma tarefa com este filtro.")).toBeVisible();
   await counters.getByRole("link", { name: "Mostrar todas" }).click();
   await expect(runTasks).toHaveCount(2);
+  // O painel da tarefa (#719): abre ao lado da lista, com o foco no título, e os ajustes voltam com ele aberto.
+  await lead.setViewportSize({ width: 1440, height: 900 });
   await runTasks.first().getByRole("link", { name: "Avisar os vizinhos" }).click();
-  await expect(lead).toHaveURL(new RegExp(`/tarefas/equipes/${teamId}#tarefa-`));
+  const panel = lead.getByTestId("task-panel");
+  await expect(panel.getByRole("heading", { name: "Avisar os vizinhos" })).toBeFocused();
+  await expect(panel).toContainText("Mutirão da praça");
+  await expect(runTasks).toHaveCount(2);
+  // O que foi digitado em uma tarefa, sem salvar, não passa para a outra.
+  await panel.getByLabel("Prazo", { exact: true }).fill(day(9));
+  await runTasks.getByRole("link", { name: "Pintar os bancos" }).click();
+  await expect(panel.getByRole("heading", { name: "Pintar os bancos" })).toBeFocused();
+  await expect(panel.getByLabel("Prazo", { exact: true })).toHaveValue(day(3));
+  // Fechar devolve o foco ao cartão de onde a pessoa saiu.
+  await panel.getByRole("link", { name: "Fechar" }).click();
+  await expect(panel).toHaveCount(0);
+  await expect(runTasks.getByRole("link", { name: "Pintar os bancos" })).toBeFocused();
+  await runTasks.getByRole("link", { name: "Avisar os vizinhos" }).click();
+  await expect(panel.getByRole("heading", { name: "Avisar os vizinhos" })).toBeFocused();
+  await panel.getByLabel("Prazo", { exact: true }).fill(day(5));
+  await panel.getByRole("button", { name: "Mudar prazo" }).click();
+  await expect(lead).toHaveURL(/\/tarefas\?ok=due&aba=coordeno&tarefa=[0-9a-f-]{36}$/);
+  await expect(panel).toContainText(day(5).split("-").toReversed().join("/"));
+  await expect(panel.getByText("Atrasada", { exact: true })).toHaveCount(0);
+  await panel.getByText("Mais ajustes").click();
+  await panel.getByLabel("Novo subitem").fill("Imprimir o aviso");
+  await panel.getByRole("button", { name: "Acrescentar subitem: Avisar os vizinhos" }).click();
+  await expect(panel.getByTestId("checklist")).toContainText("0 de 1");
+  await expectAccessible(lead, "painel da tarefa em coordeno");
+  // No celular, a tarefa é a tela; voltar traz a lista.
+  await lead.setViewportSize({ width: 390, height: 900 });
+  await expect(panel).toBeVisible();
+  await expect(runTasks.first()).toBeHidden();
+  await panel.getByRole("link", { name: "Voltar para a lista" }).click();
+  await expect(panel).toHaveCount(0);
+  await expect(runTasks.first()).toBeVisible();
+  await expect(runTasks.getByRole("link", { name: "Avisar os vizinhos" })).toBeFocused();
+  // Sem o cartão na lista (o filtro o esconde), o foco vai para o título da tela.
+  const cardHref = await runTasks.getByRole("link", { name: "Avisar os vizinhos" }).getAttribute("href");
+  await lead.goto(`${cardHref}&so=atrasadas`);
+  await expect(panel.getByRole("heading", { name: "Avisar os vizinhos" })).toBeFocused();
+  await expect(runTasks).toHaveCount(0);
+  await panel.getByRole("link", { name: "Voltar para a lista" }).click();
+  await expect(lead.getByRole("heading", { level: 1 })).toBeFocused();
+  // O responsável marca o subitem e inicia pelo painel, em Minhas.
+  await member.setViewportSize({ width: 1440, height: 900 });
+  await member.goto("/tarefas");
+  // Os contadores em Minhas, no celular mais estreito.
+  await rpcAs(ana, "create_team_task", { p_mission: other, p_title: "Buscar a tinta", p_description: null, p_assignee: beto.id, p_due: day(-1) });
+  await member.setViewportSize({ width: 360, height: 800 });
+  await member.reload();
+  await member.getByRole("navigation", { name: "Mostrar só" }).getByRole("link", { name: "1 atrasada" }).click();
+  await expect(member.getByTestId("my-task").getByRole("heading")).toHaveText(["Buscar a tinta"]);
+  expect(await member.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
+  if (process.env.CAPTURAS_DIR) await member.screenshot({ path: `${process.env.CAPTURAS_DIR}/minhas-filtrada-360.png`, fullPage: true });
+  await member.setViewportSize({ width: 1440, height: 900 });
+  await member.goto("/tarefas");
+  await mine(member, "Avisar os vizinhos").getByRole("link", { name: "Avisar os vizinhos" }).click();
+  const own = member.getByTestId("task-panel");
+  await expect(own.getByRole("heading", { name: "Avisar os vizinhos" })).toBeFocused();
+  // Ao lado da lista, nunca embaixo dela: com as missões à esquerda (1440) e sem elas (1100).
+  for (const width of [1440, 1100]) {
+    await member.setViewportSize({ width, height: 900 });
+    const [list, side] = [await mine(member, "Avisar os vizinhos").boundingBox(), await own.boundingBox()];
+    expect(side!.x, `painel à direita em ${width}`).toBeGreaterThanOrEqual(list!.x + list!.width);
+    expect(list!.width, `cartão legível em ${width}`).toBeGreaterThan(450);
+  }
+  await member.setViewportSize({ width: 1440, height: 900 });
+  await own.getByRole("button", { name: "Imprimir o aviso" }).click();
+  await expect(own.getByTestId("checklist")).toContainText("1 de 1");
+  await own.getByRole("button", { name: "Iniciar: Avisar os vizinhos" }).click();
+  await expect(own).toContainText("Fazendo");
+  // O botão usado saiu da tela: o foco volta ao título do painel.
+  await expect(own.getByRole("heading", { name: "Avisar os vizinhos" })).toBeFocused();
+  await expect(own.getByRole("button", { name: "Mudar prazo" })).toHaveCount(0);
+  await expectAccessible(member, "painel da tarefa em minhas");
 
   // Fora de qualquer equipe: nem aba, nem botão, nem nome da equipe.
   const outsider = await session(browser, fora);

@@ -29,7 +29,10 @@ async function perform(formData: FormData): Promise<{ url: string; error?: WorkE
   const isRun = path === TASKS_PATH && formData.get("vista") === "coordeno";
   const only = path === TASKS_PATH ? parseCounter(formData.get("filtro_so"), isRun ? runCounters : mineCounters) : undefined;
   const place = isRun ? "&aba=coordeno" : path === TASKS_PATH && isUuid(onlyMission) ? `&missao=${onlyMission.toLowerCase()}` : kept ? `&${kept}` : "";
-  const filter = only ? `${place}&so=${counterValue(only)}` : place;
+  // A tarefa aberta no painel continua aberta; a cancelada sai das telas.
+  const openTask = formData.get("filtro_tarefa");
+  const panel = path === TASKS_PATH && isUuid(openTask) && formData.get("acao") !== "cancel" ? `&tarefa=${openTask.toLowerCase()}` : "";
+  const filter = `${place}${only ? `&so=${counterValue(only)}` : ""}${panel}`;
   // Só a tela da equipe tem os formulários de criar: reabre o que o envio pede (#666) e leva a página até ele.
   const reopen = (outcome: { ok: boolean; id?: string }) => {
     const form = formToReopen(formData.get("acao"), formData.get("alvo"), outcome);

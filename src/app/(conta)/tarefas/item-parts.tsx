@@ -5,6 +5,7 @@ import { itemsProgress, type TaskItem } from "@/modules/team-work";
 import { buttonClass } from "@/modules/ui";
 import { workAction } from "./actions";
 import { ActionButton, Field, Hidden, inputClass } from "./forms";
+import type { Back } from "./place";
 
 const text = instance.teamWork;
 const MAX_ITEMS = 20;
@@ -24,7 +25,7 @@ export function ItemsBadge({ items }: Readonly<{ items: readonly TaskItem[] }>) 
 }
 
 /** A lista de subitens do cartão: quem pode marcar vê botões; os demais, o estado em texto. */
-export function Checklist({ items, canMark, back }: Readonly<{ items: readonly TaskItem[]; canMark: boolean; back: string }>) {
+export function Checklist({ items, canMark, back }: Readonly<{ items: readonly TaskItem[]; canMark: boolean; back: Back }>) {
   const progress = itemsProgress(items);
   if (!progress) return null;
   const percent = Math.round((progress.done / progress.total) * 100);
@@ -65,7 +66,7 @@ export function Checklist({ items, canMark, back }: Readonly<{ items: readonly T
 }
 
 /** Dentro de "Ajustar tarefa": acrescentar e tirar subitens (quem pode ajustar a tarefa). */
-export function ItemsEditor({ taskId, title, items, back }: Readonly<{ taskId: string; title: string; items: readonly TaskItem[]; back: string }>) {
+export function ItemsEditor({ taskId, title, items, back }: Readonly<{ taskId: string; title: string; items: readonly TaskItem[]; back: Back }>) {
   return (
     <div className="flex min-w-0 flex-col gap-3" data-testid="items-editor">
       <h5 className="text-base font-bold">{text.itemsTitle}</h5>
