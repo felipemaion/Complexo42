@@ -531,6 +531,12 @@ test("dependências (ADR 0024): a líder liga e marca \"Requer aprovação\"; a 
   await expect(byTitle(member, "column-delivered", "Escolher o local")).toHaveCount(1);
   await expect(byTitle(member, "column-todo", "Divulgar o mutirão").getByRole("button", { name: /^Iniciar/ })).toHaveCount(0);
   await expectAccessible(member, "quadro com dependências");
+  // "Minhas" segue o mesmo critério: diz o que espera, sem "Iniciar", e a recusa continua (#845).
+  await member.goto("/tarefas");
+  await expect(mine(member, "Divulgar o mutirão").getByTestId("waiting-on")).toHaveText("Espera: Escolher o local");
+  await expect(mine(member, "Divulgar o mutirão").getByRole("button", { name: /^Iniciar/ })).toHaveCount(0);
+  await expect(mine(member, "Divulgar o mutirão").getByTestId("refuse")).toHaveCount(1);
+  await expectAccessible(member, "Minhas com tarefa em espera");
   expect((await rpcAs(beto, "start_team_task", { p_task: await taskId(missionUuid, "Divulgar o mutirão") })).ok).toBe(false);
 
   // Aprovada, libera; a líder muda a marca de outra tarefa e desliga uma ligação.
@@ -546,6 +552,9 @@ test("dependências (ADR 0024): a líder liga e marca \"Requer aprovação\"; a 
   await member.goto(boardUrl);
   await expect(byTitle(member, "column-todo", "Divulgar o mutirão").getByTestId("waiting-on")).toHaveCount(0);
   await expect(byTitle(member, "column-todo", "Divulgar o mutirão").getByRole("button", { name: /^Iniciar/ })).toHaveCount(1);
+  await member.goto("/tarefas");
+  await expect(mine(member, "Divulgar o mutirão").getByTestId("waiting-on")).toHaveCount(0);
+  await expect(mine(member, "Divulgar o mutirão").getByRole("button", { name: /^Iniciar/ })).toHaveCount(1);
   await lead.goto(teamUrl);
   const material = byTitle(lead, "team-task", "Comprar material").getByTestId("dependencies");
   await material.locator("summary").click();

@@ -14,8 +14,8 @@ let managedTeams = [{ id: "coordenada", name: "Equipe Coordenada", parentName: n
 const FEIRA = "00000000-0000-4000-8000-000000000001";
 const RIFA = "00000000-0000-4000-8000-000000000002";
 const myTasks = [
-  { id: "t1", title: "Levar os sacos", status: "todo", assigneeId: "eu", assignedBy: null, dueOn: "2027-01-10", teamId: "minha", missionId: FEIRA, missionTitle: "Feira", missionDueOn: "2027-01-10", openItems: 0 },
-  { id: "t2", title: "Reservar a sala", status: "approved", assigneeId: "eu", assignedBy: null, dueOn: "2027-01-02", teamId: "minha", missionId: FEIRA, missionTitle: "Feira", missionDueOn: "2027-01-10", openItems: 0 },
+  { id: "t1", title: "Levar os sacos", status: "todo", assigneeId: "eu", assignedBy: null, dueOn: "2027-01-10", teamId: "minha", missionId: FEIRA, missionTitle: "Feira", missionDueOn: "2027-01-10", openItems: 0, waitingOn: [] as string[] },
+  { id: "t2", title: "Reservar a sala", status: "approved", assigneeId: "eu", assignedBy: null, dueOn: "2027-01-02", teamId: "minha", missionId: FEIRA, missionTitle: "Feira", missionDueOn: "2027-01-10", openItems: 0, waitingOn: [] as string[] },
 ];
 vi.mock("@/server/auth/session", () => ({ requireUserClient: async () => ({ user: { id: "eu" } }) }));
 vi.mock("@/modules/houses", () => ({ sessionHouseClient: async () => ({}) }));
@@ -90,6 +90,16 @@ describe("aba Tarefas (#673)", () => {
     expect(html).toMatch(/<details[^>]*data-testid="band-finished"/);
     expect(html).not.toMatch(/<details[^>]*open=""[^>]*data-testid="band-finished"/);
     expect(html).toMatch(/<button[^>]*bg-primary[^>]*>/);
+  });
+
+  it("tarefa que espera outra diz o que espera no lugar de Iniciar (#845)", async () => {
+    const start = new RegExp(`<button[^>]*>${instance.teamWork.start}<`);
+    expect(await render()).toMatch(start);
+    readMyTasks.mockResolvedValue([{ ...myTasks[0], waitingOn: ["Reservar o espaço"] }]);
+    const html = await render();
+    expect(html).not.toMatch(start);
+    expect(html).toContain("Espera: Reservar o espaço");
+    expect(html).toContain(instance.teamWork.refuseTitle);
   });
 
   it("só com concluídas, diz que não há tarefas agora; com falha nas atividades, avisa e não diz", async () => {
