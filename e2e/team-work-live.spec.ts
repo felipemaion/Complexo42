@@ -1246,10 +1246,10 @@ test("missões abertas paginadas: 20 por página, busca por missão e por equipe
   await expect(items.first()).toContainText("Para aprovar: 1");
   const pager = page.getByRole("navigation", { name: "Páginas de missões", exact: true });
   await expect(pager).toContainText("Página 1 de 2");
-  // Vinte linhas cabem em pouco mais de duas telas de celular (#815): eram 4,5 mil px só de lista.
+  // Altura da lista de 20 no celular (#815): hoje perto de 2.200 px, contra 4.540 nos cartões antigos. A folga é para uma linha que quebre.
   await page.setViewportSize({ width: 390, height: 900 });
   const list = page.getByRole("list").filter({ has: items.first() });
-  expect((await list.boundingBox())!.height).toBeLessThan(2270);
+  expect((await list.boundingBox())!.height).toBeLessThan(2700);
   await expectAccessible(page, "missoes paginadas");
   await pager.getByRole("link", { name: "Próxima" }).click();
   await expect(page).toHaveURL(`${baseURL}/coordenacao/missoes?q=paginas+${stamp}&pagina=2`);
