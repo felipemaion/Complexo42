@@ -8,7 +8,7 @@
 | M0 · Fundação e decisões | 2026-11-30 | Staging no ar com deploy automático da `main` (ADR 0009); produção, backup e monitoramento pendentes (nova data a definir). |
 | M1 · Cadastro do aluno | 2026-12-20 | Entrada: termo → questionário das casas (26 perguntas, pesos 1-3-5) → casa (sugestão com escolha livre, comparação 2×2 com média real; troca pela própria pessoa só na janela) → perfil (com formação, atividade profissional e miniatura do rosto). Login por link, Google ou senha opcional, com lista de autorizados; baixar e excluir os próprios dados. |
 | M2 · Busca e painel da coordenação | 2027-01-05 | Papéis por escopo, busca por habilidade, catálogo de habilidades e seeds em volume. |
-| M6 · Piloto e lançamento | a definir | Produção pronta: revisão de segurança, carga, chaves, runbook ensaiado, teste com 10–20 pessoas e go/no-go; abertura do cadastro a definir pela Nacional (previsão entre o fim de janeiro e o início de fevereiro). |
+| M6 · Piloto e lançamento | piloto em 04/01, go/no-go em 24/01/2027 | Produção pronta: revisão de segurança, carga, chaves, runbook ensaiado, teste com 10–20 pessoas e go/no-go; abertura do cadastro a definir pela Nacional (previsão entre o fim de janeiro e o início de fevereiro). |
 | M3 · Equipes | 2027-01-31 | Equipes com histórico, porta-voz, portfólio, ver contato e mapa de calor — prontos antes de março. |
 | M4 · Missões e pontos | 2027-02-21 | Catálogo de missões com etapas e pontos, entregas, validação e livro-razão de pontos (ADR 0006). |
 | M5 · Badges, placar e acompanhamento | 2027-03-14 | Badges revogáveis, placar de equipes por escopo e painel de acompanhamento. |
@@ -34,15 +34,15 @@
 - #719 Tarefas: dependências, cronograma, modelos de missão e subitens
 - #741 Cursos: avaliação, nota, medalha e presença no presencial
 - #742 Links das redes: a pessoa informa, o líder de casa confere
-- #744 Como comprovar que a pessoa fez a Academia (decisão pendente)
+- #744 Como comprovar que a pessoa fez a Academia
 - #762 Série D de Atenas: redes, colunas e análise de vídeo
 - #763 Entregas semanais por série
 - #764 Módulo teatral obrigatório
-- #789 Prazos de modelo de missão em missão curta (decisão pendente)
+- #789 Botão para ajustar os prazos do modelo à missão
 
 Séries:
 
-- #605 Séries D, C, B e A (ADR 0029, proposto)
+- #605 Séries D, C, B e A (ADR 0029)
 
 Bloqueadas, aguardando a Nacional:
 

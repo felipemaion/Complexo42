@@ -13,13 +13,13 @@ const rows = z.array(
     assigned_by: z.string().nullable(),
     due_on: z.string(),
     unit_id: z.string(),
-    mission: z.object({ title: z.string(), due_on: z.string() }),
+    mission: z.object({ id: z.string(), title: z.string(), due_on: z.string() }),
     items: z.array(z.object({ done_at: z.string().nullable() })),
   }),
 );
 
 /** `openItems`: subitens ainda abertos (ADR 0025 §1), para "Entregar" pedir confirmação (T4). */
-export type MyTask = TaskView & { teamId: string; title: string; missionTitle: string; missionDueOn: string; openItems: number };
+export type MyTask = TaskView & { teamId: string; title: string; missionId: string; missionTitle: string; missionDueOn: string; openItems: number };
 
 /**
  * As tarefas de que a pessoa é responsável, por prazo, no máximo 200. `openOnly` (o resumo do Início) filtra as abertas
@@ -28,7 +28,7 @@ export type MyTask = TaskView & { teamId: string; title: string; missionTitle: s
 export async function readMyTasks(client: HouseClient, userId: string, { openOnly = false }: { openOnly?: boolean } = {}): Promise<MyTask[] | null> {
   const base = client
     .from("team_tasks")
-    .select("id,title,status,assignee_id,assigned_by,due_on,unit_id,mission:team_missions!inner(title,due_on),items:team_task_items(done_at)")
+    .select("id,title,status,assignee_id,assigned_by,due_on,unit_id,mission:team_missions!inner(id,title,due_on),items:team_task_items(done_at)")
     .eq("assignee_id", userId);
   const filtered = openOnly ? base.in("status", [...OPEN_STATUSES]) : base.neq("status", "cancelled");
   const { data, error } = await filtered.order("due_on", { ascending: true }).limit(200);
@@ -36,7 +36,7 @@ export async function readMyTasks(client: HouseClient, userId: string, { openOnl
   if (!parsed?.success) return null;
   return parsed.data.map((r) => ({
     id: r.id, title: r.title, status: r.status, assigneeId: r.assignee_id, assignedBy: r.assigned_by,
-    dueOn: r.due_on, teamId: r.unit_id, missionTitle: r.mission.title, missionDueOn: r.mission.due_on,
+    dueOn: r.due_on, teamId: r.unit_id, missionId: r.mission.id, missionTitle: r.mission.title, missionDueOn: r.mission.due_on,
     openItems: r.items.filter((item) => item.done_at === null).length,
   }));
 }

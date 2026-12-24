@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addDays, scheduleTasks, type PlannedTask, type ProposedTask } from "./schedule";
+import { addDays, type PlannedTask, type ProposedTask, riskCause, scheduleTasks } from "./schedule";
 
 const today = "2026-12-16"; // uma quarta-feira
 
@@ -143,4 +143,13 @@ describe("scheduleTasks: ordem", () => {
     const entries = scheduleTasks([task("a", { dependsOn: ["b"] }), task("b", { dependsOn: ["a"] })], today);
     expect(entries.map((e) => e.task.id).toSorted()).toEqual(["a", "b"]);
   });
+});
+
+describe("riskCause", () => {
+  const before = (status: PlannedTask["status"], dueOn: string): PlannedTask => ({ id: "a", title: "A", status, dueOn, startsOn: null, createdOn: "2026-12-01", dependsOn: [], requiresApproval: true });
+  it.each([
+    ["delivered", "2026-12-10", "approval"],
+    ["doing", "2026-12-15", "late"],
+    ["todo", "2026-12-16", "ends"],
+  ] as const)("%s com prazo %s → %s", (status, dueOn, cause) => expect(riskCause(before(status, dueOn), "2026-12-16")).toBe(cause));
 });

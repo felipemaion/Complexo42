@@ -155,8 +155,9 @@ services:
       GOTRUE_SECURITY_REFRESH_TOKEN_ROTATION_ENABLED: "true"
       GOTRUE_SECURITY_REFRESH_TOKEN_REUSE_INTERVAL: "10"
       GOTRUE_SESSIONS_TIMEBOX: 720h
-      # Cadastro aberto só depois de #87 e #26. Até lá, convite pelo gestor.
-      GOTRUE_DISABLE_SIGNUP: "true"
+      # Cadastro fechado por padrão: até o lançamento, as contas são criadas antes (deploy/criar-conta.sh).
+      # Só `DISABLE_SIGNUP=false` no secrets/env abre, para todos os provedores (ADR 0030).
+      GOTRUE_DISABLE_SIGNUP: "${DISABLE_SIGNUP:-true}"
       GOTRUE_EXTERNAL_EMAIL_ENABLED: "true"
       # Login com Google. As credenciais vem do secrets/env do ambiente --
       # nada de id, segredo ou host aqui.
@@ -202,15 +203,14 @@ services:
       GOTRUE_MAILER_SUBJECTS_INVITE: "Você foi convidado(a)"
       GOTRUE_MAILER_SUBJECTS_EMAIL_CHANGE: "Confirme o novo e-mail"
       GOTRUE_LOG_LEVEL: info
-      # Limites do login (#9; iguais ao supabase/config.toml). Ajustar o de
-      # e-mail à cota do relay em #87.
+      # Limites do login (#9; o de e-mail e o de conferência seguem o ADR 0030).
       # O IP do cliente vem do cabeçalho que a Cloudflare grava na borda (o app
-      # o repassa nos pedidos que faz pelo servidor). Sem isso, todo pedido
-      # pareceria vir do proxy ou do app, e o limite por IP seria global.
+      # o repassa nos pedidos que faz pelo servidor). O GoTrue só aplica o limite
+      # por IP a pedido que traz o cabeçalho; sem ele, não limita.
       GOTRUE_RATE_LIMIT_HEADER: CF-Connecting-IP
-      GOTRUE_RATE_LIMIT_EMAIL_SENT: "30"   # e-mails por hora, no Auth todo
+      GOTRUE_RATE_LIMIT_EMAIL_SENT: "40"   # e-mails por hora, no Auth todo (lote de 80 em 2 h)
       GOTRUE_RATE_LIMIT_OTP: "30"          # pedidos de login por IP / 5 min
-      GOTRUE_RATE_LIMIT_VERIFY: "30"       # conferências de link por IP / 5 min
+      GOTRUE_RATE_LIMIT_VERIFY: "100"      # conferências de link por IP / 5 min (rajada de 30)
       GOTRUE_RATE_LIMIT_TOKEN_REFRESH: "150"
       GOTRUE_SMTP_MAX_FREQUENCY: 60s       # intervalo mínimo por endereço
       # Senha opcional (ADR 0018). Politica: 12+ caracteres, sem exigir simbolos
