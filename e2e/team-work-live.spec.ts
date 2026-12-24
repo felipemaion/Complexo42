@@ -829,7 +829,12 @@ test("a aba Tarefas: quem coordena vê \"Coordeno\" sem ser membro; o membro cri
   await member.setViewportSize({ width: 390, height: 900 });
   await expect(planTask("Avisar os vizinhos").getByTestId("plan-bar")).toBeHidden();
   await expect(plan.nth(1).getByTestId("plan-today")).toBeVisible();
+  // A linha do tempo (#844): o ponto de cada tarefa e o andamento da missão, também fechada.
+  await expect(planTask("Avisar os vizinhos").getByTestId("moment-dot")).toBeVisible();
+  await expect(plan.nth(0).getByTestId("plan-progress")).toBeVisible();
+  await expect(plan.nth(1).getByTestId("plan-progress")).toBeVisible();
   await member.setViewportSize({ width: 1280, height: 720 });
+  await expect(planTask("Avisar os vizinhos").getByTestId("moment-dot")).toBeHidden();
   await planTask("Pintar os bancos").getByRole("link", { name: "Pintar os bancos" }).click();
   await expect(member).toHaveURL(new RegExp(`/tarefas/equipes/${teamId}#tarefa-`));
   const lead = await session(browser, ana);
@@ -1891,13 +1896,13 @@ test("o cronograma de todas as missões começa nesta semana e traz mais com um 
   await expect(page.getByTestId("more-missions")).toHaveCount(0);
 
   // As de antes entram em cima; o que a pessoa já via continua, com a mesma missão aberta.
-  await page.getByRole("link", { name: "Mostrar as de antes" }).click();
+  await page.getByRole("link", { name: "Mostrar as missões de antes" }).click();
   await expect(plan).toHaveCount(24);
   await expect(plan.first()).toContainText("Antiga primeira");
   await expect(row("Antiga primeira").locator("summary")).toBeFocused();
   await expect(row("Missão 01").locator("details")).toHaveAttribute("open", "");
   await expectAccessible(page, "cronograma com as de antes");
-  await page.getByRole("link", { name: "Esconder as de antes" }).click();
+  await page.getByRole("link", { name: "Esconder as missões de antes" }).click();
   await expect(plan).toHaveCount(22);
-  await expect(page.getByRole("link", { name: "Mostrar as de antes" })).toBeFocused();
+  await expect(page.getByRole("link", { name: "Mostrar as missões de antes" })).toBeFocused();
 });

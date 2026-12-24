@@ -22,7 +22,9 @@ describe("linha do tempo do cronograma", () => {
   it("avisa do risco com o motivo mesmo sem nada atrasado: a anterior vence depois do início da seguinte", () => {
     const page = html([task("A", { dueOn: "2026-12-28" }), task("B", { startsOn: "2026-12-22", dependsOn: ["A"] })]);
     expect(page).toContain("Em risco");
-    expect(page).toContain("Pode atrasar: Tarefa A só vence em 28/12/2026.");
+    expect(page).toContain("Só começa depois de: Tarefa A (vence em 28/12)");
+    // A espera já traz o motivo: não se repete na marca.
+    expect(page).not.toContain("Pode atrasar");
     expect(page).not.toContain("atrasada há");
   });
 
@@ -31,6 +33,12 @@ describe("linha do tempo do cronograma", () => {
     expect(page).not.toContain("Em risco");
     expect(page.split("Só começa depois de: Tarefa A")).toHaveLength(2);
     expect(page).not.toContain("Espera outra tarefa");
+  });
+
+  it("começada, já não espera ninguém: a marca de risco traz o motivo", () => {
+    const page = html([task("A", { dueOn: "2026-12-28" }), task("B", { status: "doing", startsOn: "2026-12-22", dependsOn: ["A"] })]);
+    expect(page).toContain("Pode atrasar: Tarefa A só vence em 28/12/2026.");
+    expect(page).not.toContain("Só começa depois de");
   });
 
   it("recolhe as aprovadas de antes de hoje", () => {

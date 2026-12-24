@@ -1227,7 +1227,7 @@ export const instanceConfigSchema = z.strictObject({
     clearFilters: text, filterEmpty: text, columnCount: text, missionEmpty: text, missionEmptyAction: text,
     missionViews: text, viewBoard: text, viewSchedule: text, scheduleTitle: text, scheduleIntro: text, scheduleEmpty: text, ganttRegion: text, ganttToday: text,
     ganttMissionDue: text, barLabel: text, waitingShort: text, legendTitle: text, legendOverdue: text, legendWaiting: text, legendConflict: text, legendLines: text,
-    unlocks: text, startsOn: text, line: z.strictObject({ hint: text, today: text, approvedOne: text, approvedMany: text, overdueDoing: text, overdueTodo: text, delivered: text, doing: text, doingToday: text, starts: text, ready: text, waitingOn: text, dayOne: text, dayMany: text }),
+    unlocks: text, startsOn: text, line: z.strictObject({ hint: text, today: text, approvedOne: text, approvedMany: text, overdueDoing: text, overdueTodo: text, delivered: text, doing: text, doingToday: text, starts: text, ready: text, waitingOn: text, waitingRisk: text, riskShort: z.strictObject({ approval: text, late: text, ends: text }), dayOne: text, dayMany: text }),
     requiresApprovalLabel: text, requiresApprovalHint: text, pointsHint: text, requiresApprovalMark: text, waitingOn: text, atRisk: text, atRiskDetail: text, atRiskReason: z.strictObject({ approval: text, late: text, ends: text }),
     dependenciesTitle: text, predecessorsTitle: text, noPredecessors: text, linkLabel: text, linkChoose: text, startLabel: text, startHint: text, saveStart: text, viewList: text, listTitle: text, listCaption: text,
     listColumns: z.strictObject({ task: text, assignee: text, start: text, due: text, status: text, waiting: text }), listNone: text, startPlanned: text, tasksToggle: text,

@@ -2,11 +2,10 @@
 // lugar da barra. A cor do ponto só repete o que a frase diz. Sem JavaScript.
 import Link from "next/link";
 import { instance } from "@config/instance";
-import { boardMoves, dueAfterMission, isPressing, itemsProgress, momentOf, scheduleLine, type BoardMove, type Mission, type Moment, type ScheduledTask, type TeamTask, type TeamWork } from "@/modules/team-work";
+import { boardMoves, dueAfterMission, isPressing, itemsProgress, momentOf, riskCause, scheduleLine, type BoardMove, type Mission, type Moment, type PlannedTask, type ScheduledTask, type TeamTask, type TeamWork } from "@/modules/team-work";
 import { teamTaskPath } from "@/server/auth/routes";
-import { RiskMark } from "./dependency-parts";
+import { markClass, RiskMark } from "./dependency-parts";
 import { ActionButton, dateBr } from "./forms";
-import { titlesOf } from "./schedule-parts";
 
 const text = instance.teamWork;
 const line = text.line;
@@ -17,11 +16,49 @@ export const weekday = (date: string) => new Intl.DateTimeFormat("pt-BR", { week
 export const shortDate = (date: string) => dateBr(date).slice(0, 5);
 
 /** Quem espera outra diz qual; assim a mesma coisa não aparece duas vezes. */
-export function momentText({ kind, days }: Moment, waiting: string): string {
+function momentText({ kind, days }: Moment, waiting: string): string {
   if (kind === "approved") return text.status.approved;
   if (kind === "waiting") return line.waitingOn.replace("{titles}", () => waiting);
   if (kind === "doing" && days === 0) return line.doingToday;
   return line[kind].replace("{days}", daysText(days));
+}
+
+/** O que segura a tarefa. A anterior que ameaça o prazo leva o motivo ao lado do nome, para não ser dita duas vezes. */
+function waitingText({ waitingOn, threatenedBy }: ScheduledTask, tasks: readonly PlannedTask[], today: string): string {
+  return waitingOn
+    .flatMap((id) => {
+      const before = tasks.find((task) => task.id === id);
+      if (!before) return [];
+      if (!threatenedBy.includes(id)) return [before.title];
+      const reason = line.riskShort[riskCause(before, today)].replace("{date}", shortDate(before.dueOn));
+      return [line.waitingRisk.replace("{reason}", reason).replace("{title}", () => before.title)];
+    })
+    .join(", ");
+}
+
+/** A frase da tarefa, com quem faz, e a marca de risco: a mesma no cronograma de uma missão e no de todas (#844). */
+export function MomentLine({ entry, tasks, today, who, children }: Readonly<{ entry: ScheduledTask; tasks: readonly PlannedTask[]; today: string; who: string; children?: React.ReactNode }>) {
+  const moment = momentOf(entry, today);
+  const waiting = waitingText(entry, tasks, today);
+  // Com todas as ameaças já ditas na espera, basta a palavra; senão, a marca traz o motivo.
+  const isRiskSaid = waiting !== "" && entry.threatenedBy.every((id) => entry.waitingOn.includes(id));
+  return (
+    <>
+      <p className="text-base break-words">
+        <span className={entry.isOverdue ? "font-semibold text-danger" : undefined}>{momentText(moment, waiting)}</span>
+        <span className="text-ink-muted"> · {who}</span>
+        {children}
+      </p>
+      {waiting && moment.kind !== "waiting" && <p className="text-base break-words">{line.waitingOn.replace("{titles}", () => waiting)}</p>}
+      {entry.isAtRisk && isRiskSaid ? (
+        <span className={`${markClass} border-warning bg-warning-soft`} data-testid="at-risk">
+          {text.atRisk}
+        </span>
+      ) : (
+        <RiskMark entry={entry} tasks={tasks} />
+      )}
+    </>
+  );
 }
 
 const dotTone: Record<Moment["kind"], string> = {
@@ -35,7 +72,21 @@ const dotTone: Record<Moment["kind"], string> = {
   ready: "border-field bg-surface",
 };
 
-const rowClass = "relative grid min-w-0 grid-cols-[3rem_1.25rem_minmax(0,1fr)] gap-x-3 py-3";
+/** A data, o ponto e o texto. */
+export const lineGridClass = "grid min-w-0 grid-cols-[3rem_1.25rem_minmax(0,1fr)] gap-x-3";
+const rowClass = `relative ${lineGridClass} py-3`;
+
+/** O ponto da tarefa no fio; a cor só repete a frase. */
+export function MomentDot({ entry, today }: Readonly<{ entry: ScheduledTask; today: string }>) {
+  return <span aria-hidden="true" className={`relative z-10 mt-0.5 block size-5 rounded-full border-[3px] ${dotTone[momentOf(entry, today).kind]}`} data-testid="moment-dot" />;
+}
+export function MissionDueDot() {
+  return <span aria-hidden="true" className="relative z-10 block size-5 rounded-sm border-[3px] border-ink bg-ink" />;
+}
+/** O fio: passa pelo meio dos pontos (1rem da margem + 3rem da data + 0,75rem de vão + metade do ponto). */
+export function LineThread({ className = "" }: Readonly<{ className?: string }>) {
+  return <span aria-hidden="true" className={`absolute top-5 bottom-8 left-[5.375rem] w-0.5 -translate-x-1/2 bg-line ${className}`} />;
+}
 
 export function DueDate({ date }: Readonly<{ date: string }>) {
   return (
@@ -50,27 +101,19 @@ type Shared = Readonly<{ mission: Mission; team: TeamWork; me: string; today: st
 
 function TaskRow({ entry, mission, team, me, today, nameOf }: Shared & Readonly<{ entry: ScheduledTask<TeamTask> }>) {
   const { task } = entry;
-  const moment = momentOf(entry, today);
-  const waiting = titlesOf(entry.waitingOn, mission.tasks);
-  const isLate = moment.kind === "overdueDoing" || moment.kind === "overdueTodo";
   const progress = itemsProgress(task.items);
   const moves = mission.status === "open" ? boardMoves(task, me, team.canRun).filter((move) => move !== "start" || entry.waitingOn.length === 0) : [];
   return (
     <li className={rowClass} data-testid="line-task">
       <DueDate date={task.dueOn} />
-      <span aria-hidden="true" className={`z-10 mt-0.5 size-5 rounded-full border-[3px] ${dotTone[moment.kind]}`} />
+      <MomentDot entry={entry} today={today} />
       <div className="flex min-w-0 flex-col gap-1">
         <h2 className="text-lg leading-snug font-bold break-words">
           <Link href={teamTaskPath(team.id, task.id)} className="underline decoration-line underline-offset-4">
             {task.title}
           </Link>
         </h2>
-        <p className="text-base break-words">
-          <span className={isLate ? "font-semibold text-danger" : undefined}>{momentText(moment, waiting)}</span>
-          <span className="text-ink-muted"> · {nameOf(task.assigneeId)}</span>
-        </p>
-        {waiting && moment.kind !== "waiting" && <p className="text-base break-words">{line.waitingOn.replace("{titles}", () => waiting)}</p>}
-        <RiskMark entry={entry} tasks={mission.tasks} />
+        <MomentLine entry={entry} tasks={mission.tasks} today={today} who={nameOf(task.assigneeId)} />
         {dueAfterMission(task.dueOn, mission.dueOn) && <p className="text-base break-words">{text.lateForMission}</p>}
         {progress && <p className="text-base text-ink-muted">{text.itemsProgress.replace("{done}", String(progress.done)).replace("{total}", String(progress.total))}</p>}
         {moves.length > 0 && (
@@ -94,8 +137,7 @@ export function MissionLine({ entries, ...shared }: Shared & Readonly<{ entries:
     <div className="flex min-w-0 flex-col gap-3 md:hidden" data-testid="schedule-line">
       <p className="text-base text-ink-muted">{line.hint}</p>
       <div className="relative min-w-0 rounded-card border border-line bg-surface px-4 py-2">
-        {/* O fio: passa pelo meio dos pontos (3rem da data + 0,75rem de vão + metade do ponto, mais a margem do cartão). */}
-        <span aria-hidden="true" className="absolute top-5 bottom-8 left-[5.375rem] w-0.5 -translate-x-1/2 bg-line" />
+        <LineThread />
         <ol className="min-w-0">
           {scheduleLine(entries, { today, missionDue: mission.dueOn }).map((row) => {
             if (row.kind === "task") return <TaskRow key={row.entry.task.id} entry={row.entry} {...shared} />;
@@ -123,7 +165,7 @@ export function MissionLine({ entries, ...shared }: Shared & Readonly<{ entries:
             return (
               <li key="missionDue" className={`${rowClass} items-center`} data-testid="line-mission-due">
                 <DueDate date={mission.dueOn} />
-                <span aria-hidden="true" className="z-10 size-5 rounded-sm border-[3px] border-ink bg-ink" />
+                <MissionDueDot />
                 <p className="text-lg font-bold">{text.ganttMissionDue}</p>
               </li>
             );
