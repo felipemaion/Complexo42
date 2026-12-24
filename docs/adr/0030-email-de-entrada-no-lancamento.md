@@ -21,11 +21,11 @@ o Resend, cujo plano grátis dá cerca de 100 e-mails por dia e 3.000 por mês.
 4. **Limites do Auth:** 40 e-mails por hora (um lote em 2 h), 100 conferências de link e 30 pedidos
    de link por IP a cada 5 minutos, um e-mail por endereço a cada 60 s.
 
-Os limites **por IP** só valem para pedido que traz o `CF-Connecting-IP`. O clique no link e a ida ao
-Google passam pela Cloudflare e o trazem; o pedido de link, a senha e a troca do código do Google saem
-do app, que só repassa o cabeçalho com `TRUST_CF_CONNECTING_IP=true` (desligado por padrão). Sem isso,
-o limite de pedidos de link por IP não é aplicado. O de e-mails por hora e o intervalo por endereço
-valem sempre.
+Os limites **por IP** só valem para pedido que traz o `CF-Connecting-IP`. A ida ao Google passa pela
+Cloudflare e o traz; o pedido de link, a conferência do link, a senha e a troca do código do Google
+saem do app, que só repassa o cabeçalho com `TRUST_CF_CONNECTING_IP=true` (desligado por padrão). Sem
+isso, os limites de pedidos e de conferências por IP não são aplicados. O de e-mails por hora e o
+intervalo por endereço valem sempre.
 
 ## Quantos entram
 
