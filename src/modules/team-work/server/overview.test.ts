@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { HouseClient } from "@/modules/houses";
 
 vi.mock("server-only", () => ({}));
-const { readOpenWork } = await import("./overview");
+const { readMissionTasks, readOpenWork } = await import("./overview");
 
 type Result = { data: unknown; error: unknown };
 function fake(tables: Record<string, Result>) {
@@ -65,5 +65,25 @@ describe("readOpenWork", () => {
   it("falha de leitura ou formato inesperado: nulo", async () => {
     expect(await readOpenWork(fake({ team_missions: { data: null, error: {} }, team_tasks: ok([]) }).client, ["a"])).toBeNull();
     expect(await readOpenWork(fake({ team_missions: ok([]), team_tasks: ok([{ unit_id: 1 }]) }).client, ["a"])).toBeNull();
+  });
+});
+
+describe("readMissionTasks", () => {
+  it("lê a situação das tarefas só das missões pedidas, em lotes e por páginas", async () => {
+    const rows = Array.from({ length: 1500 }, () => ({ mission_id: "m1", status: "approved", due_on: "2027-01-10" }));
+    const { client, filters } = fake({ team_tasks: ok(rows) });
+    const read = await readMissionTasks(client, ["m1", "m1"]);
+    expect(read).toHaveLength(1500);
+    expect(read?.[0]).toEqual({ missionId: "m1", status: "approved", dueOn: "2027-01-10" });
+    // A proposta (#704) não tem prazo nem conta: se viesse, a leitura inteira seria recusada.
+    expect(filters.slice(0, 2)).toEqual([["team_tasks", "mission_id", ["m1"]], ["team_tasks", "status", ["todo", "doing", "delivered", "approved"]]]);
+  });
+
+  it("sem missão, não consulta; falha ou formato inesperado: nulo", async () => {
+    const { client, filters } = fake({ team_tasks: ok([]) });
+    expect(await readMissionTasks(client, [])).toEqual([]);
+    expect(filters).toEqual([]);
+    expect(await readMissionTasks(fake({ team_tasks: { data: null, error: {} } }).client, ["m1"])).toBeNull();
+    expect(await readMissionTasks(fake({ team_tasks: ok([{ mission_id: 1 }]) }).client, ["m1"])).toBeNull();
   });
 });

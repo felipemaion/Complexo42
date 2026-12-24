@@ -183,9 +183,16 @@ export function AgendaCard({ entry, tasks, nameOf }: Readonly<{ entry: Entry; ta
   );
 }
 
-/** "N de M aprovadas" com a barra de progresso (decorativa: o número está no texto) e as contagens que pedem atenção. */
+/** "N de M tarefas aprovadas" com a barra de progresso (decorativa: o número está no texto) e as contagens que pedem atenção. */
 export function MissionSummaryLine({ summary }: Readonly<{ summary: MissionSummary }>) {
-  const percent = summary.total === 0 ? 0 : Math.round((summary.approved / summary.total) * 100);
+  if (summary.total === 0) {
+    return (
+      <p className="text-base text-ink-muted" data-testid="mission-summary">
+        {text.summaryEmpty}
+      </p>
+    );
+  }
+  const percent = Math.round((summary.approved / summary.total) * 100);
   const alerts = [
     summary.overdue > 0 && text.summaryOverdue.replace("{count}", String(summary.overdue)),
     summary.waiting > 0 && text.summaryWaiting.replace("{count}", String(summary.waiting)),
@@ -194,7 +201,7 @@ export function MissionSummaryLine({ summary }: Readonly<{ summary: MissionSumma
   return (
     <div className="flex min-w-0 flex-col gap-2" data-testid="mission-summary">
       <p className="text-base font-semibold">
-        {text.summaryApproved.replace("{approved}", String(summary.approved)).replace("{total}", String(summary.total))}
+        {(summary.total === 1 ? text.summaryApprovedOne : text.summaryApproved).replace("{approved}", String(summary.approved)).replace("{total}", String(summary.total))}
       </p>
       <div aria-hidden="true" className="h-2 w-full max-w-md overflow-hidden rounded-control bg-soft">
         <div className="h-full bg-success" style={{ width: `${percent}%` }} />

@@ -75,6 +75,14 @@ function threatensStart(before: PlannedTask, after: PlannedTask, start: string, 
   return isOpen(after.status) && !isFinished(before) && (before.dueOn < today || before.dueOn >= start);
 }
 
+export type RiskCause = "approval" | "late" | "ends";
+
+/** Por que uma anterior de `threatenedBy` ameaça a seguinte: entregue à espera de aprovação, atrasada, ou com prazo que só acaba no início da seguinte ou depois. */
+export function riskCause(before: PlannedTask, today: string): RiskCause {
+  if (before.status === "delivered") return "approval";
+  return before.dueOn < today ? "late" : "ends";
+}
+
 const byStartThenDue = (a: ScheduledTask, b: ScheduledTask): number =>
   a.start.localeCompare(b.start) || a.task.dueOn.localeCompare(b.task.dueOn) || a.task.title.localeCompare(b.task.title, "pt-BR") || a.task.id.localeCompare(b.task.id);
 
