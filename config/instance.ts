@@ -80,7 +80,7 @@ export const instance = parseInstanceConfig({
     // Abas do cabeçalho e trilha da página (#540): a trilha substitui o "Voltar" do #205.
     navLabel: "Áreas",
     navTabs: { home: "Início", tasks: "Tarefas", messages: "Mensagens", house: "Minha casa", coordination: "Coordenação", account: "Conta" },
-    navTabsShort: { house: "Casa" },
+    navTabsShort: { house: "Casa", coordination: "Coord" },
     navTrail: "Você está em",
     confirmTitle: "Entrar",
     confirmMessage: "Toque no botão abaixo para concluir a entrada.",
