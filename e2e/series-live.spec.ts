@@ -327,7 +327,8 @@ test("a Nacional muda a série e confere a trilha de um líder sem líder acima 
   const page = await newPage(browser, national.email);
   await page.goto("/coordenacao/nacional");
   await shot(page, "20-nacional-menu");
-  await page.getByRole("link", { name: "Séries dos líderes de casa" }).click();
+  await expect(page.getByRole("link", { name: "Séries dos líderes de casa" })).toBeVisible();
+  await page.getByTestId("pending").getByRole("link", { name: /para conferir$/ }).click();
   await expect(page).toHaveURL(/\/coordenacao\/series$/);
   const row = page.getByTestId("series-leader").filter({ hasText: `Líder Topo ${stamp}` });
   await expect(row).toContainText("Falta informar o vídeo da análise.");

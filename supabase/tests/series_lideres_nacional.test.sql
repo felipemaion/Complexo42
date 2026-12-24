@@ -3,7 +3,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(28);
+select plan(32);
 
 truncate public.badge_images, public.profile_badges, public.badges, public.questionnaire_data_grants, public.role_assignments, public.unit_members, public.series_trail_items, public.series_trail_links, public.series_trail_videos, public.series_events, public.house_members, public.news_reads, public.news,
   public.mission_template_items, public.mission_template_dependencies, public.mission_template_tasks, public.mission_template_spheres, public.mission_templates, public.team_task_items, public.team_task_dependencies, public.team_tasks, public.team_missions, public.unit_coverage, public.contact_requests, public.team_swap_requests, public.profile_region_overrides, public.relocation_requests, public.activity_link_checks, public.activity_response_links, public.activity_courses, public.activity_responses, public.activities, public.units;
@@ -78,6 +78,10 @@ create function pg_temp.listed() returns text language sql as $$
   from public.series_leaders_without_above() as l join people as p on p.id = l.profile_id
 $$;
 grant execute on function pg_temp.listed() to authenticated;
+create function pg_temp.waiting() returns integer language sql as $$
+  select coalesce((select total from public.coordination_pending() where queue = 'series'), 0)
+$$;
+grant execute on function pg_temp.waiting() to authenticated;
 
 select ok(not has_function_privilege('anon', 'public.series_leaders_without_above()', 'execute'), 'anônimo não executa');
 select ok(not has_function_privilege('authenticated', 'app.has_series_reviewer(uuid)', 'execute'), 'a regra interna não se chama pela API');
@@ -88,6 +92,7 @@ select is(pg_temp.listed(), 'lsp,lsp2', 'a Nacional vê os líderes sem líder d
 select is((select level from public.series_leaders_without_above() where profile_id = pg_temp.person('lsp')), 'd', 'com a série');
 select is((select house_key || ':' || unit_name from public.series_leaders_without_above() where profile_id = pg_temp.person('lsp')), 'atenas:sp', 'a casa e a unidade que lidera');
 select ok((select in_trail and not has_video and delivered = 0 and erase_at is null from public.series_leaders_without_above() where profile_id = pg_temp.person('lsp')), 'na trilha, sem vídeo e sem nada a conferir');
+select is(pg_temp.waiting(), 0, 'sem envio, nada em "Para fazer agora"');
 
 -- Só a Nacional
 select pg_temp.login('spm');
@@ -108,12 +113,17 @@ select pg_temp.login('nat');
 select is((select profile_id from public.series_leaders_without_above() limit 1), pg_temp.person('lsp'), 'quem espera conferência vem primeiro');
 select is((select delivered from public.series_leaders_without_above() where profile_id = pg_temp.person('lsp')), 2, 'com quantas etapas esperam');
 select ok((select erase_at > now() from public.series_leaders_without_above() where profile_id = pg_temp.person('lsp')), 'e até quando conferir');
+select is(pg_temp.waiting(), 1, '"Para fazer agora" conta trilhas, não etapas');
+select pg_temp.login('spm');
+select is(pg_temp.waiting(), 0, 'e só para a Nacional');
+select pg_temp.login('nat');
 
 -- A Nacional faz o que a tela oferece
 select lives_ok(format($$ select public.set_series_video(%L, 'https://youtu.be/a') $$, pg_temp.person('lsp')), 'informa o vídeo');
 select lives_ok(format($$ select public.review_series_item(%L, 'columns', 'incomplete') $$, pg_temp.person('lsp')), 'devolve');
 select lives_ok(format($$ select public.review_series_item(%L, 'analysis', null) $$, pg_temp.person('lsp')), 'confirma');
 select is((select delivered from public.series_leaders_without_above() where profile_id = pg_temp.person('lsp')), 0, 'nada mais espera');
+select is(pg_temp.waiting(), 0, 'nem em "Para fazer agora"');
 select lives_ok(format($$ select public.set_series(%L, 'b', 'direct_entry') $$, pg_temp.person('lsp')), 'muda a série');
 select ok((select level = 'b' and not in_trail and not overdue from public.series_leaders_without_above() where profile_id = pg_temp.person('lsp')), 'fora da primeira série, segue na lista sem trilha');
 
