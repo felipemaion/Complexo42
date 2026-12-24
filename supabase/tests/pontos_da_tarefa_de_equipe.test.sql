@@ -3,7 +3,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(23);
+select plan(27);
 
 truncate public.badge_images, public.profile_badges, public.badges, public.questionnaire_data_grants, public.role_assignments, public.unit_members, public.contact_requests, public.team_swap_requests, public.house_members, public.news_reads, public.news,
   public.mission_template_items, public.mission_template_dependencies, public.mission_template_tasks, public.mission_template_spheres, public.mission_templates, public.team_task_items, public.team_task_dependencies, public.team_tasks, public.team_missions, public.unit_coverage, public.profile_region_overrides, public.relocation_requests, public.activity_link_checks, public.activity_response_links, public.activity_courses, public.activity_responses, public.activities, public.units;
@@ -143,13 +143,22 @@ select is(pg_temp.ledger('m1'), '20:team_task:-', 'tarefa que vale 0 não gera l
 -- 3. O extrato e a correção ------------------------------------------------------------------------------------------
 select pg_temp.login('m1');
 select is((select concat_ws(':', points, reason, title) from public.person_points(pg_temp.person('m1'))), '20:team_task:Tarefa vale', 'o extrato mostra o título da tarefa');
-select is((select string_agg(p->>'reason', ',') from jsonb_array_elements((public.export_own_data())->'points') as p), 'team_task', 'vem em Baixar meus dados');
+select is((select string_agg(concat_ws(':', p->>'points', p->>'reason', p->>'title'), ',') from jsonb_array_elements((public.export_own_data())->'points') as p),
+  '20:team_task:Tarefa vale', 'vem em Baixar meus dados, com o título da tarefa');
+select is((select string_agg(concat_ws(':', k->>'title', k->>'points'), ',' order by k->>'title') from jsonb_array_elements((public.export_own_data())->'team_tasks') as k),
+  'Sem valor:0,Tarefa parasi:0,Tarefa vale:20', 'cada tarefa da pessoa sai com o seu valor, e só as dela');
 select pg_temp.login('m2');
 select is_empty($$ select * from public.person_points(pg_temp.person('m1')) $$, 'colega não vê os pontos do outro');
 select pg_temp.login('nat');
 select lives_ok($$ select public.adjust_points(pg_temp.entry('m1'), 5, 'error') $$, 'a gestão corrige');
 select is((select string_agg(concat_ws(':', points, title), ',' order by id) from public.person_points(pg_temp.person('m1'))),
   '20:Tarefa vale,-5:Tarefa vale', 'a correção aponta para a mesma tarefa');
+select is(jsonb_array_length((public.export_own_data())->'points'), 0, 'quem corrige não leva os pontos da pessoa no próprio arquivo');
+select pg_temp.login('m1');
+select is((select string_agg(concat_ws(':', p->>'points', p->>'title'), ',' order by (p->>'points')::int desc) from jsonb_array_elements((public.export_own_data())->'points') as p),
+  '20:Tarefa vale,-5:Tarefa vale', 'a correção também sai com o título no arquivo');
+select pg_temp.login('m2');
+select is((select string_agg(p->>'title', ',') from jsonb_array_elements((public.export_own_data())->'points') as p), 'Tarefa troca', 'o colega leva só os pontos dele');
 
 -- 4. O livro ------------------------------------------------------------------------------------------------------------
 reset role;
