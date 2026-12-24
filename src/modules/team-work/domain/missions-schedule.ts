@@ -5,15 +5,15 @@ import type { OpenMission } from "./missions-overview";
 import { addDays, daysBetween, mondayOf, scheduleTasks, type PlannedTask, type ScheduledTask } from "./schedule";
 
 export type ScheduleTask = PlannedTask & Readonly<{ missionId: string; assigneeId: string | null }>;
-/** Onde a barra fica no eixo, de 0 a 100. */
-export type Span = Readonly<{ left: number; width: number }>;
+/** Onde a barra fica no eixo, de 0 a 100. `isCutStart` e `isCutEnd`: ela continua além da borda. */
+export type Span = Readonly<{ left: number; width: number; isCutStart: boolean; isCutEnd: boolean }>;
 export type ScheduleAxis = Readonly<{ first: string; last: string; ticks: Readonly<{ date: string; left: number }>[]; today: number }>;
 export type MissionGroup = Readonly<{ mission: OpenMission; summary: MissionSummary; entries: ScheduledTask<ScheduleTask>[]; start: string }>;
 export type MissionsSchedule = Readonly<{ groups: MissionGroup[]; axis: ScheduleAxis }>;
 
-/** O eixo não passa destes limites: uma tarefa esquecida ou uma missão de longo prazo não espreme as outras. */
+/** O eixo não passa destes limites: com uma missão de prazo longe, a tarefa de poucos dias viraria um ponto. */
 const MAX_PAST_DAYS = 28;
-const MAX_FUTURE_DAYS = 182;
+const MAX_FUTURE_DAYS = 84;
 /** Até aqui, uma marca por semana; depois, uma por mês, para as datas não se encostarem. */
 const MAX_WEEKLY_DAYS = 70;
 
@@ -38,7 +38,7 @@ function scheduleAxis(groups: readonly MissionGroup[], today: string): ScheduleA
 export function spanOn(axis: ScheduleAxis, start: string, dueOn: string): Span | null {
   if (dueOn < axis.first || start > axis.last) return null;
   const left = leftOf(axis.first, axis.last, max(start, axis.first));
-  return { left, width: leftOf(axis.first, axis.last, addDays(min(dueOn, axis.last), 1)) - left };
+  return { left, width: leftOf(axis.first, axis.last, addDays(min(dueOn, axis.last), 1)) - left, isCutStart: start < axis.first, isCutEnd: dueOn > axis.last };
 }
 
 /** As missões por prazo, cada uma com as suas tarefas, no mesmo eixo. A missão começa na primeira tarefa; sem tarefa, só o dia do prazo. */

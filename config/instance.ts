@@ -1801,7 +1801,7 @@ export const instance = parseInstanceConfig({
       cut: "Mostrando as {shown} missões de prazo mais próximo, de {total}.",
       open: "Ver só esta missão",
       dueShort: "até {date}",
-      legend: "A barra da missão vai da primeira tarefa ao prazo, e a parte cheia mostra quanto já foi aprovado. A linha vertical é hoje. Barra listrada: tarefa atrasada. Contorno tracejado: espera outra tarefa.",
+      legend: "A barra da missão vai da primeira tarefa ao prazo, e a parte cheia mostra quanto já foi aprovado. A linha vertical é hoje. Barra listrada: tarefa atrasada. Contorno tracejado: espera outra tarefa. Ponta reta: continua além do gráfico.",
     },
     // A agenda de "Que eu coordeno" (#719).
     runAgenda: {

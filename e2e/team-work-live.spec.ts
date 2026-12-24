@@ -852,7 +852,8 @@ test("a aba Tarefas: quem coordena vê \"Que eu coordeno\" sem ser membro; o mem
 
 test("a lista de equipes é compacta e tem busca; na equipe, as missões vêm primeiro (#675)", async ({ browser }) => {
   test.setTimeout(240_000);
-  const stamp = Date.now();
+  // Não é a hora: dois testes em paralelo no mesmo milissegundo achariam as equipes um do outro na busca.
+  const stamp = crypto.randomUUID().slice(0, 8);
   const root = await createPerson("lista.raiz");
   await makeManager(root.id, "br");
   const ana = await createPerson("lista.ana", PARENT_PATH);

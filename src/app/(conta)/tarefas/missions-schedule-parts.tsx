@@ -2,7 +2,7 @@
 // leitor de tela; as barras, decorativas, entram a partir de 768 px. Cabe na largura, sem rolar para o lado, sem JavaScript.
 import Link from "next/link";
 import { instance } from "@config/instance";
-import { momentOf, scheduleLine, spanOn, type MissionGroup, type MissionsSchedule as Schedule, type ScheduleAxis, type ScheduledTask, type ScheduleTask } from "@/modules/team-work";
+import { momentOf, scheduleLine, spanOn, type MissionGroup, type MissionsSchedule as Schedule, type ScheduleAxis, type ScheduledTask, type ScheduleTask, type Span } from "@/modules/team-work";
 import { buttonClass, noticeClass } from "@/modules/ui";
 import { missionSchedulePath, teamTaskPath } from "@/server/auth/routes";
 import { RiskMark } from "./dependency-parts";
@@ -16,6 +16,9 @@ const line = text.line;
 
 /** A coluna dos nomes e a das barras, iguais no cabeçalho, na missão e na tarefa: é o que alinha o eixo. */
 const gridClass = "md:grid md:grid-cols-[22rem_minmax(0,1fr)]";
+
+/** A barra que continua além da borda termina reta e sem contorno daquele lado. */
+const cutClass = ({ isCutStart, isCutEnd }: Span) => `${isCutStart ? "rounded-l-none border-l-0" : ""} ${isCutEnd ? "rounded-r-none border-r-0" : ""}`;
 
 type Shared = Readonly<{ axis: ScheduleAxis; today: string; people: ReadonlyMap<string, string | null> }>;
 
@@ -78,7 +81,7 @@ function TaskRow({ entry, group, axis, today, people }: Shared & Readonly<{ entr
       <Lane axis={axis}>
         {span && (
           <span
-            className={`absolute top-1/2 h-6 min-w-2 -translate-y-1/2 rounded-control ${barTone(task.status, entry.isOverdue, entry.waitingOn.length > 0)}`}
+            className={`absolute top-1/2 h-6 min-w-2 -translate-y-1/2 rounded-control ${barTone(task.status, entry.isOverdue, entry.waitingOn.length > 0)} ${cutClass(span)}`}
             style={{ left: `${span.left}%`, width: `${span.width}%`, backgroundImage: entry.isOverdue ? HATCH : undefined }}
             data-testid="plan-bar"
           />
@@ -135,7 +138,7 @@ function MissionRow({ group, teamName, isOpen, ...shared }: Shared & Readonly<{ 
   return (
     <li className="min-w-0 border-b border-line last:border-b-0" data-testid="plan-mission">
       <details open={isOpen} className="group/missao min-w-0">
-        <summary className={`cursor-pointer list-none hover:bg-soft [&::-webkit-details-marker]:hidden ${gridClass}`}>
+        <summary className={`cursor-pointer list-none hover:bg-soft focus-visible:-outline-offset-4 [&::-webkit-details-marker]:hidden ${gridClass}`}>
           <div className="flex min-w-0 items-start gap-2 px-4 py-3">
             <svg aria-hidden="true" viewBox="0 0 16 16" className="mt-1.5 size-4 shrink-0 group-open/missao:rotate-90">
               <path d="M5 2l6 6-6 6" fill="none" stroke="currentColor" strokeWidth="2.5" />
@@ -153,7 +156,7 @@ function MissionRow({ group, teamName, isOpen, ...shared }: Shared & Readonly<{ 
           </div>
           <Lane axis={shared.axis}>
             {span && (
-              <span className="absolute top-1/2 h-4 min-w-2 -translate-y-1/2 overflow-hidden rounded-control border-2 border-ink bg-surface" style={{ left: `${span.left}%`, width: `${span.width}%` }} data-testid="plan-mission-bar">
+              <span className={`absolute top-1/2 h-4 min-w-2 -translate-y-1/2 overflow-hidden rounded-control border-2 border-ink bg-surface ${cutClass(span)}`} style={{ left: `${span.left}%`, width: `${span.width}%` }} data-testid="plan-mission-bar">
                 <span className="block h-full bg-success" style={{ width: `${percent}%` }} />
               </span>
             )}

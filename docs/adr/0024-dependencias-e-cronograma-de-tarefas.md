@@ -114,7 +114,8 @@ team_task_events + related_task_id uuid null; eventos task_dependency_added, tas
   cada faixa é a inteira. Até 10 equipes ficam ao lado (embaixo, no celular), com o caminho para a lista inteira.
 - **"Cronograma" na aba Tarefas:** todas as missões abertas da pessoa (das equipes dela e das que coordena) no mesmo eixo,
   por prazo. A primeira vem aberta; as outras abrem com um toque.
-  - No computador, as barras cabem na largura, sem rolar para o lado: o eixo vai de 4 semanas atrás a 26 semanas à frente.
+  - No computador, as barras cabem na largura, sem rolar para o lado: o eixo vai de 4 semanas atrás a 12 semanas à
+    frente, e a barra que passa disso termina reta. A data está sempre no texto.
   - No celular, cada missão abre a sua linha do tempo, sem barras. O texto é o mesmo nos dois e serve ao leitor de tela.
   - As setas ficam só no cronograma da missão; aqui, "Só começa depois de: …" diz a espera. A tela mostra 20 missões e
     diz quantas são.
