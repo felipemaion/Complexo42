@@ -102,10 +102,18 @@ describe("revokeRoleAction", () => {
 
 describe("grantHouseLeaderAction (#526)", () => {
   const HOUSE = instance.houses[0]!.id;
-  it("pedido válido: chama o banco e responde de forma neutra", async () => {
+  it("pedido válido: chama o banco e diz que nomeou, ou que já era", async () => {
+    rpcAnswer = { data: "named", error: null };
     const state = await grantHouseLeaderAction({ status: "idle" }, form({ email: "Pessoa@Exemplo.org", regiao: UNIT, casa: HOUSE }));
-    expect(state).toEqual({ status: "done" });
+    expect(state).toEqual({ status: "done", outcome: "named" });
     expect(calls).toEqual([{ fn: "grant_house_leader_by_email", args: { p_email: "pessoa@exemplo.org", p_unit: UNIT, p_house: HOUSE } }]);
+    rpcAnswer = { data: "already", error: null };
+    expect(await grantHouseLeaderAction({ status: "idle" }, form({ email: "a@exemplo.org", regiao: UNIT, casa: HOUSE }))).toEqual({ status: "done", outcome: "already" });
+  });
+
+  it.each(["outside_territory", "other_house", "not_confirmed"] as const)("não nomeou (%s): erro com o motivo, nunca sucesso", async (error) => {
+    rpcAnswer = { data: error, error: null };
+    expect(await grantHouseLeaderAction({ status: "idle" }, form({ email: "a@exemplo.org", regiao: UNIT, casa: HOUSE }))).toEqual({ status: "error", error });
   });
 
   it("casa que não existe: invalid, sem chamar o banco", async () => {

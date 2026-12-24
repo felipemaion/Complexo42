@@ -947,6 +947,8 @@ const valid = {
         chooseHouse: "t",
         button: "t",
         done: "t",
+        already: "t",
+        refused: { outside_territory: "t", other_house: "t", not_confirmed: "t" },
         activeTitle: "t",
         empty: "t",
         columnHouse: "t",

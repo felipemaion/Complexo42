@@ -2492,13 +2492,19 @@ export const instance = parseInstanceConfig({
       houseLeaders: {
         title: "Líderes de casa da incubadora",
         intro:
-          "Escolha quem lidera cada casa na sua incubadora. Só pode ser quem já é da casa e está na incubadora. A resposta é a mesma em qualquer caso.",
+          "Escolha quem lidera cada casa na sua incubadora. Só pode ser quem já é da casa e está na incubadora.",
         regionLabel: "Incubadora",
         chooseRegion: "Escolha a incubadora",
         houseLabel: "Casa",
         chooseHouse: "Escolha a casa",
         button: "Nomear líder de casa",
-        done: "Pedido concluído. Se o e-mail é de alguém ativo dessa casa na incubadora, a pessoa já é líder dela.",
+        done: "Pronto! A pessoa agora é líder da casa na incubadora.",
+        already: "Essa pessoa já era líder dessa casa ali. Nada mudou.",
+        refused: {
+          outside_territory: "Ninguém foi nomeado: essa pessoa não está no território escolhido. Veja em qual região ela está e escolha essa região, ou remaneje a pessoa antes.",
+          other_house: "Ninguém foi nomeado: essa pessoa não é da casa escolhida.",
+          not_confirmed: "Ninguém foi nomeado. Confira se o e-mail é o de login, se a pessoa já aceitou essa casa e se ela está no território escolhido.",
+        },
         activeTitle: "Líderes de casa nomeados",
         empty: "Nenhum líder de casa nomeado.",
         columnHouse: "Casa",
@@ -2506,11 +2512,11 @@ export const instance = parseInstanceConfig({
         territory: {
           title: "Líderes de casa",
           intro:
-            "Escolha quem lidera cada casa num dos territórios da lista. Só pode ser quem já é da casa e está nesse território. A resposta é a mesma em qualquer caso.",
+            "Escolha quem lidera cada casa num dos territórios da lista. Só pode ser quem já é da casa e está nesse território.",
           unitLabel: "Território",
           chooseRegion: "Escolha o território",
           wholeState: "Todo o estado",
-          done: "Pedido concluído. Se o e-mail é de alguém ativo dessa casa no território, a pessoa já é líder dela.",
+          done: "Pronto! A pessoa agora é líder da casa nesse território.",
           invalid: "Confira o e-mail, o território e a casa.",
         },
       },

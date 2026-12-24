@@ -894,6 +894,9 @@ vale na unidade **e em todas abaixo dela**. Um papel ativo por pessoa, papel, un
   Busca a conta em `auth.users` (como o bloqueio); resposta neutra (e-mail sem conta, fora do escopo ou papel não permitido
   dão o mesmo resultado); no máximo 30 tentativas por hora por quem chama, contadas em `app.role_grant_attempts` (só
   `actor_id` e `attempted_at`, apagadas depois de uma hora).
+- **Líder de casa por e-mail (`public.grant_house_leader_by_email`, #526, #540):** mesmas regras e o mesmo limite, e devolve
+  se nomeou (`named`, `already`) ou não. O motivo (`outside_territory`, `other_house`) só sai para quem já gere a pessoa
+  (`app.manages_member`); e-mail sem conta, conta inativa e pessoa fora do alcance dão todos `not_confirmed`.
 - **Tela `/coordenacao/papeis` (#22):** o gestor dá o papel por essa função, vê os papéis de território que pode revogar
   (abaixo da sua unidade ou concedidos por ele, lidos pela RLS) e revoga pelo `UPDATE` de `revoked_at`, que a política
   `role_assignments_revoke` (`app.can_revoke_role`) filtra.

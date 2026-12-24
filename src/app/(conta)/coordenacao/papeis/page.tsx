@@ -152,8 +152,8 @@ export default async function RoleGrantsPage({ searchParams }: Readonly<{ search
                 houseLabel: text.houseLeaders.houseLabel,
                 chooseHouse: text.houseLeaders.chooseHouse,
                 button: text.houseLeaders.button,
-                done: leaderText.done,
-                errors: { invalid: leaderText.invalid, forbidden: text.errors.forbidden, rate_limited: text.errors.rate_limited, failed: text.errors.failed },
+                done: { named: leaderText.done, already: text.houseLeaders.already },
+                errors: { ...text.houseLeaders.refused, invalid: leaderText.invalid, forbidden: text.errors.forbidden, rate_limited: text.errors.rate_limited, failed: text.errors.failed },
               }}
               units={houseLeaders.units}
               houses={instance.houses.map(({ id, name }) => ({ id, name }))}
