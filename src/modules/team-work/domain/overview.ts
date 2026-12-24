@@ -1,4 +1,4 @@
-// "Que eu coordeno" (#673): o resumo de cada equipe a partir do que a RLS já entregou à pessoa.
+// "Coordeno" (#673): o resumo de cada equipe a partir do que a RLS já entregou à pessoa.
 import type { TaskStatus } from "./my-tasks";
 
 export type CoordinatedTeam = { id: string; name: string; parentName: string | null };

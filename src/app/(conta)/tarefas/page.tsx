@@ -29,7 +29,7 @@ export const metadata: Metadata = { title: instance.teamWork.title };
 
 // "Minhas tarefas" (#431, ADR 0019; #527, ADR 0021): uma lista só com as tarefas de equipe e as atividades da Nacional,
 // do estado e da casa, em faixas de prazo, e o caminho para as equipes.
-// Quem coordena equipes (líder, monitor ou coordenação da árvore) ganha a aba "Que eu coordeno" (#673).
+// Quem coordena equipes (líder, monitor ou coordenação da árvore) ganha a aba "Coordeno" (#673).
 export default async function MyTasksPage({ searchParams }: Readonly<{ searchParams: Promise<{ erro?: string; ok?: string; de?: string; aba?: string; missao?: string; abrir?: string }> }>) {
   const { user, client: profileClient } = await requireUserClient();
   const client = await sessionHouseClient();

@@ -1,4 +1,4 @@
-// "Que eu coordeno" em agenda (#719): o que espera a pessoa primeiro, depois por prazo, em todas as equipes. Regra pura de tela (R15).
+// "Coordeno" em agenda (#719): o que espera a pessoa primeiro, depois por prazo, em todas as equipes. Regra pura de tela (R15).
 import { dueBands, type DueBandKey } from "./due-bands";
 import type { TaskStatus } from "./my-tasks";
 

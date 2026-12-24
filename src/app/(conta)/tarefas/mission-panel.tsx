@@ -39,8 +39,8 @@ export function MissionPanel({ missions, selected }: Readonly<{ missions: readon
                 <span className="whitespace-nowrap">{text.dueOn.replace("{date}", dateBr(mission.dueOn))}</span>
               </p>
               {mission.summary ? <MissionSummaryLine summary={mission.summary} /> : <p className="text-base text-ink-muted">{panel.noProgress}</p>}
-              <Link href={missionSchedulePath(mission.teamId, mission.id)} aria-label={`${text.viewSchedule}: ${mission.title}`} className={`${buttonClass("secondary", "md")} mt-auto w-fit`}>
-                {text.viewSchedule}
+              <Link href={missionSchedulePath(mission.teamId, mission.id)} aria-label={`${panel.schedule}: ${mission.title}`} className={`${buttonClass("secondary", "md")} mt-auto w-fit`}>
+                {panel.schedule}
               </Link>
             </li>
           );

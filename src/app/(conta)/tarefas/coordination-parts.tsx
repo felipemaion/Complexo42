@@ -8,11 +8,12 @@ import { Field, Hidden } from "./forms";
 import { KeptForm, KeptSubmit } from "./kept-form";
 
 const text = instance.teamWork;
-const tabClass = "flex min-h-11 items-center border-b-2 px-3 font-semibold no-underline";
+/** No celular, as três abas cabem em uma linha: sem vão entre elas, com menos margem e sem quebrar o nome. */
+const tabClass = "flex min-h-11 items-center border-b-2 px-1.5 font-semibold whitespace-nowrap no-underline sm:px-3";
 
 export type TaskTab = "mine" | "run" | "schedule";
 
-/** "Que eu coordeno" só para quem coordena; "Cronograma" só com missão aberta para mostrar. */
+/** "Coordeno" só para quem coordena; "Cronograma" só com missão aberta para mostrar. */
 export function TaskTabs({ current, mine, coordinated, hasMissions }: Readonly<{ current: TaskTab; mine: number; coordinated: number; hasMissions: boolean }>) {
   const tabs = [
     { key: "mine", href: TASKS_PATH, label: text.tabMine.replace("{count}", String(mine)), isShown: true },
@@ -21,7 +22,7 @@ export function TaskTabs({ current, mine, coordinated, hasMissions }: Readonly<{
   ].filter((tab) => tab.isShown);
   return (
     <nav aria-label={text.tabsLabel}>
-      <ul className="flex flex-wrap gap-2 border-b border-line">
+      <ul className="flex flex-wrap border-b border-line sm:gap-2">
         {tabs.map((tab) => (
           <li key={tab.href}>
             <Link href={tab.href} aria-current={tab.key === current ? "page" : undefined} className={`${tabClass} ${tab.key === current ? "border-primary text-primary-ink" : "border-transparent text-ink-muted hover:text-ink"}`}>

@@ -1788,11 +1788,12 @@ export const instance = parseInstanceConfig({
       all: "Ver todas",
       empty: "Você não tem tarefas agora nesta missão.",
       noProgress: "Não foi possível carregar o andamento.",
+      schedule: "Ver no cronograma",
     },
-    // Aba Tarefas (#673): "Minhas" e, para quem coordena equipes, "Que eu coordeno".
+    // Aba Tarefas (#673): "Minhas" e, para quem coordena equipes, "Coordeno".
     tabsLabel: "Suas tarefas",
     tabMine: "Minhas ({count})",
-    tabRun: "Que eu coordeno ({count})",
+    tabRun: "Coordeno ({count})",
     tabSchedule: "Cronograma",
     // Todas as missões juntas, no mesmo eixo (#719). Toque na missão para ver as tarefas.
     missionsSchedule: {
@@ -1803,7 +1804,7 @@ export const instance = parseInstanceConfig({
       dueShort: "até {date}",
       legend: "A barra da missão vai da primeira tarefa ao prazo, e a parte cheia mostra quanto já foi aprovado. A linha vertical é hoje. Barra listrada: tarefa atrasada. Contorno tracejado: espera outra tarefa. Ponta reta: continua além do gráfico.",
     },
-    // A agenda de "Que eu coordeno" (#719).
+    // A agenda de "Coordeno" (#719).
     runAgenda: {
       toApprove: "Para aprovar ({count})",
       empty: "Nenhuma tarefa em aberto nas equipes que você coordena.",

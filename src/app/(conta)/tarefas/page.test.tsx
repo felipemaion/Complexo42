@@ -151,7 +151,7 @@ describe("aba Tarefas (#673)", () => {
     });
   });
 
-  describe("Que eu coordeno em agenda (#719)", () => {
+  describe("Coordeno em agenda (#719)", () => {
     const task = (id: string, over: object = {}) => ({ id, title: `Tarefa ${id}`, teamId: "coordenada", missionId: FEIRA, status: "todo", assigneeId: "beto", dueOn: "2027-01-10", ...over });
     beforeEach(() => readOpenWork.mockResolvedValue({ missions: [{ id: FEIRA, title: "Feira", teamId: "coordenada", dueOn: "2027-01-10" }], tasks: [] }));
 
