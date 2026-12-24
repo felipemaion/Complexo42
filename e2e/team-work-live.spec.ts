@@ -1846,3 +1846,45 @@ test("modelos de missão (fatia 12): a líder usa o modelo; o dia +N vira data e
   await expect(templateTask(lead, "Divulgar nas redes")).toContainText("Cartaz");
   await expect(templateTask(lead, "Escolher o local")).not.toContainText("Bia Exemplo");
 });
+
+test("o cronograma de todas as missões começa nesta semana e traz mais com um toque (#836)", async ({ browser }) => {
+  test.setTimeout(240_000);
+  const root = await createPerson("corte.raiz");
+  await makeManager(root.id, "br");
+  const ana = await createPerson("corte.ana", PARENT_PATH);
+  const teamId = (await (await rpcAs(root, "create_team", { p_parent: await unitId(PARENT_PATH), p_name: `Equipe do corte ${Date.now()}` })).json()) as string;
+  expect((await rpcAs(root, "add_team_members", { p_team: teamId, p_profiles: [ana.id] })).ok).toBe(true);
+  expect((await rpcAs(root, "set_team_lead", { p_team: teamId, p_profile: ana.id })).ok).toBe(true);
+  const mission = async (title: string, due: number) => expect((await rpcAs(ana, "create_team_mission", { p_team: teamId, p_title: title, p_description: null, p_owner: ana.id, p_due: day(due) })).ok).toBe(true);
+  for (let i = 1; i <= 22; i += 1) await mission(`Missão ${String(i).padStart(2, "0")}`, 6 + i);
+  await mission("Antiga primeira", -30);
+  await mission("Antiga segunda", -20);
+
+  const page = await session(browser, ana);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/tarefas?aba=cronograma");
+  const plan = page.getByTestId("plan-mission");
+  const row = (title: string) => plan.filter({ has: page.getByRole("heading", { name: title }) });
+  await expect(plan).toHaveCount(20);
+  await expect(plan.first()).toContainText("Missão 01");
+  await expect(page.getByText("2 missões com prazo antes desta semana ainda estão abertas.")).toBeVisible();
+  await expectAccessible(page, "cronograma cortado");
+
+  // As próximas entram embaixo, e o foco vai para a primeira delas.
+  await page.getByRole("link", { name: "Ver mais missões" }).click();
+  await expect(plan).toHaveCount(22);
+  await expect(plan.first()).toContainText("Missão 01");
+  await expect(row("Missão 21").locator("summary")).toBeFocused();
+  await expect(page.getByTestId("more-missions")).toHaveCount(0);
+
+  // As de antes entram em cima; o que a pessoa já via continua, com a mesma missão aberta.
+  await page.getByRole("link", { name: "Mostrar as de antes" }).click();
+  await expect(plan).toHaveCount(24);
+  await expect(plan.first()).toContainText("Antiga primeira");
+  await expect(row("Antiga primeira").locator("summary")).toBeFocused();
+  await expect(row("Missão 01").locator("details")).toHaveAttribute("open", "");
+  await expectAccessible(page, "cronograma com as de antes");
+  await page.getByRole("link", { name: "Esconder as de antes" }).click();
+  await expect(plan).toHaveCount(22);
+  await expect(page.getByRole("link", { name: "Mostrar as de antes" })).toBeFocused();
+});

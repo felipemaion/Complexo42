@@ -10,6 +10,7 @@ export { formToReopen, parseWorkForm, type WorkAction, type WorkCall } from "./d
 export { coordinationOverview, type CoordinatedTeam, type TeamOverview } from "./domain/overview";
 export { readDeliveredTasks, readMissionTasks, readRunTasks, readScheduleTasks, readOpenWork } from "./server/overview";
 export { missionCards, type MissionCard, type MissionTask } from "./domain/mission-cards";
+export { MISSIONS_PAGE, missionsWindow, parseShown, type MissionsWindow } from "./domain/missions-window";
 export { missionsSchedule, spanOn, type MissionGroup, type MissionsSchedule, type ScheduleAxis, type ScheduleTask, type Span } from "./domain/missions-schedule";
 export { countTasks, counterValue, matchesCounter, mineCounters, parseCounter, runCounters, type Countable, type CounterCounts, type TaskCounter } from "./domain/task-counters";
 export { canDecide, runAgenda, type RunAgenda, type RunTask } from "./domain/run-agenda";

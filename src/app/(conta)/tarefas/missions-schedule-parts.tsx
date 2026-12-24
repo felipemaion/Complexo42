@@ -2,10 +2,11 @@
 // leitor de tela; as barras, decorativas, entram a partir de 768 px. Cabe na largura, sem rolar para o lado, sem JavaScript.
 import Link from "next/link";
 import { instance } from "@config/instance";
-import { momentOf, scheduleLine, spanOn, type MissionGroup, type MissionsSchedule as Schedule, type ScheduleAxis, type ScheduledTask, type ScheduleTask, type Span } from "@/modules/team-work";
-import { buttonClass, noticeClass } from "@/modules/ui";
-import { missionSchedulePath, teamTaskPath } from "@/server/auth/routes";
+import { MISSIONS_PAGE, momentOf, scheduleLine, spanOn, type MissionGroup, type MissionsSchedule as Schedule, type MissionsWindow, type ScheduleAxis, type ScheduledTask, type ScheduleTask, type Span } from "@/modules/team-work";
+import { buttonClass, textLinkClass } from "@/modules/ui";
+import { missionSchedulePath, tasksSchedulePath, teamTaskPath } from "@/server/auth/routes";
 import { RiskMark } from "./dependency-parts";
+import { FocusNew } from "./focus-new";
 import { dateBr } from "./forms";
 import { DueDate, momentText, shortDate, weekday } from "./schedule-line-parts";
 import { barTone, HATCH, titlesOf } from "./schedule-parts";
@@ -19,6 +20,8 @@ const gridClass = "md:grid md:grid-cols-[22rem_minmax(0,1fr)]";
 
 /** A barra que continua além da borda termina reta e sem contorno daquele lado. */
 const cutClass = ({ isCutStart, isCutEnd }: Span) => `${isCutStart ? "rounded-l-none border-l-0" : ""} ${isCutEnd ? "rounded-r-none border-r-0" : ""}`;
+
+const missionAnchor = (missionId: string) => `missao-${missionId}`;
 
 type Shared = Readonly<{ axis: ScheduleAxis; today: string; people: ReadonlyMap<string, string | null> }>;
 
@@ -136,7 +139,7 @@ function MissionRow({ group, teamName, isOpen, ...shared }: Shared & Readonly<{ 
   const percent = summary.total === 0 ? 0 : Math.round((summary.approved / summary.total) * 100);
   const progress = summary.total === 0 ? text.summaryEmpty : (summary.total === 1 ? text.summaryApprovedOne : text.summaryApproved).replace("{approved}", String(summary.approved)).replace("{total}", String(summary.total));
   return (
-    <li className="min-w-0 border-b border-line last:border-b-0" data-testid="plan-mission">
+    <li id={missionAnchor(mission.id)} className="min-w-0 border-b border-line last:border-b-0" data-testid="plan-mission">
       <details open={isOpen} className="group/missao min-w-0">
         <summary className={`cursor-pointer list-none hover:bg-soft focus-visible:-outline-offset-4 [&::-webkit-details-marker]:hidden ${gridClass}`}>
           <div className="flex min-w-0 items-start gap-2 px-4 py-3">
@@ -173,21 +176,57 @@ function MissionRow({ group, teamName, isOpen, ...shared }: Shared & Readonly<{ 
   );
 }
 
-/** `total`: quantas missões abertas a pessoa tem; a tela diz quando não mostra todas. A primeira já vem aberta. */
-export function MissionsSchedule({ schedule, total, teamNames, people, today }: Readonly<{ schedule: Schedule; total: number; teamNames: ReadonlyMap<string, string>; people: ReadonlyMap<string, string | null>; today: string }>) {
+const SHOW_LATE_ID = "mostrar-de-antes";
+const fill = (template: string, part: MissionsWindow["late"]) => template.replace("{shown}", String(part.shown)).replace("{total}", String(part.total));
+
+/** As de prazo antes desta semana que seguem abertas (#836): quantas são e o toque que as mostra. Nada quando cabe tudo. */
+function LateMissions({ late, upcoming }: Pick<MissionsWindow, "late" | "upcoming">) {
+  // Sem nenhuma desta semana em diante, as de antes são a própria lista: não há o que esconder.
+  const canHide = late.shown > 0 && upcoming.total > 0 && late.total + upcoming.total > MISSIONS_PAGE;
+  if (late.nextId === null && !canHide) return null;
+  const hidden = late.total === 1 ? words.lateHiddenOne : words.lateHidden;
+  return (
+    <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2" data-testid="late-missions">
+      <p className="text-base">{fill(late.shown === 0 ? hidden : words.lateShown, late)}</p>
+      {late.nextId && (
+        <Link href={`${tasksSchedulePath({ upcoming: upcoming.shown, late: late.shown + MISSIONS_PAGE })}#${missionAnchor(late.nextId)}`} id={SHOW_LATE_ID} scroll={false} className={buttonClass("secondary", "md")}>
+          {late.shown === 0 ? words.showLate : words.moreLate}
+        </Link>
+      )}
+      {canHide && (
+        <Link href={tasksSchedulePath({ upcoming: upcoming.shown })} scroll={false} className={textLinkClass()}>
+          {words.hideLate}
+        </Link>
+      )}
+    </div>
+  );
+}
+
+/** `view`: o que o corte mostra e o que falta. A missão `openId` já vem aberta. */
+export function MissionsSchedule({ schedule, view, teamNames, people, today }: Readonly<{ schedule: Schedule; view: MissionsWindow; teamNames: ReadonlyMap<string, string>; people: ReadonlyMap<string, string | null>; today: string }>) {
   const { groups, axis } = schedule;
+  const { upcoming, late } = view;
   return (
     <div className="flex min-w-0 flex-col gap-3" data-testid="missions-schedule">
-      {groups.length < total && <p className={noticeClass("info")}>{words.cut.replace("{shown}", String(groups.length)).replace("{total}", String(total))}</p>}
+      <FocusNew ids={groups.map((group) => missionAnchor(group.mission.id))} fallbackId={SHOW_LATE_ID} />
       <p className="text-base text-ink-muted">{words.hint}</p>
+      <LateMissions late={late} upcoming={upcoming} />
       <div className="min-w-0 overflow-hidden rounded-card border border-line bg-surface">
         <AxisHeader axis={axis} today={today} />
         <ol className="min-w-0">
-          {groups.map((group, index) => (
-            <MissionRow key={group.mission.id} group={group} teamName={teamNames.get(group.mission.teamId)} isOpen={index === 0} axis={axis} today={today} people={people} />
+          {groups.map((group) => (
+            <MissionRow key={group.mission.id} group={group} teamName={teamNames.get(group.mission.teamId)} isOpen={group.mission.id === view.openId} axis={axis} today={today} people={people} />
           ))}
         </ol>
       </div>
+      {upcoming.nextId && (
+        <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2" data-testid="more-missions">
+          <p className="text-base">{fill(words.upcoming, upcoming)}</p>
+          <Link href={`${tasksSchedulePath({ upcoming: upcoming.shown + MISSIONS_PAGE, late: late.shown })}#${missionAnchor(upcoming.nextId)}`} scroll={false} className={buttonClass("secondary", "md")}>
+            {words.more}
+          </Link>
+        </div>
+      )}
       <p className="hidden text-base text-ink-muted md:block">{words.legend}</p>
     </div>
   );

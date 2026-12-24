@@ -15,6 +15,8 @@ export function tasksPath(query: Readonly<{ aba?: string; missao?: string; so?: 
 }
 /** O cronograma de todas as missões juntas (#719). */
 export const TASKS_SCHEDULE_PATH = `${TASKS_PATH}?aba=cronograma`;
+/** O mesmo, com quantas missões a pessoa já pediu (#836): as desta semana em diante e as de antes. */
+export const tasksSchedulePath = ({ upcoming, late }: Readonly<{ upcoming?: number; late?: number }>): string => `${TASKS_SCHEDULE_PATH}${upcoming ? `&ver=${upcoming}` : ""}${late ? `&antigas=${late}` : ""}`;
 /** "Minhas tarefas" só de uma missão (#719). */
 export const tasksOfMissionPath = (missionId: string): string => `${TASKS_PATH}?missao=${missionId}`;
 export const ACTIVITIES_PATH = "/coordenacao/atividades";
