@@ -2,9 +2,10 @@
 // JavaScript; quem pode decidir é o banco (R15).
 import Link from "next/link";
 import { instance } from "@config/instance";
-import { canDecide, type RunAgenda, type RunTask } from "@/modules/team-work";
+import { canDecide, taskWorth, type RunAgenda, type RunTask } from "@/modules/team-work";
 import { noticeClass } from "@/modules/ui";
 import { teamTaskPath } from "@/server/auth/routes";
+import { Worth } from "../pontos/parts";
 import { ActionButton, agendaActionsClass, agendaCardClass, dateBr, OverdueMark } from "./forms";
 
 const text = instance.teamWork;
@@ -28,6 +29,7 @@ function RunCard({ task, me, missionTitles, teamNames, people }: RunLookup & Rea
         <p className="text-base break-words text-ink-muted">
           {missionTitles.get(task.missionId)} · {teamNames.get(task.teamId)}
         </p>
+        <Worth points={taskWorth(task)} />
       </div>
       {canDecide(task, me) && (
         <div className={agendaActionsClass}>

@@ -2,7 +2,7 @@
 import { dueBands, type DueBandKey } from "./due-bands";
 import type { TaskStatus } from "./my-tasks";
 
-export type RunTask = Readonly<{ id: string; title: string; teamId: string; missionId: string; status: TaskStatus; assigneeId: string | null; dueOn: string }>;
+export type RunTask = Readonly<{ id: string; title: string; teamId: string; missionId: string; status: TaskStatus; assigneeId: string | null; dueOn: string; createdBy: string | null; points: number }>;
 /** `total`: quantas a faixa tem; `items`: as que cabem na tela. `pinned` são as entregas que a pessoa pode aprovar. */
 export type RunBand = Readonly<{ key: DueBandKey; total: number; items: RunTask[] }>;
 export type RunAgenda = Readonly<{ bands: RunBand[]; shown: number; total: number }>;

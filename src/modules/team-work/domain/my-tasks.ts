@@ -41,6 +41,11 @@ export function isOverdue(dueOn: string, status: string | null, today: string = 
   return (status === null || (OPEN_STATUSES as readonly string[]).includes(status)) && dueOn < today;
 }
 
+/** O que a tarefa vale para o responsável de agora: quem criou não ganha os próprios pontos (ADR 0006). O banco lança. */
+export function taskWorth(task: Readonly<{ points: number; createdBy: string | null; assigneeId: string | null }>): number {
+  return task.assigneeId !== null && task.assigneeId === task.createdBy ? 0 : task.points;
+}
+
 export type TeamAction = "approve" | "return" | "reassign" | "due" | "cancel";
 
 /** O que se pode fazer na tarefa além do que é do responsável (ADR 0019 §7). Só conforto. */

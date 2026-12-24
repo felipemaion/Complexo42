@@ -2,9 +2,10 @@
 // direita do cartão no computador e embaixo no celular. Funciona sem JavaScript.
 import { instance } from "@config/instance";
 import { activityDueState, type ListEntry } from "@/modules/activities";
-import { dueAfterMission, dueBands, myActions, todayBr, type DueState, type MyTask } from "@/modules/team-work";
+import { dueAfterMission, dueBands, myActions, taskWorth, todayBr, type DueState, type MyTask } from "@/modules/team-work";
 import { noticeClass } from "@/modules/ui";
 import { ActivityCard, type MyLinks } from "./activity-parts";
+import { Worth } from "../pontos/parts";
 import { agendaActionsClass, agendaCardClass, dateBr, OverdueMark, OwnActions } from "./forms";
 
 const text = instance.teamWork;
@@ -27,6 +28,7 @@ function TaskCard({ task, userId, mission }: Readonly<{ task: MyTask; userId: st
         <p className="text-base break-words text-ink-muted">
           {task.missionTitle} · {text.status[task.status]} · <span className="whitespace-nowrap">{text.dueOn.replace("{date}", dateBr(task.dueOn))}</span>
         </p>
+        <Worth points={taskWorth(task)} />
       </div>
       {actions.length > 0 && (
         <div className={agendaActionsClass}>

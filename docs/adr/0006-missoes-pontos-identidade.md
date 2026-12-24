@@ -184,9 +184,8 @@ As missões do catálogo (§3, #30) ainda não existem, mas os cursos precisam d
 agora, com a **resposta aprovada de atividade ou curso** (ADR 0021 e 0026) como primeira fonte. Quando a #30 chegar,
 `app.approve_submission` lança no mesmo livro.
 
-**O que dá pontos.** Curso obrigatório, curso optativo, atividade e, por decisão de 24/12, também a **tarefa de equipe**
-(ADR 0019): ao ser aprovada, dá pontos a quem estava nela, com o valor escolhido por quem cria (padrão **0**). Esta
-ainda não está no app.
+**O que dá pontos.** Curso obrigatório, curso optativo, atividade e, por decisão do gestor de 24/12, a **tarefa de equipe**
+(ADR 0019 §3): ganha só o responsável no momento da aprovação, com o valor escolhido por quem cria (padrão 0).
 O lançamento sai na mesma transação da aprovação, uma vez por resposta. Quem publica não ganha os
 próprios pontos, mesmo aprovado por outra pessoa, como na medalha (ADR 0021 §9). O que foi aprovado antes não gera pontos.
 

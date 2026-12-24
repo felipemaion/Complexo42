@@ -29,6 +29,14 @@ describe("parseWorkForm", () => {
     expect(parseWorkForm(form(fields))?.args).toMatchObject({ p_requires_approval: false });
     expect(parseWorkForm(form({ ...fields, aprovacao: "talvez" }))).toBeNull();
   });
+  it("criar tarefa: os pontos vão como número; sem o campo, o banco usa 0", () => {
+    const fields = { acao: "create_task", alvo: id, titulo: "Divulgar", pessoa: other, prazo: "2026-12-10" };
+    expect(parseWorkForm(form({ ...fields, pontos: "20" }))?.args).toMatchObject({ p_points: 20 });
+    expect(parseWorkForm(form({ ...fields, pontos: "0" }))?.args).toMatchObject({ p_points: 0 });
+    expect(parseWorkForm(form(fields))?.args).not.toHaveProperty("p_points");
+    expect(parseWorkForm(form({ ...fields, pontos: "-5" }))).toBeNull();
+    expect(parseWorkForm(form({ ...fields, pontos: "" }))).toBeNull();
+  });
   it("ligar, desligar e mudar a marca (ADR 0024)", () => {
     expect(parseWorkForm(form({ acao: "link", alvo: id, anterior: other }))).toEqual({ rpc: "add_team_task_dependency", args: { p_task: id, p_depends_on: other } });
     expect(parseWorkForm(form({ acao: "unlink", alvo: id, anterior: other }))).toEqual({ rpc: "remove_team_task_dependency", args: { p_task: id, p_depends_on: other } });

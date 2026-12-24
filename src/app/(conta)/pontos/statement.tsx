@@ -24,7 +24,9 @@ function Entry({ entry, person }: Readonly<{ entry: PointEntry; person: string }
         ? entry.elective
           ? text.statement.elective
           : text.statement.course
-        : text.statement.activity;
+        : entry.reason === "team_task"
+          ? text.statement.teamTask
+          : text.statement.activity;
   const about = `${title}, ${date.format(new Date(entry.createdAt))}`;
   return (
     <li className={`${cardClass()} min-w-0`} data-testid="point-entry">
@@ -33,7 +35,9 @@ function Entry({ entry, person }: Readonly<{ entry: PointEntry; person: string }
         <p className="text-lg font-semibold">{pointsText(entry.points, text.unit)}</p>
       </div>
       <p className="text-base break-words text-ink-muted">
-        {kind} · {houseName(entry.house)} · {date.format(new Date(entry.createdAt))}
+        {kind}
+        {/* A tarefa de equipe não credita casa: a origem já diz tudo. */}
+        {entry.reason !== "team_task" && ` · ${houseName(entry.house)}`} · {date.format(new Date(entry.createdAt))}
       </p>
       {entry.remaining !== null && entry.remaining !== entry.points && (
         <p className="text-base">{text.statement.remaining.replace("{points}", pointsText(entry.remaining, text.unit))}</p>

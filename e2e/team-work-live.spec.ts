@@ -493,8 +493,12 @@ test("dependências (ADR 0024): a líder liga e marca \"Requer aprovação\"; a 
   await form.getByLabel("Prazo").fill(day(45));
   await form.getByLabel("Quem fica responsável").selectOption({ label: "Beto Exemplo" });
   await form.getByRole("checkbox", { name: "Requer aprovação da entrega" }).check();
+  await expect(form.getByLabel("Pontos ao cumprir")).toHaveValue("0");
+  await form.getByLabel("Pontos ao cumprir").selectOption("20");
+  await expectAccessible(lead, "nova tarefa com pontos");
   await form.getByRole("button", { name: "Criar tarefa" }).click();
   await expect(byTitle(lead, "team-task", "Escolher o local").getByTestId("requires-approval")).toHaveText("Requer aprovação da entrega");
+  await expect(byTitle(lead, "team-task", "Escolher o local").getByTestId("worth")).toHaveText("Vale 20 pontos");
   for (const [title, due] of [["Divulgar o mutirão", day(60)], ["Comprar material", day(55)], ["Montar as mesas", day(78)]] as const) {
     expect((await rpcAs(ana, "create_team_task", { p_mission: missionUuid, p_title: title, p_description: null, p_assignee: beto.id, p_due: due })).ok).toBe(true);
   }
@@ -533,7 +537,13 @@ test("dependências (ADR 0024): a líder liga e marca \"Requer aprovação\"; a 
   await lead.goto(boardUrl);
   await byTitle(lead, "column-delivered", "Escolher o local").getByRole("button", { name: /^Aprovar/ }).click();
   await expect(byTitle(lead, "column-approved", "Escolher o local")).toHaveCount(1);
-  await member.reload();
+  // A aprovação lança os pontos: o responsável vê a tarefa no extrato dele.
+  await member.goto("/pontos");
+  await expect(member.getByTestId("point-entry")).toContainText("Escolher o local");
+  await expect(member.getByTestId("point-entry")).toContainText("20 pontos");
+  await expect(member.getByTestId("point-entry")).toContainText(/Tarefa de equipe · \d{2}\/\d{2}\/\d{4}/);
+  await expectAccessible(member, "extrato com tarefa de equipe");
+  await member.goto(boardUrl);
   await expect(byTitle(member, "column-todo", "Divulgar o mutirão").getByTestId("waiting-on")).toHaveCount(0);
   await expect(byTitle(member, "column-todo", "Divulgar o mutirão").getByRole("button", { name: /^Iniciar/ })).toHaveCount(1);
   await lead.goto(teamUrl);

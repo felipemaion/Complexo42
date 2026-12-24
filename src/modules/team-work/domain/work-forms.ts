@@ -16,7 +16,9 @@ const forms = z.discriminatedUnion("acao", [
   onTask("complete_mission"),
   onTask("cancel_mission"),
   // "Requer aprovação da entrega" (P1, ADR 0024): caixa de marcar; desmarcada, o navegador não manda o campo.
-  z.object({ acao: z.literal("create_task"), alvo: id, pessoa: id, titulo: title, descricao: description(500), prazo: due, aprovacao: z.literal("on").optional() }),
+  z.object({ acao: z.literal("create_task"), alvo: id, pessoa: id, titulo: title, descricao: description(500), prazo: due, aprovacao: z.literal("on").optional(),
+    // Sem o campo (tarefa para si), o banco usa 0. A lista de valores é dele.
+    pontos: z.string().regex(/^\d{1,4}$/).transform(Number).optional() }),
   z.object({ acao: z.literal("propose"), alvo: id, titulo: title, descricao: description(500) }),
   z.object({ acao: z.literal("accept_proposal"), alvo: id, pessoa: id, prazo: due }),
   onTask("reject_proposal"),
@@ -59,7 +61,7 @@ export function parseWorkForm(data: FormData): WorkCall | null {
     case "create_task":
       return {
         rpc: "create_team_task",
-        args: { p_mission: f.alvo, p_title: f.titulo, p_description: f.descricao, p_assignee: f.pessoa, p_due: f.prazo, p_requires_approval: f.aprovacao === "on" },
+        args: { p_mission: f.alvo, p_title: f.titulo, p_description: f.descricao, p_assignee: f.pessoa, p_due: f.prazo, p_requires_approval: f.aprovacao === "on", ...(f.pontos !== undefined && { p_points: f.pontos }) },
       };
     case "link":
       return { rpc: "add_team_task_dependency", args: { p_task: f.alvo, p_depends_on: f.anterior } };

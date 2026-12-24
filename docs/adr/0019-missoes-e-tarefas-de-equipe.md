@@ -29,10 +29,7 @@ gestor definiu:
 
 O ADR 0006 continua valendo para o **catálogo**: missão-modelo com etapas, pontos, entregas com
 evidência, livro-razão e placar de equipes (issues #30 a #33 e #57, sem migration). Este ADR trata
-de outra coisa: o **trabalho combinado dentro de uma equipe**, sem catálogo.
-
-**Pontos (24/12/2026):** a tarefa de equipe aprovada dá pontos a quem estava nela. Quem cria escolhe 0, 5, 10, 20 ou 30,
-com padrão 0 (ADR 0006). Ainda não está no app.
+de outra coisa: o **trabalho combinado dentro de uma equipe**, sem catálogo. A tarefa pode dar pontos (§3).
 
 **O conflito é de nome e de regra.** Os dois usam a palavra "missão":
 
@@ -43,7 +40,7 @@ com padrão 0 (ADR 0006). Ainda não está no app.
 | Responsável e prazo | Não tem (a equipe assume uma execução) | A missão e cada tarefa têm os seus |
 | Quem cria | Nacional ou monitor; a equipe só propõe (§5) | Coordenação e líder; o membro, só tarefa para si |
 | Aprovação | Monitor ou gestor; ninguém valida entrega da qual participou | Coordenação ou líder; ninguém aprova a própria tarefa |
-| Pontos e placar | Sim | Pontos por tarefa (24/12); sem placar |
+| Pontos e placar | Sim | Pontos do responsável pela tarefa (§3); sem placar |
 | Medalha automática | `mission_completed` | `team_mission_completed` |
 | Código | `missions`, `mission_runs`… | `team_missions`, `team_tasks`… |
 
@@ -103,6 +100,10 @@ prazo pode passar o da missão; a tela avisa.
 | A fazer ou Fazendo → A fazer, sem responsável (**recusar**) | Responsável, em tarefa distribuída por outra pessoa | `task_refused` |
 | Não aprovada → Cancelada (fora do quadro) | Coordenação ou líder; o membro, na que criou para si | `task_cancelled` |
 
+- **Pontos (decisão do gestor, 24/12).** Quem conduz a equipe escolhe 0, 5, 10, 20 ou 30 ao criar a tarefa; o padrão é 0 e o
+  valor não muda depois. Na aprovação, ganha **o responsável daquele momento**, não a equipe. Quem criou a tarefa não ganha
+  os próprios pontos (ADR 0006): se for o responsável, não pontua. A tarefa que o membro cria para si, a que vem de proposta
+  aceita e a que vem de modelo valem 0; o valor nesses dois caminhos fica para depois (#822). O que foi aprovado antes não gera pontos. O crédito não vai para nenhuma casa.
 - Aprovada é final. Tarefa não se apaga: cancela-se.
 - **Quadro:** as quatro colunas são o `status` da tarefa. O quadro não tem tabela, ordem nem
   cartão próprios; "Minhas tarefas", o quadro e a linha do tempo leem as mesmas linhas.
