@@ -962,6 +962,19 @@ test("a aba Tarefas: quem coordena vê \"Coordeno\" sem ser membro; o membro cri
   await expect(panel.getByRole("heading", { name: "Comprar luvas" })).toBeFocused();
   await expect(panel).toContainText("Beto Exemplo");
   await expect(runTasks.getByRole("link", { name: "Comprar luvas" })).toBeVisible();
+  // No celular, com um contador ligado: a criada volta sem ele, e o cartão dela está na lista.
+  await lead.setViewportSize({ width: 390, height: 844 });
+  await lead.goto("/tarefas?aba=coordeno&so=atrasadas");
+  await lead.getByRole("link", { name: "Nova tarefa", exact: true }).click();
+  await creating.getByLabel("Missão").selectOption({ label: "Mutirão da praça" });
+  await creating.getByRole("button", { name: "Continuar" }).click();
+  await creating.getByLabel("Título").fill("Comprar cola");
+  await creating.getByLabel("Prazo", { exact: true }).fill(day(6));
+  await creating.getByLabel("Quem fica responsável").selectOption({ label: "Beto Exemplo" });
+  await creating.getByRole("button", { name: "Criar tarefa" }).click();
+  await expect(panel.getByRole("heading", { name: "Comprar cola" })).toBeFocused();
+  await panel.getByRole("link", { name: "Voltar para a lista" }).click();
+  await expect(runTasks.getByRole("link", { name: "Comprar cola" })).toBeFocused();
 
   // Fora de qualquer equipe: nem aba, nem botão, nem nome da equipe.
   const outsider = await session(browser, fora);
