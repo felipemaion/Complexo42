@@ -49,7 +49,7 @@
     "eslint": "9.39.5",
     "eslint-config-next": "16.5.3",
     "jsdom": "31.2.0",
-    "supabase": "3.6.0",
+    "supabase": "3.8.0",
     "tailwindcss": "4.3.5",
     "typescript": "6.0.3",
     "vitest": "5.1.2"
